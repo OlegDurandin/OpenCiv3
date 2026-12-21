@@ -61,7 +61,7 @@ public partial class MapUnit {
 				if (city.owner.isHuman) {
 					new MsgCityRansacked(city.owner.id, city, this.owner.civilization.adjective, goldTaken).send();
 				}
-			} else if (owner.isHuman && city.residents.Count > 1) {
+			} else if (owner.isHuman) {
 				new MsgCityCaptureOrDestroy(
 					owner.id, city.owner.id, city, true,
 					onCapture: () => new MsgDoCaptureCity(owner, city).send(),

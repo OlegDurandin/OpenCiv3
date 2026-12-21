@@ -79,7 +79,7 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 	}
 
 	[Fact]
-	public void CapturingCostsACitizenAndResetsStores() {
+	public void CapturingKeepsTheCitizensAndResetsStores() {
 		var (_, other) = VictimWithTwoCities();
 		GrowTo(other, 3);
 		other.foodStored = 10;
@@ -87,7 +87,7 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 
 		CityInteractions.CaptureCity(attacker, other);
 
-		Assert.Equal(2, other.residents.Count);
+		Assert.Equal(3, other.residents.Count);
 		Assert.Equal(0, other.foodStored);
 		Assert.Equal(0, other.shieldsStored);
 		Assert.NotNull(other.itemBeingProduced);
@@ -132,17 +132,19 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 	}
 
 	[Fact]
-	public void CapturingASizeOneCityDestroysIt() {
+	public void CapturingASizeOneCityKeepsIt() {
+		// Civ3 manual: "cities of size 1 are not destroyed when you occupy them".
 		var (_, other) = VictimWithTwoCities(otherSize: 1);
 		Assert.Single(other.residents);
 		Tile location = other.location;
 
 		CityInteractions.CaptureCity(attacker, other);
 
-		Assert.DoesNotContain(other, gameData.cities);
+		Assert.Contains(other, gameData.cities);
+		Assert.Contains(other, attacker.cities);
 		Assert.DoesNotContain(other, victim.cities);
-		Assert.DoesNotContain(other, attacker.cities);
-		Assert.Null(location.cityAtTile);
+		Assert.Equal(other, location.cityAtTile);
+		Assert.Single(other.residents);
 	}
 
 	[Fact]

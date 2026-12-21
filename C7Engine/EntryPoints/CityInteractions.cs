@@ -58,16 +58,6 @@ namespace C7Engine {
 				return;
 			}
 
-			// Capturing costs a citizen, so a size 1 city can't survive it.
-			if (city.residents.Count <= 1) {
-				MsgCityRaised attackerNotice = warmonger.isHuman
-					? new MsgCityRaised(warmonger.id, previousOwner.id, city, true)
-					: null;
-				RazeCity(warmonger, city);
-				attackerNotice?.send();
-				return;
-			}
-
 			// Both must be computed before the owner changes.
 			MsgCityCaptureOrDestroy victimNotice = previousOwner.isHuman
 				? new MsgCityCaptureOrDestroy(warmonger.id, previousOwner.id, city, false)
@@ -79,8 +69,9 @@ namespace C7Engine {
 			// TODO: capture non-combat units instead of disbanding them (see DestroyCity).
 			city.location.DisbandNonDefendingUnits(previousOwner);
 
-			// Remove a citizen, then remove food and shields from storage, then re-assign
-			city.RemoveCitizens(1);
+			// Capturing doesn't cost citizens: the Civ3 manual says that "cities of
+			// size 1 are not destroyed when you occupy them" (they were in Civ2).
+			// Food and shields in storage are lost.
 			city.foodStored = 0;
 			city.SetStoredShields(0);
 
