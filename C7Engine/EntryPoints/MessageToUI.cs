@@ -1,6 +1,7 @@
 namespace C7Engine {
 	using C7GameData;
 	using System;
+	using System.Collections.Generic;
 
 	public interface IMessageToUI {
 		public void send();
@@ -401,6 +402,24 @@ namespace C7Engine {
 			this.humanPlayer = humanPlayer;
 			this.agreement = agreement;
 		}
+	}
+
+	// The human owns the United Nations and may call an election; it answers
+	// with MsgUNCallElectionAnswer (see UnitedNations).
+	public class MsgUNCallElection(Player humanPlayer) : MessageToUI {
+		public readonly Player humanPlayer = humanPlayer;
+	}
+
+	// The human votes in a United Nations election, answering with
+	// MsgUNVoteAnswer.
+	public class MsgUNVote(Player humanPlayer, List<Player> candidates) : MessageToUI {
+		public readonly Player humanPlayer = humanPlayer;
+		public readonly List<Player> candidates = candidates;
+	}
+
+	public class MsgUNElectionResult(Player humanPlayer, UnitedNations.Election election) : MessageToUI {
+		public readonly Player humanPlayer = humanPlayer;
+		public readonly UnitedNations.Election election = election;
 	}
 
 	// The human caught the agents of another civilization (see Espionage).

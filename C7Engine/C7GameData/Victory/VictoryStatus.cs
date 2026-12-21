@@ -9,4 +9,5 @@ public class VictoryStatus {
 	public float DominationArea { get; set; }
 	public float DominationPopulation { get; set; }
 	public float Score { get; set; }
+	public bool SecretaryGeneral { get; set; }
 }

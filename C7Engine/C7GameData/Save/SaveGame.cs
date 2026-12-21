@@ -64,6 +64,7 @@ namespace C7GameData.Save {
 				Buildings = data.Buildings.ConvertAll(building => building.ToSaveBuilding()),
 				Inflows = data.Inflows.ConvertAll(inflow => new SaveInflow(inflow)),
 				GreatWondersBuilt = data.GreatWondersBuilt,
+				UnitedNations = data.unitedNations,
 				BarbarianInfo = data.barbarianInfo,
 				Units = data.mapUnits.ConvertAll(unit => new SaveUnit(unit)),
 				UnitPrototypes = data.unitPrototypes.ConvertAll(proto => new SaveUnitPrototype(proto)),
@@ -199,6 +200,10 @@ namespace C7GameData.Save {
 				data.victories.Add(new ConquestVictory(rivalsAliveLimit: 0));
 			}
 
+			if (conditions.AllowDiplomaticVictory) {
+				data.victories.Add(new DiplomaticVictory());
+			}
+
 			// There is no "score victory", but we can treat score as if it were, so
 			// we can render the current score alongside the state of other conditions
 			data.victories.Add(new ScoreVictory());
@@ -257,6 +262,7 @@ namespace C7GameData.Save {
 				victoryConditions = VictoryConditions,
 				history = History,
 				GreatWondersBuilt = GreatWondersBuilt,
+				unitedNations = UnitedNations ?? new(),
 				Codex = Codex,
 				pediaIcons = pediaIcons,
 			};
@@ -519,6 +525,7 @@ namespace C7GameData.Save {
 		public List<SaveBuilding> Buildings = [];
 		public List<SaveInflow> Inflows = [];
 		public HashSet<string> GreatWondersBuilt = new();
+		public UnitedNations.State UnitedNations = new();
 		public List<SavePlayer> Players = new List<SavePlayer>();
 		public List<SaveCity> Cities = new List<SaveCity>();
 		public BarbarianInfo BarbarianInfo = new BarbarianInfo();

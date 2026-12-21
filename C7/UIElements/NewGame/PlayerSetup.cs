@@ -127,6 +127,11 @@ public partial class PlayerSetup : Control {
 		conquestVictory.SetPressed(victoryConditions.AllowConquestVictory);
 		conquestVictory.Toggled += (state) => { victoryConditions.AllowConquestVictory = state; };
 		rulesContainer.AddChild(conquestVictory);
+
+		var diplomaticVictory = new Civ3Checkbox() { Text = Tr("Allow Diplomatic Victory") };
+		diplomaticVictory.SetPressed(victoryConditions.AllowDiplomaticVictory);
+		diplomaticVictory.Toggled += (state) => { victoryConditions.AllowDiplomaticVictory = state; };
+		rulesContainer.AddChild(diplomaticVictory);
 	}
 
 	private void BackToMainMenu() {
@@ -347,6 +352,7 @@ public partial class PlayerSetup : Control {
 	private void PersistVictoryConditions(VictoryConditions vcs) {
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.AllowDominationVictory, vcs.AllowDominationVictory.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.AllowConquestVictory, vcs.AllowConquestVictory.ToString());
+		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.AllowDiplomaticVictory, vcs.AllowDiplomaticVictory.ToString());
 	}
 
 	private void StartGame() {

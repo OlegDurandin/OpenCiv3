@@ -518,6 +518,17 @@ namespace C7Engine {
 		public readonly bool pay = pay;
 		public override void process() { }
 	}
+	// Whether the human owner of the United Nations calls an election.
+	public class MsgUNCallElectionAnswer(bool call) : MessageToEngine {
+		public readonly bool call = call;
+		public override void process() { }
+	}
+	// The candidate a human votes for in a United Nations election, or null
+	// to abstain.
+	public class MsgUNVoteAnswer(ID candidate) : MessageToEngine {
+		public readonly ID candidate = candidate;
+		public override void process() { }
+	}
 	public class MsgLeaveTerritoryAnswer(bool withdraw) : MessageToEngine {
 		public readonly bool withdraw = withdraw;
 		public override void process() { }
