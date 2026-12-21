@@ -12,6 +12,8 @@ namespace C7GameData.Save {
 			LethalSeaBombardment,
 			Radar,
 			Wheeled,
+			Invisible,
+			DetectInvisible,
 		}
 
 		public string name { get; set; }

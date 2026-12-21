@@ -220,7 +220,8 @@ public partial class MapUnit {
 		Wake();
 
 		// Trigger combat if the tile we're moving into has an enemy  Or if this unit can't fight, do nothing.
-		MapUnit defender = newLoc.FindTopDefender(this);
+		// We can only attack units we can see.
+		MapUnit defender = newLoc.FindTopDefender(this, newLoc.UnitsVisibleTo(owner));
 		if (defender != MapUnit.NONE && !owner.IsAtPeaceWith(defender.owner)) {
 			if (unitType.attack <= 0) {
 				return true;

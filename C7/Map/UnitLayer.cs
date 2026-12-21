@@ -269,13 +269,16 @@ public partial class UnitLayer : LooseLayer {
 			drawEffectAnimFrame(looseView, tileEffect, progress, tileCenter);
 		}
 
-		if (tile.unitsOnTile.Count == 0) {
+		// Invisible units (submarines) are only drawn when the player can see them.
+		Player viewer = looseView.mapView.game.controller;
+		List<MapUnit> visibleUnits = gameData.revealMap ? tile.unitsOnTile : tile.UnitsVisibleTo(viewer);
+		if (visibleUnits.Count == 0) {
 			return;
 		}
 
 		var white = Color.Color8(255, 255, 255);
 
-		MapUnit unit = selectUnitToDisplay(looseView, tile, tile.unitsOnTile);
+		MapUnit unit = selectUnitToDisplay(looseView, tile, visibleUnits);
 		MapUnit.Appearance appearance = looseView.mapView.game.animationController.animTracker.getUnitAppearance(unit);
 		Vector2 animOffset = new Vector2(appearance.offsetX, appearance.offsetY) * MapView.cellSize;
 
@@ -343,8 +346,8 @@ public partial class UnitLayer : LooseLayer {
 		float lineMarginFromBar = 3 / cameraZoom;
 
 		// Draw lines to show that there are more units on this tile
-		if (tile.unitsOnTile.Count > 1) {
-			int lineCount = tile.unitsOnTile.Count;
+		if (visibleUnits.Count > 1) {
+			int lineCount = visibleUnits.Count;
 			// TODO: Make configurable to taste, with cap of 8?
 			if (lineCount > 8)
 				lineCount = 8;
