@@ -71,6 +71,25 @@ public class ReputationTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void BlackMarksFadeWhenOneKeepsOnesWord() {
+		Reputation.OnWordBroken(other, "test");
+		Reputation.OnWordBroken(other, "test");
+		int broken = gameData.turn;
+
+		gameData.turn = broken + Reputation.MarkFadesAfterTurns - 1;
+		Reputation.DoTurn(gameData);
+		Assert.Equal(2, other.dealsBroken);
+
+		gameData.turn = broken + Reputation.MarkFadesAfterTurns;
+		Reputation.DoTurn(gameData);
+		Assert.Equal(1, other.dealsBroken);
+
+		gameData.turn += Reputation.MarkFadesAfterTurns;
+		Reputation.DoTurn(gameData);
+		Assert.True(Reputation.TrustedWithCredit(other));
+	}
+
+	[Fact]
 	public void ReputationIsSaved() {
 		other.dealsBroken = 2;
 

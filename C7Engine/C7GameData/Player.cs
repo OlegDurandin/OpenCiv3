@@ -216,6 +216,7 @@ namespace C7GameData {
 
 		// How many times this player broke its word (see Reputation).
 		public int dealsBroken = 0;
+		public int lastWordBrokenTurn = 0;
 
 		// The rules of this game.
 		public Rules rules;
