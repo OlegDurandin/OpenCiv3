@@ -42,6 +42,13 @@ public class PlayerRelationship {
 
 	public bool declaredWarWithActiveRightOfPassage = false;
 
+	// p1.playerRelationships[p2].warWearinessPoints is how weary p1's people
+	// are of the current war with p2, see WarWeariness.
+	public int warWearinessPoints = 0;
+
+	// Whether p1 declared the current war on p2.
+	public bool startedCurrentWar = false;
+
 	public bool AtWar() {
 		return multiTurnDeals.Count == 0;
 	}
@@ -117,6 +124,8 @@ public class PlayerRelationship {
 		// update whether the defender was sneak attacked
 		defenderRelationshipToAggressor.wasSneakAttacked = sneakAttack;
 
+		WarWeariness.OnWarDeclared(aggressorRelationshipToDefender, defenderRelationshipToAggressor);
+
 		// Set for how many turns the defender will refuse contact from the aggressor
 		defenderRelationshipToAggressor.refuseContactUntilTurn = refuseContactUntilTurn;
 
@@ -150,6 +159,8 @@ public class PlayerRelationship {
 
 		left.playerRelationships[right.id].refuseContactUntilTurn = -1;
 		right.playerRelationships[left.id].refuseContactUntilTurn = -1;
+
+		WarWeariness.OnPeace(left.playerRelationships[right.id], right.playerRelationships[left.id]);
 
 		log.Information($"{left} signed a peace treaty with {right}");
 	}

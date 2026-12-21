@@ -1058,7 +1058,7 @@ namespace C7GameData {
 			}
 
 			// TODO: add penalty for drafting
-			// TODO: add penalty for war weariness
+			contentToHappyMoves -= WarWeariness.UnhappyCitizens(this);
 			// TODO: add penalty for aggression against home country
 
 			// Building happiness/unhappiness, which only affects the unhappy to
