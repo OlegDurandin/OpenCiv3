@@ -2800,3 +2800,14 @@ msgstr "{0} возглавили ООН!"
 #: res://Game_EmitMessages.cs
 msgid "No one won the votes of a majority ({0}): the election is inconclusive."
 msgstr "Никто не набрал большинства голосов ({0}): выборы не дали результата."
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "\"You have broken your word before. We want payment now, not promises.\""
+msgstr "«Вы уже нарушали своё слово. Нам нужна оплата сразу, а не обещания.»"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "They have broken their word {0} time."
+msgid_plural "They have broken their word {0} times."
+msgstr[0] "Нарушали своё слово {0} раз."
+msgstr[1] "Нарушали своё слово {0} раза."
+msgstr[2] "Нарушали своё слово {0} раз."

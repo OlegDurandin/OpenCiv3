@@ -214,6 +214,9 @@ namespace C7GameData {
 		// The current government of the player.
 		public Government government;
 
+		// How many times this player broke its word (see Reputation).
+		public int dealsBroken = 0;
+
 		// The rules of this game.
 		public Rules rules;
 
@@ -344,6 +347,9 @@ namespace C7GameData {
 			int refuseContactUntilTurn = currentTurn + new Random().Next(5, isSneakAttack ? 16 : 12);
 
 			int treatiesBroken = honoringTreaty ? 0 : Treaties.AgreementsBrokenByWar(this, other, currentTurn, isSneakAttack);
+			if (!honoringTreaty && Reputation.WarBreaksDeals(this, other, treatiesBroken)) {
+				Reputation.OnWordBroken(this, $"war on {other}");
+			}
 
 			DeclareWar(this, other, isSneakAttack, currentTurn, refuseContactUntilTurn);
 			Attitude.OnWarDeclared(this, other, treatiesBroken, honoringTreaty, EngineStorage.gameData?.players ?? new List<Player>());
@@ -528,6 +534,9 @@ namespace C7GameData {
 			int ourGoldValue = ourOffer.GoldEquivalentFor(gameData, this);
 			if ((theirOffer.partOfPeaceTreaty || ourOffer.partOfPeaceTreaty) && AtWar(this, other)) {
 				return PeaceTalks.Accepts(this, other, gameData, theirGoldValue, ourGoldValue);
+			}
+			if (Reputation.RefusesCredit(other, theirOffer)) {
+				return false;
 			}
 			TradeOffer agreements = theirOffer.HasAgreements() ? theirOffer : ourOffer;
 			if (agreements.HasAgreements()) {

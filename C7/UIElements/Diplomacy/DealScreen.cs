@@ -259,6 +259,9 @@ public partial class DealScreen : TextureRect {
 		if (opponentPlayer.WouldAcceptDealFrom(gD, humanPlayer, humanOffer, opponentOffer)) {
 			return Tr("\"This deal is acceptable.\"");
 		}
+		if (Reputation.RefusesCredit(humanPlayer, humanOffer)) {
+			return Tr("\"You have broken your word before. We want payment now, not promises.\"");
+		}
 		return Tr("\"We will not accept this deal.\"");
 	}
 

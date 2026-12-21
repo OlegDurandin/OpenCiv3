@@ -381,6 +381,10 @@ public partial class ForeignAdvisor : Control {
 
 	private static IEnumerable<string> DetailLines(GameData gameData, Player viewer, Player civ) {
 		yield return TrFormat("Leader: {0}", TrName(civ.civilization.leader));
+		// Everyone knows who breaks their word (see Reputation).
+		if (civ.dealsBroken > 0) {
+			yield return TrPlural("They have broken their word {0} time.", "They have broken their word {0} times.", civ.dealsBroken);
+		}
 		if (!ForeignRelations.CanSeeDetails(viewer, civ)) {
 			yield return Localization.Tr("We need an embassy in their capital to learn more.");
 			yield break;
