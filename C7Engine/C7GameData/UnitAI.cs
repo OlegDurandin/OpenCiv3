@@ -32,6 +32,10 @@ namespace C7GameData {
 
 		public async Task<Result> PlayTurn(Player player, MapUnit unit) {
 			while (unit.movementPoints.canMove && !unit.isFortified) {
+				// Taken before PlayTurnImpl, which may already start the move.
+				Tile locationBefore = unit.location;
+				float movementBefore = unit.movementPoints.remaining;
+
 				MoveResult result = PlayTurnImpl(player, unit);
 				if (result == Result.Error || result == Result.Done) {
 					return result.Result;
@@ -39,6 +43,13 @@ namespace C7GameData {
 				if (result.IsMoveRequested) {
 					bool stillAlive = await result.PendingMove;
 					if (!stillAlive) return Result.Error;
+
+					// A move that changed nothing (for example an attack the
+					// unit can't make again this turn) would otherwise be
+					// retried forever. Continue next turn instead.
+					if (unit.location == locationBefore && unit.movementPoints.remaining == movementBefore) {
+						return Result.InProgress;
+					}
 				}
 			}
 			return Result.InProgress;

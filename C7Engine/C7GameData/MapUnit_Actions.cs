@@ -25,6 +25,7 @@ public partial class MapUnit {
 		}
 
 		defensiveBombardsRemaining = 1;
+		hasAttackedThisTurn = false;
 	}
 
 	public void OnEnterTile(Tile tile) {
@@ -226,6 +227,13 @@ public partial class MapUnit {
 				return true;
 			}
 
+			// Units without Blitz can attack only once per turn. They may
+			// still move normally after the attack, but can't attack again.
+			if (!CanAttackThisTurn()) {
+				this.path = TilePath.NONE;
+				return true;
+			}
+
 			CombatResult combatResult = await Fight(defender);
 			this.path = TilePath.NONE;
 			// If we were killed then of course there's nothing more to do. If the combat couldn't happen for whatever
@@ -327,6 +335,8 @@ public partial class MapUnit {
 		double attackerOdds = attackerStrength / (attackerStrength + defenderStrength);
 		if (Double.IsNaN(attackerOdds))
 			return result;
+
+		attacker.hasAttackedThisTurn = true;
 
 		// Defensive bombard
 		MapUnit defensiveBombarder = MapUnit.NONE;

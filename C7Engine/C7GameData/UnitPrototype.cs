@@ -128,6 +128,19 @@ namespace C7GameData {
 			}
 		}
 
+		// Units with the Civ3 "Blitz" ability (tanks, cossacks, armies, ...)
+		// may attack more than once per turn; all others get one attack.
+		public bool blitz {
+			get => flags.Contains(SaveUnitPrototype.Flag.Blitz);
+			set {
+				if (value) {
+					flags.Add(SaveUnitPrototype.Flag.Blitz);
+				} else {
+					flags.Remove(SaveUnitPrototype.Flag.Blitz);
+				}
+			}
+		}
+
 		public HashSet<string> categories = new HashSet<string>();
 
 		public HashSet<UnitAction> actions = [];
