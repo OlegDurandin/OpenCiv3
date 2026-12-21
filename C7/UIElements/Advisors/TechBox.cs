@@ -5,6 +5,7 @@ using C7Engine;
 using C7GameData;
 using Godot;
 using static C7GameData.EraUtils;
+using static Localization;
 
 public partial class TechBox : TextureButton {
 	private Tech tech;
@@ -94,7 +95,7 @@ public partial class TechBox : TextureButton {
 		int charLimitOfCurrentBox = (int)((TextureNormal.GetWidth() - boxBorderWidth) / averageCharLength);
 
 		int estimatedTurns = EngineStorage.gameData.GetFirstHumanPlayer().EstimateTurnsToResearch(EngineStorage.gameData, tech);
-		string estimatedTurnsString = estimatedTurns > 50 ? $"(-- turns)" : $"({estimatedTurns} turns)";
+		string estimatedTurnsString = estimatedTurns > 50 ? Tr("(-- turns)") : TrPlural("({0} turn)", "({0} turns)", estimatedTurns);
 
 		string techName = tech.Name;
 		string prepend = techState is TechState.kInProgress or TechState.kQueued ? $"{queueNumber}." : "";

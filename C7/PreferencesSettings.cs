@@ -18,6 +18,8 @@ public static class PreferencesSettings {
 	public const int DefaultAutosaveTurns = 5;
 	public const int MinAutosaveTurns = 0;
 	public const int MaxAutosaveTurns = 99;
+	public const string Language = nameof(Language);
+	public const string DefaultLanguage = Localization.SystemLanguage;
 
 	public static bool GetPromptForResearch() {
 		return C7Settings.GetBoolOrDefault(SectionName, PromptForResearch, DefaultPromptForResearch);
@@ -45,6 +47,15 @@ public static class PreferencesSettings {
 
 	public static void SetAutosaveTurns(int value) {
 		C7Settings.SetInt(SectionName, AutosaveTurns, Math.Clamp(value, MinAutosaveTurns, MaxAutosaveTurns));
+		C7Settings.SaveSettings();
+	}
+
+	public static string GetLanguage() {
+		return C7Settings.GetSettingsValueOrDefault(SectionName, Language, DefaultLanguage);
+	}
+
+	public static void SetLanguage(string value) {
+		C7Settings.SetValue(SectionName, Language, value);
 		C7Settings.SaveSettings();
 	}
 }

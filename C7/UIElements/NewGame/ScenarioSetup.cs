@@ -7,6 +7,7 @@ using C7GameData;
 using C7Engine;
 using C7GameData.Save;
 using Serilog;
+using static Localization;
 
 public partial class ScenarioSetup : Control {
 	private static ILogger log = LogManager.ForContext<ScenarioSetup>();
@@ -99,8 +100,8 @@ public partial class ScenarioSetup : Control {
 		leaderHead.Scale = new Vector2(1.7f, 1.7f);
 		leaderHead.SetPosition(new Vector2(414, 46));
 
-		string traits = string.Join(", ", civilization.traits);
-		civLabel.Text = $"{civilization.leader} of the {civilization.noun}\n({traits})";
+		string traits = string.Join(", ", civilization.traits.Select(t => Tr(t.ToString())));
+		civLabel.Text = TrFormat("{0} of the {1}\n({2})", civilization.leader, civilization.noun, traits);
 	}
 
 	private SaveGame GetSave() {

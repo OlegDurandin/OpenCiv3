@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using C7.UIElements;
 using Godot;
 
@@ -34,6 +35,7 @@ public partial class Preferences : Control {
 	[Export] Civ3Checkbox autosaveToggle;
 	[Export] LineEdit autosaveCount;
 	[Export] Control autosaveRow;
+	[Export] OptionButton languageSelector;
 	[Export] Civ3TextureButton close;
 	[Export] TextureRect background;
 
@@ -45,7 +47,7 @@ public partial class Preferences : Control {
 		// Match the advisor screens: the background texture is set on the
 		// TextureRect via textureConfigKey, and the title is drawn with the
 		// shared helper so the font and spacing match the other full-screen views.
-		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), "PREFERENCES");
+		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), Tr("PREFERENCES"));
 
 		promptForResearch.ButtonPressed = PreferencesSettings.GetPromptForResearch();
 		promptForResearch.Toggled += enabled => {
@@ -53,6 +55,7 @@ public partial class Preferences : Control {
 		};
 
 		SetupAutosave();
+		SetupLanguageSelector();
 
 		ConnectVolumeSlider(masterVolumeRow, masterVolume, masterVolumeLabel, AudioManager.MasterBus,
 			() => { }); // music is always playing (through master)
@@ -105,8 +108,49 @@ public partial class Preferences : Control {
 		autosaveCount.FocusExited += ApplyAutosaveCountFromText;
 	}
 
+	private void SetupLanguageSelector() {
+		if (languageSelector == null) {
+			return;
+		}
+
+		StyleBoxFlat styleBox = new() {
+			BorderColor = Color.Color8(150, 150, 150, 220),
+			BgColor = Color.Color8(255, 255, 255, 0),
+			BorderWidthBottom = 2,
+			BorderWidthLeft = 2,
+			BorderWidthRight = 2,
+			BorderWidthTop = 2,
+			ContentMarginLeft = 4,
+			ContentMarginRight = 4,
+		};
+		languageSelector.AddThemeStyleboxOverride("normal", styleBox);
+		languageSelector.AddThemeStyleboxOverride("hover", styleBox);
+		languageSelector.AddThemeStyleboxOverride("pressed", styleBox);
+		languageSelector.GetPopup().SetTransparentBackground(false);
+
+		// The first item follows the OS language. It is left to the OptionButton
+		// to translate, so that it follows a language change right away. The
+		// others are listed by their own names, as language pickers usually do.
+		List<string> languages = [Localization.SystemLanguage, .. Localization.AvailableLanguages()];
+		string current = PreferencesSettings.GetLanguage();
+		for (int i = 0; i < languages.Count; i++) {
+			string language = languages[i];
+			languageSelector.AddItem(language == Localization.SystemLanguage
+				? "System language"
+				: Localization.LanguageName(language));
+			if (language == current) {
+				languageSelector.Select(i);
+			}
+		}
+
+		languageSelector.ItemSelected += index => {
+			PreferencesSettings.SetLanguage(languages[(int)index]);
+			Localization.ApplyLanguagePreference();
+		};
+	}
+
 	private void SetAutosaveToggleLabel(bool enabled) {
-		autosaveToggle.Text = "Enable autosaving" + (enabled ? "    #Saves to keep: " : "");
+		autosaveToggle.Text = enabled ? Tr("Enable autosaving    #Saves to keep: ") : Tr("Enable autosaving");
 	}
 
 	private void ApplyAutosaveCountFromText() {
@@ -145,7 +189,7 @@ public partial class Preferences : Control {
 	}
 
 	private static void UpdateVolumeLabel(Label label, int volume) {
-		label.Text = volume == 0 ? "Off" : $"{volume}%";
+		label.Text = volume == 0 ? Localization.Tr("Off") : $"{volume}%";
 	}
 
 	public void ShowPreferences() {

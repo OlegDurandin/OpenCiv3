@@ -32,7 +32,7 @@ public partial class BuildCityDialog : Popup {
 
 		AddBackground(530, 150, 110);
 
-		AddHeader("Name this town?", 120);
+		AddHeader(Tr("Name this town?"), 120);
 
 		HBoxContainer labelAndName = new HBoxContainer();
 		labelAndName.Alignment = BoxContainer.AlignmentMode.Begin;
@@ -43,7 +43,7 @@ public partial class BuildCityDialog : Popup {
 		labelAndName.SetPosition(new Vector2(30, 170));
 
 		Label nameLabel = new Label();
-		nameLabel.Text = "Name: ";
+		nameLabel.Text = Tr("Name: ");
 		labelAndName.AddChild(nameLabel);
 
 		cityName.SizeFlagsHorizontal = SizeFlags.ExpandFill;

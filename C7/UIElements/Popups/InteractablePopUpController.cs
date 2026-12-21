@@ -292,7 +292,7 @@ public partial class InteractablePopUpController : Control {
 		this.confirm.TextureHover = circleHover;
 		this.confirm.TexturePressed = circlePressed;
 
-		this.confirm.TooltipText = "OK";
+		this.confirm.TooltipText = Tr("OK");
 		this.confirm.Theme = GetToolTipTheme();
 	}
 
@@ -326,7 +326,7 @@ public partial class InteractablePopUpController : Control {
 		this.cancel.TextureHover = xHover;
 		this.cancel.TexturePressed = xPressed;
 
-		this.cancel.TooltipText = "CANCEL";
+		this.cancel.TooltipText = Tr("CANCEL");
 		this.cancel.Theme = GetToolTipTheme();
 	}
 

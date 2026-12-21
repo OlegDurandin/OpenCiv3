@@ -15,19 +15,19 @@ public partial class GameMenu : Popup {
 		AddTexture(370, 300);
 		AddBackground(370, 300);
 
-		AddHeader("Main Menu", 10);
+		AddHeader(Tr("Main Menu"), 10);
 
 		// Note: Enable buttons as the features are implemented
 
 		Tuple<string, Action>[] buttons = [
-			new("Map", ShowMap),
-			new("Load Game", Load),
+			new(Tr("Map"), ShowMap),
+			new(Tr("Load Game"), Load),
 			// new("New Game (Ctrl-Shift-Q)", NewGame),
 			// TODO: Quick Start?
-			new("Preferences (Ctrl-P)", OpenPreferences),
-			new("Retire", Retire),
-			new("Save Game", Save),
-			new("Quit Game (ESC)", Quit)
+			new(Tr("Preferences (Ctrl-P)"), OpenPreferences),
+			new(Tr("Retire"), Retire),
+			new(Tr("Save Game"), Save),
+			new(Tr("Quit Game (ESC)"), Quit)
 		];
 
 		int verticalOffset = 60;

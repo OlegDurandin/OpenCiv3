@@ -6,7 +6,7 @@ using static TemporaryPopup;
 public partial class MenuButton : Civ3TextureButton {
 	public override void _Ready() {
 		TextureLoader.SetButtonTextures(this, "upper_left_navigation.menu");
-		this.TooltipText = "Main Menu";
+		this.TooltipText = Tr("Main Menu");
 		this.Theme = GetToolTipTheme();
 	}
 

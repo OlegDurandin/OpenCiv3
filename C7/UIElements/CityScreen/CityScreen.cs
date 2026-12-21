@@ -7,6 +7,7 @@ using C7.Map;
 using C7.Textures;
 using C7Engine;
 using C7Engine.AI;
+using static Localization;
 
 
 // Handles the city screen, where citizens can be assigned and other details of
@@ -411,7 +412,7 @@ public partial class CityScreen : Control {
 
 			if (commerce != 0) {
 				string textureKey = commerce > 0 ? "icons.good_gold" : "icons.wasted_gold";
-				yieldRow.AddChild(BuildOverlappingIconGroup(textureKey, Math.Abs(commerce), $"{commerce} gold/turn"));
+				yieldRow.AddChild(BuildOverlappingIconGroup(textureKey, Math.Abs(commerce), TrFormat("{0} gold/turn", commerce)));
 			}
 
 			Control spacer = new() {
@@ -420,7 +421,7 @@ public partial class CityScreen : Control {
 			yieldRow.AddChild(spacer);
 
 			if (culture != 0) {
-				yieldRow.AddChild(BuildOverlappingIconGroup("icons.music_note", Math.Abs(culture), $"{culture} culture/turn"));
+				yieldRow.AddChild(BuildOverlappingIconGroup("icons.music_note", Math.Abs(culture), TrFormat("{0} culture/turn", culture)));
 			}
 
 			details.AddChild(yieldRow);
@@ -456,16 +457,16 @@ public partial class CityScreen : Control {
 		int foodSurplus = 0;
 		int turnsUntilGrowth = city.TurnsUntilGrowth();
 		if (turnsUntilGrowth == int.MaxValue) {
-			growthStr = "Not growing.";
+			growthStr = Tr("Not growing.");
 		} else if (turnsUntilGrowth == int.MinValue) {
-			growthStr = "Starving!";
+			growthStr = Tr("Starving!");
 			foodLostPerTurn = Math.Abs(city.FoodGrowthPerTurn());
 		} else {
-			growthStr = $"Growth in {turnsUntilGrowth} turns.";
+			growthStr = TrPlural("Growth in {0} turn.", "Growth in {0} turns.", turnsUntilGrowth);
 			foodSurplus = city.FoodGrowthPerTurn();
 		}
 		growthInLabel.Text = growthStr;
-		foodLabel.Text = $"{city.CurrentFoodYield()} per turn";
+		foodLabel.Text = TrFormat("{0} per turn", city.CurrentFoodYield());
 
 		RenderFoodBox(city.FoodNeededToGrow(), city.foodStored, foodLostPerTurn, hasGranary: city.HasGranary());
 		RenderFoodRow(city.FoodConsumedPerTurn(), foodSurplus);
@@ -651,17 +652,19 @@ public partial class CityScreen : Control {
 
 	private void RenderCommerceDetails(City city) {
 		CommerceBreakdown breakdown = city.CurrentCommerceYield();
-		commerceTaxesDetails.Text = $"{breakdown.taxes} gold/turn to taxes";
-		commerceScienceDetails.Text = $"{breakdown.beakers} gold/turn to science  ({breakdown.corrupted} corrupt)";
-		commerceHappinessDetails.Text = $"{breakdown.happiness} gold/turn to happiness";
+		commerceTaxesDetails.Text = TrFormat("{0} gold/turn to taxes", breakdown.taxes);
+		commerceScienceDetails.Text = TrFormat("{0} gold/turn to science  ({1} corrupt)", breakdown.beakers, breakdown.corrupted);
+		commerceHappinessDetails.Text = TrFormat("{0} gold/turn to happiness", breakdown.happiness);
 	}
 
 	private void RenderProductionDetails(GameData gameData, City city) {
 		CorruptableValue shields = city.CurrentProductionYield();
 		RenderShieldBox(city.owner.ShieldCost(city.itemBeingProduced), city.shieldsStored);
 		RenderShieldRow(shields.useful, shields.corrupt);
-		productionLabel.Text = $"PRODUCTION: {shields.useful + shields.corrupt} per turn";
-		completeInLabel.Text = city.TurnsUntilProductionFinished() == int.MaxValue ? "--" : $"Complete in {city.TurnsUntilProductionFinished()} turns";
+		productionLabel.Text = TrFormat("PRODUCTION: {0} per turn", shields.useful + shields.corrupt);
+		completeInLabel.Text = city.TurnsUntilProductionFinished() == int.MaxValue
+			? "--"
+			: TrPlural("Complete in {0} turn", "Complete in {0} turns", city.TurnsUntilProductionFinished());
 
 		foreach (Node child in productionButton.GetChildren()) {
 			child.QueueFree();
@@ -775,10 +778,10 @@ public partial class CityScreen : Control {
 	}
 
 	private void RenderCulture(City city) {
-		culturePerTurn.Text = $"{city.GetCulturePerTurn()}/turn";
+		culturePerTurn.Text = TrFormat("{0}/turn", city.GetCulturePerTurn());
 
 		int nextCultureExpansion = (int)Math.Pow(10, city.GetBorderExpansionLevel());
-		totalCulture.Text = $"Total: {city.GetCulture()}/{nextCultureExpansion}";
+		totalCulture.Text = TrFormat("Total: {0}/{1}", city.GetCulture(), nextCultureExpansion);
 	}
 
 	private void RenderPopHeads(City city) {

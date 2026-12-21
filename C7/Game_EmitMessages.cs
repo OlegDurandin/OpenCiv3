@@ -1,65 +1,44 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using C7.UIElements;
 using C7.UIElements.Popups;
 using C7Engine;
 using C7GameData;
 using Godot;
 using static AdvisorHead;
+using static Localization;
 
 public partial class Game {
 	public void EmitDawnOfCivilizationSignal(MsgNewGame msg) {
 		var message = "PLACEHOLDER MSG";
-		var delimeter = "and";
+		var delimeter = Tr(" and ");
 		EngineStorage.ReadGameData(data => {
 			var controller = data.players.First(p => p.id == msg.controllerId);
 			var year = data.timeOptions.GetDisplayTime(data.turn);
 			var knownTechs = controller.knownTechs;
 
-			var sb = new StringBuilder();
-			for (int i = 0; i < controller.civilization.traits.Count; i++) {
-				var trait = controller.civilization.traits.ElementAt(i);
-				if (i > 0) {
-					sb.Append(delimeter).Append(" ");
-				}
-				sb.Append($"[url={trait}][color=Blue]");
-				sb.Append(trait);
-				sb.Append("[/color][/url]");
-				sb.Append(" ");
-			}
-
-			var traits = sb.ToString();
-
-			var sbt = new StringBuilder();
 			// [url=whatever][color=Blue]wrap[/color][/url]
-			for (int i = 0; i < knownTechs.Count; i++) {
-				var tech = data.techs.First(t => t.id == knownTechs.ElementAt(i));
-				if (i > 0) {
-					sbt.Append(delimeter).Append(" ");
-				}
-				sbt.Append($"[url={tech.CivilopediaEntry}][color=Blue]");
-				sbt.Append(tech.Name);
-				sbt.Append("[/color][/url]");
-				sbt.Append(" ");
-			}
+			var traits = string.Join(delimeter, controller.civilization.traits.Select(
+				trait => $"[url={trait}][color=Blue]{TraitName(trait)}[/color][/url]"));
 
-			var techs = sbt.ToString();
+			var techs = string.Join(delimeter, knownTechs.Select(techId => data.techs.First(t => t.id == techId)).Select(
+				tech => $"[url={tech.CivilopediaEntry}][color=Blue]{tech.Name}[/color][/url]"));
 
 			var king = $"[b]{controller.civilization.leader}[/b]";
 
-			message = $"It is the year {year}. Your ancestors were nomads. " +
-					  $"But over the generations your people have learned the secrets of [i]farming," +
-					  $" road-building[/i], and [i]irrigation[/i], and they are ready to settle down." +
-					  $"\n\n{king}, your people are {traits}and have recently mastered {techs}." +
-					  $"\n\nThe people have vested [i]absolute power[/i] in you, trusting that you can build a Civilization to stand the test of time!";
+			message = TrFormat("It is the year {0}. Your ancestors were nomads. " +
+					  "But over the generations your people have learned the secrets of [i]farming," +
+					  " road-building[/i], and [i]irrigation[/i], and they are ready to settle down." +
+					  "\n\n{1}, your people are {2} and have recently mastered {3}." +
+					  "\n\nThe people have vested [i]absolute power[/i] in you, trusting that you can build a Civilization to stand the test of time!",
+					  year, king, traits, techs);
 		});
 
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(
 				controller.id,
-				"Dawn of Civilization",
+				Tr("Dawn of Civilization"),
 				message,
 				Advisor.None,
 				Mood.None,
@@ -69,17 +48,31 @@ public partial class Game {
 		));
 	}
 
+	private static string TraitName(Civilization.Trait trait) {
+		return trait switch {
+			Civilization.Trait.Militaristic => Localization.Tr("Militaristic"),
+			Civilization.Trait.Commercial => Localization.Tr("Commercial"),
+			Civilization.Trait.Expansionist => Localization.Tr("Expansionist"),
+			Civilization.Trait.Scientific => Localization.Tr("Scientific"),
+			Civilization.Trait.Religious => Localization.Tr("Religious"),
+			Civilization.Trait.Industrious => Localization.Tr("Industrious"),
+			Civilization.Trait.Agricultural => Localization.Tr("Agricultural"),
+			Civilization.Trait.Seafaring => Localization.Tr("Seafaring"),
+			_ => trait.ToString(),
+		};
+	}
+
 	public void EmitGameMainMenuSignal() {
 		var options = new List<ButtonAction>();
 
 		var mapBtn = new ButtonAction() {
-			message = "Map",
+			message = Tr("Map"),
 			action = () => EmitMapMenuSignal(),
 		};
 		options.Add(mapBtn);
 
 		var loadGameBtn = new ButtonAction() {
-			message = "Load Game (Ctrl-L)",
+			message = Tr("Load Game (Ctrl-L)"),
 			action = () => OnLoadGame(),
 		};
 		options.Add(loadGameBtn);
@@ -87,25 +80,25 @@ public partial class Game {
 		// TODO: add New Game option. This seems to do exactly the same as Retire in the original game
 
 		var preferencesBtn = new ButtonAction() {
-			message = "Preferences (Ctrl-P)",
+			message = Tr("Preferences (Ctrl-P)"),
 			action = () => OnOpenPreferences(),
 		};
 		options.Add(preferencesBtn);
 
 		var retireBtn = new ButtonAction() {
-			message = "Retire (Ctrl-Q)",
+			message = Tr("Retire (Ctrl-Q)"),
 			action = () => EmitRetireConfirmationSignal(),
 		};
 		options.Add(retireBtn);
 
 		var saveBtn = new ButtonAction() {
-			message = "Save Game (Ctrl-S)",
+			message = Tr("Save Game (Ctrl-S)"),
 			action = () => OnSaveGame(),
 		};
 		options.Add(saveBtn);
 
 		var quitBtn = new ButtonAction() {
-			message = "Quit Game (ESC)",
+			message = Tr("Quit Game (ESC)"),
 			action = () => EmitQuitGameSignal(),
 		};
 		options.Add(quitBtn);
@@ -113,7 +106,7 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new OptionsPopUp(
 				controller.id,
-				"Main Menu",
+				Tr("Main Menu"),
 				null,
 				options,
 				Advisor.None,
@@ -125,17 +118,17 @@ public partial class Game {
 	}
 
 	public void EmitRetireConfirmationSignal() {
-		var message = "Retire from this game? All progress since your last save will be lost.";
+		var message = Tr("Retire from this game? All progress since your last save will be lost.");
 
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(
 				controller.id,
-				"Do you want to retire?",
+				Tr("Do you want to retire?"),
 				message,
 				Advisor.None,
 				Mood.None,
-				"Yes, retire from this game",
-				"No, let me keep playing",
+				Tr("Yes, retire from this game"),
+				Tr("No, let me keep playing"),
 				() => OnRetire(),
 				hSize: 500
 			)
@@ -149,10 +142,10 @@ public partial class Game {
 			var allPlayers = data.players;
 			var buttons = new List<ButtonAction>();
 			foreach (KeyValuePair<ID, PlayerRelationship> kvp in controller.playerRelationships) {
-				string status = kvp.Value.AtWar() ? "War" : "Peace";
+				string noun = allPlayers.Find(x => x.id == kvp.Key).civilization.noun;
 
 				var btn = new ButtonAction() {
-					message = $"{allPlayers.Find(x => x.id == kvp.Key).civilization.noun} (at {status})",
+					message = kvp.Value.AtWar() ? TrFormat("{0} (at War)", noun) : TrFormat("{0} (at Peace)", noun),
 					action = () => {
                         // EmitSignal(PopupOverlay.SignalName.HidePopup);
                         OnDiplomacySelected(new ParameterWrapper<ID>(kvp.Key));
@@ -168,7 +161,7 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new OptionsPopUp(
 				controller.id,
-				"Pick the civilization...",
+				Tr("Pick the civilization..."),
 				null,
 				options,
 				Advisor.None,
@@ -183,8 +176,8 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(
 				controller.id,
-				"Science Advisor",
-				"Sir, out Prophets need guidance. What shall we research?",
+				Tr("Science Advisor"),
+				Tr("Sir, out Prophets need guidance. What shall we research?"),
 				Advisor.Science,
 				Mood.Sad,
 				350
@@ -196,13 +189,14 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(
 				controller.id,
-				"Domestic Advisor",
-				$"This worker has been ordered to {C7Action.ToTooltip(msg.workerJob.UIAction)} and will be done in {msg.turnsLeft} turns." +
-				$"\nDo you want them to stop?",
+				Tr("Domestic Advisor"),
+				TrPlural("This worker has been ordered to {1} and will be done in {0} turn.\nDo you want them to stop?",
+					"This worker has been ordered to {1} and will be done in {0} turns.\nDo you want them to stop?",
+					(int)Math.Ceiling(msg.turnsLeft), Tr(C7Action.ToTooltip(msg.workerJob.UIAction))),
 				Advisor.Domestic,
 				Mood.Happy,
-				"Yes, there is more important work to do!",
-				"No, carry on.",
+				Tr("Yes, there is more important work to do!"),
+				Tr("No, carry on."),
 				() => {
 					new MsgDoStopWorkerAction(msg.worker).send();
 				},
@@ -216,7 +210,7 @@ public partial class Game {
 			EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 				new InformationPopup(
 					controller.id,
-					"Domestic Advisor",
+					Tr("Domestic Advisor"),
 					msg.details.errorMessage,
 					Advisor.Domestic,
 					Mood.Sad,
@@ -226,22 +220,22 @@ public partial class Game {
 			return;
 		}
 
-		string yesText = "Yes";
-		string noText = "No";
+		string yesText = Tr("Yes");
+		string noText = Tr("No");
 		var mood = Mood.Sad;
 		if (msg.details.hurryProductionType == Government.HurryProductionType.ForcedLabor) {
-			yesText = "It's that important. Get out my whip!";
-			noText = "Never mind.";
+			yesText = Tr("It's that important. Get out my whip!");
+			noText = Tr("Never mind.");
 		}
 		if (msg.details.hurryProductionType == Government.HurryProductionType.PaidLabor) {
-			yesText = "Don't argue with me. Start counting!";
-			noText = "Oh, I see. Never mind..";
+			yesText = Tr("Don't argue with me. Start counting!");
+			noText = Tr("Oh, I see. Never mind..");
 			mood = Mood.Surprised;
 		}
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(
 				controller.id,
-				"Domestic Advisor",
+				Tr("Domestic Advisor"),
 				msg.details.costMessage,
 				Advisor.Domestic,
 				mood,
@@ -256,14 +250,14 @@ public partial class Game {
 	}
 
 	public void EmitCityRansackedSignal(MsgCityRansacked msg) {
-		var ransacked = $"[url=no idea][color=Blue]ransacked[/color][/url]";
-		var message = $"{msg.city.name} was {ransacked} by {msg.barbTribe} tribe!" +
-					  $" They have carried away {msg.goldLiberated} gold!\nWe [i]must build[/i] our military!";
+		var ransacked = $"[url=no idea][color=Blue]{Tr("ransacked")}[/color][/url]";
+		var message = TrFormat("{0} was {1} by {2} tribe! They have carried away {3} gold!\nWe [i]must build[/i] our military!",
+			msg.city.name, ransacked, msg.barbTribe, msg.goldLiberated);
 
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(
 				controller.id,
-				"Military Advisor",
+				Tr("Military Advisor"),
 				message,
 				Advisor.Military,
 				Mood.Angry,
@@ -274,13 +268,13 @@ public partial class Game {
 
 	public void EmitBarbarianCampDispersedSignal(MsgBarbarianCampDispersed msg) {
 		string message = msg.goldEarned > 0
-			? $"We cleared a barbarian encampment and earned {msg.goldEarned} gold!"
-			: "We cleared a barbarian encampment!";
+			? TrFormat("We cleared a barbarian encampment and earned {0} gold!", msg.goldEarned)
+			: Tr("We cleared a barbarian encampment!");
 
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(
 				controller.id,
-				"Military Advisor",
+				Tr("Military Advisor"),
 				message,
 				Advisor.Military,
 				Mood.Happy,
@@ -300,8 +294,8 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(
 				controller.id,
-				"Military Advisor",
-				$"The {msg.civilization.noun} have been destroyed.",
+				Tr("Military Advisor"),
+				TrFormat("The {0} have been destroyed.", msg.civilization.noun),
 				Advisor.Military,
 				disposition,
 				350
@@ -312,11 +306,11 @@ public partial class Game {
 	private void EmitDefeatSignal(ID playerId) {
 		var options = new List<ButtonAction>() {
 			new ButtonAction() {
-				message = "Return to the main menu",
+				message = Tr("Return to the main menu"),
 				action = () => OnRetire()
 			},
 			new ButtonAction() {
-				message = "Let the game play on without me",
+				message = Tr("Let the game play on without me"),
 				action = () => ToggleObserverMode()
 			}
 		};
@@ -324,9 +318,8 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new OptionsPopUp(
 				controller.id,
-				"Game Over",
-				$"The {controller.civilization.noun} have been destroyed.\n"
-				+ "This game is over.\n\n",
+				Tr("Game Over"),
+				TrFormat("The {0} have been destroyed.\nThis game is over.", controller.civilization.noun) + "\n\n",
 				options,
 				Advisor.Military,
 				Mood.Sad,
@@ -345,24 +338,25 @@ public partial class Game {
 			defender = data.players.First(p => p.id == msg.ownerId);
 		});
 
-		var winningMessage =
-			$"Supreme Lord, once again our magnificent armies are victorious!\n" +
-			$"We have destroyed {msg.city.name} and \"liberated\" {msg.goldTaken} gold!";
+		var winningMessage = TrFormat(
+			"Supreme Lord, once again our magnificent armies are victorious!\n" +
+			"We have destroyed {0} and \"liberated\" {1} gold!",
+			msg.city.name, msg.goldTaken);
 
 		var winningMood = Mood.Happy;
 
-		var losingMessage =
-			$"Terrible news, Sir!\n" +
-			$"The evil {attacker.civilization.adjective} have stolen " +
-			$"[i]{msg.goldTaken} gold[/i] from {msg.city.name} and burned it to the ground!\n" +
-			$"They should pay dearly for this atrocity!";
+		var losingMessage = TrFormat(
+			"Terrible news, Sir!\n" +
+			"The evil {0} have stolen [i]{1} gold[/i] from {2} and burned it to the ground!\n" +
+			"They should pay dearly for this atrocity!",
+			attacker.civilization.adjective, msg.goldTaken, msg.city.name);
 
 		var losingMood = Mood.Angry;
 
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(
 				controller.id,
-				"Military Advisor",
+				Tr("Military Advisor"),
 				msg.controllerWon ? winningMessage : losingMessage,
 				Advisor.Military,
 				msg.controllerWon ? winningMood : losingMood,
@@ -375,8 +369,8 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(
 				controller.id,
-				"Military Advisor",
-				$"The {msg.aggressor.civilization.noun} declared war on the {msg.opponent.civilization.noun}",
+				Tr("Military Advisor"),
+				TrFormat("The {0} declared war on the {1}", msg.aggressor.civilization.noun, msg.opponent.civilization.noun),
 				Advisor.Military,
 				Mood.Sad,
 				400
@@ -390,10 +384,10 @@ public partial class Game {
 
 		Action yesAction = null;
 		// "I said [i]DO IT![/i]",
-		string yesText = "I said DO IT!";
+		string yesText = Tr("I said DO IT!");
 
 		Action nosAction = null;
-		string noText = "No. You're right, perhaps we should re-consider.";
+		string noText = Tr("No. You're right, perhaps we should re-consider.");
 
 		var message = "PLACEHOLDER MSG";
 
@@ -403,7 +397,7 @@ public partial class Game {
 
 			var currentTurn = data.turn;
 
-			message = $"Sir, this will cause war with the {opponent.civilization.adjective} people.\nAre you sure?";
+			message = TrFormat("Sir, this will cause war with the {0} people.\nAre you sure?", opponent.civilization.adjective);
 
 			yesAction = () => {
 				aggressor.DeclareWarOn(opponent, currentTurn);
@@ -414,7 +408,7 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(
 				controller.id,
-				"Foreign Advisor",
+				Tr("Foreign Advisor"),
 				message,
 				Advisor.Foreign,
 				Mood.Sad,
@@ -431,10 +425,10 @@ public partial class Game {
 
 		Action yesAction = null;
 		// "I said [i]DO IT![/i]",
-		string yesText = "You 're right! They are scum!";
+		string yesText = Tr("You 're right! They are scum!");
 
 		Action nosAction = null;
-		string noText = "No. We should respect our neighbors.";
+		string noText = Tr("No. We should respect our neighbors.");
 
 		var message = "PLACEHOLDER MSG";
 
@@ -444,7 +438,7 @@ public partial class Game {
 
 			var currentTurn = data.turn;
 
-			message = $"Let us destroy them, sir!";
+			message = Tr("Let us destroy them, sir!");
 
 			yesAction = () => {
 				aggressor.DeclareWarOn(opponent, currentTurn);
@@ -455,7 +449,7 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(
 				controller.id,
-				"Military Advisor",
+				Tr("Military Advisor"),
 				message,
 				Advisor.Military,
 				Mood.Angry,
@@ -477,8 +471,8 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(
 				controller.id,
-				"Foreign Advisor",
-				$"The {noun} refused to acknowledge our envoy!",
+				Tr("Foreign Advisor"),
+				TrFormat("The {0} refused to acknowledge our envoy!", noun),
 				Advisor.Foreign,
 				Mood.Angry,
 				350
@@ -490,12 +484,12 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(
 				controller.id,
-				"Domestic Advisor",
-				$"[i]{msg.city.name}[/i] will riot! Are you sure you want to end your turn?",
+				Tr("Domestic Advisor"),
+				TrFormat("[i]{0}[/i] will riot! Are you sure you want to end your turn?", msg.city.name),
 				Advisor.Domestic,
 				Mood.Angry,
-				"Yes, let them riot!",
-				"No, you are right, I will handle it.",
+				Tr("Yes, let them riot!"),
+				Tr("No, you are right, I will handle it."),
 				yesAction: () => { DoActualEndTurn(); },
 				hSize: 350
 			)
@@ -526,8 +520,8 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new OptionsPopUp(
 				controller.id,
-				"Government Types",
-				$"Select a new government type.",
+				Tr("Government Types"),
+				Tr("Select a new government type."),
 				options,
 				Advisor.None,
 				Mood.None,
@@ -559,7 +553,7 @@ public partial class Game {
 				int capacity = transport.unitType.capacity;
 				int free = transport.FreeCapacity();
 				options.Add(new ButtonAction() {
-					message = $"{transport.GetDisplayName()} (Space available: {free}/{capacity})",
+					message = TrFormat("{0} (Space available: {1}/{2})", transport.GetDisplayName(), free, capacity),
 					action = () => {
 						new MsgLoadToTransport(msg.unit.id, transport.id).send();
 					}
@@ -569,8 +563,8 @@ public partial class Game {
 			EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 				new OptionsPopUp(
 					controller.id,
-					"Transports",
-					$"Select a transport for the {msg.unit.GetDisplayName()}.",
+					Tr("Transports"),
+					TrFormat("Select a transport for the {0}.", msg.unit.GetDisplayName()),
 					options,
 					Advisor.None,
 					Mood.None,
@@ -585,8 +579,8 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(
 				controller.id,
-				"Domestic Advisor",
-				$"Sir! We are already undergoing a revolt..!\n\nDid you take your medication?",
+				Tr("Domestic Advisor"),
+				Tr("Sir! We are already undergoing a revolt..!\n\nDid you take your medication?"),
 				Advisor.Domestic,
 				Mood.Angry,
 				350
@@ -600,8 +594,8 @@ public partial class Game {
 			EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 				new InformationPopup(
 					controller.id,
-					"Domestic Advisor",
-					$"Our people are overthrowing our {msg.government.name}. Our Civilization is descending into Anarchy!",
+					Tr("Domestic Advisor"),
+					TrFormat("Our people are overthrowing our {0}. Our Civilization is descending into Anarchy!", msg.government.name),
 					Advisor.Domestic,
 					Mood.Surprised,
 					350
@@ -620,12 +614,12 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(
 				controller.id,
-				"Domestic Advisor",
-				$"You say you want a Revolution?!",
+				Tr("Domestic Advisor"),
+				Tr("You say you want a Revolution?!"),
 				Advisor.Domestic,
 				Mood.Happy,
-				"Yes. You know it's gonna be alright.",
-				"No. You can count me out.",
+				Tr("Yes. You know it's gonna be alright."),
+				Tr("No. You can count me out."),
 				yesAction: () => {
 					new MsgDescendIntoAnarchy(controller.id, controllerGov).send();
 				},
@@ -642,12 +636,12 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(
 				controller.id,
-				"Domestic Advisor",
-				$"Are you sure you want to abandon {msg.city.name}?",
+				Tr("Domestic Advisor"),
+				TrFormat("Are you sure you want to abandon {0}?", msg.city.name),
 				Advisor.Domestic,
 				Mood.Angry,
-				"Yes, we don't want it anymore.",
-				"No. Sorry.",
+				Tr("Yes, we don't want it anymore."),
+				Tr("No. Sorry."),
 				yesAction: () => {
 					CityInteractions.DestroyCity(msg.city);
 				},
@@ -660,12 +654,12 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(
 				controller.id,
-				"Oh No!",
-				$"Do you really want to quit?",
+				Tr("Oh No!"),
+				Tr("Do you really want to quit?"),
 				Advisor.None,
 				Mood.None,
-				"Yes, immediately.",
-				"No, not really",
+				Tr("Yes, immediately."),
+				Tr("No, not really"),
 				yesAction: () => {
 					OnQuitTheGame();
 				},
@@ -679,8 +673,8 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new TextInputPopUp(
 				controller.id,
-				"Name this town?",
-				"Name:",
+				Tr("Name this town?"),
+				Tr("Name:"),
 				msg.nextCityName,
 				callback: OnBuildCity,
 				Advisor.Culture,
@@ -691,17 +685,18 @@ public partial class Game {
 	}
 
 	private void EmitTerrainImprovementReplacementConfirmationSignal(MsgReplaceTerrainImprovementConfirmation msg) {
-		var message = $"A previous terrain enhancement ({msg.terrainImprovement.key.Capitalize()}) will be replaced \nby this operation. Do you wish to continue?";
+		var message = TrFormat("A previous terrain enhancement ({0}) will be replaced \nby this operation. Do you wish to continue?",
+			Tr(msg.terrainImprovement.key.Capitalize()));
 
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(
 				controller.id,
-				"Domestic Advisor",
+				Tr("Domestic Advisor"),
 				message,
 				Advisor.Domestic,
 				Mood.Sad,
-				"Do as I say!",
-				"No, don't let all that hard work go to waste.",
+				Tr("Do as I say!"),
+				Tr("No, don't let all that hard work go to waste."),
 				() => {
 					new MsgStartWorkerJob(CurrentlySelectedUnit.id, msg.terraform).send();
 				},
@@ -711,17 +706,17 @@ public partial class Game {
 	}
 
 	private void EmitDisbandUnitConfirmationSignal(MsgDisbandUnitConfirmation msg) {
-		var message = $"Disband {msg.mapUnit.name}? Pardon me but these are OUR people.\nDo you really want to disband them?";
+		var message = TrFormat("Disband {0}? Pardon me but these are OUR people.\nDo you really want to disband them?", msg.mapUnit.name);
 
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(
 				controller.id,
-				"Domestic Advisor",
+				Tr("Domestic Advisor"),
 				message,
 				Advisor.Domestic,
 				Mood.Surprised,
-				"Yes, we need to!",
-				"No. Maybe you are right, advisor.",
+				Tr("Yes, we need to!"),
+				Tr("No. Maybe you are right, advisor."),
 				() => {
 					new ActionToEngineMsg(async () => await CurrentlySelectedUnit.Disband()).send();
 				},
@@ -731,26 +726,27 @@ public partial class Game {
 	}
 
 	private void EmitVictorySignal(MsgVictory msg) {
-		var endMsg =
-			$"The {msg.winner.civilization.noun} have won a {msg.victory.Header()} victory!\n"
-			+ "This game is over: No further score will be entered.\n\n";
+		var endMsg = TrFormat("The {0} have won a {1} victory!\nThis game is over: No further score will be entered.",
+			msg.winner.civilization.noun, Tr(msg.victory.Header())) + "\n\n";
 
-		var continueAction = controller.defeated ? "see how it plays out for" : "play";
+		var continueMessage = controller.defeated
+			? Tr("Wait, lemme just see how it plays out for a couple of more turns...")
+			: Tr("Wait, lemme just play a couple of more turns...");
 
 		var options = new List<ButtonAction> {
 			new ButtonAction() {
-				message = "Good! I’m Done!",
+				message = Tr("Good! I’m Done!"),
 				action = () => OnRetire()
 			},
 			new ButtonAction() {
-				message = $"Wait, lemme just {continueAction} a couple of more turns..."
+				message = continueMessage
 			}
 		};
 
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new OptionsPopUp(
 				controller.id,
-				msg.winner.id == controller.id ? "You Win!" : "Game Over",
+				msg.winner.id == controller.id ? Tr("You Win!") : Tr("Game Over"),
 				endMsg,
 				options,
 				Advisor.None,
@@ -768,7 +764,7 @@ public partial class Game {
 		options.Add(CreateMapMenuToggle(
 			0,
 			selectedOption,
-			$"Show Grid (Ctrl-G): {(gridVisible ? "On" : "Off")}",
+			gridVisible ? Tr("Show Grid (Ctrl-G): On") : Tr("Show Grid (Ctrl-G): Off"),
 			() => {
 				if (mapView != null) {
 					bool newValue = !mapView.gridLayer.visible;
@@ -783,17 +779,17 @@ public partial class Game {
 		options.Add(CreateMapMenuToggle(
 			1,
 			selectedOption,
-			"Center Screen (C)",
+			Tr("Center Screen (C)"),
 			CenterScreenOnActiveUnit));
 
 		options.Add(CreateMapMenuToggle(
 			2,
 			selectedOption,
-			$"Clean Map (Ctrl+Shift+M): {(CleanMapSettings.Enabled ? "On" : "Off")}",
+			CleanMapSettings.Enabled ? Tr("Clean Map (Ctrl+Shift+M): On") : Tr("Clean Map (Ctrl+Shift+M): Off"),
 			ToggleCleanMap));
 
 		var cleanMapPreferencesBtn = new ButtonAction() {
-			message = "Clean Map Preferences (Ctrl+Shift+N)",
+			message = Tr("Clean Map Preferences (Ctrl+Shift+N)"),
 			action = () => EmitCleanMapPreferencesSignal(),
 		};
 		options.Add(cleanMapPreferencesBtn);
@@ -802,17 +798,17 @@ public partial class Game {
 		options.Add(CreateMapMenuToggle(
 			4,
 			selectedOption,
-			$"Zoom (Z): {zoomPercent}%",
+			TrFormat("Zoom (Z): {0}%", zoomPercent),
 			ToggleCameraZoom));
 
 		var worldSettingsBtn = new ButtonAction() {
-			message = "View World Settings",
+			message = Tr("View World Settings"),
 			action = () => EmitWorldSettingsSignal(),
 		};
 		options.Add(worldSettingsBtn);
 
 		var backBtn = new ButtonAction() {
-			message = "Back",
+			message = Tr("Back"),
 			action = () => EmitGameMainMenuSignal(),
 		};
 		options.Add(backBtn);
@@ -820,7 +816,7 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new OptionsPopUp(
 				controller.id,
-				"Map Options",
+				Tr("Map Options"),
 				null,
 				options,
 				Advisor.None,
@@ -847,7 +843,7 @@ public partial class Game {
 		foreach (CleanMapOptionDefinition option in CleanMapSettings.Options) {
 			CleanMapToggle toggle = option.Toggle;
 			checkboxOptions.Add(new CheckboxOption() {
-				message = option.Label,
+				message = Tr(option.Label),
 				pressed = CleanMapSettings.Get(toggle),
 				action = value => {
 					CleanMapSettings.Set(toggle, value);
@@ -859,7 +855,7 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new OptionsPopUp(
 				controller.id,
-				"Clean Map Preferences",
+				Tr("Clean Map Preferences"),
 				null,
 				new List<ButtonAction>(),
 				Advisor.None,
@@ -876,18 +872,18 @@ public partial class Game {
 		int seed = EngineStorage.gameData.seed;
 
 		List<string> lines = [
-			$"[b]Size:[/b] {FormatWorldSize(settings)}",
-			$"[b]Landform:[/b] {FormatValue(settings?.landform)}",
-			$"[b]Ocean Coverage:[/b] {FormatOceanCoverage(settings?.oceanCoverage)}",
-			$"[b]Climate:[/b] {FormatValue(settings?.climate)}",
-			$"[b]Temperature:[/b] {FormatValue(settings?.temperature)}",
-			$"[b]Age:[/b] {FormatAge(settings?.age)}",
-			$"[b]Seed:[/b] {seed}",
+			TrFormat("[b]Size:[/b] {0}", FormatWorldSize(settings)),
+			TrFormat("[b]Landform:[/b] {0}", FormatValue(settings?.landform)),
+			TrFormat("[b]Ocean Coverage:[/b] {0}", FormatOceanCoverage(settings?.oceanCoverage)),
+			TrFormat("[b]Climate:[/b] {0}", FormatValue(settings?.climate)),
+			TrFormat("[b]Temperature:[/b] {0}", FormatValue(settings?.temperature)),
+			TrFormat("[b]Age:[/b] {0}", FormatAge(settings?.age)),
+			TrFormat("[b]Seed:[/b] {0}", seed),
 		];
 
 		var options = new List<ButtonAction> {
 			new ButtonAction() {
-				message = "Back",
+				message = Tr("Back"),
 				action = () => EmitMapMenuSignal(),
 			},
 		};
@@ -895,7 +891,7 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new OptionsPopUp(
 				controller.id,
-				"World Settings",
+				Localization.Tr("World Settings"),
 				string.Join("\n", lines),
 				options,
 				Advisor.None,
@@ -907,33 +903,33 @@ public partial class Game {
 	}
 
 	private static string FormatValue<T>(T? value) where T : struct, Enum {
-		return value.HasValue ? value.Value.ToString() : "Unknown";
+		return value.HasValue ? Localization.Tr(value.Value.ToString()) : Localization.Tr("Unknown");
 	}
 
 	private static string FormatWorldSize(WorldCharacteristics settings) {
 		WorldSize worldSize = settings?.worldSize;
 		if (worldSize == null) {
-			return "Unknown";
+			return Localization.Tr("Unknown");
 		}
 
 		GameMap map = EngineStorage.gameData.map;
 		if (map != null && (worldSize.width != map.numTilesWide || worldSize.height != map.numTilesTall)) {
-			return "Custom";
+			return Localization.Tr("Custom");
 		}
 
-		return string.IsNullOrEmpty(worldSize.name) ? "Unknown" : worldSize.name;
+		return string.IsNullOrEmpty(worldSize.name) ? Localization.Tr("Unknown") : Localization.Tr(worldSize.name);
 	}
 
 	private static string FormatOceanCoverage(WorldCharacteristics.OceanCoverage? coverage) {
-		return coverage.HasValue ? $"{(int)coverage.Value}%" : "Unknown";
+		return coverage.HasValue ? $"{(int)coverage.Value}%" : Localization.Tr("Unknown");
 	}
 
 	private static string FormatAge(WorldCharacteristics.Age? age) {
 		return age switch {
-			WorldCharacteristics.Age.Billion_3 => "3 billion years",
-			WorldCharacteristics.Age.Billion_4 => "4 billion years",
-			WorldCharacteristics.Age.Billion_5 => "5 billion years",
-			_ => "Unknown",
+			WorldCharacteristics.Age.Billion_3 => Localization.Tr("3 billion years"),
+			WorldCharacteristics.Age.Billion_4 => Localization.Tr("4 billion years"),
+			WorldCharacteristics.Age.Billion_5 => Localization.Tr("5 billion years"),
+			_ => Localization.Tr("Unknown"),
 		};
 	}
 }

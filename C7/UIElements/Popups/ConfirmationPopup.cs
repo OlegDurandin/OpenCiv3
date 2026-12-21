@@ -50,7 +50,7 @@ public partial class ConfirmationPopup : Popup {
 		//Also confirmed the blitting in drawRowOfPopup is essentially free.
 		AddBackground(530, 210, 110);
 
-		AddHeader("Domestic Advisor", 120);
+		AddHeader(Tr("Domestic Advisor"), 120);
 
 		Label warningMessage = new();
 		//TODO: General-purpose text breaking up util.  Instead of \n

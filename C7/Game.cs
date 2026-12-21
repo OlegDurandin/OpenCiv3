@@ -475,10 +475,12 @@ public partial class Game : Node {
 			case MsgAlreadyInRevolution mAIR:
 				EmitAlreadyInRevolutionSignal(mAIR);
 				break;
+			// The engine sends English text: fixed messages are translated
+			// here, messages with game data in them are shown as sent.
 			case MsgShowTemporaryPopup mSTP:
 				if (mSTP.controllerId != this.controller.id) return;
 				if (EngineStorage.gameData.observerMode) return; // TODO: make configurable
-				TemporaryPopup.Show(this.mapView, this, mSTP.message, mSTP.location);
+				TemporaryPopup.Show(this.mapView, this, Tr(mSTP.message), mSTP.location);
 				break;
 			case MsgUnitMoved mUUAAB:
 				EmitSignal(SignalName.UnitMoved, new ParameterWrapper<MapUnit>(mUUAAB.Unit));
@@ -823,7 +825,7 @@ public partial class Game : Node {
 		Tile tile = PositionToTile(screenPosition);
 
 		if (!canMove) {
-			new MsgShowTemporaryPopup(controller.id, "This unit has already moved.", tile).send();
+			new MsgShowTemporaryPopup(controller.id, Tr("This unit has already moved."), tile).send();
 		}
 	}
 
@@ -1053,8 +1055,8 @@ public partial class Game : Node {
 		}
 		animationController.SetAnimationsEnabled(false);
 		popupOverlay.ShowPopup(
-			new TextDialog("How many turns to fast forward through?",
-							"Turns: ", "100",
+			new TextDialog(Tr("How many turns to fast forward through?"),
+							Tr("Turns: "), "100",
 							BoxContainer.AlignmentMode.Begin,
 							(string turns) => { turnsLeftToFastForward = int.Parse(turns); }),
 				PopupOverlay.PopupCategory.Advisor);
@@ -1389,15 +1391,15 @@ public partial class Game : Node {
 		log.Debug($"Resolve movement intent: {info.intent}");
 
 		if (info.intent == Intent.NoticeUnit) {
-			new MsgShowTemporaryPopup(controller.id, $"Non-combat units may not attack.", info.destinationTile).send();
+			new MsgShowTemporaryPopup(controller.id, Tr("Non-combat units may not attack."), info.destinationTile).send();
 			return;
 		}
 		if (info.intent == Intent.NoticeCity) {
-			new MsgShowTemporaryPopup(controller.id, $"Only combat units can capture cities and improvements.", info.destinationTile).send();
+			new MsgShowTemporaryPopup(controller.id, Tr("Only combat units can capture cities and improvements."), info.destinationTile).send();
 			return;
 		}
 		if (info.intent == Intent.NoticeAlliance) {
-			new MsgShowTemporaryPopup(controller.id, $"No aggression against alliance.", info.destinationTile).send();
+			new MsgShowTemporaryPopup(controller.id, Tr("No aggression against alliance."), info.destinationTile).send();
 			return;
 		}
 

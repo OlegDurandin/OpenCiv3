@@ -31,7 +31,7 @@ public partial class InformationalPopup : Popup {
 
 		AddTexture(width, height);
 		AddBackground(width, height - 110, 110);
-		AddHeader("Foreign Advisor", 120);
+		AddHeader(Tr("Foreign Advisor"), 120);
 
 		Label messageLabel = new();
 		messageLabel.Text = message;

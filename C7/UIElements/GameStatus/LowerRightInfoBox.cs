@@ -2,6 +2,7 @@ using Godot;
 using C7GameData;
 using Serilog;
 using C7Engine;
+using static Localization;
 
 [GlobalClass]
 [Tool]
@@ -143,7 +144,7 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 	private void SetEndOfTurnStatus() {
 		UpdateUnitGraphic(MapUnit.NONE);
 		HideUnitInfo();
-		suggestion.Text = "ENTER or SPACEBAR for next turn";
+		suggestion.Text = Tr("ENTER or SPACEBAR for next turn");
 		suggestion.Visible = true;
 
 		toggleEndTurnButton();
@@ -175,7 +176,7 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 
 	private void PleaseWait() {
 		HideUnitInfo();
-		suggestion.Text = "Please wait...";
+		suggestion.Text = Tr("Please wait...");
 		suggestion.Visible = true;
 	}
 
@@ -249,11 +250,11 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 
 				var turnText = gD.timeOptions.GetDisplayTime(turnNumber);
 				var gptText = $"{(goldPerTurn >= 0 ? "+" : "")}{goldPerTurn}";
-				yearAndGold.SetTextAndCenterLabel($"{turnText}  {gold} Gold ({gptText} per turn)").AddXOffset(extraXOffset);
+				yearAndGold.SetTextAndCenterLabel(TrFormat("{0}  {1} Gold ({2} per turn)", turnText, gold, gptText)).AddXOffset(extraXOffset);
 			}
 
 			// Tech progress.
-			scienceProgress.SetTextAndCenterLabel(player.SummarizeScience(gD)).AddXOffset(extraXOffset);
+			scienceProgress.SetTextAndCenterLabel(AdvisorUtils.SummarizeScience(player, gD)).AddXOffset(extraXOffset);
 
 			// Civ and government.
 			civAndGovt.SetTextAndCenterLabel($"{player.civilization.name} - {player.government.name} (5.5.0)").AddXOffset(extraXOffset);

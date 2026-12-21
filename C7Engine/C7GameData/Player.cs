@@ -518,19 +518,6 @@ namespace C7GameData {
 			return result;
 		}
 
-		public string SummarizeScience(GameData gD) {
-			Tech tech = gD.techs.Find(x => x.id == currentlyResearchedTech);
-			if (tech == null) {
-				return "Not selected (-- turns)";
-			}
-			int turns = EstimateTurnsToResearch(gD, tech);
-			if (turns == int.MaxValue) {
-				return $"{tech.Name} (-- turns)";
-			}
-
-			return $"{tech.Name} ({turns} turns)";
-		}
-
 		// Get a fresh research queue that overrides any current or previous queues.
 		// This queue is being reversed in the end, to provide the actual queue
 		// that the player would go through

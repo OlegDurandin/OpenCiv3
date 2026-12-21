@@ -118,9 +118,9 @@ public partial class MainMenu : Node {
 
 	private void SetToggleGraphicsText() {
 		if (C7Settings.UseStandaloneMode()) {
-			ButtonContainer.ToggleGraphics.Text = "Use Civilization III Media";
+			ButtonContainer.ToggleGraphics.Text = Tr("Use Civilization III Media");
 		} else {
-			ButtonContainer.ToggleGraphics.Text = "Use OpenCiv3 Media";
+			ButtonContainer.ToggleGraphics.Text = Tr("Use OpenCiv3 Media");
 		}
 	}
 

@@ -3,6 +3,7 @@ using C7GameData;
 using Godot;
 using System.Collections.Generic;
 using static C7GameData.PlayerRelationship;
+using static Localization;
 
 // At a high level the deal screen has 4 parts; 2 "TradingTree"s per player, and
 // 2 "TradeOfferUi"s per player.
@@ -90,7 +91,7 @@ public partial class DealScreen : TextureRect {
 			opponentTree.Position = new Vector2(45, 220);
 
 			Label weWant = new();
-			weWant.Text = "We Want";
+			weWant.Text = Tr("We Want");
 			weWant.SetPosition(new Vector2(320, 440));
 			weWant.Theme = blueFontTheme;
 			AddChild(weWant);
@@ -106,7 +107,7 @@ public partial class DealScreen : TextureRect {
 			humanTree.Position = new Vector2(789, 220);
 
 			Label weOffer = new();
-			weOffer.Text = "We Offer";
+			weOffer.Text = Tr("We Offer");
 			weOffer.SetPosition(new Vector2(660, 440));
 			weOffer.Theme = blueFontTheme;
 			AddChild(weOffer);
@@ -144,14 +145,14 @@ public partial class DealScreen : TextureRect {
 
 			// Add the buttons at the bottom.
 			acceptDeal = new();
-			acceptDeal.Text = "\"Will you accept this deal?\"";
+			acceptDeal.Text = Tr("\"Will you accept this deal?\"");
 			acceptDeal.SetPosition(new Vector2(512 - 205, 650));
 			acceptDeal.Theme = fontTheme;
 			acceptDeal.Pressed += AttemptDeal;
 			AddChild(acceptDeal);
 
 			Button goodbye = new();
-			goodbye.Text = "\"Never mind...\"";
+			goodbye.Text = Tr("\"Never mind...\"");
 			goodbye.SetPosition(new Vector2(512 - 205, 670));
 			goodbye.Theme = fontTheme;
 			goodbye.Pressed += () => { GetParent<Diplomacy>().Hide(); };
@@ -159,7 +160,7 @@ public partial class DealScreen : TextureRect {
 
 			// And the text from the opponent, if they reject a deal.
 			opponentResponse = new();
-			opponentResponse.Text = "\"Let's get down to business...\"";
+			opponentResponse.Text = Tr("\"Let's get down to business...\"");
 			opponentResponse.SetPosition(new Vector2(512 - 205, 345));
 			opponentResponse.Theme = fontTheme;
 			AddChild(opponentResponse);
@@ -191,7 +192,7 @@ public partial class DealScreen : TextureRect {
 			int theirGoldValue = opponentOffer.GoldEquivalentFor(gD, opponentPlayer);
 			int ourGoldValue = humanOffer.GoldEquivalentFor(gD, opponentPlayer);
 			opponentResponse.Text =
-				$"\"I value my offer at {theirGoldValue} gold and I value your offer at {ourGoldValue} gold\"";
+				TrFormat("\"I value my offer at {0} gold and I value your offer at {1} gold\"", theirGoldValue, ourGoldValue);
 		});
 	}
 }

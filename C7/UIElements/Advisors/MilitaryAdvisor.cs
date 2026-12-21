@@ -2,6 +2,7 @@ using C7Engine;
 using C7GameData;
 using Godot;
 using System;
+using static Localization;
 
 [GlobalClass]
 [Tool]
@@ -34,7 +35,7 @@ public partial class MilitaryAdvisor : Control {
 		_close.Pressed += () => { this.GetParent<Advisors>().Hide(); };
 		(_dialogBox, _dialogBoxLabel) = AdvisorUtils.CreateAdvisorDialogBox(background);
 
-		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), "MILITARY ADVISOR");
+		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), Tr("MILITARY ADVISOR"));
 
 		background.AddChild(_totalUnitsLabel);
 		_totalUnitsLabel.SetPosition(new Vector2(0, 90));
@@ -51,11 +52,11 @@ public partial class MilitaryAdvisor : Control {
 			Player player = gameData.GetFirstHumanPlayer();
 			var (totalUnits, allowedUnits, unitSupportCost) = player.TotalUnitsAllowedUnitsAndSupportCost();
 
-			_totalUnitsLabel.SetTextAndCenterLabel($"Total Units\n{totalUnits}");
+			_totalUnitsLabel.SetTextAndCenterLabel(TrFormat("Total Units\n{0}", totalUnits));
 			_totalUnitsLabel.Position += new Vector2(-50, 0);
-			_allowedUnitsLabel.SetTextAndCenterLabel($"Allowed Units\n{allowedUnits}");
+			_allowedUnitsLabel.SetTextAndCenterLabel(TrFormat("Allowed Units\n{0}", allowedUnits));
 			_allowedUnitsLabel.Position += new Vector2(-50, 0);
-			_unitSupportCostLabel.SetTextAndCenterLabel($"Unit Support Cost\n{unitSupportCost} gold/turn");
+			_unitSupportCostLabel.SetTextAndCenterLabel(TrFormat("Unit Support Cost\n{0} gold/turn", unitSupportCost));
 			_unitSupportCostLabel.Position += new Vector2(-50, 0);
 
 			_advisorHead.Texture =

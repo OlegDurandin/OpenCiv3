@@ -5,6 +5,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using ConvertCiv3Media;
+using static Localization;
 
 public partial class TradingTree : Tree {
 	TreeItem goldHeader;
@@ -35,11 +36,11 @@ public partial class TradingTree : Tree {
 
 		if (requiresPeaceTreaty) {
 			diplomacyHeader = this.CreateItem(root);
-			diplomacyHeader.SetText(0, "Diplomatic Agreements");
+			diplomacyHeader.SetText(0, Tr("Diplomatic Agreements"));
 			diplomacyHeader.Collapsed = false;
 
 			peaceTreaty = this.CreateItem(diplomacyHeader);
-			peaceTreaty.SetText(0, "Peace Treaty");
+			peaceTreaty.SetText(0, Tr("Peace Treaty"));
 
 			// TODO: right of passage, mutual protection pacts, ect.
 		}
@@ -47,18 +48,18 @@ public partial class TradingTree : Tree {
 		// Gold
 		{
 			goldHeader = this.CreateItem(root);
-			goldHeader.SetText(0, $"Gold ({playerGold} in treasury)");
+			goldHeader.SetText(0, TrFormat("Gold ({0} in treasury)", playerGold));
 			goldHeader.Collapsed = true;
 
 			// TODO: per-turn gold
 
 			lumpSum = this.CreateItem(goldHeader);
-			lumpSum.SetText(0, "Lump sum");
+			lumpSum.SetText(0, Tr("Lump sum"));
 		}
 
 		if (tradeableTechs.Count > 0) {
 			techHeader = this.CreateItem(root);
-			techHeader.SetText(0, "Technology");
+			techHeader.SetText(0, Tr("Technology"));
 			techHeader.Collapsed = true;
 
 			foreach (Tech tech in tradeableTechs) {
@@ -106,7 +107,7 @@ public partial class TradingTree : Tree {
 					}
 					if (gold > playerGold || gold <= 0) {
 						GetParent<DealScreen>().GetParent<Diplomacy>().popupOverlay
-							.ShowPopup(new InformationalPopup("Insufficient gold"),
+							.ShowPopup(new InformationalPopup(Tr("Insufficient gold")),
 									   PopupOverlay.PopupCategory.Advisor);
 						return;
 					}
@@ -117,8 +118,8 @@ public partial class TradingTree : Tree {
 				};
 
 				GetParent<DealScreen>().GetParent<Diplomacy>().popupOverlay
-					.ShowPopup(new TextDialog("Enter amount...",
-											"Gold: ", "0",
+					.ShowPopup(new TextDialog(Tr("Enter amount..."),
+											Tr("Gold: "), "0",
 											BoxContainer.AlignmentMode.Center,
 											handleTextInput),
 								PopupOverlay.PopupCategory.Advisor);

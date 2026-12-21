@@ -6,7 +6,7 @@
 [ext_resource type="Script" uid="uid://clv4mgavtlrul" path="res://UIElements/Civ3HSlider.cs" id="4_slider"]
 [ext_resource type="Script" uid="uid://dcrdcjop64t6t" path="res://UIElements/Civ3TextureButton.cs" id="5_close"]
 
-[node name="Preferences" type="CenterContainer" node_paths=PackedStringArray("promptForResearch", "masterVolume", "musicVolume", "sfxVolume", "uiVolume", "ambienceVolume", "masterVolumeLabel", "musicVolumeLabel", "sfxVolumeLabel", "uiVolumeLabel", "ambienceVolumeLabel", "masterVolumeRow", "musicVolumeRow", "sfxVolumeRow", "uiVolumeRow", "ambienceVolumeRow", "autosaveToggle", "autosaveCount", "autosaveRow", "close", "background")]
+[node name="Preferences" type="CenterContainer" node_paths=PackedStringArray("promptForResearch", "masterVolume", "musicVolume", "sfxVolume", "uiVolume", "ambienceVolume", "masterVolumeLabel", "musicVolumeLabel", "sfxVolumeLabel", "uiVolumeLabel", "ambienceVolumeLabel", "masterVolumeRow", "musicVolumeRow", "sfxVolumeRow", "uiVolumeRow", "ambienceVolumeRow", "autosaveToggle", "autosaveCount", "autosaveRow", "languageSelector", "close", "background")]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -33,6 +33,7 @@ ambienceVolumeRow = NodePath("Background/Rows/AudioSection/AmbienceVolumeRow")
 autosaveToggle = NodePath("Background/Rows/GameSection/GameGrid/GameFirstCol/AutosaveRow/AutosaveToggle")
 autosaveCount = NodePath("Background/Rows/GameSection/GameGrid/GameFirstCol/AutosaveRow/AutosaveCount")
 autosaveRow = NodePath("Background/Rows/GameSection/GameGrid/GameFirstCol/AutosaveRow")
+languageSelector = NodePath("Background/Rows/GameSection/GameGrid/GameFirstCol/LanguageRow/LanguageSelector")
 close = NodePath("Background/Close")
 background = NodePath("Background")
 
@@ -102,6 +103,24 @@ custom_minimum_size = Vector2(30, 20)
 layout_mode = 2
 text = "5"
 max_length = 2
+
+[node name="LanguageRow" type="HBoxContainer" parent="Background/Rows/GameSection/GameGrid/GameFirstCol"]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+mouse_filter = 0
+theme_override_constants/separation = 8
+
+[node name="LanguageLabel" type="Label" parent="Background/Rows/GameSection/GameGrid/GameFirstCol/LanguageRow"]
+layout_mode = 2
+mouse_filter = 0
+theme_override_colors/font_color = Color(0.129412, 0.0980392, 0.054902, 1)
+theme_override_font_sizes/font_size = 13
+text = "Language"
+
+[node name="LanguageSelector" type="OptionButton" parent="Background/Rows/GameSection/GameGrid/GameFirstCol/LanguageRow"]
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
 
 [node name="UnitsSection" type="VBoxContainer" parent="Background/Rows"]
 layout_mode = 2

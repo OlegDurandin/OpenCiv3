@@ -4,6 +4,7 @@ using C7Engine;
 using C7GameData;
 using Godot;
 using Serilog;
+using static Localization;
 
 public partial class TileInfoPopup : Popup {
 	private readonly Game _game;
@@ -116,9 +117,9 @@ public partial class TileInfoPopup : Popup {
 			terrainLabel.Text = tile.baseTerrainType?.DisplayName ?? "";
 			overlayLabel.Text = tile.overlayTerrainType?.DisplayName ?? "";
 			resourceLabel.Text = tile.Resource?.Name ?? "";
-			foodLabel.Text = $"Food: {tile.FoodYield(player).baseYield}";
-			shieldLabel.Text = $"Shields: {tile.ProductionYield(player).baseYield}";
-			goldLabel.Text = $"Gold: {tile.CommerceYield(player).baseYield}";
+			foodLabel.Text = TrFormat("Food: {0}", tile.FoodYield(player).baseYield);
+			shieldLabel.Text = TrFormat("Shields: {0}", tile.ProductionYield(player).baseYield);
+			goldLabel.Text = TrFormat("Gold: {0}", tile.CommerceYield(player).baseYield);
 
 			if (tile.baseTerrainType == tile.overlayTerrainType)
 				overlayLabel.Text = "";
@@ -128,7 +129,7 @@ public partial class TileInfoPopup : Popup {
 
 		} else {
 			terrainLabel.Text = "";
-			overlayLabel.Text = "No information available";
+			overlayLabel.Text = Tr("No information available");
 			resourceLabel.Text = "";
 			foodLabel.Text = "";
 			shieldLabel.Text = "";

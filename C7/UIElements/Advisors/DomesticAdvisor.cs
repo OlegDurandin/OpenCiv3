@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using C7.UIElements;
 using static C7Engine.MsgChangeSliders;
+using static Localization;
 
 [GlobalClass]
 [Tool]
@@ -62,7 +63,7 @@ public partial class DomesticAdvisor : Control {
 		ImageTexture DomesticBackground = TextureLoader.Load("advisors.domestic.background");
 		background.Texture = DomesticBackground;
 
-		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), "DOMESTIC ADVISOR");
+		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), Tr("DOMESTIC ADVISOR"));
 
 		advisorHead.Texture = AdvisorHead.GetPopupImage(AdvisorHead.Advisor.Domestic, AdvisorHead.Mood.Happy, eraIndex: 0);
 		advisorHead.SetPosition(new Vector2(851, 0));
@@ -75,7 +76,7 @@ public partial class DomesticAdvisor : Control {
 		background.AddChild(DialogBox);
 
 		//TODO: Multi-line capabilities
-		DialogBoxAdvise.Text = "You are running OpenCiv3!";
+		DialogBoxAdvise.Text = Tr("You are running OpenCiv3!");
 		DialogBoxAdvise.SetPosition(new Vector2(815, 119));
 		background.AddChild(DialogBoxAdvise);
 
@@ -221,24 +222,26 @@ public partial class DomesticAdvisor : Control {
 			luxurySliderLabel.Text = $"{luxuryRate * 10}%";
 
 			governmentLabel.Text = $"{playerController.government.name}";
-			scienceStatus.Text = playerController.SummarizeScience(gameData);
-			treasury.Text = $"Treasury: {playerController.gold}";
+			scienceStatus.Text = AdvisorUtils.SummarizeScience(playerController, gameData);
+			treasury.Text = TrFormat("Treasury: {0}", playerController.gold);
 
-			incomeDetails.Text = $"From cities: +{totalIncome.CityInflows()}\nFrom taxmen: +{totalIncome.taxmenTaxes}\nFrom other civs: +{totalIncome.fromOtherCivs}\nFrom interest: +{totalIncome.interest}";
-			expenseDetails.Text = $"-{totalIncome.beakers}: Science\n-{totalIncome.happiness}: Entertainment\n-{totalIncome.corrupted}: Corruption\n-{totalIncome.maintenance}: Maintenance\n-{totalIncome.unitSupport}: Unit costs\n-{totalIncome.toOtherCivs}: To other civs";
-			incomeSummary.Text = $"Income: {totalIncome.Inflows()}";
-			expenseSummary.Text = $"Expenses: {totalIncome.Outflows()}";
+			incomeDetails.Text = TrFormat("From cities: +{0}\nFrom taxmen: +{1}\nFrom other civs: +{2}\nFrom interest: +{3}",
+				totalIncome.CityInflows(), totalIncome.taxmenTaxes, totalIncome.fromOtherCivs, totalIncome.interest);
+			expenseDetails.Text = TrFormat("-{0}: Science\n-{1}: Entertainment\n-{2}: Corruption\n-{3}: Maintenance\n-{4}: Unit costs\n-{5}: To other civs",
+				totalIncome.beakers, totalIncome.happiness, totalIncome.corrupted, totalIncome.maintenance, totalIncome.unitSupport, totalIncome.toOtherCivs);
+			incomeSummary.Text = TrFormat("Income: {0}", totalIncome.Inflows());
+			expenseSummary.Text = TrFormat("Expenses: {0}", totalIncome.Outflows());
 
 			int goldPerTurn = playerController.CalculateGoldPerTurn();
 			if (goldPerTurn > 0) {
-				sumSummary.Text = $"Net gain: +{goldPerTurn}";
-				growth.Text = "Growing!";
+				sumSummary.Text = TrFormat("Net gain: +{0}", goldPerTurn);
+				growth.Text = Tr("Growing!");
 			} else if (goldPerTurn < 0) {
-				sumSummary.Text = $"Net loss: {goldPerTurn}";
-				growth.Text = "Shrinking!";
+				sumSummary.Text = TrFormat("Net loss: {0}", goldPerTurn);
+				growth.Text = Tr("Shrinking!");
 			} else {
-				sumSummary.Text = $"Neutral: {goldPerTurn}";
-				growth.Text = "Balanced";
+				sumSummary.Text = TrFormat("Neutral: {0}", goldPerTurn);
+				growth.Text = Tr("Balanced");
 			}
 
 			//TODO: Randomize or set logically
@@ -249,7 +252,7 @@ public partial class DomesticAdvisor : Control {
 			changeGovernment.Disabled = playerController.GetAvailableGovernments(gameData).Count == 1;
 
 			if (playerController.government.transitionType && playerController.inAnarchyUntilTurn > gameData.turn) {
-				DialogBoxAdvise.Text = $"{playerController.inAnarchyUntilTurn - gameData.turn} turns of anarchy left";
+				DialogBoxAdvise.Text = TrPlural("{0} turn of anarchy left", "{0} turns of anarchy left", playerController.inAnarchyUntilTurn - gameData.turn);
 			}
 
 			foreach (var node in cityListContainer.GetChildren()) {
@@ -397,7 +400,8 @@ public partial class DomesticAdvisor : Control {
 
 		Label productionLabel = new();
 		productionLabel.CustomMinimumSize = new Vector2(75, 0);
-		string turnsLeft = city.TurnsUntilProductionFinished() == int.MaxValue ? "(9999999 turns)" : $"({city.TurnsUntilProductionFinished()} turns)";
+		int turnsUntilProductionFinished = city.TurnsUntilProductionFinished() == int.MaxValue ? 9999999 : city.TurnsUntilProductionFinished();
+		string turnsLeft = TrPlural("({0} turn)", "({0} turns)", turnsUntilProductionFinished);
 		productionLabel.Text = $"{city.itemBeingProduced.name}\n{turnsLeft}";
 		productionLabel.VerticalAlignment = VerticalAlignment.Center;
 		productionLabel.ClipText = true;

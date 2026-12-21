@@ -4,6 +4,7 @@ using System.Linq;
 using C7GameData;
 using Godot;
 using Resource = C7GameData.Resource;
+using static Localization;
 
 public enum CodexSection {
 	Civilizations,
@@ -51,17 +52,17 @@ public static class CodexCatalog {
 
 	public static string SectionTitle(CodexSection section) {
 		return section switch {
-			CodexSection.Units => "Units",
-			CodexSection.CityImprovements => "City Improvements",
-			CodexSection.GreatWonders => "Great Wonders",
-			CodexSection.SmallWonders => "Small Wonders",
-			CodexSection.Technologies => "Civilization Advances",
-			CodexSection.Civilizations => "Tribes",
-			CodexSection.Governments => "Governments",
-			CodexSection.Terrain => "Terrain",
-			CodexSection.Resources => "Resources",
-			CodexSection.TerrainImprovements => "Worker Actions",
-			CodexSection.GameConcepts => "Game Concepts",
+			CodexSection.Units => Tr("Units"),
+			CodexSection.CityImprovements => Tr("City Improvements"),
+			CodexSection.GreatWonders => Tr("Great Wonders"),
+			CodexSection.SmallWonders => Tr("Small Wonders"),
+			CodexSection.Technologies => Tr("Civilization Advances"),
+			CodexSection.Civilizations => Tr("Tribes"),
+			CodexSection.Governments => Tr("Governments"),
+			CodexSection.Terrain => Tr("Terrain"),
+			CodexSection.Resources => Tr("Resources"),
+			CodexSection.TerrainImprovements => Tr("Worker Actions"),
+			CodexSection.GameConcepts => Tr("Game Concepts"),
 			_ => section.ToString(),
 		};
 	}
@@ -127,16 +128,16 @@ public static class CodexCatalog {
 			article.Icon = TryLoad(() => LoadUnitIcon(unit, large: true));
 			article.SmallIcon = LoadIcon(() => LoadUnitIcon(unit, large: false), () => article.Icon);
 
-			if (unit.attack > 0) article.StatLines.Add($"Attack: {unit.attack}");
-			if (unit.defense > 0) article.StatLines.Add($"Defense: {unit.defense}");
-			if (unit.movement > 0) article.StatLines.Add($"Movement: {unit.movement}");
-			if (unit.bombard > 0) article.StatLines.Add($"Bombard: {unit.bombard} (rate {unit.rateOfFire}, range {unit.bombardRange})");
-			if (unit.capacity > 0) article.StatLines.Add($"Capacity: {unit.capacity}");
-			if (unit.shieldCost > 0) article.StatLines.Add($"Cost: {unit.shieldCost} shields");
-			if (unit.populationCost > 0) article.StatLines.Add($"Population cost: {unit.populationCost}");
-			if (unit.requiredTech != null) article.StatLines.Add($"Requires: {unit.requiredTech.Name}");
-			if (unit.requiredResources.Count > 0) article.StatLines.Add($"Resources: {Join(unit.requiredResources.Select(r => r.Name))}");
-			if (unit.upgradesTo.Count > 0) article.StatLines.Add($"Upgrades to: {Join(unit.upgradesTo.Select(u => u.name))}");
+			if (unit.attack > 0) article.StatLines.Add(TrFormat("Attack: {0}", unit.attack));
+			if (unit.defense > 0) article.StatLines.Add(TrFormat("Defense: {0}", unit.defense));
+			if (unit.movement > 0) article.StatLines.Add(TrFormat("Movement: {0}", unit.movement));
+			if (unit.bombard > 0) article.StatLines.Add(TrFormat("Bombard: {0} (rate {1}, range {2})", unit.bombard, unit.rateOfFire, unit.bombardRange));
+			if (unit.capacity > 0) article.StatLines.Add(TrFormat("Capacity: {0}", unit.capacity));
+			if (unit.shieldCost > 0) article.StatLines.Add(TrFormat("Cost: {0} shields", unit.shieldCost));
+			if (unit.populationCost > 0) article.StatLines.Add(TrFormat("Population cost: {0}", unit.populationCost));
+			if (unit.requiredTech != null) article.StatLines.Add(TrFormat("Requires: {0}", unit.requiredTech.Name));
+			if (unit.requiredResources.Count > 0) article.StatLines.Add(TrFormat("Resources: {0}", Join(unit.requiredResources.Select(r => r.Name))));
+			if (unit.upgradesTo.Count > 0) article.StatLines.Add(TrFormat("Upgrades to: {0}", Join(unit.upgradesTo.Select(u => u.name))));
 
 			articles.Add(article);
 		}
@@ -166,14 +167,14 @@ public static class CodexCatalog {
 				() => LoadPediaSmallIcon(gameData, building.civilopediaEntry),
 				() => TextureLoader.Load("building_icons.small", building, useCache: true));
 
-			if (building.shieldCost > 0) article.StatLines.Add($"Cost: {building.shieldCost} shields");
-			if (building.maintenanceCost > 0) article.StatLines.Add($"Maintenance: {building.maintenanceCost} gold/turn");
-			if (building.culturePerTurn > 0) article.StatLines.Add($"Culture: +{building.culturePerTurn} per turn");
-			if (building.contentFacesInCity > 0) article.StatLines.Add($"Content citizens: +{building.contentFacesInCity}");
-			if (building.unhappyFacesInCity > 0) article.StatLines.Add($"Unhappy citizens: {building.unhappyFacesInCity}");
-			if (building.requiredTech != null) article.StatLines.Add($"Requires: {building.requiredTech.Name}");
-			if (building.requiredResources.Count > 0) article.StatLines.Add($"Resources: {Join(building.requiredResources.Select(r => r.Name))}");
-			if (building.renderedObsoleteBy != null) article.StatLines.Add($"Obsolete with: {building.renderedObsoleteBy.Name}");
+			if (building.shieldCost > 0) article.StatLines.Add(TrFormat("Cost: {0} shields", building.shieldCost));
+			if (building.maintenanceCost > 0) article.StatLines.Add(TrFormat("Maintenance: {0} gold/turn", building.maintenanceCost));
+			if (building.culturePerTurn > 0) article.StatLines.Add(TrFormat("Culture: +{0} per turn", building.culturePerTurn));
+			if (building.contentFacesInCity > 0) article.StatLines.Add(TrFormat("Content citizens: +{0}", building.contentFacesInCity));
+			if (building.unhappyFacesInCity > 0) article.StatLines.Add(TrFormat("Unhappy citizens: {0}", building.unhappyFacesInCity));
+			if (building.requiredTech != null) article.StatLines.Add(TrFormat("Requires: {0}", building.requiredTech.Name));
+			if (building.requiredResources.Count > 0) article.StatLines.Add(TrFormat("Resources: {0}", Join(building.requiredResources.Select(r => r.Name))));
+			if (building.renderedObsoleteBy != null) article.StatLines.Add(TrFormat("Obsolete with: {0}", building.renderedObsoleteBy.Name));
 
 			articles.Add(article);
 		}
@@ -202,13 +203,13 @@ public static class CodexCatalog {
 				() => LoadPediaSmallIcon(gameData, tech.CivilopediaEntry),
 				() => TextureLoader.Load("tech_icons.small", tech, useCache: true));
 
-			if (tech.Cost > 0) article.StatLines.Add($"Cost: {tech.Cost} beakers");
-			if (!string.IsNullOrEmpty(tech.EraCivilopediaName)) article.StatLines.Add($"Era: {PrettifyKey(tech.EraCivilopediaName, "ERA_")}");
-			if (tech.Prerequisites.Count > 0) article.StatLines.Add($"Prerequisites: {Join(tech.Prerequisites.Select(t => t.Name))}");
-			if (tech.RequiredForEraAdvancement) article.StatLines.Add("Required for era advancement");
-			if (tech.BonusTechToFirstCivThatResearches) article.StatLines.Add("Free tech for the first civ to research it");
-			if (tech.EnablesBridges) article.StatLines.Add("Allows roads to act as bridges");
-			if (tech.DoublesWealthProduction) article.StatLines.Add("Doubles wealth production");
+			if (tech.Cost > 0) article.StatLines.Add(TrFormat("Cost: {0} beakers", tech.Cost));
+			if (!string.IsNullOrEmpty(tech.EraCivilopediaName)) article.StatLines.Add(TrFormat("Era: {0}", Tr(PrettifyKey(tech.EraCivilopediaName, "ERA_"))));
+			if (tech.Prerequisites.Count > 0) article.StatLines.Add(TrFormat("Prerequisites: {0}", Join(tech.Prerequisites.Select(t => t.Name))));
+			if (tech.RequiredForEraAdvancement) article.StatLines.Add(Tr("Required for era advancement"));
+			if (tech.BonusTechToFirstCivThatResearches) article.StatLines.Add(Tr("Free tech for the first civ to research it"));
+			if (tech.EnablesBridges) article.StatLines.Add(Tr("Allows roads to act as bridges"));
+			if (tech.DoublesWealthProduction) article.StatLines.Add(Tr("Doubles wealth production"));
 
 			articles.Add(article);
 		}
@@ -230,10 +231,10 @@ public static class CodexCatalog {
 				() => LoadPediaSmallIcon(gameData, civ.civilopediaEntry),
 				() => article.Icon);
 
-			if (!string.IsNullOrEmpty(civ.leader)) article.StatLines.Add($"Leader: {civ.leader}");
-			if (!string.IsNullOrEmpty(civ.adjective)) article.StatLines.Add($"Adjective: {civ.adjective}");
-			if (!string.IsNullOrEmpty(civ.noun)) article.StatLines.Add($"Noun: {civ.noun}");
-			if (civ.traits.Count > 0) article.StatLines.Add($"Traits: {Join(civ.traits.Select(t => t.ToString()))}");
+			if (!string.IsNullOrEmpty(civ.leader)) article.StatLines.Add(TrFormat("Leader: {0}", civ.leader));
+			if (!string.IsNullOrEmpty(civ.adjective)) article.StatLines.Add(TrFormat("Adjective: {0}", civ.adjective));
+			if (!string.IsNullOrEmpty(civ.noun)) article.StatLines.Add(TrFormat("Noun: {0}", civ.noun));
+			if (civ.traits.Count > 0) article.StatLines.Add(TrFormat("Traits: {0}", Join(civ.traits.Select(t => Tr(t.ToString())))));
 
 			articles.Add(article);
 		}
@@ -249,16 +250,16 @@ public static class CodexCatalog {
 
 			CodexArticle article = NewArticle(gameData, gov.civilopediaEntry, gov.name);
 
-			article.StatLines.Add($"Corruption: {gov.corruptionType}");
-			article.StatLines.Add($"Hurry production: {PrettifyHurry(gov.hurryingType)}");
-			if (gov.draftLimit > 0) article.StatLines.Add($"Draft limit: {gov.draftLimit}");
-			if (gov.militaryPoliceLimit > 0) article.StatLines.Add($"Military police limit: {gov.militaryPoliceLimit}");
-			article.StatLines.Add($"Worker rate: {gov.workerRate}");
+			article.StatLines.Add(TrFormat("Corruption: {0}", Tr(gov.corruptionType.ToString())));
+			article.StatLines.Add(TrFormat("Hurry production: {0}", PrettifyHurry(gov.hurryingType)));
+			if (gov.draftLimit > 0) article.StatLines.Add(TrFormat("Draft limit: {0}", gov.draftLimit));
+			if (gov.militaryPoliceLimit > 0) article.StatLines.Add(TrFormat("Military police limit: {0}", gov.militaryPoliceLimit));
+			article.StatLines.Add(TrFormat("Worker rate: {0}", gov.workerRate));
 			if (gov.allUnitsFree) {
-				article.StatLines.Add("All units free");
+				article.StatLines.Add(Tr("All units free"));
 			} else {
-				article.StatLines.Add($"Free units (town/city/metropolis): {gov.freeUnitsPerTown}/{gov.freeUnitsPerCity}/{gov.freeUnitsPerMetropolis}");
-				if (gov.unitCost > 0) article.StatLines.Add($"Unit support cost: {gov.unitCost} gold/turn");
+				article.StatLines.Add(TrFormat("Free units (town/city/metropolis): {0}/{1}/{2}", gov.freeUnitsPerTown, gov.freeUnitsPerCity, gov.freeUnitsPerMetropolis));
+				if (gov.unitCost > 0) article.StatLines.Add(TrFormat("Unit support cost: {0} gold/turn", gov.unitCost));
 			}
 
 			articles.Add(article);
@@ -280,13 +281,13 @@ public static class CodexCatalog {
 				Name = terrain.DisplayName,
 			};
 
-			article.StatLines.Add($"Food: {terrain.baseFoodProduction}");
-			article.StatLines.Add($"Shields: {terrain.baseShieldProduction}");
-			article.StatLines.Add($"Commerce: {terrain.baseCommerceProduction}");
-			article.StatLines.Add($"Movement cost: {terrain.movementCost}");
-			if (terrain.defenseBonus.amount != 0) article.StatLines.Add($"Defense bonus: +{terrain.defenseBonus.amount * 100:0}%");
-			if (terrain.impassable) article.StatLines.Add("Impassable");
-			if (!terrain.allowCities) article.StatLines.Add("Cities cannot be built");
+			article.StatLines.Add(TrFormat("Food: {0}", terrain.baseFoodProduction));
+			article.StatLines.Add(TrFormat("Shields: {0}", terrain.baseShieldProduction));
+			article.StatLines.Add(TrFormat("Commerce: {0}", terrain.baseCommerceProduction));
+			article.StatLines.Add(TrFormat("Movement cost: {0}", terrain.movementCost));
+			if (terrain.defenseBonus.amount != 0) article.StatLines.Add(TrFormat("Defense bonus: +{0:0}%", terrain.defenseBonus.amount * 100));
+			if (terrain.impassable) article.StatLines.Add(Tr("Impassable"));
+			if (!terrain.allowCities) article.StatLines.Add(Tr("Cities cannot be built"));
 
 			articles.Add(article);
 		}
@@ -314,12 +315,12 @@ public static class CodexCatalog {
 				_ => null,
 			};
 
-			article.StatLines.Add($"Category: {PrettifyCategory(resource.Category)}");
-			if (resource.FoodBonus != 0) article.StatLines.Add($"Food bonus: +{resource.FoodBonus}");
-			if (resource.ShieldsBonus != 0) article.StatLines.Add($"Shields bonus: +{resource.ShieldsBonus}");
-			if (resource.CommerceBonus != 0) article.StatLines.Add($"Commerce bonus: +{resource.CommerceBonus}");
+			article.StatLines.Add(TrFormat("Category: {0}", PrettifyCategory(resource.Category)));
+			if (resource.FoodBonus != 0) article.StatLines.Add(TrFormat("Food bonus: +{0}", resource.FoodBonus));
+			if (resource.ShieldsBonus != 0) article.StatLines.Add(TrFormat("Shields bonus: +{0}", resource.ShieldsBonus));
+			if (resource.CommerceBonus != 0) article.StatLines.Add(TrFormat("Commerce bonus: +{0}", resource.CommerceBonus));
 			Tech prerequisite = gameData.GetTech(resource.Prerequisite);
-			if (prerequisite != null) article.StatLines.Add($"Requires: {prerequisite.Name}");
+			if (prerequisite != null) article.StatLines.Add(TrFormat("Requires: {0}", prerequisite.Name));
 
 			articles.Add(article);
 		}
@@ -335,11 +336,11 @@ public static class CodexCatalog {
 
 			CodexArticle article = NewArticle(gameData, terraform.CivilopediaEntry, terraform.Name);
 
-			if (terraform.TurnsToComplete > 0) article.StatLines.Add($"Turns to complete: {terraform.TurnsToComplete}");
+			if (terraform.TurnsToComplete > 0) article.StatLines.Add(TrFormat("Turns to complete: {0}", terraform.TurnsToComplete));
 			Tech prerequisite = gameData.GetTech(terraform.RequiredTech);
-			if (prerequisite != null) article.StatLines.Add($"Requires: {prerequisite.Name}");
-			if (terraform.RequiredResources.Count > 0) article.StatLines.Add($"Resources: {Join(terraform.RequiredResources.Select(r => r.Name))}");
-			if (terraform.Improvement != null) article.StatLines.Add($"Creates: {PrettifyKey(terraform.Improvement.key, null)}");
+			if (prerequisite != null) article.StatLines.Add(TrFormat("Requires: {0}", prerequisite.Name));
+			if (terraform.RequiredResources.Count > 0) article.StatLines.Add(TrFormat("Resources: {0}", Join(terraform.RequiredResources.Select(r => r.Name))));
+			if (terraform.Improvement != null) article.StatLines.Add(TrFormat("Creates: {0}", Tr(PrettifyKey(terraform.Improvement.key, null))));
 
 			articles.Add(article);
 		}
@@ -452,19 +453,19 @@ public static class CodexCatalog {
 
 	private static string PrettifyHurry(Government.HurryProductionType type) {
 		return type switch {
-			Government.HurryProductionType.CannotHurry => "Cannot hurry",
-			Government.HurryProductionType.ForcedLabor => "Forced labor",
-			Government.HurryProductionType.PaidLabor => "Paid labor",
+			Government.HurryProductionType.CannotHurry => Tr("Cannot hurry"),
+			Government.HurryProductionType.ForcedLabor => Tr("Forced labor"),
+			Government.HurryProductionType.PaidLabor => Tr("Paid labor"),
 			_ => type.ToString(),
 		};
 	}
 
 	private static string PrettifyCategory(ResourceCategory category) {
 		return category switch {
-			ResourceCategory.BONUS => "Bonus",
-			ResourceCategory.LUXURY => "Luxury",
-			ResourceCategory.STRATEGIC => "Strategic",
-			ResourceCategory.NONE => "None",
+			ResourceCategory.BONUS => Tr("Bonus"),
+			ResourceCategory.LUXURY => Tr("Luxury"),
+			ResourceCategory.STRATEGIC => Tr("Strategic"),
+			ResourceCategory.NONE => Tr("None"),
 			_ => category.ToString(),
 		};
 	}
