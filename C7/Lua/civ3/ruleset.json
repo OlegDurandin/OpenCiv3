@@ -12406,7 +12406,9 @@
     "maxScientificLeaders": 1,
     "scienceAgeMultiplier": 1.25,
     "sinkingChance": 0.5,
-    "sinkingChanceForSeafaringCivs": 0.25
+    "sinkingChanceForSeafaringCivs": 0.25,
+    "allowCulturalConversions": true,
+    "cultureFlipDivisor": 2000
   },
   "timeOptions": {
     "baseUnit": "years",

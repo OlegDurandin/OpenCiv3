@@ -75,10 +75,50 @@ namespace C7Engine {
 			city.foodStored = 0;
 			city.SetStoredShields(0);
 
+			TransferCity(city, warmonger);
+
+			victimNotice?.send();
+		}
+
+		// A city defects to the civilization whose culture swayed it (see
+		// CultureFlip). Like in Civ3, the units in it are lost; its buildings,
+		// citizens and stores are kept, except the palace.
+		public static void FlipCity(City city, Player newOwner) {
+			GameData gameData = EngineStorage.gameData;
+			Player previousOwner = city.owner;
+			if (previousOwner == newOwner) {
+				return;
+			}
+
+			foreach (MapUnit unit in city.location.unitsOnTile.Where(u => u.owner != newOwner).ToList()) {
+				// Units loaded in an army or a ship go with it.
+				if (gameData.mapUnits.Contains(unit)) {
+					gameData.RemoveUnit(unit);
+				}
+			}
+
+			string cityName = city.name;
+			Tile location = city.location;
+			TransferCity(city, newOwner);
+
+			if (previousOwner.isHuman) {
+				new MsgCityFlipped(previousOwner.id, cityName, newOwner.civilization.name, location, gained: false).send();
+			}
+			if (newOwner.isHuman) {
+				new MsgCityFlipped(newOwner.id, cityName, previousOwner.civilization.name, location, gained: true).send();
+			}
+		}
+
+		// Hands the city to its new owner: borders, production, the palace,
+		// the previous owner's capital and corruption follow.
+		private static void TransferCity(City city, Player newOwner) {
+			GameData gameData = EngineStorage.gameData;
+			Player previousOwner = city.owner;
+
 			previousOwner.cities.Remove(city);
-			warmonger.cities.Add(city);
-			city.owner = warmonger;
-			city.perPlayerCulture.TryAdd(warmonger, 0);
+			newOwner.cities.Add(city);
+			city.owner = newOwner;
+			city.perPlayerCulture.TryAdd(newOwner, 0);
 
 			// The palace is destroyed when its city is taken.
 			Building palace = gameData.Buildings.Find(x => x.isCenterOfEmpire);
@@ -96,16 +136,14 @@ namespace C7Engine {
 			// happen before choosing production, which looks at the network.
 			gameData.InvalidateCachedTradeNetwork();
 
-			// Change production to something the attacking player would be able to build
-			city.SetItemBeingProduced(ChooseProducible.Choose(city, warmonger));
+			// Change production to something the new owner would be able to build
+			city.SetItemBeingProduced(ChooseProducible.Choose(city, newOwner));
 
 			gameData.CheckForCivDestructionAndNotifyUi(previousOwner);
 			RelocateCapitalIfLost(previousOwner, palace);
 
 			previousOwner.DoCorruptionCalculations(gameData);
-			warmonger.DoCorruptionCalculations(gameData);
-
-			victimNotice?.send();
+			newOwner.DoCorruptionCalculations(gameData);
 		}
 
 		// Destroys a city that an enemy took, with the attacker taking the owner's gold.

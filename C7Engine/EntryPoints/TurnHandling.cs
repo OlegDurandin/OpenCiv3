@@ -91,6 +91,8 @@ namespace C7Engine {
 					player.UpdateHistory(gameData);
 				}
 
+				CultureFlip.CheckAllCities(gameData);
+
 				CheckVictory(gameData);
 
 				// Now that the turn is ending, do all the bookkeeping for the

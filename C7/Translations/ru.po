@@ -2093,6 +2093,14 @@ msgstr "В нашу столицу прибыл великий учёный: {0}
 msgid "Our {0} has been lost at sea!"
 msgstr "Наш корабль «{0}» погиб в море!"
 
+#: res://Game.cs
+msgid "The citizens of {0} have left {1} to join our civilization!"
+msgstr "Жители города {0} покинули державу {1} и присоединились к нам!"
+
+#: res://Game.cs
+msgid "The citizens of {0} have defected to {1}!"
+msgstr "Жители города {0} перешли к державе {1}!"
+
 #: res://Game_EmitMessages.cs
 msgid "Our civilization has entered an Age of Science!"
 msgstr "Наша держава вступила в век науки!"

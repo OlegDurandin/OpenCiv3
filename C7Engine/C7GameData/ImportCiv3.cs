@@ -107,6 +107,10 @@ namespace C7GameData {
 			ImportSavUnits();
 			ImportSavCities();
 			save.GameDifficulty = save.Difficulties[savData.Game.DifficultyID];
+			// The game setup option. The BIQ has a flag of the same name, a
+			// scenario property that is off in conquests.biq even though
+			// standard games have conversions on.
+			save.Rules.AllowCulturalConversions = savData.Game.AllowCulturalConversions;
 
 			ImportSavHistory();
 			ImportSavVictory();
