@@ -892,9 +892,18 @@ namespace C7GameData {
 				year = 1, // TODO: Implement in-game year tracking
 				totalCulture = 0
 			});
+			InvalidateTradeRoutesFor(building);
 		}
 		public void RemoveBuilding(CityBuilding building) {
 			constructed_buildings.Remove(building);
+			InvalidateTradeRoutesFor(building.building);
+		}
+
+		// Harbors and airports are part of the trade network.
+		private static void InvalidateTradeRoutesFor(Building building) {
+			if (building.allowsWaterTrade || building.allowsAirTrade) {
+				EngineStorage.gameData?.InvalidateCachedTradeNetwork();
+			}
 		}
 
 		public void AddUnit(UnitPrototype proto, GameData gameData) {

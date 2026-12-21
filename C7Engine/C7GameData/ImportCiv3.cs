@@ -2088,6 +2088,8 @@ namespace C7GameData {
 				(t.EnablesMutualProtection, SaveTech.Flag.EnablesMutualProtection),
 				(t.EnablesMilitaryAlliances, SaveTech.Flag.EnablesMilitaryAlliances),
 				(t.EnablesTradeEmbargoes, SaveTech.Flag.EnablesTradeEmbargoes),
+				(t.EnablesTradeOverSea, SaveTech.Flag.EnablesTradeOverSea),
+				(t.EnablesTradeOverOcean, SaveTech.Flag.EnablesTradeOverOcean),
 			}
 			.Where(t => t.Item1)
 			.Select(t => t.Item2);

@@ -62,6 +62,8 @@ namespace C7Engine {
 				BarbarianInteractions.SpawnBarbarians(gameData);
 
 				gameData.turn++;
+				// Blockades and techs learned last turn change the trade routes.
+				gameData.InvalidateCachedTradeNetwork();
 				foreach (Player player in gameData.players) {
 					if (player.GAHasEnded) {
 						new MsgGoldenAgeEnded(player.id).send();
