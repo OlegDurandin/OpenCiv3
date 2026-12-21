@@ -179,6 +179,37 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		Assert.Null(Negotiation.WhatDoYouWant(gameData, seller, buyer, new TradeOffer { gold = 5000 }));
 	}
 
+	// The buyer, made human, bought the seller's wine for gold 20 turns ago.
+	private void ADealWithAHumanRunsOut() {
+		buyer.isHuman = true;
+		GiveSources(sellerCapital, wine, 2);
+		buyer.gold = 1000;
+		buyer.ExecuteDeal(gameData, seller, new TradeOffer { resources = { wine } }, new TradeOffer { gold = 100 });
+		gameData.turn = 20;
+		Trade.ExpireDeals(gameData);
+	}
+
+	[Fact]
+	public void TheAIOffersToRenewADealThatRanOut() {
+		ADealWithAHumanRunsOut();
+		Assert.False(Has(buyerCapital, wine));
+
+		var renewal = Trade.RenewalFor(gameData, seller, buyer).Value;
+
+		Assert.Equal(new[] { wine }, renewal.aiGives.resources);
+		Assert.False(renewal.aiWants.IsEmpty());
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, renewal.aiWants, renewal.aiGives));
+		Assert.Null(Trade.RenewalFor(gameData, seller, buyer));
+	}
+
+	[Fact]
+	public void AFuriousAIRenewsNothing() {
+		ADealWithAHumanRunsOut();
+		seller.playerRelationships[buyer.id].attitudeMemory = 30;
+
+		Assert.Null(Trade.RenewalFor(gameData, seller, buyer));
+	}
+
 	[Fact]
 	public void TheLastSourceIsNotForSale() {
 		GiveSources(sellerCapital, wine, 1);

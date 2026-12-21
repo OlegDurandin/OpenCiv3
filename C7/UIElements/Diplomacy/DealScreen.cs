@@ -43,7 +43,11 @@ public partial class DealScreen : TextureRect {
 	TradeOffer opponentOffer = new();
 	TradeOffer humanOffer = new();
 
-	public DealScreen(ID humanPlayer, ID opponentPlayer, TradeOffer humanGives, TradeOffer humanWants) {
+	// What the opponent says first, untranslated, or null.
+	private string greeting;
+
+	public DealScreen(ID humanPlayer, ID opponentPlayer, TradeOffer humanGives, TradeOffer humanWants, string greeting = null) {
+		this.greeting = greeting;
 		this.humanPlayerId = humanPlayer;
 		this.opponentPlayerId = opponentPlayer;
 		this.humanOffer = humanGives;
@@ -184,7 +188,7 @@ public partial class DealScreen : TextureRect {
 
 			// And the text from the opponent, if they reject a deal.
 			opponentResponse = new();
-			opponentResponse.Text = Tr("\"Let's get down to business...\"");
+			opponentResponse.Text = Tr(greeting ?? "\"Let's get down to business...\"");
 			opponentResponse.SetPosition(new Vector2(512 - 205, 345));
 			opponentResponse.Theme = fontTheme;
 			AddChild(opponentResponse);

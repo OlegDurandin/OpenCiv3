@@ -830,6 +830,11 @@ msgstr "«Отдайте это, иначе пожалеете!»"
 msgid "\"We will not be intimidated!\""
 msgstr "«Нас не запугать!»"
 
+#. Said by an AI offering to renew a deal that ran out.
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "\"Our deal has run its course. Shall we renew it?\""
+msgstr "«Срок нашей сделки истёк. Продлим её?»"
+
 #: res://UIElements/Diplomacy/DealScreen.cs
 msgid "\"What will you give us for this?\""
 msgstr "«Что вы дадите нам за это?»"
