@@ -128,7 +128,7 @@ public partial class UnitLayer : LooseLayer {
 
 		inst.SetPosition(framePosition);
 
-		Color civColor = TextureLoader.LoadColor(unit.owner.GetPlayerColor());
+		Color civColor = TextureLoader.LoadColor(unit.GetDisplayedColor(looseView.mapView.game.controller));
 		int nextFrame = inst.GetNextFrameByProgress(animName, appearance.progress);
 		inst.material.SetShaderParameter("tintColor", new Vector3(civColor.R, civColor.G, civColor.B));
 

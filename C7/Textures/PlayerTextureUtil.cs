@@ -24,6 +24,19 @@ public static class PlayerTextureUtil {
 		return colorsInUseCache[player.id];
 	}
 
+	/// <summary>
+	/// Returns the color index `viewer` sees on this unit's uniform. A unit with
+	/// hidden nationality (the Privateer) wears the barbarian color for everyone
+	/// but its owner.
+	/// </summary>
+	public static int GetDisplayedColor(this MapUnit unit, Player viewer) {
+		if (unit.NationalityVisibleTo(viewer)) {
+			return unit.owner.GetPlayerColor();
+		}
+		Player barbarians = EngineStorage.gameData.players.FirstOrDefault(p => p.isBarbarians);
+		return (barbarians ?? unit.owner).GetPlayerColor();
+	}
+
 	// If the player's primary color is in use, fall back to their secondary color.
 	// This may already be in use, but that's ok; we don't have a third
 	// color for each civ to fall back to.

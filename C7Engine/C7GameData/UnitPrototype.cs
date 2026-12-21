@@ -128,6 +128,19 @@ namespace C7GameData {
 			}
 		}
 
+		// Civ3's "Hidden Nationality" (the Privateer): the unit can fight, and be
+		// fought, without a declaration of war. See MapUnit_HiddenNationality.
+		public bool hiddenNationality {
+			get => flags.Contains(SaveUnitPrototype.Flag.HiddenNationality);
+			set {
+				if (value) {
+					flags.Add(SaveUnitPrototype.Flag.HiddenNationality);
+				} else {
+					flags.Remove(SaveUnitPrototype.Flag.HiddenNationality);
+				}
+			}
+		}
+
 		public HashSet<string> categories = new HashSet<string>();
 
 		public HashSet<UnitAction> actions = [];

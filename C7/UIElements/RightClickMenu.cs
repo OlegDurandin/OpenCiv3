@@ -262,18 +262,22 @@ public partial class RightClickTileMenu : RightClickMenu {
 
 			if (tile.cityAtTile == null) {
 				foreach (MapUnit unit in nonPlayerUnits) {
-					AddItem($"{unit.owner.civilization.noun} {unit.Describe()}", null);
+					AddItem($"{Nationality(unit)} {unit.Describe()}", null);
 				}
 			} else {
 				// TODO: This isn't necessarily the top unit, get that code to an accessible
 				// location and then use it here.
 				MapUnit unit = nonPlayerUnits[0];
-				AddItem($"{unit.owner.civilization.noun} {unit.Describe()}", null);
+				AddItem($"{Nationality(unit)} {unit.Describe()}", null);
 			}
 
-			if (!nonPlayerUnits[0].owner.isBarbarians)
+			if (!nonPlayerUnits[0].owner.isBarbarians && nonPlayerUnits[0].NationalityVisibleTo(game.controller))
 				AddItem($"Contact {nonPlayerUnits[0].owner.civilization.name}", contactCiv);
 		}
+	}
+
+	private string Nationality(MapUnit unit) {
+		return unit.NationalityVisibleTo(game.controller) ? unit.owner.civilization.noun : "Unknown";
 	}
 
 	private static void ApplyAltItemOverrides(Button menuItem) {

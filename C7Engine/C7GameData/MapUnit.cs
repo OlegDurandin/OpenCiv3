@@ -477,6 +477,9 @@ namespace C7GameData {
 				}
 				if (hasForeignUnits) {
 					if (distanceToTile == 1) {
+						if (CanAttackWithoutWar(tile)) {
+							return Intent.Fight;
+						}
 						if (EngineStorage.gameData.AreInLockedPeace(unitOwner, foreignOwner)) {
 							return Intent.NoticeAlliance;
 						}
