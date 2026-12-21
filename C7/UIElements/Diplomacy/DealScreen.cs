@@ -39,6 +39,7 @@ public partial class DealScreen : TextureRect {
 	TradeOfferUi humanOfferUi;
 
 	Button acceptDeal;
+	Button demandTribute;
 	Label opponentResponse;
 
 	TradeOffer opponentOffer = new();
@@ -150,6 +151,15 @@ public partial class DealScreen : TextureRect {
 			acceptDeal.Pressed += AttemptDeal;
 			AddChild(acceptDeal);
 
+			// Asking for something while offering nothing can be a demand.
+			demandTribute = new();
+			demandTribute.Text = Tr("\"Give us this, or else!\"");
+			demandTribute.SetPosition(new Vector2(512 + 25, 650));
+			demandTribute.Theme = fontTheme;
+			demandTribute.Pressed += DemandTribute;
+			demandTribute.Visible = false;
+			AddChild(demandTribute);
+
 			Button goodbye = new();
 			goodbye.Text = Tr("\"Never mind...\"");
 			goodbye.SetPosition(new Vector2(512 - 205, 670));
@@ -185,6 +195,21 @@ public partial class DealScreen : TextureRect {
 		});
 	}
 
+	private void DemandTribute() {
+		EngineStorage.ReadGameData((GameData gD) => {
+			Player opponentPlayer = gD.players.Find(x => x.id == opponentPlayerId);
+			Player humanPlayer = gD.players.Find(x => x.id == humanPlayerId);
+			if (Tribute.DemandFromAI(gD, humanPlayer, opponentPlayer, opponentOffer)) {
+				GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId);
+			} else if (AtWar(humanPlayer, opponentPlayer)) {
+				GetParent<Diplomacy>().Hide();
+			} else {
+				opponentResponse.Text = Tr("\"We will not be intimidated!\"");
+				demandTribute.Visible = false;
+			}
+		});
+	}
+
 	// What the opponent says about the deal on the table.
 	private string Response(GameData gD, Player opponentPlayer, Player humanPlayer) {
 		bool peace = humanOffer.partOfPeaceTreaty || opponentOffer.partOfPeaceTreaty;
@@ -203,6 +228,8 @@ public partial class DealScreen : TextureRect {
 			Player humanPlayer = gD.players.Find(x => x.id == humanPlayerId);
 
 			opponentResponse.Text = Response(gD, opponentPlayer, humanPlayer);
+			demandTribute.Visible = !AtWar(humanPlayer, opponentPlayer) && humanOffer.IsEmpty() && !humanOffer.HasAgreements()
+				&& !opponentOffer.IsEmpty() && !opponentOffer.HasAgreements();
 		});
 	}
 }

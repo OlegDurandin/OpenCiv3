@@ -822,6 +822,27 @@ msgstr "Торговое эмбарго против: {0}"
 msgid "We wish to establish an embassy ({0} gold)."
 msgstr "Мы хотим открыть у вас посольство ({0} зол.)."
 
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "\"Give us this, or else!\""
+msgstr "«Отдайте это, иначе пожалеете!»"
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "\"We will not be intimidated!\""
+msgstr "«Нас не запугать!»"
+
+#. {0} is the leader, {1} the civilization (plural noun), {2} what they demand.
+#: res://Game_EmitMessages.cs
+msgid "{0} of the {1} demands {2} from us. Give it to them, or face the consequences!"
+msgstr "{0} ({1}) требует от нас: {2}. Отдайте, или пожалеете!"
+
+#: res://Game_EmitMessages.cs
+msgid "Very well, take it."
+msgstr "Хорошо, берите."
+
+#: res://Game_EmitMessages.cs
+msgid "Never!"
+msgstr "Никогда!"
+
 #: res://UIElements/Diplomacy/TradingTree.cs
 msgid "Technology"
 msgstr "Технологии"

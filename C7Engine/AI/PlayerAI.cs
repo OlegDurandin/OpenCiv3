@@ -34,6 +34,9 @@ namespace C7Engine {
 			MaybeMakePeaceWithOtherAIs(player, gameData);
 			await MaybeOfferPeaceToHumans(player, gameData);
 			MaybeEstablishEmbassy(player, gameData);
+			if (GameData.rng.Next(100) < 10) {
+				await MaybeDemandTribute(player, gameData);
+			}
 			if (GameData.rng.Next(100) < 20) {
 				MaybeRecruitAllies(player, gameData);
 			}
@@ -181,6 +184,36 @@ namespace C7Engine {
 					continue;
 				}
 				us.ExecuteDeal(gameData, them, weWant, weGive);
+				return;
+			}
+		}
+
+		// Demands tribute from someone weak we don't like, at most one a turn
+		// (see Tribute).
+		public static async Task MaybeDemandTribute(Player us, GameData gameData) {
+			foreach (Player victim in gameData.players.ToList()) {
+				TradeOffer demand = Tribute.DemandFor(us, victim, gameData);
+				if (demand == null) {
+					continue;
+				}
+				us.playerRelationships[victim.id].lastTributeDemandTurn = gameData.turn;
+				log.Information($"{us} demands tribute from {victim}: {demand}");
+
+				bool pays;
+				if (victim.isHuman) {
+					new MsgTributeDemand(us, victim, demand).send();
+					MsgTributeAnswer answer = await EngineStorage.WaitForMessageToEngine<MsgTributeAnswer>();
+					pays = answer.pay;
+				} else {
+					victim.playerRelationships[us.id].attitudeMemory += Tribute.DemandResentment;
+					pays = Tribute.GivesIn(victim, us, gameData);
+				}
+
+				if (pays) {
+					Tribute.Pay(gameData, us, victim, demand);
+				} else {
+					Tribute.Refused(gameData, us, victim, Tribute.AttacksWhenRefused(us, victim, gameData, GameData.rng.Next(100)));
+				}
 				return;
 			}
 		}
