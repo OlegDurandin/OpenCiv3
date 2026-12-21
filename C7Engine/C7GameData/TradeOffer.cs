@@ -24,6 +24,13 @@ namespace C7GameData {
 		// Civilizations the giver introduces the receiver to.
 		public List<Player> contacts = new();
 
+		// Agreements, which bind both sides: the deal screen puts them in
+		// both offers (see Treaties).
+		public bool rightOfPassage = false;
+		public bool mutualProtection = false;
+		public Player allianceAgainst = null;
+		public Player embargoAgainst = null;
+
 		// Calculate how much this trade offer is worth for a given player. This
 		// has to be per-player because tech costs vary based on how many civs
 		// a player have already researched the tech.
@@ -58,8 +65,16 @@ namespace C7GameData {
 				&& !worldMap && !territoryMap && contacts.Count == 0;
 		}
 
+		public bool HasAgreements() {
+			return rightOfPassage || mutualProtection || allianceAgainst != null || embargoAgainst != null;
+		}
+
 		public void Clear() {
 			partOfPeaceTreaty = false;
+			rightOfPassage = false;
+			mutualProtection = false;
+			allianceAgainst = null;
+			embargoAgainst = null;
 			gold = null;
 			techs.Clear();
 			goldPerTurn = null;
@@ -91,6 +106,18 @@ namespace C7GameData {
 				pieces.Add("territory map");
 			}
 			pieces.AddRange(contacts.Select(c => $"contact with {c}"));
+			if (rightOfPassage) {
+				pieces.Add("right of passage");
+			}
+			if (mutualProtection) {
+				pieces.Add("mutual protection pact");
+			}
+			if (allianceAgainst != null) {
+				pieces.Add($"alliance against {allianceAgainst}");
+			}
+			if (embargoAgainst != null) {
+				pieces.Add($"embargo against {embargoAgainst}");
+			}
 			return string.Join(",", pieces);
 		}
 	}

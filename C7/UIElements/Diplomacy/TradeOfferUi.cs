@@ -63,6 +63,10 @@ public partial class TradeOfferUi : Tree {
 						offerUpdated();
 						RefreshUiForOffer();
 					});
+				} else if (items.IsAgreement(key)) {
+					// Agreements bind both sides.
+					items.RemoveFrom(currentOffer, key);
+					other.items.RemoveFrom(other.currentOffer, key);
 				} else {
 					items.RemoveFrom(currentOffer, key);
 				}

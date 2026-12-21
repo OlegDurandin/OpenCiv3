@@ -14,6 +14,8 @@ public class TradeItems {
 	public const string GoldPerTurnKey = "gpt";
 	public const string WorldMapKey = "map:world";
 	public const string TerritoryMapKey = "map:territory";
+	public const string RightOfPassageKey = "rop";
+	public const string MutualProtectionKey = "mpp";
 
 	public readonly int gold;
 	public readonly int maxGoldPerTurn;
@@ -23,6 +25,7 @@ public class TradeItems {
 	public readonly bool worldMap;
 	public readonly bool territoryMap;
 	public readonly List<Player> contacts;
+	public readonly Treaties.Options agreements;
 
 	public TradeItems(GameData gameData, Player giver, Player receiver, List<Tech> techs) {
 		gold = giver.gold;
@@ -34,7 +37,27 @@ public class TradeItems {
 		worldMap = Trade.CanGiveWorldMap(giver, receiver);
 		territoryMap = Trade.CanGiveTerritoryMap(giver, receiver);
 		contacts = Trade.ContactsFor(gameData, giver, receiver);
+		agreements = Treaties.Available(gameData, giver, receiver);
 	}
+
+	public static string AllianceKey(Player p) => "ally:" + p.id;
+	public static string EmbargoKey(Player p) => "embargo:" + p.id;
+
+	// The agreements the two could sign, which go on both sides of the table.
+	public IEnumerable<string> AgreementKeys() {
+		List<string> keys = new();
+		if (agreements.rightOfPassage) {
+			keys.Add(RightOfPassageKey);
+		}
+		if (agreements.mutualProtection) {
+			keys.Add(MutualProtectionKey);
+		}
+		keys.AddRange(agreements.allianceTargets.Select(AllianceKey));
+		keys.AddRange(agreements.embargoTargets.Select(EmbargoKey));
+		return keys;
+	}
+
+	public bool IsAgreement(string key) => AgreementKeys().Contains(key);
 
 	public static string Key(Tech t) => "tech:" + t.Name;
 	public static string Key(Resource r) => "res:" + r.Key;
@@ -47,7 +70,8 @@ public class TradeItems {
 			.Concat(strategics.Select(Key))
 			.Concat(worldMap ? new[] { WorldMapKey } : Array.Empty<string>())
 			.Concat(territoryMap ? new[] { TerritoryMapKey } : Array.Empty<string>())
-			.Concat(contacts.Select(Key));
+			.Concat(contacts.Select(Key))
+			.Concat(AgreementKeys());
 	}
 
 	public bool IsIn(TradeOffer offer, string key) {
@@ -56,6 +80,10 @@ public class TradeItems {
 			GoldPerTurnKey => offer.goldPerTurn.HasValue,
 			WorldMapKey => offer.worldMap,
 			TerritoryMapKey => offer.territoryMap,
+			RightOfPassageKey => offer.rightOfPassage,
+			MutualProtectionKey => offer.mutualProtection,
+			_ when offer.allianceAgainst != null && key == AllianceKey(offer.allianceAgainst) => true,
+			_ when offer.embargoAgainst != null && key == EmbargoKey(offer.embargoAgainst) => true,
 			_ => offer.techs.Any(t => Key(t) == key) || offer.resources.Any(r => Key(r) == key)
 				|| offer.contacts.Any(p => Key(p) == key),
 		};
@@ -74,6 +102,20 @@ public class TradeItems {
 			case TerritoryMapKey:
 				offer.territoryMap = !offer.worldMap;
 				return;
+			case RightOfPassageKey:
+				offer.rightOfPassage = true;
+				return;
+			case MutualProtectionKey:
+				offer.mutualProtection = true;
+				return;
+		}
+		Player enemy = agreements.allianceTargets.Find(p => AllianceKey(p) == key);
+		if (enemy != null) {
+			offer.allianceAgainst = enemy;
+		}
+		Player target = agreements.embargoTargets.Find(p => EmbargoKey(p) == key);
+		if (target != null) {
+			offer.embargoAgainst = target;
 		}
 		Tech tech = techs.Find(t => Key(t) == key);
 		if (tech != null) {
@@ -103,6 +145,18 @@ public class TradeItems {
 			case TerritoryMapKey:
 				offer.territoryMap = false;
 				return;
+			case RightOfPassageKey:
+				offer.rightOfPassage = false;
+				return;
+			case MutualProtectionKey:
+				offer.mutualProtection = false;
+				return;
+		}
+		if (offer.allianceAgainst != null && key == AllianceKey(offer.allianceAgainst)) {
+			offer.allianceAgainst = null;
+		}
+		if (offer.embargoAgainst != null && key == EmbargoKey(offer.embargoAgainst)) {
+			offer.embargoAgainst = null;
 		}
 		offer.techs.RemoveAll(t => Key(t) == key);
 		offer.resources.RemoveAll(r => Key(r) == key);
@@ -120,6 +174,18 @@ public class TradeItems {
 				return Tr("World Map");
 			case TerritoryMapKey:
 				return Tr("Territory Map");
+			case RightOfPassageKey:
+				return Tr("Right of Passage");
+			case MutualProtectionKey:
+				return Tr("Mutual Protection Pact");
+		}
+		Player enemy = agreements.allianceTargets.Find(p => AllianceKey(p) == key);
+		if (enemy != null) {
+			return TrFormat("Military Alliance against {0}", TrName(enemy.civilization.name));
+		}
+		Player target = agreements.embargoTargets.Find(p => EmbargoKey(p) == key);
+		if (target != null) {
+			return TrFormat("Trade Embargo against {0}", TrName(target.civilization.name));
 		}
 		Tech tech = techs.Find(t => Key(t) == key);
 		if (tech != null) {

@@ -285,4 +285,49 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		Assert.True(Has(buyerCapital, wine));
 		Assert.True(seller.gold > sellerGold);
 	}
+
+	[Fact]
+	public void AnEmbassyCostsDistanceTimesLevelPlusTwentyPlusSize() {
+		int expected = 4 * buyerCapital.SizeLevel() + 20 + buyerCapital.residents.Count;
+
+		Assert.Equal(expected, Treaties.EmbassyCost(seller, buyerCapital.owner));
+	}
+
+	[Fact]
+	public void AnEmbassyNeedsWritingAndGold() {
+		int cost = Treaties.EmbassyCost(seller, buyer).Value;
+		seller.gold = cost;
+		Assert.False(Treaties.CanEstablishEmbassy(seller, buyer, gameData));
+
+		KnowTech(seller, t => t.EnablesDiplomats);
+		Assert.True(Treaties.CanEstablishEmbassy(seller, buyer, gameData));
+
+		Treaties.EstablishEmbassy(seller, buyer, gameData);
+		Assert.True(Treaties.HasEmbassy(seller, buyer));
+		Assert.False(Treaties.HasEmbassy(buyer, seller));
+		Assert.Equal(0, seller.gold);
+		Assert.False(Treaties.CanEstablishEmbassy(seller, buyer, gameData));
+	}
+
+	[Fact]
+	public void AnAIWithGoldToSpareSetsUpAnEmbassy() {
+		KnowTech(seller, t => t.EnablesDiplomats);
+		seller.gold = 3 * Treaties.EmbassyCost(seller, buyer).Value;
+
+		PlayerAI.MaybeEstablishEmbassy(seller, gameData);
+
+		Assert.True(Treaties.HasEmbassy(seller, buyer) || Treaties.HasEmbassy(seller, stranger));
+	}
+
+	[Fact]
+	public void AnEmbargoStopsResourceSales() {
+		GiveSources(sellerCapital, wine, 2);
+		Sell(wine);
+		TradeOffer embargo = new() { embargoAgainst = buyer };
+
+		seller.ExecuteDeal(gameData, stranger, embargo, embargo);
+
+		Assert.False(Has(buyerCapital, wine));
+		Assert.Empty(Trade.ResourcesFor(gameData, seller, buyer));
+	}
 }

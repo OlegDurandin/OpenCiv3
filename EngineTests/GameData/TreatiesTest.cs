@@ -1,0 +1,262 @@
+using System.Linq;
+using C7Engine;
+using C7GameData;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+public class TreatiesTest {
+	private readonly C7GameData.GameData gameData;
+	private readonly Player us;
+	private readonly Player them;
+	private readonly Player enemy;
+	private readonly Player bystander;
+	private readonly Tech writing = new() { id = ID.FromString("tech-901"), Name = "Writing", EnablesDiplomats = true, EnablesMilitaryAlliances = true };
+	private readonly Tech mapMaking = new() { id = ID.FromString("tech-902"), Name = "Map Making", EnablesRightOfPassage = true };
+	private readonly Tech nationalism = new() { id = ID.FromString("tech-903"), Name = "Nationalism", EnablesMutualProtection = true, EnablesTradeEmbargoes = true };
+
+	public TreatiesTest() {
+		gameData = new C7GameData.GameData() {
+			gameDifficulty = new Difficulty(),
+			rules = new Rules() { DefaultDealDuration = 20 },
+		};
+		gameData.techs.AddRange([writing, mapMaking, nationalism]);
+		EngineStorage.InitializeGameDataForTests(gameData);
+		EngineStorage.messagesToUI.Clear();
+		us = MakePlayer("us", 1);
+		them = MakePlayer("them", 2);
+		enemy = MakePlayer("enemy", 3);
+		bystander = MakePlayer("bystander", 4);
+		gameData.players.AddRange([us, them, enemy, bystander]);
+		foreach (Player a in gameData.players) {
+			foreach (Player b in gameData.players) {
+				a.EnsureRelationshipExists(b);
+			}
+		}
+	}
+
+	private static Player MakePlayer(string name, int number) {
+		return new Player() {
+			id = ID.FromString($"Player-{number}"),
+			civilization = new Civilization(name),
+			government = new Government() { name = name },
+		};
+	}
+
+	private void Know(Player p, params Tech[] techs) {
+		foreach (Tech t in techs) {
+			p.knownTechs.Add(t.id);
+		}
+	}
+
+	private void Embassy(Player owner, Player host) {
+		owner.playerRelationships[host.id].hasEmbassy = true;
+	}
+
+	private int Points(Player ai, Player other) => Attitude.Points(ai, other, gameData);
+
+	private void Sign(TradeOffer agreements) {
+		us.ExecuteDeal(gameData, them, agreements, agreements);
+	}
+
+	[Fact]
+	public void AgreementsNeedAnEmbassyOnEitherSide() {
+		Know(us, writing, mapMaking, nationalism);
+		Assert.False(Treaties.Available(gameData, us, them).Any);
+
+		Embassy(them, us);
+		Treaties.Options options = Treaties.Available(gameData, us, them);
+
+		Assert.True(options.rightOfPassage);
+		Assert.True(options.mutualProtection);
+		Assert.Equal(new[] { enemy, bystander }, options.allianceTargets);
+		Assert.Equal(new[] { enemy, bystander }, options.embargoTargets);
+	}
+
+	[Fact]
+	public void EachAgreementNeedsItsTechOnOneSide() {
+		Embassy(us, them);
+		Assert.False(Treaties.Available(gameData, us, them).Any);
+
+		Know(them, nationalism);
+		Treaties.Options options = Treaties.Available(gameData, us, them);
+
+		Assert.False(options.rightOfPassage);
+		Assert.True(options.mutualProtection);
+		Assert.Empty(options.allianceTargets);
+		Assert.NotEmpty(options.embargoTargets);
+	}
+
+	[Fact]
+	public void NothingButPeaceIsSignedAtWar() {
+		Know(us, writing, mapMaking, nationalism);
+		Embassy(us, them);
+		us.DeclareWarOn(them, gameData.turn);
+
+		Assert.False(Treaties.Available(gameData, us, them).Any);
+	}
+
+	[Fact]
+	public void ARightOfPassageLastsTwentyTurnsAndWarmsTheAIUp() {
+		Sign(new TradeOffer() { rightOfPassage = true });
+
+		Assert.True(PlayerRelationship.HaveActiveRightOfPassage(us, them));
+		Assert.Equal(-5, Points(them, us));
+
+		gameData.turn = 20;
+		Trade.ExpireDeals(gameData);
+		Assert.False(PlayerRelationship.HaveActiveRightOfPassage(us, them));
+		Assert.True(PlayerRelationship.AtPeace(us, them));
+	}
+
+	[Fact]
+	public void APactBringsThePartnerIntoTheWar() {
+		Sign(new TradeOffer() { mutualProtection = true });
+
+		enemy.DeclareWarOn(them, gameData.turn);
+
+		Assert.True(PlayerRelationship.AtWar(us, enemy));
+		Assert.False(PlayerRelationship.AtWar(us, them));
+		Assert.False(PlayerRelationship.AtWar(bystander, enemy));
+	}
+
+	[Fact]
+	public void HonoringAPactIsNoBetrayal() {
+		Sign(new TradeOffer() { mutualProtection = true });
+
+		enemy.DeclareWarOn(them, gameData.turn);
+
+		// The bystander only saw the enemy start a war.
+		Assert.Equal(0, Points(bystander, us));
+		Assert.Equal(1, Points(bystander, enemy));
+	}
+
+	[Fact]
+	public void AnAllianceTakesBothToWar() {
+		Sign(new TradeOffer() { allianceAgainst = enemy });
+
+		Assert.True(PlayerRelationship.AtWar(us, enemy));
+		Assert.True(PlayerRelationship.AtWar(them, enemy));
+		Assert.True(Treaties.AlliedAgainst(us, them, enemy));
+		Assert.True(Treaties.HasAllianceAgainst(them, enemy));
+	}
+
+	[Fact]
+	public void ASeparatePeaceBreaksTheAlliance() {
+		Sign(new TradeOffer() { allianceAgainst = enemy });
+		int before = Points(them, us);
+		int bystanderBefore = Points(bystander, us);
+
+		PlayerRelationship.SignPeaceAfterWar(us, enemy, gameData);
+
+		Assert.False(Treaties.AlliedAgainst(us, them, enemy));
+		Assert.False(Treaties.HasAllianceAgainst(them, enemy));
+		// +4 for the betrayal, +2 for the alliance and +3 for the common
+		// enemy that are gone.
+		Assert.Equal(before + 4 + 2 + 3, Points(them, us));
+		Assert.Equal(bystanderBefore + 1, Points(bystander, us));
+	}
+
+	[Fact]
+	public void AttackingAPartnerBreaksEveryAgreement() {
+		Sign(new TradeOffer() { rightOfPassage = true, mutualProtection = true });
+
+		us.DeclareWarOn(them, gameData.turn);
+
+		Assert.Empty(them.playerRelationships[us.id].multiTurnDeals);
+		// 4 for the war, 4 for each of the two agreements.
+		Assert.Equal(4 + 8, Points(them, us));
+		// 1 for the war, 1 for each agreement.
+		Assert.Equal(1 + 2, Points(bystander, us));
+	}
+
+	[Fact]
+	public void AnEmbargoStopsTradeAndAngersItsTarget() {
+		Sign(new TradeOffer() { embargoAgainst = enemy });
+
+		Assert.True(Treaties.Embargoed(us, enemy));
+		Assert.True(Treaties.Embargoed(enemy, them));
+		Assert.False(Treaties.Embargoed(us, bystander));
+		Assert.Equal(20, Points(enemy, us) + Points(enemy, them));
+	}
+
+	[Fact]
+	public void AnEmbassyWarmsTheHostUp() {
+		Embassy(us, them);
+
+		Assert.Equal(-2, Points(them, us));
+		Assert.Equal(0, Points(us, them));
+	}
+
+	[Fact]
+	public void TheAIGrantsPassageOnlyToThoseItDoesntDislike() {
+		TradeOffer passage = new() { rightOfPassage = true };
+
+		Assert.Equal(50, Treaties.Price(them, us, passage, gameData));
+
+		them.playerRelationships[us.id].giftGold = 50;
+		Assert.Equal(0, Treaties.Price(them, us, passage, gameData));
+
+		them.playerRelationships[us.id].attitudeMemory = 10;
+		Assert.Null(Treaties.Price(them, us, passage, gameData));
+	}
+
+	[Fact]
+	public void TheAISignsAPactOnlyWithFriends() {
+		TradeOffer pact = new() { mutualProtection = true };
+		Assert.Null(Treaties.Price(them, us, pact, gameData));
+
+		them.playerRelationships[us.id].giftGold = 50;
+		Assert.Equal(100, Treaties.Price(them, us, pact, gameData));
+	}
+
+	[Fact]
+	public void TheAIJoinsAWarOnlyAgainstSomeoneItLikesLess() {
+		TradeOffer alliance = new() { allianceAgainst = enemy };
+		Assert.Null(Treaties.Price(them, us, alliance, gameData));
+
+		them.playerRelationships[enemy.id].attitudeMemory = 5;
+		Assert.Equal(100, Treaties.Price(them, us, alliance, gameData));
+
+		them.playerRelationships[enemy.id].attitudeMemory = 20;
+		Assert.Equal(0, Treaties.Price(them, us, alliance, gameData));
+	}
+
+	[Fact]
+	public void TheAIAcceptsAnAgreementForItsPrice() {
+		TradeOffer passage = new() { rightOfPassage = true };
+		Assert.False(them.WouldAcceptDealFrom(gameData, us, passage, passage));
+
+		TradeOffer paid = new() { rightOfPassage = true, gold = 50 };
+		us.gold = 50;
+		Assert.True(them.WouldAcceptDealFrom(gameData, us, paid, passage));
+
+		them.ExecuteDeal(gameData, us, paid, passage);
+		Assert.True(PlayerRelationship.HaveActiveRightOfPassage(us, them));
+		Assert.Equal(0, us.gold);
+	}
+
+	[Fact]
+	public void AnAlliedAIHoldsOutForItsAlly() {
+		Sign(new TradeOffer() { allianceAgainst = enemy });
+		gameData.turn = 30;
+
+		Assert.Null(PeaceTalks.Price(us, enemy, gameData));
+		Assert.Null(PeaceTalks.Price(them, enemy, gameData));
+		Assert.NotNull(PeaceTalks.Price(enemy, us, gameData));
+	}
+
+	[Fact]
+	public void AnAIAtWarRecruitsAnAlly() {
+		Know(us, writing);
+		Embassy(us, them);
+		us.DeclareWarOn(enemy, gameData.turn);
+		them.playerRelationships[enemy.id].attitudeMemory = 20;
+		them.playerRelationships[us.id].giftGold = 50;
+
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+
+		Assert.True(Treaties.AlliedAgainst(us, them, enemy));
+		Assert.True(PlayerRelationship.AtWar(them, enemy));
+	}
+}

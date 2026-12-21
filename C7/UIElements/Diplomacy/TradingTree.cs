@@ -28,16 +28,22 @@ public partial class TradingTree : Tree {
 		// Match the size of the texture used in the deal screen.
 		this.Size = new Vector2(190, 400);
 
-		if (requiresPeaceTreaty) {
+		// At war only a peace treaty can be signed; at peace, the other
+		// agreements.
+		List<string> agreementKeys = items.AgreementKeys().ToList();
+		if (requiresPeaceTreaty || agreementKeys.Count > 0) {
 			diplomacyHeader = this.CreateItem(root);
 			diplomacyHeader.SetText(0, Tr("Diplomatic Agreements"));
-			diplomacyHeader.Collapsed = false;
+			diplomacyHeader.Collapsed = !requiresPeaceTreaty;
 			headers["diplomacy"] = diplomacyHeader;
-
+		}
+		if (requiresPeaceTreaty) {
 			peaceTreaty = this.CreateItem(diplomacyHeader);
 			peaceTreaty.SetText(0, Tr("Peace Treaty"));
-
-			// TODO: right of passage, mutual protection pacts, ect.
+		} else {
+			foreach (string key in agreementKeys) {
+				AddItem(diplomacyHeader, key);
+			}
 		}
 
 		TreeItem goldHeader = AddHeader(root, "gold", TrFormat("Gold ({0} in treasury)", items.gold));
@@ -122,6 +128,10 @@ public partial class TradingTree : Tree {
 						offerUpdated();
 						RefreshUiForOffer();
 					});
+				} else if (items.IsAgreement(key)) {
+					// Agreements bind both sides.
+					items.AddTo(currentOffer, key);
+					other.items.AddTo(other.currentOffer, key);
 				} else {
 					items.AddTo(currentOffer, key);
 				}
@@ -136,7 +146,7 @@ public partial class TradingTree : Tree {
 		bool needsPeaceTreaty = peaceTreaty != null && !currentOffer.partOfPeaceTreaty;
 
 		foreach ((string name, TreeItem header) in headers) {
-			header.Visible = name == "diplomacy" ? needsPeaceTreaty : !needsPeaceTreaty;
+			header.Visible = name == "diplomacy" ? needsPeaceTreaty || peaceTreaty == null : !needsPeaceTreaty;
 		}
 		if (peaceTreaty != null) {
 			peaceTreaty.Visible = needsPeaceTreaty;

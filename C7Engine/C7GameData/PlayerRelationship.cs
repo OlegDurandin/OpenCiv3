@@ -77,6 +77,9 @@ public class PlayerRelationship {
 	// The last turn p1 offered p2 peace, or -1.
 	public int lastPeaceProposalTurn = -1;
 
+	// Whether p1 has an embassy in p2's capital (see Treaties).
+	public bool hasEmbassy = false;
+
 	public bool AtWar() {
 		return multiTurnDeals.Count == 0;
 	}
@@ -196,6 +199,7 @@ public class PlayerRelationship {
 		right.playerRelationships[left.id].refuseContactUntilTurn = -1;
 
 		WarWeariness.OnPeace(left.playerRelationships[right.id], right.playerRelationships[left.id]);
+		Treaties.OnPeace(left, right, gameData);
 
 		log.Information($"{left} signed a peace treaty with {right}");
 	}

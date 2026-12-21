@@ -33,6 +33,12 @@ public static class PeaceTalks {
 			s -= 0.5;
 		}
 
+		// An AI allied against the enemy doesn't make a separate peace unless
+		// it is losing badly.
+		if (Treaties.HasAllianceAgainst(ai, enemy) && s > -1.5) {
+			return null;
+		}
+
 		int turnsAtWar = gameData.turn - ours.warStartTurn;
 		if (ours.startedCurrentWar && s >= 0 && turnsAtWar < MinimumWarTurns(ai)) {
 			return null;

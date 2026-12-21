@@ -75,6 +75,18 @@ public static class Attitude {
 			if (relationship.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MutualProtectionPact)) {
 				points -= 10;
 			}
+			if (relationship.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MilitaryAlliance)) {
+				points -= 2;
+			}
+			if (Treaties.HasEmbassy(other, ai)) {
+				points -= 2;
+			}
+			if (HaveCommonEnemy(ai, other, gameData)) {
+				points -= 3;
+			}
+			if (Treaties.HasEmbargoAgainst(other, ai)) {
+				points += 10;
+			}
 			points -= Math.Min(relationship.giftGold / 10, 10);
 			points += relationship.attitudeMemory;
 			points += relationship.warGrievance;
@@ -82,6 +94,12 @@ public static class Attitude {
 		}
 
 		return points;
+	}
+
+	private static bool HaveCommonEnemy(Player a, Player b, GameData gameData) {
+		return gameData.players.Any(x => x != a && x != b && !x.isBarbarians && !x.defeated
+			&& PlayerRelationship.TryGetRelationship(a, x, out PlayerRelationship ax) && ax.AtWar()
+			&& PlayerRelationship.TryGetRelationship(b, x, out PlayerRelationship bx) && bx.AtWar());
 	}
 
 	private static int AggressionModifier(Player ai, GameData gameData) {
@@ -115,13 +133,15 @@ public static class Attitude {
 
 	// The aggressor's victim remembers each declaration, more for repeats;
 	// everyone else who knows the aggressor holds the first two against it.
-	// Breaking a signed peace treaty costs more still.
-	public static void OnWarDeclared(Player aggressor, Player defender, bool brokeTreaty, IEnumerable<Player> players) {
+	// Each agreement the war breaks costs more still, with everyone. A war
+	// a pact or an alliance obliges one to costs only the victim's memory.
+	public static void OnWarDeclared(Player aggressor, Player defender, int treatiesBroken, bool honoringTreaty, IEnumerable<Player> players) {
 		if (PlayerRelationship.TryGetRelationship(defender, aggressor, out PlayerRelationship victim)) {
 			victim.attitudeMemory += 4 * Math.Min(victim.warDeclarationCount, 3);
-			if (brokeTreaty) {
-				victim.attitudeMemory += 4;
-			}
+			victim.attitudeMemory += 4 * treatiesBroken;
+		}
+		if (honoringTreaty) {
+			return;
 		}
 
 		foreach (Player witness in players) {
@@ -130,9 +150,16 @@ public static class Attitude {
 			}
 			if (PlayerRelationship.TryGetRelationship(witness, aggressor, out PlayerRelationship seen)) {
 				seen.warDeclarationsWitnessed = Math.Min(seen.warDeclarationsWitnessed + 1, 2);
-				if (brokeTreaty) {
-					seen.attitudeMemory += 1;
-				}
+				seen.attitudeMemory += treatiesBroken;
+			}
+		}
+	}
+
+	// A separate peace that breaks a military alliance.
+	public static void OnAllianceBroken(Player traitor, Player ally, IEnumerable<Player> players) {
+		foreach (Player witness in players) {
+			if (witness != traitor && PlayerRelationship.TryGetRelationship(witness, traitor, out PlayerRelationship seen)) {
+				seen.attitudeMemory += witness == ally ? 4 : 1;
 			}
 		}
 	}
@@ -169,7 +196,11 @@ public static class Attitude {
 	// other deal warms both sides up for a while. aGets is what a receives
 	// from b, bGets what b receives from a.
 	public static void OnDeal(GameData gameData, Player a, Player b, TradeOffer aGets, TradeOffer bGets) {
-		bool peace = aGets.partOfPeaceTreaty || bGets.partOfPeaceTreaty;
+		// Signing only agreements or a plain peace is no trade.
+		if (IsEmpty(aGets) && IsEmpty(bGets)) {
+			return;
+		}
+		bool peace = aGets.partOfPeaceTreaty || bGets.partOfPeaceTreaty || aGets.HasAgreements() || bGets.HasAgreements();
 		if (!peace && IsEmpty(bGets) && !IsEmpty(aGets)) {
 			OnGift(gameData, a, b, aGets);
 		} else if (!peace && IsEmpty(aGets) && !IsEmpty(bGets)) {

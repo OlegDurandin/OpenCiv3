@@ -325,7 +325,8 @@ namespace C7GameData {
 			}
 		}
 
-		public void DeclareWarOn(Player other, int currentTurn) {
+		// honoringTreaty is for a war a pact or an alliance obliges us to.
+		public void DeclareWarOn(Player other, int currentTurn, bool honoringTreaty = false) {
 			EnsureRelationshipExists(other);
 
 			// Check to see if there was a sneak attack - we consider a sneak
@@ -342,13 +343,15 @@ namespace C7GameData {
 			// use a higher upper bound.
 			int refuseContactUntilTurn = currentTurn + new Random().Next(5, isSneakAttack ? 16 : 12);
 
-			// A peace signed after a war holds for a while; one from the
-			// first meeting has no end, and breaking it is no betrayal.
-			bool breaksTreaty = playerRelationships[other.id].multiTurnDeals
-				.Any(d => d.dealSubType == DealSubType.Peace && d.TurnsRemaining(currentTurn) > 0);
+			int treatiesBroken = honoringTreaty ? 0 : Treaties.AgreementsBrokenByWar(this, other, currentTurn, isSneakAttack);
 
 			DeclareWar(this, other, isSneakAttack, currentTurn, refuseContactUntilTurn);
-			Attitude.OnWarDeclared(this, other, breaksTreaty, EngineStorage.gameData?.players ?? new List<Player>());
+			Attitude.OnWarDeclared(this, other, treatiesBroken, honoringTreaty, EngineStorage.gameData?.players ?? new List<Player>());
+
+			// Those with a pact with the victim join in.
+			if (EngineStorage.gameData != null) {
+				Treaties.HonorPacts(this, other, EngineStorage.gameData);
+			}
 
 			// War ends the deals, resources included.
 			EngineStorage.gameData?.InvalidateCachedTradeNetwork();
@@ -526,6 +529,11 @@ namespace C7GameData {
 			if ((theirOffer.partOfPeaceTreaty || ourOffer.partOfPeaceTreaty) && AtWar(this, other)) {
 				return PeaceTalks.Accepts(this, other, gameData, theirGoldValue, ourGoldValue);
 			}
+			TradeOffer agreements = theirOffer.HasAgreements() ? theirOffer : ourOffer;
+			if (agreements.HasAgreements()) {
+				int? price = Treaties.Price(this, other, agreements, gameData);
+				return price.HasValue && theirGoldValue - ourGoldValue >= price.Value;
+			}
 			return theirGoldValue >= ourGoldValue;
 		}
 
@@ -551,6 +559,11 @@ namespace C7GameData {
 
 			Trade.Give(gameData, this, other, ourOffer);
 			Trade.Give(gameData, other, this, theirOffer);
+
+			TradeOffer agreements = theirOffer.HasAgreements() ? theirOffer : ourOffer;
+			if (agreements.HasAgreements()) {
+				Treaties.Sign(gameData, this, other, agreements);
+			}
 
 			Attitude.OnDeal(gameData, this, other, theirOffer, ourOffer);
 		}
