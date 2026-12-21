@@ -154,6 +154,49 @@ public class TreatiesTest {
 	}
 
 	[Fact]
+	public void AFriendlyAIProposesARightOfPassageItWouldSign() {
+		Know(us, mapMaking);
+		Embassy(us, them);
+		them.playerRelationships[us.id].attitudeMemory = 2;
+		Assert.Equal(Attitude.Band.Cautious, Attitude.Of(them, us, gameData));
+		Assert.Null(C7Engine.PlayerAI.ProposalFor(them, us, gameData));
+
+		them.playerRelationships[us.id].attitudeMemory = -6;
+		var proposal = C7Engine.PlayerAI.ProposalFor(them, us, gameData).Value;
+
+		Assert.True(proposal.aiWants.rightOfPassage);
+		Assert.True(proposal.aiGives.rightOfPassage);
+		Assert.NotSame(proposal.aiWants, proposal.aiGives);
+		Assert.True(them.WouldAcceptDealFrom(gameData, us, proposal.aiWants, proposal.aiGives));
+	}
+
+	[Fact]
+	public void AnAIAtWarProposesAnAllianceAgainstItsEnemy() {
+		Know(us, writing, mapMaking);
+		Embassy(us, them);
+		them.DeclareWarOn(enemy, gameData.turn);
+
+		var proposal = C7Engine.PlayerAI.ProposalFor(them, us, gameData).Value;
+
+		Assert.Equal(enemy, proposal.aiWants.allianceAgainst);
+		Assert.Equal(enemy, proposal.aiGives.allianceAgainst);
+		Assert.True(them.WouldAcceptDealFrom(gameData, us, proposal.aiWants, proposal.aiGives));
+	}
+
+	[Fact]
+	public void AnAIProposesAtMostOnceInTenTurns() {
+		Know(us, mapMaking);
+		Embassy(us, them);
+		them.playerRelationships[us.id].attitudeMemory = -6;
+		them.playerRelationships[us.id].lastProposalTurn = 0;
+
+		gameData.turn = 9;
+		Assert.Null(C7Engine.PlayerAI.ProposalFor(them, us, gameData));
+		gameData.turn = 10;
+		Assert.NotNull(C7Engine.PlayerAI.ProposalFor(them, us, gameData));
+	}
+
+	[Fact]
 	public void APactBringsThePartnerIntoTheWar() {
 		Sign(new TradeOffer() { mutualProtection = true });
 
