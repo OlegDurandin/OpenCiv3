@@ -81,6 +81,20 @@ namespace C7GameData {
 		// under this government rules citizens of a civilization under the
 		// named government: e.g. -5 for Democracy over Anarchy. See Resistance.
 		public Dictionary<string, int> resistanceModifiers = new();
+
+		// Added to the chance, in percent, that propaganda by a civilization
+		// under this government sways a citizen of a city whose civilization
+		// is under the named government (Civ3's "bribery modifiers"): e.g.
+		// +30 for Democracy against Despotism. See Espionage.
+		public Dictionary<string, int> briberyModifiers = new();
+
+		// Cities of a civilization under this government can't be swayed by
+		// propaganda (Democracy in Civ3).
+		public bool immuneToPropaganda;
+
+		// Spies of a civilization under this government are veterans, which
+		// do better in every mission (Communism and Fascism in Civ3).
+		public bool veteranSpies;
 		// How fast workers work under this government, in steps of 50%: in the
 		// Civ3 rules Anarchy has 1 (50%), most governments 2 (100%), Democracy
 		// 3 (150%) and Fascism 4 (200%).

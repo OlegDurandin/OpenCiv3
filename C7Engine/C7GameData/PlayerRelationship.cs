@@ -96,6 +96,17 @@ public class PlayerRelationship {
 	// Trade.RenewalFor).
 	public List<MultiTurnDeal> dealsToRenew = new();
 
+	// Whether p1 has a spy planted in p2's capital (see Espionage).
+	public bool hasSpy = false;
+
+	// Whether p1's last attempt to plant a spy with p2 failed: until this
+	// clears, every new attempt fails too (see Espionage).
+	public bool plantSpyFailed = false;
+
+	// The turn p1 stole p2's military plans, showing p1 where p2's units are
+	// for that turn, or -1.
+	public int plansStolenTurn = -1;
+
 	public bool AtWar() {
 		return multiTurnDeals.Count == 0;
 	}

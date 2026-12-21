@@ -32,8 +32,9 @@ public static class ForeignRelations {
 		return Link.None;
 	}
 
-	// Whether the viewer has an embassy to learn the other's details from.
-	public static bool CanSeeDetails(Player viewer, Player other) => Treaties.HasEmbassy(viewer, other);
+	// Whether the viewer has an embassy or a spy to learn the other's details
+	// from; a spy keeps reporting in war (see Espionage).
+	public static bool CanSeeDetails(Player viewer, Player other) => Treaties.HasEmbassy(viewer, other) || Espionage.HasSpy(viewer, other);
 
 	// The civs the other is at war with, of those the viewer has met.
 	public static List<Player> EnemiesOf(Player other, Player viewer, GameData gameData) {

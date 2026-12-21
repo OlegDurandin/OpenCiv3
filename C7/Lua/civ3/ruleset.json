@@ -12509,42 +12509,48 @@
         "ratioNumerator": 3,
         "ratioDenominator": 1,
         "initialResistanceChance": 40,
-        "continuedResistanceChance": 30
+        "continuedResistanceChance": 30,
+        "propagandaChance": 30
       },
       {
         "name": "Admirers Of",
         "ratioNumerator": 2,
         "ratioDenominator": 1,
         "initialResistanceChance": 50,
-        "continuedResistanceChance": 40
+        "continuedResistanceChance": 40,
+        "propagandaChance": 25
       },
       {
         "name": "Impressed With",
         "ratioNumerator": 1,
         "ratioDenominator": 1,
         "initialResistanceChance": 60,
-        "continuedResistanceChance": 50
+        "continuedResistanceChance": 50,
+        "propagandaChance": 20
       },
       {
         "name": "Unimpressed By",
         "ratioNumerator": 3,
         "ratioDenominator": 4,
         "initialResistanceChance": 70,
-        "continuedResistanceChance": 60
+        "continuedResistanceChance": 60,
+        "propagandaChance": 10
       },
       {
         "name": "Dismissive Of",
         "ratioNumerator": 1,
         "ratioDenominator": 2,
         "initialResistanceChance": 80,
-        "continuedResistanceChance": 70
+        "continuedResistanceChance": 70,
+        "propagandaChance": 5
       },
       {
         "name": "Disdainful Of",
         "ratioNumerator": 1,
         "ratioDenominator": 3,
         "initialResistanceChance": 90,
-        "continuedResistanceChance": 80
+        "continuedResistanceChance": 80,
+        "propagandaChance": 3
       }
     ]
   },
@@ -14012,6 +14018,9 @@
         "Republic": 5,
         "Democracy": 5
       },
+      "briberyModifiers": {},
+      "immuneToPropaganda": false,
+      "veteranSpies": false,
       "workerRate": 1,
       "allUnitsFree": true,
       "freeUnitsPerTown": 0,
@@ -14039,6 +14048,15 @@
         "Republic": 5,
         "Democracy": 5
       },
+      "briberyModifiers": {
+        "Anarchy": 15,
+        "Monarchy": -10,
+        "Communism": -15,
+        "Republic": -20,
+        "Democracy": -30
+      },
+      "immuneToPropaganda": false,
+      "veteranSpies": false,
       "workerRate": 2,
       "allUnitsFree": false,
       "freeUnitsPerTown": 4,
@@ -14067,6 +14085,15 @@
         "Republic": 5,
         "Democracy": 5
       },
+      "briberyModifiers": {
+        "Anarchy": 20,
+        "Despotism": 15,
+        "Communism": -5,
+        "Republic": -10,
+        "Democracy": -25
+      },
+      "immuneToPropaganda": false,
+      "veteranSpies": false,
       "workerRate": 2,
       "allUnitsFree": false,
       "freeUnitsPerTown": 2,
@@ -14095,6 +14122,15 @@
         "Republic": -5,
         "Democracy": 5
       },
+      "briberyModifiers": {
+        "Anarchy": 25,
+        "Despotism": 20,
+        "Monarchy": 5,
+        "Republic": -10,
+        "Democracy": -20
+      },
+      "immuneToPropaganda": false,
+      "veteranSpies": true,
       "workerRate": 2,
       "allUnitsFree": false,
       "freeUnitsPerTown": 6,
@@ -14123,6 +14159,15 @@
         "Communism": 5,
         "Democracy": 5
       },
+      "briberyModifiers": {
+        "Anarchy": 30,
+        "Despotism": 25,
+        "Monarchy": 10,
+        "Communism": 8,
+        "Democracy": -5
+      },
+      "immuneToPropaganda": false,
+      "veteranSpies": false,
       "workerRate": 2,
       "warWeariness": 1,
       "allUnitsFree": false,
@@ -14152,6 +14197,15 @@
         "Communism": 5,
         "Republic": -5
       },
+      "briberyModifiers": {
+        "Anarchy": 35,
+        "Despotism": 30,
+        "Monarchy": 20,
+        "Communism": 10,
+        "Republic": 5
+      },
+      "immuneToPropaganda": true,
+      "veteranSpies": false,
       "workerRate": 3,
       "warWeariness": 2,
       "allUnitsFree": false,
@@ -14181,6 +14235,14 @@
         "Republic": -5,
         "Democracy": -5
       },
+      "briberyModifiers": {
+        "Monarchy": -5,
+        "Communism": -20,
+        "Republic": -10,
+        "Democracy": -10
+      },
+      "immuneToPropaganda": false,
+      "veteranSpies": true,
       "workerRate": 4,
       "allUnitsFree": false,
       "freeUnitsPerTown": 4,
@@ -14209,6 +14271,16 @@
         "Communism": 5,
         "Fascism": 5
       },
+      "briberyModifiers": {
+        "Anarchy": 20,
+        "Despotism": 15,
+        "Communism": -10,
+        "Republic": -10,
+        "Democracy": -20,
+        "Fascism": -25
+      },
+      "immuneToPropaganda": false,
+      "veteranSpies": false,
       "workerRate": 2,
       "warWeariness": 1,
       "allUnitsFree": false,

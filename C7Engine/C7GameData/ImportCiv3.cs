@@ -2199,6 +2199,10 @@ namespace C7GameData {
 			};
 		}
 
+		// The index of "Initiate Propaganda" among the BIQ's espionage
+		// missions (ESPN), which is what a government's ImmuneTo names.
+		private const int PropagandaMission = 6;
+
 		private void ImportGovernments() {
 			BiqData theBiq = biq.Govt is null ? defaultBiq : biq;
 
@@ -2221,6 +2225,8 @@ namespace C7GameData {
 				g.assimilationChance = govt.AssimilationChance;
 				g.workerRate = govt.WorkerRate;
 				g.warWeariness = govt.WarWeariness;
+				g.immuneToPropaganda = govt.ImmuneTo == PropagandaMission;
+				g.veteranSpies = govt.SpiesAre >= 2;
 				g.allUnitsFree = govt.FreeUnits == -1;
 				g.freeUnitsPerTown = govt.FreeUnitsPerTown;
 				g.freeUnitsPerCity = govt.FreeUnitsPerCity;
@@ -2240,6 +2246,13 @@ namespace C7GameData {
 						int modifier = theBiq.GovtGovt[i, j].ResistanceModifier;
 						if (modifier != 0) {
 							save.Governments[i].resistanceModifiers[save.Governments[j].name] = modifier;
+						}
+						// Row: the government spreading the propaganda;
+						// column: the target's. Despotism has -30 against
+						// Democracy and Democracy +30 against Despotism.
+						int bribery = theBiq.GovtGovt[i, j].BriberyModifier;
+						if (bribery != 0) {
+							save.Governments[i].briberyModifiers[save.Governments[j].name] = bribery;
 						}
 					}
 				}
@@ -2324,6 +2337,7 @@ namespace C7GameData {
 						ratioDenominator = c.CultureRatioDenominator,
 						initialResistanceChance = c.InitialResistanceChance,
 						continuedResistanceChance = c.ContinuedResistanceChance,
+						propagandaChance = c.ChanceOfSuccessfulPropaganda,
 					})
 					.OrderByDescending(o => (double)o.ratioNumerator / o.ratioDenominator)
 					.ToList();

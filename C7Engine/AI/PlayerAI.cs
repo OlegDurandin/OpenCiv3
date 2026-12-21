@@ -34,6 +34,9 @@ namespace C7Engine {
 			MaybeMakePeaceWithOtherAIs(player, gameData);
 			await MaybeOfferPeaceToHumans(player, gameData);
 			MaybeEstablishEmbassy(player, gameData);
+			if (GameData.rng.Next(100) < 10) {
+				MaybeRunEspionage(player, gameData);
+			}
 			foreach ((Player partner, MultiTurnDeal agreement) in Treaties.ReviewAgreements(player, gameData)) {
 				if (partner.isHuman) {
 					new MsgAgreementCancelled(player, partner, Treaties.OfferFor(agreement, gameData)).send();
@@ -365,6 +368,31 @@ namespace C7Engine {
 			if (host != null) {
 				Treaties.EstablishEmbassy(us, host, gameData);
 			}
+		}
+
+		// Our model of the AI's spying: one mission a time, which it can easily
+		// afford, against the rival it likes least: plant a spy, else steal a
+		// technology carefully.
+		public static Espionage.Result MaybeRunEspionage(Player us, GameData gameData) {
+			IEnumerable<Player> rivals = gameData.players
+				.Where(p => p != us && !p.isBarbarians && !p.defeated && us.playerRelationships.ContainsKey(p.id))
+				.OrderByDescending(p => Attitude.Points(us, p, gameData));
+			foreach (Player rival in rivals) {
+				foreach ((Espionage.Mission mission, Espionage.Risk risk) in new[] {
+					(Espionage.Mission.PlantSpy, Espionage.Risk.Immediate),
+					(Espionage.Mission.StealTech, Espionage.Risk.Carefully),
+				}) {
+					if (!Espionage.IsAvailable(gameData, us, rival, mission)) {
+						continue;
+					}
+					City city = Espionage.TargetCities(rival, mission).FirstOrDefault();
+					int? cost = Espionage.Cost(gameData, us, rival, mission, city, risk);
+					if (cost.HasValue && cost.Value * 3 <= us.gold) {
+						return Espionage.Execute(gameData, us, rival, mission, city, risk);
+					}
+				}
+			}
+			return null;
 		}
 
 		// At war, looks for another AI to ally with against the enemy, paying

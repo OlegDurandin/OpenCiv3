@@ -478,6 +478,11 @@ public partial class Game : Node {
 					EmitAgreementCancelled(mAC);
 				}
 				break;
+			case MsgEspionageIncident mEI:
+				if (mEI.humanPlayer.id == controller.id) {
+					EmitEspionageIncident(mEI);
+				}
+				break;
 			case MsgLeaveTerritoryDemand mLTD:
 				this.ensureLocationIsInView(mLTD.location);
 				EmitLeaveTerritoryDemand(mLTD);
