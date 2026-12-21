@@ -48,7 +48,7 @@ public partial class ProductionMenu : Civ3TextureRect {
 			int buildTime = city.TurnsToProduce(option);
 
 			TreeItem child = tree.CreateItem(root);
-			string text = $"{option.name}";
+			string text = TrName(option.name);
 			if (option is UnitPrototype proto) {
 				string attackDesc = (proto.bombard > 0) ? $"{proto.attack}({proto.bombard})" : proto.attack.ToString();
 				text += $" {attackDesc}.{proto.defense}.{proto.movement}";

@@ -35,8 +35,8 @@ public partial class TalkScreen : TextureRect {
 		EngineStorage.ReadGameData((GameData gD) => {
 			Player opponentPlayer = gD.players.Find(x => x.id == opponentPlayerId);
 			GetParent<Diplomacy>().AddLeaderHeadAndLabel(this, opponentPlayer, fontTheme);
-			civNameText = TrFormat("{0} (Cautious)", opponentPlayer.civilization.name);
-			leaderName = opponentPlayer.civilization.leader;
+			civNameText = TrFormat("{0} (Cautious)", TrName(opponentPlayer.civilization.name));
+			leaderName = TrName(opponentPlayer.civilization.leader);
 		});
 
 		int offset = 500;

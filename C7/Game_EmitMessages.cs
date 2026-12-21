@@ -23,9 +23,9 @@ public partial class Game {
 				trait => $"[url={trait}][color=Blue]{TraitName(trait)}[/color][/url]"));
 
 			var techs = string.Join(delimeter, knownTechs.Select(techId => data.techs.First(t => t.id == techId)).Select(
-				tech => $"[url={tech.CivilopediaEntry}][color=Blue]{tech.Name}[/color][/url]"));
+				tech => $"[url={tech.CivilopediaEntry}][color=Blue]{TrName(tech.Name)}[/color][/url]"));
 
-			var king = $"[b]{controller.civilization.leader}[/b]";
+			var king = $"[b]{TrName(controller.civilization.leader)}[/b]";
 
 			message = TrFormat("It is the year {0}. Your ancestors were nomads. " +
 					  "But over the generations your people have learned the secrets of [i]farming," +
@@ -142,7 +142,7 @@ public partial class Game {
 			var allPlayers = data.players;
 			var buttons = new List<ButtonAction>();
 			foreach (KeyValuePair<ID, PlayerRelationship> kvp in controller.playerRelationships) {
-				string noun = allPlayers.Find(x => x.id == kvp.Key).civilization.noun;
+				string noun = TrNoun(allPlayers.Find(x => x.id == kvp.Key).civilization);
 
 				var btn = new ButtonAction() {
 					message = kvp.Value.AtWar() ? TrFormat("{0} (at War)", noun) : TrFormat("{0} (at Peace)", noun),
@@ -334,7 +334,7 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(
 				controller.id,
-				$"{Advisor.Science} Advisor",
+				Tr("Science Advisor"),
 				msg.message,
 				Advisor.Science,
 				Mood.Happy,
@@ -355,7 +355,7 @@ public partial class Game {
 			new InformationPopup(
 				controller.id,
 				Tr("Military Advisor"),
-				TrFormat("The {0} have been destroyed.", msg.civilization.noun),
+				TrFormat("The {0} have been destroyed.", TrNoun(msg.civilization)),
 				Advisor.Military,
 				disposition,
 				350
@@ -379,7 +379,7 @@ public partial class Game {
 			new OptionsPopUp(
 				controller.id,
 				Tr("Game Over"),
-				TrFormat("The {0} have been destroyed.\nThis game is over.", controller.civilization.noun) + "\n\n",
+				TrFormat("The {0} have been destroyed.\nThis game is over.", TrNoun(controller.civilization)) + "\n\n",
 				options,
 				Advisor.Military,
 				Mood.Sad,
@@ -409,7 +409,7 @@ public partial class Game {
 			"Terrible news, Sir!\n" +
 			"The evil {0} have stolen [i]{1} gold[/i] from {2} and burned it to the ground!\n" +
 			"They should pay dearly for this atrocity!",
-			attacker.civilization.adjective, msg.goldTaken, msg.city.name);
+			TrAdjective(attacker.civilization), msg.goldTaken, msg.city.name);
 
 		var losingMood = Mood.Angry;
 
@@ -439,7 +439,7 @@ public partial class Game {
 					TrFormat("Terrible news, Sir!\n" +
 						"The evil {0} have captured {1} and stole [i]{2} gold[/i] from its vaults!\n" +
 						"They should pay dearly for this atrocity!",
-						attacker.civilization.adjective, msg.city.name, msg.goldTaken),
+						TrAdjective(attacker.civilization), msg.city.name, msg.goldTaken),
 					Advisor.Military,
 					Mood.Angry,
 					350
@@ -480,7 +480,7 @@ public partial class Game {
 			new InformationPopup(
 				controller.id,
 				Tr("Military Advisor"),
-				TrFormat("The {0} declared war on the {1}", msg.aggressor.civilization.noun, msg.opponent.civilization.noun),
+				TrFormat("The {0} declared war on the {1}", TrNoun(msg.aggressor.civilization), TrNoun(msg.opponent.civilization)),
 				Advisor.Military,
 				Mood.Sad,
 				400
@@ -507,7 +507,7 @@ public partial class Game {
 
 			var currentTurn = data.turn;
 
-			message = TrFormat("Sir, this will cause war with the {0} people.\nAre you sure?", opponent.civilization.adjective);
+			message = TrFormat("Sir, this will cause war with the {0} people.\nAre you sure?", TrAdjective(opponent.civilization));
 
 			yesAction = () => {
 				aggressor.DeclareWarOn(opponent, currentTurn);
@@ -576,7 +576,7 @@ public partial class Game {
 	private void EmitRefuseContactSignal(MsgRefuseContact msg) {
 		var noun = "Australians";
 		EngineStorage.ReadGameData(data => {
-			noun = data.players.First(p => p.id == msg.opponentId).civilization.noun;
+			noun = TrNoun(data.players.First(p => p.id == msg.opponentId).civilization);
 		});
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(
@@ -616,7 +616,7 @@ public partial class Game {
 			var buttons = new List<ButtonAction>();
 			foreach (Government g in governments) {
 				var btn = new ButtonAction() {
-					message = $"{g.name}",
+					message = TrName(g.name),
 					action = () => {
 						new SelectGovernmentMsg(player, g).send();
 					}
@@ -705,7 +705,7 @@ public partial class Game {
 				new InformationPopup(
 					controller.id,
 					Tr("Domestic Advisor"),
-					TrFormat("Our people are overthrowing our {0}. Our Civilization is descending into Anarchy!", msg.government.name),
+					TrFormat("Our people are overthrowing our {0}. Our Civilization is descending into Anarchy!", TrName(msg.government.name)),
 					Advisor.Domestic,
 					Mood.Surprised,
 					350
@@ -816,7 +816,7 @@ public partial class Game {
 	}
 
 	private void EmitDisbandUnitConfirmationSignal(MsgDisbandUnitConfirmation msg) {
-		var message = TrFormat("Disband {0}? Pardon me but these are OUR people.\nDo you really want to disband them?", msg.mapUnit.name);
+		var message = TrFormat("Disband {0}? Pardon me but these are OUR people.\nDo you really want to disband them?", TrName(msg.mapUnit.name));
 
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(
@@ -837,7 +837,7 @@ public partial class Game {
 
 	private void EmitVictorySignal(MsgVictory msg) {
 		var endMsg = TrFormat("The {0} have won a {1} victory!\nThis game is over: No further score will be entered.",
-			msg.winner.civilization.noun, Tr(msg.victory.Header())) + "\n\n";
+			TrNoun(msg.winner.civilization), Tr(msg.victory.Header())) + "\n\n";
 
 		var continueMessage = controller.defeated
 			? Tr("Wait, lemme just see how it plays out for a couple of more turns...")

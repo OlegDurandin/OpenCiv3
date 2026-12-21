@@ -323,6 +323,13 @@ namespace C7GameData {
 			}
 		}
 
+		// Translates text that a Lua script shows to players, such as a
+		// string.format pattern.
+		[LuaMethod]
+		public string Tr(string message) {
+			return Translation.Tr(message);
+		}
+
 		[LuaMethod]
 		public void SendMessageToUiFromLua(ID receiver, string message, Tile location) {
 			log.Information($"[LUA API] - {message}");

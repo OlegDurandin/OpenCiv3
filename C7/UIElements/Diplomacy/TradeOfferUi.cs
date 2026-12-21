@@ -44,7 +44,8 @@ public partial class TradeOfferUi : Tree {
 		foreach (Tech tech in tradeableTechs) {
 			TreeItem child = this.CreateItem(root);
 			child.SetTextAlignment(0, alignment);
-			child.SetText(0, tech.Name);
+			child.SetText(0, TrName(tech.Name));
+			child.SetMetadata(0, tech.Name);
 			techs.Add(child);
 		}
 
@@ -58,7 +59,7 @@ public partial class TradeOfferUi : Tree {
 
 			// Handle techs being clicked on.
 			if (techs.Contains(ti)) {
-				Tech t = tradeableTechs.Find(x => x.Name == ti.GetText(0));
+				Tech t = tradeableTechs.Find(x => x.Name == ti.GetMetadata(0).AsString());
 				currentOffer.techs.Remove(t);
 			}
 			if (ti == lumpSumGold && mouseButtonIndex != 2) {
@@ -118,7 +119,7 @@ public partial class TradeOfferUi : Tree {
 		}
 
 		foreach (TreeItem ti in techs) {
-			ti.Visible = currentOffer.techs.Any(x => x.Name == ti.GetText(0));
+			ti.Visible = currentOffer.techs.Any(x => x.Name == ti.GetMetadata(0).AsString());
 		}
 
 		if (peaceTreaty != null) {

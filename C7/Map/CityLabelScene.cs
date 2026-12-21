@@ -198,13 +198,13 @@ public partial class CityLabelScene : Node2D {
 
 		cityNameLabel.Text = $"{city.name} : {turnsUntilGrowthText}";
 		if (city.itemBeingProduced != null) {
-			productionLabel.Text = $"{city.itemBeingProduced.name} : {city.TurnsUntilProductionFinished()}";
+			productionLabel.Text = $"{Localization.TrName(city.itemBeingProduced.name)} : {city.TurnsUntilProductionFinished()}";
 		} else {
 			productionLabel.Text = "-- : --";
 		}
 
 		if (city.TurnsUntilProductionFinished() == int.MaxValue && city.itemBeingProduced != null) {
-			productionLabel.Text = $"{city.itemBeingProduced.name} : --";
+			productionLabel.Text = $"{Localization.TrName(city.itemBeingProduced.name)} : --";
 		}
 		popSizeLabel.Text = city.residents.Count.ToString();
 

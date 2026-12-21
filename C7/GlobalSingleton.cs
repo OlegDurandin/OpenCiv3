@@ -40,6 +40,7 @@ public partial class GlobalSingleton : Node {
 	}
 
 	public override void _Ready() {
+		Localization.ConnectEngine();
 		Localization.ApplyLanguagePreference();
 	}
 

@@ -64,7 +64,8 @@ public partial class TradingTree : Tree {
 
 			foreach (Tech tech in tradeableTechs) {
 				TreeItem child = this.CreateItem(techHeader);
-				child.SetText(0, tech.Name);
+				child.SetText(0, TrName(tech.Name));
+				child.SetMetadata(0, tech.Name);
 				techItems.Add(child);
 			}
 		}
@@ -93,7 +94,7 @@ public partial class TradingTree : Tree {
 
 			// Handle techs being clicked on.
 			if (ti.GetParent() == techHeader) {
-				Tech t = tradeableTechs.Find(x => x.Name == ti.GetText(0));
+				Tech t = tradeableTechs.Find(x => x.Name == ti.GetMetadata(0).AsString());
 				currentOffer.techs.Add(t);
 			}
 
@@ -154,7 +155,7 @@ public partial class TradingTree : Tree {
 			}
 
 			foreach (TreeItem ti in techItems) {
-				ti.Visible = !currentOffer.techs.Any(x => x.Name == ti.GetText(0));
+				ti.Visible = !currentOffer.techs.Any(x => x.Name == ti.GetMetadata(0).AsString());
 			}
 
 			if (peaceTreaty != null) {

@@ -1,0 +1,5242 @@
+# Russian names of the Civilization III game data in OpenCiv3: units,
+# buildings, technologies, civilizations, cities, leaders and the like.
+#
+# The msgids are the English names in C7/Lua/civ3/ruleset.json. The
+# translations follow the Russian edition of Civilization III; the
+# plural nouns and adjectives of the civilizations are written for the
+# phrases of ru.po, which need other forms than the game has.
+msgid ""
+msgstr ""
+"Project-Id-Version: OpenCiv3\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+# Units
+
+msgid "Settler"
+msgstr "Поселенец"
+
+msgid "Worker"
+msgstr "Работник"
+
+msgid "Scout"
+msgstr "Разведчик"
+
+msgid "Explorer"
+msgstr "Путешественник"
+
+msgid "Marine"
+msgstr "Морпех"
+
+msgid "Modern Paratrooper"
+msgstr "Десантник"
+
+msgid "Warrior"
+msgstr "Воин"
+
+msgid "Archer"
+msgstr "Лучник"
+
+msgid "Spearman"
+msgstr "Копейщик"
+
+msgid "Swordsman"
+msgstr "Мечник"
+
+msgid "Chariot"
+msgstr "Колесница"
+
+msgid "Horseman"
+msgstr "Всадник"
+
+msgid "Pikeman"
+msgstr "Пикинер"
+
+msgid "Longbowman"
+msgstr "Лучник (длинный лук)"
+
+msgid "Musketman"
+msgstr "Мушкетер"
+
+msgid "Knight"
+msgstr "Рыцарь"
+
+msgid "Rifleman"
+msgstr "Стрелок"
+
+msgid "Cavalry"
+msgstr "Кавалерист"
+
+msgid "Infantry"
+msgstr "Пехотинец"
+
+msgid "Tank"
+msgstr "Танк"
+
+msgid "Mech Infantry"
+msgstr "БМП"
+
+msgid "Modern Armor"
+msgstr "Современный танк"
+
+msgid "Catapult"
+msgstr "Катапульта"
+
+msgid "Cannon"
+msgstr "Пушка"
+
+msgid "Artillery"
+msgstr "Артиллерийский расчет"
+
+msgid "Radar Artillery"
+msgstr "Артиллерийский расчет с РЛС"
+
+msgid "Cruise Missile"
+msgstr "Крылатая ракета"
+
+msgid "Tactical Nuke"
+msgstr "Ядерная ракета"
+
+msgid "ICBM"
+msgstr "МБР"
+
+msgid "Galley"
+msgstr "Галера"
+
+msgid "Caravel"
+msgstr "Каравелла"
+
+msgid "Frigate"
+msgstr "Фрегат"
+
+msgid "Galleon"
+msgstr "Галеон"
+
+msgid "Ironclad"
+msgstr "Броненосец"
+
+msgid "Transport"
+msgstr "Десантный корабль"
+
+msgid "Carrier"
+msgstr "Авианосец"
+
+msgid "Submarine"
+msgstr "Подводная лодка"
+
+msgid "Destroyer"
+msgstr "Эсминец"
+
+msgid "Battleship"
+msgstr "Линкор"
+
+msgid "AEGIS Cruiser"
+msgstr "Крейсер AEGIS"
+
+msgid "Nuclear Submarine"
+msgstr "Атомная подводная лодка"
+
+msgid "Fighter"
+msgstr "Истребитель"
+
+msgid "Bomber"
+msgstr "Бомбардировщик"
+
+msgid "Helicopter"
+msgstr "Вертолет"
+
+msgid "Jet Fighter"
+msgstr "Реактивный истребитель"
+
+msgid "Stealth Fighter"
+msgstr "Истребитель Стелс"
+
+msgid "Stealth Bomber"
+msgstr "Бомбардировщик Стелс"
+
+msgid "Leader"
+msgstr "Лидер"
+
+msgid "Army"
+msgstr "Армия"
+
+msgid "Jaguar Warrior"
+msgstr "Воин-ягуар"
+
+msgid "Bowman"
+msgstr "Вавилонский лучник"
+
+msgid "Hoplite"
+msgstr "Гоплит"
+
+msgid "Impi"
+msgstr "Импи"
+
+msgid "Legionary"
+msgstr "Легионер"
+
+msgid "Immortals"
+msgstr "Бессмертный"
+
+msgid "War Chariot"
+msgstr "Боевая колесница"
+
+msgid "Rider"
+msgstr "Наездник"
+
+msgid "Mounted Warrior"
+msgstr "Конный воин"
+
+msgid "Musketeer"
+msgstr "Французский мушкетер"
+
+msgid "Samurai"
+msgstr "Самурай"
+
+msgid "War Elephant"
+msgstr "Боевой слон"
+
+msgid "Cossack"
+msgstr "Казак"
+
+msgid "Panzer"
+msgstr "Танк Панцер"
+
+msgid "Man-O-War"
+msgstr "Английский линкор"
+
+msgid "F-15"
+msgstr "F-15"
+
+msgid "Privateer"
+msgstr "Капер"
+
+msgid "Keshik"
+msgstr "Кешик"
+
+msgid "Conquistador"
+msgstr "Конкистадор"
+
+msgid "Berserk"
+msgstr "Берсеркер"
+
+msgid "Sipahi"
+msgstr "Сипай"
+
+msgid "Gallic Swordsman"
+msgstr "Галльский мечник"
+
+msgid "Ansar Warrior"
+msgstr "Ансар"
+
+msgid "Numidian Mercenary"
+msgstr "Нумидийский наемник"
+
+msgid "Hwach'a"
+msgstr "Хвачха"
+
+msgid "Medieval Infantry"
+msgstr "Ландскнехт"
+
+msgid "Guerilla"
+msgstr "Повстанец"
+
+msgid "Princess"
+msgstr "Принцесса"
+
+msgid "Lincoln"
+msgstr "Линкольн"
+
+msgid "Hammurabi"
+msgstr "Хаммурапи"
+
+msgid "Mao"
+msgstr "Мао"
+
+msgid "Bismarck"
+msgstr "Бисмарк"
+
+msgid "Alexander"
+msgstr "Александр"
+
+msgid "Caesar"
+msgstr "Цезарь"
+
+msgid "Xerxes"
+msgstr "Ксеркс"
+
+msgid "Hiawatha"
+msgstr "Гайавата"
+
+msgid "Shaka"
+msgstr "Шака"
+
+msgid "Montezuma"
+msgstr "Монтесума"
+
+msgid "Cleopatra"
+msgstr "Клеопатра"
+
+msgid "Elizabeth"
+msgstr "Елизавета"
+
+msgid "Catherine"
+msgstr "Екатерина"
+
+msgid "Abu"
+msgstr "Абу"
+
+msgid "Hannibal"
+msgstr "Ганнибал"
+
+msgid "Osman"
+msgstr "Осман"
+
+msgid "Temujin"
+msgstr "Чингисхан"
+
+msgid "Gandhi"
+msgstr "Ганди"
+
+msgid "Ragnar"
+msgstr "Рагнар"
+
+msgid "Brennus"
+msgstr "Бренн"
+
+msgid "Tokugawa"
+msgstr "Токугава"
+
+msgid "Joan d'Arc"
+msgstr "Жанна д'Арк"
+
+msgid "Wang Kon"
+msgstr "Ван Гон"
+
+msgid "Isabella"
+msgstr "Изабелла"
+
+msgid "Enkidu Warrior"
+msgstr "Воин Энкиду"
+
+msgid "Three-Man Chariot"
+msgstr "Трехместная колесница"
+
+msgid "Mursilis"
+msgstr "Мурсили"
+
+msgid "Gilgamesh"
+msgstr "Гильгамеш"
+
+msgid "Henry"
+msgstr "Энрико"
+
+msgid "Carrack"
+msgstr "Каракка"
+
+msgid "Swiss Mercenary"
+msgstr "Швейцарский наемник"
+
+msgid "William of Orange"
+msgstr "Вильгельм Оранский"
+
+msgid "Trebuchet"
+msgstr "Требюше"
+
+msgid "Pachacuti"
+msgstr "Пачакутек"
+
+msgid "Smoke-Jaguar"
+msgstr "Дым-Ягуар"
+
+msgid "Theodora"
+msgstr "Феодора"
+
+msgid "Chasqui Scout"
+msgstr "Бегун"
+
+msgid "Javelin Thrower"
+msgstr "Копьеметатель"
+
+msgid "Dromon"
+msgstr "Дромон"
+
+msgid "Cruiser"
+msgstr "Крейсер"
+
+msgid "Crusader"
+msgstr "Крестоносец"
+
+msgid "Ancient Cavalry"
+msgstr "Античный кавалерист"
+
+msgid "Curragh"
+msgstr "Байдара"
+
+msgid "Paratrooper"
+msgstr "Парашютист"
+
+msgid "TOW Infantry"
+msgstr "Солдат с ПТУРС"
+
+msgid "Flak"
+msgstr "Зенитная пушка"
+
+msgid "Mobile SAM"
+msgstr "Мобильный ЗРК"
+
+# Buildings
+
+msgid "Palace"
+msgstr "Дворец"
+
+msgid "Barracks"
+msgstr "Казармы"
+
+msgid "Granary"
+msgstr "Амбар"
+
+msgid "Temple"
+msgstr "Храм"
+
+msgid "Marketplace"
+msgstr "Рынок"
+
+msgid "Library"
+msgstr "Библиотека"
+
+msgid "Courthouse"
+msgstr "Суд"
+
+msgid "Walls"
+msgstr "Стены"
+
+msgid "Aqueduct"
+msgstr "Акведук"
+
+msgid "Bank"
+msgstr "Банк"
+
+msgid "Cathedral"
+msgstr "Собор"
+
+msgid "University"
+msgstr "Университет"
+
+msgid "Colosseum"
+msgstr "Стадион"
+
+msgid "Factory"
+msgstr "Фабрика"
+
+msgid "Manufacturing Plant"
+msgstr "Завод"
+
+msgid "Recycling Center"
+msgstr "Центр переработки отходов"
+
+msgid "Coal Plant"
+msgstr "ТЭС"
+
+msgid "Hydro Plant"
+msgstr "ГЭС"
+
+msgid "Nuclear Plant"
+msgstr "АЭС"
+
+msgid "Hospital"
+msgstr "Больница"
+
+msgid "Research Lab"
+msgstr "Лаборатория"
+
+msgid "Mass Transit System"
+msgstr "Общественный транспорт"
+
+msgid "SAM Missile Battery"
+msgstr "Зенитная ракетная установка"
+
+msgid "Coastal Fortress"
+msgstr "Береговые укрепления"
+
+msgid "Solar Plant"
+msgstr "Солнечная электростанция"
+
+msgid "Harbor"
+msgstr "Гавань"
+
+msgid "Offshore Platform"
+msgstr "Буровая платформа"
+
+msgid "Airport"
+msgstr "Аэропорт"
+
+msgid "Police Station"
+msgstr "Полицейский участок"
+
+msgid "The Pyramids"
+msgstr "Пирамиды"
+
+msgid "The Hanging Gardens"
+msgstr "Висячие сады"
+
+msgid "The Colossus"
+msgstr "Колосс"
+
+msgid "The Great Lighthouse"
+msgstr "Великий маяк"
+
+msgid "The Great Library"
+msgstr "Великая библиотека"
+
+msgid "The Oracle"
+msgstr "Оракул"
+
+msgid "The Great Wall"
+msgstr "Великая стена"
+
+msgid "Sun Tzu's Art of War"
+msgstr "Трактат \"Искусство войны\""
+
+msgid "Sistine Chapel"
+msgstr "Сикстинская капелла"
+
+msgid "Magellan's Voyage"
+msgstr "Путешествие Магеллана"
+
+msgid "Copernicus' Observatory"
+msgstr "Обсерватория Коперника"
+
+msgid "Shakespeare's Theater"
+msgstr "Театр \"Глобус\""
+
+msgid "Leonardo's Workshop"
+msgstr "Мастерская да Винчи"
+
+msgid "JS Bach's Cathedral"
+msgstr "Собор св. Фомы"
+
+msgid "Newton's University"
+msgstr "Университет Ньютона"
+
+msgid "Smith's Trading Company"
+msgstr "Торговая компания Смита"
+
+msgid "Universal Suffrage"
+msgstr "Всеобщее избирательное право"
+
+msgid "Hoover Dam"
+msgstr "Плотина Гувера"
+
+msgid "Theory of Evolution"
+msgstr "Теория Дарвина"
+
+msgid "The United Nations"
+msgstr "ООН"
+
+msgid "The Manhattan Project"
+msgstr "Проект \"Манхэттен\""
+
+msgid "Cure for Cancer"
+msgstr "Лекарство от рака"
+
+msgid "Longevity"
+msgstr "Долголетие"
+
+msgid "SETI program"
+msgstr "Проект SETI"
+
+msgid "Heroic Epic"
+msgstr "Героический эпос"
+
+msgid "Iron Works"
+msgstr "Плавильный цех"
+
+msgid "Forbidden Palace"
+msgstr "Запретный дворец"
+
+msgid "Military Academy"
+msgstr "Военная академия"
+
+msgid "The Pentagon"
+msgstr "Пентагон"
+
+msgid "Wall Street"
+msgstr "Уолл-стрит"
+
+msgid "Apollo Program"
+msgstr "Проект \"Аполлон\""
+
+msgid "Strategic Missile Defense"
+msgstr "Система ПРО"
+
+msgid "Intelligence Agency"
+msgstr "Разведуправление"
+
+msgid "Battlefield Medicine"
+msgstr "Полевая медицина"
+
+msgid "SS Thrusters"
+msgstr "Ускорители КК"
+
+msgid "SS Engine"
+msgstr "Двигатель КК"
+
+msgid "SS Docking Bay"
+msgstr "Шлюзовой модуль КК"
+
+msgid "SS Cockpit"
+msgstr "Мостик КК"
+
+msgid "SS Fuel Cells"
+msgstr "Топливные элементы КК"
+
+msgid "SS Life Support System"
+msgstr "Система жизнеобеспечения КК"
+
+msgid "SS Stasis Chamber"
+msgstr "Системы анабиоза КК"
+
+msgid "SS Storage/Supply"
+msgstr "Грузовые отсеки КК"
+
+msgid "SS Planetary Party Lounge"
+msgstr "Зал отдыха КК"
+
+msgid "SS Exterior Casing"
+msgstr "Корпус КК"
+
+msgid "The Internet"
+msgstr "Интернет"
+
+msgid "Civil Defense"
+msgstr "Управление гражданской обороны"
+
+msgid "Stock Exchange"
+msgstr "Биржа"
+
+msgid "Commercial Dock"
+msgstr "Торговый порт"
+
+msgid "The Temple of Artemis"
+msgstr "Храм Артемиды"
+
+msgid "The Statue of Zeus"
+msgstr "Статуя Зевса"
+
+msgid "The Mausoleum of Mausollos"
+msgstr "Мавзолей Мавсола"
+
+msgid "Knights Templar"
+msgstr "Орден тамплиеров"
+
+msgid "Secret Police HQ"
+msgstr "Комитет госбезопасности"
+
+# Technologies
+
+msgid "Bronze Working"
+msgstr "Бронзовое литье"
+
+msgid "Masonry"
+msgstr "Каменная кладка"
+
+msgid "Alphabet"
+msgstr "Алфавит"
+
+msgid "Pottery"
+msgstr "Гончарное дело"
+
+msgid "The Wheel"
+msgstr "Колесо"
+
+msgid "Warrior Code"
+msgstr "Кодекс чести"
+
+msgid "Ceremonial Burial"
+msgstr "Погребальный обряд"
+
+msgid "Iron Working"
+msgstr "Обработка железа"
+
+msgid "Writing"
+msgstr "Письменность"
+
+msgid "Mysticism"
+msgstr "Мистицизм"
+
+msgid "Mathematics"
+msgstr "Математика"
+
+msgid "Philosophy"
+msgstr "Философия"
+
+msgid "Code of Laws"
+msgstr "Свод законов"
+
+msgid "Literature"
+msgstr "Литература"
+
+msgid "Map Making"
+msgstr "Картография"
+
+msgid "Horseback Riding"
+msgstr "Верховая езда"
+
+msgid "Polytheism"
+msgstr "Политеизм"
+
+msgid "Currency"
+msgstr "Деньги"
+
+msgid "The Republic"
+msgstr "Республика"
+
+msgid "Monarchy"
+msgstr "Монархия"
+
+msgid "Construction"
+msgstr "Строительство"
+
+msgid "Monotheism"
+msgstr "Монотеизм"
+
+msgid "Feudalism"
+msgstr "Феодализм"
+
+msgid "Engineering"
+msgstr "Инженерное дело"
+
+msgid "Theology"
+msgstr "Богословие"
+
+msgid "Chivalry"
+msgstr "Рыцарство"
+
+msgid "Invention"
+msgstr "Изобретательство"
+
+msgid "Printing Press"
+msgstr "Печатный пресс"
+
+msgid "Music Theory"
+msgstr "Теория музыки"
+
+msgid "Education"
+msgstr "Образование"
+
+msgid "Gunpowder"
+msgstr "Порох"
+
+msgid "Banking"
+msgstr "Банковское дело"
+
+msgid "Astronomy"
+msgstr "Астрономия"
+
+msgid "Chemistry"
+msgstr "Химия"
+
+msgid "Democracy"
+msgstr "Демократия"
+
+msgid "Economics"
+msgstr "Экономика"
+
+msgid "Navigation"
+msgstr "Навигация"
+
+msgid "Physics"
+msgstr "Физика"
+
+msgid "Metallurgy"
+msgstr "Металлургия"
+
+msgid "Free Artistry"
+msgstr "Свобода искусства"
+
+msgid "Theory of Gravity"
+msgstr "Теория гравитации"
+
+msgid "Magnetism"
+msgstr "Магнетизм"
+
+msgid "Military Tradition"
+msgstr "Воинские традиции"
+
+msgid "Nationalism"
+msgstr "Патриотизм"
+
+msgid "Steam Power"
+msgstr "Паровой двигатель"
+
+msgid "Medicine"
+msgstr "Медицина"
+
+msgid "Communism"
+msgstr "Коммунизм"
+
+msgid "Industrialization"
+msgstr "Индустриализация"
+
+msgid "Electricity"
+msgstr "Электричество"
+
+msgid "Scientific Method"
+msgstr "Научный метод"
+
+msgid "Sanitation"
+msgstr "Санитария"
+
+msgid "The Corporation"
+msgstr "Корпорации"
+
+msgid "Refining"
+msgstr "Нефтепереработка"
+
+msgid "Steel"
+msgstr "Сталеварение"
+
+msgid "Atomic Theory"
+msgstr "Атомистика"
+
+msgid "Combustion"
+msgstr "Двигатель ВС"
+
+msgid "Replaceable Parts"
+msgstr "Стандартизация"
+
+msgid "Flight"
+msgstr "Авиация"
+
+msgid "Amphibious War"
+msgstr "Десантные операции"
+
+msgid "Mass Production"
+msgstr "Серийное производство"
+
+msgid "Electronics"
+msgstr "Электроника"
+
+msgid "Motorized Transportation"
+msgstr "Автотранспорт"
+
+msgid "Advanced Flight"
+msgstr "Развитие авиации"
+
+msgid "Rocketry"
+msgstr "Ракетостроение"
+
+msgid "Fission"
+msgstr "Расщепление атома"
+
+msgid "Computers"
+msgstr "Компьютеры"
+
+msgid "Recycling"
+msgstr "Переработка отходов"
+
+msgid "Space Flight"
+msgstr "Космонавтика"
+
+msgid "Nuclear Power"
+msgstr "Атомная энергетика"
+
+msgid "Superconductor"
+msgstr "Сверхпроводимость"
+
+msgid "Miniaturization"
+msgstr "Микроэлектроника"
+
+msgid "Ecology"
+msgstr "Экология"
+
+msgid "Synthetic Fibers"
+msgstr "Синтетические волокна"
+
+msgid "Satellites"
+msgstr "Спутники"
+
+msgid "The Laser"
+msgstr "Лазеры"
+
+msgid "Genetics"
+msgstr "Генетика"
+
+msgid "Stealth"
+msgstr "Стелс"
+
+msgid "Smart Weapons"
+msgstr "Умное оружие"
+
+msgid "Robotics"
+msgstr "Робототехника"
+
+msgid "Integrated Defense"
+msgstr "Глобальная оборона"
+
+msgid "Ironclads"
+msgstr "Броненосцы"
+
+msgid "Fascism"
+msgstr "Фашизм"
+
+# Governments
+
+msgid "Anarchy"
+msgstr "Анархия"
+
+msgid "Despotism"
+msgstr "Деспотизм"
+
+msgid "Republic"
+msgstr "Республика"
+
+# Resources
+
+msgid "Horses"
+msgstr "Лошади"
+
+msgid "Iron"
+msgstr "Железо"
+
+msgid "Saltpeter"
+msgstr "Селитра"
+
+msgid "Coal"
+msgstr "Уголь"
+
+msgid "Oil"
+msgstr "Нефть"
+
+msgid "Rubber"
+msgstr "Каучук"
+
+msgid "Aluminum"
+msgstr "Алюминий"
+
+msgid "Uranium"
+msgstr "Уран"
+
+msgid "Wines"
+msgstr "Вино"
+
+msgid "Furs"
+msgstr "Меха"
+
+msgid "Dyes"
+msgstr "Красители"
+
+msgid "Incense"
+msgstr "Благовония"
+
+msgid "Spices"
+msgstr "Пряности"
+
+msgid "Ivory"
+msgstr "Слоновая кость"
+
+msgid "Silks"
+msgstr "Шелк"
+
+msgid "Gems"
+msgstr "Драгоценные камни"
+
+msgid "Whales"
+msgstr "Киты"
+
+msgid "Game"
+msgstr "Дичь"
+
+msgid "Fish"
+msgstr "Рыба"
+
+msgid "Cattle"
+msgstr "Коровы"
+
+msgid "Wheat"
+msgstr "Пшеница"
+
+msgid "Gold"
+msgstr "Золото"
+
+msgid "Sugar"
+msgstr "Сахар"
+
+msgid "Tropical Fruit"
+msgstr "Тропические фрукты"
+
+msgid "Oasis"
+msgstr "Оазис"
+
+msgid "Tobacco"
+msgstr "Табак"
+
+# Terrain
+
+msgid "Desert"
+msgstr "Пустыня"
+
+msgid "Plains"
+msgstr "Равнины"
+
+msgid "Grassland"
+msgstr "Луга"
+
+msgid "Tundra"
+msgstr "Тундра"
+
+msgid "Flood Plain"
+msgstr "Пойма"
+
+msgid "Hills"
+msgstr "Холмы"
+
+msgid "Mountains"
+msgstr "Горы"
+
+msgid "Forest"
+msgstr "Лес"
+
+msgid "Jungle"
+msgstr "Джунгли"
+
+msgid "Marsh"
+msgstr "Болото"
+
+msgid "Volcano"
+msgstr "Вулкан"
+
+msgid "Coast"
+msgstr "Побережье"
+
+msgid "Sea"
+msgstr "Море"
+
+msgid "Ocean"
+msgstr "Океан"
+
+# Citizens
+
+msgid "Laborer"
+msgstr "Инженер-строитель"
+
+msgid "Laborers"
+msgstr "Инженеры-строители"
+
+msgid "Entertainer"
+msgstr "Артист"
+
+msgid "Entertainers"
+msgstr "Артисты"
+
+msgid "Tax Collector"
+msgstr "Сборщик налогов"
+
+msgid "Tax Collectors"
+msgstr "Сборщики налогов"
+
+msgid "Scientist"
+msgstr "Ученый"
+
+msgid "Scientists"
+msgstr "Ученые"
+
+msgid "Policeman"
+msgstr "Инженер-строитель"
+
+msgid "Policemen"
+msgstr "Инженеры-строители"
+
+msgid "Civil Engineer"
+msgstr "Инженер-строитель"
+
+msgid "Civil Engineers"
+msgstr "Инженеры-строители"
+
+# Experience levels
+
+msgid "Conscript"
+msgstr "Новобранец"
+
+msgid "Regular"
+msgstr "Старшина"
+
+msgid "Veteran"
+msgstr "Ветеран"
+
+msgid "Elite"
+msgstr "Герой"
+
+# Difficulty levels
+
+msgid "Chieftain"
+msgstr "Вождь"
+
+msgid "Warlord"
+msgstr "Полководец"
+
+msgid "Regent"
+msgstr "Регент"
+
+msgid "Monarch"
+msgstr "Монарх"
+
+msgid "Emperor"
+msgstr "Император"
+
+msgid "Demigod"
+msgstr "Полубог"
+
+msgid "Deity"
+msgstr "Бог"
+
+msgid "Creator"
+msgstr "Сид"
+
+# Civilizations
+
+msgid "A Barbarian Chiefdom"
+msgstr "Племя варваров"
+
+msgctxt "Civilization noun"
+msgid "Barbarians"
+msgstr "Варвары"
+
+msgctxt "Civilization adjective"
+msgid "Barbarian"
+msgstr "варварский"
+
+msgid "Rome"
+msgstr "Рим"
+
+msgctxt "Civilization noun"
+msgid "Romans"
+msgstr "Римляне"
+
+msgctxt "Civilization adjective"
+msgid "Roman"
+msgstr "римский"
+
+msgid "Egypt"
+msgstr "Египет"
+
+msgctxt "Civilization noun"
+msgid "Egyptians"
+msgstr "Египтяне"
+
+msgctxt "Civilization adjective"
+msgid "Egyptian"
+msgstr "египетский"
+
+msgid "Greece"
+msgstr "Греция"
+
+msgctxt "Civilization noun"
+msgid "Greeks"
+msgstr "Греки"
+
+msgctxt "Civilization adjective"
+msgid "Greek"
+msgstr "греческий"
+
+msgid "Babylon"
+msgstr "Вавилон"
+
+msgctxt "Civilization noun"
+msgid "Babylonians"
+msgstr "Вавилоняне"
+
+msgctxt "Civilization adjective"
+msgid "Babylonian"
+msgstr "вавилонский"
+
+msgid "Germany"
+msgstr "Германия"
+
+msgctxt "Civilization noun"
+msgid "Germans"
+msgstr "Немцы"
+
+msgctxt "Civilization adjective"
+msgid "German"
+msgstr "немецкий"
+
+msgid "Russia"
+msgstr "Россия"
+
+msgctxt "Civilization noun"
+msgid "Russians"
+msgstr "Русские"
+
+msgctxt "Civilization adjective"
+msgid "Russian"
+msgstr "русский"
+
+msgid "China"
+msgstr "Китай"
+
+msgctxt "Civilization noun"
+msgid "Chinese"
+msgstr "Китайцы"
+
+msgctxt "Civilization adjective"
+msgid "Chinese"
+msgstr "китайский"
+
+msgid "America"
+msgstr "Америка"
+
+msgctxt "Civilization noun"
+msgid "Americans"
+msgstr "Американцы"
+
+msgctxt "Civilization adjective"
+msgid "American"
+msgstr "американский"
+
+msgid "Japan"
+msgstr "Япония"
+
+msgctxt "Civilization noun"
+msgid "Japanese"
+msgstr "Японцы"
+
+msgctxt "Civilization adjective"
+msgid "Japanese"
+msgstr "японский"
+
+msgid "France"
+msgstr "Франция"
+
+msgctxt "Civilization noun"
+msgid "French"
+msgstr "Французы"
+
+msgctxt "Civilization adjective"
+msgid "French"
+msgstr "французский"
+
+msgid "India"
+msgstr "Индия"
+
+msgctxt "Civilization noun"
+msgid "Indians"
+msgstr "Индийцы"
+
+msgctxt "Civilization adjective"
+msgid "Indian"
+msgstr "индийский"
+
+msgid "Persia"
+msgstr "Персия"
+
+msgctxt "Civilization noun"
+msgid "Persians"
+msgstr "Персы"
+
+msgctxt "Civilization adjective"
+msgid "Persian"
+msgstr "персидский"
+
+msgid "Aztecs"
+msgstr "Ацтеки"
+
+msgctxt "Civilization noun"
+msgid "Aztecs"
+msgstr "Ацтеки"
+
+msgctxt "Civilization adjective"
+msgid "Aztec"
+msgstr "ацтекский"
+
+msgid "Zululand"
+msgstr "Зулуленд"
+
+msgctxt "Civilization noun"
+msgid "Zulu"
+msgstr "Зулусы"
+
+msgctxt "Civilization adjective"
+msgid "Zulu"
+msgstr "зулусский"
+
+msgid "Iroquois"
+msgstr "Ирокезы"
+
+msgctxt "Civilization noun"
+msgid "Iroquois"
+msgstr "Ирокезы"
+
+msgctxt "Civilization adjective"
+msgid "Iroquois"
+msgstr "ирокезский"
+
+msgid "England"
+msgstr "Англия"
+
+msgctxt "Civilization noun"
+msgid "English"
+msgstr "Англичане"
+
+msgctxt "Civilization adjective"
+msgid "English"
+msgstr "английский"
+
+msgid "Mongols"
+msgstr "Монголия"
+
+msgctxt "Civilization noun"
+msgid "Mongols"
+msgstr "Монголы"
+
+msgctxt "Civilization adjective"
+msgid "Mongol"
+msgstr "монгольский"
+
+msgid "Spain"
+msgstr "Испания"
+
+msgctxt "Civilization noun"
+msgid "Spanish"
+msgstr "Испанцы"
+
+msgctxt "Civilization adjective"
+msgid "Spanish"
+msgstr "испанский"
+
+msgid "Scandinavia"
+msgstr "Скандинавия"
+
+msgctxt "Civilization noun"
+msgid "Vikings"
+msgstr "Викинги"
+
+msgctxt "Civilization adjective"
+msgid "Viking"
+msgstr "скандинавский"
+
+msgid "Ottomans"
+msgstr "Османская империя"
+
+msgctxt "Civilization noun"
+msgid "Ottomans"
+msgstr "Османы"
+
+msgctxt "Civilization adjective"
+msgid "Ottoman"
+msgstr "османский"
+
+msgid "Celts"
+msgstr "Кельты"
+
+msgctxt "Civilization noun"
+msgid "Celts"
+msgstr "Кельты"
+
+msgctxt "Civilization adjective"
+msgid "Celtic"
+msgstr "кельтский"
+
+msgid "Arabia"
+msgstr "Аравия"
+
+msgctxt "Civilization noun"
+msgid "Arabs"
+msgstr "Арабы"
+
+msgctxt "Civilization adjective"
+msgid "Arabic"
+msgstr "арабский"
+
+msgid "Carthage"
+msgstr "Карфаген"
+
+msgctxt "Civilization noun"
+msgid "Carthaginians"
+msgstr "Карфагеняне"
+
+msgctxt "Civilization adjective"
+msgid "Carthaginian"
+msgstr "карфагенский"
+
+msgid "Korea"
+msgstr "Корея"
+
+msgctxt "Civilization noun"
+msgid "Koreans"
+msgstr "Корейцы"
+
+msgctxt "Civilization adjective"
+msgid "Korean"
+msgstr "корейский"
+
+msgid "Sumeria"
+msgstr "Царство шумеров"
+
+msgctxt "Civilization noun"
+msgid "Sumerians"
+msgstr "Шумеры"
+
+msgctxt "Civilization adjective"
+msgid "Sumerian"
+msgstr "шумерский"
+
+msgid "Hittites"
+msgstr "Царство хеттов"
+
+msgctxt "Civilization noun"
+msgid "Hittites"
+msgstr "Хетты"
+
+msgctxt "Civilization adjective"
+msgid "Hittite"
+msgstr "хеттский"
+
+msgid "Netherlands"
+msgstr "Нидерланды"
+
+msgctxt "Civilization noun"
+msgid "Dutch"
+msgstr "Голландцы"
+
+msgctxt "Civilization adjective"
+msgid "Dutch"
+msgstr "голландский"
+
+msgid "Portugal"
+msgstr "Португалия"
+
+msgctxt "Civilization noun"
+msgid "Portuguese"
+msgstr "Португальцы"
+
+msgctxt "Civilization adjective"
+msgid "Portuguese"
+msgstr "португальский"
+
+msgid "Byzantines"
+msgstr "Византия"
+
+msgctxt "Civilization noun"
+msgid "Byzantines"
+msgstr "Византийцы"
+
+msgctxt "Civilization adjective"
+msgid "Byzantine"
+msgstr "византийский"
+
+msgid "Inca"
+msgstr "Инки"
+
+msgctxt "Civilization noun"
+msgid "Inca"
+msgstr "Инки"
+
+msgctxt "Civilization adjective"
+msgid "Incan"
+msgstr "инкский"
+
+msgid "Maya"
+msgstr "Майя"
+
+msgctxt "Civilization noun"
+msgid "Maya"
+msgstr "Майя"
+
+msgctxt "Civilization adjective"
+msgid "Mayan"
+msgstr "майяский"
+
+# Leaders
+
+msgid "Ragnar Lodbrok"
+msgstr "Рагнар Лодброк"
+
+msgid "Abu Bakr"
+msgstr "Абу-Бакр"
+
+msgid "William"
+msgstr "Вильгельм"
+
+# Terrain improvements (keys)
+
+msgid "ruins"
+msgstr "руины"
+
+msgid "pollution"
+msgstr "загрязнение"
+
+msgid "craters"
+msgstr "воронки"
+
+msgid "barbarianCamp"
+msgstr "лагерь варваров"
+
+msgid "goodyHut"
+msgstr "деревня"
+
+# Calendar
+
+msgid "BC"
+msgstr "до н. э."
+
+msgid "AD"
+msgstr "н. э."
+
+# City names
+
+msgid "Chanca"
+msgstr "Чанка"
+
+msgid "Lupaca"
+msgstr "Лупака"
+
+msgid "Cherokee"
+msgstr "Чероки"
+
+msgid "Anasazi"
+msgstr "Анасази"
+
+msgid "Teoihuacan"
+msgstr "Теотиуакан"
+
+msgid "Olmec"
+msgstr "Ольмеки"
+
+msgid "Zapotec"
+msgstr "Запотеки"
+
+msgid "Chehalis"
+msgstr "Чехалисы"
+
+msgid "Chinook"
+msgstr "Чинуки"
+
+msgid "Apache"
+msgstr "Апачи"
+
+msgid "Illinois"
+msgstr "Иллинойсы"
+
+msgid "Inuit"
+msgstr "Иннуиты"
+
+msgid "Navajo"
+msgstr "Навахо"
+
+msgid "Carib"
+msgstr "Карибы"
+
+msgid "Saxon"
+msgstr "Саксы"
+
+msgid "Vandal"
+msgstr "Вандалы"
+
+msgid "Goth"
+msgstr "Готы"
+
+msgid "Angle"
+msgstr "Англы"
+
+msgid "Magyar"
+msgstr "Мадьяры"
+
+msgid "Khazak"
+msgstr "Казахи"
+
+msgid "Iberian"
+msgstr "Иберийцы"
+
+msgid "Bulgar"
+msgstr "Булгары"
+
+msgid "Alemanni"
+msgstr "Алеманны"
+
+msgid "Burgundian"
+msgstr "Бургунды"
+
+msgid "Gepid"
+msgstr "Гепиды"
+
+msgid "Hun"
+msgstr "Гунны"
+
+msgid "Jute"
+msgstr "Юты"
+
+msgid "Marcomanni"
+msgstr "Маркоманы"
+
+msgid "Seljuk"
+msgstr "Сельджуки"
+
+msgid "Phoenician"
+msgstr "Финикийцы"
+
+msgid "Estruscan"
+msgstr "Этруски"
+
+msgid "Illuryian"
+msgstr "Иллирийцы"
+
+msgid "Thracian"
+msgstr "Фракийцы"
+
+msgid "Phrygian"
+msgstr "Фригийцы"
+
+msgid "Gaul"
+msgstr "Галлы"
+
+msgid "Minoan"
+msgstr "Миноане"
+
+msgid "Mycenian"
+msgstr "Микенцы"
+
+msgid "Cimmerian"
+msgstr "Киммерийцы"
+
+msgid "Ligurian"
+msgstr "Лигурийцы"
+
+msgid "Numidian"
+msgstr "Нумидийцы"
+
+msgid "Patzinal"
+msgstr "Печенеги"
+
+msgid "Sarmatian"
+msgstr "Сарматы"
+
+msgid "Scythian"
+msgstr "Скифы"
+
+msgid "Suren"
+msgstr "Армяне"
+
+msgid "Assyrian"
+msgstr "Ассирийцы"
+
+msgid "Harappan"
+msgstr "Хараппцы"
+
+msgid "Mauryan"
+msgstr "Мавры"
+
+msgid "Parthian"
+msgstr "Парфяне"
+
+msgid "Nubian"
+msgstr "Нубийцы"
+
+msgid "Sarbadar"
+msgstr "Сарбадары"
+
+msgid "Bactrian"
+msgstr "Бактры"
+
+msgid "Circassian"
+msgstr "Черкесы"
+
+msgid "Cuman"
+msgstr "Куманы"
+
+msgid "Hurrian"
+msgstr "Хурриты"
+
+msgid "Kassite"
+msgstr "Касситы"
+
+msgid "Bantu"
+msgstr "Банту"
+
+msgid "Khoisan"
+msgstr "Койсаны"
+
+msgid "Libyan"
+msgstr "Ливийцы"
+
+msgid "Shangian"
+msgstr "Тсонга"
+
+msgid "Yayoi"
+msgstr "Яей"
+
+msgid "Zhou"
+msgstr "Чжоу"
+
+msgid "Ainu"
+msgstr "Айны"
+
+msgid "Polynesian"
+msgstr "Полинезийцы"
+
+msgid "Aryan"
+msgstr "Арии"
+
+msgid "Avar"
+msgstr "Авары"
+
+msgid "Ghuzz"
+msgstr "Огузы"
+
+msgid "Hsung-Nu"
+msgstr "Хунну"
+
+msgid "Kushans"
+msgstr "Кушаны"
+
+msgid "Yue-Chi"
+msgstr "Юэчжи"
+
+msgid "Sakae"
+msgstr "Саки"
+
+msgid "Uzbek"
+msgstr "Узбеки"
+
+msgid "Tartar"
+msgstr "Татары"
+
+msgid "Toltec"
+msgstr "Тольтеки"
+
+msgid "Kushite"
+msgstr "Кушиты"
+
+msgid "Barbarian"
+msgstr "Варвары"
+
+msgid "Veii"
+msgstr "Вейи"
+
+msgid "Antium"
+msgstr "Антий"
+
+msgid "Cumae"
+msgstr "Кумы"
+
+msgid "Neapolis"
+msgstr "Неаполь"
+
+msgid "Pompeii"
+msgstr "Помпеи"
+
+msgid "Pisae"
+msgstr "Пиза"
+
+msgid "Ravenna"
+msgstr "Равенна"
+
+msgid "Hispalis"
+msgstr "Хиспалис"
+
+msgid "Viroconium"
+msgstr "Вироконий"
+
+msgid "Lugdunum"
+msgstr "Лугдунум"
+
+msgid "Lutetia"
+msgstr "Лютеция"
+
+msgid "Byzantium"
+msgstr "Византий"
+
+msgid "Brundisium"
+msgstr "Брундизий"
+
+msgid "Syracuse"
+msgstr "Сиракузы"
+
+msgid "Caesaraugusta"
+msgstr "Цезаравгуста"
+
+msgid "Palmyra"
+msgstr "Пальмира"
+
+msgid "Jerusalem"
+msgstr "Иерусалим"
+
+msgid "Caesarea"
+msgstr "Цезария"
+
+msgid "Tarentum"
+msgstr "Тарент"
+
+msgid "Nicomedia"
+msgstr "Никомедия"
+
+msgid "Seleucia"
+msgstr "Селевкия"
+
+msgid "Artaxata"
+msgstr "Артаксата"
+
+msgid "Aurelianorum"
+msgstr "Аврелианорум"
+
+msgid "Hippo Regius"
+msgstr "Гиппо Региус"
+
+msgid "Nicopolis"
+msgstr "Никополис"
+
+msgid "Londinium"
+msgstr "Лондиний"
+
+msgid "Eburacum"
+msgstr "Эбуракум"
+
+msgid "Arretium"
+msgstr "Арреций"
+
+msgid "Gordion"
+msgstr "Гордион"
+
+msgid "Agrippina"
+msgstr "Агриппина"
+
+msgid "Cyrene"
+msgstr "Сирены"
+
+msgid "Tyrus"
+msgstr "Тир"
+
+msgid "Verona"
+msgstr "Верона"
+
+msgid "Corfinium"
+msgstr "Корфиний"
+
+msgid "Mediolanum"
+msgstr "Медиоланий"
+
+msgid "Treveri"
+msgstr "Треверы"
+
+msgid "Sirmium"
+msgstr "Сирмий"
+
+msgid "Augustadorum"
+msgstr "Августодор"
+
+msgid "Trapezus"
+msgstr "Трапезунд"
+
+msgid "Bagacum"
+msgstr "Багакум"
+
+msgid "Lauriacum"
+msgstr "Лауриакум"
+
+msgid "Teurnia"
+msgstr "Теурния"
+
+msgid "Curia"
+msgstr "Курия"
+
+msgid "Thebes"
+msgstr "Фивы"
+
+msgid "Memphis"
+msgstr "Мемфис"
+
+msgid "Heliopolis"
+msgstr "Гелиополь"
+
+msgid "Elephantine"
+msgstr "Элефантина"
+
+msgid "Alexandria"
+msgstr "Александрия"
+
+msgid "Pi-Ramesses"
+msgstr "Пер-Рамсес"
+
+msgid "Giza"
+msgstr "Гиза"
+
+msgid "Byblos"
+msgstr "Библос"
+
+msgid "El-Amarna"
+msgstr "Эль-Амарна"
+
+msgid "Hieraconpolis"
+msgstr "Нехен"
+
+msgid "Abydos"
+msgstr "Абидос"
+
+msgid "Asyut"
+msgstr "Асуит"
+
+msgid "Avaris"
+msgstr "Аварис"
+
+msgid "Lisht"
+msgstr "Лишт"
+
+msgid "Buto"
+msgstr "Буто"
+
+msgid "Edfu"
+msgstr "Эдфу"
+
+msgid "Pithom"
+msgstr "Питом"
+
+msgid "Busiris"
+msgstr "Бусирис"
+
+msgid "Kahun"
+msgstr "Кахун"
+
+msgid "Athribis"
+msgstr "Атрибис"
+
+msgid "Mendes"
+msgstr "Мендес"
+
+msgid "El-Ashmunein"
+msgstr "Эль-Ашмунейн"
+
+msgid "Tanis"
+msgstr "Танис"
+
+msgid "Buhen"
+msgstr "Бухен"
+
+msgid "Bubastis"
+msgstr "Бубастис"
+
+msgid "This"
+msgstr "Зис"
+
+msgid "Oryx"
+msgstr "Орикс"
+
+msgid "Sebennytus"
+msgstr "Себеннит"
+
+msgid "Cairo"
+msgstr "Каир"
+
+msgid "Athens"
+msgstr "Афины"
+
+msgid "Sparta"
+msgstr "Спарта"
+
+msgid "Thermopylae"
+msgstr "Фермопилы"
+
+msgid "Corinth"
+msgstr "Коринф"
+
+msgid "Delphi"
+msgstr "Дельфы"
+
+msgid "Pharsalos"
+msgstr "Фарсал"
+
+msgid "Knossos"
+msgstr "Кносс"
+
+msgid "Argos"
+msgstr "Аргос"
+
+msgid "Mycenae"
+msgstr "Микены"
+
+msgid "Herakleia"
+msgstr "Гераклея"
+
+msgid "Ephesus"
+msgstr "Эфес"
+
+msgid "Thessalonica"
+msgstr "Фессалоника"
+
+msgid "Rhodes"
+msgstr "Родос"
+
+msgid "Eretria"
+msgstr "Эретрия"
+
+msgid "Troy"
+msgstr "Троя"
+
+msgid "Marathon"
+msgstr "Марафон"
+
+msgid "Halicarnassus"
+msgstr "Галикарнас"
+
+msgid "Pergamon"
+msgstr "Пергам"
+
+msgid "Miletos"
+msgstr "Милет"
+
+msgid "Artemisium"
+msgstr "Артемисий"
+
+msgid "Megara"
+msgstr "Мегара"
+
+msgid "Phocaea"
+msgstr "Фокея"
+
+msgid "Sicyon"
+msgstr "Сикион"
+
+msgid "Gortyn"
+msgstr "Гортина"
+
+msgid "Mytilene"
+msgstr "Митилена"
+
+msgid "Tegea"
+msgstr "Тегея"
+
+msgid "Apollonia"
+msgstr "Аполлония"
+
+msgid "Apolyton"
+msgstr "Аполитон"
+
+msgid "Nineveh"
+msgstr "Ниневия"
+
+msgid "Ashur"
+msgstr "Ашшур"
+
+msgid "Ellipi"
+msgstr "Эллипи"
+
+msgid "Akkad"
+msgstr "Аккад"
+
+msgid "Uruk"
+msgstr "Урук"
+
+msgid "Eridu"
+msgstr "Эриду"
+
+msgid "Samarra"
+msgstr "Самарра"
+
+msgid "Eulbar"
+msgstr "Ульбар"
+
+msgid "Nippur"
+msgstr "Ниппур"
+
+msgid "Shuruppak"
+msgstr "Шуруппак"
+
+msgid "Zariqum"
+msgstr "Заригум"
+
+msgid "Sippar"
+msgstr "Сиппар"
+
+msgid "Izibia"
+msgstr "Изибия"
+
+msgid "Carchemish"
+msgstr "Каркемыш"
+
+msgid "Mari"
+msgstr "Мари"
+
+msgid "Larsa"
+msgstr "Ларса"
+
+msgid "Nimrud"
+msgstr "Нимруд"
+
+msgid "Zamua"
+msgstr "Замия"
+
+msgid "Khorsabad"
+msgstr "Хорсабад"
+
+msgid "Hindana"
+msgstr "Хиндана"
+
+msgid "Tell Wilaya"
+msgstr "Тель-Вилайя"
+
+msgid "Karana"
+msgstr "Карана"
+
+msgid "Adab"
+msgstr "Адаб"
+
+msgid "Telloh"
+msgstr "Теллох"
+
+msgid "Nina"
+msgstr "Нина"
+
+msgid "Ebla"
+msgstr "Эбла"
+
+msgid "Berlin"
+msgstr "Берлин"
+
+msgid "Leipzig"
+msgstr "Лейпциг"
+
+msgid "Hamburg"
+msgstr "Гамбург"
+
+msgid "Konigsberg"
+msgstr "Кенигсберг"
+
+msgid "Frankfurt"
+msgstr "Франкфурт"
+
+msgid "Munich"
+msgstr "Мюнхен"
+
+msgid "Heidelburg"
+msgstr "Гейдельберг"
+
+msgid "Nuremberg"
+msgstr "Нюрнберг"
+
+msgid "Cologne"
+msgstr "Кельн"
+
+msgid "Hannover"
+msgstr "Ганновер"
+
+msgid "Bremen"
+msgstr "Бремен"
+
+msgid "Stuttgart"
+msgstr "Штутгарт"
+
+msgid "Bonn"
+msgstr "Бонн"
+
+msgid "Salzburg"
+msgstr "Зальцбург"
+
+msgid "Dortmund"
+msgstr "Дортмунд"
+
+msgid "Brandenburg"
+msgstr "Бранденбург"
+
+msgid "Moscow"
+msgstr "Москва"
+
+msgid "St. Petersburg"
+msgstr "Санкт-Петербург"
+
+msgid "Novgorod"
+msgstr "Новгород"
+
+msgid "Rostov"
+msgstr "Ростов"
+
+msgid "Yaroslavl'"
+msgstr "Ярославль"
+
+msgid "Yekaterinburg"
+msgstr "Екатеринбург"
+
+msgid "Yakutsk"
+msgstr "Якутск"
+
+msgid "Vladivostok"
+msgstr "Владивосток"
+
+msgid "Smolensk"
+msgstr "Смоленск"
+
+msgid "Orenburg"
+msgstr "Оренбург"
+
+msgid "Krasnoyarsk"
+msgstr "Красноярск"
+
+msgid "Khabarovsk"
+msgstr "Хабаровск"
+
+msgid "Bryansk"
+msgstr "Брянск"
+
+msgid "Tver'"
+msgstr "Тверь"
+
+msgid "Kazan'"
+msgstr "Казань"
+
+msgid "Novosibirsk"
+msgstr "Новосибирск"
+
+msgid "Magadan"
+msgstr "Магадан"
+
+msgid "Murmansk"
+msgstr "Мурманск"
+
+msgid "Irkutsk"
+msgstr "Иркутск"
+
+msgid "Chita"
+msgstr "Чита"
+
+msgid "Samara"
+msgstr "Самара"
+
+msgid "Arkhangel'sk"
+msgstr "Архангельск"
+
+msgid "Chelyabinsk"
+msgstr "Челябинск"
+
+msgid "Tobol'sk"
+msgstr "Тобольск"
+
+msgid "Vologda"
+msgstr "Вологда"
+
+msgid "Omsk"
+msgstr "Омск"
+
+msgid "Astrakhan'"
+msgstr "Астрахань"
+
+msgid "Kursk"
+msgstr "Курск"
+
+msgid "Saratov"
+msgstr "Саратов"
+
+msgid "Tula"
+msgstr "Тула"
+
+msgid "Vladimir"
+msgstr "Владимир"
+
+msgid "Perm'"
+msgstr "Пермь"
+
+msgid "Voronezh"
+msgstr "Воронеж"
+
+msgid "Pskov"
+msgstr "Псков"
+
+msgid "Staraya Russa"
+msgstr "Старая Русса"
+
+msgid "Kostroma"
+msgstr "Кострома"
+
+msgid "Nizhniy Novgorod"
+msgstr "Нижний Новгород"
+
+msgid "Suzdal'"
+msgstr "Суздаль"
+
+msgid "Magnitogorsk"
+msgstr "Магнитогорск"
+
+msgid "Beijing"
+msgstr "Пекин"
+
+msgid "Shanghai"
+msgstr "Шанхай"
+
+msgid "Canton"
+msgstr "Кантон"
+
+msgid "Nanking"
+msgstr "Нанкин"
+
+msgid "Tsingtao"
+msgstr "Цзиньтао"
+
+msgid "Xinjian"
+msgstr "Цзиньян"
+
+msgid "Chengdu"
+msgstr "Ченду"
+
+msgid "Hangchow"
+msgstr "Гуаньчжоу"
+
+msgid "Tientsin"
+msgstr "Тяньцзин"
+
+msgid "Tatung"
+msgstr "Татун"
+
+msgid "Macao"
+msgstr "Макао"
+
+msgid "Anyang"
+msgstr "Аньян"
+
+msgid "Shantung"
+msgstr "Шунтун"
+
+msgid "Chinan"
+msgstr "Цзинань"
+
+msgid "Kaifeng"
+msgstr "Кайфын"
+
+msgid "Ningpo"
+msgstr "Нингпо"
+
+msgid "Paoting"
+msgstr "Паотун"
+
+msgid "Yangchow"
+msgstr "Яньчжоу"
+
+msgid "Washington"
+msgstr "Вашингтон"
+
+msgid "New York"
+msgstr "Нью-Йорк"
+
+msgid "Boston"
+msgstr "Бостон"
+
+msgid "Philadelphia"
+msgstr "Филадельфия"
+
+msgid "Atlanta"
+msgstr "Атланта"
+
+msgid "Chicago"
+msgstr "Чикаго"
+
+msgid "Seattle"
+msgstr "Сиэтл"
+
+msgid "San Francisco"
+msgstr "Сан-Франциско"
+
+msgid "Miami"
+msgstr "Майами"
+
+msgid "Houston"
+msgstr "Хьюстон"
+
+msgid "Buffalo"
+msgstr "Баффало"
+
+msgid "St. Louis"
+msgstr "Сент-Луис"
+
+msgid "Detroit"
+msgstr "Детройт"
+
+msgid "New Orleans"
+msgstr "Нью-Орлеан"
+
+msgid "Baltimore"
+msgstr "Балтимор"
+
+msgid "Denver"
+msgstr "Денвер"
+
+msgid "Cincinnati"
+msgstr "Цинциннати"
+
+msgid "Dallas"
+msgstr "Даллас"
+
+msgid "Los Angeles"
+msgstr "Лос-Анджелес"
+
+msgid "Cleveland"
+msgstr "Кливленд"
+
+msgid "Kansas City"
+msgstr "Канзас-Сити"
+
+msgid "San Diego"
+msgstr "Сан-Диего"
+
+msgid "Richmond"
+msgstr "Ричмонд"
+
+msgid "Las Vegas"
+msgstr "Лас-Вегас"
+
+msgid "Phoenix"
+msgstr "Феникс"
+
+msgid "Albuquerque"
+msgstr "Албукерки"
+
+msgid "Portland"
+msgstr "Портленд"
+
+msgid "Minneapolis"
+msgstr "Миннеаполис"
+
+msgid "Pittsburgh"
+msgstr "Питсбург"
+
+msgid "Oakland"
+msgstr "Окленд"
+
+msgid "Tampa Bay"
+msgstr "Тампа Бэй"
+
+msgid "Orlando"
+msgstr "Орландо"
+
+msgid "Tacoma"
+msgstr "Такома"
+
+msgid "Santa Fe"
+msgstr "Санта-Фе"
+
+msgid "Olympia"
+msgstr "Олимпия"
+
+msgid "Hunt Valley"
+msgstr "Хант-Вэлли"
+
+msgid "Springfield"
+msgstr "Спрингфилд"
+
+msgid "Palo Alto"
+msgstr "Пало-Альто"
+
+msgid "Spokane"
+msgstr "Спокан"
+
+msgid "Kyoto"
+msgstr "Киото"
+
+msgid "Osaka"
+msgstr "Осака"
+
+msgid "Tokyo"
+msgstr "Токио"
+
+msgid "Edo"
+msgstr "Эдо"
+
+msgid "Satsuma"
+msgstr "Сацума"
+
+msgid "Kagoshima"
+msgstr "Кагосима"
+
+msgid "Nara"
+msgstr "Нара"
+
+msgid "Nagoya"
+msgstr "Нагоя"
+
+msgid "Izumo"
+msgstr "Идзумо"
+
+msgid "Nagasaki"
+msgstr "Нагасаки"
+
+msgid "Yokohama"
+msgstr "Иокогама"
+
+msgid "Shimonoseki"
+msgstr "Симоносэки"
+
+msgid "Matsuyama"
+msgstr "Мацуяма"
+
+msgid "Sapporo"
+msgstr "Саппоро"
+
+msgid "Hakodate"
+msgstr "Хакодатэ"
+
+msgid "Ise"
+msgstr "Исе"
+
+msgid "Toyama"
+msgstr "Тояма"
+
+msgid "Fukushima"
+msgstr "Фукусима"
+
+msgid "Suo"
+msgstr "Суо"
+
+msgid "Bizen"
+msgstr "Бидзэн"
+
+msgid "Echizen"
+msgstr "Эчезен"
+
+msgid "Izumi"
+msgstr "Изуми"
+
+msgid "Omi"
+msgstr "Оми"
+
+msgid "Echigo"
+msgstr "Эчиго"
+
+msgid "Kozuke"
+msgstr "Козуке"
+
+msgid "Sado"
+msgstr "Садо"
+
+msgid "Paris"
+msgstr "Париж"
+
+msgid "Orleans"
+msgstr "Орлеан"
+
+msgid "Lyons"
+msgstr "Лион"
+
+msgid "Rheims"
+msgstr "Реймс"
+
+msgid "Tours"
+msgstr "Тур"
+
+msgid "Marseilles"
+msgstr "Марсель"
+
+msgid "Chartres"
+msgstr "Шартр"
+
+msgid "Avignon"
+msgstr "Авиньон"
+
+msgid "Besancon"
+msgstr "Безансон"
+
+msgid "Rouen"
+msgstr "Руан"
+
+msgid "Grenoble"
+msgstr "Гренобль"
+
+msgid "Dijon"
+msgstr "Дижон"
+
+msgid "Amiens"
+msgstr "Амьен"
+
+msgid "Cherbourg"
+msgstr "Шербург"
+
+msgid "Poitiers"
+msgstr "Пуатье"
+
+msgid "Toulouse"
+msgstr "Тулуза"
+
+msgid "Bayonne"
+msgstr "Байонна"
+
+msgid "Strasbourg"
+msgstr "Страсбург"
+
+msgid "Brest"
+msgstr "Брест"
+
+msgid "Bordeaux"
+msgstr "Бордо"
+
+msgid "Rennes"
+msgstr "Ренн"
+
+msgid "Delhi"
+msgstr "Дели"
+
+msgid "Bombay"
+msgstr "Бомбей"
+
+msgid "Madras"
+msgstr "Мадрас"
+
+msgid "Bangalore"
+msgstr "Бангалор"
+
+msgid "Calcutta"
+msgstr "Калькутта"
+
+msgid "Lahore"
+msgstr "Лахор"
+
+msgid "Karachi"
+msgstr "Карачи"
+
+msgid "Kolhapur"
+msgstr "Колхапур"
+
+msgid "Jaipur"
+msgstr "Джайпур"
+
+msgid "Hyderabad"
+msgstr "Хайдарабад"
+
+msgid "Bengal"
+msgstr "Бенгал"
+
+msgid "Chittagong"
+msgstr "Читтагонг"
+
+msgid "Punjab"
+msgstr "Пенджаб"
+
+msgid "Dacca"
+msgstr "Дакка"
+
+msgid "Indus"
+msgstr "Инд"
+
+msgid "Ganges"
+msgstr "Ганг"
+
+msgid "Pune"
+msgstr "Пуна"
+
+msgid "Persepolis"
+msgstr "Персеполис"
+
+msgid "Pasargadae"
+msgstr "Пасаргады"
+
+msgid "Arbela"
+msgstr "Арбелы"
+
+msgid "Antioch"
+msgstr "Антиохия"
+
+msgid "Gordium"
+msgstr "Гордион"
+
+msgid "Bactra"
+msgstr "Балх"
+
+msgid "Sidon"
+msgstr "Сидон"
+
+msgid "Tyre"
+msgstr "Тир"
+
+msgid "Sardis"
+msgstr "Сарды"
+
+msgid "Samaria"
+msgstr "Самария"
+
+msgid "Hamadan"
+msgstr "Хамадан"
+
+msgid "Ergili"
+msgstr "Эргили"
+
+msgid "Dariush Kabir"
+msgstr "Дариуш Кабир"
+
+msgid "Ghulaman"
+msgstr "Кхуламан"
+
+msgid "Zohak"
+msgstr "Зогак"
+
+msgid "Istakhr"
+msgstr "Истахр"
+
+msgid "Jinjan"
+msgstr "Джинджан"
+
+msgid "Borazjan"
+msgstr "Бушир"
+
+msgid "Herat"
+msgstr "Герат"
+
+msgid "Dakyanus"
+msgstr "Дакайнус"
+
+msgid "Bampur"
+msgstr "Бампур"
+
+msgid "Tureng Tepe"
+msgstr "Туренг Тепе"
+
+msgid "Merv"
+msgstr "Мерв"
+
+msgid "Behistun"
+msgstr "Бехистун"
+
+msgid "Kandahar"
+msgstr "Кандагар"
+
+msgid "Altin Tepe"
+msgstr "Алтин Тепе"
+
+msgid "Bunyan"
+msgstr "Баньян"
+
+msgid "Charsadda"
+msgstr "Чарсадда"
+
+msgid "Tenochtitlan"
+msgstr "Теночтитлан"
+
+msgid "Teotihuacan"
+msgstr "Теотиуакан"
+
+msgid "Tlatelolco"
+msgstr "Тлателолько"
+
+msgid "Texcoco"
+msgstr "Тескоко"
+
+msgid "Tlaxcala"
+msgstr "Тласкала"
+
+msgid "Calixtlahuaca"
+msgstr "Калиштлауака"
+
+msgid "Xochicalco"
+msgstr "Шочикалько"
+
+msgid "Tlacopan"
+msgstr "Тлакопан"
+
+msgid "Atzcapotzalco"
+msgstr "Азкаподзалко"
+
+msgid "Tzintzuntzen"
+msgstr "Тзинтзундзен"
+
+msgid "Malinalco"
+msgstr "Малиналько"
+
+msgid "Tamuin"
+msgstr "Тамуин"
+
+msgid "Teayo"
+msgstr "Теайо"
+
+msgid "Cempoala"
+msgstr "Чемпоала"
+
+msgid "Chalco"
+msgstr "Чалко"
+
+msgid "Tlalmanalco"
+msgstr "Тлалманалко"
+
+msgid "Ixtapaluca"
+msgstr "Истапалука"
+
+msgid "Huexotla"
+msgstr "Хуексотла"
+
+msgid "Tepexpan"
+msgstr "Тепекспан"
+
+msgid "Tepetlaoxtoc"
+msgstr "Тепетлаусток"
+
+msgid "Chiconautla"
+msgstr "Чиконаутла"
+
+msgid "Zitlaltepec"
+msgstr "Зитлалтепек"
+
+msgid "Coyotepec"
+msgstr "Койотепек"
+
+msgid "Tequixquiac"
+msgstr "Текискьяк"
+
+msgid "Jilotzingo"
+msgstr "Джулотзинго"
+
+msgid "Tlapanaloya"
+msgstr "Тлапаналойя"
+
+msgid "Tultitlan"
+msgstr "Тультитлан"
+
+msgid "Ecatepec"
+msgstr "Экатепек"
+
+msgid "Coatepec"
+msgstr "Коатепек"
+
+msgid "Chalchihuites"
+msgstr "Чальчиуитес"
+
+msgid "Chiauhtia"
+msgstr "Чиаухтла"
+
+msgid "Chapultepec"
+msgstr "Чапультепек"
+
+msgid "Itzapalapa"
+msgstr "Итзапалапа"
+
+msgid "Ayotzinco"
+msgstr "Айотзинко"
+
+msgid "Iztapam"
+msgstr "Изтапам"
+
+msgid "Zimbabwe"
+msgstr "Зимбабве"
+
+msgid "Ulundi"
+msgstr "Улунди"
+
+msgid "Bapedi"
+msgstr "Бапеди"
+
+msgid "Hlobane"
+msgstr "Хлобан"
+
+msgid "Isandhlwana"
+msgstr "Исандлвана"
+
+msgid "Intombe"
+msgstr "Интомбе"
+
+msgid "Mpondo"
+msgstr "Мпондо"
+
+msgid "Ngome"
+msgstr "Нгоме"
+
+msgid "Swazi"
+msgstr "Свази"
+
+msgid "Tugela"
+msgstr "Тугела"
+
+msgid "Umtata"
+msgstr "Умтата"
+
+msgid "Umfolozi"
+msgstr "Умфолози"
+
+msgid "Ibabanago"
+msgstr "Ибабанаго"
+
+msgid "Isipezi"
+msgstr "Исипези"
+
+msgid "Amatikulu"
+msgstr "Аматикулу"
+
+msgid "Zunguin"
+msgstr "Зунгуин"
+
+msgid "Salamanca"
+msgstr "Саламанка"
+
+msgid "Niagara Falls"
+msgstr "Ниагара"
+
+msgid "Grand River"
+msgstr "Великая река"
+
+msgid "Allegheny"
+msgstr "Аллегейни"
+
+msgid "Cattaraugus"
+msgstr "Каттараугус"
+
+msgid "Oil Springs"
+msgstr "Ойл-Спрингс"
+
+msgid "Tonawanda"
+msgstr "Тонаванда"
+
+msgid "Mauch Chunk"
+msgstr "Спящий Медведь"
+
+msgid "St. Regis"
+msgstr "Сент-Регис"
+
+msgid "Centralia"
+msgstr "Централия"
+
+msgid "Akwesasne"
+msgstr "Аквесасне"
+
+msgid "Tyendenaga"
+msgstr "Тиенденага"
+
+msgid "Kahnawake"
+msgstr "Канаваке"
+
+msgid "Caughnawaga"
+msgstr "Каннавага"
+
+msgid "Oka"
+msgstr "Ока"
+
+msgid "Chondote"
+msgstr "Чондоте"
+
+msgid "Gandasetaigon"
+msgstr "Гандасетайгон"
+
+msgid "Ganogeh"
+msgstr "Ганоге"
+
+msgid "Gayagaahe"
+msgstr "Гайагахе"
+
+msgid "Gewauga"
+msgstr "Геуда"
+
+msgid "Goigouen"
+msgstr "Гойгоуэн"
+
+msgid "Kawauka"
+msgstr "Каваука"
+
+msgid "Kente"
+msgstr "Кенте"
+
+msgid "Kiohero"
+msgstr "Киохеро"
+
+msgid "Owego"
+msgstr "Овего"
+
+msgid "Neodakheat"
+msgstr "Неодакхит"
+
+msgid "Oiogouen"
+msgstr "Ойогуэн"
+
+msgid "Skannayutenate"
+msgstr "Сканнайятиуат"
+
+msgid "Onnontare"
+msgstr "Оннонтаре"
+
+msgid "London"
+msgstr "Лондон"
+
+msgid "York"
+msgstr "Йорк"
+
+msgid "Nottingham"
+msgstr "Ноттингем"
+
+msgid "Hastings"
+msgstr "Гастингс"
+
+msgid "Canterbury"
+msgstr "Кентербери"
+
+msgid "Coventry"
+msgstr "Ковентри"
+
+msgid "Warwick"
+msgstr "Уорвик"
+
+msgid "Newcastle"
+msgstr "Ньюкасл"
+
+msgid "Oxford"
+msgstr "Оксфорд"
+
+msgid "Liverpool"
+msgstr "Ливерпуль"
+
+msgid "Dover"
+msgstr "Дувр"
+
+msgid "Brighton"
+msgstr "Брайтон"
+
+msgid "Norwich"
+msgstr "Норидж"
+
+msgid "Leeds"
+msgstr "Лидс"
+
+msgid "Reading"
+msgstr "Рединг"
+
+msgid "Birmingham"
+msgstr "Бирмингем"
+
+msgid "Exeter"
+msgstr "Эксетер"
+
+msgid "Cambridge"
+msgstr "Кембридж"
+
+msgid "Gloucester"
+msgstr "Глостер"
+
+msgid "Manchester"
+msgstr "Манчестер"
+
+msgid "Bristol"
+msgstr "Бристоль"
+
+msgid "Leicester"
+msgstr "Лестер"
+
+msgid "Carlisle"
+msgstr "Карлейль"
+
+msgid "Ipswich"
+msgstr "Ипсвич"
+
+msgid "Portsmouth"
+msgstr "Портсмут"
+
+msgid "Berwick"
+msgstr "Бервик"
+
+msgid "Bath"
+msgstr "Бат"
+
+msgid "The Mumbles"
+msgstr "Мамблс"
+
+msgid "Karakorum"
+msgstr "Каракорум"
+
+msgid "Ta-Tu"
+msgstr "Та-Ту"
+
+msgid "Kazan"
+msgstr "Казань"
+
+msgid "Almarikh"
+msgstr "Альмарих"
+
+msgid "Tabriz"
+msgstr "Тебриз"
+
+msgid "Ulaanbaatar"
+msgstr "Улан-Батор"
+
+msgid "Hovd"
+msgstr "Ховд"
+
+msgid "Darhan"
+msgstr "Дархан"
+
+msgid "Dalandzadgad"
+msgstr "Даланзадгад"
+
+msgid "Mandalgovi"
+msgstr "Мангалгови"
+
+msgid "Choybalsan"
+msgstr "Чойбалсан"
+
+msgid "Erdenet"
+msgstr "Эрдэнэт"
+
+msgid "Tsetserleg"
+msgstr "Цецерлег"
+
+msgid "Baruun-Urt"
+msgstr "Баруун-Урт"
+
+msgid "Ereen"
+msgstr "Ериин"
+
+msgid "Batshireet"
+msgstr "Батширэт"
+
+msgid "Choyr"
+msgstr "Чойр"
+
+msgid "Ulaangom"
+msgstr "Улаангом"
+
+msgid "Tosontsengel"
+msgstr "Тосонтсенгель"
+
+msgid "Atlay"
+msgstr "Атлай"
+
+msgid "Uliastay"
+msgstr "Улиастай"
+
+msgid "Bayanhongor"
+msgstr "Баянхонгор"
+
+msgid "Har-Ayrag"
+msgstr "Хар-Айраг"
+
+msgid "Nalayh"
+msgstr "Налайх"
+
+msgid "Tes"
+msgstr "Тесингол"
+
+msgid "Hutag"
+msgstr "Хутаг"
+
+msgid "Arvayheer"
+msgstr "Арвайхээр"
+
+msgid "Ondorhaan"
+msgstr "Ондэрхаан"
+
+msgid "Saynshand"
+msgstr "Сайншанд"
+
+msgid "Tumentsogt"
+msgstr "Тумэнцогт"
+
+msgid "Madrid"
+msgstr "Мадрид"
+
+msgid "Barcelona"
+msgstr "Барселона"
+
+msgid "Seville"
+msgstr "Севилья"
+
+msgid "Toledo"
+msgstr "Толедо"
+
+msgid "Santiago"
+msgstr "Сантьяго"
+
+msgid "Murcia"
+msgstr "Мурсия"
+
+msgid "Valencia"
+msgstr "Валенсия"
+
+msgid "Zaragoza"
+msgstr "Сарагоса"
+
+msgid "Pamplona"
+msgstr "Памплона"
+
+msgid "Vitoria"
+msgstr "Витория"
+
+msgid "Santander"
+msgstr "Сантандер"
+
+msgid "Asturias"
+msgstr "Астурия"
+
+msgid "Jaen"
+msgstr "Хаэн"
+
+msgid "Logrono"
+msgstr "Логроньо"
+
+msgid "Valladolid"
+msgstr "Вальядолид"
+
+msgid "Palma"
+msgstr "Пальма"
+
+msgid "Cordoba"
+msgstr "Кордова"
+
+msgid "Teruel"
+msgstr "Теруэль"
+
+msgid "Almeria"
+msgstr "Альмерия"
+
+msgid "Leon"
+msgstr "Леон"
+
+msgid "Zamora"
+msgstr "Самора"
+
+msgid "Mérida"
+msgstr "Мерида"
+
+msgid "Lugo"
+msgstr "Луго"
+
+msgid "Alicante"
+msgstr "Аликанте"
+
+msgid "Cadiz"
+msgstr "Кадис"
+
+msgid "Elche"
+msgstr "Эльче"
+
+msgid "Alcorcon"
+msgstr "Алькоркон"
+
+msgid "Burgos"
+msgstr "Бургос"
+
+msgid "Vigo"
+msgstr "Виго"
+
+msgid "Badajoz"
+msgstr "Бадахос"
+
+msgid "Trondheim"
+msgstr "Тронхейм"
+
+msgid "Bergen"
+msgstr "Берген"
+
+msgid "Copenhagen"
+msgstr "Копенгаген"
+
+msgid "Reykjavik"
+msgstr "Рейкьявик"
+
+msgid "Oslo"
+msgstr "Осло"
+
+msgid "Stockholm"
+msgstr "Стокгольм"
+
+msgid "Birka"
+msgstr "Бирка"
+
+msgid "Aarhus"
+msgstr "Орхус"
+
+msgid "Stavanger"
+msgstr "Ставангер"
+
+msgid "Odense"
+msgstr "Оденсе"
+
+msgid "Hareid"
+msgstr "Хареид"
+
+msgid "Molde"
+msgstr "Молде"
+
+msgid "Alesund"
+msgstr "Олесунн"
+
+msgid "Bodo"
+msgstr "Буде"
+
+msgid "Karasjok"
+msgstr "Карасджок"
+
+msgid "Tromso"
+msgstr "Тромсе"
+
+msgid "Vadso"
+msgstr "Вадсе"
+
+msgid "Farsund"
+msgstr "Фарсунн"
+
+msgid "Risor"
+msgstr "Рисер"
+
+msgid "Fauske"
+msgstr "Фауске"
+
+msgid "Karistad"
+msgstr "Каристад"
+
+msgid "Batsfjord"
+msgstr "Батсфорд"
+
+msgid "Hammerfest"
+msgstr "Хаммерфест"
+
+msgid "Honningsvag"
+msgstr "Хоннингсвог"
+
+msgid "Svolvaer"
+msgstr "Свольвер"
+
+msgid "Haugesund"
+msgstr "Хеугесунн"
+
+msgid "Sarpsborg"
+msgstr "Сарпсборг"
+
+msgid "Lillehammer"
+msgstr "Лиллехаммер"
+
+msgid "Elverurn"
+msgstr "Элверурн"
+
+msgid "Falun"
+msgstr "Фалун"
+
+msgid "Helsinki"
+msgstr "Хельсинки"
+
+msgid "Keflavik"
+msgstr "Кефлавик"
+
+msgid "Thunderfall"
+msgstr "Тундербалл"
+
+msgid "Istanbul"
+msgstr "Стамбул"
+
+msgid "Edrine"
+msgstr "Эдирне"
+
+msgid "Bursa"
+msgstr "Бурса"
+
+msgid "Iznik"
+msgstr "Изник"
+
+msgid "Uskudar"
+msgstr "Узкудар"
+
+msgid "Izmit"
+msgstr "Измит"
+
+msgid "Aydin"
+msgstr "Айдын"
+
+msgid "Antalya"
+msgstr "Анталья"
+
+msgid "Konya"
+msgstr "Конья"
+
+msgid "Sinop"
+msgstr "Синоп"
+
+msgid "Kafa"
+msgstr "Кафа"
+
+msgid "Ankara"
+msgstr "Анкара"
+
+msgid "Salonika"
+msgstr "Салоника"
+
+msgid "Mugla"
+msgstr "Мугла"
+
+msgid "Denizli"
+msgstr "Денизли"
+
+msgid "Bolu"
+msgstr "Болу"
+
+msgid "Urfa"
+msgstr "Урфа"
+
+msgid "Bingol"
+msgstr "Бингель"
+
+msgid "Riza"
+msgstr "Риза"
+
+msgid "Zonguldak"
+msgstr "Зонгулдак"
+
+msgid "Kirklareli"
+msgstr "Кыркларели"
+
+msgid "Karabuk"
+msgstr "Карабюк"
+
+msgid "Cankiri"
+msgstr "Канкири"
+
+msgid "Iskenderun"
+msgstr "Искендерун"
+
+msgid "Tunceli"
+msgstr "Тунджели"
+
+msgid "Sivas"
+msgstr "Сивас"
+
+msgid "Yozgat"
+msgstr "Йозгат"
+
+msgid "Tokat"
+msgstr "Токат"
+
+msgid "Van"
+msgstr "Ван"
+
+msgid "Entremont"
+msgstr "Антремон"
+
+msgid "Alesia"
+msgstr "Алезия"
+
+msgid "Camulodunum"
+msgstr "Камулодун"
+
+msgid "Richborough"
+msgstr "Ричборо"
+
+msgid "Verulamium"
+msgstr "Веруламиум"
+
+msgid "Gergovia"
+msgstr "Герговия"
+
+msgid "Augustodurum"
+msgstr "Аугустодурум"
+
+msgid "Agedincum"
+msgstr "Агединкум"
+
+msgid "Eboracum"
+msgstr "Аборакум"
+
+msgid "Burdigala"
+msgstr "Бурдигала"
+
+msgid "Cataractonium"
+msgstr "Катарактониум"
+
+msgid "Lapurdum"
+msgstr "Лапурдум"
+
+msgid "Ratae Coritanorum"
+msgstr "Ратае Коританорум"
+
+msgid "Tolosa"
+msgstr "Тулуза"
+
+msgid "Lindum"
+msgstr "Линдум"
+
+msgid "Nemausus"
+msgstr "Ним"
+
+msgid "Curovernum"
+msgstr "Горовернум"
+
+msgid "Glanum"
+msgstr "Гланум"
+
+msgid "Isca"
+msgstr "Иска"
+
+msgid "Segusio"
+msgstr "Сегусио"
+
+msgid "Rutupiae"
+msgstr "Рутупия"
+
+msgid "Monguntiacum"
+msgstr "Монгунтиакум"
+
+msgid "Glevum"
+msgstr "Глевум"
+
+msgid "Axima"
+msgstr "Аксима"
+
+msgid "Deva"
+msgstr "Дева"
+
+msgid "Lezoux"
+msgstr "Лезо"
+
+msgid "Noviomagus"
+msgstr "Новиомаг"
+
+msgid "Arausio"
+msgstr "Араузион"
+
+msgid "Durocortorum"
+msgstr "Дурокорторум"
+
+msgid "Mecca"
+msgstr "Мекка"
+
+msgid "Medina"
+msgstr "Медина"
+
+msgid "Damascus"
+msgstr "Дамаск"
+
+msgid "Baghdad"
+msgstr "Багдад"
+
+msgid "Najran"
+msgstr "Наджран"
+
+msgid "Kufah"
+msgstr "Куфа"
+
+msgid "Basra"
+msgstr "Басра"
+
+msgid "Khurasan"
+msgstr "Хорасан"
+
+msgid "Anjar"
+msgstr "Анжар"
+
+msgid "Fustat"
+msgstr "Фустат"
+
+msgid "Aden"
+msgstr "Аден"
+
+msgid "Yamama"
+msgstr "Ямамам"
+
+msgid "Muscat"
+msgstr "Маскат"
+
+msgid "Mansura"
+msgstr "Мансура"
+
+msgid "Bukhara"
+msgstr "Бухара"
+
+msgid "Fez"
+msgstr "Фес"
+
+msgid "Shiraz"
+msgstr "Шираз"
+
+msgid "Merw"
+msgstr "Мерв"
+
+msgid "Balkh"
+msgstr "Балх"
+
+msgid "Mosul"
+msgstr "Мосул"
+
+msgid "Aydab"
+msgstr "Айдаб"
+
+msgid "Bayt Ras"
+msgstr "Байт Рас"
+
+msgid "Suhar"
+msgstr "Сохар"
+
+msgid "Taif"
+msgstr "Таиф"
+
+msgid "Hama"
+msgstr "Хама"
+
+msgid "Tabuk"
+msgstr "Табук"
+
+msgid "Sana'a"
+msgstr "Сана"
+
+msgid "Shihr"
+msgstr "Шихр"
+
+msgid "Utica"
+msgstr "Утика"
+
+msgid "Leptis Magna"
+msgstr "Лептис-Магна"
+
+msgid "Theveste"
+msgstr "Тевесте"
+
+msgid "Hippo"
+msgstr "Гиппо"
+
+msgid "Leptis Minor"
+msgstr "Лептис Минор"
+
+msgid "Sabratha"
+msgstr "Сабрафа"
+
+msgid "Rusicade"
+msgstr "Русикад"
+
+msgid "Oea"
+msgstr "Оеа"
+
+msgid "Hadrumetum"
+msgstr "Гадрумет"
+
+msgid "Cirta"
+msgstr "Цирта"
+
+msgid "Nora"
+msgstr "Нора"
+
+msgid "Rusaddir"
+msgstr "Русаддир"
+
+msgid "Sulcis"
+msgstr "Сулцис"
+
+msgid "Saldae"
+msgstr "Салдай"
+
+msgid "Carthago Novo"
+msgstr "Мурсия"
+
+msgid "Malaca"
+msgstr "Малака"
+
+msgid "Gades"
+msgstr "Гадис"
+
+msgid "Calaris"
+msgstr "Каларис"
+
+msgid "Tingis"
+msgstr "Танжер"
+
+msgid "Iol"
+msgstr "Лол"
+
+msgid "Rusguniae"
+msgstr "Рагунаи"
+
+msgid "Thaenae"
+msgstr "Сфакс"
+
+msgid "Rusuccuru"
+msgstr "Русукуру"
+
+msgid "al-Kaf"
+msgstr "Эль-Каф"
+
+msgid "Zouchis"
+msgstr "Зочис"
+
+msgid "Gigthis"
+msgstr "Гигтис"
+
+msgid "Tacape"
+msgstr "Такапе"
+
+msgid "Zama"
+msgstr "Зама"
+
+msgid "Seoul"
+msgstr "Сеул"
+
+msgid "P'yongyang"
+msgstr "Пхеньян"
+
+msgid "Wonsan"
+msgstr "Вонсан"
+
+msgid "Pusan"
+msgstr "Пусан"
+
+msgid "Namp'o"
+msgstr "Нампхо"
+
+msgid "Cheju"
+msgstr "Чеджудо"
+
+msgid "Hyangsan"
+msgstr "Хаягсан"
+
+msgid "Ulsan"
+msgstr "Ульсан"
+
+msgid "Inch'on"
+msgstr "Инчхон"
+
+msgid "Pyongsong"
+msgstr "Понгсонг"
+
+msgid "Taejon"
+msgstr "Тэджон"
+
+msgid "Paegam"
+msgstr "Пегам"
+
+msgid "Manp'o"
+msgstr "Манпо"
+
+msgid "Kaesong"
+msgstr "Кэсон"
+
+msgid "Chonju"
+msgstr "Чонджу"
+
+msgid "Sariwon"
+msgstr "Саривон"
+
+msgid "Suwon"
+msgstr "Сувон"
+
+msgid "Haeju"
+msgstr "Хаеджу"
+
+msgid "Taegu"
+msgstr "Тэгу"
+
+msgid "Chinje"
+msgstr "Чинджу"
+
+msgid "Tokch'on"
+msgstr "Токчон"
+
+msgid "Ch'ongfu"
+msgstr "Чунфу"
+
+msgid "Taegwon"
+msgstr "Тайквон"
+
+msgid "Sokch'o"
+msgstr "Сокчхо"
+
+msgid "Hamhung"
+msgstr "Хамхунг"
+
+msgid "Iri"
+msgstr "Иксан"
+
+msgid "Huich'on"
+msgstr "Хуичон"
+
+msgid "Namwon"
+msgstr "Намвон"
+
+msgid "Kumgang"
+msgstr "Кумганг"
+
+msgid "Oijongbu"
+msgstr "Ойчонгбу"
+
+msgid "Ur"
+msgstr "Ур"
+
+msgid "Sumer"
+msgstr "Шумер"
+
+msgid "Lagash"
+msgstr "Лагаш"
+
+msgid "Kish"
+msgstr "Киш"
+
+msgid "Umma"
+msgstr "Умма"
+
+msgid "Bad-tibira"
+msgstr "Бад-Тибира"
+
+msgid "Agade"
+msgstr "Аккад"
+
+msgid "Erech"
+msgstr "Эреду"
+
+msgid "Isin"
+msgstr "Исин"
+
+msgid "Akshak"
+msgstr "Акшак"
+
+msgid "Zabalam"
+msgstr "Забалам"
+
+msgid "Kisurra"
+msgstr "Кисура"
+
+msgid "Der"
+msgstr "Дер"
+
+msgid "Kua"
+msgstr "Куа"
+
+msgid "Marad"
+msgstr "Марад"
+
+msgid "Kuara"
+msgstr "Куара"
+
+msgid "Kutha"
+msgstr "Куту"
+
+msgid "Nagsu"
+msgstr "Нагсу"
+
+msgid "Susa"
+msgstr "Сузы"
+
+msgid "Tutub"
+msgstr "Тутуб"
+
+msgid "Kutallu"
+msgstr "Куталлу"
+
+msgid "Anshan"
+msgstr "Акшак"
+
+msgid "Babil"
+msgstr "Бабиль"
+
+msgid "Apisala"
+msgstr "Апсала"
+
+msgid "Dabrum"
+msgstr "Дабрум"
+
+msgid "Hattusas"
+msgstr "Хаттуса"
+
+msgid "Tarsus"
+msgstr "Тарс"
+
+msgid "Ugarit"
+msgstr "Угарит"
+
+msgid "Harran"
+msgstr "Харран"
+
+msgid "Hattusha"
+msgstr "Хатус"
+
+msgid "Tyrana"
+msgstr "Тайрана"
+
+msgid "Aleppo"
+msgstr "Алеппо"
+
+msgid "Ankuwa"
+msgstr "Амкува"
+
+msgid "Kadesh"
+msgstr "Кадеш"
+
+msgid "Adana"
+msgstr "Адана"
+
+msgid "Hubishna"
+msgstr "Хубишна"
+
+msgid "Alaca Huyuk"
+msgstr "Алака-Хююк"
+
+msgid "Emar"
+msgstr "Эмар"
+
+msgid "Alalah"
+msgstr "Алалах"
+
+msgid "Ivriz"
+msgstr "Ивриз"
+
+msgid "Kanesh"
+msgstr "Канеш"
+
+msgid "Karhuyuk"
+msgstr "Кара-Хююк"
+
+msgid "Karatepe"
+msgstr "Кара-Тепе"
+
+msgid "Kummanni"
+msgstr "Камману"
+
+msgid "Malatya"
+msgstr "Мелид"
+
+msgid "Samuha"
+msgstr "Самуха"
+
+msgid "Yalburt"
+msgstr "Яуди"
+
+msgid "Katna"
+msgstr "Катна"
+
+msgid "Kultepe"
+msgstr "Куль-Тепе"
+
+msgid "Alisar Huyuk"
+msgstr "Алисар-Хююк"
+
+msgid "Amsterdam"
+msgstr "Амстердам"
+
+msgid "Rotterdam"
+msgstr "Роттердам"
+
+msgid "The Hague"
+msgstr "Гаага"
+
+msgid "Utrecht"
+msgstr "Утрехт"
+
+msgid "Groningen"
+msgstr "Гронинген"
+
+msgid "Eindhoven"
+msgstr "Эйндховен"
+
+msgid "Arnhem"
+msgstr "Арнем"
+
+msgid "Maastricht"
+msgstr "Маастрихт"
+
+msgid "Haarlem"
+msgstr "Харлем"
+
+msgid "Holwerd"
+msgstr "Холверд"
+
+msgid "Middelburg"
+msgstr "Мидделбург"
+
+msgid "Delft"
+msgstr "Делфт"
+
+msgid "Breda"
+msgstr "Бреда"
+
+msgid "Leiden"
+msgstr "Лейден"
+
+msgid "Den Helder"
+msgstr "Ден-Хелдер"
+
+msgid "Harlingen"
+msgstr "Харлинген"
+
+msgid "Lauwersoog"
+msgstr "Лауверсууг"
+
+msgid "Enschede"
+msgstr "Энсхеде"
+
+msgid "Tilburg"
+msgstr "Тилбург"
+
+msgid "Zwolle"
+msgstr "Зволле"
+
+msgid "Gouda"
+msgstr "Гауда"
+
+msgid "Dordrecht"
+msgstr "Дордрехт"
+
+msgid "Leerdam"
+msgstr "Лиирдам"
+
+msgid "Hilversum"
+msgstr "Хилверсюм"
+
+msgid "Roosendaal"
+msgstr "Русендаль"
+
+msgid "Lisbon"
+msgstr "Лиссабон"
+
+msgid "Oporto"
+msgstr "Порту"
+
+msgid "Guimarães"
+msgstr "Гуимаррес"
+
+msgid "Lagos"
+msgstr "Лагос"
+
+msgid "Emerita"
+msgstr "Эмерита"
+
+msgid "Sagres"
+msgstr "Сагреш"
+
+msgid "Coimbra"
+msgstr "Коимбра"
+
+msgid "Leiria"
+msgstr "Лейрия"
+
+msgid "Évora"
+msgstr "Эвора"
+
+msgid "Braga"
+msgstr "Брага"
+
+msgid "Faro"
+msgstr "Фару"
+
+msgid "Rio Janeiro"
+msgstr "Рио-де-Жанейро"
+
+msgid "São Paulo"
+msgstr "Сан-Паулу"
+
+msgid "Luanda"
+msgstr "Луанда"
+
+msgid "Alcácer do Sal"
+msgstr "Альксер до Сол"
+
+msgid "Guarda"
+msgstr "Гуарда"
+
+msgid "Castelo Branco"
+msgstr "Каштелу-Бранку"
+
+msgid "Lourenço Marques"
+msgstr "Лорензо Маркуес"
+
+msgid "Viseu"
+msgstr "Визеу"
+
+msgid "São Mamede"
+msgstr "Сан-Мамеде"
+
+msgid "Ourique"
+msgstr "Орике"
+
+msgid "Goa"
+msgstr "Гоа"
+
+msgid "Diu"
+msgstr "Диу"
+
+msgid "Tavira"
+msgstr "Тавира"
+
+msgid "Cacela"
+msgstr "Касела"
+
+msgid "Alcobaça"
+msgstr "Алькобаза"
+
+msgid "Bissau"
+msgstr "Бисау"
+
+msgid "Óbidos"
+msgstr "Убидос"
+
+msgid "Nazaré"
+msgstr "Назаре"
+
+msgid "Avis"
+msgstr "Авис"
+
+msgid "Praia"
+msgstr "Прайа"
+
+msgid "Tomar"
+msgstr "Томар"
+
+msgid "Atoleiros"
+msgstr "Атолеирос"
+
+msgid "Mina"
+msgstr "Мина"
+
+msgid "Pederneira"
+msgstr "Педернейрас"
+
+msgid "Constantinople"
+msgstr "Константинополь"
+
+msgid "Adrianople"
+msgstr "Адрианополь"
+
+msgid "Nicaea"
+msgstr "Никейя"
+
+msgid "Varna"
+msgstr "Варна"
+
+msgid "Smyrna"
+msgstr "Смирна"
+
+msgid "Heraclea"
+msgstr "Ираклия"
+
+msgid "Trebizond"
+msgstr "Требизонд"
+
+msgid "Chalcedon"
+msgstr "Халкидон"
+
+msgid "Sardica"
+msgstr "Сардика"
+
+msgid "Naissus"
+msgstr "Ниш"
+
+msgid "Dyrrachium"
+msgstr "Дуррес"
+
+msgid "Septum"
+msgstr "Септум"
+
+msgid "Amorium"
+msgstr "Амориум"
+
+msgid "Ancyra"
+msgstr "Анкара"
+
+msgid "Brusa"
+msgstr "Бруса"
+
+msgid "Iconium"
+msgstr "Икониум"
+
+msgid "Prilep"
+msgstr "Прилеп"
+
+msgid "Ohrid"
+msgstr "Охрид"
+
+msgid "Vidin"
+msgstr "Видин"
+
+msgid "Samosata"
+msgstr "Самосата"
+
+msgid "Ani"
+msgstr "Ани"
+
+msgid "Edessa"
+msgstr "Эдесса"
+
+msgid "Taormina"
+msgstr "Таормина"
+
+msgid "Cuzco"
+msgstr "Куско"
+
+msgid "Tiwanaku"
+msgstr "Тиуанако"
+
+msgid "Machu Picchu"
+msgstr "Мачу-Пикчу"
+
+msgid "Ollantaytambo"
+msgstr "Ольянтайтамбо"
+
+msgid "Corihuayrachina"
+msgstr "Корихайарчина"
+
+msgid "Huamanga"
+msgstr "Хуаманга"
+
+msgid "Vilcas"
+msgstr "Викас"
+
+msgid "Vilcabamba"
+msgstr "Вилькамбра"
+
+msgid "Vitcos"
+msgstr "Виткос"
+
+msgid "Andahuaylas"
+msgstr "Андахуалас"
+
+msgid "Ica"
+msgstr "Ика"
+
+msgid "Arequipa"
+msgstr "Арекипа"
+
+msgid "Nasca"
+msgstr "Наска"
+
+msgid "Atico"
+msgstr "Атико"
+
+msgid "Juli"
+msgstr "Жули"
+
+msgid "Chuito"
+msgstr "Чаито"
+
+msgid "Chuquiapo"
+msgstr "Чакуиапо"
+
+msgid "Huanuco Pampa"
+msgstr "Хуанико-Пампа"
+
+msgid "Tamboccocha"
+msgstr "Тамбоккоша"
+
+msgid "Huaras"
+msgstr "Хуарес"
+
+msgid "Riobamba"
+msgstr "Риобамба"
+
+msgid "Caxamalca"
+msgstr "Каксамалька"
+
+msgid "Sausa"
+msgstr "Сауза"
+
+msgid "Tambo Colorado"
+msgstr "Тамбо-Колорадо"
+
+msgid "Huaca"
+msgstr "Хуака"
+
+msgid "Chichén Itza"
+msgstr "Чичен-Ица"
+
+msgid "Copán"
+msgstr "Копан"
+
+msgid "Palenque"
+msgstr "Паленке"
+
+msgid "Tikal"
+msgstr "Тикаль"
+
+msgid "Yaxchilán"
+msgstr "Йашчилан"
+
+msgid "Bonampak"
+msgstr "Бонампак"
+
+msgid "Lagartero"
+msgstr "Лагартеро"
+
+msgid "Quiriguá"
+msgstr "Куиригуп"
+
+msgid "Calakmul"
+msgstr "Калакмуль"
+
+msgid "Lazapa"
+msgstr "Лазара"
+
+msgid "Kaminaljuyú"
+msgstr "Каминалхуйу"
+
+msgid "Piedras Negras"
+msgstr "Пьедрас-Неграс"
+
+msgid "Uaxactún"
+msgstr "Уаксакан"
+
+msgid "Cuello"
+msgstr "Куэйо"
+
+msgid "Tulúm"
+msgstr "Тулум"
+
+msgid "Cobá"
+msgstr "Коба"
+
+msgid "Dzibilchaltun"
+msgstr "Цибильчальтун"
+
+msgid "Uxmal"
+msgstr "Ушмаль"
+
+msgid "Mayapán"
+msgstr "Майяпан"
+
+msgid "Kabáh"
+msgstr "Кабах"
+
+msgid "Aké"
+msgstr "Аки"
+
+msgid "Xcalumkin"
+msgstr "Ксалумкин"
+
+msgid "Ek Balam"
+msgstr "Эль-Бауль"
+
+msgid "Tazumal"
+msgstr "Тазумал"
+
+msgid "Cozumel"
+msgstr "Козумель"
+
+# Great leaders
+
+msgid "Trajan"
+msgstr "Траян"
+
+msgid "Hadrian"
+msgstr "Адриан"
+
+msgid "Maximus"
+msgstr "Максим"
+
+msgid "Germanicus"
+msgstr "Германик"
+
+msgid "Claudius"
+msgstr "Клавдий"
+
+msgid "Antonius"
+msgstr "Антоний"
+
+msgid "Octavian"
+msgstr "Октавиан"
+
+msgid "Titus"
+msgstr "Тит"
+
+msgid "Ramses"
+msgstr "Рамзес"
+
+msgid "Cheops"
+msgstr "Хеопс"
+
+msgid "Khufu"
+msgstr "Хуфу"
+
+msgid "Mentuhotep"
+msgstr "Ментухотеп"
+
+msgid "Seti"
+msgstr "Сети"
+
+msgid "Narmer"
+msgstr "Наймер"
+
+msgid "Pyrrhus"
+msgstr "Пирр"
+
+msgid "Hector"
+msgstr "Гектор"
+
+msgid "Ajax"
+msgstr "Аякс"
+
+msgid "Odysseus"
+msgstr "Одиссей"
+
+msgid "Agum"
+msgstr "Агум"
+
+msgid "Sumuabum"
+msgstr "Сумуабум"
+
+msgid "Ashurbanipal"
+msgstr "Ашшурбанапал"
+
+msgid "Nabopolassar"
+msgstr "Набоплассер"
+
+msgid "Nebuchadnezzar"
+msgstr "Навуходоносор"
+
+msgid "Barbarossa"
+msgstr "Барбаросса"
+
+msgid "Richthofen"
+msgstr "Рихтгофен"
+
+msgid "Hengist"
+msgstr "Хенгист"
+
+msgid "Horsa"
+msgstr "Хорса"
+
+msgid "Rommel"
+msgstr "Роммель"
+
+msgid "Ivan the Terrible"
+msgstr "Иван Грозный"
+
+msgid "Peter the Great"
+msgstr "Петр Великий"
+
+msgid "Stalin"
+msgstr "Сталин"
+
+msgid "Lenin"
+msgstr "Ленин"
+
+msgid "Trotsky"
+msgstr "Троцкий"
+
+msgid "Zhukov"
+msgstr "Жуков"
+
+msgid "Sun Yat-sen"
+msgstr "Сунь Ятсен"
+
+msgid "He Yingqin"
+msgstr "Хэ Инцинь"
+
+msgid "Ye Ting"
+msgstr "Е Тин"
+
+msgid "Li Zongren"
+msgstr "Ли Цзунжэнь"
+
+msgid "Wei Lihuang"
+msgstr "Вэй Лихуан"
+
+msgid "Bai Chongxi"
+msgstr "Бай Чунси"
+
+msgid "Zhu De"
+msgstr "Чжу Дэ"
+
+msgid "General Tso"
+msgstr "Генерал Цзо"
+
+msgid "Lee"
+msgstr "Ли"
+
+msgid "Sherman"
+msgstr "Шерман"
+
+msgid "Jackson"
+msgstr "Джексон"
+
+msgid "Grant"
+msgstr "Грант"
+
+msgid "MacArthur"
+msgstr "Макартур"
+
+msgid "Patton"
+msgstr "Паттон"
+
+msgid "Tojo"
+msgstr "Тодзио"
+
+msgid "Hirohito"
+msgstr "Хирохито"
+
+msgid "Fujiwara"
+msgstr "Фудзивара"
+
+msgid "Napoleon"
+msgstr "Наполеон"
+
+msgid "Richelieu"
+msgstr "Ришелье"
+
+msgid "De Gaulle"
+msgstr "Де Голль"
+
+msgid "Charlemagne"
+msgstr "Карл Великий"
+
+msgid "Chandragupta"
+msgstr "Чандрагупта"
+
+msgid "Shivaji"
+msgstr "Шиваджи"
+
+msgid "Porus"
+msgstr "Пор"
+
+msgid "Bindusara"
+msgstr "Биндусара"
+
+msgid "Ashoka"
+msgstr "Ашока"
+
+msgid "Akbar"
+msgstr "Акбар"
+
+msgid "Singh"
+msgstr "Сингх"
+
+msgid "Tilak"
+msgstr "Тилак"
+
+msgid "Darius"
+msgstr "Дарий"
+
+msgid "Cyrus"
+msgstr "Кир"
+
+msgid "Achaemenes"
+msgstr "Ахемен"
+
+msgid "Ahuitzotl"
+msgstr "Ауисотль"
+
+msgid "Itzcoatl"
+msgstr "Итскохатль"
+
+msgid "Acamapichtli"
+msgstr "Акамапичтли"
+
+msgid "Axayacatl"
+msgstr "Ашайякатль"
+
+msgid "Tizoc"
+msgstr "Тизок"
+
+msgid "Huitzilihuitl"
+msgstr "Хуитзикутль"
+
+msgid "Chimalpopoca"
+msgstr "Чималпопока"
+
+msgid "Maxtla"
+msgstr "Макстла"
+
+msgid "Nezahualcoyotl"
+msgstr "Нецауалькойотль"
+
+msgid "Nezahualpilli"
+msgstr "Незахуалпили"
+
+msgid "Mpande"
+msgstr "Мпанде"
+
+msgid "Zwelithini"
+msgstr "Звелитини"
+
+msgid "Dingane"
+msgstr "Дингаан"
+
+msgid "Cetshwayo"
+msgstr "Кечвайо"
+
+msgid "Shenandoah"
+msgstr "Шенандоа"
+
+msgid "Cornplanter"
+msgstr "Сеятель Кукурузы"
+
+msgid "Tecumseh"
+msgstr "Текумсе"
+
+msgid "Red Cloud"
+msgstr "Алое Облако"
+
+msgid "Sitting Bull"
+msgstr "Сидящий Бык"
+
+msgid "Edward"
+msgstr "Эдуард"
+
+msgid "Boudicca"
+msgstr "Боудикка"
+
+msgid "Nelson"
+msgstr "Нельсон"
+
+msgid "Wallace"
+msgstr "Уоллес"
+
+msgid "Cornwallis"
+msgstr "Корнуоллис"
+
+msgid "Clinton"
+msgstr "Клинтон"
+
+msgid "Wellington"
+msgstr "Веллингтон"
+
+msgid "Ogedei"
+msgstr "Угэдэй"
+
+msgid "Jochi"
+msgstr "Джучи"
+
+msgid "Chagatai"
+msgstr "Чагатай"
+
+msgid "Tolui"
+msgstr "Толуй"
+
+msgid "Kublai"
+msgstr "Хубилай"
+
+msgid "Mongke"
+msgstr "Мунке"
+
+msgid "Bartolome"
+msgstr "Бартоломе"
+
+msgid "Columbus"
+msgstr "Колумб"
+
+msgid "Zuniga"
+msgstr "Суньига"
+
+msgid "Olivares"
+msgstr "Оливарес"
+
+msgid "Zumalacarregui"
+msgstr "Сумалакарреги"
+
+msgid "Halfdan"
+msgstr "Хальвдан"
+
+msgid "Inwaer"
+msgstr "Инвааер"
+
+msgid "Hubba"
+msgstr "Хубба"
+
+msgid "Eric Bloodaxe"
+msgstr "Эйрик Кровавая Секира"
+
+msgid "Leif Ericsson"
+msgstr "Лейф Эрикссон"
+
+msgid "Canute II"
+msgstr "Канутэ II"
+
+msgid "Orhan"
+msgstr "Орхан"
+
+msgid "Murad I"
+msgstr "Мурад I"
+
+msgid "Suleiman I"
+msgstr "Сулейман I"
+
+msgid "Selim"
+msgstr "Селим"
+
+msgid "Mehmed II"
+msgstr "Мехмед II"
+
+msgid "Bayezid II"
+msgstr "Баязид II"
+
+msgid "Vercingetorix"
+msgstr "Верцингеторикс"
+
+msgid "Vortigern"
+msgstr "Вортигерн"
+
+msgid "Orgetorix"
+msgstr "Оргеторикс"
+
+msgid "Caratacus"
+msgstr "Каратак"
+
+msgid "Cunobelinus"
+msgstr "Кинобеллин"
+
+msgid "Dumnorix"
+msgstr "Думнорикс"
+
+msgid "Uthman"
+msgstr "Усман"
+
+msgid "Muawiya"
+msgstr "Муавия"
+
+msgid "Hind"
+msgstr "Хинд"
+
+msgid "Ziyad ibn Umayya"
+msgstr "Зияд ибн Уммея"
+
+msgid "Saffah"
+msgstr "Саффа"
+
+msgid "Hamilcar"
+msgstr "Гамилькар"
+
+msgid "Xanthippus"
+msgstr "Ксантипп"
+
+msgid "Mago"
+msgstr "Магон"
+
+msgid "Hanno"
+msgstr "Ганнон"
+
+msgid "Himilco"
+msgstr "Гимилькон"
+
+msgid "Hasdrubal"
+msgstr "Гасдрубал"
+
+msgid "Yu Song-jo"
+msgstr "Ю Сонг-джо"
+
+msgid "Chumong"
+msgstr "Чу-Монг"
+
+msgid "Pak Hyokkose"
+msgstr "Пак Хойкосе"
+
+msgid "Onjo"
+msgstr "Онджо"
+
+msgid "Syngman Rhee"
+msgstr "Ли Сын Ман"
+
+msgid "Kim Il-sung"
+msgstr "Ким Ир Сен"
+
+msgid "Lugalzagesi"
+msgstr "Лугальзагеси"
+
+msgid "Etana"
+msgstr "Этана"
+
+msgid "Meskiaggasher"
+msgstr "Мескиаггашер"
+
+msgid "Enmerkar"
+msgstr "Эн-Меркар"
+
+msgid "Lugalbanda"
+msgstr "Лугальбанда"
+
+msgid "Suppiluliuma"
+msgstr "Суппилулиума"
+
+msgid "Muwatalli"
+msgstr "Муваталли"
+
+msgid "Hattusili"
+msgstr "Хаттусили"
+
+msgid "Huzziya"
+msgstr "Хуцция"
+
+msgid "Anitta"
+msgstr "Анитта"
+
+msgid "Abel Tasman"
+msgstr "Абел Тасман"
+
+msgid "Willem Janszoon"
+msgstr "Биллем Янсзон"
+
+msgid "Dirk Hartog"
+msgstr "Дирк Хартог"
+
+msgid "Henry Hudson"
+msgstr "Генри Хадсон"
+
+msgid "William Janszoon"
+msgstr "Вильям Янсзон"
+
+msgid "Viriato"
+msgstr "Вирьяту"
+
+msgid "Afonso"
+msgstr "Афонсу"
+
+msgid "Dinis"
+msgstr "Диниш"
+
+msgid "Vasco da Gama"
+msgstr "Васко да Гама"
+
+msgid "Magellan"
+msgstr "Магеллан"
+
+msgid "Cabral"
+msgstr "Кабрал"
+
+msgid "Dias"
+msgstr "Диас"
+
+msgid "Cabrillo"
+msgstr "Кабрильо"
+
+msgid "Justinian"
+msgstr "Юстиниан"
+
+msgid "Belisarius"
+msgstr "Велизарий"
+
+msgid "Constantine"
+msgstr "Константин"
+
+msgid "Theodosius"
+msgstr "Феодосий"
+
+msgid "Irene"
+msgstr "Ирина"
+
+msgid "Topa Inca Yupanqui"
+msgstr "Тапа Инка-Юпаккуи"
+
+msgid "Huayna Capac"
+msgstr "Уайна Капак"
+
+msgid "Huascar"
+msgstr "Уаскар"
+
+msgid "Atahualpa"
+msgstr "Атауальпа"
+
+msgid "Manco Inca"
+msgstr "Манко Инка"
+
+msgid "Sayri Tupac Inca"
+msgstr "Сайри Тупа Инка"
+
+msgid "Titu Cusi"
+msgstr "Титу Куси"
+
+msgid "Tupac Amaru"
+msgstr "Тупак Амару"
+
+msgid "Blue Quetzal"
+msgstr "Синий Кетцаль"
+
+msgid "18 Rabbit"
+msgstr "Восемнадцатый Кролик"
+
+msgid "Cauac Sky"
+msgstr "Кауак-Небо"
+
+# Scientific leaders
+
+msgid "Leonardo da Vinci"
+msgstr "Леонардо да Винчи"
+
+msgid "Galileo Galilei"
+msgstr "Галилео Галилей"
+
+msgid "Enrico Fermi"
+msgstr "Энрико Ферми"
+
+msgid "Guglielmo Marconi"
+msgstr "Гульельмо Маркони"
+
+msgid "Lucretius"
+msgstr "Лукреций"
+
+msgid "Ptolemy"
+msgstr "Птолемей"
+
+msgid "Conon of Samos"
+msgstr "Конон Самосский"
+
+msgid "Diophantus"
+msgstr "Диофант"
+
+msgid "Hypatia"
+msgstr "Гипатия"
+
+msgid "Pappus"
+msgstr "Папп"
+
+msgid "Aristotle"
+msgstr "Аристотель"
+
+msgid "Plato"
+msgstr "Платон"
+
+msgid "Socrates"
+msgstr "Сократ"
+
+msgid "Archimedes"
+msgstr "Архимед"
+
+msgid "Euclid"
+msgstr "Евклид"
+
+msgid "Eratosthenes"
+msgstr "Эратосфен"
+
+msgid "Pythagoras"
+msgstr "Пифагор"
+
+msgid "Hero of Alexandria"
+msgstr "Герон Александрийский"
+
+msgid "Thales of Miletus"
+msgstr "Фалес Милетский"
+
+msgid "Domninus of Larissa"
+msgstr "Домнин Ларисский"
+
+msgid "Jabir ibn Hayyan"
+msgstr "Джабир ибн Хайян"
+
+msgid "Ibn Khaldun"
+msgstr "Ибн Хальдун"
+
+msgid "Ibn Rushd"
+msgstr "Ибн Рушд"
+
+msgid "Al-Mawardi"
+msgstr "Аль-Маварди"
+
+msgid "Copernicus"
+msgstr "Коперник"
+
+msgid "Gutenberg"
+msgstr "Гутенберг"
+
+msgid "Max Planck"
+msgstr "Макс Планк"
+
+msgid "Heinrich Hertz"
+msgstr "Генрих Герц"
+
+msgid "Johannes Kepler"
+msgstr "Иоганн Кеплер"
+
+msgid "Hans Geiger"
+msgstr "Ганс Гейгер"
+
+msgid "Fritz Haber"
+msgstr "Фриц Габер"
+
+msgid "Wilhelm Roentgen"
+msgstr "Вильгельм Рентген"
+
+msgid "Gerardus Mercator"
+msgstr "Герард Меркатор"
+
+msgid "Albertus Magnus"
+msgstr "Альберт Великий"
+
+msgid "Ivan Pavlov"
+msgstr "Иван Павлов"
+
+msgid "Sergei Korolev"
+msgstr "Сергей Королев"
+
+msgid "Dmitri Mendeleev"
+msgstr "Дмитрий Менделеев"
+
+msgid "Lobachevsky"
+msgstr "Лобачевский"
+
+msgid "Pirogov"
+msgstr "Пирогов"
+
+msgid "Confucius"
+msgstr "Конфуций"
+
+msgid "Zhang Heng"
+msgstr "Чжан Хэн"
+
+msgid "Zu Chongzhi"
+msgstr "Цзу Чун Чи"
+
+msgid "Zi Xian"
+msgstr "Дзы Сянь"
+
+msgid "Albert Einstein"
+msgstr "Альберт Эйнштейн"
+
+msgid "Thomas Edison"
+msgstr "Томас Эдисон"
+
+msgid "Benjamin Franklin"
+msgstr "Бенджамин Франклин"
+
+msgid "Nikola Tesla"
+msgstr "Никола Тесла"
+
+msgid "Richard Feynman"
+msgstr "Ричард Фейнман"
+
+msgid "George Carver"
+msgstr "Джорж Карвер"
+
+msgid "Richard Fuller"
+msgstr "Ричард Фуллер"
+
+msgid "Aida Yasuaki"
+msgstr "Аида Ясуаки"
+
+msgid "Kiyoshi Ito"
+msgstr "Киеси Ито"
+
+msgid "Nagaoka Hantaro"
+msgstr "Нагаока Хантаро"
+
+msgid "Louis Pasteur"
+msgstr "Луи Пастер"
+
+msgid "Marie Curie"
+msgstr "Мария Кюри"
+
+msgid "Blaise Pascal"
+msgstr "Блез Паскаль"
+
+msgid "Rene Descartes"
+msgstr "Рене Декарт"
+
+msgid "Brahmagupta"
+msgstr "Брахмагупта"
+
+msgid "Nilakantha"
+msgstr "Нилакантха"
+
+msgid "Kamalakara"
+msgstr "Камалакара"
+
+msgid "Parameshvara"
+msgstr "Парамешвара"
+
+msgid "Madhavendra"
+msgstr "Мадхавендра"
+
+msgid "Panini"
+msgstr "Панини"
+
+msgid "Al-Khwarizmi"
+msgstr "Ал-Хорезми"
+
+msgid "Omar Khayyam"
+msgstr "Омар Хайям"
+
+msgid "Al-Farghani"
+msgstr "Ал-Фаргани"
+
+msgid "Al-Mahani"
+msgstr "Ал-Махани"
+
+msgid "Nasir al-Din"
+msgstr "Насир ад-Дин"
+
+msgid "Kushyar ibn Labban"
+msgstr "Кушьяр ибн Лаббан"
+
+msgid "Chichatoitl"
+msgstr "Чичатойтл"
+
+msgid "Textalazin"
+msgstr "Тексталазин"
+
+msgid "Quaykeotzlitopotec"
+msgstr "Квейкеотзлитопотек"
+
+msgid "Senzangakhona"
+msgstr "Сензангахона"
+
+msgid "Dingiswayo"
+msgstr "Дингисвайо"
+
+msgid "Malandela"
+msgstr "Маландела"
+
+msgid "Guyasuta"
+msgstr "Гайясута"
+
+msgid "Old Smoke"
+msgstr "Старый Дым"
+
+msgid "Three Feathers"
+msgstr "Три Пера"
+
+msgid "Isaac Newton"
+msgstr "Исаак Ньютон"
+
+msgid "Charles Darwin"
+msgstr "Чарльз Дарвин"
+
+msgid "Francis Bacon"
+msgstr "Френсис Бекон"
+
+msgid "Charles Babbage"
+msgstr "Чарльз Бэббидж"
+
+msgid "Alan Turing"
+msgstr "Алан Тьюринг"
+
+msgid "Ulan Bator"
+msgstr "Улан-Батор"
+
+msgid "Minzu Wenyibao"
+msgstr "Минзу Веньибао"
+
+msgid "Kumijil-yun Koro"
+msgstr "Кумиджил-юнь Коро"
+
+msgid "Juan de Ortega"
+msgstr "Хуан де Ортега"
+
+msgid "Gerard of Cremona"
+msgstr "Герард Кремонский"
+
+msgid "Joao Baptista Lavanha"
+msgstr "Хоао Баптиста Лаванха"
+
+msgid "Anders Angstrom"
+msgstr "Андерс Ангстрем"
+
+msgid "Niels Bohr"
+msgstr "Нильс Бор"
+
+msgid "Tycho Brahe"
+msgstr "Тихо Браге"
+
+msgid "Niels Stensen"
+msgstr "Нильс Стенсен"
+
+msgid "Hans Oersted"
+msgstr "Ганс Эрстед"
+
+msgid "Zakariya al-Razi"
+msgstr "Закария Ар-Рази"
+
+msgid "Thabit ibn Qurra"
+msgstr "Сабит ибн Курра"
+
+msgid "Callippus of Cyzicus"
+msgstr "Каллипп Кизикский"
+
+msgid "Sporus of Nicaea"
+msgstr "Спор Никейский"
+
+msgid "Dionysodorus"
+msgstr "Дионисодор"
+
+msgid "Menaechmus"
+msgstr "Менехм"
+
+msgid "Maredudd ap Owain"
+msgstr "Маредудд ап Овайн"
+
+msgid "Gruffydd ap Llywelyn"
+msgstr "Грифид ап Ллевелин"
+
+msgid "Rhodri ap Merfyn"
+msgstr "Родри ап Мервин"
+
+msgid "Nicomachus of Gerasa"
+msgstr "Никомах Геразский"
+
+msgid "Ali Abbas"
+msgstr "Али Аббас"
+
+msgid "Al-Kindi"
+msgstr "Ал-Кинди"
+
+msgid "Bomilcar"
+msgstr "Бомилкар"
+
+msgid "Tanit"
+msgstr "Танит"
+
+msgid "Eshmuniaton"
+msgstr "Эшмуниатон"
+
+msgid "Seok Tong-sik"
+msgstr "Сеок Тонг-сик"
+
+msgid "Taro Aso Han"
+msgstr "Таро Асо Хан"
+
+msgid "Ro Moo Sun"
+msgstr "Ро Моо Сун"
+
+msgid "Ali ibn Rabban"
+msgstr "Али ибн Раббан"
+
+msgid "Al-Battani"
+msgstr "Ал-Баттани"
+
+msgid "Abu al-Wafa"
+msgstr "Абу-л-Вафа"
+
+msgid "Ibn al-Baitar"
+msgstr "Ибн Ал-Байтар"
+
+msgid "Eutocius"
+msgstr "Евтокий"
+
+msgid "Hipparchus"
+msgstr "Гиппарх"
+
+msgid "Eudoxus of Cnidus"
+msgstr "Евдокс Книдский"
+
+msgid "Heraclides Ponticus"
+msgstr "Гераклид Понтийский"
+
+msgid "Posidonius"
+msgstr "Посидоний"
+
+msgid "Christiaan Huygens"
+msgstr "Христиан Гюйгенс"
+
+msgid "Anton Brugmans"
+msgstr "Антон Брюгманс"
+
+msgid "Jan Swammerdam"
+msgstr "Ян Сваммердам"
+
+msgid "Frans van Schooten"
+msgstr "Франс ван Шотен"
+
+msgid "Anthony of Padua"
+msgstr "Антоний Падуанский"
+
+msgid "Pedro Nunes"
+msgstr "Педро Нуниш"
+
+msgid "Henrique Soares"
+msgstr "Энрико Свареш"
+
+msgid "Geminus"
+msgstr "Гемин"
+
+msgid "Empedocles of Acragas"
+msgstr "Эмпедокл Акрагантский"
+
+msgid "Apollonius of Tyana"
+msgstr "Аполлоний Тианский"
+
+msgid "Callinicus of Heliopolis"
+msgstr "Каллиник Гелиопольский"
+
+msgid "Ctesibius"
+msgstr "Ктесибий"
+
+msgid "Sinchi Roca"
+msgstr "Синчи Рока"
+
+msgid "Manco Capac"
+msgstr "Манко Капак"
+
+msgid "Mayta Capac"
+msgstr "Маита Капак"
+
+msgid "Ah Cacao"
+msgstr "А-Какао"
+
+msgid "Smoke Monkey"
+msgstr "Дым-Обезьяна"
+
+msgid "Storm Sky"
+msgstr "Грозовое небо"

@@ -16,6 +16,7 @@ namespace C7GameData {
 
 	public class Codex {
 		private static readonly Encoding Windows1252;
+		private static readonly Encoding Windows1251;
 		private static readonly Regex LinkRegex = new(@"\$LINK<([^=<>]+)=([^>]+)>");
 		private static readonly Regex EmphasisRegex = new(@"\[([^\[\]]+)\](?!\()");
 		private static readonly Regex BoldRegex = new(@"\{([^{}]+)\}");
@@ -28,6 +29,24 @@ namespace C7GameData {
 		static Codex() {
 			Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 			Windows1252 = Encoding.GetEncoding(1252);
+			Windows1251 = Encoding.GetEncoding(1251);
+		}
+
+		// Civ3 writes its text files in the Windows code page of its edition:
+		// 1252 for the English and Western European ones, 1251 for the
+		// Russian one. Russian text is mostly letters in the 0xC0-0xFF range,
+		// where the Western code page has only the odd accented letter.
+		public static Encoding DetectEncoding(byte[] bytes) {
+			int upper = 0;
+			int latin = 0;
+			foreach (byte b in bytes) {
+				if (b >= 0xC0) {
+					++upper;
+				} else if ((b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z')) {
+					++latin;
+				}
+			}
+			return upper > latin ? Windows1251 : Windows1252;
 		}
 
 		public Codex() { }
@@ -38,7 +57,8 @@ namespace C7GameData {
 				return;
 			}
 
-			string content = Windows1252.GetString(File.ReadAllBytes(path));
+			byte[] bytes = File.ReadAllBytes(path);
+			string content = DetectEncoding(bytes).GetString(bytes);
 			ParseInto(content);
 		}
 

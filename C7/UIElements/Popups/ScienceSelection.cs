@@ -107,8 +107,8 @@ public partial class ScienceSelection : Popup {
 		} else {
 			int turns = player.EstimateTurnsToResearch(gameData, tech);
 			optionButton.AddItem(turns == int.MaxValue
-				? TrFormat("{0} (-- turns)", tech.Name)
-				: TrPlural("{1} ({0} turn)", "{1} ({0} turns)", turns, tech.Name));
+				? TrFormat("{0} (-- turns)", TrName(tech.Name))
+				: TrPlural("{1} ({0} turn)", "{1} ({0} turns)", turns, TrName(tech.Name)));
 		}
 		options.Add(tech);
 	}

@@ -63,7 +63,7 @@ public partial class VictoryStatusView : Control {
 
 		// Render
 
-		AddTitleRow(Tr("To Win"), player.civilization.name, Tr("Top Rival"));
+		AddTitleRow(Tr("To Win"), Localization.TrName(player.civilization.name), Tr("Top Rival"));
 
 		foreach (IVictory vc in gameData.victories) {
 			ProcessVictoryCondition(vc, gameData, player, rivals);

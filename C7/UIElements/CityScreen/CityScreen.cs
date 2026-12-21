@@ -394,7 +394,7 @@ public partial class CityScreen : Control {
 		details.AddThemeConstantOverride("separation", 0);
 
 		Label nameLabel = new() {
-			Text = building.name,
+			Text = TrName(building.name),
 		};
 		nameLabel.AddThemeFontSizeOverride("font_size", 10);
 		details.AddChild(nameLabel);
@@ -698,7 +698,7 @@ public partial class CityScreen : Control {
 		Label productionButtonLabel = new();
 		productionButton.AddChild(productionButtonLabel);
 		productionButtonLabel.SetPosition(new Vector2(0, 65));
-		productionButtonLabel.SetTextAndCenterLabel($"{city.itemBeingProduced.name}");
+		productionButtonLabel.SetTextAndCenterLabel(TrName(city.itemBeingProduced.name));
 
 		productionMenu.AddItems(gameData, city, (IProducible p) => {
 			EngineStorage.ReadGameData((GameData gameData) => {

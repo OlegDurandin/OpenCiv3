@@ -161,7 +161,9 @@ namespace C7GameData {
 		}
 
 		public string GetDisplayName() {
-			return this.IsCaptive() ? $"{this.name} ({this.nationality.name})" : this.name;
+			return this.IsCaptive()
+				? $"{Translation.Tr(this.name)} ({Translation.Tr(this.nationality.name)})"
+				: Translation.Tr(this.name);
 		}
 
 		// TODO: best move this to lua at some point
@@ -189,11 +191,12 @@ namespace C7GameData {
 				// "Army 2/3 (7/9) (1)": units in it, hit points, movement.
 				string moves = (EngineStorage.uiControllerID == this.owner.id ? $"{this.movementPoints.getMixedNumber()}/" : "") + MaxMovementPoints();
 				string hp = IsCombatUnit() ? $" ({CombatHitPoints()}/{CombatMaxHitPoints()})" : "";
-				return $"{this.name} {ArmyMembers().Count}/{Capacity()}{hp} ({moves})";
+				return $"{Translation.Tr(this.name)} {ArmyMembers().Count}/{Capacity()}{hp} ({moves})";
 			}
-			string exp = this.IsCombatUnit() ? $"{this.experienceLevel.displayName}" : "";
+			string exp = this.IsCombatUnit() ? Translation.Tr(this.experienceLevel.displayName) : "";
 			string hPDesc = ((type.attack > 0) || (type.defense > 0)) ? $" ({this.hitPointsRemaining}/{this.maxHitPoints})" : "";
-			string displayName = this.IsCaptive() ? $" ({this.nationality.adjective}) {this.name}" : $" {this.name}";
+			string name = Translation.Tr(this.name);
+			string displayName = this.IsCaptive() ? $" ({Translation.Tr(this.nationality.adjective, Translation.AdjectiveContext)}) {name}" : $" {name}";
 			string attackDesc = (type.bombard > 0) ? $"{type.attack}({type.bombard})" : type.attack.ToString();
 			string stats = $" ({attackDesc}.{type.defense}.{(EngineStorage.uiControllerID == this.owner.id ? $"{this.movementPoints.getMixedNumber()}/" : "")}{MaxMovementPoints()})";
 			return $"{exp}{hPDesc}{displayName}{stats}".Trim();
@@ -383,8 +386,9 @@ namespace C7GameData {
 				promotionChance *= 2;
 			if (GameData.rng.NextDouble() < promotionChance) {
 				if (Promote()) {
-					var previousRank = EngineStorage.gameData.GetExperienceLevelBefore(this.experienceLevel).key;
-					new MsgShowTemporaryPopup(this.owner.id, $"Our {previousRank} {this.name} is now a {experienceLevelKey}!", this.location).send();
+					string previousRank = Translation.Tr(EngineStorage.gameData.GetExperienceLevelBefore(this.experienceLevel).displayName);
+					string message = Translation.TrFormat("Our {0} {1} is now a {2}!", previousRank, Translation.Tr(this.name), Translation.Tr(this.experienceLevel.displayName));
+					new MsgShowTemporaryPopup(this.owner.id, message, this.location).send();
 					animate(AnimatedAction.VICTORY);
 				}
 			}

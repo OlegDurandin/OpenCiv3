@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using C7.UIElements;
+using C7GameData;
 using Godot;
 
 /// <summary>
@@ -78,6 +79,35 @@ public static class Localization {
 		return NativeLanguageNames.TryGetValue(language, out string name)
 			? name
 			: TranslationServer.GetLocaleName(language);
+	}
+
+	/// <summary>
+	/// Translates a name from the game data, such as a unit, building or
+	/// technology name. The names are translated in the game mode's own .po
+	/// file, as civ3_ru.po does for Civilization III.
+	/// </summary>
+	public static string TrName(string name) => Tr(name);
+
+	/// <summary>The civilization's people, as in "The {0} have been destroyed."</summary>
+	public static string TrNoun(Civilization civ) => TrContext(civ?.noun, NounContext);
+
+	/// <summary>The civilization's adjective, as in "the {0} people".</summary>
+	public static string TrAdjective(Civilization civ) => TrContext(civ?.adjective, AdjectiveContext);
+
+	// A civilization's noun and adjective are often the same English word
+	// ("Chinese"), so they are told apart by their context.
+	private const string NounContext = C7Engine.Translation.NounContext;
+	private const string AdjectiveContext = C7Engine.Translation.AdjectiveContext;
+
+	private static string TrContext(string message, string context) {
+		return string.IsNullOrEmpty(message) ? message ?? "" : TranslationServer.Translate(message, context);
+	}
+
+	/// <summary>Lets the engine translate the text it builds, such as unit descriptions.</summary>
+	public static void ConnectEngine() {
+		C7Engine.Translation.Translator = (message, context) =>
+			context == null ? TranslationServer.Translate(message) : TranslationServer.Translate(message, context);
+		C7Engine.Translation.PluralTranslator = (singular, plural, n) => TranslationServer.TranslatePlural(singular, plural, n);
 	}
 
 	/// <summary>Switches to the language chosen in the preferences.</summary>

@@ -426,15 +426,15 @@ public partial class Game : Node {
 				if (mCF.controllerId != this.controller.id) return;
 				if (EngineStorage.gameData.observerMode) return;
 				string flipMessage = mCF.gained
-					? TrFormat("The citizens of {0} have left {1} to join our civilization!", mCF.cityName, mCF.otherCivName)
-					: TrFormat("The citizens of {0} have defected to {1}!", mCF.cityName, mCF.otherCivName);
+					? TrFormat("The citizens of {0} have left {1} to join our civilization!", mCF.cityName, TrName(mCF.otherCivName))
+					: TrFormat("The citizens of {0} have defected to {1}!", mCF.cityName, TrName(mCF.otherCivName));
 				this.ensureLocationIsInView(mCF.location);
 				TemporaryPopup.Show(this.mapView, this, flipMessage, mCF.location);
 				break;
 			case MsgUnitLostAtSea mULAS:
 				if (mULAS.controllerId != this.controller.id) return;
 				if (EngineStorage.gameData.observerMode) return;
-				TemporaryPopup.Show(this.mapView, this, TrFormat("Our {0} has been lost at sea!", mULAS.unitName), mULAS.location);
+				TemporaryPopup.Show(this.mapView, this, TrFormat("Our {0} has been lost at sea!", TrName(mULAS.unitName)), mULAS.location);
 				break;
 			case MsgScienceAgeStarted mSAS:
 				if (mSAS.controllerId == controller.id)

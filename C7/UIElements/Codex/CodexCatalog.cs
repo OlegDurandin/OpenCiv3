@@ -135,9 +135,9 @@ public static class CodexCatalog {
 			if (unit.capacity > 0) article.StatLines.Add(TrFormat("Capacity: {0}", unit.capacity));
 			if (unit.shieldCost > 0) article.StatLines.Add(TrFormat("Cost: {0} shields", unit.shieldCost));
 			if (unit.populationCost > 0) article.StatLines.Add(TrFormat("Population cost: {0}", unit.populationCost));
-			if (unit.requiredTech != null) article.StatLines.Add(TrFormat("Requires: {0}", unit.requiredTech.Name));
-			if (unit.requiredResources.Count > 0) article.StatLines.Add(TrFormat("Resources: {0}", Join(unit.requiredResources.Select(r => r.Name))));
-			if (unit.upgradesTo.Count > 0) article.StatLines.Add(TrFormat("Upgrades to: {0}", Join(unit.upgradesTo.Select(u => u.name))));
+			if (unit.requiredTech != null) article.StatLines.Add(TrFormat("Requires: {0}", TrName(unit.requiredTech.Name)));
+			if (unit.requiredResources.Count > 0) article.StatLines.Add(TrFormat("Resources: {0}", Join(unit.requiredResources.Select(r => TrName(r.Name)))));
+			if (unit.upgradesTo.Count > 0) article.StatLines.Add(TrFormat("Upgrades to: {0}", Join(unit.upgradesTo.Select(u => TrName(u.name)))));
 
 			articles.Add(article);
 		}
@@ -172,9 +172,9 @@ public static class CodexCatalog {
 			if (building.culturePerTurn > 0) article.StatLines.Add(TrFormat("Culture: +{0} per turn", building.culturePerTurn));
 			if (building.contentFacesInCity > 0) article.StatLines.Add(TrFormat("Content citizens: +{0}", building.contentFacesInCity));
 			if (building.unhappyFacesInCity > 0) article.StatLines.Add(TrFormat("Unhappy citizens: {0}", building.unhappyFacesInCity));
-			if (building.requiredTech != null) article.StatLines.Add(TrFormat("Requires: {0}", building.requiredTech.Name));
-			if (building.requiredResources.Count > 0) article.StatLines.Add(TrFormat("Resources: {0}", Join(building.requiredResources.Select(r => r.Name))));
-			if (building.renderedObsoleteBy != null) article.StatLines.Add(TrFormat("Obsolete with: {0}", building.renderedObsoleteBy.Name));
+			if (building.requiredTech != null) article.StatLines.Add(TrFormat("Requires: {0}", TrName(building.requiredTech.Name)));
+			if (building.requiredResources.Count > 0) article.StatLines.Add(TrFormat("Resources: {0}", Join(building.requiredResources.Select(r => TrName(r.Name)))));
+			if (building.renderedObsoleteBy != null) article.StatLines.Add(TrFormat("Obsolete with: {0}", TrName(building.renderedObsoleteBy.Name)));
 
 			articles.Add(article);
 		}
@@ -205,7 +205,7 @@ public static class CodexCatalog {
 
 			if (tech.Cost > 0) article.StatLines.Add(TrFormat("Cost: {0} beakers", tech.Cost));
 			if (!string.IsNullOrEmpty(tech.EraCivilopediaName)) article.StatLines.Add(TrFormat("Era: {0}", Tr(PrettifyKey(tech.EraCivilopediaName, "ERA_"))));
-			if (tech.Prerequisites.Count > 0) article.StatLines.Add(TrFormat("Prerequisites: {0}", Join(tech.Prerequisites.Select(t => t.Name))));
+			if (tech.Prerequisites.Count > 0) article.StatLines.Add(TrFormat("Prerequisites: {0}", Join(tech.Prerequisites.Select(t => TrName(t.Name)))));
 			if (tech.RequiredForEraAdvancement) article.StatLines.Add(Tr("Required for era advancement"));
 			if (tech.BonusTechToFirstCivThatResearches) article.StatLines.Add(Tr("Free tech for the first civ to research it"));
 			if (tech.EnablesBridges) article.StatLines.Add(Tr("Allows roads to act as bridges"));
@@ -231,9 +231,9 @@ public static class CodexCatalog {
 				() => LoadPediaSmallIcon(gameData, civ.civilopediaEntry),
 				() => article.Icon);
 
-			if (!string.IsNullOrEmpty(civ.leader)) article.StatLines.Add(TrFormat("Leader: {0}", civ.leader));
-			if (!string.IsNullOrEmpty(civ.adjective)) article.StatLines.Add(TrFormat("Adjective: {0}", civ.adjective));
-			if (!string.IsNullOrEmpty(civ.noun)) article.StatLines.Add(TrFormat("Noun: {0}", civ.noun));
+			if (!string.IsNullOrEmpty(civ.leader)) article.StatLines.Add(TrFormat("Leader: {0}", TrName(civ.leader)));
+			if (!string.IsNullOrEmpty(civ.adjective)) article.StatLines.Add(TrFormat("Adjective: {0}", TrAdjective(civ)));
+			if (!string.IsNullOrEmpty(civ.noun)) article.StatLines.Add(TrFormat("Noun: {0}", TrNoun(civ)));
 			if (civ.traits.Count > 0) article.StatLines.Add(TrFormat("Traits: {0}", Join(civ.traits.Select(t => Tr(t.ToString())))));
 
 			articles.Add(article);
@@ -278,7 +278,7 @@ public static class CodexCatalog {
 			// generated stats only.
 			CodexArticle article = new() {
 				Key = null,
-				Name = terrain.DisplayName,
+				Name = TrName(terrain.DisplayName),
 			};
 
 			article.StatLines.Add(TrFormat("Food: {0}", terrain.baseFoodProduction));
@@ -320,7 +320,7 @@ public static class CodexCatalog {
 			if (resource.ShieldsBonus != 0) article.StatLines.Add(TrFormat("Shields bonus: +{0}", resource.ShieldsBonus));
 			if (resource.CommerceBonus != 0) article.StatLines.Add(TrFormat("Commerce bonus: +{0}", resource.CommerceBonus));
 			Tech prerequisite = gameData.GetTech(resource.Prerequisite);
-			if (prerequisite != null) article.StatLines.Add(TrFormat("Requires: {0}", prerequisite.Name));
+			if (prerequisite != null) article.StatLines.Add(TrFormat("Requires: {0}", TrName(prerequisite.Name)));
 
 			articles.Add(article);
 		}
@@ -338,8 +338,8 @@ public static class CodexCatalog {
 
 			if (terraform.TurnsToComplete > 0) article.StatLines.Add(TrFormat("Turns to complete: {0}", terraform.TurnsToComplete));
 			Tech prerequisite = gameData.GetTech(terraform.RequiredTech);
-			if (prerequisite != null) article.StatLines.Add(TrFormat("Requires: {0}", prerequisite.Name));
-			if (terraform.RequiredResources.Count > 0) article.StatLines.Add(TrFormat("Resources: {0}", Join(terraform.RequiredResources.Select(r => r.Name))));
+			if (prerequisite != null) article.StatLines.Add(TrFormat("Requires: {0}", TrName(prerequisite.Name)));
+			if (terraform.RequiredResources.Count > 0) article.StatLines.Add(TrFormat("Resources: {0}", Join(terraform.RequiredResources.Select(r => TrName(r.Name)))));
 			if (terraform.Improvement != null) article.StatLines.Add(TrFormat("Creates: {0}", Tr(PrettifyKey(terraform.Improvement.key, null))));
 
 			articles.Add(article);
@@ -375,14 +375,17 @@ public static class CodexCatalog {
 	}
 
 	private static CodexArticle NewArticle(GameData gameData, string key, string name) {
+		// Our own translation of the name comes first; the Civilopedia's title
+		// is in the language of the Civilization III files.
+		string translatedName = TrName(name);
 		CodexArticle article = new() {
 			Key = key,
-			Name = name,
+			Name = translatedName,
 		};
 
 		CodexEntry entry = gameData.Codex?.GetEntry(key);
 		if (entry != null) {
-			if (!string.IsNullOrEmpty(entry.DisplayName)) {
+			if (!string.IsNullOrEmpty(entry.DisplayName) && translatedName == name) {
 				article.Name = entry.DisplayName;
 			}
 			if (!string.IsNullOrWhiteSpace(entry.Body)) {

@@ -221,7 +221,7 @@ public partial class DomesticAdvisor : Control {
 			luxurySlider.Value = luxuryRate;
 			luxurySliderLabel.Text = $"{luxuryRate * 10}%";
 
-			governmentLabel.Text = $"{playerController.government.name}";
+			governmentLabel.Text = TrName(playerController.government.name);
 			scienceStatus.Text = AdvisorUtils.SummarizeScience(playerController, gameData);
 			treasury.Text = TrFormat("Treasury: {0}", playerController.gold);
 
@@ -402,7 +402,7 @@ public partial class DomesticAdvisor : Control {
 		productionLabel.CustomMinimumSize = new Vector2(75, 0);
 		int turnsUntilProductionFinished = city.TurnsUntilProductionFinished() == int.MaxValue ? 9999999 : city.TurnsUntilProductionFinished();
 		string turnsLeft = TrPlural("({0} turn)", "({0} turns)", turnsUntilProductionFinished);
-		productionLabel.Text = $"{city.itemBeingProduced.name}\n{turnsLeft}";
+		productionLabel.Text = $"{TrName(city.itemBeingProduced.name)}\n{turnsLeft}";
 		productionLabel.VerticalAlignment = VerticalAlignment.Center;
 		productionLabel.ClipText = true;
 		productionLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;

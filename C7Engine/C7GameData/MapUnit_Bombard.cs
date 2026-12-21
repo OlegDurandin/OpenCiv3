@@ -151,7 +151,7 @@ namespace C7GameData {
 				});
 			}
 
-			TriggerPopUp(hitCount, tile, $"The Walls of {tile.cityAtTile.name} have been destroyed.");
+			TriggerPopUp(hitCount, tile, Translation.TrFormat("The Walls of {0} have been destroyed.", tile.cityAtTile.name));
 		}
 
 		private async Task BombardUnits(Tile tile, MapUnit target) {
@@ -200,7 +200,7 @@ namespace C7GameData {
 				// Target destroyed, skip remaining fire -- TODO: Re-target?
 			}
 
-			TriggerPopUp(hitCount, tile, "Artillery bombardment successful! Enemy units injured.");
+			TriggerPopUp(hitCount, tile, Translation.Tr("Artillery bombardment successful! Enemy units injured."));
 		}
 
 		private async Task BombardCity(Tile tile) {
@@ -225,12 +225,12 @@ namespace C7GameData {
 					var building = eligibleBuildingsForBombardment
 						.OrderBy(x => GameData.rng.Next()).First();
 					tile.cityAtTile.RemoveBuilding(building);
-					destroyMsg = $"The {building.building.name} of {tile.cityAtTile.name} has been destroyed!";
+					destroyMsg = Translation.TrFormat("The {0} of {1} has been destroyed!", Translation.Tr(building.building.name), tile.cityAtTile.name);
 				}
 			: () =>
 				{
 					tile.cityAtTile.RemoveRandomCitizen();
-					destroyMsg = $"Some of {tile.cityAtTile.name}'s citizens have been killed!";
+					destroyMsg = Translation.TrFormat("Some of {0}'s citizens have been killed!", tile.cityAtTile.name);
 				};
 
 			var hitCount = 0;
@@ -277,7 +277,7 @@ namespace C7GameData {
 				// TODO: Re-target?
 			});
 
-			TriggerPopUp(hitCount, tile, $"Artillery bombardment successful! Destroyed {improvement?.key}.");
+			TriggerPopUp(hitCount, tile, Translation.TrFormat("Artillery bombardment successful! Destroyed {0}.", Translation.Tr(improvement?.key)));
 		}
 
 		private async Task RunAnimatedBombard(Tile tile, double attackerOdds, Action callback) {
@@ -294,7 +294,7 @@ namespace C7GameData {
 			if (hitCount > 0)
 				new MsgShowTemporaryPopup(owner.id, successMessage, tile).send();
 			else
-				new MsgShowTemporaryPopup(owner.id, $"Artillery bombardment failed.", tile).send();
+				new MsgShowTemporaryPopup(owner.id, Translation.Tr("Artillery bombardment failed."), tile).send();
 		}
 
 	}
