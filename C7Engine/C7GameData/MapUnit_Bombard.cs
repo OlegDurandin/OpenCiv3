@@ -24,7 +24,7 @@ namespace C7GameData {
 		}
 
 		/// <summary>
-		/// Whether this unit can bombard a tile, regardless of status, except locked alliance, because nothing can break it.<br/>
+		/// Whether this unit can bombard a tile, regardless of status (other than having already attacked this turn), except locked alliance, because nothing can break it.<br/>
 		/// Locked alliances are more protective of tiles/units etc, than even our own;<br/>
 		/// While we can pillage our own tiles, we can't pillage a tile belonging to a locked ally.
 		/// </summary>
@@ -33,6 +33,10 @@ namespace C7GameData {
 		/// <returns></returns>
 		public bool CanBombardTile(Tile tile, out BombardTarget bombardTarget) {
 			bombardTarget = BombardTarget.None;
+
+			// Bombardment counts as the unit's attack for the turn.
+			if (!CanAttackThisTurn())
+				return false;
 
 			if (this.location.DistanceTo(tile) > this.unitType.bombardRange)
 				return false;
@@ -105,6 +109,10 @@ namespace C7GameData {
 
 			if (!(hasTargetUnit || hasTileImprovements || hasForeignCity))
 				return; // Nothing to bombard
+
+			if (!CanAttackThisTurn())
+				return;
+			hasAttackedThisTurn = true;
 
 			facingDirection = location.DirectionTo(tile);
 

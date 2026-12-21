@@ -48,6 +48,14 @@ namespace C7GameData {
 		//sentry, etc. will come later.  For now, let's just have a couple things so we can cycle through units that aren't fortified.
 		public int defensiveBombardsRemaining;
 
+		// Civ3 allows one attack (including bombardment) per turn, unless the
+		// unit has the Blitz ability.
+		public bool hasAttackedThisTurn;
+
+		public bool CanAttackThisTurn() {
+			return !hasAttackedThisTurn || unitType.blitz;
+		}
+
 		public TileDirection facingDirection = TileDirection.SOUTHEAST;
 
 		public float WorkerProgressTowardsJob { get; set; }
