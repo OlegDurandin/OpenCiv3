@@ -34,6 +34,7 @@ namespace C7Engine {
 			// or having an active RoP, doesn't hurt us.
 			PlayerRelationship.CheckForObsoleteDeals(player, EngineStorage.gameData.players, EngineStorage.gameData.turn);
 
+			MaybeMakePeaceWithOtherAIs(player, gameData);
 			MaybeDoPriorityReevaluation(player);
 			MaybePickTechToResearch(player, techs);
 
@@ -50,6 +51,36 @@ namespace C7Engine {
 			AdjustSliders(player);
 
 			log.Information("-> End " + player.civilization.cityNames[0] + $" turn {stopwatch.ElapsedMilliseconds} milliseconds");
+		}
+
+		// Chance per turn that two AIs at war agree to peace, once both are
+		// willing to talk again. Without this (and without war weariness) wars
+		// between AIs never end, because AIs only trade with players they're at
+		// peace with.
+		// TODO: Base this on war weariness and the state of the war.
+		private const int AI_PEACE_CHANCE_PERCENT = 10;
+
+		private static void MaybeMakePeaceWithOtherAIs(Player us, GameData gameData) {
+			foreach (Player them in gameData.players) {
+				if (them == us || them.isHuman || them.isBarbarians || them.defeated || !them.isIncludedInGame) {
+					continue;
+				}
+				if (!us.playerRelationships.ContainsKey(them.id) || !AtWar(us, them)) {
+					continue;
+				}
+				if (!us.WillAcceptCommunicationFrom(them, gameData.turn) || !them.WillAcceptCommunicationFrom(us, gameData.turn)) {
+					continue;
+				}
+				if (GameData.rng.Next(100) >= AI_PEACE_CHANCE_PERCENT) {
+					continue;
+				}
+
+				SignPeaceAfterWar(us, them, gameData);
+
+				// Our war priorities are no longer valid.
+				us.turnsUntilPriorityReevaluation = 0;
+				them.turnsUntilPriorityReevaluation = 0;
+			}
 		}
 
 		private static void MaybeDoPriorityReevaluation(Player player) {
