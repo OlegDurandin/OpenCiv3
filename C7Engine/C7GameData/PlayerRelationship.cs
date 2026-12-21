@@ -91,6 +91,11 @@ public class PlayerRelationship {
 	// or -1 (see Trespass).
 	public int lastTrespassRequestTurn = -1;
 
+	// The gold per turn and resource deals with p2 that ended last turn,
+	// from p1's side, which p1 (an AI) may offer p2 (a human) to renew (see
+	// Trade.RenewalFor).
+	public List<MultiTurnDeal> dealsToRenew = new();
+
 	public bool AtWar() {
 		return multiTurnDeals.Count == 0;
 	}

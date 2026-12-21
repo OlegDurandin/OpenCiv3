@@ -46,6 +46,7 @@ namespace C7Engine {
 				await MaybeProposeToHumans(player, gameData);
 			}
 			await MaybeAskTrespassersToLeave(player, gameData);
+			await MaybeOfferRenewals(player, gameData);
 			if (GameData.rng.Next(100) < 20) {
 				MaybeRecruitAllies(player, gameData);
 			}
@@ -240,6 +241,20 @@ namespace C7Engine {
 				new MsgShowTradeOffer(us, human, proposal.Value.aiWants, proposal.Value.aiGives).send();
 				await EngineStorage.WaitForMessageToEngine<MsgDiplomacyCompleted>();
 				return;
+			}
+		}
+
+		// Offers humans to renew the deals that ran out (see Trade.RenewalFor).
+		private static async Task MaybeOfferRenewals(Player us, GameData gameData) {
+			foreach (Player human in gameData.players.Where(p => p.isHuman && !p.defeated).ToList()) {
+				var renewal = Trade.RenewalFor(gameData, us, human);
+				if (renewal == null) {
+					continue;
+				}
+				log.Information($"{us} offers {human} to renew: wants {renewal.Value.aiWants}, gives {renewal.Value.aiGives}");
+				new MsgShowTradeOffer(us, human, renewal.Value.aiWants, renewal.Value.aiGives,
+					"\"Our deal has run its course. Shall we renew it?\"").send();
+				await EngineStorage.WaitForMessageToEngine<MsgDiplomacyCompleted>();
 			}
 		}
 

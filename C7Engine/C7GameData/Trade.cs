@@ -156,6 +156,9 @@ public static class Trade {
 					.ToList();
 				foreach (MultiTurnDeal deal in ended) {
 					relationship.multiTurnDeals.Remove(deal);
+					if (!player.isHuman && other.isHuman) {
+						relationship.dealsToRenew.Add(deal);
+					}
 					resourcesChanged |= deal.dealSubType == DealSubType.ResourcePerTurn || deal.dealSubType == DealSubType.LuxuryPerTurn;
 					log.Information($"Deal {deal.dealSubType} between {player} and {other} has ended");
 				}
@@ -164,6 +167,57 @@ public static class Trade {
 		if (resourcesChanged) {
 			gameData.InvalidateCachedTradeNetwork();
 		}
+	}
+
+	// Per the manual, trade agreements last 20 turns "before coming up for
+	// review": when one with a human runs out, the AI offers to renew what
+	// it gave and got per turn, if it still can and would; when it would no
+	// longer take the old price, it asks for what it wants now (see
+	// Negotiation). It offers nothing when furious, or when it gave nothing
+	// per turn. Returns null if there is nothing to renew.
+	public static (TradeOffer aiWants, TradeOffer aiGives)? RenewalFor(GameData gameData, Player ai, Player human) {
+		if (!PlayerRelationship.TryGetRelationship(ai, human, out PlayerRelationship relationship)
+			|| relationship.dealsToRenew.Count == 0) {
+			return null;
+		}
+		List<MultiTurnDeal> ended = relationship.dealsToRenew.ToList();
+		relationship.dealsToRenew.Clear();
+		if (relationship.AtWar() || Attitude.Of(ai, human, gameData) == Attitude.Band.Furious) {
+			return null;
+		}
+
+		TradeOffer aiGives = new();
+		TradeOffer aiWants = new();
+		List<Resource> canGive = ResourcesFor(gameData, ai, human);
+		List<Resource> canGet = ResourcesFor(gameData, human, ai);
+		foreach (MultiTurnDeal deal in ended) {
+			bool aiGave = deal.dealDetails == DealDetails.Outbound;
+			TradeOffer side = aiGave ? aiGives : aiWants;
+			if (deal.dealSubType == DealSubType.GoldPerTurn) {
+				side.goldPerTurn = (side.goldPerTurn ?? 0) + deal.goldPerTurn;
+				continue;
+			}
+			Resource resource = gameData.Resources.Find(r => r.Key == deal.resourcePerTurn);
+			if (resource != null && (aiGave ? canGive : canGet).Contains(resource) && !side.resources.Contains(resource)) {
+				side.resources.Add(resource);
+			}
+		}
+		if (aiGives.goldPerTurn > MaxGoldPerTurn(ai)) {
+			aiGives.goldPerTurn = null;
+		}
+		if (aiWants.goldPerTurn > MaxGoldPerTurn(human)) {
+			aiWants.goldPerTurn = null;
+		}
+		if (aiGives.IsEmpty()) {
+			return null;
+		}
+		if (!ai.WouldAcceptDealFrom(gameData, human, aiWants, aiGives)) {
+			aiWants = Negotiation.WhatDoYouWant(gameData, ai, human, aiGives);
+			if (aiWants == null) {
+				return null;
+			}
+		}
+		return (aiWants, aiGives);
 	}
 
 	// A civ that can't pay what it promised stops paying.

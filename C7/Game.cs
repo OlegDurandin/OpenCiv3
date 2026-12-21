@@ -491,7 +491,8 @@ public partial class Game : Node {
 				diplomacy.ShowDealScreenForPlayer(
 					mSTO.humanPlayer.id, mSTO.aiPlayer.id,
 					humanGives: mSTO.aiWant,
-					humanWants: mSTO.aiGive);
+					humanWants: mSTO.aiGive,
+					greeting: mSTO.greeting);
 				break;
 			case MsgDisplayHurryProductionPopup mDHPP:
 				EmitHurryProductionSignal(mDHPP);
