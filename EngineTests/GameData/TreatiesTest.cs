@@ -97,16 +97,60 @@ public class TreatiesTest {
 	}
 
 	[Fact]
-	public void ARightOfPassageLastsTwentyTurnsAndWarmsTheAIUp() {
+	public void ARightOfPassageRunsUntilCancelledAndWarmsTheAIUp() {
 		Sign(new TradeOffer() { rightOfPassage = true });
 
 		Assert.True(PlayerRelationship.HaveActiveRightOfPassage(us, them));
 		Assert.Equal(-5, Points(them, us));
 
-		gameData.turn = 20;
+		gameData.turn = 40;
 		Trade.ExpireDeals(gameData);
+		Assert.True(PlayerRelationship.HaveActiveRightOfPassage(us, them));
+
+		Treaties.Cancel(gameData, us, them, Treaties.AgreementsBetween(us, them).Single());
 		Assert.False(PlayerRelationship.HaveActiveRightOfPassage(us, them));
+		Assert.False(PlayerRelationship.HaveActiveRightOfPassage(them, us));
 		Assert.True(PlayerRelationship.AtPeace(us, them));
+		Assert.Equal(0, them.playerRelationships[us.id].attitudeMemory);
+	}
+
+	[Fact]
+	public void CancellingBeforeTheTermIsUpBreaksTheAgreement() {
+		Sign(new TradeOffer() { mutualProtection = true });
+		gameData.turn = 5;
+
+		MultiTurnDeal pact = Treaties.AgreementsBetween(us, them).Single();
+		Assert.True(Treaties.CancellingBreaksIt(pact, gameData.turn));
+		Treaties.Cancel(gameData, us, them, pact);
+
+		Assert.Empty(Treaties.AgreementsBetween(them, us));
+		Assert.Equal(4, them.playerRelationships[us.id].attitudeMemory);
+		Assert.Equal(1, bystander.playerRelationships[us.id].attitudeMemory);
+	}
+
+	[Fact]
+	public void TheAICancelsWhatItWouldNoLongerSignOnceItsTermIsUp() {
+		Sign(new TradeOffer() { rightOfPassage = true });
+		them.playerRelationships[us.id].attitudeMemory = 20;
+
+		gameData.turn = 10;
+		Assert.Empty(Treaties.ReviewAgreements(them, gameData));
+		Assert.True(PlayerRelationship.HaveActiveRightOfPassage(us, them));
+
+		gameData.turn = 20;
+		var cancelled = Treaties.ReviewAgreements(them, gameData);
+		Assert.Equal(us, Assert.Single(cancelled).partner);
+		Assert.False(PlayerRelationship.HaveActiveRightOfPassage(us, them));
+		Assert.Equal(20, them.playerRelationships[us.id].attitudeMemory);
+	}
+
+	[Fact]
+	public void TheAIKeepsWhatItWouldStillSign() {
+		Sign(new TradeOffer() { rightOfPassage = true });
+		gameData.turn = 30;
+
+		Assert.Empty(Treaties.ReviewAgreements(them, gameData));
+		Assert.True(PlayerRelationship.HaveActiveRightOfPassage(us, them));
 	}
 
 	[Fact]

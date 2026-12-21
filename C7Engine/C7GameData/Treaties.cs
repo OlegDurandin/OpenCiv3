@@ -19,7 +19,9 @@ namespace C7GameData;
 // - Agreements need peace and an embassy on either side, and a tech one of
 //   the two knows (per the BIQ: right of passage with Map Making, military
 //   alliances with Writing, mutual protection and embargoes with
-//   Nationalism). They last 20 turns.
+//   Nationalism). They run for 20 turns, and after that until either side
+//   cancels them, which it may then do with no hard feelings; cancelling
+//   one sooner breaks it (see Cancel).
 //   - Right of passage: each side's units pass freely through the other's
 //     territory and use its roads (see Player.CanMoveFreely).
 //   - Mutual protection pact: whoever declares war on one side is at war with
@@ -28,10 +30,12 @@ namespace C7GameData;
 //     a separate peace with it breaks the alliance.
 //   - Trade embargo against a third civ: neither side trades luxuries or
 //     strategic resources with it.
-//   Breaking an agreement (attacking the partner, a separate peace) is
-//   remembered by the victim and by everyone else (see Attitude).
+//   Breaking an agreement (attacking the partner, a separate peace,
+//   cancelling it early) is remembered by the victim and by everyone else
+//   (see Attitude).
 //
-// What the AI asks for an agreement is our own model.
+// What the AI asks for an agreement, and when it cancels one, is our own
+// model.
 public static class Treaties {
 	private static ILogger log = Log.ForContext(typeof(Treaties));
 
@@ -112,6 +116,85 @@ public static class Treaties {
 
 	// Whether an embargo keeps the two from trading.
 	public static bool Embargoed(Player a, Player b) => HasEmbargoAgainst(a, b) || HasEmbargoAgainst(b, a);
+
+	private static readonly DealSubType[] AgreementTypes = {
+		DealSubType.RightOfPassage, DealSubType.MutualProtectionPact, DealSubType.MilitaryAlliance, DealSubType.TradeEmbargo,
+	};
+
+	public static bool IsAgreement(MultiTurnDeal deal) => AgreementTypes.Contains(deal.dealSubType);
+
+	// The agreements in force between the two.
+	public static List<MultiTurnDeal> AgreementsBetween(Player a, Player b) {
+		if (!PlayerRelationship.TryGetRelationship(a, b, out PlayerRelationship r)) {
+			return new();
+		}
+		return r.multiTurnDeals.Where(IsAgreement).ToList();
+	}
+
+	// Whether cancelling the agreement now would break it.
+	public static bool CancellingBreaksIt(MultiTurnDeal agreement, int currentTurn) {
+		return agreement.TurnsRemaining(currentTurn) > 0;
+	}
+
+	// Whether the two may cancel their agreements: those a scenario locks in
+	// stay.
+	public static bool CanCancel(GameData gameData, Player a, Player b) {
+		return !gameData.AreInLockedPeace(a, b);
+	}
+
+	// Ends the agreement on both sides. Doing so before its term is up
+	// breaks it.
+	public static void Cancel(GameData gameData, Player canceller, Player partner, MultiTurnDeal agreement) {
+		bool broken = CancellingBreaksIt(agreement, gameData.turn);
+		foreach ((Player from, Player to) in new[] { (canceller, partner), (partner, canceller) }) {
+			if (PlayerRelationship.TryGetRelationship(from, to, out PlayerRelationship r)) {
+				r.multiTurnDeals.RemoveAll(d => d.dealSubType == agreement.dealSubType && d.againstPlayer == agreement.againstPlayer
+					&& d.turnStartDeal == agreement.turnStartDeal);
+			}
+		}
+		if (broken) {
+			Attitude.OnAgreementBroken(canceller, partner, gameData.players);
+		}
+		if (agreement.dealSubType == DealSubType.TradeEmbargo) {
+			gameData.InvalidateCachedTradeNetwork();
+		}
+		log.Information($"{canceller} cancelled its {agreement.dealSubType} with {partner}{(broken ? " early" : "")}");
+	}
+
+	// The offer that would sign the agreement again.
+	public static TradeOffer OfferFor(MultiTurnDeal agreement, GameData gameData) {
+		Player against = agreement.againstPlayer == null ? null : gameData.players.Find(p => p.id == agreement.againstPlayer && !p.defeated);
+		return new TradeOffer {
+			rightOfPassage = agreement.dealSubType == DealSubType.RightOfPassage,
+			mutualProtection = agreement.dealSubType == DealSubType.MutualProtectionPact,
+			allianceAgainst = agreement.dealSubType == DealSubType.MilitaryAlliance ? against : null,
+			embargoAgainst = agreement.dealSubType == DealSubType.TradeEmbargo ? against : null,
+		};
+	}
+
+	// Once their term is up, the AI cancels the agreements it would no
+	// longer sign, and returns those it cancelled with each partner.
+	public static List<(Player partner, MultiTurnDeal agreement)> ReviewAgreements(Player ai, GameData gameData) {
+		List<(Player, MultiTurnDeal)> cancelled = new();
+		foreach (Player partner in gameData.players.ToList()) {
+			if (partner == ai || !CanCancel(gameData, ai, partner)) {
+				continue;
+			}
+			foreach (MultiTurnDeal agreement in AgreementsBetween(ai, partner)) {
+				if (CancellingBreaksIt(agreement, gameData.turn)) {
+					continue;
+				}
+				TradeOffer offer = OfferFor(agreement, gameData);
+				bool targetGone = (agreement.dealSubType == DealSubType.MilitaryAlliance || agreement.dealSubType == DealSubType.TradeEmbargo)
+					&& offer.allianceAgainst == null && offer.embargoAgainst == null;
+				if (targetGone || Price(ai, partner, offer, gameData) == null) {
+					Cancel(gameData, ai, partner, agreement);
+					cancelled.Add((partner, agreement));
+				}
+			}
+		}
+		return cancelled;
+	}
 
 	// What agreements the two could sign now.
 	public class Options {
@@ -252,7 +335,7 @@ public static class Treaties {
 				}
 			}
 			if (ally != null) {
-				Attitude.OnAllianceBroken(traitor, ally, gameData.players);
+				Attitude.OnAgreementBroken(traitor, ally, gameData.players);
 				log.Information($"{traitor} made a separate peace with {enemy}, breaking its alliance with {ally}");
 			}
 		}

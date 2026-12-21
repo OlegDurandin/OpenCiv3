@@ -149,9 +149,10 @@ public static class Trade {
 				if (other == null || relationship.AtWar() || gameData.AreInLockedPeace(player, other)) {
 					continue;
 				}
-				// Peace doesn't expire on its own.
+				// Peace doesn't expire on its own, and agreements run until
+				// cancelled (see Treaties).
 				List<MultiTurnDeal> ended = relationship.multiTurnDeals
-					.Where(d => d.dealSubType != DealSubType.Peace && d.TurnsRemaining(gameData.turn) <= 0)
+					.Where(d => d.dealSubType != DealSubType.Peace && !Treaties.IsAgreement(d) && d.TurnsRemaining(gameData.turn) <= 0)
 					.ToList();
 				foreach (MultiTurnDeal deal in ended) {
 					relationship.multiTurnDeals.Remove(deal);

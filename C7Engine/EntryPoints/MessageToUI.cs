@@ -390,6 +390,19 @@ namespace C7Engine {
 		}
 	}
 
+	// An AI cancelled an agreement with a human whose term was up.
+	public class MsgAgreementCancelled : MessageToUI {
+		public Player aiPlayer;
+		public Player humanPlayer;
+		public TradeOffer agreement;
+
+		public MsgAgreementCancelled(Player aiPlayer, Player humanPlayer, TradeOffer agreement) {
+			this.aiPlayer = aiPlayer;
+			this.humanPlayer = humanPlayer;
+			this.agreement = agreement;
+		}
+	}
+
 	// An AI demands tribute from a human, who answers with MsgTributeAnswer.
 	public class MsgTributeDemand : MessageToUI {
 		public Player aiPlayer;
