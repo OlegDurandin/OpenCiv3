@@ -186,6 +186,7 @@ namespace C7GameData {
 		}
 
 		// Explorers "move through any terrain as easily as along a road".
+		// Units with it never release barbarians from goody huts.
 		public bool allTerrainAsRoads {
 			get => flags.Contains(SaveUnitPrototype.Flag.AllTerrainAsRoads);
 			set => SetFlag(SaveUnitPrototype.Flag.AllTerrainAsRoads, value);

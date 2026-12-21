@@ -140,6 +140,9 @@ namespace C7GameData {
 				if (civ3Tile.BarbarianCamp) {
 					tile.overlays.Add(BARBARIAN_CAMP);
 				}
+				if (civ3Tile.GoodyHut) {
+					tile.overlays.Add(GOODY_HUT);
+				}
 				if (civ3Tile.HasRuins) {
 					tile.overlays.Add(RUINS);
 				}
@@ -329,6 +332,10 @@ namespace C7GameData {
 				if (civ3Tile.BarbarianCamp) {
 					tile.overlays.Add(BARBARIAN_CAMP);
 					knownImprovements.Add(BARBARIAN_CAMP);
+				}
+				if (civ3Tile.GoodyHut) {
+					tile.overlays.Add(GOODY_HUT);
+					knownImprovements.Add(GOODY_HUT);
 				}
 				if (civ3Tile.Ruin > 0) {
 					tile.overlays.Add(RUINS);

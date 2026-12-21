@@ -51,6 +51,11 @@ public partial class MapUnit {
 			}
 		});
 
+		// Pop a goody hut. Barbarians never pop huts.
+		if (tile.HasGoodyHut() && !owner.isBarbarians) {
+			GoodyHutInteractions.PopHut(EngineStorage.gameData, this, tile);
+		}
+
 		// Capture or destroy the enemy city on the tile unless we're the
 		// barbarians, in which case we'll just take some gold.
 		City city = tile.cityAtTile;

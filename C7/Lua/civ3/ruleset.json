@@ -498,6 +498,12 @@
       "layer": "barbarianCamp",
       "zIndex": 8,
       "movementCost": -1
+    },
+    {
+      "key": "goodyHut",
+      "layer": "goodyHut",
+      "zIndex": 8,
+      "movementCost": -1
     }
   ],
   "resources": [
