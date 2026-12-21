@@ -128,6 +128,37 @@ namespace C7GameData {
 			}
 		}
 
+		private void SetFlag(SaveUnitPrototype.Flag flag, bool value) {
+			if (value) {
+				flags.Add(flag);
+			} else {
+				flags.Remove(flag);
+			}
+		}
+
+		// Foot soldiers are the only units that transports flagged
+		// "Transports Only Foot Units" can carry.
+		public bool footSoldier {
+			get => flags.Contains(SaveUnitPrototype.Flag.FootSoldier);
+			set => SetFlag(SaveUnitPrototype.Flag.FootSoldier, value);
+		}
+		public bool canCarryFootUnitsOnly {
+			get => flags.Contains(SaveUnitPrototype.Flag.CanCarryFootUnitsOnly);
+			set => SetFlag(SaveUnitPrototype.Flag.CanCarryFootUnitsOnly, value);
+		}
+
+		// Explorers "move through any terrain as easily as along a road".
+		public bool allTerrainAsRoads {
+			get => flags.Contains(SaveUnitPrototype.Flag.AllTerrainAsRoads);
+			set => SetFlag(SaveUnitPrototype.Flag.AllTerrainAsRoads, value);
+		}
+
+		// Only amphibious units (marines) can attack from a ship onto land.
+		public bool amphibious {
+			get => flags.Contains(SaveUnitPrototype.Flag.Amphibious);
+			set => SetFlag(SaveUnitPrototype.Flag.Amphibious, value);
+		}
+
 		public HashSet<string> categories = new HashSet<string>();
 
 		public HashSet<UnitAction> actions = [];

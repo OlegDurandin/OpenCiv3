@@ -12,6 +12,9 @@ namespace C7GameData.Save {
 			LethalSeaBombardment,
 			Radar,
 			Wheeled,
+			FootSoldier,
+			AllTerrainAsRoads,
+			Amphibious,
 		}
 
 		public string name { get; set; }
