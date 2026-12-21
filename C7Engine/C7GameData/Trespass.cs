@@ -15,8 +15,10 @@ namespace C7GameData;
 //
 // Our model: a human asked either withdraws or declares war; an AI asked
 // withdraws unless it is furious and no weaker, in which case it declares
-// war. Withdrawn units are moved at once to the nearest
-// squares outside the territory they can stand on.
+// war. Withdrawn units are moved at once to the nearest squares outside the
+// territory they can stand on. When a war ends in peace, both sides' troops
+// in the other's land are withdrawn the same way (our choice: the manual
+// doesn't say what becomes of them).
 public static class Trespass {
 	private static ILogger log = Log.ForContext(typeof(Trespass));
 

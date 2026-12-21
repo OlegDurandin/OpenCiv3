@@ -140,4 +140,17 @@ public class TrespassTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(gameData.turn, host.playerRelationships[guest.id].lastTrespassRequestTurn);
 		Assert.True(PlayerRelationship.AtPeace(host, guest));
 	}
+
+	[Fact]
+	public void PeaceSendsTroopsInTheEnemysLandHome() {
+		guest.DeclareWarOn(host, gameData.turn);
+		MapUnit spearman = Spawn(guest, "Spearman", HostLand());
+		MapUnit worker = Spawn(guest, "Worker", HostLand());
+
+		PlayerRelationship.SignPeaceAfterWar(host, guest, gameData);
+
+		Assert.NotEqual(host, spearman.location.OwningPlayer());
+		Assert.Equal(host, worker.location.OwningPlayer());
+		Assert.Empty(Trespass.Trespassers(host, guest));
+	}
 }

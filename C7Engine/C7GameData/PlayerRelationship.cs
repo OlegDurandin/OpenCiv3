@@ -212,6 +212,10 @@ public class PlayerRelationship {
 		WarWeariness.OnPeace(left.playerRelationships[right.id], right.playerRelationships[left.id]);
 		Treaties.OnPeace(left, right, gameData);
 
+		// Troops left in the other's land go home with the peace.
+		Trespass.Withdraw(gameData, left, right);
+		Trespass.Withdraw(gameData, right, left);
+
 		log.Information($"{left} signed a peace treaty with {right}");
 	}
 
