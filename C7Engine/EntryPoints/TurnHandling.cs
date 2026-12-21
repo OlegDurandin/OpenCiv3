@@ -64,6 +64,9 @@ namespace C7Engine {
 					if (player.GAHasEnded) {
 						new MsgGoldenAgeEnded(player.id).send();
 					}
+					if (player.ScienceAgeHasEnded) {
+						new MsgScienceAgeEnded(player.id).send();
+					}
 
 					player.MaybeSpawnBonusUnits(gameData);
 					player.DecrementCityUnhappinessPenalties(gameData);

@@ -2080,3 +2080,23 @@ msgstr "Наша победа породила великого лидера: {0
 
 msgid "We do not have enough cities to support another army."
 msgstr "У нас недостаточно городов, чтобы содержать ещё одну армию."
+
+#: res://UIElements/UnitButtons/UnitButtons.cs
+msgid "Increase Scientific Output"
+msgstr "Начать век науки"
+
+#: res://Game.cs
+msgid "A great scientist, {0}, has come to our capital!"
+msgstr "В нашу столицу прибыл великий учёный: {0}!"
+
+#: res://Game_EmitMessages.cs
+msgid "Our civilization has entered an Age of Science!"
+msgstr "Наша держава вступила в век науки!"
+
+#: res://Game_EmitMessages.cs
+msgid "Our Age of Science has ended."
+msgstr "Наш век науки завершился."
+
+#: res://UIElements/GameStatus/LowerRightInfoBox.cs
+msgid "Age of Science ({0}) - "
+msgstr "Век науки ({0}) – "

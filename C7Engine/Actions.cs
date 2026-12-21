@@ -70,6 +70,7 @@ public static class C7Action {
 	public const string UnitUnload = "unit_unload";
 	public const string UnitBuildArmy = "unit_build_army";
 	public const string UnitHurryBuilding = "unit_hurry_building";
+	public const string UnitScienceAge = "unit_science_age";
 
 	private static readonly Dictionary<string, UnitAction> toUnitAction = new() {
 		[UnitBuildCity] = UnitAction.BuildCity,
@@ -85,6 +86,7 @@ public static class C7Action {
 		[UnitAutomate] = UnitAction.Automate,
 		[UnitBuildArmy] = UnitAction.BuildArmy,
 		[UnitHurryBuilding] = UnitAction.HurryBuilding,
+		[UnitScienceAge] = UnitAction.ScienceAge,
 	};
 
 	private static readonly Dictionary<string, string> toTooltip = new() {
@@ -116,6 +118,7 @@ public static class C7Action {
 		[UnitUnload] = "Unload",
 		[UnitBuildArmy] = "Build Army",
 		[UnitHurryBuilding] = "Hurry Building",
+		[UnitScienceAge] = "Increase Scientific Output",
 	};
 
 	public static UnitAction? ToUnitAction(string action) {

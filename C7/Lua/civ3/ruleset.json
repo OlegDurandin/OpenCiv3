@@ -10271,6 +10271,7 @@
         "Barbarian"
       ],
       "greatLeaderNames": [],
+      "scientificLeaderNames": [],
       "isBarbarian": true
     },
     {
@@ -10340,6 +10341,13 @@
         "Octavian",
         "Titus"
       ],
+      "scientificLeaderNames": [
+        "Leonardo da Vinci",
+        "Galileo Galilei",
+        "Enrico Fermi",
+        "Guglielmo Marconi",
+        "Lucretius"
+      ],
       "startingTechs": [
         "tech-6",
         "tech-3"
@@ -10400,6 +10408,13 @@
         "Seti",
         "Narmer"
       ],
+      "scientificLeaderNames": [
+        "Ptolemy",
+        "Conon of Samos",
+        "Diophantus",
+        "Hypatia",
+        "Pappus"
+      ],
       "startingTechs": [
         "tech-7",
         "tech-2"
@@ -10458,6 +10473,17 @@
         "Ajax",
         "Odysseus"
       ],
+      "scientificLeaderNames": [
+        "Aristotle",
+        "Plato",
+        "Socrates",
+        "Archimedes",
+        "Euclid",
+        "Eratosthenes",
+        "Pythagoras",
+        "Hero of Alexandria",
+        "Thales of Miletus"
+      ],
       "startingTechs": [
         "tech-3",
         "tech-1"
@@ -10515,6 +10541,14 @@
         "Nabopolassar",
         "Nebuchadnezzar"
       ],
+      "scientificLeaderNames": [
+        "Hammurabi",
+        "Domninus of Larissa",
+        "Jabir ibn Hayyan",
+        "Ibn Khaldun",
+        "Ibn Rushd",
+        "Al-Mawardi"
+      ],
       "startingTechs": [
         "tech-1",
         "tech-7"
@@ -10560,6 +10594,18 @@
         "Hengist",
         "Horsa",
         "Rommel"
+      ],
+      "scientificLeaderNames": [
+        "Copernicus",
+        "Gutenberg",
+        "Max Planck",
+        "Heinrich Hertz",
+        "Johannes Kepler",
+        "Hans Geiger",
+        "Fritz Haber",
+        "Wilhelm Roentgen",
+        "Gerardus Mercator",
+        "Albertus Magnus"
       ],
       "startingTechs": [
         "tech-6",
@@ -10631,6 +10677,13 @@
         "Trotsky",
         "Zhukov"
       ],
+      "scientificLeaderNames": [
+        "Ivan Pavlov",
+        "Sergei Korolev",
+        "Dmitri Mendeleev",
+        "Lobachevsky",
+        "Pirogov"
+      ],
       "startingTechs": [
         "tech-4",
         "tech-1"
@@ -10681,6 +10734,12 @@
         "Bai Chongxi",
         "Zhu De",
         "General Tso"
+      ],
+      "scientificLeaderNames": [
+        "Confucius",
+        "Zhang Heng",
+        "Zu Chongzhi",
+        "Zi Xian"
       ],
       "startingTechs": [
         "tech-6",
@@ -10754,6 +10813,15 @@
         "MacArthur",
         "Patton"
       ],
+      "scientificLeaderNames": [
+        "Albert Einstein",
+        "Thomas Edison",
+        "Benjamin Franklin",
+        "Nikola Tesla",
+        "Richard Feynman",
+        "George Carver",
+        "Richard Fuller"
+      ],
       "startingTechs": [
         "tech-4",
         "tech-2"
@@ -10808,6 +10876,11 @@
         "Hirohito",
         "Fujiwara"
       ],
+      "scientificLeaderNames": [
+        "Aida Yasuaki",
+        "Kiyoshi Ito",
+        "Nagaoka Hantaro"
+      ],
       "startingTechs": [
         "tech-5",
         "tech-7"
@@ -10858,6 +10931,12 @@
         "De Gaulle",
         "Charlemagne"
       ],
+      "scientificLeaderNames": [
+        "Louis Pasteur",
+        "Marie Curie",
+        "Blaise Pascal",
+        "Rene Descartes"
+      ],
       "startingTechs": [
         "tech-3",
         "tech-2"
@@ -10907,6 +10986,14 @@
         "Akbar",
         "Singh",
         "Tilak"
+      ],
+      "scientificLeaderNames": [
+        "Brahmagupta",
+        "Nilakantha",
+        "Kamalakara",
+        "Parameshvara",
+        "Madhavendra",
+        "Panini"
       ],
       "startingTechs": [
         "tech-3",
@@ -10964,6 +11051,14 @@
         "Darius",
         "Cyrus",
         "Achaemenes"
+      ],
+      "scientificLeaderNames": [
+        "Al-Khwarizmi",
+        "Omar Khayyam",
+        "Al-Farghani",
+        "Al-Mahani",
+        "Nasir al-Din",
+        "Kushyar ibn Labban"
       ],
       "startingTechs": [
         "tech-1",
@@ -11036,6 +11131,11 @@
         "Nezahualcoyotl",
         "Nezahualpilli"
       ],
+      "scientificLeaderNames": [
+        "Chichatoitl",
+        "Textalazin",
+        "Quaykeotzlitopotec"
+      ],
       "startingTechs": [
         "tech-6",
         "tech-4"
@@ -11080,6 +11180,11 @@
         "Zwelithini",
         "Dingane",
         "Cetshwayo"
+      ],
+      "scientificLeaderNames": [
+        "Senzangakhona",
+        "Dingiswayo",
+        "Malandela"
       ],
       "startingTechs": [
         "tech-6",
@@ -11139,6 +11244,11 @@
         "Tecumseh",
         "Red Cloud",
         "Sitting Bull"
+      ],
+      "scientificLeaderNames": [
+        "Guyasuta",
+        "Old Smoke",
+        "Three Feathers"
       ],
       "startingTechs": [
         "tech-4",
@@ -11201,6 +11311,13 @@
         "Clinton",
         "Wellington"
       ],
+      "scientificLeaderNames": [
+        "Isaac Newton",
+        "Charles Darwin",
+        "Francis Bacon",
+        "Charles Babbage",
+        "Alan Turing"
+      ],
       "startingTechs": [
         "tech-3",
         "tech-4"
@@ -11261,6 +11378,11 @@
         "Tolui",
         "Kublai",
         "Mongke"
+      ],
+      "scientificLeaderNames": [
+        "Ulan Bator",
+        "Minzu Wenyibao",
+        "Kumijil-yun Koro"
       ],
       "startingTechs": [
         "tech-6",
@@ -11323,6 +11445,11 @@
         "Zuniga",
         "Olivares",
         "Zumalacarregui"
+      ],
+      "scientificLeaderNames": [
+        "Juan de Ortega",
+        "Gerard of Cremona",
+        "Joao Baptista Lavanha"
       ],
       "startingTechs": [
         "tech-3",
@@ -11388,6 +11515,13 @@
         "Leif Ericsson",
         "Canute II"
       ],
+      "scientificLeaderNames": [
+        "Anders Angstrom",
+        "Niels Bohr",
+        "Tycho Brahe",
+        "Niels Stensen",
+        "Hans Oersted"
+      ],
       "startingTechs": [
         "tech-6",
         "tech-3"
@@ -11447,6 +11581,14 @@
         "Selim",
         "Mehmed II",
         "Bayezid II"
+      ],
+      "scientificLeaderNames": [
+        "Zakariya al-Razi",
+        "Thabit ibn Qurra",
+        "Callippus of Cyzicus",
+        "Sporus of Nicaea",
+        "Dionysodorus",
+        "Menaechmus"
       ],
       "startingTechs": [
         "tech-1",
@@ -11510,6 +11652,11 @@
         "Cunobelinus",
         "Dumnorix"
       ],
+      "scientificLeaderNames": [
+        "Maredudd ap Owain",
+        "Gruffydd ap Llywelyn",
+        "Rhodri ap Merfyn"
+      ],
       "startingTechs": [
         "tech-4",
         "tech-7"
@@ -11567,6 +11714,11 @@
         "Hind",
         "Ziyad ibn Umayya",
         "Saffah"
+      ],
+      "scientificLeaderNames": [
+        "Nicomachus of Gerasa",
+        "Ali Abbas",
+        "Al-Kindi"
       ],
       "startingTechs": [
         "tech-4",
@@ -11629,6 +11781,11 @@
         "Himilco",
         "Hasdrubal"
       ],
+      "scientificLeaderNames": [
+        "Bomilcar",
+        "Tanit",
+        "Eshmuniaton"
+      ],
       "startingTechs": [
         "tech-3",
         "tech-2"
@@ -11690,6 +11847,11 @@
         "Syngman Rhee",
         "Kim Il-sung"
       ],
+      "scientificLeaderNames": [
+        "Seok Tong-sik",
+        "Taro Aso Han",
+        "Ro Moo Sun"
+      ],
       "startingTechs": [
         "tech-1",
         "tech-3"
@@ -11744,6 +11906,13 @@
         "Meskiaggasher",
         "Enmerkar",
         "Lugalbanda"
+      ],
+      "scientificLeaderNames": [
+        "Ali ibn Rabban",
+        "Al-Battani",
+        "Abu al-Wafa",
+        "Ibn al-Baitar",
+        "Eutocius"
       ],
       "startingTechs": [
         "tech-4",
@@ -11800,6 +11969,12 @@
         "Huzziya",
         "Anitta"
       ],
+      "scientificLeaderNames": [
+        "Hipparchus",
+        "Eudoxus of Cnidus",
+        "Heraclides Ponticus",
+        "Posidonius"
+      ],
       "startingTechs": [
         "tech-4",
         "tech-3"
@@ -11854,6 +12029,12 @@
         "Dirk Hartog",
         "Henry Hudson",
         "William Janszoon"
+      ],
+      "scientificLeaderNames": [
+        "Christiaan Huygens",
+        "Anton Brugmans",
+        "Jan Swammerdam",
+        "Frans van Schooten"
       ],
       "startingTechs": [
         "tech-4",
@@ -11924,6 +12105,11 @@
         "Dias",
         "Cabrillo"
       ],
+      "scientificLeaderNames": [
+        "Anthony of Padua",
+        "Pedro Nunes",
+        "Henrique Soares"
+      ],
       "startingTechs": [
         "tech-3",
         "tech-4"
@@ -11978,6 +12164,13 @@
         "Constantine",
         "Theodosius",
         "Irene"
+      ],
+      "scientificLeaderNames": [
+        "Geminus",
+        "Empedocles of Acragas",
+        "Apollonius of Tyana",
+        "Callinicus of Heliopolis",
+        "Ctesibius"
       ],
       "startingTechs": [
         "tech-1",
@@ -12037,6 +12230,11 @@
         "Titu Cusi",
         "Tupac Amaru"
       ],
+      "scientificLeaderNames": [
+        "Sinchi Roca",
+        "Manco Capac",
+        "Mayta Capac"
+      ],
       "startingTechs": [
         "tech-4",
         "tech-2"
@@ -12090,6 +12288,11 @@
         "Blue Quetzal",
         "18 Rabbit",
         "Cauac Sky"
+      ],
+      "scientificLeaderNames": [
+        "Ah Cacao",
+        "Smoke Monkey",
+        "Storm Sky"
       ],
       "startingTechs": [
         "tech-2",
@@ -12189,7 +12392,12 @@
     "citiesNeededToSupportAnArmy": 4,
     "leaderChance": 0.0625,
     "increasedLeaderChance": 0.083333336,
-    "maxMilitaryLeaders": 1
+    "maxMilitaryLeaders": 1,
+    "allowScientificLeaders": true,
+    "scientificLeaderChance": 0.03,
+    "scientificLeaderChanceForScientificCivs": 0.05,
+    "maxScientificLeaders": 1,
+    "scienceAgeMultiplier": 1.25
   },
   "timeOptions": {
     "baseUnit": "years",

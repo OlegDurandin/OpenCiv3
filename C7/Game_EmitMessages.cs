@@ -211,6 +211,19 @@ public partial class Game {
 		));
 	}
 
+	public void EmitScienceAgeSignal(bool started) {
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new InformationPopup(
+				controller.id,
+				Tr("Science Advisor"),
+				started ? Tr("Our civilization has entered an Age of Science!") : Tr("Our Age of Science has ended."),
+				Advisor.Science,
+				started ? Mood.Happy : Mood.Sad,
+				350
+			)
+		));
+	}
+
 	public void EmitConfirmStopWorkerActionSignal(MsgDisplayStopWorkerActionPopup msg) {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(

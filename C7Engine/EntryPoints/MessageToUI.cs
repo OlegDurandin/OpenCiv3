@@ -292,16 +292,35 @@ namespace C7Engine {
 		}
 	}
 
-	// A military great leader was born on the tile.
+	// A military great leader was born on the tile, or a scientific leader
+	// in the capital.
 	public class MsgGreatLeaderAppeared : MessageToUI {
 		public ID controllerId;
 		public string leaderName;
 		public Tile location;
+		public bool scientific;
 
-		public MsgGreatLeaderAppeared(ID controllerId, string leaderName, Tile location) {
+		public MsgGreatLeaderAppeared(ID controllerId, string leaderName, Tile location, bool scientific = false) {
 			this.controllerId = controllerId;
 			this.leaderName = leaderName;
 			this.location = location;
+			this.scientific = scientific;
+		}
+	}
+
+	public class MsgScienceAgeStarted : MessageToUI {
+		public ID controllerId;
+
+		public MsgScienceAgeStarted(ID controllerId) {
+			this.controllerId = controllerId;
+		}
+	}
+
+	public class MsgScienceAgeEnded : MessageToUI {
+		public ID controllerId;
+
+		public MsgScienceAgeEnded(ID controllerId) {
+			this.controllerId = controllerId;
 		}
 	}
 

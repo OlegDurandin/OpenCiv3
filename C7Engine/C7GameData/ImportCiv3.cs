@@ -577,6 +577,11 @@ namespace C7GameData {
 						civ.greatLeaderNames.Add(greatLeader.Name.Trim());
 					}
 				}
+				foreach (RACE_LeaderName scientist in theBiq.RaceScientificLeaderName[i]) {
+					if (!string.IsNullOrWhiteSpace(scientist.Name)) {
+						civ.scientificLeaderNames.Add(scientist.Name.Trim());
+					}
+				}
 				civ.traits = LoadCivTraits(race).ToHashSet();
 				civ.cultureGroupKey = GetCultureGroupIdentifier(race.CultureGroup);
 
@@ -2254,6 +2259,9 @@ namespace C7GameData {
 			}
 			if (rule.BuildArmyUnit >= 0) {
 				save.Rules.BuildArmyUnit = theBiq.Prto[rule.BuildArmyUnit].Name;
+			}
+			if (theBiq.Game is { Length: > 0 }) {
+				save.Rules.AllowScientificLeaders = theBiq.Game[0].AllowScientificLeaders;
 			}
 		}
 

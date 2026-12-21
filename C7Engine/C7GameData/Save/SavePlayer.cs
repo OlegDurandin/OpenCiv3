@@ -72,6 +72,8 @@ namespace C7GameData.Save {
 		// military great leaders this player has had.
 		public bool hasVictoriousArmy;
 		public int greatLeadersCreated;
+		public int scientificLeadersCreated;
+		public int scienceAgeEnds = -1;
 
 		// The current government of the player.
 		public ID governmentId;
@@ -107,6 +109,8 @@ namespace C7GameData.Save {
 				goldenAgeEnds = goldenAgeEnds,
 				hasVictoriousArmy = hasVictoriousArmy,
 				greatLeadersCreated = greatLeadersCreated,
+				scientificLeadersCreated = scientificLeadersCreated,
+				scienceAgeEnds = scienceAgeEnds,
 				government =governments.Find(x => x.id == governmentId),
 				rules = rules,
 			};
@@ -180,6 +184,8 @@ namespace C7GameData.Save {
 			goldenAgeEnds = player.goldenAgeEnds;
 			hasVictoriousArmy = player.hasVictoriousArmy;
 			greatLeadersCreated = player.greatLeadersCreated;
+			scientificLeadersCreated = player.scientificLeadersCreated;
+			scienceAgeEnds = player.scienceAgeEnds;
 			governmentId = player.government.id;
 
 			foreach (KeyValuePair<ID, PlayerRelationship> keyValuePair in player.playerRelationships) {

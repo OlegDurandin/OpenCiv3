@@ -31,6 +31,9 @@ namespace C7GameData.Save {
 		// A unit only produces one military great leader.
 		public bool hasProducedLeader;
 
+		// Leaders are military leaders unless this is set.
+		public bool isScientificLeader;
+
 		public SaveUnit() { }
 
 		public SaveUnit(MapUnit unit) {
@@ -52,6 +55,7 @@ namespace C7GameData.Save {
 			isAutomated = unit.isAutomated;
 			hasAttackedThisTurn = unit.hasAttackedThisTurn;
 			hasProducedLeader = unit.hasProducedLeader;
+			isScientificLeader = unit.isScientificLeader;
 			facingDirection = unit.facingDirection;
 			experience = unit.experienceLevelKey;
 			movePointsRemaining = unit.movementPoints.remaining;
@@ -76,6 +80,7 @@ namespace C7GameData.Save {
 				isAutomated = isAutomated,
 				hasAttackedThisTurn = hasAttackedThisTurn,
 				hasProducedLeader = hasProducedLeader,
+				isScientificLeader = isScientificLeader,
 				facingDirection = facingDirection,
 				WorkerProgressTowardsJob = WorkerProgressTowardsJob,
 				WorkerJob = WorkerJob == null ? null:terraforms.Find(tf => tf.Id == WorkerJob)
