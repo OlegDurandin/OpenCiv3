@@ -87,6 +87,10 @@ public class PlayerRelationship {
 	// PlayerAI.ProposalFor).
 	public int lastProposalTurn = -1;
 
+	// The last turn p1 asked p2 to withdraw its troops from p1's territory,
+	// or -1 (see Trespass).
+	public int lastTrespassRequestTurn = -1;
+
 	public bool AtWar() {
 		return multiTurnDeals.Count == 0;
 	}

@@ -45,6 +45,7 @@ namespace C7Engine {
 			if (GameData.rng.Next(100) < 10) {
 				await MaybeProposeToHumans(player, gameData);
 			}
+			await MaybeAskHumansToLeave(player, gameData);
 			if (GameData.rng.Next(100) < 20) {
 				MaybeRecruitAllies(player, gameData);
 			}
@@ -239,6 +240,27 @@ namespace C7Engine {
 				new MsgShowTradeOffer(us, human, proposal.Value.aiWants, proposal.Value.aiGives).send();
 				await EngineStorage.WaitForMessageToEngine<MsgDiplomacyCompleted>();
 				return;
+			}
+		}
+
+		// Asks humans whose troops stand in our territory against the peace
+		// to withdraw them, or declare war (see Trespass).
+		private static async Task MaybeAskHumansToLeave(Player us, GameData gameData) {
+			foreach (Player human in gameData.players.Where(p => p.isHuman && !p.defeated).ToList()) {
+				List<MapUnit> trespassers = Trespass.Trespassers(us, human);
+				if (trespassers.Count == 0) {
+					continue;
+				}
+				PlayerRelationship relationship = us.playerRelationships[human.id];
+				if (relationship.lastTrespassRequestTurn >= 0
+					&& gameData.turn - relationship.lastTrespassRequestTurn < Trespass.TurnsBetweenRequests) {
+					continue;
+				}
+				relationship.lastTrespassRequestTurn = gameData.turn;
+				log.Information($"{us} asks {human} to withdraw {trespassers.Count} units from its territory");
+				new MsgLeaveTerritoryDemand(us, human, trespassers[0].location).send();
+				MsgLeaveTerritoryAnswer answer = await EngineStorage.WaitForMessageToEngine<MsgLeaveTerritoryAnswer>();
+				Trespass.Answer(gameData, us, human, answer.withdraw);
 			}
 		}
 

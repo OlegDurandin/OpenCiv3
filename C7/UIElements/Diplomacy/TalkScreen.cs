@@ -74,6 +74,31 @@ public partial class TalkScreen : TextureRect {
 			}
 		});
 
+		EngineStorage.ReadGameData((GameData gD) => {
+			Player human = gD.GetPlayer(humanPlayerId);
+			Player opponent = gD.GetPlayer(opponentPlayerId);
+			if (Trespass.Trespassers(human, opponent).Count > 0) {
+				Button leave = new();
+				leave.FocusMode = Control.FocusModeEnum.None;
+				leave.Text = Tr("Withdraw your troops from our territory!");
+				leave.SetPosition(new Vector2(512 - 205, offset));
+				leave.Theme = fontTheme;
+				leave.Pressed += () => {
+					bool withdrew = true;
+					EngineStorage.ReadGameData((GameData data) => {
+						withdrew = Trespass.AskAIToLeave(data, data.GetPlayer(humanPlayerId), data.GetPlayer(opponentPlayerId));
+					});
+					if (withdrew) {
+						GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId);
+					} else {
+						GetParent<Diplomacy>().Hide();
+					}
+				};
+				AddChild(leave);
+				offset += gap;
+			}
+		});
+
 		// Agreements whose term is up can be cancelled freely; cancelling one
 		// sooner breaks it.
 		EngineStorage.ReadGameData((GameData gD) => {
