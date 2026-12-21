@@ -74,6 +74,7 @@ namespace C7GameData.Save {
 		public int greatLeadersCreated;
 		public int scientificLeadersCreated;
 		public int dealsBroken;
+		public int lastWordBrokenTurn;
 		public int scienceAgeEnds = -1;
 
 		// The current government of the player.
@@ -112,6 +113,7 @@ namespace C7GameData.Save {
 				greatLeadersCreated = greatLeadersCreated,
 				scientificLeadersCreated = scientificLeadersCreated,
 				dealsBroken = dealsBroken,
+				lastWordBrokenTurn = lastWordBrokenTurn,
 				scienceAgeEnds = scienceAgeEnds,
 				government =governments.Find(x => x.id == governmentId),
 				rules = rules,
@@ -188,6 +190,7 @@ namespace C7GameData.Save {
 			greatLeadersCreated = player.greatLeadersCreated;
 			scientificLeadersCreated = player.scientificLeadersCreated;
 			dealsBroken = player.dealsBroken;
+			lastWordBrokenTurn = player.lastWordBrokenTurn;
 			scienceAgeEnds = player.scienceAgeEnds;
 			governmentId = player.government.id;
 
