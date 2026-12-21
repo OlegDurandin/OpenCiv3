@@ -264,6 +264,7 @@ public partial class MapUnit {
 
 		facingDirection = dir;
 		float movementCost = TilePath.GetMovementCost(this.owner, location, dir, newLoc);
+		Tile previousTile = location;
 
 		// Leave old tile
 		if (!location.unitsOnTile.Remove(this))
@@ -298,6 +299,11 @@ public partial class MapUnit {
 		OnEnterTile(newLoc);
 
 		movementPoints.onUnitMove(movementCost);
+
+		// Enemy units with a zone of control may take a free shot at us.
+		if (loadedOnUnitId == null) {
+			SufferZoneOfControlAttacks(previousTile);
+		}
 
 		// We moved into a transport: assume transport pose after run animation
 		if (loadedOnUnitId != null)

@@ -141,6 +141,19 @@ namespace C7GameData {
 			}
 		}
 
+		// Units with a zone of control get a free shot at enemies passing by
+		// (see MapUnit_ZoneOfControl.cs).
+		public bool zoneOfControl {
+			get => flags.Contains(SaveUnitPrototype.Flag.ZoneOfControl);
+			set {
+				if (value) {
+					flags.Add(SaveUnitPrototype.Flag.ZoneOfControl);
+				} else {
+					flags.Remove(SaveUnitPrototype.Flag.ZoneOfControl);
+				}
+			}
+		}
+
 		public HashSet<string> categories = new HashSet<string>();
 
 		public HashSet<UnitAction> actions = [];
