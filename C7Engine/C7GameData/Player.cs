@@ -668,9 +668,9 @@ namespace C7GameData {
 			int mapOptimalCityNumber = gameData.map.optimalNumberOfCities;
 			int percentOptimalCitiesForDifficultyLevel = gameData.gameDifficulty.PercentageOfOptimalCities;
 
-			// TODO: track traits.
-			bool isCommercialCiv = false;
-			float commercialCivFactor = isCommercialCiv ? .25f : 0;
+			// Commercial civilizations have lower corruption: their optimal
+			// number of cities is 25% higher.
+			float commercialCivFactor = IsCommercial() ? .25f : 0;
 
 			// TODO: Handle the SPHQ.
 			int numCorruptionReducingSmallWondersInEmpire = 0;
