@@ -17,6 +17,8 @@ namespace C7GameData.Save {
 			EnablesMutualProtection,
 			EnablesMilitaryAlliances,
 			EnablesTradeEmbargoes,
+			EnablesTradeOverSea,
+			EnablesTradeOverOcean,
 		}
 
 		public ID id;
@@ -60,6 +62,8 @@ namespace C7GameData.Save {
 				EnablesMutualProtection = this.flags.Contains(Flag.EnablesMutualProtection),
 				EnablesMilitaryAlliances = this.flags.Contains(Flag.EnablesMilitaryAlliances),
 				EnablesTradeEmbargoes = this.flags.Contains(Flag.EnablesTradeEmbargoes),
+				EnablesTradeOverSea = this.flags.Contains(Flag.EnablesTradeOverSea),
+				EnablesTradeOverOcean = this.flags.Contains(Flag.EnablesTradeOverOcean),
 				EraCivilopediaName = this.EraCivilopediaName,
 				SmallIconPath = this.SmallIconPath,
 				X = this.X,

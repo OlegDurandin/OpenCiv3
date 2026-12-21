@@ -27,9 +27,14 @@ namespace C7Engine.Pathing {
 	// do a simple flood fill of the road network, rather than needing to do
 	// actual pathfinding between different tiles.
 	//
-	// TODO: Handle harbors and airports
-	// TODO: Account for passing through the borders of civs we're at war with
-	// TODO: Invalidate the trade network when war status changes.
+	// Per the Civilopedia (trade routes), two cities are connected by a road
+	// or railroad, by harbors in both that ships can sail between, or by
+	// airports in both. Harbors trade along the coast; sea and ocean routes
+	// need the techs that allow them (per the BIQ: Astronomy for the sea,
+	// Navigation or Magnetism for the ocean). A route through the territory
+	// of a civ at war with us is cut, and so is one through waters its units
+	// sit in (a blockade). The network is computed again each turn, see
+	// TurnHandling.
 	//
 	// Resources traded with other civs (see Trade) reach only the cities
 	// connected to the capital, and leave from there.
@@ -40,7 +45,7 @@ namespace C7Engine.Pathing {
 
 		public TradeNetwork(GameData gameData) {
 			foreach (Player p in gameData.players) {
-				ComputeTradeNetwork(p);
+				ComputeTradeNetwork(p, gameData);
 				CountTradedResources(p, gameData);
 			}
 		}
@@ -120,8 +125,22 @@ namespace C7Engine.Pathing {
 			return segment != null && theirCapital != null && segment.tiles.Contains(theirCapital.location);
 		}
 
-		private void ComputeTradeNetwork(Player player) {
+		private void ComputeTradeNetwork(Player player, GameData gameData) {
 			HashSet<Tile> seen = new();
+			bool overSea = gameData.techs.Any(t => t.EnablesTradeOverSea && player.knownTechs.Contains(t.id));
+			bool overOcean = gameData.techs.Any(t => t.EnablesTradeOverOcean && player.knownTechs.Contains(t.id));
+			List<City> airports = gameData.cities.Where(x => HasBuildingThat(x, b => b.allowsAirTrade)).ToList();
+
+			// The enemy's land and waters cut trade off, and so do its ships.
+			bool Hostile(Player other) => other != null && other != player && PlayerRelationship.AtWar(player, other);
+			bool Open(Tile t) => !Hostile(t.OwningPlayer());
+			bool Sailable(Tile t) {
+				if (!t.IsWater() || !Open(t) || t.unitsOnTile.Any(u => Hostile(u.owner))) {
+					return false;
+				}
+				return t.IsCoast() || (t.IsSea() && overSea) || (t.IsOcean() && overOcean);
+			}
+			bool IsPort(Tile t) => t.cityAtTile != null && Open(t) && HasBuildingThat(t.cityAtTile, b => b.allowsWaterTrade);
 
 			segments[player] = new();
 			foreach (City c in player.cities) {
@@ -130,8 +149,8 @@ namespace C7Engine.Pathing {
 				}
 
 				// If we don't know about this city yet, start a new network
-				// segment and do a flood fill for all roads coming from the
-				// city.
+				// segment and do a flood fill for all the routes coming from
+				// the city.
 				TradeNetworkSegment segment = new();
 				segments[player][c] = segment;
 
@@ -147,13 +166,45 @@ namespace C7Engine.Pathing {
 						segments[player][x.cityAtTile] = segment;
 					}
 
+					if (x.IsWater()) {
+						// A ship's route goes on by water, or ends in a port.
+						foreach (Tile n in x.neighbors.Values) {
+							if ((Sailable(n) || IsPort(n)) && seen.Add(n)) {
+								toCheck.Enqueue(n);
+							}
+						}
+						continue;
+					}
+
 					foreach (Tile n in x.neighbors.Values) {
-						if (n.IsRoaded() && seen.Add(n)) {
+						if (n.IsRoaded() && !n.IsWater() && Open(n) && seen.Add(n)) {
 							toCheck.Enqueue(n);
+						}
+					}
+					if (x.cityAtTile == null) {
+						continue;
+					}
+					if (HasBuildingThat(x.cityAtTile, b => b.allowsWaterTrade)) {
+						foreach (Tile n in x.neighbors.Values) {
+							if (Sailable(n) && seen.Add(n)) {
+								toCheck.Enqueue(n);
+							}
+						}
+					}
+					if (airports.Contains(x.cityAtTile)) {
+						foreach (City other in airports) {
+							if (Open(other.location) && seen.Add(other.location)) {
+								toCheck.Enqueue(other.location);
+							}
 						}
 					}
 				}
 			}
+		}
+
+		// TODO: Skip obsolete buildings (see Building.IsObsolete).
+		private static bool HasBuildingThat(City city, Func<Building, bool> predicate) {
+			return city.GetBuildings().Any(cb => predicate(cb.building));
 		}
 
 		// Returns the resources and their counts that are available to the given

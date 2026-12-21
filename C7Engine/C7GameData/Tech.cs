@@ -23,6 +23,11 @@ namespace C7GameData {
 		public bool EnablesMilitaryAlliances;
 		public bool EnablesTradeEmbargoes;
 
+		// Which waters harbors trade across (see TradeNetwork): the coast
+		// always, the sea and the ocean with these.
+		public bool EnablesTradeOverSea;
+		public bool EnablesTradeOverOcean;
+
 		// The civilopedia name of the era this tech is part of
 		// (like ERA_Ancient_Times). This is what art lookups are based on.
 		public string EraCivilopediaName { get; set; }

@@ -13036,6 +13036,9 @@
       "y": 429,
       "prerequisites": [
         "tech-30"
+      ],
+      "flags": [
+        "enablesTradeOverSea"
       ]
     },
     {
@@ -13095,7 +13098,8 @@
         "tech-33"
       ],
       "flags": [
-        "enablesMapTrading"
+        "enablesMapTrading",
+        "enablesTradeOverOcean"
       ]
     },
     {
@@ -13167,6 +13171,9 @@
       "y": 533,
       "prerequisites": [
         "tech-38"
+      ],
+      "flags": [
+        "enablesTradeOverOcean"
       ]
     },
     {
