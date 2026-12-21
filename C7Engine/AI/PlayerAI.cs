@@ -42,6 +42,9 @@ namespace C7Engine {
 			if (GameData.rng.Next(100) < 10) {
 				await MaybeDemandTribute(player, gameData);
 			}
+			if (GameData.rng.Next(100) < 10) {
+				await MaybeProposeToHumans(player, gameData);
+			}
 			if (GameData.rng.Next(100) < 20) {
 				MaybeRecruitAllies(player, gameData);
 			}
@@ -148,6 +151,94 @@ namespace C7Engine {
 				log.Information($"{us} offers {human} peace: wants {offer.Value.aiWants.ToString()}, gives {offer.Value.aiGives.ToString()}");
 				new MsgShowTradeOffer(us, human, offer.Value.aiWants, offer.Value.aiGives).send();
 				await EngineStorage.WaitForMessageToEngine<MsgDiplomacyCompleted>();
+			}
+		}
+
+		// How often an AI may propose a human an agreement or a trade.
+		public const int TURNS_BETWEEN_PROPOSALS = 10;
+
+		// What an AI at peace would propose another civ on its own, if
+		// anything (our model; the Civ3 manual only says rulers propose
+		// deals and may ask you to declare war on a third party). In order:
+		// an alliance against an enemy of ours they are at peace with, a
+		// mutual protection pact or a right of passage if we like them
+		// enough to sign one for nothing, an embargo against an enemy of
+		// ours, and else (unless we are furious with them) a resource we can
+		// spare for one of theirs, gold or gold per turn. We would accept
+		// each, see Player.WouldAcceptDealFrom.
+		public static (TradeOffer aiWants, TradeOffer aiGives)? ProposalFor(Player us, Player them, GameData gameData) {
+			if (!PlayerRelationship.TryGetRelationship(us, them, out PlayerRelationship relationship) || relationship.AtWar()) {
+				return null;
+			}
+			if (relationship.lastProposalTurn >= 0 && gameData.turn - relationship.lastProposalTurn < TURNS_BETWEEN_PROPOSALS) {
+				return null;
+			}
+
+			Treaties.Options options = Treaties.Available(gameData, us, them);
+			bool OurEnemy(Player x) => AtWar(us, x) && !AtWar(them, x);
+			List<Func<TradeOffer>> candidates = new();
+			candidates.AddRange(options.allianceTargets.Where(OurEnemy).Select(x => (Func<TradeOffer>)(() => new() { allianceAgainst = x })));
+			if (options.mutualProtection) {
+				candidates.Add(() => new() { mutualProtection = true });
+			}
+			if (options.rightOfPassage) {
+				candidates.Add(() => new() { rightOfPassage = true });
+			}
+			candidates.AddRange(options.embargoTargets.Where(OurEnemy).Select(x => (Func<TradeOffer>)(() => new() { embargoAgainst = x })));
+
+			// An agreement binds both sides, so it goes in both offers.
+			Func<TradeOffer> agreement = candidates.FirstOrDefault(make => Treaties.Price(us, them, make(), gameData) == 0);
+			if (agreement != null) {
+				return (agreement(), agreement());
+			}
+			return ResourceProposalFor(us, them, gameData);
+		}
+
+		private static (TradeOffer aiWants, TradeOffer aiGives)? ResourceProposalFor(Player us, Player them, GameData gameData) {
+			if (Attitude.Of(us, them, gameData) == Attitude.Band.Furious) {
+				return null;
+			}
+			Resource spare = Trade.ResourcesFor(gameData, us, them).FirstOrDefault();
+			if (spare == null) {
+				return null;
+			}
+
+			TradeOffer aiGives = new();
+			aiGives.resources.Add(spare);
+			TradeOffer aiWants = new();
+			Resource wanted = Trade.ResourcesFor(gameData, them, us)
+				.OrderByDescending(r => r.Category == ResourceCategory.STRATEGIC)
+				.FirstOrDefault();
+			if (wanted != null) {
+				aiWants.resources.Add(wanted);
+			}
+
+			int shortfall = aiGives.GoldEquivalentFor(gameData, us) - aiWants.GoldEquivalentFor(gameData, us);
+			if (shortfall > 0) {
+				int duration = Trade.DealDuration(gameData);
+				int perTurn = (shortfall + duration - 1) / duration;
+				if (them.gold >= shortfall) {
+					aiWants.gold = shortfall;
+				} else if (perTurn <= Trade.MaxGoldPerTurn(them)) {
+					aiWants.goldPerTurn = perTurn;
+				} else {
+					return null;
+				}
+			}
+			return (aiWants, aiGives);
+		}
+
+		private static async Task MaybeProposeToHumans(Player us, GameData gameData) {
+			foreach (Player human in gameData.players.Where(p => p.isHuman && !p.defeated).ToList()) {
+				var proposal = ProposalFor(us, human, gameData);
+				if (proposal == null) {
+					continue;
+				}
+				us.playerRelationships[human.id].lastProposalTurn = gameData.turn;
+				log.Information($"{us} proposes {human}: wants {proposal.Value.aiWants}, gives {proposal.Value.aiGives}");
+				new MsgShowTradeOffer(us, human, proposal.Value.aiWants, proposal.Value.aiGives).send();
+				await EngineStorage.WaitForMessageToEngine<MsgDiplomacyCompleted>();
+				return;
 			}
 		}
 

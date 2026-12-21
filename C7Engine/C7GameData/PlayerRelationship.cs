@@ -83,6 +83,10 @@ public class PlayerRelationship {
 	// The last turn p1 demanded tribute from p2, or -1 (see Tribute).
 	public int lastTributeDemandTurn = -1;
 
+	// The last turn p1 proposed p2 an agreement or a trade, or -1 (see
+	// PlayerAI.ProposalFor).
+	public int lastProposalTurn = -1;
+
 	public bool AtWar() {
 		return multiTurnDeals.Count == 0;
 	}

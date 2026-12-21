@@ -111,6 +111,40 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void AnAIProposesASpareLuxuryForGold() {
+		GiveSources(sellerCapital, wine, 2);
+		buyer.gold = 1000;
+
+		var proposal = PlayerAI.ProposalFor(seller, buyer, gameData).Value;
+
+		Assert.Equal(new[] { wine }, proposal.aiGives.resources);
+		Assert.Equal(proposal.aiGives.GoldEquivalentFor(gameData, seller), proposal.aiWants.gold);
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, proposal.aiWants, proposal.aiGives));
+	}
+
+	[Fact]
+	public void AnAIProposesToSwapLuxuries() {
+		GiveSources(sellerCapital, wine, 2);
+		GiveSources(buyerCapital, silk, 2);
+		buyer.gold = 1000;
+
+		var proposal = PlayerAI.ProposalFor(seller, buyer, gameData).Value;
+
+		Assert.Equal(new[] { wine }, proposal.aiGives.resources);
+		Assert.Equal(new[] { silk }, proposal.aiWants.resources);
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, proposal.aiWants, proposal.aiGives));
+	}
+
+	[Fact]
+	public void AnAngryAIProposesNoTrade() {
+		GiveSources(sellerCapital, wine, 2);
+		buyer.gold = 1000;
+		seller.playerRelationships[buyer.id].attitudeMemory = 20;
+
+		Assert.Null(PlayerAI.ProposalFor(seller, buyer, gameData));
+	}
+
+	[Fact]
 	public void TheLastSourceIsNotForSale() {
 		GiveSources(sellerCapital, wine, 1);
 
