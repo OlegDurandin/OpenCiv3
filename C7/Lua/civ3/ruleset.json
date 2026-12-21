@@ -3732,6 +3732,10 @@
         "Maya"
       ],
       "unproducible": false,
+      "flags": [
+        "invisible",
+        "detectInvisible"
+      ],
       "categories": [
         "Sea"
       ],
@@ -3807,6 +3811,9 @@
         "Maya"
       ],
       "unproducible": false,
+      "flags": [
+        "detectInvisible"
+      ],
       "categories": [
         "Sea"
       ],
@@ -3964,7 +3971,8 @@
       "unproducible": false,
       "flags": [
         "radar",
-        "zoneOfControl"
+        "zoneOfControl",
+        "detectInvisible"
       ],
       "categories": [
         "Sea"
@@ -4044,7 +4052,9 @@
       ],
       "unproducible": false,
       "flags": [
-        "canCarryTacticalMissiles"
+        "canCarryTacticalMissiles",
+        "invisible",
+        "detectInvisible"
       ],
       "categories": [
         "Sea"

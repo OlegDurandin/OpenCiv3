@@ -17,6 +17,8 @@ namespace C7GameData.Save {
 			FootSoldier,
 			AllTerrainAsRoads,
 			Amphibious,
+			Invisible,
+			DetectInvisible,
 		}
 
 		public string name { get; set; }

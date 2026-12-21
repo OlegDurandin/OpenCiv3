@@ -486,9 +486,15 @@ namespace C7GameData {
 				return Intent.MoveFreely;
 			}
 
+			// A unit can't enter a square holding foreign units it can't see,
+			// such as a submarine; the move is blocked.
+			if (tile.unitsOnTile.Any(u => u.owner != unitOwner && !u.IsVisibleTo(unitOwner))) {
+				return Intent.Disabled;
+			}
+
 			var hasHostileUnits = HasHostileUnits(tile, unitOwner);
 			var hasForeignUnits = HasForeignUnits(tile, unitOwner);
-			var foreignOwner = ForeignOwner(tile);
+			var foreignOwner = ForeignOwner(tile, unitOwner);
 			var hasHostileCity = HasHostileCity(tile, unitOwner);
 			var cityOwner = tile.cityAtTile?.owner;
 			var hasBarbCamp = tile.HasBarbarianCamp();
@@ -652,21 +658,21 @@ namespace C7GameData {
 
 		private static bool HasHostileUnits(Tile tile, Player player) {
 			foreach (MapUnit other in tile.unitsOnTile) {
-				if (player != other.owner && AtWar(player, other.owner))
+				if (player != other.owner && AtWar(player, other.owner) && other.IsVisibleTo(player))
 					return true;
 			}
 			return false;
 		}
 		private static bool HasForeignUnits(Tile tile, Player player) {
 			foreach (MapUnit other in tile.unitsOnTile) {
-				if (player != other.owner)
+				if (player != other.owner && other.IsVisibleTo(player))
 					return true;
 			}
 			return false;
 		}
 
-		private static Player ForeignOwner(Tile tile) {
-			return tile.unitsOnTile.FirstOrDefault()?.owner;
+		private static Player ForeignOwner(Tile tile, Player player) {
+			return tile.unitsOnTile.FirstOrDefault(u => u.IsVisibleTo(player))?.owner;
 		}
 
 		private static bool HasHostileCity(Tile tile, Player player) {

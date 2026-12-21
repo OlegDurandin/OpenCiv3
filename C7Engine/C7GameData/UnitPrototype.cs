@@ -185,6 +185,17 @@ namespace C7GameData {
 			set => SetFlag(SaveUnitPrototype.Flag.Amphibious, value);
 		}
 
+		// Invisible units (submarines) can only be seen by their owner and by
+		// units with the Detect Invisible ability (see MapUnit_Invisibility.cs).
+		public bool invisible {
+			get => flags.Contains(SaveUnitPrototype.Flag.Invisible);
+			set => SetFlag(SaveUnitPrototype.Flag.Invisible, value);
+		}
+		public bool detectInvisible {
+			get => flags.Contains(SaveUnitPrototype.Flag.DetectInvisible);
+			set => SetFlag(SaveUnitPrototype.Flag.DetectInvisible, value);
+		}
+
 		public HashSet<string> categories = new HashSet<string>();
 
 		public HashSet<UnitAction> actions = [];

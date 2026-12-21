@@ -498,7 +498,7 @@ namespace C7GameData {
 
 		public MapUnit FindTopDefenderForBombard(Tile tile, MapUnit opponent) {
 			MapUnit target;
-			var combatUnits = tile.unitsOnTile.Where(u => u.IsCombatUnit()).ToList();
+			var combatUnits = tile.unitsOnTile.Where(u => u.IsCombatUnit() && u.IsVisibleTo(opponent.owner)).ToList();
 
 			if ((tile.IsLand() && opponent.unitType.isLandBombardmentLethal) || (tile.IsWater() && opponent.unitType.isSeaBombardmentLethal))
 				target = FindTopCombatUnit(opponent, combatUnits);
@@ -506,6 +506,12 @@ namespace C7GameData {
 				target = FindTopCombatUnit(opponent, combatUnits.Where(u => u.hitPointsRemaining > 1).ToList());
 
 			return target;
+		}
+
+		// The units on this tile that the player can see; invisible units
+		// (submarines) are hidden from most other players.
+		public List<MapUnit> UnitsVisibleTo(Player viewer) {
+			return unitsOnTile.Where(u => u.IsVisibleTo(viewer)).ToList();
 		}
 
 		public MapUnit FindTopDefender(MapUnit opponent) {
