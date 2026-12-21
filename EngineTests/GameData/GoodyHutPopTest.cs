@@ -185,6 +185,20 @@ public class GoodyHutPopTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void UnitsFromAHutSeeTheirSurroundings() {
+		// A hut can be popped by a border expansion, with no unit of the
+		// player nearby; the new unit should still see what is around it.
+		Tile hut = gameData.map.tiles.First(t => t.IsLand() && t.unitsOnTile.Count == 0
+			&& !human.tileKnowledge.isTileKnown(t)
+			&& t.neighbors.Values.All(n => n.unitsOnTile.Count == 0 && !human.tileKnowledge.isTileKnown(n)));
+
+		Apply("mercenaries", Context(hut));
+
+		Assert.True(human.tileKnowledge.isTileKnown(hut));
+		Assert.All(hut.neighbors.Values, n => Assert.True(human.tileKnowledge.isTileKnown(n)));
+	}
+
+	[Fact]
 	public void TechIsAnUnknownEarlyTechWithKnownPrerequisites() {
 		HashSet<ID> knownBefore = human.knownTechs.ToHashSet();
 		GoodyHutContext context = Context();

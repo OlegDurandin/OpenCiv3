@@ -140,11 +140,18 @@ public class GoodyHutContext {
 	public MapUnit SpawnUnit(Player owner, string unitTypeName, Tile target) {
 		UnitPrototype proto = FindUnitPrototype(unitTypeName)
 			?? throw new ArgumentException($"Unknown unit type '{unitTypeName}'");
-		return gameData.SpawnUnit(owner, proto, target);
+		return SpawnUnitOfType(owner, proto, target);
 	}
 
-	public MapUnit SpawnUnitOfType(Player owner, UnitPrototype proto, Tile target)
-		=> gameData.SpawnUnit(owner, proto, target);
+	/// Creates a unit and lets its owner see what it sees, as if it had moved
+	/// onto the tile. Without this, a unit from a hut popped by a border
+	/// expansion would see nothing until it moved, and reloading the game
+	/// (which recomputes what every unit sees) would reveal tiles.
+	public MapUnit SpawnUnitOfType(Player owner, UnitPrototype proto, Tile target) {
+		MapUnit unit = gameData.SpawnUnit(owner, proto, target);
+		owner.tileKnowledge.AddTilesToKnown(target);
+		return unit;
+	}
 
 	public void GrantTech(Tech tech)
 		=> player.AcquireTechs(gameData, new List<Tech> { tech });
