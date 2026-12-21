@@ -34,6 +34,8 @@ local unit_control = {
   
   unit_unload = make_entry(0, 1),
   unit_bombard = make_entry(3, 1),
+  unit_build_army = make_entry(5, 1),
+  unit_hurry_building = make_entry(6, 1),
 
   unit_build_city = make_entry(5, 2),
   unit_build_road = make_entry(6, 2),

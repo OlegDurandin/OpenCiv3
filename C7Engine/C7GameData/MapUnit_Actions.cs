@@ -236,7 +236,7 @@ public partial class MapUnit {
 		// We can only attack units we can see.
 		MapUnit defender = newLoc.FindTopDefender(this, newLoc.UnitsVisibleTo(owner));
 		if (defender != MapUnit.NONE && (!owner.IsAtPeaceWith(defender.owner) || CanFightWithoutWar(defender))) {
-			if (unitType.attack <= 0) {
+			if (!CanAttack()) {
 				return true;
 			}
 
@@ -297,6 +297,8 @@ public partial class MapUnit {
 				tu.location = newLoc;
 			}
 		}
+		if (IsArmy())
+			SpendArmyMembersMoves();
 
 		TryBoardingTransportOnTile(newLoc);
 		TryUnboardingTransportToTile(newLoc);
@@ -337,19 +339,33 @@ public partial class MapUnit {
 		attacker.facingDirection = attacker.GetAttackAnimationDirection(attackerAttackDirection);
 		defender.facingDirection = defender.GetAttackAnimationDirection(defenderDefenseDirection);
 
-		IEnumerable<StrengthBonus> attackBonuses  = attacker.ListStrengthBonusesVersus(defender, CombatRole.Attack , attackerAttackDirection),
-								   defenseBonuses = defender.ListStrengthBonusesVersus(attacker, CombatRole.Defense, attackerAttackDirection);
+		// An army fights through its members, one combat round at a time: see
+		// MapUnit_Army. Other units fight themselves.
+		MapUnit attackerFighter = attacker.Combatant(defender, CombatRole.Attack);
+		MapUnit defenderFighter = defender.Combatant(attackerFighter, CombatRole.Defense);
+		attackerFighter = attacker.Combatant(defenderFighter, CombatRole.Attack);
+		HashSet<MapUnit> attackerFighters = [attackerFighter];
+		HashSet<MapUnit> defenderFighters = [defenderFighter];
 
-		double attackerStrength = attacker.unitType.attack  * StrengthBonus.ListToMultiplier(attackBonuses),
-			   defenderStrength = defender.unitType.defense * StrengthBonus.ListToMultiplier(defenseBonuses);
+		double OddsOfAttackerWinningRound(MapUnit a, MapUnit d, bool writeLog) {
+			IEnumerable<StrengthBonus> attackBonuses  = a.ListStrengthBonusesVersus(d, CombatRole.Attack , attackerAttackDirection),
+									   defenseBonuses = d.ListStrengthBonusesVersus(a, CombatRole.Defense, attackerAttackDirection);
 
-		log.Information($"Combat log: {attacker} ({attackerStrength}) attacking {defender} ({defenderStrength})");
-		log.Information($"\tAttacker: {attacker.unitType.name}, base strength {attacker.unitType.BaseStrength(CombatRole.Attack)}");
-		foreach (StrengthBonus bonus in attackBonuses)
-			log.Information($"\t\t+{100.0 * bonus.amount}%\t{bonus.description}");
-		log.Information($"\tDefender: {defender.unitType.name}, base strength {defender.unitType.BaseStrength(CombatRole.Defense)}");
-		foreach (StrengthBonus bonus in defenseBonuses)
-			log.Information($"\t\t+{100.0 * bonus.amount}%\t{bonus.description}");
+			double attackerStrength = a.unitType.attack  * StrengthBonus.ListToMultiplier(attackBonuses),
+				   defenderStrength = d.unitType.defense * StrengthBonus.ListToMultiplier(defenseBonuses);
+
+			if (writeLog) {
+				log.Information($"Combat log: {a} ({attackerStrength}) attacking {d} ({defenderStrength})");
+				log.Information($"\tAttacker: {a.unitType.name}, base strength {a.unitType.BaseStrength(CombatRole.Attack)}");
+				foreach (StrengthBonus bonus in attackBonuses)
+					log.Information($"\t\t+{100.0 * bonus.amount}%\t{bonus.description}");
+				log.Information($"\tDefender: {d.unitType.name}, base strength {d.unitType.BaseStrength(CombatRole.Defense)}");
+				foreach (StrengthBonus bonus in defenseBonuses)
+					log.Information($"\t\t+{100.0 * bonus.amount}%\t{bonus.description}");
+			}
+
+			return attackerStrength / (attackerStrength + defenderStrength);
+		}
 
 		CombatResult result = CombatResult.Impossible;
 
@@ -361,17 +377,19 @@ public partial class MapUnit {
 			return result;
 		}
 
-		double attackerOdds = attackerStrength / (attackerStrength + defenderStrength);
+		double attackerOdds = OddsOfAttackerWinningRound(attackerFighter, defenderFighter, writeLog: true);
 		if (Double.IsNaN(attackerOdds))
 			return result;
 
 		attacker.hasAttackedThisTurn = true;
+		if (attacker.IsArmy())
+			attacker.SpendArmyMembersMoves();
 
 		// Defensive bombard
 		MapUnit defensiveBombarder = MapUnit.NONE;
 		double defensiveBombarderStrength = 0.0;
-		foreach (MapUnit candidate in defender.location.unitsOnTile.Where(u => u != defender && !u.owner.IsAtPeaceWith(attacker.owner) && u.defensiveBombardsRemaining > 0)) {
-			double strength = candidate.StrengthVersus(attacker, CombatRole.DefensiveBombard, defenderDefenseDirection);
+		foreach (MapUnit candidate in defender.location.unitsOnTile.Where(u => u != defender && !u.IsInArmy() && !u.owner.IsAtPeaceWith(attacker.owner) && u.defensiveBombardsRemaining > 0)) {
+			double strength = candidate.StrengthVersus(attackerFighter, CombatRole.DefensiveBombard, defenderDefenseDirection);
 			if (strength > defensiveBombarderStrength) {
 				defensiveBombarder = candidate;
 				defensiveBombarderStrength = strength;
@@ -379,7 +397,7 @@ public partial class MapUnit {
 		}
 		// In the original game, defensive bombard does not trigger against attackers with 1 HP. See:
 		// https://github.com/C7-Game/Prototype/pull/250#discussion_r893051111
-		if (defensiveBombarder != MapUnit.NONE && attacker.hitPointsRemaining > 1) {
+		if (defensiveBombarder != MapUnit.NONE && attacker.CombatHitPoints() > 1) {
 			var dBOriginalDirection = defensiveBombarder.facingDirection;
 			TileDirection defensiveBombardDirection = defenderDefenseDirection;
 			defensiveBombarder.facingDirection = defensiveBombarder.GetAttackAnimationDirection(defensiveBombardDirection);
@@ -387,9 +405,9 @@ public partial class MapUnit {
 			await defensiveBombarder.animateAsync(MapUnit.AnimatedAction.ATTACK1);
 
 			// dADB = defense Against Defensive Bombard
-			double dADB = attacker.StrengthVersus(defensiveBombarder, CombatRole.DefensiveBombardDefense, defensiveBombardDirection);
+			double dADB = attackerFighter.StrengthVersus(defensiveBombarder, CombatRole.DefensiveBombardDefense, defensiveBombardDirection);
 			if (GameData.rng.NextDouble() < defensiveBombarderStrength / (defensiveBombarderStrength + dADB))
-				attacker.hitPointsRemaining -= 1;
+				attacker.TakeHit(defensiveBombarder, CombatRole.DefensiveBombardDefense);
 
 			defensiveBombarder.defensiveBombardsRemaining -= 1;
 			defensiveBombarder.facingDirection = dBOriginalDirection;
@@ -400,16 +418,28 @@ public partial class MapUnit {
 		// sea and air units potentially too depending on the battle if there are non-combat water units, etc.
 		bool wouldLeaveNonCombatUnitsUnprotected =
 			defender.location.unitsOnTile.Any(u => !u.IsCombatUnit()) &&
-			defender.location.unitsOnTile.Count(u => u.IsCombatUnit() && u.IsLandUnit()) <= 1;
+			defender.location.unitsOnTile.Count(u => u.IsCombatUnit() && u.IsLandUnit() && !u.IsInArmy()) <= 1;
 
+		// Armies don't retreat.
 		bool defenderEligibleToRetreat =
 			defender.IsCombatUnit() &&
+			!defender.IsArmy() &&
 			defender.hitPointsRemaining > 1 &&
 			!defender.location.HasCity() &&
 			!wouldLeaveNonCombatUnitsUnprotected;
 
 		// Do combat rounds
 		while (true) {
+			// The healthiest member of an army fights each round.
+			MapUnit nextAttackerFighter = attacker.Combatant(defenderFighter, CombatRole.Attack);
+			MapUnit nextDefenderFighter = defender.Combatant(nextAttackerFighter, CombatRole.Defense);
+			if (nextAttackerFighter != attackerFighter || nextDefenderFighter != defenderFighter) {
+				(attackerFighter, defenderFighter) = (nextAttackerFighter, nextDefenderFighter);
+				attackerFighters.Add(attackerFighter);
+				defenderFighters.Add(defenderFighter);
+				attackerOdds = OddsOfAttackerWinningRound(attackerFighter, defenderFighter, writeLog: false);
+			}
+
 			defender.animate(MapUnit.AnimatedAction.ATTACK1);
 			await attacker.animateAsync(MapUnit.AnimatedAction.ATTACK1);
 			if (GameData.rng.NextDouble() < attackerOdds) {
@@ -425,19 +455,20 @@ public partial class MapUnit {
 						break;
 					}
 				}
-				defender.hitPointsRemaining -= 1;
-				if (defender.hitPointsRemaining <= 0) {
+				defenderFighter.hitPointsRemaining -= 1;
+				if (defender.CombatHitPoints() <= 0) {
 					result = CombatResult.DefenderKilled;
 					break;
 				}
 			} else {
-				if (attacker.hitPointsRemaining == 1 &&
+				if (!attacker.IsArmy() &&
+					attacker.hitPointsRemaining == 1 &&
 					GameData.rng.NextDouble() < attacker.RetreatChance(defender, true)) {
 					result = CombatResult.AttackerRetreated;
 					break;
 				}
-				attacker.hitPointsRemaining -= 1;
-				if (attacker.hitPointsRemaining <= 0) {
+				attackerFighter.hitPointsRemaining -= 1;
+				if (attacker.CombatHitPoints() <= 0) {
 					result = CombatResult.AttackerKilled;
 					break;
 				}
@@ -449,18 +480,30 @@ public partial class MapUnit {
 			WarWeariness.OnBattle(attacker.owner, defender.owner);
 		}
 
-		if ((result == CombatResult.AttackerKilled) || (result == CombatResult.DefenderKilled)) {
-			var (dead, alive) = (result == CombatResult.AttackerKilled) ? (attacker, defender) : (defender, attacker);
-			alive.RollToPromote(dead);
-			await dead.animateAsync(MapUnit.AnimatedAction.DEATH);
-			dead.RemoveFromPlay();
+		// Only kills count; retreats don't. The unit that fought last counts
+		// for an army.
+		if (result == CombatResult.DefenderKilled) {
+			StartGoldenAgeIfEarned(attackerFighter, defenderFighter);
+		} else if (result == CombatResult.AttackerKilled) {
+			StartGoldenAgeIfEarned(defenderFighter, attackerFighter);
 		}
 
-		// Only kills count; retreats don't.
-		if (result == CombatResult.DefenderKilled) {
-			StartGoldenAgeIfEarned(attacker, defender);
-		} else if (result == CombatResult.AttackerKilled) {
-			StartGoldenAgeIfEarned(defender, attacker);
+		if ((result == CombatResult.AttackerKilled) || (result == CombatResult.DefenderKilled)) {
+			var (dead, alive) = (result == CombatResult.AttackerKilled) ? (attacker, defender) : (defender, attacker);
+			var aliveFighters = (result == CombatResult.AttackerKilled) ? defenderFighters : attackerFighters;
+			if (alive.IsArmy()) {
+				// Every member that fought may be promoted, and the civilization
+				// now has a victorious army.
+				alive.owner.hasVictoriousArmy = true;
+				foreach (MapUnit fighter in aliveFighters.Where(f => f != alive))
+					fighter.RollToPromote(dead);
+			} else {
+				// A leader can only come from a unit that was elite before the battle.
+				alive.RollForLeader(dead);
+				alive.RollToPromote(dead);
+			}
+			await dead.animateAsync(MapUnit.AnimatedAction.DEATH);
+			dead.RemoveFromPlay();
 		}
 
 		if (result.DefenderWon())
@@ -519,8 +562,10 @@ public partial class MapUnit {
 				mu.RemoveFromPlay();
 			}
 			// If the attacker knows the tech to build this unit (not necessarily has the resources)
-			// and its civ can produce it, we can capture. This includes workers.
+			// and its civ can produce it, we can capture. This includes workers. Leaders and
+			// (empty) armies are never captured.
 			else if (canCapture &&
+				!mu.unitType.isLeader && !mu.IsArmy() &&
 				attacker.owner.HasRequiredTechnology(mu.unitType) &&
 				mu.unitType.producibleBy.Contains(attacker.owner.civilization)) {
 				Player previousOwner = mu.owner;

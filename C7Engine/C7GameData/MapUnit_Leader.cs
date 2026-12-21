@@ -1,0 +1,122 @@
+using System.Linq;
+using C7Engine;
+using C7GameData.Save;
+
+namespace C7GameData;
+
+// Civ3's military great leaders.
+//
+// - A leader can be born when an elite unit wins a battle against another
+//   civilization: never against barbarians, never from an army, and at most
+//   once per unit. The chance is in the rules (1 in 16, or 1 in 12 with a
+//   building that increases it, the Heroic Epic).
+// - A civilization can only have so many leaders at once (the rules say how
+//   many, 1 by default).
+// - The leader appears where the winner stands and takes the next name from
+//   its civilization's list of great leaders.
+// - In one of its owner's cities a leader can create an army, if the
+//   civilization has enough cities to support it, or finish the city's current
+//   building at once. Like in Conquests, that can't be a great wonder: only a
+//   scientific leader can rush those. Either way the leader is used up.
+public partial class MapUnit {
+	// Whether this unit has already produced a leader. A unit only does once.
+	public bool hasProducedLeader;
+
+	private City OwnCityHere() {
+		City city = location?.cityAtTile;
+		return (city != null && city != City.NONE && city.owner == owner) ? city : null;
+	}
+
+	public bool CanBuildArmy() {
+		return unitType.actions.Contains(UnitAction.BuildArmy) && OwnCityHere() != null && ArmyPrototype() != null;
+	}
+
+	public bool CanHurryBuilding() {
+		if (!unitType.actions.Contains(UnitAction.HurryBuilding)) {
+			return false;
+		}
+		City city = OwnCityHere();
+		if (city == null || city.itemBeingProduced is not Building building || building.IsGreatWonder()) {
+			return false;
+		}
+		return city.shieldsStored < owner.ShieldCost(building);
+	}
+
+	private UnitPrototype ArmyPrototype() {
+		string name = EngineStorage.gameData.rules.BuildArmyUnit;
+		return EngineStorage.gameData.unitPrototypes.FirstOrDefault(p => p.name == name);
+	}
+
+	// Turns this leader into an empty army in its city. Returns the army, or
+	// null if the civilization can't support another one, in which case the
+	// leader stays.
+	public MapUnit BuildArmy() {
+		if (!CanBuildArmy()) {
+			return null;
+		}
+		if (!CanSupportAnotherArmy(owner)) {
+			if (owner.isHuman) {
+				new MsgShowTemporaryPopup(owner.id, "We do not have enough cities to support another army.", location).send();
+			}
+			return null;
+		}
+		Tile tile = location;
+		MapUnit army = EngineStorage.gameData.SpawnUnit(owner, ArmyPrototype(), tile);
+		RemoveFromPlay();
+		owner.tileKnowledge.AddTileToKnown(tile, recomputeActiveTiles: true);
+		return army;
+	}
+
+	// Fills the city's current building with shields, so that it is finished
+	// at the end of the turn, and uses up the leader.
+	public bool HurryBuilding() {
+		if (!CanHurryBuilding()) {
+			return false;
+		}
+		City city = OwnCityHere();
+		city.SetStoredShields(owner.ShieldCost(city.itemBeingProduced));
+		RemoveFromPlay();
+		return true;
+	}
+
+	// Called when this unit has just beaten the opponent, before its
+	// promotion roll: only units that were already elite can produce a leader.
+	internal void RollForLeader(MapUnit opponent) {
+		GameData gameData = EngineStorage.gameData;
+		Rules rules = gameData.rules;
+		if (owner.isBarbarians || opponent.owner.isBarbarians || owner == opponent.owner) {
+			return;
+		}
+		if (IsArmy() || IsInArmy() || hasProducedLeader || gameData.GetExperienceLevelAfter(experienceLevel) != null) {
+			return;
+		}
+		UnitPrototype leaderType = gameData.unitPrototypes.FirstOrDefault(p => p.name == rules.BattleCreatedUnit);
+		if (leaderType == null || owner.units.Count(u => u.unitType.isLeader) >= rules.MaxMilitaryLeaders) {
+			return;
+		}
+
+		bool increasedChance = owner.OwnsBuilding(b => b.HasWonderFlag(SaveBuilding.WonderFlag.IncreasesLeaderChance));
+		double chance = increasedChance ? rules.IncreasedLeaderChance : rules.LeaderChance;
+		if (GameData.rng.NextDouble() >= chance) {
+			return;
+		}
+
+		hasProducedLeader = true;
+		MapUnit leader = gameData.SpawnUnit(owner, leaderType, location);
+		leader.name = NextGreatLeaderName(owner, leaderType);
+		owner.greatLeadersCreated += 1;
+		if (owner.isHuman) {
+			new MsgGreatLeaderAppeared(owner.id, leader.name, location).send();
+		}
+	}
+
+	// The civilization's great leader names are used in order, then the unit
+	// type's name.
+	private static string NextGreatLeaderName(Player player, UnitPrototype leaderType) {
+		var names = player.civilization.greatLeaderNames;
+		if (player.greatLeadersCreated < names.Count) {
+			return names[player.greatLeadersCreated];
+		}
+		return leaderType.name;
+	}
+}

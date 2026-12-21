@@ -123,6 +123,13 @@ namespace C7GameData {
 			return location.continent == other.location.continent;
 		}
 
+		// Whether a unit disbanded in this city adds shields to its production:
+		// not to a great wonder, and not to an ongoing inflow (like wealth).
+		[LuaMethod]
+		public bool TakesDisbandShields() {
+			return itemBeingProduced is not Inflow && !(itemBeingProduced is Building b && b.IsGreatWonder());
+		}
+
 		/// <summary>
 		/// Sets the current shield amount in the production box. If the add parameter is true, the shields get appended.<br/>
 		/// </summary>
@@ -537,7 +544,13 @@ namespace C7GameData {
 		 */
 		public IProducible ComputeTurnProduction() {
 			shieldsStored += CurrentProductionYield().useful;
-			if (shieldsStored >= owner.ShieldCost(itemBeingProduced) && residents.Count > itemBeingProduced.populationCost) {
+			// An army the civilization can't support waits, keeping its shields,
+			// until the civilization has enough cities for it.
+			bool unsupportedArmy = itemBeingProduced is UnitPrototype { isArmy: true } && !MapUnit.CanSupportAnotherArmy(owner);
+			if (unsupportedArmy && shieldsStored >= owner.ShieldCost(itemBeingProduced) && owner.isHuman) {
+				new MsgShowTemporaryPopup(owner.id, "We do not have enough cities to support another army.", location).send();
+			}
+			if (!unsupportedArmy && shieldsStored >= owner.ShieldCost(itemBeingProduced) && residents.Count > itemBeingProduced.populationCost) {
 				shieldsStored = 0;
 				RemoveCitizens(itemBeingProduced.populationCost);
 				return itemBeingProduced;

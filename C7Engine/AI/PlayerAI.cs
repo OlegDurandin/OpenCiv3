@@ -138,6 +138,11 @@ namespace C7Engine {
 			// they move to terraform a tile instead of wasting a turn (especially in the very first round in a new game).
 			// Copy into an array to avoid collection-was-modified exceptions as
 			// units are built or destroyed during the loop below.
+			// Fill the armies waiting in cities first.
+			foreach (MapUnit army in player.units.Where(u => u.IsArmy()).ToList()) {
+				LeaderAI.FillArmy(army, player);
+			}
+
 			MapUnit[] orderedUnits = player.units
 				.OrderBy(x => x.unitType.isSettler)
 				.ThenBy(x => x.unitType.isWorker)
@@ -157,6 +162,11 @@ namespace C7Engine {
 
 			// Do things with units.
 			foreach (MapUnit unit in orderedUnits) {
+				// Units in an army move with it, and dead units don't move.
+				if (unit.IsInArmy() || !player.units.Contains(unit)) {
+					continue;
+				}
+
 				// Don't waste time recalculating behaviors for fortified units.
 				// This means we'll have to unfortify all our units after
 				// interesting events like war declarations, but this seems like
@@ -206,7 +216,12 @@ namespace C7Engine {
 		public static UnitAI GetAIForUnit(MapUnit unit, Player player) {
 			//figure out an AI behavior
 			//TODO: Use strategies, not names
-			if (unit.unitType.name == "Settler") {
+			if (unit.unitType.isLeader) {
+				return new LeaderAI(unit, player);
+			} else if (unit.IsArmy() && !unit.IsCombatUnit()) {
+				// An empty army waits to be filled.
+				return new DefenderAI(DefenderAI.MakeAiDataForDefendInPlace(unit, player));
+			} else if (unit.unitType.name == "Settler") {
 				return new SettlerAI(SettlerAI.MakeAiData(unit, player));
 			} else if (unit.unitType.name == "Worker") {
 				return new WorkerAI(WorkerAI.MakeAiData(unit, player));

@@ -4622,6 +4622,9 @@
         "Maya"
       ],
       "unproducible": true,
+      "flags": [
+        "leader"
+      ],
       "categories": [
         "Land"
       ],
@@ -4632,7 +4635,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "buildArmy",
+        "hurryBuilding"
       ]
     },
     {
@@ -4708,7 +4713,8 @@
       "flags": [
         "radar",
         "blitz",
-        "zoneOfControl"
+        "zoneOfControl",
+        "army"
       ],
       "categories": [
         "Land"
@@ -10264,6 +10270,7 @@
         "Kushite",
         "Barbarian"
       ],
+      "greatLeaderNames": [],
       "isBarbarian": true
     },
     {
@@ -10323,6 +10330,16 @@
         "Teurnia",
         "Curia"
       ],
+      "greatLeaderNames": [
+        "Trajan",
+        "Hadrian",
+        "Maximus",
+        "Germanicus",
+        "Claudius",
+        "Antonius",
+        "Octavian",
+        "Titus"
+      ],
       "startingTechs": [
         "tech-6",
         "tech-3"
@@ -10374,6 +10391,14 @@
         "Oryx",
         "Sebennytus",
         "Cairo"
+      ],
+      "greatLeaderNames": [
+        "Ramses",
+        "Cheops",
+        "Khufu",
+        "Mentuhotep",
+        "Seti",
+        "Narmer"
       ],
       "startingTechs": [
         "tech-7",
@@ -10427,6 +10452,12 @@
         "Apollonia",
         "Apolyton"
       ],
+      "greatLeaderNames": [
+        "Pyrrhus",
+        "Hector",
+        "Ajax",
+        "Odysseus"
+      ],
       "startingTechs": [
         "tech-3",
         "tech-1"
@@ -10477,6 +10508,13 @@
         "Nina",
         "Ebla"
       ],
+      "greatLeaderNames": [
+        "Agum",
+        "Sumuabum",
+        "Ashurbanipal",
+        "Nabopolassar",
+        "Nebuchadnezzar"
+      ],
       "startingTechs": [
         "tech-1",
         "tech-7"
@@ -10515,6 +10553,13 @@
         "Salzburg",
         "Dortmund",
         "Brandenburg"
+      ],
+      "greatLeaderNames": [
+        "Barbarossa",
+        "Richthofen",
+        "Hengist",
+        "Horsa",
+        "Rommel"
       ],
       "startingTechs": [
         "tech-6",
@@ -10578,6 +10623,14 @@
         "Suzdal'",
         "Magnitogorsk"
       ],
+      "greatLeaderNames": [
+        "Ivan the Terrible",
+        "Peter the Great",
+        "Stalin",
+        "Lenin",
+        "Trotsky",
+        "Zhukov"
+      ],
       "startingTechs": [
         "tech-4",
         "tech-1"
@@ -10618,6 +10671,16 @@
         "Ningpo",
         "Paoting",
         "Yangchow"
+      ],
+      "greatLeaderNames": [
+        "Sun Yat-sen",
+        "He Yingqin",
+        "Ye Ting",
+        "Li Zongren",
+        "Wei Lihuang",
+        "Bai Chongxi",
+        "Zhu De",
+        "General Tso"
       ],
       "startingTechs": [
         "tech-6",
@@ -10682,6 +10745,15 @@
         "Palo Alto",
         "Spokane"
       ],
+      "greatLeaderNames": [
+        "Washington",
+        "Lee",
+        "Sherman",
+        "Jackson",
+        "Grant",
+        "MacArthur",
+        "Patton"
+      ],
       "startingTechs": [
         "tech-4",
         "tech-2"
@@ -10731,6 +10803,11 @@
         "Kozuke",
         "Sado"
       ],
+      "greatLeaderNames": [
+        "Tojo",
+        "Hirohito",
+        "Fujiwara"
+      ],
       "startingTechs": [
         "tech-5",
         "tech-7"
@@ -10775,6 +10852,12 @@
         "Bordeaux",
         "Rennes"
       ],
+      "greatLeaderNames": [
+        "Napoleon",
+        "Richelieu",
+        "De Gaulle",
+        "Charlemagne"
+      ],
       "startingTechs": [
         "tech-3",
         "tech-2"
@@ -10814,6 +10897,16 @@
         "Indus",
         "Ganges",
         "Pune"
+      ],
+      "greatLeaderNames": [
+        "Chandragupta",
+        "Shivaji",
+        "Porus",
+        "Bindusara",
+        "Ashoka",
+        "Akbar",
+        "Singh",
+        "Tilak"
       ],
       "startingTechs": [
         "tech-3",
@@ -10866,6 +10959,11 @@
         "Bunyan",
         "Charsadda",
         "Ura Tyube"
+      ],
+      "greatLeaderNames": [
+        "Darius",
+        "Cyrus",
+        "Achaemenes"
       ],
       "startingTechs": [
         "tech-1",
@@ -10926,6 +11024,18 @@
         "Ayotzinco",
         "Iztapam"
       ],
+      "greatLeaderNames": [
+        "Ahuitzotl",
+        "Itzcoatl",
+        "Acamapichtli",
+        "Axayacatl",
+        "Tizoc",
+        "Huitzilihuitl",
+        "Chimalpopoca",
+        "Maxtla",
+        "Nezahualcoyotl",
+        "Nezahualpilli"
+      ],
       "startingTechs": [
         "tech-6",
         "tech-4"
@@ -10964,6 +11074,12 @@
         "Isipezi",
         "Amatikulu",
         "Zunguin"
+      ],
+      "greatLeaderNames": [
+        "Mpande",
+        "Zwelithini",
+        "Dingane",
+        "Cetshwayo"
       ],
       "startingTechs": [
         "tech-6",
@@ -11017,6 +11133,13 @@
         "Skannayutenate",
         "Onnontare"
       ],
+      "greatLeaderNames": [
+        "Shenandoah",
+        "Cornplanter",
+        "Tecumseh",
+        "Red Cloud",
+        "Sitting Bull"
+      ],
       "startingTechs": [
         "tech-4",
         "tech-3"
@@ -11068,6 +11191,15 @@
         "Berwick",
         "Bath",
         "The Mumbles"
+      ],
+      "greatLeaderNames": [
+        "Edward",
+        "Boudicca",
+        "Nelson",
+        "Wallace",
+        "Cornwallis",
+        "Clinton",
+        "Wellington"
       ],
       "startingTechs": [
         "tech-3",
@@ -11122,6 +11254,14 @@
         "Saynshand",
         "Tumentsogt"
       ],
+      "greatLeaderNames": [
+        "Ogedei",
+        "Jochi",
+        "Chagatai",
+        "Tolui",
+        "Kublai",
+        "Mongke"
+      ],
       "startingTechs": [
         "tech-6",
         "tech-4"
@@ -11175,6 +11315,14 @@
         "Burgos",
         "Vigo",
         "Badajoz"
+      ],
+      "greatLeaderNames": [
+        "Cordoba",
+        "Bartolome",
+        "Columbus",
+        "Zuniga",
+        "Olivares",
+        "Zumalacarregui"
       ],
       "startingTechs": [
         "tech-3",
@@ -11232,6 +11380,14 @@
         "Keflavik",
         "Thunderfall"
       ],
+      "greatLeaderNames": [
+        "Halfdan",
+        "Inwaer",
+        "Hubba",
+        "Eric Bloodaxe",
+        "Leif Ericsson",
+        "Canute II"
+      ],
       "startingTechs": [
         "tech-6",
         "tech-3"
@@ -11283,6 +11439,14 @@
         "Yozgat",
         "Tokat",
         "Van"
+      ],
+      "greatLeaderNames": [
+        "Orhan",
+        "Murad I",
+        "Suleiman I",
+        "Selim",
+        "Mehmed II",
+        "Bayezid II"
       ],
       "startingTechs": [
         "tech-1",
@@ -11337,6 +11501,15 @@
         "Arausio",
         "Durocortorum"
       ],
+      "greatLeaderNames": [
+        "Vercingetorix",
+        "Vortigern",
+        "Orgetorix",
+        "Caratacus",
+        "Boudicca",
+        "Cunobelinus",
+        "Dumnorix"
+      ],
       "startingTechs": [
         "tech-4",
         "tech-7"
@@ -11387,6 +11560,13 @@
         "Tabuk",
         "Sana'a",
         "Shihr"
+      ],
+      "greatLeaderNames": [
+        "Uthman",
+        "Muawiya",
+        "Hind",
+        "Ziyad ibn Umayya",
+        "Saffah"
       ],
       "startingTechs": [
         "tech-4",
@@ -11441,6 +11621,14 @@
         "Tacape",
         "Zama"
       ],
+      "greatLeaderNames": [
+        "Hamilcar",
+        "Xanthippus",
+        "Mago",
+        "Hanno",
+        "Himilco",
+        "Hasdrubal"
+      ],
       "startingTechs": [
         "tech-3",
         "tech-2"
@@ -11494,6 +11682,14 @@
         "Kumgang",
         "Oijongbu"
       ],
+      "greatLeaderNames": [
+        "Yu Song-jo",
+        "Chumong",
+        "Pak Hyokkose",
+        "Onjo",
+        "Syngman Rhee",
+        "Kim Il-sung"
+      ],
       "startingTechs": [
         "tech-1",
         "tech-3"
@@ -11541,6 +11737,13 @@
         "Babil",
         "Apisala",
         "Dabrum"
+      ],
+      "greatLeaderNames": [
+        "Lugalzagesi",
+        "Etana",
+        "Meskiaggasher",
+        "Enmerkar",
+        "Lugalbanda"
       ],
       "startingTechs": [
         "tech-4",
@@ -11590,6 +11793,13 @@
         "Kultepe",
         "Alisar Huyuk"
       ],
+      "greatLeaderNames": [
+        "Suppiluliuma",
+        "Muwatalli",
+        "Hattusili",
+        "Huzziya",
+        "Anitta"
+      ],
       "startingTechs": [
         "tech-4",
         "tech-3"
@@ -11637,6 +11847,13 @@
         "Leerdam",
         "Hilversum",
         "Roosendaal"
+      ],
+      "greatLeaderNames": [
+        "Abel Tasman",
+        "Willem Janszoon",
+        "Dirk Hartog",
+        "Henry Hudson",
+        "William Janszoon"
       ],
       "startingTechs": [
         "tech-4",
@@ -11697,6 +11914,16 @@
         "Mina",
         "Pederneira"
       ],
+      "greatLeaderNames": [
+        "Viriato",
+        "Afonso",
+        "Dinis",
+        "Vasco da Gama",
+        "Magellan",
+        "Cabral",
+        "Dias",
+        "Cabrillo"
+      ],
       "startingTechs": [
         "tech-3",
         "tech-4"
@@ -11744,6 +11971,13 @@
         "Ani",
         "Edessa",
         "Taormina"
+      ],
+      "greatLeaderNames": [
+        "Justinian",
+        "Belisarius",
+        "Constantine",
+        "Theodosius",
+        "Irene"
       ],
       "startingTechs": [
         "tech-1",
@@ -11793,6 +12027,16 @@
         "Tambo Colorado",
         "Huaca"
       ],
+      "greatLeaderNames": [
+        "Topa Inca Yupanqui",
+        "Huayna Capac",
+        "Huascar",
+        "Atahualpa",
+        "Manco Inca",
+        "Sayri Tupac Inca",
+        "Titu Cusi",
+        "Tupac Amaru"
+      ],
       "startingTechs": [
         "tech-4",
         "tech-2"
@@ -11841,6 +12085,11 @@
         "Tazumal",
         "Cozumel",
         ""
+      ],
+      "greatLeaderNames": [
+        "Blue Quetzal",
+        "18 Rabbit",
+        "Cauac Sky"
       ],
       "startingTechs": [
         "tech-2",
@@ -11934,7 +12183,13 @@
     "shieldCostPerGold": 4,
     "shieldRateForDisbanding": 0.25,
     "allowLesserUnitProduction": false,
-    "radarTileVisibility": 2
+    "radarTileVisibility": 2,
+    "battleCreatedUnit": "Leader",
+    "buildArmyUnit": "Army",
+    "citiesNeededToSupportAnArmy": 4,
+    "leaderChance": 0.0625,
+    "increasedLeaderChance": 0.083333336,
+    "maxMilitaryLeaders": 1
   },
   "timeOptions": {
     "baseUnit": "years",

@@ -572,6 +572,11 @@ namespace C7GameData {
 				foreach (RACE_City city in theBiq.RaceCityName[i]) {
 					civ.cityNames.Add(city.Name);
 				}
+				foreach (RACE_LeaderName greatLeader in theBiq.RaceGreatLeaderName[i]) {
+					if (!string.IsNullOrWhiteSpace(greatLeader.Name)) {
+						civ.greatLeaderNames.Add(greatLeader.Name.Trim());
+					}
+				}
 				civ.traits = LoadCivTraits(race).ToHashSet();
 				civ.cultureGroupKey = GetCultureGroupIdentifier(race.CultureGroup);
 
@@ -722,6 +727,7 @@ namespace C7GameData {
 				player.luxuryRate = leader.LuxuryRate;
 				player.taxRate = leader.TaxRate;
 				player.governmentId = save.Governments[leader.Government].id;
+				player.hasVictoriousArmy = leader.HasVictoriousArmy;
 				player.inAnarchyUntilTurn = save.TurnNumber + leader.AnarchyTurnsLeft;
 				player.goldenAgeEnds = leader.GoldenAgeEndTurn;
 				player.primaryColorIndex = leader.Color;
@@ -1405,6 +1411,8 @@ namespace C7GameData {
 			if (prto.Automate) yield return UnitAction.Automate;
 			if (prto.Load) yield return UnitAction.Load;
 			if (prto.Unload) yield return UnitAction.Unload;
+			if (prto.BuildArmy) yield return UnitAction.BuildArmy;
+			if (prto.FinishImprovements) yield return UnitAction.HurryBuilding;
 		}
 
 		private static IEnumerable<TerraformKey> GetUnitTerraforms(PRTO prto) {
@@ -1486,6 +1494,8 @@ namespace C7GameData {
 				if (prto.CanSeeSubmarines) prototype.flags.Add(SaveUnitPrototype.Flag.DetectInvisible);
 				if (prto.HiddenNationality) prototype.flags.Add(SaveUnitPrototype.Flag.HiddenNationality);
 				if (prto.StartsGoldenAge) prototype.flags.Add(SaveUnitPrototype.Flag.StartsGoldenAge);
+				if (prto.Leader) prototype.flags.Add(SaveUnitPrototype.Flag.Leader);
+				if (prto.Army) prototype.flags.Add(SaveUnitPrototype.Flag.Army);
 
 				prototype.actions.UnionWith(GetUnitActions(prto));
 				prototype.terraformActions.UnionWith(GetUnitTerraforms(prto).Select(tfKey => terraformIdByCiv3Key[tfKey]));
@@ -2238,6 +2248,13 @@ namespace C7GameData {
 			save.Rules.ShieldRateForDisbanding = 0.25f;
 			save.Rules.AllowLesserUnitProduction = false;
 			save.Rules.RadarTileVisibility = 2;
+			save.Rules.CitiesNeededToSupportAnArmy = rule.CitiesNeededToSupportAnArmy;
+			if (rule.BattleCreatedUnit >= 0) {
+				save.Rules.BattleCreatedUnit = theBiq.Prto[rule.BattleCreatedUnit].Name;
+			}
+			if (rule.BuildArmyUnit >= 0) {
+				save.Rules.BuildArmyUnit = theBiq.Prto[rule.BuildArmyUnit].Name;
+			}
 		}
 
 		private static void SetWorldWrap(SavData civ3Save, SaveGame save) {

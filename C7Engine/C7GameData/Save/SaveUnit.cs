@@ -28,6 +28,9 @@ namespace C7GameData.Save {
 		// Civ3 allows one attack per turn for units without Blitz.
 		public bool hasAttackedThisTurn;
 
+		// A unit only produces one military great leader.
+		public bool hasProducedLeader;
+
 		public SaveUnit() { }
 
 		public SaveUnit(MapUnit unit) {
@@ -48,6 +51,7 @@ namespace C7GameData.Save {
 			action = unit.isFortified ? "fortified" : "";
 			isAutomated = unit.isAutomated;
 			hasAttackedThisTurn = unit.hasAttackedThisTurn;
+			hasProducedLeader = unit.hasProducedLeader;
 			facingDirection = unit.facingDirection;
 			experience = unit.experienceLevelKey;
 			movePointsRemaining = unit.movementPoints.remaining;
@@ -71,6 +75,7 @@ namespace C7GameData.Save {
 				isFortified = action == "fortified",
 				isAutomated = isAutomated,
 				hasAttackedThisTurn = hasAttackedThisTurn,
+				hasProducedLeader = hasProducedLeader,
 				facingDirection = facingDirection,
 				WorkerProgressTowardsJob = WorkerProgressTowardsJob,
 				WorkerJob = WorkerJob == null ? null:terraforms.Find(tf => tf.Id == WorkerJob)

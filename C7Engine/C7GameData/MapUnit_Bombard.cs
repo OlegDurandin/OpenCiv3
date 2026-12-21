@@ -162,7 +162,8 @@ namespace C7GameData {
 
 			// TODO: Figure out the bombard defense that walls grant.
 			double bombardStrength  = StrengthVersus(target, CombatRole.Bombard, facingDirection);
-			double defenderStrength = target.StrengthVersus(this, CombatRole.BombardDefense, facingDirection);
+			// An army is hit through the member that would fight for it.
+			double defenderStrength = target.Combatant(this, CombatRole.BombardDefense).StrengthVersus(this, CombatRole.BombardDefense, facingDirection);
 			double attackerOdds = bombardStrength / (bombardStrength + defenderStrength);
 			if (Double.IsNaN(attackerOdds))
 				return;
@@ -172,9 +173,9 @@ namespace C7GameData {
 
 			while (tries < unitType.rateOfFire) {
 				tries++;
-				if (target.hitPointsRemaining - hitCount <= 1 && tile.IsLand() && !this.unitType.isLandBombardmentLethal)
+				if (target.CombatHitPoints() - hitCount <= 1 && tile.IsLand() && !this.unitType.isLandBombardmentLethal)
 					break;
-				if (target.hitPointsRemaining - hitCount <= 1 && tile.IsWater() && !this.unitType.isSeaBombardmentLethal)
+				if (target.CombatHitPoints() - hitCount <= 1 && tile.IsWater() && !this.unitType.isSeaBombardmentLethal)
 					break;
 
 				var r = GameData.rng.NextDouble();
@@ -185,14 +186,14 @@ namespace C7GameData {
 
 			if (hitCount > 0) {
 				for (int i = 0; i < hitCount; ++i) {
-					target.hitPointsRemaining -= 1;
+					target.TakeHit(this, CombatRole.BombardDefense);
 					await tile.AnimateAsync(this.hitList[GameData.rng.Next(0, hitList.Count)]);
 				}
 
 			} else
 				await tile.AnimateAsync(tile.IsWater() ? AnimatedEffect.WaterMiss : AnimatedEffect.Miss);
 
-			if (target.hitPointsRemaining <= 0) {
+			if (target.CombatHitPoints() <= 0) {
 				RollToPromote(target);
 				await target.animateAsync(AnimatedAction.DEATH, AnimationEnding.Pause);
 				target.RemoveFromPlay();
