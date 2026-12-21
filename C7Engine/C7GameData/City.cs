@@ -534,6 +534,30 @@ namespace C7GameData {
 			return yield;
 		}
 
+		// The multiplier on this city's shields from buildings such as the
+		// factory and power plants.
+		//
+		// Bonuses add up, except for buildings that replace each other (the
+		// power plants): a city only ever has one of those, so only the best
+		// one counts. A building that needs another building to be built, like
+		// a power plant needing a factory, only gives its bonus while that
+		// building is still in the city.
+		public double ProductionMultiplier() {
+			HashSet<Building> buildingsInCity = constructed_buildings.Select(cb => cb.building).ToHashSet();
+			List<Building> bonusBuildings = buildingsInCity
+				.Where(b => b.productionBonus > 0 && !b.IsObsolete(owner))
+				.Where(b => b.requiredBuilding == null || buildingsInCity.Contains(b.requiredBuilding))
+				.ToList();
+
+			double stackingBonus = bonusBuildings.Where(b => !b.replacesOtherBuildings).Sum(b => b.productionBonus);
+			double bestReplacingBonus = bonusBuildings
+				.Where(b => b.replacesOtherBuildings)
+				.Select(b => b.productionBonus)
+				.DefaultIfEmpty(0)
+				.Max();
+			return 1 + stackingBonus + bestReplacingBonus;
+		}
+
 		public CorruptableValue CurrentProductionYield() {
 			int yield = location.ProductionYield(this).yield;
 			foreach (CityResident r in residents) {
@@ -551,6 +575,10 @@ namespace C7GameData {
 			if (owner.government.transitionType || isInCivilDisorder) {
 				result.useful = 0;
 				result.corrupt = yield;
+			} else {
+				// Like the commerce bonuses, production bonuses apply to the
+				// shields left after waste.
+				result.useful = (int)Math.Floor(result.useful * ProductionMultiplier());
 			}
 
 			// TODO: add specialist shields here. Do specialists still work in
