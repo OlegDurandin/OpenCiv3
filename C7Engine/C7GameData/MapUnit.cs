@@ -168,10 +168,12 @@ namespace C7GameData {
 						return this.unitType.art.mainArt.variations.First(s => s.Key.EndsWith("SLAVE")).Value;
 				}
 
+				// Scientific leaders have their own art.
+				if (this.IsScientificLeader() && this.unitType.art.mainArt.variations.TryGetValue("SCI", out var scientistArt))
+					return scientistArt;
+
 				if (this.unitType.art.mainArt.variations.TryGetValue($"{this.owner.eraCivilopediaName}", out var value))
 					return value;
-
-				//TODO: add military + science leader variation
 			}
 
 			return this.unitType.art.mainArt.defaultName;
@@ -858,6 +860,9 @@ namespace C7GameData {
 			}
 			if (CanHurryBuilding()) {
 				result.Add(UnitAction.HurryBuilding);
+			}
+			if (CanStartScienceAge()) {
+				result.Add(UnitAction.ScienceAge);
 			}
 
 			// Eventually we will have advanced actions too, whose availability will rely on their base actions' availability.

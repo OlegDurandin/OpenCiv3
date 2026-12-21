@@ -8,6 +8,9 @@ namespace C7Engine.AI.UnitAI {
 	// A military great leader: get to the nearest city, then create an army
 	// there if the civilization can support one, or else finish the city's
 	// building. A leader that can do neither waits in the city.
+	//
+	// A scientific leader rushes a great wonder if its city builds one, and
+	// otherwise starts an Age of Science.
 	class LeaderAI : C7GameData.UnitAI {
 		private static ILogger log = Log.ForContext<LeaderAI>();
 		private Tile destination;
@@ -24,6 +27,16 @@ namespace C7Engine.AI.UnitAI {
 		}
 
 		C7GameData.UnitAI.MoveResult C7GameData.UnitAI.PlayTurnImpl(Player player, MapUnit unit) {
+			if (unit.location.cityAtTile?.owner == player && unit.IsScientificLeader()) {
+				bool buildsGreatWonder = unit.location.cityAtTile.itemBeingProduced is Building { greatWonderProperties: not null };
+				if (buildsGreatWonder && unit.HurryBuilding()) {
+					log.Information($"{player} rushed a wonder with a scientific leader");
+					return C7GameData.UnitAI.Result.Done;
+				}
+				unit.StartScienceAge();
+				log.Information($"{player} started an Age of Science");
+				return C7GameData.UnitAI.Result.Done;
+			}
 			if (unit.location.cityAtTile?.owner == player) {
 				if (MapUnit.CanSupportAnotherArmy(player) && unit.BuildArmy() != null) {
 					log.Information($"{player} built an army with a leader");

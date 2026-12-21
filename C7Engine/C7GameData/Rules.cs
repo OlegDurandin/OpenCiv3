@@ -54,6 +54,19 @@ namespace C7GameData {
 		// How many military leaders a civilization can have at once.
 		public int MaxMilitaryLeaders = 1;
 
+		// Scientific leaders: the chance that being the first civilization to
+		// research a technology produces one, a higher chance for Scientific
+		// civilizations, and how many a civilization can have at once. Civ3
+		// doesn't store the chances; these are the Civ3 community's figures.
+		public bool AllowScientificLeaders = true;
+		public float ScientificLeaderChance = .03f;
+		public float ScientificLeaderChanceForScientificCivs = .05f;
+		public int MaxScientificLeaders = 1;
+
+		// An Age of Science multiplies the research of every city by this, for
+		// as many turns as a golden age lasts.
+		public float ScienceAgeMultiplier = 1.25f;
+
 		public int MinimumPopulationForWeLoveTheKing = 6; // smallest city that can celebrate "We Love the King Day"
 	}
 }

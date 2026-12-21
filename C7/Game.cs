@@ -417,7 +417,18 @@ public partial class Game : Node {
 			case MsgGreatLeaderAppeared mGLA:
 				if (mGLA.controllerId != this.controller.id) return;
 				if (EngineStorage.gameData.observerMode) return;
-				TemporaryPopup.Show(this.mapView, this, TrFormat("A great leader, {0}, has emerged from our victory!", mGLA.leaderName), mGLA.location);
+				string leaderMessage = mGLA.scientific
+					? TrFormat("A great scientist, {0}, has come to our capital!", mGLA.leaderName)
+					: TrFormat("A great leader, {0}, has emerged from our victory!", mGLA.leaderName);
+				TemporaryPopup.Show(this.mapView, this, leaderMessage, mGLA.location);
+				break;
+			case MsgScienceAgeStarted mSAS:
+				if (mSAS.controllerId == controller.id)
+					this.EmitScienceAgeSignal(started: true);
+				break;
+			case MsgScienceAgeEnded mSAE:
+				if (mSAE.controllerId == controller.id)
+					this.EmitScienceAgeSignal(started: false);
 				break;
 			case MsgGoldenAgeStarted mGAS:
 				if (mGAS.controllerId == controller.id)
@@ -1384,6 +1395,10 @@ public partial class Game : Node {
 		if (currentAction == C7Action.UnitHurryBuilding && CurrentlySelectedUnit.CanHurryBuilding()) {
 			MapUnit leader = CurrentlySelectedUnit;
 			new ActionToEngineMsg(() => leader.HurryBuilding()).send();
+		}
+		if (currentAction == C7Action.UnitScienceAge && CurrentlySelectedUnit.CanStartScienceAge()) {
+			MapUnit leader = CurrentlySelectedUnit;
+			new ActionToEngineMsg(() => leader.StartScienceAge()).send();
 		}
 
 		Terraform terraform = C7Action.ToTerraform(currentAction);

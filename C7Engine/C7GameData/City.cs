@@ -679,6 +679,11 @@ namespace C7GameData {
 				result.taxes += cr.citizenType.Taxes;
 			}
 
+			// An Age of Science speeds up all of the city's research.
+			if (owner.IsInScienceAge) {
+				result.beakers = (int)Math.Floor(result.beakers * owner.rules.ScienceAgeMultiplier);
+			}
+
 			return result;
 		}
 

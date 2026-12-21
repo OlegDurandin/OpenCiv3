@@ -260,6 +260,9 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 				int goldenAgeTurnsLeft = player.goldenAgeEnds - gD.turn;
 				goldenAgePrefix = TrFormat("Golden Age ({0}) - ", goldenAgeTurnsLeft);
 			}
+			if (player.IsInScienceAge) {
+				goldenAgePrefix += TrFormat("Age of Science ({0}) - ", player.scienceAgeEnds - gD.turn);
+			}
 			scienceProgress.SetTextAndCenterLabel(goldenAgePrefix + AdvisorUtils.SummarizeScience(player, gD)).AddXOffset(extraXOffset);
 
 			// Civ and government.

@@ -150,6 +150,24 @@ namespace C7GameData {
 		// name of the next one.
 		public int greatLeadersCreated;
 
+		// How many scientific leaders this player has had, which picks the name
+		// of the next one.
+		public int scientificLeadersCreated;
+
+		// -1 if this player hasn't had an Age of Science, otherwise the turn on
+		// which the last one ends.
+		public int scienceAgeEnds = -1;
+		public bool IsInScienceAge => scienceAgeEnds > 0 && EngineStorage.gameData.turn < scienceAgeEnds;
+		public bool ScienceAgeHasEnded => EngineStorage.gameData.turn == scienceAgeEnds;
+
+		// Starts an Age of Science, or restarts the current one: they don't add up.
+		public void StartScienceAge() {
+			scienceAgeEnds = EngineStorage.gameData.turn + rules.GoldenAgeDuration;
+			if (isHuman) {
+				new MsgScienceAgeStarted(id).send();
+			}
+		}
+
 		// -1 if GA has not yet started, otherwise turn on which this player's GA ends
 		public int goldenAgeEnds = -1;
 		public bool HasHadGA => goldenAgeEnds > 0;
@@ -902,7 +920,13 @@ namespace C7GameData {
 		}
 
 		private void CompleteResearchingTech(GameData gameData, Tech tech) {
+			// Being the first civilization to research a technology can bring
+			// a scientific leader.
+			bool firstToResearch = !gameData.players.Any(p => p.knownTechs.Contains(tech.id));
 			GrantTech(gameData, tech);
+			if (firstToResearch) {
+				MapUnit.RollForScientificLeader(this);
+			}
 
 			SetCurrentlyResearchedTech(null);
 

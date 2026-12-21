@@ -70,6 +70,9 @@ namespace C7GameData {
 		// civilization's units earn in battle.
 		public List<string> greatLeaderNames = new List<string>();
 
+		// The names given, in order, to this civilization's scientific leaders.
+		public List<string> scientificLeaderNames = new List<string>();
+
 		// The IDs of all the techs that this civ starts with.
 		public HashSet<ID> startingTechs = new();
 

@@ -22,6 +22,7 @@ namespace C7GameData {
 		Unload,
 		BuildArmy,
 		HurryBuilding,
+		ScienceAge,
 	}
 
 	public struct ItemContext(UnitPrototype proto, Player player) {
