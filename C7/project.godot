@@ -304,6 +304,10 @@ show_demographics_view={
 ]
 }
 
+[internationalization]
+
+locale/translations=PackedStringArray("res://Translations/ru.po")
+
 [mono]
 
 project/assembly_name="C7"

@@ -1,0 +1,2029 @@
+# Russian translation of OpenCiv3.
+#
+# The msgids are the English texts used in the code and scenes. Game
+# terms follow the Russian edition of Civilization III.
+msgid ""
+msgstr ""
+"Project-Id-Version: OpenCiv3\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#: res://Game.cs
+#: res://UIElements/RightClickMenu.cs
+msgid "This unit has already moved."
+msgstr "Этот юнит уже сделал ход."
+
+#: res://Game.cs
+msgid "How many turns to fast forward through?"
+msgstr "На сколько ходов перемотать игру вперед?"
+
+#: res://Game.cs
+msgid "Turns: "
+msgstr "Ходов: "
+
+#: res://Game.cs
+msgid "Non-combat units may not attack."
+msgstr "Небоевые юниты не могут атаковать."
+
+#: res://Game.cs
+msgid "Only combat units can capture cities and improvements."
+msgstr "Захватывать города и объекты могут только боевые юниты."
+
+#: res://Game.cs
+msgid "No aggression against alliance."
+msgstr "Нельзя нападать на союзников."
+
+#: res://C7Game.tscn
+#: res://Game_EmitMessages.cs
+#: res://UIElements/Popups/GameMenu.cs
+#: res://UIElements/UpperLeftNav/MenuButton.cs
+msgid "Main Menu"
+msgstr "Главное меню"
+
+#: res://C7Game.tscn
+#: res://UIElements/UpperLeftNav/AdvisorButton.cs
+msgid "Advisors"
+msgstr "Советники"
+
+#: res://C7Game.tscn
+msgid "End Turn"
+msgstr "Конец хода"
+
+#: res://C7Game.tscn
+msgctxt "Status button"
+msgid "D"
+msgstr "Д"
+
+#: res://C7Game.tscn
+msgid "Start Diplomacy"
+msgstr "Дипломатия"
+
+#: res://C7Game.tscn
+msgctxt "Status button"
+msgid "E"
+msgstr "Ш"
+
+#: res://C7Game.tscn
+msgid "Espionage"
+msgstr "Шпионаж"
+
+#: res://C7Game.tscn
+msgctxt "Status button"
+msgid "P"
+msgstr "Д"
+
+#: res://C7Game.tscn
+msgid "Palace View"
+msgstr "Дворец"
+
+#: res://C7Game.tscn
+msgctxt "Status button"
+msgid "V"
+msgstr "П"
+
+#: res://C7Game.tscn
+msgid "Victory Status Screen"
+msgstr "Условия победы"
+
+#: res://C7Game.tscn
+msgctxt "Status button"
+msgid "S"
+msgstr "К"
+
+#: res://C7Game.tscn
+msgid "Spaceship"
+msgstr "Космический корабль"
+
+#: res://Game_EmitMessages.cs
+msgid " and "
+msgstr " и "
+
+#: res://Game_EmitMessages.cs
+msgid ""
+"It is the year {0}. Your ancestors were nomads. But over the generations your people have learned the secrets of [i]farming, road-building[/i], and [i]irrigation[/i], and they are ready to settle down.\n"
+"\n"
+"{1}, your people are {2} and have recently mastered {3}.\n"
+"\n"
+"The people have vested [i]absolute power[/i] in you, trusting that you can build a Civilization to stand the test of time!"
+msgstr ""
+"На дворе {0}. Ваши предки были кочевниками, но за многие поколения ваш народ постиг секреты [i]земледелия, строительства дорог[/i] и [i]орошения[/i] и готов перейти к оседлой жизни.\n"
+"\n"
+"{1}, ваш народ — {2}, и недавно он освоил {3}.\n"
+"\n"
+"Народ вручил вам [i]абсолютную власть[/i] в надежде, что вы построите цивилизацию, которая выдержит испытание временем!"
+
+#: res://Game_EmitMessages.cs
+msgid "Dawn of Civilization"
+msgstr "Заря цивилизации"
+
+#: res://Game_EmitMessages.cs
+msgid "Militaristic"
+msgstr "Милитаристы"
+
+#: res://Game_EmitMessages.cs
+msgid "Commercial"
+msgstr "Торговцы"
+
+#: res://Game_EmitMessages.cs
+msgid "Expansionist"
+msgstr "Экспансионисты"
+
+#: res://Game_EmitMessages.cs
+msgid "Scientific"
+msgstr "Ученые"
+
+#: res://Game_EmitMessages.cs
+msgid "Religious"
+msgstr "Мистики"
+
+#: res://Game_EmitMessages.cs
+msgid "Industrious"
+msgstr "Промышленники"
+
+#: res://Game_EmitMessages.cs
+msgid "Agricultural"
+msgstr "Земледельцы"
+
+#: res://Game_EmitMessages.cs
+msgid "Seafaring"
+msgstr "Мореплаватели"
+
+#: res://Game_EmitMessages.cs
+#: res://UIElements/Popups/GameMenu.cs
+msgid "Map"
+msgstr "Карта"
+
+#: res://Game_EmitMessages.cs
+msgid "Load Game (Ctrl-L)"
+msgstr "Загрузить игру (Ctrl-L)"
+
+#: res://Game_EmitMessages.cs
+#: res://UIElements/Popups/GameMenu.cs
+msgid "Preferences (Ctrl-P)"
+msgstr "Настройки (Ctrl-P)"
+
+#: res://Game_EmitMessages.cs
+msgid "Retire (Ctrl-Q)"
+msgstr "Уйти в отставку (Ctrl-Q)"
+
+#: res://Game_EmitMessages.cs
+msgid "Save Game (Ctrl-S)"
+msgstr "Сохранить игру (Ctrl-S)"
+
+#: res://Game_EmitMessages.cs
+#: res://UIElements/Popups/GameMenu.cs
+msgid "Quit Game (ESC)"
+msgstr "Выйти из игры (ESC)"
+
+#: res://Game_EmitMessages.cs
+msgid "Retire from this game? All progress since your last save will be lost."
+msgstr ""
+"Уйти в отставку? Все, что произошло после последнего сохранения, будет потеряно."
+
+#: res://Game_EmitMessages.cs
+msgid "Do you want to retire?"
+msgstr "Вы хотите уйти в отставку?"
+
+#: res://Game_EmitMessages.cs
+msgid "Yes, retire from this game"
+msgstr "Да, я ухожу в отставку"
+
+#: res://Game_EmitMessages.cs
+msgid "No, let me keep playing"
+msgstr "Нет, я продолжу игру"
+
+#: res://Game_EmitMessages.cs
+msgid "{0} (at War)"
+msgstr "{0} (война)"
+
+#: res://Game_EmitMessages.cs
+msgid "{0} (at Peace)"
+msgstr "{0} (мир)"
+
+#: res://Game_EmitMessages.cs
+msgid "Pick the civilization..."
+msgstr "Выберите державу..."
+
+#: res://Game_EmitMessages.cs
+#: res://UIElements/Popups/ScienceSelection.cs
+msgid "Science Advisor"
+msgstr "Научный советник"
+
+#: res://Game_EmitMessages.cs
+msgid "Sir, out Prophets need guidance. What shall we research?"
+msgstr "Повелитель, нашим мудрецам нужны указания. Что нам исследовать?"
+
+#: res://Game_EmitMessages.cs
+#: res://UIElements/Popups/ConfirmationPopup.cs
+msgid "Domestic Advisor"
+msgstr "Внутриполитический советник"
+
+#: res://Game_EmitMessages.cs
+msgid ""
+"This worker has been ordered to {1} and will be done in {0} turn.\n"
+"Do you want them to stop?"
+msgid_plural ""
+"This worker has been ordered to {1} and will be done in {0} turns.\n"
+"Do you want them to stop?"
+msgstr[0] ""
+"Этот работник получил приказ «{1}» и закончит работу через {0} ход.\n"
+"Остановить его?"
+msgstr[1] ""
+"Этот работник получил приказ «{1}» и закончит работу через {0} хода.\n"
+"Остановить его?"
+msgstr[2] ""
+"Этот работник получил приказ «{1}» и закончит работу через {0} ходов.\n"
+"Остановить его?"
+
+#: res://Game_EmitMessages.cs
+msgid "Yes, there is more important work to do!"
+msgstr "Да, есть дела поважнее!"
+
+#: res://Game_EmitMessages.cs
+msgid "No, carry on."
+msgstr "Нет, пусть продолжает."
+
+#: res://Game_EmitMessages.cs
+msgid "Yes"
+msgstr "Да"
+
+#: res://Game_EmitMessages.cs
+msgid "No"
+msgstr "Нет"
+
+#: res://Game_EmitMessages.cs
+msgid "It's that important. Get out my whip!"
+msgstr "Это очень важно. Несите мой кнут!"
+
+#: res://Game_EmitMessages.cs
+msgid "Never mind."
+msgstr "Не стоит."
+
+#: res://Game_EmitMessages.cs
+msgid "Don't argue with me. Start counting!"
+msgstr "Не спорь со мной. Начинай считать!"
+
+#: res://Game_EmitMessages.cs
+msgid "Oh, I see. Never mind.."
+msgstr "А, понятно. Тогда не нужно..."
+
+#: res://Game_EmitMessages.cs
+msgid "ransacked"
+msgstr "разграблен"
+
+#: res://Game_EmitMessages.cs
+msgid ""
+"{0} was {1} by {2} tribe! They have carried away {3} gold!\n"
+"We [i]must build[/i] our military!"
+msgstr ""
+"Город {0} {1} племенем {2}! Они унесли {3} зол.!\n"
+"Мы [i]должны укрепить[/i] нашу армию!"
+
+#: res://Game_EmitMessages.cs
+#: res://UIElements/Popups/CivilizationDestroyed.cs
+msgid "Military Advisor"
+msgstr "Военный советник"
+
+#: res://Game_EmitMessages.cs
+msgid "We cleared a barbarian encampment and earned {0} gold!"
+msgstr "Мы уничтожили лагерь варваров и получили {0} зол.!"
+
+#: res://Game_EmitMessages.cs
+msgid "We cleared a barbarian encampment!"
+msgstr "Мы уничтожили лагерь варваров!"
+
+#: res://Game_EmitMessages.cs
+#: res://UIElements/Popups/CivilizationDestroyed.cs
+msgid "The {0} have been destroyed."
+msgstr "{0} уничтожены."
+
+#: res://Game_EmitMessages.cs
+msgid "Return to the main menu"
+msgstr "Вернуться в главное меню"
+
+#: res://Game_EmitMessages.cs
+msgid "Let the game play on without me"
+msgstr "Пусть игра продолжается без меня"
+
+#: res://Game_EmitMessages.cs
+msgid "Game Over"
+msgstr "Игра окончена"
+
+#: res://Game_EmitMessages.cs
+msgid ""
+"The {0} have been destroyed.\n"
+"This game is over."
+msgstr ""
+"{0} уничтожены.\n"
+"Игра окончена."
+
+#: res://Game_EmitMessages.cs
+msgid ""
+"Supreme Lord, once again our magnificent armies are victorious!\n"
+"We have destroyed {0} and \"liberated\" {1} gold!"
+msgstr ""
+"Великий правитель, наши славные армии вновь победили!\n"
+"Мы уничтожили город {0} и «освободили» {1} зол.!"
+
+#: res://Game_EmitMessages.cs
+msgid ""
+"Terrible news, Sir!\n"
+"The evil {0} have stolen [i]{1} gold[/i] from {2} and burned it to the ground!\n"
+"They should pay dearly for this atrocity!"
+msgstr ""
+"Ужасные новости, повелитель!\n"
+"Коварные враги ({0}) похитили [i]{1} зол.[/i] из города {2} и сожгли его дотла!\n"
+"Они дорого заплатят за это злодеяние!"
+
+#: res://Game_EmitMessages.cs
+msgid "The {0} declared war on the {1}"
+msgstr "{0} объявили войну народу «{1}»"
+
+#: res://Game_EmitMessages.cs
+#: res://UIElements/Popups/WarConfirmation.cs
+msgid "I said DO IT!"
+msgstr "Я сказал: ВЫПОЛНЯЙТЕ!"
+
+#: res://Game_EmitMessages.cs
+msgid "No. You're right, perhaps we should re-consider."
+msgstr "Нет. Вы правы, пожалуй, стоит еще подумать."
+
+#: res://Game_EmitMessages.cs
+msgid ""
+"Sir, this will cause war with the {0} people.\n"
+"Are you sure?"
+msgstr ""
+"Повелитель, это приведет к войне. Противник: {0}.\n"
+"Вы уверены?"
+
+#: res://Game_EmitMessages.cs
+#: res://UIElements/Popups/InformationalPopup.cs
+#: res://UIElements/Popups/WarConfirmation.cs
+msgid "Foreign Advisor"
+msgstr "Международный советник"
+
+#: res://Game_EmitMessages.cs
+msgid "You 're right! They are scum!"
+msgstr "Вы правы! Они негодяи!"
+
+#: res://Game_EmitMessages.cs
+msgid "No. We should respect our neighbors."
+msgstr "Нет. Мы должны уважать соседей."
+
+#: res://Game_EmitMessages.cs
+msgid "Let us destroy them, sir!"
+msgstr "Давайте уничтожим их, повелитель!"
+
+#: res://Game_EmitMessages.cs
+msgid "The {0} refused to acknowledge our envoy!"
+msgstr "{0} отказались принять нашего посланника!"
+
+#: res://Game_EmitMessages.cs
+msgid "[i]{0}[/i] will riot! Are you sure you want to end your turn?"
+msgstr ""
+"В городе [i]{0}[/i] начнутся беспорядки! Вы уверены, что хотите закончить ход?"
+
+#: res://Game_EmitMessages.cs
+msgid "Yes, let them riot!"
+msgstr "Да, пусть бунтуют!"
+
+#: res://Game_EmitMessages.cs
+msgid "No, you are right, I will handle it."
+msgstr "Нет, вы правы, я разберусь."
+
+#: res://Game_EmitMessages.cs
+msgid "Government Types"
+msgstr "Формы правления"
+
+#: res://Game_EmitMessages.cs
+msgid "Select a new government type."
+msgstr "Выберите новую форму правления."
+
+#: res://Game_EmitMessages.cs
+msgid "{0} (Space available: {1}/{2})"
+msgstr "{0} (свободно мест: {1}/{2})"
+
+#: res://Game_EmitMessages.cs
+msgid "Transports"
+msgstr "Транспорт"
+
+#: res://Game_EmitMessages.cs
+msgid "Select a transport for the {0}."
+msgstr "Выберите транспорт для юнита «{0}»."
+
+#: res://Game_EmitMessages.cs
+msgid ""
+"Sir! We are already undergoing a revolt..!\n"
+"\n"
+"Did you take your medication?"
+msgstr ""
+"Повелитель! У нас уже идет революция!\n"
+"\n"
+"Вы не забыли принять лекарство?"
+
+#: res://Game_EmitMessages.cs
+msgid ""
+"Our people are overthrowing our {0}. Our Civilization is descending into Anarchy!"
+msgstr "Народ свергает наш строй ({0}). Наша держава погружается в анархию!"
+
+#: res://Game_EmitMessages.cs
+msgid "You say you want a Revolution?!"
+msgstr "Вы говорите, что хотите революцию?!"
+
+#: res://Game_EmitMessages.cs
+msgid "Yes. You know it's gonna be alright."
+msgstr "Да. Все будет хорошо."
+
+#: res://Game_EmitMessages.cs
+msgid "No. You can count me out."
+msgstr "Нет. На меня не рассчитывайте."
+
+#: res://Game_EmitMessages.cs
+msgid "Are you sure you want to abandon {0}?"
+msgstr "Вы уверены, что хотите покинуть город {0}?"
+
+#: res://Game_EmitMessages.cs
+msgid "Yes, we don't want it anymore."
+msgstr "Да, он нам больше не нужен."
+
+#: res://Game_EmitMessages.cs
+msgid "No. Sorry."
+msgstr "Нет. Простите."
+
+#: res://Game_EmitMessages.cs
+msgid "Oh No!"
+msgstr "О нет!"
+
+#: res://Game_EmitMessages.cs
+msgid "Do you really want to quit?"
+msgstr "Вы действительно хотите выйти?"
+
+#: res://Game_EmitMessages.cs
+msgid "Yes, immediately."
+msgstr "Да, немедленно."
+
+#: res://Game_EmitMessages.cs
+msgid "No, not really"
+msgstr "Нет, пожалуй"
+
+#: res://Game_EmitMessages.cs
+#: res://UIElements/Popups/BuildCityDialog.cs
+msgid "Name this town?"
+msgstr "Как назовем город?"
+
+#: res://Game_EmitMessages.cs
+msgid "Name:"
+msgstr "Название:"
+
+#: res://Game_EmitMessages.cs
+msgid ""
+"A previous terrain enhancement ({0}) will be replaced \n"
+"by this operation. Do you wish to continue?"
+msgstr ""
+"Это действие заменит существующее улучшение местности ({0}).\n"
+"Продолжить?"
+
+#: res://Game_EmitMessages.cs
+msgid "Do as I say!"
+msgstr "Делайте, как я сказал!"
+
+#: res://Game_EmitMessages.cs
+msgid "No, don't let all that hard work go to waste."
+msgstr "Нет, не будем губить столько труда."
+
+#: res://Game_EmitMessages.cs
+msgid ""
+"Disband {0}? Pardon me but these are OUR people.\n"
+"Do you really want to disband them?"
+msgstr ""
+"Распустить юнит «{0}»? Простите, но это НАШИ люди.\n"
+"Вы действительно хотите их распустить?"
+
+#: res://Game_EmitMessages.cs
+msgid "Yes, we need to!"
+msgstr "Да, так нужно!"
+
+#: res://Game_EmitMessages.cs
+msgid "No. Maybe you are right, advisor."
+msgstr "Нет. Возможно, вы правы, советник."
+
+#: res://Game_EmitMessages.cs
+msgid ""
+"The {0} have won a {1} victory!\n"
+"This game is over: No further score will be entered."
+msgstr ""
+"{0} одержали победу! Тип победы: {1}.\n"
+"Игра окончена: очки больше не начисляются."
+
+#: res://Game_EmitMessages.cs
+msgid "Wait, lemme just see how it plays out for a couple of more turns..."
+msgstr "Погодите, посмотрю, что будет дальше, еще пару ходов..."
+
+#: res://Game_EmitMessages.cs
+msgid "Wait, lemme just play a couple of more turns..."
+msgstr "Погодите, сыграю еще пару ходов..."
+
+#: res://Game_EmitMessages.cs
+msgid "Good! I’m Done!"
+msgstr "Отлично! С меня хватит!"
+
+#: res://Game_EmitMessages.cs
+msgid "You Win!"
+msgstr "Вы победили!"
+
+#: res://Game_EmitMessages.cs
+msgid "Show Grid (Ctrl-G): On"
+msgstr "Сетка (Ctrl-G): вкл."
+
+#: res://Game_EmitMessages.cs
+msgid "Show Grid (Ctrl-G): Off"
+msgstr "Сетка (Ctrl-G): откл."
+
+#: res://Game_EmitMessages.cs
+msgid "Center Screen (C)"
+msgstr "Центрировать экран (C)"
+
+#: res://Game_EmitMessages.cs
+msgid "Clean Map (Ctrl+Shift+M): On"
+msgstr "Чистая карта (Ctrl+Shift+M): вкл."
+
+#: res://Game_EmitMessages.cs
+msgid "Clean Map (Ctrl+Shift+M): Off"
+msgstr "Чистая карта (Ctrl+Shift+M): откл."
+
+#: res://Game_EmitMessages.cs
+msgid "Clean Map Preferences (Ctrl+Shift+N)"
+msgstr "Настройки чистой карты (Ctrl+Shift+N)"
+
+#: res://Game_EmitMessages.cs
+msgid "Zoom (Z): {0}%"
+msgstr "Масштаб (Z): {0}%"
+
+#: res://Game_EmitMessages.cs
+msgid "View World Settings"
+msgstr "Параметры мира"
+
+#: res://Game_EmitMessages.cs
+msgid "Back"
+msgstr "Назад"
+
+#: res://Game_EmitMessages.cs
+msgid "Map Options"
+msgstr "Параметры карты"
+
+#: res://Game_EmitMessages.cs
+msgid "Clean Map Preferences"
+msgstr "Настройки чистой карты"
+
+#: res://Game_EmitMessages.cs
+msgid "[b]Size:[/b] {0}"
+msgstr "[b]Размер:[/b] {0}"
+
+#: res://Game_EmitMessages.cs
+msgid "[b]Landform:[/b] {0}"
+msgstr "[b]Суша:[/b] {0}"
+
+#: res://Game_EmitMessages.cs
+msgid "[b]Ocean Coverage:[/b] {0}"
+msgstr "[b]Площадь океана:[/b] {0}"
+
+#: res://Game_EmitMessages.cs
+msgid "[b]Climate:[/b] {0}"
+msgstr "[b]Климат:[/b] {0}"
+
+#: res://Game_EmitMessages.cs
+msgid "[b]Temperature:[/b] {0}"
+msgstr "[b]Температура:[/b] {0}"
+
+#: res://Game_EmitMessages.cs
+msgid "[b]Age:[/b] {0}"
+msgstr "[b]Возраст:[/b] {0}"
+
+#: res://Game_EmitMessages.cs
+msgid "[b]Seed:[/b] {0}"
+msgstr "[b]Начальное число:[/b] {0}"
+
+#: res://Game_EmitMessages.cs
+msgid "World Settings"
+msgstr "Параметры мира"
+
+#: res://Game_EmitMessages.cs
+msgid "Unknown"
+msgstr "Неизвестно"
+
+#: res://UIElements/RightClickMenu.cs
+msgctxt "Nationality"
+msgid "Unknown"
+msgstr "Неизвестный"
+
+#: res://Game_EmitMessages.cs
+msgid "Custom"
+msgstr "Особый"
+
+#: res://Game_EmitMessages.cs
+msgid "3 billion years"
+msgstr "3 млрд. лет"
+
+#: res://Game_EmitMessages.cs
+msgid "4 billion years"
+msgstr "4 млрд. лет"
+
+#: res://Game_EmitMessages.cs
+msgid "5 billion years"
+msgstr "5 млрд. лет"
+
+#: res://UIElements/Preferences.cs
+msgid "PREFERENCES"
+msgstr "НАСТРОЙКИ"
+
+#: res://UIElements/Preferences.cs
+msgid "Enable autosaving    #Saves to keep: "
+msgstr "Автосохранение    Хранить сохранений: "
+
+#: res://UIElements/Preferences.cs
+#: res://UIElements/preferences.tscn
+msgid "Enable autosaving"
+msgstr "Автосохранение"
+
+#: res://UIElements/Preferences.cs
+msgid "Off"
+msgstr "Откл."
+
+#: res://UIElements/preferences.tscn
+msgid "GAME"
+msgstr "ИГРА"
+
+#: res://UIElements/preferences.tscn
+msgid "Ask which tech to research next"
+msgstr "Спрашивать, что исследовать дальше"
+
+#: res://UIElements/preferences.tscn
+msgid "Language"
+msgstr "Язык"
+
+#: res://UIElements/preferences.tscn
+msgid "UNITS"
+msgstr "ЮНИТЫ"
+
+#: res://UIElements/preferences.tscn
+msgid "No unit options available yet."
+msgstr "Настроек для юнитов пока нет."
+
+#: res://UIElements/preferences.tscn
+msgid "AUDIO"
+msgstr "ЗВУК"
+
+#: res://UIElements/preferences.tscn
+msgid "MASTER"
+msgstr "ОБЩАЯ ГРОМКОСТЬ"
+
+#: res://UIElements/preferences.tscn
+msgid "Music"
+msgstr "Музыка"
+
+#: res://UIElements/preferences.tscn
+msgid "Sound effects"
+msgstr "Звуковые эффекты"
+
+#: res://UIElements/preferences.tscn
+msgid "Interface"
+msgstr "Интерфейс"
+
+#: res://UIElements/preferences.tscn
+msgid "Ambience"
+msgstr "Окружение"
+
+#: res://UIElements/RightClickMenu.cs
+msgid "Wake {0}"
+msgstr "Активировать: {0}"
+
+#: res://UIElements/RightClickMenu.cs
+msgid "Activate {0}"
+msgstr "Активировать: {0}"
+
+#: res://UIElements/RightClickMenu.cs
+msgid "Contact {0}"
+msgstr "Контакт: {0}"
+
+#: res://UIElements/RightClickMenu.cs
+msgid "Terrain Info"
+msgstr "Информация о местности"
+
+#: res://UIElements/RightClickMenu.cs
+msgid "Wake All ({0} unit)"
+msgid_plural "Wake All ({0} units)"
+msgstr[0] "Активировать всех ({0} юнит)"
+msgstr[1] "Активировать всех ({0} юнита)"
+msgstr[2] "Активировать всех ({0} юнитов)"
+
+#: res://UIElements/RightClickMenu.cs
+msgid "Fortify All ({0} unit)"
+msgid_plural "Fortify All ({0} units)"
+msgstr[0] "Всем укрепиться ({0} юнит)"
+msgstr[1] "Всем укрепиться ({0} юнита)"
+msgstr[2] "Всем укрепиться ({0} юнитов)"
+
+#: res://UIElements/RightClickMenu.cs
+msgid "Zoom to {0}"
+msgstr "Открыть город {0}"
+
+#: res://UIElements/RightClickMenu.cs
+msgid "Change Production"
+msgstr "Изменить производство"
+
+#: res://UIElements/RightClickMenu.cs
+msgid "Hurry Production"
+msgstr "Ускорить производство"
+
+#: res://UIElements/RightClickMenu.cs
+msgid "Abandon City"
+msgstr "Покинуть город"
+
+#: res://UIElements/Advisors/AdvisorUtils.cs
+#: res://UIElements/Popups/ScienceSelection.cs
+#: res://UIElements/RightClickMenu.cs
+#: res://UIElements/UnitButtons/UnitButtons.cs
+msgid "{1} ({0} turn)"
+msgid_plural "{1} ({0} turns)"
+msgstr[0] "{1} ({0} ход)"
+msgstr[1] "{1} ({0} хода)"
+msgstr[2] "{1} ({0} ходов)"
+
+#: res://UIElements/Diplomacy/TradingTree.cs
+msgid "Diplomatic Agreements"
+msgstr "Дипломатические соглашения"
+
+#: res://UIElements/Diplomacy/TradeOfferUi.cs
+#: res://UIElements/Diplomacy/TradingTree.cs
+msgid "Peace Treaty"
+msgstr "Мирный договор"
+
+#: res://UIElements/Diplomacy/TradingTree.cs
+msgid "Gold ({0} in treasury)"
+msgstr "Золото ({0} в казне)"
+
+#: res://UIElements/Diplomacy/TradingTree.cs
+msgid "Lump sum"
+msgstr "Единовременно"
+
+#: res://UIElements/Diplomacy/TradingTree.cs
+msgid "Technology"
+msgstr "Технологии"
+
+#: res://UIElements/Diplomacy/TradeOfferUi.cs
+#: res://UIElements/Diplomacy/TradingTree.cs
+msgid "Insufficient gold"
+msgstr "Недостаточно золота"
+
+#: res://UIElements/Diplomacy/TradeOfferUi.cs
+#: res://UIElements/Diplomacy/TradingTree.cs
+msgid "Enter amount..."
+msgstr "Введите сумму..."
+
+#: res://UIElements/Diplomacy/TradeOfferUi.cs
+#: res://UIElements/Diplomacy/TradingTree.cs
+msgid "Gold: "
+msgstr "Золото: "
+
+#: res://UIElements/Diplomacy/Diplomacy.cs
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "{0} (Cautious)"
+msgstr "{0} (осторожны)"
+
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "We would like to propose a deal..."
+msgstr "Мы хотим предложить сделку..."
+
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "That's it! Prepare for WAR!"
+msgstr "Довольно! Готовьтесь к ВОЙНЕ!"
+
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "Care to trade World Maps?"
+msgstr "Не хотите обменяться картами мира?"
+
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "That's it. Goodbye, {0}"
+msgstr "На этом все. До свидания, {0}"
+
+#: res://UIElements/Diplomacy/TradeOfferUi.cs
+msgid "{0} gold"
+msgstr "{0} зол."
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "We Want"
+msgstr "Мы хотим"
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "We Offer"
+msgstr "Мы предлагаем"
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "\"Will you accept this deal?\""
+msgstr "«Вы согласны на эту сделку?»"
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "\"Never mind...\""
+msgstr "«Неважно...»"
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "\"Let's get down to business...\""
+msgstr "«Перейдем к делу...»"
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "\"I value my offer at {0} gold and I value your offer at {1} gold\""
+msgstr "«Я оцениваю свое предложение в {0} зол., а ваше — в {1} зол.»"
+
+#: res://UIElements/GameStatus/LowerRightInfoBox.cs
+msgid "ENTER or SPACEBAR for next turn"
+msgstr "ENTER или ПРОБЕЛ — следующий ход"
+
+#: res://UIElements/GameStatus/LowerRightInfoBox.cs
+msgid "Please wait..."
+msgstr "Подождите..."
+
+#: res://UIElements/GameStatus/LowerRightInfoBox.cs
+msgid "{0}  {1} Gold ({2} per turn)"
+msgstr "{0}  {1} зол. ({2} за ход)"
+
+#: res://UIElements/GameViews/DemographicsView.cs
+msgid " TOP 5 CITIES    DEMOGRAPHICS"
+msgstr " ЛУЧШИЕ ГОРОДА    ДЕМОГРАФИЯ"
+
+#: res://UIElements/GameViews/WondersView.cs
+msgid "WONDERS OF THE WORLD"
+msgstr "ЧУДЕСА СВЕТА"
+
+#: res://UIElements/GameViews/VictoryStatusView.cs
+msgid "VICTORY STATUS"
+msgstr "УСЛОВИЯ ПОБЕДЫ"
+
+#: res://UIElements/GameViews/VictoryStatusView.cs
+msgid "To Win"
+msgstr "Для победы"
+
+#: res://UIElements/GameViews/VictoryStatusView.cs
+msgid "Top Rival"
+msgstr "Главный соперник"
+
+#: res://UIElements/Advisors/TechBox.cs
+msgid "(-- turns)"
+msgstr "(-- ходов)"
+
+#: res://UIElements/Advisors/DomesticAdvisor.cs
+#: res://UIElements/Advisors/TechBox.cs
+msgid "({0} turn)"
+msgid_plural "({0} turns)"
+msgstr[0] "({0} ход)"
+msgstr[1] "({0} хода)"
+msgstr[2] "({0} ходов)"
+
+#: res://UIElements/Advisors/domestic_advisor.tscn
+msgid "Government"
+msgstr "Правительство"
+
+#: res://UIElements/Advisors/DomesticAdvisor.cs
+#: res://UIElements/Advisors/domestic_advisor.tscn
+msgid "Shrinking!"
+msgstr "Потери!"
+
+#: res://UIElements/Advisors/domestic_advisor.tscn
+msgid "Cities"
+msgstr "Города"
+
+#: res://UIElements/Advisors/domestic_advisor.tscn
+msgid "Population"
+msgstr "Население"
+
+#: res://UIElements/Advisors/domestic_advisor.tscn
+msgid "Producing"
+msgstr "Производство"
+
+#: res://UIElements/Advisors/DomesticAdvisor.cs
+msgid "DOMESTIC ADVISOR"
+msgstr "ВНУТРИПОЛИТИЧЕСКИЙ СОВЕТНИК"
+
+#: res://UIElements/Advisors/AdvisorUtils.cs
+#: res://UIElements/Advisors/DomesticAdvisor.cs
+msgid "You are running OpenCiv3!"
+msgstr "Вы играете в OpenCiv3!"
+
+#: res://UIElements/Advisors/DomesticAdvisor.cs
+msgid "Treasury: {0}"
+msgstr "Казна: {0}"
+
+#: res://UIElements/Advisors/DomesticAdvisor.cs
+msgid ""
+"From cities: +{0}\n"
+"From taxmen: +{1}\n"
+"From other civs: +{2}\n"
+"From interest: +{3}"
+msgstr ""
+"От городов: +{0}\n"
+"От налогов: +{1}\n"
+"От других держав: +{2}\n"
+"Процент на кап.: +{3}"
+
+#: res://UIElements/Advisors/DomesticAdvisor.cs
+msgid ""
+"-{0}: Science\n"
+"-{1}: Entertainment\n"
+"-{2}: Corruption\n"
+"-{3}: Maintenance\n"
+"-{4}: Unit costs\n"
+"-{5}: To other civs"
+msgstr ""
+"-{0}: наука\n"
+"-{1}: развлечения\n"
+"-{2}: коррупция\n"
+"-{3}: содержание\n"
+"-{4}: содержание юнитов\n"
+"-{5}: другим державам"
+
+#: res://UIElements/Advisors/DomesticAdvisor.cs
+msgid "Income: {0}"
+msgstr "Доходы: {0}"
+
+#: res://UIElements/Advisors/DomesticAdvisor.cs
+msgid "Expenses: {0}"
+msgstr "Расходы: {0}"
+
+#: res://UIElements/Advisors/DomesticAdvisor.cs
+msgid "Net gain: +{0}"
+msgstr "Прибыль: +{0}"
+
+#: res://UIElements/Advisors/DomesticAdvisor.cs
+msgid "Growing!"
+msgstr "Рост!"
+
+#: res://UIElements/Advisors/DomesticAdvisor.cs
+msgid "Net loss: {0}"
+msgstr "Убыток: {0}"
+
+#: res://UIElements/Advisors/DomesticAdvisor.cs
+msgid "Neutral: {0}"
+msgstr "Без изменений: {0}"
+
+#: res://UIElements/Advisors/DomesticAdvisor.cs
+msgid "Balanced"
+msgstr "Безубыточность"
+
+#: res://UIElements/Advisors/DomesticAdvisor.cs
+msgid "{0} turn of anarchy left"
+msgid_plural "{0} turns of anarchy left"
+msgstr[0] "Анархия продлится еще {0} ход"
+msgstr[1] "Анархия продлится еще {0} хода"
+msgstr[2] "Анархия продлится еще {0} ходов"
+
+#: res://UIElements/Advisors/AdvisorUtils.cs
+msgid "Not selected (-- turns)"
+msgstr "Не выбрано (-- ходов)"
+
+#: res://UIElements/Advisors/AdvisorUtils.cs
+#: res://UIElements/Popups/ScienceSelection.cs
+msgid "{0} (-- turns)"
+msgstr "{0} (-- ходов)"
+
+#: res://UIElements/Advisors/ScienceAdvisor.cs
+msgid "SCIENCE ADVISOR"
+msgstr "НАУЧНЫЙ СОВЕТНИК"
+
+#: res://UIElements/Advisors/ScienceAdvisor.cs
+msgid "Previous Era"
+msgstr "Предыдущая эра"
+
+#: res://UIElements/Advisors/ScienceAdvisor.cs
+msgid "Next Era"
+msgstr "Следующая эра"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "FOREIGN ADVISOR"
+msgstr "МЕЖДУНАРОДНЫЙ СОВЕТНИК"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "MILITARY ADVISOR"
+msgstr "ВОЕННЫЙ СОВЕТНИК"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid ""
+"Total Units\n"
+"{0}"
+msgstr ""
+"Всего юнитов\n"
+"{0}"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid ""
+"Allowed Units\n"
+"{0}"
+msgstr ""
+"Максимум\n"
+"{0}"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid ""
+"Unit Support Cost\n"
+"{0} gold/turn"
+msgstr ""
+"Содержание армии\n"
+"{0} зол./ход"
+
+#: res://UIElements/Codex/CodexPopup.cs
+msgid "CIVILOPEDIA"
+msgstr "ЦИВИЛОПЕДИЯ"
+
+#: res://UIElements/Codex/CodexPopup.cs
+msgid "Description"
+msgstr "Описание"
+
+#: res://UIElements/Codex/CodexPopup.cs
+msgid "Close"
+msgstr "Закрыть"
+
+#: res://UIElements/Codex/CodexPopup.cs
+msgid "Main"
+msgstr "Главная"
+
+#: res://UIElements/Codex/CodexPopup.cs
+msgid "Index"
+msgstr "Алфавитный указатель"
+
+#: res://UIElements/Codex/CodexPopup.cs
+msgid "Effects"
+msgstr "Свойства"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Units"
+msgstr "Юниты"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "City Improvements"
+msgstr "Улучшение городов"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Great Wonders"
+msgstr "Чудеса света"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Small Wonders"
+msgstr "Малые чудеса"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Civilization Advances"
+msgstr "Достижения цивилизации"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Tribes"
+msgstr "Племена"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Governments"
+msgstr "Формы правления"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Terrain"
+msgstr "Ландшафт"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Resources"
+msgstr "Природные ресурсы"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Worker Actions"
+msgstr "Задачи работников"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Game Concepts"
+msgstr "Механика игры"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Attack: {0}"
+msgstr "Атака: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Defense: {0}"
+msgstr "Защита: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Movement: {0}"
+msgstr "Передвижение: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Bombard: {0} (rate {1}, range {2})"
+msgstr "Бомбардировка: {0} (скорострельность {1}, дальность {2})"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Capacity: {0}"
+msgstr "Грузоподъемность: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Cost: {0} shields"
+msgstr "Стоимость: {0} щитов"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Population cost: {0}"
+msgstr "Стоимость (население): {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Requires: {0}"
+msgstr "Требуется: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Resources: {0}"
+msgstr "Ресурсы: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Upgrades to: {0}"
+msgstr "Улучшается до: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Maintenance: {0} gold/turn"
+msgstr "Содержание: {0} зол./ход"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Culture: +{0} per turn"
+msgstr "Культура: +{0} за ход"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Content citizens: +{0}"
+msgstr "Довольные горожане: +{0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Unhappy citizens: {0}"
+msgstr "Недовольные горожане: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Obsolete with: {0}"
+msgstr "Устаревает, если есть: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Cost: {0} beakers"
+msgstr "Стоимость: {0} колб"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Era: {0}"
+msgstr "Эра: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Prerequisites: {0}"
+msgstr "Требуется: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Required for era advancement"
+msgstr "Требуется для перехода в следующую эру"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Free tech for the first civ to research it"
+msgstr "Бесплатная технология для державы, открывшей ее первой"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Allows roads to act as bridges"
+msgstr "Дороги могут проходить по мостам через реки"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Doubles wealth production"
+msgstr "Удваивает производство богатства"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Leader: {0}"
+msgstr "Лидер: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Adjective: {0}"
+msgstr "Прилагательное: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Noun: {0}"
+msgstr "Народ: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Traits: {0}"
+msgstr "Особенности: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Corruption: {0}"
+msgstr "Коррупция: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Hurry production: {0}"
+msgstr "Ускорение производства: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Draft limit: {0}"
+msgstr "Предел призыва: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Military police limit: {0}"
+msgstr "Предел военной полиции: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Worker rate: {0}"
+msgstr "Производительность работников: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "All units free"
+msgstr "Все юниты бесплатны"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Free units (town/city/metropolis): {0}/{1}/{2}"
+msgstr "Бесплатные юниты (поселок/город/мегаполис): {0}/{1}/{2}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Unit support cost: {0} gold/turn"
+msgstr "Содержание юнита: {0} зол./ход"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+#: res://UIElements/Popups/TileInfoPopup.cs
+msgid "Food: {0}"
+msgstr "Пища: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+#: res://UIElements/Popups/TileInfoPopup.cs
+msgid "Shields: {0}"
+msgstr "Щиты: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Commerce: {0}"
+msgstr "Доход: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Movement cost: {0}"
+msgstr "Стоимость передвижения: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Defense bonus: +{0:0}%"
+msgstr "Защитный бонус: +{0:0}%"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Impassable"
+msgstr "Непроходимо"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Cities cannot be built"
+msgstr "Строить города нельзя"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Category: {0}"
+msgstr "Вид: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Food bonus: +{0}"
+msgstr "Бонус пищи: +{0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Shields bonus: +{0}"
+msgstr "Бонус щитов: +{0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Commerce bonus: +{0}"
+msgstr "Бонус дохода: +{0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Turns to complete: {0}"
+msgstr "Ходов на выполнение: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Creates: {0}"
+msgstr "Создает: {0}"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Cannot hurry"
+msgstr "Ускорение невозможно"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Forced labor"
+msgstr "Принудительный труд"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Paid labor"
+msgstr "Оплата труда"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Bonus"
+msgstr "Локальный"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Luxury"
+msgstr "Предмет роскоши"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "Strategic"
+msgstr "Стратегический"
+
+#: res://UIElements/Codex/CodexCatalog.cs
+msgid "None"
+msgstr "Нет"
+
+#: res://UIElements/UpperLeftNav/CivilopediaButton.cs
+msgid "Codex"
+msgstr "Цивилопедия"
+
+#: res://UIElements/NewGame/PlayerSetup.cs
+#: res://UIElements/NewGame/ScenarioSetup.cs
+msgid ""
+"{0} of the {1}\n"
+"({2})"
+msgstr ""
+"{0} — {1}\n"
+"({2})"
+
+#: res://UIElements/NewGame/player_setup.tscn
+#: res://UIElements/NewGame/scenario_setup.tscn
+msgid "PLAYER SETUP"
+msgstr "ПАРАМЕТРЫ ИГРОКА"
+
+#: res://UIElements/NewGame/player_setup.tscn
+#: res://UIElements/NewGame/scenario_setup.tscn
+msgid "YOUR CIVILIZATION"
+msgstr "ВАША ДЕРЖАВА"
+
+#: res://UIElements/NewGame/player_setup.tscn
+#: res://UIElements/NewGame/scenario_setup.tscn
+msgid "DIFFICULTY"
+msgstr "СЛОЖНОСТЬ"
+
+#: res://UIElements/NewGame/PlayerSetup.cs
+#: res://UIElements/NewGame/player_setup.tscn
+#: res://UIElements/NewGame/scenario_setup.tscn
+msgid "Loading..."
+msgstr "Загрузка..."
+
+#: res://UIElements/NewGame/WorldSetup.cs
+msgid "Random"
+msgstr "Случайно"
+
+#: res://UIElements/NewGame/WorldSetup.cs
+msgid "{0} ({1}% water)"
+msgstr "{0} ({1}% воды)"
+
+#: res://UIElements/NewGame/WorldSetup.cs
+msgid "Pangaea"
+msgstr "Пангея"
+
+#: res://UIElements/NewGame/WorldSetup.cs
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "Continents"
+msgstr "Континенты"
+
+#: res://UIElements/NewGame/WorldSetup.cs
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "Archipelago"
+msgstr "Острова"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "WORLD SIZE"
+msgstr "РАЗМЕР МИРА"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "BARBARIANS"
+msgstr "ВАРВАРЫ"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "CHOOSE YOUR WORLD"
+msgstr "СОЗДАНИЕ МИРА"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "Enter seed: "
+msgstr "Начальное число: "
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "Arid"
+msgstr "Засушливый"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "Normal"
+msgstr "Обычный"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "Wet"
+msgstr "Влажный"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "Cool"
+msgstr "Холодный"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "Temperate"
+msgstr "Умеренный"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "Warm"
+msgstr "Жаркий"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "3 Billion"
+msgstr "3 млрд. лет"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "4 Billion"
+msgstr "4 млрд. лет"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "5 Billion"
+msgstr "5 млрд. лет"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "LAND MASS AND WATER COVERAGE"
+msgstr "СООТНОШЕНИЕ ЗЕМЛИ И ВОДЫ"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "CLIMATE"
+msgstr "КЛИМАТ"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "TEMPERATURE"
+msgstr "ТЕМПЕРАТУРА"
+
+#: res://UIElements/NewGame/world_setup.tscn
+msgid "AGE"
+msgstr "ВОЗРАСТ ЗЕМЛИ"
+
+#: res://UIElements/NewGame/player_setup.tscn
+msgid "YOUR RIVALS"
+msgstr "ВАШИ СОПЕРНИКИ"
+
+#: res://UIElements/NewGame/player_setup.tscn
+msgid "RULES"
+msgstr "ПРАВИЛА"
+
+#: res://UIElements/NewGame/PlayerSetup.cs
+msgid "Allow Domination Victory"
+msgstr "Территориальная победа"
+
+#: res://UIElements/NewGame/PlayerSetup.cs
+msgid "Allow Conquest Victory"
+msgstr "Военная победа"
+
+#: res://UIElements/NewGame/PlayerSetup.cs
+msgid "All NONE"
+msgstr "Всем «НЕТ»"
+
+#: res://UIElements/NewGame/PlayerSetup.cs
+msgid "All Random"
+msgstr "Всем «Случайно»"
+
+#: res://UIElements/Popups/GovernmentSelection.cs
+msgid "Select a new government type"
+msgstr "Выберите новую форму правления"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+#: res://UIElements/Popups/GameMenu.cs
+msgid "Load Game"
+msgstr "Загрузить игру"
+
+#: res://UIElements/Popups/GameMenu.cs
+msgid "Retire"
+msgstr "Уйти в отставку"
+
+#: res://UIElements/Popups/GameMenu.cs
+msgid "Save Game"
+msgstr "Сохранить игру"
+
+#: res://UIElements/Popups/InteractablePopUpController.cs
+#: res://UIElements/Popups/InteractablePopUpController.tscn
+msgid "OK"
+msgstr "ОК"
+
+#: res://UIElements/Popups/InteractablePopUpController.cs
+#: res://UIElements/Popups/InteractablePopUpController.tscn
+msgid "CANCEL"
+msgstr "ОТМЕНА"
+
+#: res://UIElements/Popups/WarConfirmation.cs
+msgid ""
+"This will cause war with the {0}.\n"
+"Are you sure?"
+msgstr ""
+"Это приведет к войне. Противник: {0}.\n"
+"Вы уверены?"
+
+#: res://UIElements/Popups/WarConfirmation.cs
+msgid "No. You're right, perhaps we should reconsider."
+msgstr "Нет. Вы правы, пожалуй, стоит еще подумать."
+
+#: res://UIElements/Popups/ScienceSelection.cs
+msgid "You have earned a free advance. Choose a technology:"
+msgstr "Вы получили бесплатное достижение. Выберите технологию:"
+
+#: res://UIElements/Popups/ScienceSelection.cs
+msgid "What shall we explore now?"
+msgstr "Что будем исследовать теперь?"
+
+#: res://UIElements/Popups/ScienceSelection.cs
+msgid "OK. Sounds good."
+msgstr "Хорошо. Так и сделаем."
+
+#: res://UIElements/Popups/ScienceSelection.cs
+msgid "What's the big picture?"
+msgstr "А что у нас в целом?"
+
+#: res://UIElements/Popups/TileInfoPopup.cs
+msgid "Gold: {0}"
+msgstr "Золото: {0}"
+
+#: res://UIElements/Popups/TileInfoPopup.cs
+msgid "No information available"
+msgstr "Нет данных"
+
+#: res://UIElements/Popups/BuildCityDialog.cs
+msgid "Name: "
+msgstr "Название: "
+
+#: res://UIElements/Popups/ErrorMessage.cs
+msgid "Load Error"
+msgstr "Ошибка загрузки"
+
+#: res://UIElements/Popups/ErrorMessage.cs
+msgid "Not a valid save file"
+msgstr "Это не файл сохраненной игры"
+
+#: res://UIElements/Popups/ErrorMessage.cs
+msgid "Return to Menu"
+msgstr "Вернуться в меню"
+
+#: res://UIElements/Popups/CivilizationDestroyed.cs
+msgid "Very well."
+msgstr "Хорошо."
+
+#: res://UIElements/MainMenu/MainMenu.cs
+msgid "Use Civilization III Media"
+msgstr "Графика Civilization III"
+
+#: res://UIElements/MainMenu/MainMenu.cs
+msgid "Use OpenCiv3 Media"
+msgstr "Графика OpenCiv3"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid ""
+"An installation of Civilization III was not found.\n"
+"You may provide the location of game files,\n"
+"OR play in standalone mode to use OpenCiv3 files only"
+msgstr ""
+"Установленная игра Civilization III не найдена.\n"
+"Укажите, где находятся файлы игры,\n"
+"ИЛИ играйте в автономном режиме только с файлами OpenCiv3"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid "Locate Civilization III files"
+msgstr "Указать файлы Civilization III"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid "Play in standalone mode"
+msgstr "Играть в автономном режиме"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid "Notice: standalone mode makes use of AI placeholder art"
+msgstr ""
+"Внимание: в автономном режиме используется временная графика, созданная ИИ"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid "New Game"
+msgstr "Новая игра"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid "Quick Start"
+msgstr "Быстрый старт"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid "Tutorial"
+msgstr "Обучение"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid "Load Scenario"
+msgstr "Загрузить сценарий"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid "Hall of Fame"
+msgstr "Рекорды"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid "Use OpenCiv3 Graphics"
+msgstr "Графика OpenCiv3"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid "Preferences"
+msgstr "Настройки"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid "Credits"
+msgstr "Авторы"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid "Exit"
+msgstr "Выход"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid ""
+"[b]OpenCiv3[/b] is an open-source, cross-platform, mod-oriented, modernized reimagining of [i]Civilization III[/i] by the fan community. Built with the Godot Engine and C#, it has capabilities inspired by the best of the 4X genre and lessons learned from modding Civ3.\n"
+"\n"
+"Our vision is to make Civ3 as it could have been, rebuilt for today’s modders and players: removing arbitary limits, fixing broken features, expanding mod capabilities, and supporting modern graphics and platforms.\n"
+"\n"
+msgstr ""
+"[b]OpenCiv3[/b] — открытое кроссплатформенное переосмысление [i]Civilization III[/i], созданное сообществом поклонников игры с прицелом на моды. Игра написана на движке Godot и C#, а ее возможности вдохновлены лучшим, что есть в жанре 4X, и опытом создания модов для Civ3.\n"
+"\n"
+"Мы хотим сделать Civ3 такой, какой она могла бы быть, — обновленной для современных моддеров и игроков: без произвольных ограничений, с исправленными функциями, расширенными возможностями для модов, современной графикой и поддержкой новых платформ.\n"
+"\n"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid "Learn more at OpenCiv3.org"
+msgstr "Подробнее на OpenCiv3.org"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid "Open a Directory"
+msgstr "Выберите папку"
+
+#: res://UIElements/MainMenu/main_menu.tscn
+msgid "Select Current Folder"
+msgstr "Выбрать эту папку"
+
+#: res://UIElements/Credits/Credits.cs
+msgid "Could not load credits file"
+msgstr "Не удалось загрузить список авторов"
+
+#: res://UIElements/Credits/Credits.cs
+msgid "Could not load asset credits file"
+msgstr "Не удалось загрузить список авторов ресурсов"
+
+#: res://UIElements/Credits/Credits.cs
+msgid "Could not load licences text file"
+msgstr "Не удалось загрузить текст лицензий"
+
+#: res://UIElements/Credits/Credits.cs
+msgid "Could not load special text file"
+msgstr "Не удалось загрузить особый текст"
+
+#: res://UIElements/CityScreen/CityScreen.cs
+msgid "{0} gold/turn"
+msgstr "{0} зол./ход"
+
+#: res://UIElements/CityScreen/CityScreen.cs
+msgid "{0} culture/turn"
+msgstr "{0} культуры/ход"
+
+#: res://UIElements/CityScreen/CityScreen.cs
+msgid "Not growing."
+msgstr "Не растет."
+
+#: res://UIElements/CityScreen/CityScreen.cs
+msgid "Starving!"
+msgstr "Голод!"
+
+#: res://UIElements/CityScreen/CityScreen.cs
+msgid "Growth in {0} turn."
+msgid_plural "Growth in {0} turns."
+msgstr[0] "Рост через {0} ход."
+msgstr[1] "Рост через {0} хода."
+msgstr[2] "Рост через {0} ходов."
+
+#: res://UIElements/CityScreen/CityScreen.cs
+msgid "{0} per turn"
+msgstr "{0} за ход"
+
+#: res://UIElements/CityScreen/CityScreen.cs
+msgid "{0} gold/turn to taxes"
+msgstr "{0} зол./ход — налоги"
+
+#: res://UIElements/CityScreen/CityScreen.cs
+msgid "{0} gold/turn to science  ({1} corrupt)"
+msgstr "{0} зол./ход — наука  ({1} коррупция)"
+
+#: res://UIElements/CityScreen/CityScreen.cs
+msgid "{0} gold/turn to happiness"
+msgstr "{0} зол./ход — развлечения"
+
+#: res://UIElements/CityScreen/CityScreen.cs
+msgid "PRODUCTION: {0} per turn"
+msgstr "ПРОИЗВОДСТВО: {0} за ход"
+
+#: res://UIElements/CityScreen/CityScreen.cs
+msgid "Complete in {0} turn"
+msgid_plural "Complete in {0} turns"
+msgstr[0] "Готово через {0} ход"
+msgstr[1] "Готово через {0} хода"
+msgstr[2] "Готово через {0} ходов"
+
+#: res://UIElements/CityScreen/CityScreen.cs
+msgid "{0}/turn"
+msgstr "{0}/ход"
+
+#: res://UIElements/CityScreen/CityScreen.cs
+msgid "Total: {0}/{1}"
+msgstr "Всего: {0}/{1}"
+
+#: res://UIElements/CityScreen/ProductionMenu.cs
+msgid "{0} turn"
+msgid_plural "{0} turns"
+msgstr[0] "{0} ход"
+msgstr[1] "{0} хода"
+msgstr[2] "{0} ходов"
+
+#: res://UIElements/CityScreen/city_screen.tscn
+msgid "IMPROVEMENTS"
+msgstr "ОБЪЕКТЫ"
+
+#: res://UIElements/CityScreen/city_screen.tscn
+msgid "LUXURIES\n"
+msgstr "ПРЕДМЕТЫ РОСКОШИ\n"
+
+#: res://UIElements/CityScreen/city_screen.tscn
+msgid "CULTURE"
+msgstr "КУЛЬТУРА"
+
+#: res://UIElements/CityScreen/city_screen.tscn
+msgid "STRATEGIC RESOURCES"
+msgstr "СТРАТЕГИЧЕСКИЕ РЕСУРСЫ"
+
+#: res://UIElements/CityScreen/city_screen.tscn
+msgid "GRANARY"
+msgstr "АМБАР"
+
+#. Unit action tooltips (C7Engine/Actions.cs), translated in UnitButtons.cs and Game_EmitMessages.cs
+msgid "Bombard"
+msgstr "Бомбардировать"
+
+msgid "Build City"
+msgstr "Построить город"
+
+msgid "Build Road"
+msgstr "Построить дорогу"
+
+msgid "Build Mine"
+msgstr "Построить шахту"
+
+msgid "Irrigate"
+msgstr "Провести орошение"
+
+msgid "Build Railroad"
+msgstr "Построить железную дорогу"
+
+msgid "Build Fortress"
+msgstr "Построить крепость"
+
+msgid "Plant Forest"
+msgstr "Посадить лес"
+
+msgid "Clear Forest"
+msgstr "Вырубить лес"
+
+msgid "Clear Wetlands"
+msgstr "Осушить болото"
+
+msgid "Clear Damage"
+msgstr "Убрать разрушения"
+
+msgid "Build Airfield"
+msgstr "Построить аэродром"
+
+msgid "Build Radar Tower"
+msgstr "Построить радарную вышку"
+
+msgid "Build Outpost"
+msgstr "Построить заставу"
+
+msgid "Build Barricade"
+msgstr "Построить баррикаду"
+
+msgid "Automate"
+msgstr "Автоматизировать"
+
+msgid "Disband"
+msgstr "Распустить"
+
+msgid "Explore"
+msgstr "Исследовать"
+
+msgid "Fortify"
+msgstr "Укрепиться"
+
+msgid "Goto"
+msgstr "Идти к цели"
+
+msgid "Hold"
+msgstr "Держать позицию"
+
+msgid "Sentry"
+msgstr "Охранять"
+
+msgid "Sentry Enemy Only"
+msgstr "Охранять (ждать противника)"
+
+msgid "Wait"
+msgstr "Ждать"
+
+msgid "Load"
+msgstr "Погрузить"
+
+msgid "Unload"
+msgstr "Выгрузить"
+
+#. Terrain improvements (capitalized keys), Game_EmitMessages.cs
+msgid "Irrigation"
+msgstr "Орошение"
+
+msgid "Road"
+msgstr "Дорога"
+
+msgid "Railroad"
+msgstr "Железная дорога"
+
+msgid "Mine"
+msgstr "Шахта"
+
+msgid "Fortress"
+msgstr "Крепость"
+
+msgid "Barricade"
+msgstr "Баррикада"
+
+#. Terrain improvement keys, CodexCatalog.cs
+msgid "irrigation"
+msgstr "орошение"
+
+msgid "road"
+msgstr "дорога"
+
+msgid "railroad"
+msgstr "железная дорога"
+
+msgid "mine"
+msgstr "шахта"
+
+msgid "fortress"
+msgstr "крепость"
+
+msgid "barricade"
+msgstr "баррикада"
+
+#. Corruption levels (Government.CorruptionType), CodexCatalog.cs
+msgid "Minimal"
+msgstr "Минимальная"
+
+msgid "Nuisance"
+msgstr "Незначительная"
+
+msgid "Problematic"
+msgstr "Заметная"
+
+msgid "Rampant"
+msgstr "Крупная"
+
+msgid "Catastrophic"
+msgstr "Катастрофическая"
+
+msgid "Communal"
+msgstr "Общинная"
+
+#. Barbarian activity (BarbarianActivity), WorldSetup.cs
+msgid "Sedentary"
+msgstr "Оседлые"
+
+msgid "Roaming"
+msgstr "Кочевники"
+
+msgid "Restless"
+msgstr "Агрессивные"
+
+msgid "Raging"
+msgstr "Неистовые"
+
+#. World sizes of the standard rules, WorldSetup.cs and Game_EmitMessages.cs
+msgid "Tiny"
+msgstr "Крошечный"
+
+msgid "Small"
+msgstr "Маленький"
+
+msgid "Standard"
+msgstr "Стандартный"
+
+msgid "Large"
+msgstr "Большой"
+
+msgid "Huge"
+msgstr "Огромный"
+
+#. Civilopedia navigation and resource groups, CodexPopup.cs
+msgid "Forward"
+msgstr "Вперед"
+
+msgid "Up"
+msgstr "Вверх"
+
+msgid "Previous"
+msgstr "Предыдущая"
+
+msgid "Next"
+msgstr "Следующая"
+
+msgid "Bonus Resources"
+msgstr "Локальные ресурсы"
+
+msgid "Luxury Resources"
+msgstr "Предметы роскоши"
+
+msgid "Strategic Resources"
+msgstr "Стратегические ресурсы"
+
+#. Victory conditions (C7Engine/C7GameData/Victory), translated in VictoryStatusView.cs and Game_EmitMessages.cs
+msgid "Conquest"
+msgstr "Военная"
+
+msgid "Domination"
+msgstr "Территориальная"
+
+msgid "Score"
+msgstr "По очкам"
+
+msgid "Time Limits"
+msgstr "Лимит времени"
+
+msgid "Eliminate all rivals"
+msgstr "Уничтожить всех соперников"
+
+msgid "Rivals still alive:"
+msgstr "Осталось соперников:"
+
+msgid "% of world area:"
+msgstr "% от мировой территории:"
+
+msgid "Your % of world area:"
+msgstr "Ваш % от мировой территории:"
+
+msgid "% of world population:"
+msgstr "% от мирового населения:"
+
+msgid "Your % of world population:"
+msgstr "Ваш % от мирового населения:"
+
+msgid "Turn Score:"
+msgstr "Счет за ход:"
+
+msgid "Tie-breaker at time limit"
+msgstr "Решает исход при лимите времени"
+
+msgid "Current score:"
+msgstr "Текущий счет:"
+
+msgid "Turn in game:"
+msgstr "Ходов в игре:"
+
+msgid "Current turn:"
+msgstr "Текущий ход:"
+
+#. Clean map options (CleanMapSettings.cs), Game_EmitMessages.cs
+msgid "Hide Rivers/Flood Plains"
+msgstr "Скрыть реки и поймы"
+
+msgid "Hide Mountains"
+msgstr "Скрыть горы"
+
+msgid "Hide Hills"
+msgstr "Скрыть холмы"
+
+msgid "Hide Forests/Jungles"
+msgstr "Скрыть леса и джунгли"
+
+msgid "Hide Terrain Buildings (Mines, Colonies, etc.)"
+msgstr "Скрыть постройки (шахты, колонии и т. п.)"
+
+msgid "Hide Roads/Railroads"
+msgstr "Скрыть дороги и железные дороги"
+
+msgid "Hide Irrigation"
+msgstr "Скрыть орошение"
+
+msgid "Hide Natural Resources"
+msgstr "Скрыть природные ресурсы"
+
+msgid "Hide Food/Shield Icons"
+msgstr "Скрыть значки пищи и щитов"
+
+msgid "Hide Pollution"
+msgstr "Скрыть загрязнение"
+
+msgid "Hide Territory Boundaries"
+msgstr "Скрыть границы"
+
+msgid "Hide Cities"
+msgstr "Скрыть города"
+
+msgid "Hide Units"
+msgstr "Скрыть юниты"
+
+#. Language picker, Preferences.cs
+msgid "System language"
+msgstr "Язык системы"
+
+#. Fixed messages from the engine, shown by Game.cs
+msgid "Artillery bombardment failed."
+msgstr "Артиллерийский обстрел не удался."
+
+msgid "Artillery bombardment successful! Enemy units injured."
+msgstr "Артиллерийский обстрел удался! Вражеские юниты понесли потери."
+
+msgid "Our cultural influence is expanding!"
+msgstr "Наше культурное влияние растет!"

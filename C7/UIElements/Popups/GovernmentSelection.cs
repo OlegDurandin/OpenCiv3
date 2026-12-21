@@ -26,7 +26,7 @@ public partial class GovernmentSelection : Popup {
 		int height = 115 + 25 * governments.Count;
 		AddTexture(width, height);
 		AddBackground(width, height);
-		AddHeader("Select a new government type", 10);
+		AddHeader(Tr("Select a new government type"), 10);
 
 		int vOffset = 65;
 		foreach (Government g in governments) {

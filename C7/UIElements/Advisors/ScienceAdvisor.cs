@@ -53,7 +53,7 @@ public partial class ScienceAdvisor : Control {
 		_close.Pressed += () => { this.GetParent<Advisors>().OnHide(); };
 		(_dialogBox, _dialogBoxLabel) = AdvisorUtils.CreateAdvisorDialogBox(background);
 
-		AdvisorUtils.CreateAdvisorTitle(background, AncientBackground.GetWidth(), "SCIENCE ADVISOR");
+		AdvisorUtils.CreateAdvisorTitle(background, AncientBackground.GetWidth(), Tr("SCIENCE ADVISOR"));
 
 		CreatePreviousEraButton();
 		CreateNextEraButton();
@@ -74,7 +74,7 @@ public partial class ScienceAdvisor : Control {
 
 		Label previousEraLabel = new();
 		previousEra.AddChild(previousEraLabel);
-		previousEraLabel.SetTextAndCenterLabel("Previous Era");
+		previousEraLabel.SetTextAndCenterLabel(Tr("Previous Era"));
 		previousEraLabel.Position += new Vector2(0, 7);
 	}
 
@@ -93,7 +93,7 @@ public partial class ScienceAdvisor : Control {
 
 		Label nextEraLabel = new();
 		nextEra.AddChild(nextEraLabel);
-		nextEraLabel.SetTextAndCenterLabel("Next Era");
+		nextEraLabel.SetTextAndCenterLabel(Tr("Next Era"));
 		nextEraLabel.Position += new Vector2(0, 7);
 	}
 

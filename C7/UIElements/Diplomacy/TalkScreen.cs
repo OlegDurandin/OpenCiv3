@@ -1,6 +1,7 @@
 using C7Engine;
 using C7GameData;
 using Godot;
+using static Localization;
 
 public partial class TalkScreen : TextureRect {
 	private ID humanPlayerId;
@@ -34,7 +35,7 @@ public partial class TalkScreen : TextureRect {
 		EngineStorage.ReadGameData((GameData gD) => {
 			Player opponentPlayer = gD.players.Find(x => x.id == opponentPlayerId);
 			GetParent<Diplomacy>().AddLeaderHeadAndLabel(this, opponentPlayer, fontTheme);
-			civNameText = $"{opponentPlayer.civilization.name} (Cautious)";
+			civNameText = TrFormat("{0} (Cautious)", opponentPlayer.civilization.name);
 			leaderName = opponentPlayer.civilization.leader;
 		});
 
@@ -43,7 +44,7 @@ public partial class TalkScreen : TextureRect {
 
 		Button proposeDeal = new();
 		proposeDeal.FocusMode = Control.FocusModeEnum.None;
-		proposeDeal.Text = "We would like to propose a deal...";
+		proposeDeal.Text = Tr("We would like to propose a deal...");
 		proposeDeal.SetPosition(new Vector2(512 - 205, offset));
 		proposeDeal.Theme = fontTheme;
 		proposeDeal.Pressed += () => {
@@ -56,7 +57,7 @@ public partial class TalkScreen : TextureRect {
 			if (!gD.AreInLockedPeace(gD.GetPlayer(humanPlayerId), gD.GetPlayer(opponentPlayerId))) {
 				Button declareWar = new();
 				declareWar.FocusMode = Control.FocusModeEnum.None;
-				declareWar.Text = "That's it! Prepare for WAR!";
+				declareWar.Text = Tr("That's it! Prepare for WAR!");
 				declareWar.SetPosition(new Vector2(512 - 205, offset));
 				declareWar.Theme = fontTheme;
 				declareWar.Pressed += DeclareWar;
@@ -64,7 +65,7 @@ public partial class TalkScreen : TextureRect {
 			} else {
 				Button tradeWorldMaps = new();
 				tradeWorldMaps.FocusMode = Control.FocusModeEnum.None;
-				tradeWorldMaps.Text = "Care to trade World Maps?";
+				tradeWorldMaps.Text = Tr("Care to trade World Maps?");
 				tradeWorldMaps.SetPosition(new Vector2(512 - 205, offset));
 				tradeWorldMaps.Theme = fontTheme;
 				tradeWorldMaps.Pressed += TradeWorldMaps;
@@ -75,7 +76,7 @@ public partial class TalkScreen : TextureRect {
 
 		Button goodbye = new();
 		goodbye.FocusMode = Control.FocusModeEnum.None;
-		goodbye.Text = $"That's it. Goodbye, {leaderName}";
+		goodbye.Text = TrFormat("That's it. Goodbye, {0}", leaderName);
 		goodbye.SetPosition(new Vector2(512 - 205, offset));
 		goodbye.Theme = fontTheme;
 		goodbye.Pressed += () => { GetParent<Diplomacy>().Hide(); };

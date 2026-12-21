@@ -24,7 +24,7 @@ public partial class WondersView : Control {
 		_close = AdvisorUtils.CreateExitButton(background);
 		_close.Pressed += () => { this.GetParent<GameViews>().Hide(); };
 
-		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), "WONDERS OF THE WORLD");
+		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), Tr("WONDERS OF THE WORLD"));
 	}
 
 	public void ShowView() {

@@ -39,6 +39,10 @@ public partial class GlobalSingleton : Node {
 		}
 	}
 
+	public override void _Ready() {
+		Localization.ApplyLanguagePreference();
+	}
+
 	public void ResetLoadGameFields() {
 		LoadGamePath = null;
 		SaveGame = null;

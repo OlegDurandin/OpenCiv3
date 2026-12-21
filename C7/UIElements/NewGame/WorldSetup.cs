@@ -6,6 +6,7 @@ using C7Engine.Lua;
 using Serilog;
 using C7GameData;
 using C7GameData.Save;
+using static Localization;
 
 [Tool]
 public partial class WorldSetup : Control {
@@ -257,7 +258,7 @@ public partial class WorldSetup : Control {
 		var barbActivityButtonGroup = new ButtonGroup() { ResourceName = "BarbActivityButtonGroup" };
 		var randomSizeButton = new Civ3MenuButton
 		{
-			Text = "Random",
+			Text = Tr("Random"),
 			textPosition = Civ3MenuButton.TextPosition.TextRightOfIcon,
 			FontSize = 0,
 			ButtonGroup = barbActivityButtonGroup,
@@ -271,7 +272,7 @@ public partial class WorldSetup : Control {
 		foreach (var ba in barbOptions) {
 			var barbActivityButton = new Civ3MenuButton
 			{
-				Text = ba.ToString("G"),
+				Text = Tr(ba.ToString("G")),
 				textPosition = Civ3MenuButton.TextPosition.TextRightOfIcon,
 				FontSize = 0,
 				ButtonGroup = barbActivityButtonGroup,
@@ -294,7 +295,7 @@ public partial class WorldSetup : Control {
 		var worldSizeButtonGroup = new ButtonGroup() { ResourceName = "WorldSizeButtonGroup" };
 		var randomSizeButton = new Civ3MenuButton
 		{
-			Text = "Random",
+			Text = Tr("Random"),
 			textPosition = Civ3MenuButton.TextPosition.TextRightOfIcon,
 			FontSize = 0,
 			ButtonGroup = worldSizeButtonGroup,
@@ -311,7 +312,7 @@ public partial class WorldSetup : Control {
 			foreach (var ws in _saveGame.WorldSizes) {
 				var worldSizeButton = new Civ3MenuButton
 				{
-					Text = ws.name,
+					Text = Tr(ws.name),
 					textPosition = Civ3MenuButton.TextPosition.TextRightOfIcon,
 					FontSize = 0,
 					ButtonGroup = worldSizeButtonGroup,
@@ -351,7 +352,7 @@ public partial class WorldSetup : Control {
 		ResetLandformGraphics();
 		large.Visible = true;
 		button.ButtonPressed = true;
-		label.Text = $"{landform} ({(int)ocean}% water)";
+		label.Text = TrFormat("{0} ({1}% water)", Tr(landform.ToString()), (int)ocean);
 	}
 
 	private void SelectClimate() {
@@ -401,9 +402,9 @@ public partial class WorldSetup : Control {
 		archipelago70Large.Visible = false;
 		archipelago80Large.Visible = false;
 
-		pangaeaLabel.Text = "Pangaea";
-		continentsLabel.Text = "Continents";
-		archipelagoLabel.Text = "Archipelago";
+		pangaeaLabel.Text = Tr("Pangaea");
+		continentsLabel.Text = Tr("Continents");
+		archipelagoLabel.Text = Tr("Archipelago");
 	}
 
 	private void ResetClimateGraphics() {

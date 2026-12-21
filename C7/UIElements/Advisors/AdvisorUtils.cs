@@ -1,3 +1,4 @@
+using C7GameData;
 using Godot;
 
 public static class AdvisorUtils {
@@ -34,14 +35,29 @@ public static class AdvisorUtils {
 
 		//TODO: Multi-line capabilities
 		Label dialogBoxLabel = new();
-		dialogBoxLabel.Text = "You are running OpenCiv3!";
+		dialogBoxLabel.Text = Localization.Tr("You are running OpenCiv3!");
 		dialogBoxLabel.SetPosition(labelPosition);
 		parent.AddChild(dialogBoxLabel);
 
 		return (dialogBox, dialogBoxLabel);
 	}
 
+	// The current research and how long it will take, e.g. "Bronze Working (5 turns)".
+	public static string SummarizeScience(Player player, GameData gameData) {
+		Tech tech = gameData.techs.Find(x => x.id == player.currentlyResearchedTech);
+		if (tech == null) {
+			return Localization.Tr("Not selected (-- turns)");
+		}
+		int turns = player.EstimateTurnsToResearch(gameData, tech);
+		if (turns == int.MaxValue) {
+			return Localization.TrFormat("{0} (-- turns)", tech.Name);
+		}
+		return Localization.TrPlural("{1} ({0} turn)", "{1} ({0} turns)", turns, tech.Name);
+	}
+
 	public static Label CreateAdvisorTitle(Control parent, float containerWidth, string advisorTitleString) {
+		// Measure the text that will actually be shown.
+		advisorTitleString = Localization.Tr(advisorTitleString);
 		int bigFontSize = 26;
 		// int middleFontSize = 20;
 		int bigFontGlyphSpacing = 14;

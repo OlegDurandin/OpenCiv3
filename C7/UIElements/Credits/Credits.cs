@@ -15,10 +15,10 @@ public partial class Credits : Node2D {
 	[Export] private RichTextLabel creditsLabel;
 	[Export] private TextureButton exitButton;
 
-	private string creditsText = "Could not load credits file";
-	private string assetCreditsText = "Could not load asset credits file";
-	private string licencesText = "Could not load licences text file";
-	private string specialText = "Could not load special text file";
+	private string creditsText = Localization.Tr("Could not load credits file");
+	private string assetCreditsText = Localization.Tr("Could not load asset credits file");
+	private string licencesText = Localization.Tr("Could not load licences text file");
+	private string specialText = Localization.Tr("Could not load special text file");
 
 	private Theme theme;
 	private AutoScroller _autoScroller;

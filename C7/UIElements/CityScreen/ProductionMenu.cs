@@ -3,6 +3,7 @@ using Godot;
 using C7GameData;
 using C7Engine;
 using System;
+using static Localization;
 
 [Tool]
 [GlobalClass]
@@ -53,7 +54,7 @@ public partial class ProductionMenu : Civ3TextureRect {
 				text += $" {attackDesc}.{proto.defense}.{proto.movement}";
 			}
 			child.SetText(0, text);
-			child.SetText(1, $"{buildTime} turns");
+			child.SetText(1, TrPlural("{0} turn", "{0} turns", buildTime));
 			child.SetIcon(0, RightClickChooseProductionMenu.GetProducibleIcon(option, city.owner));
 			child.SetCustomMinimumHeight(40);
 			child.SetAutowrapMode(0, TextServer.AutowrapMode.WordSmart);

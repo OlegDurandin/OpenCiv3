@@ -8,6 +8,7 @@ using C7Engine;
 using C7Engine.Lua;
 using C7GameData.Save;
 using Serilog;
+using static Localization;
 
 public partial class PlayerSetup : Control {
 	private static ILogger log = LogManager.ForContext<PlayerSetup>();
@@ -117,12 +118,12 @@ public partial class PlayerSetup : Control {
 
 		// TODO: Add Civ3Checkbox in rulesContainer for each victory condition, wire up to victoryConditions
 
-		var dominationVictory = new Civ3Checkbox() { Text = "Allow Domination Victory" };
+		var dominationVictory = new Civ3Checkbox() { Text = Tr("Allow Domination Victory") };
 		dominationVictory.SetPressed(victoryConditions.AllowDominationVictory);
 		dominationVictory.Toggled += (state) => { victoryConditions.AllowDominationVictory = state; };
 		rulesContainer.AddChild(dominationVictory);
 
-		var conquestVictory = new Civ3Checkbox() { Text = "Allow Conquest Victory" };
+		var conquestVictory = new Civ3Checkbox() { Text = Tr("Allow Conquest Victory") };
 		conquestVictory.SetPressed(victoryConditions.AllowConquestVictory);
 		conquestVictory.Toggled += (state) => { victoryConditions.AllowConquestVictory = state; };
 		rulesContainer.AddChild(conquestVictory);
@@ -211,11 +212,11 @@ public partial class PlayerSetup : Control {
 		};
 		background.AddChild(container);
 
-		Civ3MenuButton allNone = new() { Text = "All NONE" };
+		Civ3MenuButton allNone = new() { Text = Tr("All NONE") };
 		allNone.Pressed += () => SetAllOpponents(SelectedOpponent.NONE);
 		container.AddChild(allNone);
 
-		Civ3MenuButton allRandom = new() { Text = "All Random" };
+		Civ3MenuButton allRandom = new() { Text = Tr("All Random") };
 		allRandom.Pressed += () => SetAllOpponents(SelectedOpponent.RANDOM);
 		container.AddChild(allRandom);
 	}
@@ -265,8 +266,8 @@ public partial class PlayerSetup : Control {
 		leaderHead.Scale = new Vector2(1.7f, 1.7f);
 		leaderHead.SetPosition(new Vector2(414, 46));
 
-		string traits = string.Join(", ", civilization.traits);
-		civLabel.Text = $"{civilization.leader} of the {civilization.noun}\n({traits})";
+		string traits = string.Join(", ", civilization.traits.Select(t => Tr(t.ToString())));
+		civLabel.Text = TrFormat("{0} of the {1}\n({2})", civilization.leader, civilization.noun, traits);
 	}
 
 	private List<SelectedOpponent> CollectSelectedOpponents() {
@@ -288,7 +289,7 @@ public partial class PlayerSetup : Control {
 	private void CreateGame() {
 		List<SelectedOpponent> opponents = CollectSelectedOpponents();
 
-		loadingLabel.Text = "Loading...";
+		loadingLabel.Text = Tr("Loading...");
 		loadingLabel.Visible = true;
 
 		GlobalSingleton global = GetNode<GlobalSingleton>("/root/GlobalSingleton");

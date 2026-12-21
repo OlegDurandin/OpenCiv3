@@ -36,7 +36,7 @@ public partial class VictoryStatusView : Control {
 		_close = AdvisorUtils.CreateExitButton(background);
 		_close.Pressed += () => { this.GetParent<GameViews>().Hide(); };
 
-		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), "VICTORY STATUS");
+		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), Tr("VICTORY STATUS"));
 	}
 
 	private void ConfigureGrid() {
@@ -63,7 +63,7 @@ public partial class VictoryStatusView : Control {
 
 		// Render
 
-		AddTitleRow("To Win", player.civilization.name, "Top Rival");
+		AddTitleRow(Tr("To Win"), player.civilization.name, Tr("Top Rival"));
 
 		foreach (IVictory vc in gameData.victories) {
 			ProcessVictoryCondition(vc, gameData, player, rivals);
@@ -74,7 +74,7 @@ public partial class VictoryStatusView : Control {
 		VictoryStatus status = dv.Evaluate(player, gameData);
 		List<VictoryStatus> rivalStatuses = rivals.Select(r => dv.Evaluate(r, gameData)).ToList();
 
-		AddHeaderRow(dv.Header());
+		AddHeaderRow(Tr(dv.Header()));
 
 		foreach (string[] output in dv.GenerateStatusRows(status, rivalStatuses)) {
 			AddDataRow(output);
@@ -139,7 +139,8 @@ public partial class VictoryStatusView : Control {
 
 			var valueNode = new Label
 			{
-				Text = isLabelCol ? valueText : valueText + Padding,
+				// Label columns hold fixed English text from the victory conditions.
+				Text = isLabelCol ? Localization.Tr(valueText) : valueText + Padding,
 				HorizontalAlignment = isLabelCol ? HorizontalAlignment.Left : HorizontalAlignment.Right,
 				SizeFlagsHorizontal = SizeFlags.ExpandFill
 			};

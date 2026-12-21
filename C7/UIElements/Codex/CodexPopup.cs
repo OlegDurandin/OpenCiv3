@@ -146,7 +146,7 @@ public partial class CodexPopup : Popup {
 		pageLayer.SetSize(new Vector2(WindowWidth, WindowHeight));
 		AddChild(pageLayer);
 
-		Label title = MakeLabel("CIVILOPEDIA", 24, Colors.Black);
+		Label title = MakeLabel(Tr("CIVILOPEDIA"), 24, Colors.Black);
 		title.SetPosition(new Vector2(TitleLeft, TitleTop));
 		title.SetSize(new Vector2(TitleWidth, TitleHeight));
 		title.HorizontalAlignment = HorizontalAlignment.Center;
@@ -191,13 +191,13 @@ public partial class CodexPopup : Popup {
 			Position = new Vector2(DescriptionLeft, DescriptionTop),
 			Size = new Vector2(102, 17),
 			IgnoreTextureSize = true,
-			TooltipText = "Description",
+			TooltipText = Tr("Description"),
 		};
 		SetButtonTextures(descriptionButton, "codex.buttons.description");
 		descriptionButton.Pressed += ToggleDescription;
 		AddChild(descriptionButton);
 
-		descriptionLabel = MakeLabel("Description", 12, Colors.Black);
+		descriptionLabel = MakeLabel(Tr("Description"), 12, Colors.Black);
 		descriptionLabel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 		descriptionLabel.HorizontalAlignment = HorizontalAlignment.Center;
 		descriptionLabel.VerticalAlignment = VerticalAlignment.Center;
@@ -220,7 +220,7 @@ public partial class CodexPopup : Popup {
 		Button closeButton = MakeFlatButton("X", 22);
 		closeButton.SetPosition(new Vector2(CloseLeft, CloseTop));
 		closeButton.SetSize(new Vector2(CloseWidth, CloseHeight));
-		closeButton.TooltipText = "Close";
+		closeButton.TooltipText = Tr("Close");
 		closeButton.AddThemeColorOverride("font_color", new Color("5a6e52"));
 		closeButton.AddThemeColorOverride("font_hover_color", new Color("a85a20"));
 		closeButton.AddThemeColorOverride("font_pressed_color", new Color("a85a20"));
@@ -261,7 +261,7 @@ public partial class CodexPopup : Popup {
 			Position = position,
 			Size = size,
 			IgnoreTextureSize = true,
-			TooltipText = tooltip,
+			TooltipText = Tr(tooltip),
 		};
 		SetButtonTextures(button, configKey);
 		if (button.TextureNormal == null) {
@@ -418,8 +418,8 @@ public partial class CodexPopup : Popup {
 		nameLabel.AddThemeColorOverride("font_color",
 			nameBar.Texture == null ? new Color("f7efce") : BarTextColor(bar));
 		nameLabel.Text = page.Kind switch {
-			PageKind.Main => "Main",
-			PageKind.Index => "Index",
+			PageKind.Main => Tr("Main"),
+			PageKind.Index => Tr("Index"),
 			PageKind.Section => CodexCatalog.SectionTitle(section.Value),
 			_ => entry.Name,
 		};
@@ -438,7 +438,7 @@ public partial class CodexPopup : Popup {
 
 		bool hasDescription = entry != null && entry.Pages.Count > 1;
 		descriptionButton.Visible = hasDescription;
-		descriptionLabel.Text = page.Description ? "Effects" : "Description";
+		descriptionLabel.Text = page.Description ? Tr("Effects") : Tr("Description");
 
 		char? letter = entry != null && !string.IsNullOrEmpty(entry.Name)
 			? char.ToUpperInvariant(entry.Name[0])
@@ -521,7 +521,7 @@ public partial class CodexPopup : Popup {
 				if (ofKind.Count == 0) {
 					continue;
 				}
-				column.AddChild(MakeLabel(group, 15, BodyTextColor));
+				column.AddChild(MakeLabel(Tr(group), 15, BodyTextColor));
 				AddListGrid(column, ofKind, columns: 2, icons: true);
 			}
 

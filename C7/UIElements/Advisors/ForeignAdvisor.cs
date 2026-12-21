@@ -43,7 +43,7 @@ public partial class ForeignAdvisor : Control {
 		CreateTabs(tabsPosition);
 		CreateTabHeaders(tabsPosition);
 
-		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), "FOREIGN ADVISOR");
+		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), Tr("FOREIGN ADVISOR"));
 	}
 
 	private void CreateTabs(Vector2 tabsPosition) {

@@ -4,6 +4,7 @@ using C7GameData;
 using C7Engine;
 using System;
 using System.Linq;
+using static Localization;
 
 public partial class RightClickMenu : VBoxContainer {
 	protected Game game;
@@ -146,11 +147,11 @@ public partial class RightClickTileMenu : RightClickMenu {
 
 	private bool isUnitLoadedOnTransport(MapUnit unit) => unit.IsLoaded();
 
-	private string getUnitAction(MapUnit unit, bool isFortified) {
+	private string describeUnitAction(MapUnit unit, bool isFortified) {
 		if (unit.owner == game.controller) {
-			return isFortified ? "Wake" : "Activate";
+			return isFortified ? TrFormat("Wake {0}", unit.Describe()) : TrFormat("Activate {0}", unit.Describe());
 		}
-		return "Contact";
+		return TrFormat("Contact {0}", unit.Describe());
 	}
 
 	private static StyleBoxFlat AltItemStyleBox(Color color) {
@@ -170,7 +171,7 @@ public partial class RightClickTileMenu : RightClickMenu {
 	public void ResetItems(Tile tile, Dictionary<ID, bool> uiUpdatedUnitStates = null) {
 		RemoveAll();
 
-		AddItem($"Terrain Info", () => {
+		AddItem(Tr("Terrain Info"), () => {
 			game.ShowTileInfo(tile);
 			CloseAndDelete();
 		});
@@ -195,8 +196,7 @@ public partial class RightClickTileMenu : RightClickMenu {
 		foreach (MapUnit unit in playerUnits) {
 			bool isFortified = isUnitFortified(unit, uiUpdatedUnitStates);
 			fortifiedCount += isFortified ? 1 : 0;
-			string actionName = getUnitAction(unit, isFortified);
-			var menuItem = AddItem($"{actionName} {unit.Describe()}", () => SelectUnit(unit.id));
+			var menuItem = AddItem(describeUnitAction(unit, isFortified), () => SelectUnit(unit.id));
 
 			if (isUnitLoadedOnTransport(unit))
 				ApplyAltItemOverrides(menuItem);
@@ -204,14 +204,14 @@ public partial class RightClickTileMenu : RightClickMenu {
 		int unfortifiedCount = playerUnits.Count - fortifiedCount;
 
 		if (fortifiedCount > 1) {
-			AddItem($"Wake All ({fortifiedCount} units)", () => ForAll(tile.XCoordinate, tile.YCoordinate, false));
+			AddItem(TrPlural("Wake All ({0} unit)", "Wake All ({0} units)", fortifiedCount), () => ForAll(tile.XCoordinate, tile.YCoordinate, false));
 		}
 		if (unfortifiedCount > 1) {
-			AddItem($"Fortify All ({unfortifiedCount} units)", () => ForAll(tile.XCoordinate, tile.YCoordinate, true));
+			AddItem(TrPlural("Fortify All ({0} unit)", "Fortify All ({0} units)", unfortifiedCount), () => ForAll(tile.XCoordinate, tile.YCoordinate, true));
 		}
 		if (tile.cityAtTile?.owner == game.controller) {
 			AddTreeSeparator();
-			AddItem($"Zoom to {tile.cityAtTile.name}", () => {
+			AddItem(TrFormat("Zoom to {0}", tile.cityAtTile.name), () => {
 				this.CloseAndDelete();
 				EngineStorage.ReadGameData((GameData gameData) => {
 					game.ShowCityScreenForCity(gameData, tile.cityAtTile);
@@ -219,12 +219,12 @@ public partial class RightClickTileMenu : RightClickMenu {
 			});
 			// TODO: Rename city
 			AddTreeSeparator();
-			AddItem("Change Production", () => {
+			AddItem(Tr("Change Production"), () => {
 				// Close the first menu before opening the second menu.
 				this.CloseAndDelete();
 				new RightClickChooseProductionMenu(game, tile.cityAtTile).Open(this.position);
 			});
-			AddItem("Hurry Production", () => {
+			AddItem(Tr("Hurry Production"), () => {
 				this.CloseAndDelete();
 				EngineStorage.ReadGameData((GameData gameData) => {
 					City.HurryProductionDetails details = tile.cityAtTile.GetHurryProductionDetails();
@@ -236,7 +236,7 @@ public partial class RightClickTileMenu : RightClickMenu {
 			// TODO: Set Continental Rally Point
 			// TODO: Clear Continental Rally Point
 
-			AddItem("Abandon City", () => {
+			AddItem(Tr("Abandon City"), () => {
 				this.CloseAndDelete();
 				EngineStorage.ReadGameData((GameData gameData) => {
 					// TODO: perhaps add some conditions as to when we are able to do that,
@@ -272,12 +272,12 @@ public partial class RightClickTileMenu : RightClickMenu {
 			}
 
 			if (!nonPlayerUnits[0].owner.isBarbarians && nonPlayerUnits[0].NationalityVisibleTo(game.controller))
-				AddItem($"Contact {nonPlayerUnits[0].owner.civilization.name}", contactCiv);
+				AddItem(TrFormat("Contact {0}", nonPlayerUnits[0].owner.civilization.name), contactCiv);
 		}
 	}
 
 	private string Nationality(MapUnit unit) {
-		return unit.NationalityVisibleTo(game.controller) ? unit.owner.civilization.noun : "Unknown";
+		return unit.NationalityVisibleTo(game.controller) ? unit.owner.civilization.noun : TranslationServer.Translate("Unknown", "Nationality");
 	}
 
 	private static void ApplyAltItemOverrides(Button menuItem) {
@@ -320,7 +320,7 @@ public partial class RightClickTileMenu : RightClickMenu {
 					if (!hasSelectedUnit && !isFortify) {
 						bool canMove = game.unitSelector.SetSelectedUnit(unit);
 						if (!canMove) {
-							new MsgShowTemporaryPopup(unit.owner.id, "This unit has already moved.", tile).send();
+							new MsgShowTemporaryPopup(unit.owner.id, Tr("This unit has already moved."), tile).send();
 						}
 					}
 				}
@@ -345,7 +345,7 @@ public partial class RightClickCityMenu : RightClickMenu {
 
 		// TODO: maybe look into unifying this with the other right click menu (when there are units present)
 		// I don't like this much duplication
-		AddItem($"Terrain Info", () => {
+		AddItem(Tr("Terrain Info"), () => {
 			game.ShowTileInfo(tile);
 			CloseAndDelete();
 		});
@@ -353,26 +353,26 @@ public partial class RightClickCityMenu : RightClickMenu {
 		AddTreeSeparator();
 
 		if (tile.cityAtTile?.owner == game.controller) {
-			AddItem($"Zoom to {tile.cityAtTile.name}", () => {
+			AddItem(TrFormat("Zoom to {0}", tile.cityAtTile.name), () => {
 				this.CloseAndDelete();
 				EngineStorage.ReadGameData((GameData gameData) => {
 					game.ShowCityScreenForCity(gameData, tile.cityAtTile);
 				});
 			});
 			AddTreeSeparator();
-			AddItem("Change Production", () => {
+			AddItem(Tr("Change Production"), () => {
 				// Close the first menu before opening the second menu.
 				this.CloseAndDelete();
 				new RightClickChooseProductionMenu(game, tile.cityAtTile).Open(this.position);
 			});
-			AddItem("Hurry Production", () => {
+			AddItem(Tr("Hurry Production"), () => {
 				this.CloseAndDelete();
 				EngineStorage.ReadGameData((GameData gameData) => {
 					City.HurryProductionDetails details = tile.cityAtTile.GetHurryProductionDetails();
 					new MsgDisplayHurryProductionPopup(tile.cityAtTile, details).send();
 				});
 			});
-			AddItem("Abandon City", () => {
+			AddItem(Tr("Abandon City"), () => {
 				this.CloseAndDelete();
 				EngineStorage.ReadGameData((GameData gameData) => {
 					// TODO: perhaps add some conditions as to when we are able to do that,
@@ -404,7 +404,7 @@ public partial class RightClickChooseProductionMenu : RightClickMenu {
 		EngineStorage.ReadGameData((GameData gameData) => {
 			foreach (IProducible option in city.ListProductionOptions(gameData)) {
 				int buildTime = city.TurnsToProduce(option);
-				AddItem($"{option.name} ({buildTime} turns)", () => ChooseProduction(option.name), GetProducibleIcon(option, city.owner));
+				AddItem(TrPlural("{1} ({0} turn)", "{1} ({0} turns)", buildTime, option.name), () => ChooseProduction(option.name), GetProducibleIcon(option, city.owner));
 			}
 		});
 	}

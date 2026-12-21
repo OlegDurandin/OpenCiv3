@@ -4,6 +4,7 @@ using C7Engine;
 using C7GameData;
 using Serilog;
 using System.Linq;
+using static Localization;
 
 /*
  UnitButtons contains the buttons at the bottom of the game UI when viewing the
@@ -101,7 +102,7 @@ public partial class UnitButtons : VBoxContainer {
 		// the tooltip is readable.
 		string? tooltipText = C7Action.ToTooltip(action);
 		if (tooltipText != null) {
-			button.TooltipText = tooltipText;
+			button.TooltipText = Tr(tooltipText);
 
 			var customTheme = new Theme();
 			customTheme.SetStylebox("panel", "TooltipPanel", TemporaryPopup.InfoStyleBox());
@@ -152,7 +153,8 @@ public partial class UnitButtons : VBoxContainer {
 			string actionKey = terraform.UIAction;
 			if (buttonMap.TryGetValue(actionKey, out ButtonAndTooltip value)) {
 				value.button.Visible = true;
-				value.button.TooltipText = $"{value.baseTooltip} ({unit.TurnsToCompleteTerraform(terraform)} turns)";
+				int turns = unit.TurnsToCompleteTerraform(terraform);
+				value.button.TooltipText = TrPlural("{1} ({0} turn)", "{1} ({0} turns)", turns, value.baseTooltip);
 			} else {
 				log.Warning("Could not find button " + actionKey);
 			}

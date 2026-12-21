@@ -3,6 +3,7 @@ using System;
 using System.Diagnostics;
 using C7GameData;
 using Serilog;
+using static Localization;
 
 public partial class CivilizationDestroyed : Popup {
 	string civNoun = "";
@@ -28,15 +29,15 @@ public partial class CivilizationDestroyed : Popup {
 		AddChild(advisorHead);
 
 		AddBackground(530, 150, 110);
-		AddHeader("Military Advisor", 120);
+		AddHeader(Tr("Military Advisor"), 120);
 
 		Label message = new() {
-			Text = "The " + civNoun + " have been destroyed."
+			Text = TrFormat("The {0} have been destroyed.", civNoun)
 		};
 		message.SetPosition(new Vector2(25, 170));
 		AddChild(message);
 
-		AddButton("Very well.", 215, ContinueAction);
+		AddButton(Tr("Very well."), 215, ContinueAction);
 	}
 
 	private void ContinueAction() {

@@ -5,6 +5,7 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using ConvertCiv3Media;
+using static Localization;
 
 public partial class TradeOfferUi : Tree {
 	TreeItem peaceTreaty;
@@ -31,7 +32,7 @@ public partial class TradeOfferUi : Tree {
 		if (requiresPeaceTreaty) {
 			peaceTreaty = this.CreateItem(root);
 			peaceTreaty.SetTextAlignment(0, alignment);
-			peaceTreaty.SetText(0, "Peace Treaty");
+			peaceTreaty.SetText(0, Tr("Peace Treaty"));
 		}
 
 		// Add tree items for all the possible things that could be traded - we
@@ -74,7 +75,7 @@ public partial class TradeOfferUi : Tree {
 					}
 					if (gold > playerGold || gold <= 0) {
 						GetParent<DealScreen>().GetParent<Diplomacy>().popupOverlay
-							.ShowPopup(new InformationalPopup("Insufficient gold"),
+							.ShowPopup(new InformationalPopup(Tr("Insufficient gold")),
 									   PopupOverlay.PopupCategory.Advisor);
 						return;
 					}
@@ -85,8 +86,8 @@ public partial class TradeOfferUi : Tree {
 				};
 
 				GetParent<DealScreen>().GetParent<Diplomacy>().popupOverlay
-					.ShowPopup(new TextDialog("Enter amount...",
-											"Gold: ", "" + currentOffer.gold.Value,
+					.ShowPopup(new TextDialog(Tr("Enter amount..."),
+											Tr("Gold: "), "" + currentOffer.gold.Value,
 											BoxContainer.AlignmentMode.Center,
 											handleTextInput),
 								PopupOverlay.PopupCategory.Advisor);
@@ -110,7 +111,7 @@ public partial class TradeOfferUi : Tree {
 
 	public void RefreshUiForOffer() {
 		if (currentOffer.gold.HasValue) {
-			lumpSumGold.SetText(0, $"{currentOffer.gold.Value} gold");
+			lumpSumGold.SetText(0, TrFormat("{0} gold", currentOffer.gold.Value));
 			lumpSumGold.Visible = true;
 		} else {
 			lumpSumGold.Visible = false;

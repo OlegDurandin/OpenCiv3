@@ -25,7 +25,7 @@ public partial class ConsoleButton : Control {
 			TextureNormal = TextureLoader.Load("ui.console.normal"),
 			TextureHover = TextureLoader.Load("ui.console.hover"),
 			TexturePressed = TextureLoader.Load("ui.console.pressed"),
-			TooltipText = tooltipText
+			TooltipText = Localization.Tr(tooltipText)
 		};
 		button.Pressed += () => {
 			EmitSignal(SignalName.Pressed);
@@ -36,7 +36,8 @@ public partial class ConsoleButton : Control {
 		};
 
 		Label label = new() {
-			Text = text,
+			// One-letter abbreviations need a context: alone they are ambiguous.
+			Text = Tr(text, "Status button"),
 			OffsetLeft = 3,
 			OffsetTop = -3,
 			MouseFilter = MouseFilterEnum.Ignore

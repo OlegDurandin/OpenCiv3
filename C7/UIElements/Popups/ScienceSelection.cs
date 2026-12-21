@@ -3,6 +3,7 @@ using C7GameData;
 using C7Engine;
 using System.Collections.Generic;
 using static C7Engine.MsgChooseResearch;
+using static Localization;
 
 public partial class ScienceSelection : Popup {
 	Player player;
@@ -30,12 +31,12 @@ public partial class ScienceSelection : Popup {
 
 		AddTexture(width, height);
 		AddBackground(width, height - 110, 110);
-		AddHeader("Science Advisor", 120);
+		AddHeader(Tr("Science Advisor"), 120);
 
 		Label messageLabel = new();
 		messageLabel.Text = claimingFreeTech
-			? "You have earned a free advance. Choose a technology:"
-			: "What shall we explore now?";
+			? Tr("You have earned a free advance. Choose a technology:")
+			: Tr("What shall we explore now?");
 		messageLabel.SetPosition(new Vector2(25, 160));
 		AddChild(messageLabel);
 
@@ -43,10 +44,10 @@ public partial class ScienceSelection : Popup {
 		AddChild(optionButton);
 		optionButton.SetPosition(new Vector2(25, 190));
 
-		AddButton("OK. Sounds good.", 235, () => {
+		AddButton(Tr("OK. Sounds good."), 235, () => {
 			Choose(SelectedTech);
 		});
-		AddButton("What's the big picture?", 265, () => {
+		AddButton(Tr("What's the big picture?"), 265, () => {
 			if (claimingFreeTech) {
 				GetParent<PopupOverlay>().SetAdvisorCloseAction(ClaimFreeTechFromCurrentResearch);
 			}
@@ -105,8 +106,9 @@ public partial class ScienceSelection : Popup {
 			optionButton.AddItem(tech.Name);
 		} else {
 			int turns = player.EstimateTurnsToResearch(gameData, tech);
-			string turnsStr = turns == int.MaxValue ? "--" : $"{turns}";
-			optionButton.AddItem($"{tech.Name} ({turnsStr} turns)");
+			optionButton.AddItem(turns == int.MaxValue
+				? TrFormat("{0} (-- turns)", tech.Name)
+				: TrPlural("{1} ({0} turn)", "{1} ({0} turns)", turns, tech.Name));
 		}
 		options.Add(tech);
 	}

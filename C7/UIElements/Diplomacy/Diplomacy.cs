@@ -5,6 +5,7 @@ using C7Engine;
 using Serilog;
 using ConvertCiv3Media;
 using System.Collections.Generic;
+using static Localization;
 
 
 // A container for all the diplomacy-related screens that aren't simple popups.
@@ -75,7 +76,7 @@ public partial class Diplomacy : CenterContainer {
 		leaderHead.SetPosition(new Vector2(512 - (115 * 1.7f) / 2, 59 + 120 - (115 * 1.7f) / 2));
 		node.AddChild(leaderHead);
 
-		string civNameText = $"{player.civilization.name} (Cautious)";
+		string civNameText = TrFormat("{0} (Cautious)", player.civilization.name);
 		Label civName = new();
 		civName.SetPosition(new Vector2(0, 330));
 		node.AddChild(civName);

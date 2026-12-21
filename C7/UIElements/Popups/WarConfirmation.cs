@@ -3,6 +3,7 @@ using System;
 using System.Diagnostics;
 using C7GameData;
 using Serilog;
+using static Localization;
 
 public partial class WarConfirmation : Popup {
 	Player opponent;
@@ -27,18 +28,18 @@ public partial class WarConfirmation : Popup {
 		AddChild(advisorHead);
 
 		AddBackground(530, 210, 110);
-		AddHeader("Foreign Advisor", 120);
+		AddHeader(Tr("Foreign Advisor"), 120);
 
 		Label warningMessage = new Label();
-		warningMessage.Text = $"This will cause war with the {opponent.civilization.noun}.\nAre you sure?";
+		warningMessage.Text = TrFormat("This will cause war with the {0}.\nAre you sure?", opponent.civilization.noun);
 		warningMessage.SetPosition(new Vector2(25, 170));
 		AddChild(warningMessage);
 
-		AddButton("I said DO IT!", 215, () => {
+		AddButton(Tr("I said DO IT!"), 215, () => {
 			action();
 			GetParent().EmitSignal(PopupOverlay.SignalName.HidePopup);
 		});
-		AddButton("No. You're right, perhaps we should reconsider.", 245, cancel);
+		AddButton(Tr("No. You're right, perhaps we should reconsider."), 245, cancel);
 	}
 
 	private void cancel() {
