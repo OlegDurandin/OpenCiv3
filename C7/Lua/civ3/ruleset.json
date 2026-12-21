@@ -3191,7 +3191,9 @@
       ],
       "unproducible": false,
       "flags": [
-        "rotateBeforeAttack"
+        "rotateBeforeAttack",
+        "sinkInSea",
+        "sinkInOcean"
       ],
       "categories": [
         "Sea"
@@ -3269,7 +3271,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "rotateBeforeAttack"
+        "rotateBeforeAttack",
+        "sinkInOcean"
       ],
       "categories": [
         "Sea"
@@ -7846,7 +7849,9 @@
       "unproducible": false,
       "flags": [
         "lethalSeaBombardment",
-        "startsGoldenAge"
+        "startsGoldenAge",
+        "sinkInSea",
+        "sinkInOcean"
       ],
       "categories": [
         "Sea"
@@ -8093,7 +8098,9 @@
       ],
       "unproducible": false,
       "flags": [
-        "rotateBeforeAttack"
+        "rotateBeforeAttack",
+        "sinkInSea",
+        "sinkInOcean"
       ],
       "categories": [
         "Sea"
@@ -12397,7 +12404,9 @@
     "scientificLeaderChance": 0.03,
     "scientificLeaderChanceForScientificCivs": 0.05,
     "maxScientificLeaders": 1,
-    "scienceAgeMultiplier": 1.25
+    "scienceAgeMultiplier": 1.25,
+    "sinkingChance": 0.5,
+    "sinkingChanceForSeafaringCivs": 0.25
   },
   "timeOptions": {
     "baseUnit": "years",

@@ -233,6 +233,17 @@ namespace C7GameData {
 			set => SetFlag(SaveUnitPrototype.Flag.Army, value);
 		}
 
+		// Early ships (Galley, Caravel, ...) that may sink if they end their
+		// turn on a sea or an ocean square. See MapUnit_Sinking.
+		public bool sinksInSea {
+			get => flags.Contains(SaveUnitPrototype.Flag.SinkInSea);
+			set => SetFlag(SaveUnitPrototype.Flag.SinkInSea, value);
+		}
+		public bool sinksInOcean {
+			get => flags.Contains(SaveUnitPrototype.Flag.SinkInOcean);
+			set => SetFlag(SaveUnitPrototype.Flag.SinkInOcean, value);
+		}
+
 		public HashSet<string> categories = new HashSet<string>();
 
 		public HashSet<UnitAction> actions = [];

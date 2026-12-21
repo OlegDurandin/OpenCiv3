@@ -23,6 +23,8 @@ namespace C7GameData.Save {
 			StartsGoldenAge,
 			Leader,
 			Army,
+			SinkInSea,
+			SinkInOcean,
 		}
 
 		public string name { get; set; }

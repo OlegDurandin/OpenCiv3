@@ -67,6 +67,13 @@ namespace C7GameData {
 		// as many turns as a golden age lasts.
 		public float ScienceAgeMultiplier = 1.25f;
 
+		// The chance that a ship that can sink (a Galley on a sea or an ocean
+		// square, a Caravel on an ocean square) is lost when it ends its turn
+		// there. The manual gives 50%. Seafaring ships sink less often, but no
+		// source says how much less: half the chance is our choice.
+		public float SinkingChance = .5f;
+		public float SinkingChanceForSeafaringCivs = .25f;
+
 		public int MinimumPopulationForWeLoveTheKing = 6; // smallest city that can celebrate "We Love the King Day"
 	}
 }

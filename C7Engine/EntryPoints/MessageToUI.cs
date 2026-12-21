@@ -308,6 +308,20 @@ namespace C7Engine {
 		}
 	}
 
+	// A ship that ended its turn where it could sink was lost, with
+	// everything it carried.
+	public class MsgUnitLostAtSea : MessageToUI {
+		public ID controllerId;
+		public string unitName;
+		public Tile location;
+
+		public MsgUnitLostAtSea(ID controllerId, string unitName, Tile location) {
+			this.controllerId = controllerId;
+			this.unitName = unitName;
+			this.location = location;
+		}
+	}
+
 	public class MsgScienceAgeStarted : MessageToUI {
 		public ID controllerId;
 

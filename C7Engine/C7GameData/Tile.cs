@@ -332,6 +332,10 @@ namespace C7GameData {
 			return baseTerrainType.isSea();
 		}
 
+		public bool IsOcean() {
+			return baseTerrainType.isOcean();
+		}
+
 		public bool IsFlatLand() {
 			return IsLand() && !overlayTerrainType.isHilly();
 		}
