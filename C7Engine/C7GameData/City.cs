@@ -1031,6 +1031,14 @@ namespace C7GameData {
 			Happy
 		};
 
+		// Civ3 editor help: the government's military police limit is how many
+		// "military units (units with attack rating greater than zero)" in a
+		// city reduce unhappiness. Only our own land units count.
+		public int MilitaryPoliceCount() {
+			int eligible = location.unitsOnTile.Count(u => u.owner == owner && u.IsLandUnit() && u.unitType.attack > 0);
+			return Math.Min(owner.government.militaryPoliceLimit, eligible);
+		}
+
 		// This function does the heavy lifting of happiness calculations,
 		// combining the various bonuses and penalties that affect citizen moods.
 		//
@@ -1074,9 +1082,9 @@ namespace C7GameData {
 			// Buildings in our other cities with an empire-wide effect.
 			unhappyToContentMoves += owner.GetNetContentFacesFromOtherCities(this);
 
-			// Depending on the government type, land defensive units can serve
-			// as military police.
-			unhappyToContentMoves += Math.Min(owner.government.militaryPoliceLimit, location.unitsOnTile.Count(x => x.CanDefendOnLand()));
+			// Depending on the government type, military units can serve as
+			// military police.
+			unhappyToContentMoves += MilitaryPoliceCount();
 
 			// Luxury spending moves content faces to happy faces.
 			//
