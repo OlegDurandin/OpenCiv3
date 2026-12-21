@@ -12685,6 +12685,10 @@
       "y": 332,
       "prerequisites": [
         "tech-3"
+      ],
+      "flags": [
+        "enablesDiplomats",
+        "enablesMilitaryAlliances"
       ]
     },
     {
@@ -12774,6 +12778,9 @@
       "prerequisites": [
         "tech-9",
         "tech-4"
+      ],
+      "flags": [
+        "enablesRightOfPassage"
       ]
     },
     {
@@ -12956,6 +12963,9 @@
       "y": 180,
       "prerequisites": [
         "tech-25"
+      ],
+      "flags": [
+        "enablesCommunicationTrading"
       ]
     },
     {
@@ -13083,6 +13093,9 @@
       "y": 361,
       "prerequisites": [
         "tech-33"
+      ],
+      "flags": [
+        "enablesMapTrading"
       ]
     },
     {
@@ -13179,7 +13192,11 @@
       "requiredForEraAdvancement": false,
       "smallIconPath": "Art\\tech chooser\\Icons\\51-Nationalism-small.pcx",
       "x": 75,
-      "y": 116
+      "y": 116,
+      "flags": [
+        "enablesMutualProtection",
+        "enablesTradeEmbargoes"
+      ]
     },
     {
       "name": "Steam Power",

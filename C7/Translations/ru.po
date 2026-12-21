@@ -770,6 +770,38 @@ msgstr "Золото ({0} в казне)"
 msgid "Lump sum"
 msgstr "Единовременно"
 
+#: res://UIElements/Diplomacy/TradeItems.cs
+msgid "Per turn"
+msgstr "Каждый ход"
+
+#: res://UIElements/Diplomacy/TradeItems.cs
+msgid "{0} gold per turn"
+msgstr "{0} зол. за ход"
+
+#: res://UIElements/Diplomacy/TradingTree.cs
+msgid "Luxuries"
+msgstr "Предметы роскоши"
+
+#: res://UIElements/Diplomacy/TradingTree.cs
+msgid "Maps"
+msgstr "Карты"
+
+#: res://UIElements/Diplomacy/TradeItems.cs
+msgid "World Map"
+msgstr "Карта мира"
+
+#: res://UIElements/Diplomacy/TradeItems.cs
+msgid "Territory Map"
+msgstr "Карта территорий"
+
+#: res://UIElements/Diplomacy/TradingTree.cs
+msgid "Communications"
+msgstr "Контакты"
+
+#: res://UIElements/Diplomacy/TradeItems.cs
+msgid "Contact with {0}"
+msgstr "Контакт: {0}"
+
 #: res://UIElements/Diplomacy/TradingTree.cs
 msgid "Technology"
 msgstr "Технологии"

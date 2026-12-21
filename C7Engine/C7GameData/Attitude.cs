@@ -184,7 +184,7 @@ public static class Attitude {
 		}
 	}
 
-	private static bool IsEmpty(TradeOffer offer) => (offer.gold ?? 0) == 0 && offer.techs.Count == 0;
+	private static bool IsEmpty(TradeOffer offer) => offer.IsEmpty();
 
 	private static void OnGift(GameData gameData, Player receiver, Player giver, TradeOffer gift) {
 		if (PlayerRelationship.TryGetRelationship(receiver, giver, out PlayerRelationship relationship)) {

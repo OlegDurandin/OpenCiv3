@@ -350,6 +350,9 @@ namespace C7GameData {
 			DeclareWar(this, other, isSneakAttack, currentTurn, refuseContactUntilTurn);
 			Attitude.OnWarDeclared(this, other, breaksTreaty, EngineStorage.gameData?.players ?? new List<Player>());
 
+			// War ends the deals, resources included.
+			EngineStorage.gameData?.InvalidateCachedTradeNetwork();
+
 			// Whenever war is declared, re-evaluate priorities.
 			turnsUntilPriorityReevaluation = 0;
 			other.turnsUntilPriorityReevaluation = 0;
@@ -545,6 +548,9 @@ namespace C7GameData {
 
 			other.AcquireTechs(gameData, ourOffer.techs);
 			this.AcquireTechs(gameData, theirOffer.techs);
+
+			Trade.Give(gameData, this, other, ourOffer);
+			Trade.Give(gameData, other, this, theirOffer);
 
 			Attitude.OnDeal(gameData, this, other, theirOffer, ourOffer);
 		}
@@ -797,6 +803,11 @@ namespace C7GameData {
 			// the gold accounting stuff in a struct, for one pass over the cities.
 			foreach (City city in cities) {
 				beakers += city.CurrentCommerceYield().beakers;
+			}
+
+			// A civ that can't pay what it promised stops paying first.
+			if (gold + CalculateGoldPerTurn() < 0) {
+				Trade.CancelGoldPerTurnDealsOf(this, gameData);
 			}
 
 			// Ensure we never go below 0 gold.

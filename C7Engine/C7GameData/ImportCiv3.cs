@@ -2081,6 +2081,13 @@ namespace C7GameData {
 				(t.BonusTechToFirstCivThatResearches, SaveTech.Flag.BonusTechToFirstCivThatResearches),
 				(t.EnablesBridges, SaveTech.Flag.EnablesBridges),
 				(t.DoublesWealthProduction, SaveTech.Flag.DoublesWealthProduction),
+				(t.EnablesDiplomats, SaveTech.Flag.EnablesDiplomats),
+				(t.EnablesMapTrading, SaveTech.Flag.EnablesMapTrading),
+				(t.EnablesCommunicationTrading, SaveTech.Flag.EnablesCommunicationTrading),
+				(t.EnablesRightOfPassage, SaveTech.Flag.EnablesRightOfPassage),
+				(t.EnablesMutualProtection, SaveTech.Flag.EnablesMutualProtection),
+				(t.EnablesMilitaryAlliances, SaveTech.Flag.EnablesMilitaryAlliances),
+				(t.EnablesTradeEmbargoes, SaveTech.Flag.EnablesTradeEmbargoes),
 			}
 			.Where(t => t.Item1)
 			.Select(t => t.Item2);

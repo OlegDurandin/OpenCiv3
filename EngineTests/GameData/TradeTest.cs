@@ -1,0 +1,288 @@
+using System.Collections.Generic;
+using System.Linq;
+using C7Engine;
+using C7GameData;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+// Trading gold per turn, resources, maps and contacts in a real generated game.
+public class TradeTest : IClassFixture<SaveGameFixture> {
+	private readonly C7GameData.GameData gameData;
+	private readonly Player seller;
+	private readonly Player buyer;
+	private readonly Player stranger;
+	private readonly City sellerCapital;
+	private readonly City buyerCapital;
+	private readonly Resource wine;
+	private readonly Resource silk;
+
+	public TradeTest(SaveGameFixture fixture) {
+		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(gameData);
+		EngineStorage.messagesToUI.Clear();
+
+		List<Player> ais = gameData.players.Where(p => !p.isHuman && !p.isBarbarians).ToList();
+		seller = ais[0];
+		buyer = ais[1];
+		stranger = ais[2];
+		seller.EnsureRelationshipExists(buyer);
+		seller.EnsureRelationshipExists(stranger);
+
+		List<Resource> luxuries = gameData.Resources.Where(r => r.Category == ResourceCategory.LUXURY && r.Prerequisite == null).ToList();
+		wine = luxuries[0];
+		silk = luxuries[1];
+
+		(sellerCapital, buyerCapital) = TwoCitiesWithARoad();
+	}
+
+	// Two capitals four squares apart, with a road between them.
+	private (City, City) TwoCitiesWithARoad() {
+		TerrainImprovement road = gameData.terrainImprovements.Find(t => t.key == Tile.TileOverlays.ROAD);
+		foreach (Tile a in gameData.map.tiles.Where(IsFreeLand)) {
+			foreach (Tile b in gameData.map.tiles.Where(t => IsFreeLand(t) && t.DistanceTo(a) == 4)) {
+				List<Tile> path = LandPath(a, b);
+				if (path == null) {
+					continue;
+				}
+				City first = CityInteractions.BuildCity(a, seller, "Seller Town");
+				City second = CityInteractions.BuildCity(b, buyer, "Buyer Town");
+				foreach (Tile t in path) {
+					t.overlays.Add(road);
+				}
+				gameData.InvalidateCachedTradeNetwork();
+				return (first, second);
+			}
+		}
+		throw new System.Exception("No room for two cities");
+	}
+
+	private bool IsFreeLand(Tile t) => t.IsLand() && t.IsAllowCities() && t.cityAtTile == null && t.unitsOnTile.Count == 0;
+
+	private static List<Tile> LandPath(Tile from, Tile to) {
+		List<Tile> path = new() { from };
+		Tile current = from;
+		while (current != to) {
+			Tile next = current.neighbors.Values.Where(t => t != Tile.NONE && t.IsLand())
+				.OrderBy(t => t.DistanceTo(to)).FirstOrDefault();
+			if (next == null || next.DistanceTo(to) >= current.DistanceTo(to)) {
+				return null;
+			}
+			path.Add(next);
+			current = next;
+		}
+		return path;
+	}
+
+	// Puts the resource under the city and on a roaded square next to it.
+	private void GiveSources(City city, Resource resource, int count) {
+		List<Tile> squares = new() { city.location };
+		squares.AddRange(city.location.neighbors.Values.Where(t => t != Tile.NONE && t.IsLand() && t.cityAtTile == null));
+		TerrainImprovement road = gameData.terrainImprovements.Find(t => t.key == Tile.TileOverlays.ROAD);
+		foreach (Tile t in squares.Take(count)) {
+			t.Resource = resource;
+			t.owningCity = city;
+			t.overlays.Add(road);
+		}
+		gameData.InvalidateCachedTradeNetwork();
+	}
+
+	private bool Has(City city, Resource resource) {
+		return gameData.GetTradeNetwork().GetResourcesAvailableToCity(city.owner, city).ContainsKey(resource);
+	}
+
+	private void Sell(Resource resource) {
+		TradeOffer goods = new();
+		goods.resources.Add(resource);
+		buyer.ExecuteDeal(gameData, seller, goods, new TradeOffer());
+	}
+
+	private void KnowTech(Player p, System.Func<Tech, bool> flag) {
+		p.knownTechs.Add(gameData.techs.First(flag).id);
+	}
+
+	[Fact]
+	public void ASurplusLuxuryIsForSale() {
+		GiveSources(sellerCapital, wine, 2);
+
+		Assert.Contains(wine, Trade.ResourcesFor(gameData, seller, buyer));
+		Assert.Empty(Trade.ResourcesFor(gameData, buyer, seller));
+	}
+
+	[Fact]
+	public void TheLastSourceIsNotForSale() {
+		GiveSources(sellerCapital, wine, 1);
+
+		Assert.Empty(Trade.ResourcesFor(gameData, seller, buyer));
+	}
+
+	[Fact]
+	public void NothingIsForSaleWithoutATradeRoute() {
+		GiveSources(sellerCapital, wine, 2);
+		foreach (Tile t in gameData.map.tiles.Where(t => t.HasRoad() && t.cityAtTile == null)) {
+			t.overlays.Remove(t.overlays.ImprovementAtLayer(TerrainImprovement.Layer.Roads));
+		}
+		gameData.InvalidateCachedTradeNetwork();
+
+		Assert.Empty(Trade.ResourcesFor(gameData, seller, buyer));
+	}
+
+	[Fact]
+	public void ABoughtLuxuryReachesTheBuyerForTheLengthOfTheDeal() {
+		GiveSources(sellerCapital, wine, 2);
+
+		Sell(wine);
+
+		Assert.True(Has(buyerCapital, wine));
+		Assert.True(Has(sellerCapital, wine));
+		Assert.Empty(Trade.ResourcesFor(gameData, seller, buyer));
+
+		gameData.turn += Trade.DealDuration(gameData) - 1;
+		Trade.ExpireDeals(gameData);
+		Assert.True(Has(buyerCapital, wine));
+
+		gameData.turn += 1;
+		Trade.ExpireDeals(gameData);
+		Assert.False(Has(buyerCapital, wine));
+		Assert.True(PlayerRelationship.AtPeace(seller, buyer));
+	}
+
+	[Fact]
+	public void TheSellerKeepsOnlyWhatItDidntSell() {
+		GiveSources(sellerCapital, wine, 3);
+
+		Sell(wine);
+
+		Assert.Equal(1, gameData.GetTradeNetwork().SurplusOf(seller, wine));
+	}
+
+	[Fact]
+	public void WarCutsTradeOff() {
+		GiveSources(sellerCapital, wine, 2);
+		Sell(wine);
+
+		seller.DeclareWarOn(buyer, gameData.turn);
+
+		Assert.False(Has(buyerCapital, wine));
+	}
+
+	[Fact]
+	public void GoldPerTurnIsPaidForTheLengthOfTheDeal() {
+		TradeOffer payment = new() { goldPerTurn = 5 };
+		buyer.ExecuteDeal(gameData, seller, payment, new TradeOffer());
+
+		Assert.Equal(5, seller.AggregateFlows().toOtherCivs);
+		Assert.Equal(5, buyer.AggregateFlows().fromOtherCivs);
+
+		gameData.turn += Trade.DealDuration(gameData);
+		Trade.ExpireDeals(gameData);
+		Assert.Equal(0, seller.AggregateFlows().toOtherCivs);
+		Assert.Equal(0, buyer.AggregateFlows().fromOtherCivs);
+	}
+
+	[Fact]
+	public void ACivThatCantPayStopsPaying() {
+		TradeOffer payment = new() { goldPerTurn = 500 };
+		buyer.ExecuteDeal(gameData, seller, payment, new TradeOffer());
+		seller.gold = 0;
+
+		seller.DoPerTurnFinanceUpdates(gameData);
+
+		Assert.True(seller.gold >= 0);
+		Assert.Equal(0, seller.AggregateFlows().toOtherCivs);
+		Assert.Equal(0, buyer.AggregateFlows().fromOtherCivs);
+		Assert.True(PlayerRelationship.AtPeace(seller, buyer));
+	}
+
+	[Fact]
+	public void MapsNeedNavigationOnBothSides() {
+		seller.tileKnowledge.AddTileToKnown(sellerCapital.location, true);
+		Assert.False(Trade.CanGiveWorldMap(seller, buyer));
+
+		KnowTech(seller, t => t.EnablesMapTrading);
+		Assert.False(Trade.CanGiveWorldMap(seller, buyer));
+
+		KnowTech(buyer, t => t.EnablesMapTrading);
+		Assert.True(Trade.CanGiveWorldMap(seller, buyer));
+	}
+
+	[Fact]
+	public void TheWorldMapShowsEverythingTheGiverKnows() {
+		KnowTech(seller, t => t.EnablesMapTrading);
+		KnowTech(buyer, t => t.EnablesMapTrading);
+		Tile far = gameData.map.tiles.First(t => !buyer.tileKnowledge.isTileKnown(t) && t.cityAtTile == null);
+		seller.tileKnowledge.AddTilesToKnown(new[] { far }, true);
+
+		buyer.ExecuteDeal(gameData, seller, new TradeOffer() { worldMap = true }, new TradeOffer());
+
+		Assert.True(buyer.tileKnowledge.isTileKnown(far));
+		Assert.False(Trade.CanGiveWorldMap(seller, buyer));
+	}
+
+	[Fact]
+	public void TheTerritoryMapShowsOnlyTheGiversLand() {
+		KnowTech(seller, t => t.EnablesMapTrading);
+		KnowTech(buyer, t => t.EnablesMapTrading);
+		gameData.UpdateTileOwners();
+		seller.tileKnowledge.AddTileToKnown(sellerCapital.location, true);
+		Tile outside = gameData.map.tiles.First(t => !buyer.tileKnowledge.isTileKnown(t) && t.OwningPlayer() == null);
+		seller.tileKnowledge.AddTilesToKnown(new[] { outside }, true);
+
+		buyer.ExecuteDeal(gameData, seller, new TradeOffer() { territoryMap = true }, new TradeOffer());
+
+		Assert.True(buyer.tileKnowledge.isTileKnown(sellerCapital.location));
+		Assert.False(buyer.tileKnowledge.isTileKnown(outside));
+	}
+
+	[Fact]
+	public void ContactsNeedPrintingPressAndIntroduceStrangers() {
+		Assert.Empty(Trade.ContactsFor(gameData, seller, buyer));
+
+		KnowTech(seller, t => t.EnablesCommunicationTrading);
+		KnowTech(buyer, t => t.EnablesCommunicationTrading);
+		Assert.Contains(stranger, Trade.ContactsFor(gameData, seller, buyer));
+
+		TradeOffer introduction = new();
+		introduction.contacts.Add(stranger);
+		buyer.ExecuteDeal(gameData, seller, introduction, new TradeOffer());
+
+		Assert.True(buyer.playerRelationships.ContainsKey(stranger.id));
+		Assert.True(PlayerRelationship.AtPeace(buyer, stranger));
+		Assert.DoesNotContain(stranger, Trade.ContactsFor(gameData, seller, buyer));
+	}
+
+	[Fact]
+	public void TheNewItemsHaveAGoldValue() {
+		TradeOffer offer = new() { goldPerTurn = 3, worldMap = true };
+		offer.resources.Add(wine);
+
+		int value = offer.GoldEquivalentFor(gameData, buyer);
+
+		Assert.Equal(3 * 20 + Trade.ResourceValue(gameData, wine, buyer) + Trade.WorldMapValue(buyer), value);
+		Assert.False(offer.IsEmpty());
+	}
+
+	[Fact]
+	public void AIsSwapResourcesTheyLack() {
+		GiveSources(sellerCapital, wine, 2);
+		GiveSources(buyerCapital, silk, 2);
+
+		PlayerAI.AttemptResourceTrades(buyer, gameData);
+
+		Assert.True(Has(buyerCapital, wine));
+		Assert.True(Has(sellerCapital, silk));
+	}
+
+	[Fact]
+	public void AnAIBuysAResourceForGold() {
+		GiveSources(sellerCapital, wine, 2);
+		buyer.gold = 500;
+		int sellerGold = seller.gold;
+
+		PlayerAI.AttemptResourceTrades(buyer, gameData);
+
+		Assert.True(Has(buyerCapital, wine));
+		Assert.True(seller.gold > sellerGold);
+	}
+}

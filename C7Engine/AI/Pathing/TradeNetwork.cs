@@ -30,13 +30,94 @@ namespace C7Engine.Pathing {
 	// TODO: Handle harbors and airports
 	// TODO: Account for passing through the borders of civs we're at war with
 	// TODO: Invalidate the trade network when war status changes.
+	//
+	// Resources traded with other civs (see Trade) reach only the cities
+	// connected to the capital, and leave from there.
 	public class TradeNetwork {
 		private Dictionary<Player, Dictionary<City, TradeNetworkSegment>> segments = new();
+		private Dictionary<Player, Dictionary<Resource, int>> imports = new();
+		private Dictionary<Player, Dictionary<Resource, int>> exports = new();
 
 		public TradeNetwork(GameData gameData) {
 			foreach (Player p in gameData.players) {
 				ComputeTradeNetwork(p);
+				CountTradedResources(p, gameData);
 			}
+		}
+
+		private void CountTradedResources(Player player, GameData gameData) {
+			imports[player] = new();
+			exports[player] = new();
+			foreach (PlayerRelationship relationship in player.playerRelationships.Values) {
+				foreach (MultiTurnDeal deal in relationship.multiTurnDeals) {
+					if (deal.dealSubType != DealSubType.ResourcePerTurn && deal.dealSubType != DealSubType.LuxuryPerTurn) {
+						continue;
+					}
+					Resource resource = gameData.Resources.Find(r => r.Key == deal.resourcePerTurn);
+					if (resource == null) {
+						continue;
+					}
+					Dictionary<Resource, int> counts = deal.dealDetails == DealDetails.Inbound ? imports[player] : exports[player];
+					counts[resource] = counts.GetValueOrDefault(resource) + 1;
+				}
+			}
+		}
+
+		private static City CapitalOf(Player p) {
+			return p.cities.Find(x => x.IsCapital()) ?? p.cities.FirstOrDefault();
+		}
+
+		private TradeNetworkSegment CapitalSegment(Player p) {
+			City capital = CapitalOf(p);
+			if (capital == null || !segments.TryGetValue(p, out var playerSegments)) {
+				return null;
+			}
+			return playerSegments.GetValueOrDefault(capital);
+		}
+
+		// The resources of a segment, with the ones traded away taken out and
+		// the ones bought put in if it is the capital's.
+		private Dictionary<Resource, int> CountsFor(Player player, TradeNetworkSegment segment) {
+			Dictionary<Resource, int> result = new(segment.resourceCounts);
+			if (segment != CapitalSegment(player)) {
+				return result;
+			}
+			foreach ((Resource r, int count) in exports.GetValueOrDefault(player) ?? new()) {
+				result[r] = result.GetValueOrDefault(r) - count;
+			}
+			foreach ((Resource r, int count) in imports.GetValueOrDefault(player) ?? new()) {
+				result[r] = result.GetValueOrDefault(r) + count;
+			}
+			foreach (Resource r in result.Where(kv => kv.Value <= 0).Select(kv => kv.Key).ToList()) {
+				result.Remove(r);
+			}
+			return result;
+		}
+
+		// How many sources of the resource the player could still sell: its
+		// own sources connected to the capital, less those already sold, less
+		// the one it keeps.
+		public int SurplusOf(Player player, Resource resource) {
+			TradeNetworkSegment segment = CapitalSegment(player);
+			if (segment == null) {
+				return 0;
+			}
+			int own = segment.resourceCounts.GetValueOrDefault(resource);
+			int sold = exports.GetValueOrDefault(player)?.GetValueOrDefault(resource) ?? 0;
+			return Math.Max(0, own - sold - 1);
+		}
+
+		// Whether the player's capital has the resource, its own or bought.
+		public bool CapitalHasAccess(Player player, Resource resource) {
+			TradeNetworkSegment segment = CapitalSegment(player);
+			return segment != null && CountsFor(player, segment).ContainsKey(resource);
+		}
+
+		// Whether a trade route joins the two capitals.
+		public bool CapitalsConnected(Player a, Player b) {
+			TradeNetworkSegment segment = CapitalSegment(a);
+			City theirCapital = CapitalOf(b);
+			return segment != null && theirCapital != null && segment.tiles.Contains(theirCapital.location);
 		}
 
 		private void ComputeTradeNetwork(Player player) {
@@ -80,7 +161,7 @@ namespace C7Engine.Pathing {
 		public Dictionary<Resource, int> GetResourcesAvailableToCity(Player player, City city) {
 			TradeNetworkSegment segment = segments[player][city];
 			Dictionary<Resource, int> result = new();
-			foreach ((Resource r, int count) in segment.resourceCounts) {
+			foreach ((Resource r, int count) in CountsFor(player, segment)) {
 				if (player.KnowsAboutResource(r)) {
 					result[r] = count;
 				}
@@ -93,8 +174,8 @@ namespace C7Engine.Pathing {
 				return false;
 			}
 
-			foreach (TradeNetworkSegment segment in segments[p].Values) {
-				if (segment.tiles.Contains(t) && segment.resourceCounts.TryGetValue(r, out int count) && count > 0) {
+			foreach (TradeNetworkSegment segment in segments[p].Values.Distinct()) {
+				if (segment.tiles.Contains(t) && CountsFor(p, segment).TryGetValue(r, out int count) && count > 0) {
 					return true;
 				}
 			}
