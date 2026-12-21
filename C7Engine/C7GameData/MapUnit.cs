@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using C7Engine;
+using C7GameData.Save;
 using Serilog;
 using static C7GameData.PlayerRelationship;
 
@@ -365,16 +366,46 @@ namespace C7GameData {
 			return GetAttackAnimationDirection(attackDirection.Reversed());
 		}
 
+		// How many hit points this unit regains when it rests a turn on the
+		// given tile. Per the Civ3 manual:
+		// - Units heal faster in cities, and in one of our cities a Barracks
+		//   (ground), Harbor (sea) or Airport (air) restores them to full
+		//   strength in a single turn.
+		// - Units don't heal inside the borders of a foreign civilization,
+		//   unless we have a wonder allowing it (Battlefield Medicine).
+		// - Ships only heal in cities.
 		public int HealRateAt(Tile location) {
 			GameData gD = EngineStorage.gameData;
 			City city = location.cityAtTile;
 			bool inFriendlyCity = (city != null) && (city != City.NONE) && owner.IsAtPeaceWith(city.owner);
-			if (inFriendlyCity)
+			if (inFriendlyCity) {
+				if (city.owner == owner && CityCanRepair(city)) {
+					return maxHitPoints;
+				}
 				return gD.healRateInCity;
-			if (unitType.categories.Contains("Sea"))
+			}
+			if (IsWaterUnit())
 				return 0;
-			return gD.healRateInNeutralField;
-			// TODO: Consider friendly/neutral/enemy territory once that's implemented, barracks, the Red Cross
+
+			Player territoryOwner = location.OwningPlayer();
+			if (territoryOwner == null) {
+				return gD.healRateInNeutralField;
+			}
+			if (territoryOwner == owner) {
+				return gD.healRateInFriendlyField;
+			}
+			if (owner.OwnsBuilding(b => b.HasWonderFlag(SaveBuilding.WonderFlag.AllowsEnemyTerritoryHealing))) {
+				return gD.healRateInNeutralField;
+			}
+			return gD.healRateInHostileField;
+		}
+
+		// Whether the city has a building that fully repairs this kind of unit.
+		private bool CityCanRepair(City city) {
+			return city.GetBuildings().Any(cb => !cb.building.IsObsolete(owner)
+				&& ((IsLandUnit() && cb.building.providesVeteranGroundUnits)
+					|| (IsWaterUnit() && cb.building.providesVeteranSeaUnits)
+					|| (IsAirUnit() && cb.building.providesVeteranAirUnits)));
 		}
 
 		public enum Intent {
