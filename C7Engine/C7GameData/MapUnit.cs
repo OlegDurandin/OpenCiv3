@@ -682,6 +682,9 @@ namespace C7GameData {
 			if (owner.IsIndustrious()) {
 				progressPerTurn *= 1.5f;
 			}
+			if (owner.government != null) {
+				progressPerTurn *= owner.government.WorkerSpeedMultiplier();
+			}
 			return progressPerTurn;
 		}
 

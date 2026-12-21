@@ -67,7 +67,16 @@ namespace C7GameData {
 
 		public int draftLimit;
 		public int militaryPoliceLimit;
+		// How fast workers work under this government, in steps of 50%: in the
+		// Civ3 rules Anarchy has 1 (50%), most governments 2 (100%), Democracy
+		// 3 (150%) and Fascism 4 (200%).
 		public int workerRate;
+
+		// Multiplier on worker speed, 1.0 being the normal speed. Rulesets
+		// without a worker rate work at normal speed.
+		public float WorkerSpeedMultiplier() {
+			return workerRate > 0 ? workerRate / 2f : 1f;
+		}
 
 		public bool allUnitsFree;
 		public int freeUnitsPerTown;
