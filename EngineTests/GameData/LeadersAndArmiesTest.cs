@@ -1,0 +1,390 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using C7Engine;
+using C7GameData;
+using C7GameData.Save;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+// Civ3's military great leaders and armies: an elite unit's victory can
+// produce a leader, a leader can create an army or finish a building, and an
+// army carries up to three units that move and fight as one.
+public class LeadersAndArmiesTest : IClassFixture<SaveGameFixture>, IDisposable {
+	private readonly C7GameData.GameData gameData;
+	private readonly Player us;
+	private readonly Player them;
+	private readonly Player barbarians;
+	private readonly Random originalRng = C7GameData.GameData.rng;
+
+	private class FixedRandom(double value) : Random {
+		public override double NextDouble() => value;
+	}
+
+	// Returns the given values in order, then the last one forever.
+	private class SequenceRandom(params double[] values) : Random {
+		private int next;
+		public override double NextDouble() => values[Math.Min(next++, values.Length - 1)];
+	}
+
+	public LeadersAndArmiesTest(SaveGameFixture fixture) {
+		EngineStorage.animationsEnabled = false;
+		// Engine message queue is static; parallelization is disabled repo-wide (XunitSettings.cs)
+		EngineStorage.messagesToUI.Clear();
+		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(gameData);
+		// AI players avoid the human-only "unexplored tile" movement rules.
+		us = gameData.players.First(p => !p.isHuman && !p.isBarbarians);
+		them = gameData.players.First(p => p != us && !p.isHuman && !p.isBarbarians);
+		barbarians = gameData.players.First(p => p.isBarbarians);
+		us.DeclareWarOn(them, 0);
+	}
+
+	public void Dispose() {
+		C7GameData.GameData.rng = originalRng;
+		EngineStorage.messagesToUI.Clear();
+	}
+
+	private UnitPrototype Unit(string name) => gameData.unitPrototypes.Find(u => u.name == name);
+
+	private MapUnit Spawn(Player owner, string unitName, Tile tile) {
+		MapUnit unit = gameData.SpawnUnit(owner, Unit(unitName), tile);
+		unit.hitPointsRemaining = unit.maxHitPoints;
+		unit.OnBeginTurn();
+		return unit;
+	}
+
+	private void MakeElite(MapUnit unit) {
+		ExperienceLevel elite = gameData.experienceLevels.Last();
+		unit.experienceLevel = elite;
+		unit.experienceLevelKey = elite.key;
+		unit.hitPointsRemaining = unit.maxHitPoints;
+	}
+
+	private static bool IsFree(Tile t) => t.IsLand() && t.unitsOnTile.Count == 0 && !t.HasCity();
+
+	// Two adjacent empty land tiles away from everyone's cities and units.
+	private (Tile from, Tile to, TileDirection direction) Battlefield() {
+		foreach (Tile from in gameData.map.tiles.Where(IsFree)) {
+			if (from.neighbors.Values.Any(n => n.unitsOnTile.Count > 0 || n.HasCity()))
+				continue;
+			foreach (KeyValuePair<TileDirection, Tile> neighbor in from.neighbors) {
+				if (IsFree(neighbor.Value) && neighbor.Value.neighbors.Values.All(n => n == from || n.unitsOnTile.Count == 0))
+					return (from, neighbor.Value, neighbor.Key);
+			}
+		}
+		throw new Exception("no free land for a battle");
+	}
+
+	private City Found(Player owner, string name) {
+		Tile site = gameData.map.tiles
+			.Where(t => IsFree(t) && t.cityAtTile == null)
+			.First(t => gameData.cities.All(c => c.location.DistanceTo(t) >= 3));
+		return CityInteractions.BuildCity(site, owner, name);
+	}
+
+	private void GiveCities(Player owner, int count) {
+		while (owner.cities.Count < count) {
+			Found(owner, $"City {owner.cities.Count}");
+		}
+	}
+
+	// An army in one of our cities with the given units loaded into it.
+	private MapUnit ArmyWith(City city, params string[] units) {
+		MapUnit army = Spawn(us, "Army", city.location);
+		foreach (string name in units) {
+			Spawn(us, name, city.location).BoardTransport(army);
+		}
+		return army;
+	}
+
+	[Fact]
+	public void LeadersAndArmiesAreImported() {
+		Assert.True(Unit("Leader").isLeader);
+		Assert.Contains(UnitAction.BuildArmy, Unit("Leader").actions);
+		Assert.Contains(UnitAction.HurryBuilding, Unit("Leader").actions);
+		Assert.True(Unit("Army").isArmy);
+		Assert.False(Unit("Army").actions.Contains(UnitAction.Unload));
+		Assert.False(Unit("Warrior").isLeader);
+		Assert.False(Unit("Warrior").isArmy);
+
+		Assert.Equal("Leader", gameData.rules.BattleCreatedUnit);
+		Assert.Equal("Army", gameData.rules.BuildArmyUnit);
+		Assert.Equal(4, gameData.rules.CitiesNeededToSupportAnArmy);
+		Assert.Equal("Trajan", gameData.civilizations.Find(c => c.name == "Rome").greatLeaderNames[0]);
+	}
+
+	[Fact]
+	public async Task AnEliteUnitsVictoryCanProduceALeader() {
+		(Tile from, Tile to, TileDirection direction) = Battlefield();
+		MapUnit hero = Spawn(us, "Swordsman", from);
+		MakeElite(hero);
+		Spawn(them, "Warrior", to);
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		await hero.Move(direction);
+
+		MapUnit leader = us.units.Single(u => u.unitType.isLeader);
+		Assert.Equal(from, leader.location);
+		Assert.Equal(us.civilization.greatLeaderNames.FirstOrDefault() ?? "Leader", leader.name);
+		Assert.Equal(1, us.greatLeadersCreated);
+		Assert.True(hero.hasProducedLeader);
+	}
+
+	[Fact]
+	public async Task OnlyUnitsThatWereAlreadyEliteProduceLeaders() {
+		(Tile from, Tile to, TileDirection direction) = Battlefield();
+		MapUnit veteran = Spawn(us, "Swordsman", from);
+		veteran.experienceLevel = gameData.experienceLevels[^2];
+		veteran.experienceLevelKey = veteran.experienceLevel.key;
+		Spawn(them, "Warrior", to);
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		await veteran.Move(direction);
+
+		// The victory made it elite, but too late for a leader.
+		Assert.Equal(gameData.experienceLevels.Last(), veteran.experienceLevel);
+		Assert.DoesNotContain(us.units, u => u.unitType.isLeader);
+	}
+
+	[Fact]
+	public async Task BeatingBarbariansProducesNoLeader() {
+		(Tile from, Tile to, TileDirection direction) = Battlefield();
+		MapUnit hero = Spawn(us, "Swordsman", from);
+		MakeElite(hero);
+		Spawn(barbarians, "Warrior", to);
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		await hero.Move(direction);
+
+		Assert.DoesNotContain(us.units, u => u.unitType.isLeader);
+	}
+
+	[Fact]
+	public async Task ACivilizationHasOneLeaderAtATime() {
+		(Tile from, Tile to, TileDirection direction) = Battlefield();
+		Spawn(us, "Leader", from);
+		MapUnit hero = Spawn(us, "Swordsman", from);
+		MakeElite(hero);
+		Spawn(them, "Warrior", to);
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		await hero.Move(direction);
+
+		Assert.Single(us.units, u => u.unitType.isLeader);
+		Assert.False(hero.hasProducedLeader);
+	}
+
+	[Fact]
+	public async Task AUnitOnlyProducesOneLeader() {
+		(Tile from, Tile to, TileDirection direction) = Battlefield();
+		MapUnit hero = Spawn(us, "Swordsman", from);
+		MakeElite(hero);
+		hero.hasProducedLeader = true;
+		Spawn(them, "Warrior", to);
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		await hero.Move(direction);
+
+		Assert.DoesNotContain(us.units, u => u.unitType.isLeader);
+	}
+
+	[Fact]
+	public void ALeaderBuildsAnArmyWhenTheCivilizationCanSupportIt() {
+		GiveCities(us, 4);
+		City city = us.cities[0];
+		MapUnit leader = Spawn(us, "Leader", city.location);
+		Assert.Contains(UnitAction.BuildArmy, leader.GetAvailableActions());
+
+		MapUnit army = leader.BuildArmy();
+
+		Assert.NotNull(army);
+		Assert.True(army.IsArmy());
+		Assert.Equal(city.location, army.location);
+		Assert.DoesNotContain(leader, us.units);
+	}
+
+	[Fact]
+	public void ALeaderKeepsItselfWhenThereAreTooFewCitiesForAnArmy() {
+		GiveCities(us, 3);
+		MapUnit leader = Spawn(us, "Leader", us.cities[0].location);
+
+		Assert.Null(leader.BuildArmy());
+		Assert.Contains(leader, us.units);
+		Assert.DoesNotContain(us.units, u => u.IsArmy());
+	}
+
+	[Fact]
+	public void ALeaderOnlyActsInOurCities() {
+		(Tile from, _, _) = Battlefield();
+		MapUnit leader = Spawn(us, "Leader", from);
+
+		Assert.DoesNotContain(UnitAction.BuildArmy, leader.GetAvailableActions());
+		Assert.DoesNotContain(UnitAction.HurryBuilding, leader.GetAvailableActions());
+	}
+
+	[Fact]
+	public void ALeaderFinishesABuildingButNotAGreatWonder() {
+		GiveCities(us, 1);
+		City city = us.cities[0];
+		MapUnit leader = Spawn(us, "Leader", city.location);
+
+		city.SetItemBeingProduced(gameData.Buildings.Find(b => b.IsGreatWonder()));
+		Assert.False(leader.CanHurryBuilding());
+
+		city.SetItemBeingProduced(Unit("Warrior"));
+		Assert.False(leader.CanHurryBuilding());
+
+		Building barracks = gameData.Buildings.Find(b => b.name == "Barracks");
+		city.SetItemBeingProduced(barracks);
+		Assert.True(leader.HurryBuilding());
+		Assert.Equal(us.ShieldCost(barracks), city.shieldsStored);
+		Assert.DoesNotContain(leader, us.units);
+	}
+
+	[Fact]
+	public void OnlyLandCombatUnitsJoinAnArmyAndOnlyInACity() {
+		GiveCities(us, 1);
+		City city = us.cities[0];
+		MapUnit army = Spawn(us, "Army", city.location);
+
+		Assert.Contains(army, Spawn(us, "Swordsman", city.location).GetTransportsToBoard(city.location));
+		Assert.DoesNotContain(army, Spawn(us, "Settler", city.location).GetTransportsToBoard(city.location));
+		Assert.DoesNotContain(army, Spawn(us, "Worker", city.location).GetTransportsToBoard(city.location));
+		Assert.DoesNotContain(army, Spawn(us, "Catapult", city.location).GetTransportsToBoard(city.location));
+		Assert.DoesNotContain(army, Spawn(us, "Leader", city.location).GetTransportsToBoard(city.location));
+
+		(Tile from, _, _) = Battlefield();
+		MapUnit fieldArmy = Spawn(us, "Army", from);
+		Assert.DoesNotContain(fieldArmy, Spawn(us, "Swordsman", from).GetTransportsToBoard(from));
+	}
+
+	[Fact]
+	public void AnArmyHoldsThreeUnitsOrFourWithThePentagon() {
+		GiveCities(us, 1);
+		City city = us.cities[0];
+		MapUnit army = ArmyWith(city, "Swordsman", "Swordsman", "Swordsman");
+		Assert.True(army.IsFull());
+		Assert.DoesNotContain(army, Spawn(us, "Swordsman", city.location).GetTransportsToBoard(city.location));
+
+		city.AddBuilding(gameData.Buildings.Find(b => b.HasWonderFlag(SaveBuilding.WonderFlag.AllowsLargerArmies)));
+		Assert.Equal(4, army.Capacity());
+		Assert.False(army.IsFull());
+	}
+
+	[Fact]
+	public async Task UnitsInAnArmyMoveWithItAndNotAlone() {
+		GiveCities(us, 1);
+		City city = us.cities[0];
+		MapUnit army = ArmyWith(city, "Swordsman", "Horseman");
+		MapUnit swordsman = army.ArmyMembers()[0];
+
+		Assert.False(swordsman.CanBeActive());
+		Tile next = city.location.neighbors.Values.First(t => t.IsLand() && t.unitsOnTile.Count == 0 && !t.HasCity());
+		Assert.False(swordsman.CanEnter(next));
+		Assert.DoesNotContain(UnitAction.Unload, army.GetAvailableActions());
+
+		// The army is as slow as its slowest unit.
+		Assert.Equal(1, army.MaxMovementPoints());
+
+		await army.Move(city.location.DirectionTo(next));
+
+		Assert.Equal(next, army.location);
+		Assert.All(army.ArmyMembers(), m => Assert.Equal(next, m.location));
+		Assert.Equal(2, army.ArmyMembers().Count);
+	}
+
+	[Fact]
+	public void AnArmyDefendsForItsUnits() {
+		GiveCities(us, 1);
+		City city = us.cities[0];
+		MapUnit army = ArmyWith(city, "Swordsman", "Swordsman");
+		MapUnit attacker = Spawn(them, "Warrior", city.location.neighbors.Values.First(t => t.IsLand()));
+
+		Assert.Equal(army, city.location.FindTopDefender(attacker));
+		Assert.Equal(army.ArmyMembers().Sum(m => m.hitPointsRemaining), army.CombatHitPoints());
+	}
+
+	[Fact]
+	public async Task AnArmyFightsWithAllItsHitPointsAndDiesWithItsUnits() {
+		(Tile from, Tile to, TileDirection direction) = Battlefield();
+		MapUnit army = Spawn(us, "Army", from);
+		var members = new List<MapUnit> { Spawn(us, "Swordsman", from), Spawn(us, "Swordsman", from) };
+		members.ForEach(m => m.BoardTransport(army));
+		army.Wake();
+		Spawn(them, "Spearman", to);
+		// The attacker loses every round.
+		C7GameData.GameData.rng = new FixedRandom(0.999);
+
+		await army.Move(direction);
+
+		// Both swordsmen fought before the army fell, and went down with it.
+		Assert.DoesNotContain(army, us.units);
+		Assert.All(members, m => Assert.DoesNotContain(m, us.units));
+		Assert.All(members, m => Assert.DoesNotContain(m, from.unitsOnTile));
+	}
+
+	[Fact]
+	public async Task AnArmyShiftsTheFightToItsHealthiestUnit() {
+		(Tile from, Tile to, TileDirection direction) = Battlefield();
+		MapUnit army = Spawn(us, "Army", from);
+		MapUnit first = Spawn(us, "Swordsman", from);
+		MapUnit second = Spawn(us, "Swordsman", from);
+		first.BoardTransport(army);
+		second.BoardTransport(army);
+		army.Wake();
+		MapUnit spearman = Spawn(them, "Spearman", to);
+		// The army loses the first round, then wins the rest.
+		C7GameData.GameData.rng = new SequenceRandom(0.999, 0);
+
+		await army.Move(direction);
+
+		// The first swordsman took the hit, then the healthier second one
+		// fought on; both were promoted for the win.
+		Assert.DoesNotContain(spearman, them.units);
+		Assert.Equal(first.maxHitPoints - 1, first.hitPointsRemaining);
+		Assert.Equal(second.maxHitPoints, second.hitPointsRemaining);
+		Assert.Equal(army.CombatMaxHitPoints() - 1, army.CombatHitPoints());
+		Assert.True(us.hasVictoriousArmy);
+		Assert.DoesNotContain(us.units, u => u.unitType.isLeader);
+	}
+
+	[Fact]
+	public async Task DisbandingAnArmyLetsItsUnitsGo() {
+		GiveCities(us, 1);
+		City city = us.cities[0];
+		MapUnit army = ArmyWith(city, "Swordsman");
+		MapUnit swordsman = army.ArmyMembers()[0];
+		city.SetItemBeingProduced(gameData.Buildings.Find(b => b.name == "Barracks"));
+
+		await army.Disband();
+
+		Assert.Contains(swordsman, us.units);
+		Assert.False(swordsman.IsLoaded());
+	}
+
+	[Fact]
+	public void TheMilitaryAcademyBuildsArmiesThatNeedSupport() {
+		GiveCities(us, 1);
+		City city = us.cities[0];
+		UnitPrototype armyType = Unit("Army");
+		Assert.False(armyType.CanProduce(city, []));
+
+		city.AddBuilding(gameData.Buildings.Find(b => b.HasWonderFlag(SaveBuilding.WonderFlag.AllowsBuildArmy)));
+		Assert.True(armyType.CanProduce(city, []));
+
+		// With one city the army can't be supported: the shields wait.
+		city.SetItemBeingProduced(armyType);
+		city.SetStoredShields(us.ShieldCost(armyType));
+		Assert.Null(city.ComputeTurnProduction());
+		Assert.Equal(us.ShieldCost(armyType), city.shieldsStored);
+
+		GiveCities(us, 4);
+		city.SetItemBeingProduced(armyType);
+		city.SetStoredShields(us.ShieldCost(armyType));
+		Assert.Equal(armyType, city.ComputeTurnProduction());
+	}
+}

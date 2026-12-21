@@ -338,10 +338,26 @@ namespace C7GameData {
 
 			await unit.animateAsync(MapUnit.AnimatedAction.DEATH, AnimationEnding.Pause);
 
+			// A disbanded army, or a transport disbanded on land, lets its units go
+			// rather than taking them with it.
+			if (unit.location.IsLand()) {
+				foreach (MapUnit cargo in unit.location.unitsOnTile.Where(u => u.IsLoadedIn(unit)).ToList()) {
+					cargo.loadedOnUnitId = null;
+					cargo.Wake();
+				}
+			}
+
 			RemoveUnit(unit);
 		}
 
 		internal void RemoveUnit(MapUnit unit) {
+			// The units it carries go down with it.
+			if (Tile.IsTileValid(unit.location) && unit.unitType.capacity > 0) {
+				foreach (MapUnit cargo in unit.location.unitsOnTile.Where(u => u.IsLoadedIn(unit)).ToList()) {
+					RemoveUnit(cargo);
+				}
+			}
+
 			// Set unit's hit points to zero to indicate that it's no longer alive. Ultimately we may not want to do this. I'm only doing it right
 			// now since this way all the UI needs to do to check if the selected unit has been destroyed is to check its hit points.
 			unit.hitPointsRemaining = 0;

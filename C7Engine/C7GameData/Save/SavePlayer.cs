@@ -68,6 +68,11 @@ namespace C7GameData.Save {
 		// -1 if this player has not yet had a golden age, otherwise the turn on which it ends.
 		public int goldenAgeEnds = -1;
 
+		// Whether one of this player's armies has won a battle, and how many
+		// military great leaders this player has had.
+		public bool hasVictoriousArmy;
+		public int greatLeadersCreated;
+
 		// The current government of the player.
 		public ID governmentId;
 
@@ -100,6 +105,8 @@ namespace C7GameData.Save {
 				turnsUntilPriorityReevaluation = turnsUntilPriorityReevaluation,
 				inAnarchyUntilTurn = inAnarchyUntilTurn,
 				goldenAgeEnds = goldenAgeEnds,
+				hasVictoriousArmy = hasVictoriousArmy,
+				greatLeadersCreated = greatLeadersCreated,
 				government =governments.Find(x => x.id == governmentId),
 				rules = rules,
 			};
@@ -171,6 +178,8 @@ namespace C7GameData.Save {
 			turnsResearched = player.turnsResearched;
 			inAnarchyUntilTurn = player.inAnarchyUntilTurn;
 			goldenAgeEnds = player.goldenAgeEnds;
+			hasVictoriousArmy = player.hasVictoriousArmy;
+			greatLeadersCreated = player.greatLeadersCreated;
 			governmentId = player.government.id;
 
 			foreach (KeyValuePair<ID, PlayerRelationship> keyValuePair in player.playerRelationships) {

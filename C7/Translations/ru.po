@@ -2065,3 +2065,18 @@ msgid ""
 msgstr ""
 "Повелитель, наши славные армии вновь победили!\n"
 "Мы захватили город {0} и «освободили» {1} зол."
+
+#: res://UIElements/UnitButtons/UnitButtons.cs
+msgid "Build Army"
+msgstr "Создать армию"
+
+#: res://UIElements/UnitButtons/UnitButtons.cs
+msgid "Hurry Building"
+msgstr "Ускорить строительство"
+
+#: res://Game.cs
+msgid "A great leader, {0}, has emerged from our victory!"
+msgstr "Наша победа породила великого лидера: {0}!"
+
+msgid "We do not have enough cities to support another army."
+msgstr "У нас недостаточно городов, чтобы содержать ещё одну армию."

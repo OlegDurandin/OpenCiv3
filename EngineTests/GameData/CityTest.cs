@@ -594,10 +594,10 @@ public class CityTest : MapBase {
 	// TODO: This builds "armies" the same fragile way Building.CanProduce counts
 	// them (land units that can transport). Update this and the test below when
 	// MapUnit has a more robust interface for armies.
-	private static MapUnit MakeUnit(Player owner, string category, bool canTransport) {
-		UnitPrototype prototype = new() { capacity = canTransport ? 3 : 0 };
+	private static MapUnit MakeUnit(Player owner, string category, bool canTransport, bool isArmy = false) {
+		UnitPrototype prototype = new() { capacity = canTransport ? 3 : 0, isArmy = isArmy };
 		prototype.categories.Add(category);
-		if (canTransport) {
+		if (canTransport && !isArmy) {
 			prototype.actions.Add(UnitAction.Unload);
 		}
 		MapUnit unit = new(ID.None("unit")) { unitType = prototype, owner = owner };
@@ -605,9 +605,8 @@ public class CityTest : MapBase {
 		return unit;
 	}
 
-	// TODO: Update when MapUnit has a more robust interface for armies, see MakeUnit.
 	[Fact]
-	public void NumberOfArmiesRequired_CountsOnlyLandUnitsThatCanTransport() {
+	public void NumberOfArmiesRequired_CountsOnlyArmies() {
 		Player player = MakePlayerForProduction();
 		City city = MakeCity(player);
 		Building pentagon = MakeBuilding(new SaveBuilding {
@@ -618,19 +617,35 @@ public class CityTest : MapBase {
 
 		Assert.False(pentagon.CanProduce(city, NoResources()));
 
-		// Transports at sea and land units that can't transport aren't armies.
+		// Transports, at sea or on land, aren't armies.
 		MakeUnit(player, "Sea", canTransport: true);
 		MakeUnit(player, "Land", canTransport: false);
 		MakeUnit(player, "Land", canTransport: true);
+		MakeUnit(player, "Land", canTransport: true, isArmy: true);
 		Assert.False(pentagon.CanProduce(city, NoResources()));
 
 		// Another player's armies don't count.
-		MakeUnit(MakePlayerForProduction(), "Land", canTransport: true);
+		MakeUnit(MakePlayerForProduction(), "Land", canTransport: true, isArmy: true);
 		Assert.False(pentagon.CanProduce(city, NoResources()));
 
-		MakeUnit(player, "Land", canTransport: true);
+		MakeUnit(player, "Land", canTransport: true, isArmy: true);
 		Assert.True(pentagon.CanProduce(city, NoResources()));
 		Assert.True(MakeSmallWonder().CanProduce(city, NoResources()));
+	}
+
+	[Fact]
+	public void RequiresVictoriousArmy_NeedsAnArmyThatWonABattle() {
+		Player player = MakePlayerForProduction();
+		City city = MakeCity(player);
+		Building academy = MakeBuilding(new SaveBuilding {
+			name = "Military Academy",
+			isSmallWonder = true,
+			wonderFlags = [SaveBuilding.WonderFlag.RequiresVictoriousArmy],
+		});
+
+		Assert.False(academy.CanProduce(city, NoResources()));
+		player.hasVictoriousArmy = true;
+		Assert.True(academy.CanProduce(city, NoResources()));
 	}
 
 	[Fact]

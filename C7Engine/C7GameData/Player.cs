@@ -142,6 +142,14 @@ namespace C7GameData {
 			}
 		}
 
+		// Whether one of this player's armies has won a battle. Some buildings
+		// (the Military Academy, the Heroic Epic) need it.
+		public bool hasVictoriousArmy;
+
+		// How many military great leaders this player has had, which picks the
+		// name of the next one.
+		public int greatLeadersCreated;
+
 		// -1 if GA has not yet started, otherwise turn on which this player's GA ends
 		public int goldenAgeEnds = -1;
 		public bool HasHadGA => goldenAgeEnds > 0;

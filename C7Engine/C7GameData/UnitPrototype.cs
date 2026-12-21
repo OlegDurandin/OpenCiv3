@@ -19,7 +19,9 @@ namespace C7GameData {
 		Explore,
 		Automate,
 		Load,
-		Unload
+		Unload,
+		BuildArmy,
+		HurryBuilding,
 	}
 
 	public struct ItemContext(UnitPrototype proto, Player player) {
@@ -216,6 +218,20 @@ namespace C7GameData {
 			set => SetFlag(SaveUnitPrototype.Flag.HiddenNationality, value);
 		}
 
+		// Civ3's military great leader: born when an elite unit wins a battle,
+		// it can hurry a building or create an army. See MapUnit_Leader.
+		public bool isLeader {
+			get => flags.Contains(SaveUnitPrototype.Flag.Leader);
+			set => SetFlag(SaveUnitPrototype.Flag.Leader, value);
+		}
+
+		// Civ3's army: a container that units are loaded into, which then
+		// moves and fights as one. See MapUnit_Army.
+		public bool isArmy {
+			get => flags.Contains(SaveUnitPrototype.Flag.Army);
+			set => SetFlag(SaveUnitPrototype.Flag.Army, value);
+		}
+
 		public HashSet<string> categories = new HashSet<string>();
 
 		public HashSet<UnitAction> actions = [];
@@ -326,9 +342,18 @@ namespace C7GameData {
 		/// Whether a given city can produce this unit, given available resources.
 		public bool CanProduce(City city, HashSet<Resource> accessibleResources) {
 			var civ = city.owner.civilization;
+			if (this.isArmy) {
+				return this.CanProduceArmyIn(city) && this.MeetsProductionRequirements(city, accessibleResources);
+			}
 			return this.IsAvailableTo(civ)
 				   && this.MeetsProductionRequirements(city, accessibleResources)
 				   && !this.IsUnitObsolete(city, accessibleResources);
+		}
+
+		/// Armies can't be built like other units: only in a city with a building that allows it (the Military Academy).
+		private bool CanProduceArmyIn(City city) {
+			return this.producibleBy.Contains(city.owner.civilization)
+				&& city.GetBuildings().Any(cb => !cb.building.IsObsolete(city.owner) && cb.building.HasWonderFlag(SaveBuilding.WonderFlag.AllowsBuildArmy));
 		}
 
 		/// Whether a Civ could build this unit, if it had a suitable city and necessary resources.

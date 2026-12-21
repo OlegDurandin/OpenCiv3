@@ -544,7 +544,13 @@ namespace C7GameData {
 		 */
 		public IProducible ComputeTurnProduction() {
 			shieldsStored += CurrentProductionYield().useful;
-			if (shieldsStored >= owner.ShieldCost(itemBeingProduced) && residents.Count > itemBeingProduced.populationCost) {
+			// An army the civilization can't support waits, keeping its shields,
+			// until the civilization has enough cities for it.
+			bool unsupportedArmy = itemBeingProduced is UnitPrototype { isArmy: true } && !MapUnit.CanSupportAnotherArmy(owner);
+			if (unsupportedArmy && shieldsStored >= owner.ShieldCost(itemBeingProduced) && owner.isHuman) {
+				new MsgShowTemporaryPopup(owner.id, "We do not have enough cities to support another army.", location).send();
+			}
+			if (!unsupportedArmy && shieldsStored >= owner.ShieldCost(itemBeingProduced) && residents.Count > itemBeingProduced.populationCost) {
 				shieldsStored = 0;
 				RemoveCitizens(itemBeingProduced.populationCost);
 				return itemBeingProduced;

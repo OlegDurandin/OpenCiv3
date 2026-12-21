@@ -74,12 +74,13 @@ namespace C7GameData {
 				return;
 			}
 			foreach (MapUnit interceptor in ZoneOfControlInterceptors(from, location)) {
-				if (hitPointsRemaining <= 1) {
+				if (CombatHitPoints() <= 1) {
 					return;
 				}
-				double chance = ZoneOfControlHitChance(interceptor.ZoneOfControlStrength(), unitType.defense);
+				MapUnit victim = Combatant(interceptor, CombatRole.Defense);
+				double chance = ZoneOfControlHitChance(interceptor.ZoneOfControlStrength(), victim.unitType.defense);
 				if (GameData.rng.NextDouble() < chance) {
-					hitPointsRemaining -= 1;
+					victim.hitPointsRemaining -= 1;
 					log.Information($"{interceptor} hits {this} with a zone of control attack");
 				}
 			}

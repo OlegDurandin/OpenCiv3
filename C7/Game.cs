@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using C7.UIElements.Popups;
 using static AdvisorHead;
 using static C7GameData.MapUnit;
+using static Localization;
 
 public class GotoInfo {
 	public Tile destinationTile = null;
@@ -412,6 +413,11 @@ public partial class Game : Node {
 			case MsgBarbarianCampDispersed mBCD:
 				if (mBCD.controllerId == controller.id)
 					this.EmitBarbarianCampDispersedSignal(mBCD);
+				break;
+			case MsgGreatLeaderAppeared mGLA:
+				if (mGLA.controllerId != this.controller.id) return;
+				if (EngineStorage.gameData.observerMode) return;
+				TemporaryPopup.Show(this.mapView, this, TrFormat("A great leader, {0}, has emerged from our victory!", mGLA.leaderName), mGLA.location);
 				break;
 			case MsgGoldenAgeStarted mGAS:
 				if (mGAS.controllerId == controller.id)
@@ -1370,6 +1376,14 @@ public partial class Game : Node {
 		}
 		if (currentAction == C7Action.UnitUnload) {
 			new MsgUnloadTransport(CurrentlySelectedUnit.id).send();
+		}
+		if (currentAction == C7Action.UnitBuildArmy && CurrentlySelectedUnit.CanBuildArmy()) {
+			MapUnit leader = CurrentlySelectedUnit;
+			new ActionToEngineMsg(() => leader.BuildArmy()).send();
+		}
+		if (currentAction == C7Action.UnitHurryBuilding && CurrentlySelectedUnit.CanHurryBuilding()) {
+			MapUnit leader = CurrentlySelectedUnit;
+			new ActionToEngineMsg(() => leader.HurryBuilding()).send();
 		}
 
 		Terraform terraform = C7Action.ToTerraform(currentAction);

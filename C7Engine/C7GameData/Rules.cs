@@ -36,6 +36,24 @@ namespace C7GameData {
 		public float ShieldRateForDisbanding; // per cent
 		public bool AllowLesserUnitProduction; // for example, allow building a Spearman/Pikeman when we can build a Musketman (simultaneously)
 		public int RadarTileVisibility; // how many tiles, a unit with the Radar ability, can see ahead
+
+		// Military great leaders and armies: the unit an elite unit's victory
+		// can create, the unit a leader turns into to create an army, and how
+		// many cities each army needs.
+		public string BattleCreatedUnit = "Leader";
+		public string BuildArmyUnit = "Army";
+		public int CitiesNeededToSupportAnArmy = 4;
+
+		// The chance that an elite unit's victory over another civilization
+		// creates a leader, and that chance when the civilization has a building
+		// that increases it (the Heroic Epic). Civ3 doesn't store these in the
+		// BIQ; the values are the ones the Civ3 community measured.
+		public float LeaderChance = 1f / 16;
+		public float IncreasedLeaderChance = 1f / 12;
+
+		// How many military leaders a civilization can have at once.
+		public int MaxMilitaryLeaders = 1;
+
 		public int MinimumPopulationForWeLoveTheKing = 6; // smallest city that can celebrate "We Love the King Day"
 	}
 }

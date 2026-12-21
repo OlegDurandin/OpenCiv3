@@ -90,8 +90,12 @@ namespace C7GameData {
 		}
 
 		// The movement points this unit gets each turn. Ships of Seafaring
-		// civilizations "move faster": one extra point.
+		// civilizations "move faster": one extra point. An army moves at the
+		// speed of its slowest member.
 		public int MaxMovementPoints() {
+			if (IsArmy()) {
+				return ArmyMovementPoints();
+			}
 			int movement = unitType.movement;
 			if (IsWaterUnit() && owner != null && owner.IsSeafaring()) {
 				movement += 1;
@@ -103,23 +107,32 @@ namespace C7GameData {
 		}
 
 		public bool CanDefendOnLand() {
+			if (IsArmy()) {
+				return IsLandUnit() && IsCombatUnit();
+			}
 			return IsLandUnit() && unitType.defense > 0;
 		}
 
+		// An army is a combat unit as long as it has units in it.
 		public bool IsCombatUnit() {
+			if (IsArmy()) {
+				return ArmyMembers().Count > 0;
+			}
 			return this.unitType.attack > 0 || this.unitType.defense > 0;
 		}
 
+		// Units in an army only move and fight with it.
 		public bool CanBeActive() {
-			return !this.IsBusy() && this.movementPoints.canMove;
+			return !this.IsBusy() && this.movementPoints.canMove && !this.IsInArmy();
 		}
 
 		public bool IsCaptive() {
 			return !string.Equals(this.nationality.name, this.owner.civilization.name, StringComparison.CurrentCultureIgnoreCase);
 		}
 
+		// Armies carry units too, even though their units can't unload.
 		public bool CanTransport() {
-			return this.unitType.capacity > 0 && this.unitType.actions.Contains(UnitAction.Unload);
+			return this.unitType.capacity > 0 && (this.unitType.actions.Contains(UnitAction.Unload) || this.IsArmy());
 		}
 
 		public bool IsLoadable() {
@@ -166,6 +179,12 @@ namespace C7GameData {
 
 		public string Describe() {
 			UnitPrototype type = this.unitType;
+			if (IsArmy()) {
+				// "Army 2/3 (7/9) (1)": units in it, hit points, movement.
+				string moves = (EngineStorage.uiControllerID == this.owner.id ? $"{this.movementPoints.getMixedNumber()}/" : "") + MaxMovementPoints();
+				string hp = IsCombatUnit() ? $" ({CombatHitPoints()}/{CombatMaxHitPoints()})" : "";
+				return $"{this.name} {ArmyMembers().Count}/{Capacity()}{hp} ({moves})";
+			}
 			string exp = this.IsCombatUnit() ? $"{this.experienceLevel.displayName}" : "";
 			string hPDesc = ((type.attack > 0) || (type.defense > 0)) ? $" ({this.hitPointsRemaining}/{this.maxHitPoints})" : "";
 			string displayName = this.IsCaptive() ? $" ({this.nationality.adjective}) {this.name}" : $" {this.name}";
@@ -280,7 +299,8 @@ namespace C7GameData {
 			GameData gD = EngineStorage.gameData;
 
 			if (role.Defending()) {
-				if (isFortified)
+				// Units in an army are fortified when the army is.
+				if (IsInArmy() ? Carrier().isFortified : isFortified)
 					yield return gD.fortificationBonus;
 
 				yield return location.overlayTerrainType.defenseBonus;
@@ -305,6 +325,10 @@ namespace C7GameData {
 		}
 
 		public bool CanDefendAgainst(MapUnit attacker) {
+			// Units in an army defend through the army.
+			if (IsInArmy()) {
+				return false;
+			}
 			//Basically, unit type must match.  Sea/air units in a city/airfield can't defend against land units.
 			//Land units on a boat or planes on a carrier can't defend against boats.  Anti-air is another category that should be checked before the direct combat.
 			//Potential future hybrid units that have multiple categories (e.g. amphibious vehicles) may contain more than one category.
@@ -334,8 +358,8 @@ namespace C7GameData {
 			if (otherDefenderIsEnemy && !weAreEnemy)
 				return false;
 
-			double ourTotalStrength = StrengthVersus(opponent, CombatRole.Defense, null) * hitPointsRemaining;
-			double theirTotalStrength = otherDefender.StrengthVersus(opponent, CombatRole.Defense, null) * otherDefender.hitPointsRemaining;
+			double ourTotalStrength = DefensiveValue(opponent);
+			double theirTotalStrength = otherDefender.DefensiveValue(opponent);
 			return ourTotalStrength > theirTotalStrength;
 		}
 
@@ -446,6 +470,10 @@ namespace C7GameData {
 		// private Intent ResolveIntent(Tile tile, bool tset = false) {
 		private Intent ResolveIntent(Tile tile) {
 			if (!Tile.IsTileValid(tile))
+				return Intent.Disabled;
+
+			// Units in an army only move with it.
+			if (IsInArmy())
 				return Intent.Disabled;
 
 			// Terrain can be impassable to every unit (e.g. some mods'
@@ -600,11 +628,22 @@ namespace C7GameData {
 
 			var availableTransports = tile.unitsOnTile.Where(u => u.CanTransport());
 			foreach (var transport in availableTransports) {
-				if (transport.CanLoad(this))
+				if (CanBoard(transport, tile))
 					return true;
 			}
 
 			return false;
+		}
+
+		// Whether this unit can board the transport on the tile. Units only
+		// join an army on purpose, never by walking onto its tile, and only in
+		// one of their owner's cities.
+		private bool CanBoard(MapUnit transport, Tile tile) {
+			if (!transport.CanLoad(this))
+				return false;
+			if (transport.IsArmy())
+				return tile == location && HasOwnCity(tile, owner);
+			return true;
 		}
 
 		private bool CanUnboardTransportToTile(Tile tile) {
@@ -618,10 +657,10 @@ namespace C7GameData {
 			// Sort candidates by free capacity, but prefer transports that already have units
 			return tile.unitsOnTile
 				.Where(u => u.owner == this.owner)
-				.Where(u => u.CanTransport() && u.CanLoad(this))
+				.Where(u => u.CanTransport() && CanBoard(u, tile))
 				.OrderBy(t => t.IsEmpty())                             // 1. fill non-empty first
-				.ThenByDescending(t => t.unitType.capacity)            // 2. then by overall capacity
-				.ThenBy(t => t.FreeCapacity() - t.unitType.capacity)   // 3. then by #loaded
+				.ThenByDescending(t => t.Capacity())                   // 2. then by overall capacity
+				.ThenBy(t => t.FreeCapacity() - t.Capacity())          // 3. then by #loaded
 				.ToList();
 		}
 
@@ -643,6 +682,9 @@ namespace C7GameData {
 
 			var hasRoom = !IsFull();
 
+			if (IsArmy())
+				return hasRoom && mapUnit.CanJoinArmy() && !mapUnit.IsLoaded();
+
 			// TODO: type restrictions: only subs can carry nukes, carriers take aircraft, etc.
 			var suitableUnit = mapUnit.IsLandUnit();  // only land units in transports for now
 			if (unitType.canCarryFootUnitsOnly && !mapUnit.unitType.footSoldier)
@@ -657,17 +699,21 @@ namespace C7GameData {
 			if (!CanTransport())
 				return false;
 
+			// Armies only let their units go if their unit type can unload.
+			if (IsArmy() && !unitType.actions.Contains(UnitAction.Unload))
+				return false;
+
 			var isValidLanding = tile.IsLand();
 			return !IsEmpty() && isValidLanding;
 		}
 
 		public int FreeCapacity() {
 			var loaded = this.location.unitsOnTile.Where(u => u.IsLoadedIn(this)).ToList();
-			return this.unitType.capacity - loaded.Count;
+			return this.Capacity() - loaded.Count;
 		}
 
-		public bool IsEmpty() => unitType.capacity > 0 && FreeCapacity() == unitType.capacity;
-		public bool IsFull() => unitType.capacity > 0 && FreeCapacity() == 0;
+		public bool IsEmpty() => unitType.capacity > 0 && FreeCapacity() == Capacity();
+		public bool IsFull() => unitType.capacity > 0 && FreeCapacity() <= 0;
 
 		private static bool HasHostileUnits(Tile tile, Player player) {
 			foreach (MapUnit other in tile.unitsOnTile) {
@@ -806,6 +852,12 @@ namespace C7GameData {
 			}
 			if (CanUnloadToTile(this.location) && this.location.HasCity()) {
 				result.Add(UnitAction.Unload);
+			}
+			if (CanBuildArmy()) {
+				result.Add(UnitAction.BuildArmy);
+			}
+			if (CanHurryBuilding()) {
+				result.Add(UnitAction.HurryBuilding);
 			}
 
 			// Eventually we will have advanced actions too, whose availability will rely on their base actions' availability.

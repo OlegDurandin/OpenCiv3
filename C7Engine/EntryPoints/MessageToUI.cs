@@ -292,6 +292,19 @@ namespace C7Engine {
 		}
 	}
 
+	// A military great leader was born on the tile.
+	public class MsgGreatLeaderAppeared : MessageToUI {
+		public ID controllerId;
+		public string leaderName;
+		public Tile location;
+
+		public MsgGreatLeaderAppeared(ID controllerId, string leaderName, Tile location) {
+			this.controllerId = controllerId;
+			this.leaderName = leaderName;
+			this.location = location;
+		}
+	}
+
 	public class MsgGoldenAgeEnded : MessageToUI {
 		public ID controllerId;
 
