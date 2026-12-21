@@ -862,6 +862,23 @@ msgstr "Мы расторгаем соглашение досрочно: {0}."
 msgid "The {0} have cancelled an agreement with us: {1}."
 msgstr "{0} расторгли соглашение с нами: {1}."
 
+#. {0} is the leader, {1} the civilization (plural noun).
+#: res://Game_EmitMessages.cs
+msgid "{0} of the {1} demands that we withdraw our troops from their territory, or declare war!"
+msgstr "{0} ({1}) требует вывести наши войска с их территории или объявить войну!"
+
+#: res://Game_EmitMessages.cs
+msgid "We will withdraw them."
+msgstr "Мы их выведем."
+
+#: res://Game_EmitMessages.cs
+msgid "Then it is war!"
+msgstr "Тогда это война!"
+
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "Withdraw your troops from our territory!"
+msgstr "Выведите свои войска с нашей территории!"
+
 #: res://UIElements/Diplomacy/TradingTree.cs
 msgid "Technology"
 msgstr "Технологии"

@@ -490,6 +490,24 @@ public partial class Game {
 		));
 	}
 
+	private void EmitLeaveTerritoryDemand(MsgLeaveTerritoryDemand msg) {
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new ConfirmPopUp(
+				controller.id,
+				Tr("Foreign Advisor"),
+				TrFormat("{0} of the {1} demands that we withdraw our troops from their territory, or declare war!",
+					TrName(msg.aiPlayer.civilization.leader), TrNoun(msg.aiPlayer.civilization)),
+				Advisor.Foreign,
+				Mood.Sad,
+				Tr("We will withdraw them."),
+				Tr("Then it is war!"),
+				yesAction: () => new MsgLeaveTerritoryAnswer(true).send(),
+				noAction: () => new MsgLeaveTerritoryAnswer(false).send(),
+				hasCancel: false
+			)
+		));
+	}
+
 	private void EmitTributeDemand(MsgTributeDemand msg) {
 		List<string> items = new();
 		if (msg.demand.gold.HasValue) {

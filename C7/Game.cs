@@ -478,6 +478,11 @@ public partial class Game : Node {
 					EmitAgreementCancelled(mAC);
 				}
 				break;
+			case MsgLeaveTerritoryDemand mLTD:
+				this.ensureLocationIsInView(mLTD.location);
+				EmitLeaveTerritoryDemand(mLTD);
+				InterestingEvent();
+				break;
 			case MsgTributeDemand mTD:
 				EmitTributeDemand(mTD);
 				InterestingEvent();

@@ -403,6 +403,20 @@ namespace C7Engine {
 		}
 	}
 
+	// An AI asks a human to withdraw troops from its territory; the human
+	// answers with MsgLeaveTerritoryAnswer.
+	public class MsgLeaveTerritoryDemand : MessageToUI {
+		public Player aiPlayer;
+		public Player humanPlayer;
+		public Tile location;
+
+		public MsgLeaveTerritoryDemand(Player aiPlayer, Player humanPlayer, Tile location) {
+			this.aiPlayer = aiPlayer;
+			this.humanPlayer = humanPlayer;
+			this.location = location;
+		}
+	}
+
 	// An AI demands tribute from a human, who answers with MsgTributeAnswer.
 	public class MsgTributeDemand : MessageToUI {
 		public Player aiPlayer;

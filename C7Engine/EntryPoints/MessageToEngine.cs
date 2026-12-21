@@ -518,6 +518,10 @@ namespace C7Engine {
 		public readonly bool pay = pay;
 		public override void process() { }
 	}
+	public class MsgLeaveTerritoryAnswer(bool withdraw) : MessageToEngine {
+		public readonly bool withdraw = withdraw;
+		public override void process() { }
+	}
 	public class MsgUiDisengaged : MessageToEngine {
 		public override void process() { }
 	}

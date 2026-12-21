@@ -1,0 +1,131 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using C7Engine;
+using Serilog;
+
+namespace C7GameData;
+
+// Military units in another civ's territory, per the Civ3 manual (chapter
+// 12, Peace): at peace, units may not enter the other's territory without a
+// right of passage; those that do may be asked to leave, and failing to do
+// so at once can be taken as breaking the treaty. Either side can ask: a
+// human by contacting the other ruler, an AI on its turn.
+//
+// Our model: a human asked by an AI either withdraws or declares war; an AI
+// asked by a human withdraws unless it is furious and no weaker, in which
+// case it declares war. Withdrawn units are moved at once to the nearest
+// squares outside the territory they can stand on.
+public static class Trespass {
+	private static ILogger log = Log.ForContext(typeof(Trespass));
+
+	// How often an AI may ask the same civ to withdraw.
+	public const int TurnsBetweenRequests = 5;
+
+	// The guest's military units standing in the host's territory against
+	// the peace treaty.
+	public static List<MapUnit> Trespassers(Player host, Player guest) {
+		if (!PlayerRelationship.TryGetRelationship(host, guest, out PlayerRelationship r) || r.AtWar()
+			|| PlayerRelationship.HaveActiveRightOfPassage(host, guest)) {
+			return new();
+		}
+		return guest.units.Where(u => u.location.OwningPlayer() == host && u.IsCombatUnit() && !u.IsInArmy()).ToList();
+	}
+
+	// What an AI asked by the host does: withdraw (true) or go to war.
+	public static bool AIWithdraws(Player ai, Player host, GameData gameData) {
+		return Attitude.Of(ai, host, gameData) != Attitude.Band.Furious || Tribute.StrengthRatio(ai, host) < 0;
+	}
+
+	// The host asks an AI to withdraw: it does, or declares war. Returns
+	// whether it withdrew.
+	public static bool AskAIToLeave(GameData gameData, Player host, Player ai) {
+		if (AIWithdraws(ai, host, gameData)) {
+			Withdraw(gameData, host, ai);
+			return true;
+		}
+		log.Information($"{ai} refuses to withdraw from {host}'s territory and declares war");
+		ai.DeclareWarOn(host, gameData.turn);
+		new MsgWarDeclarationNotification(ai, host).send();
+		return false;
+	}
+
+	// A human asked by the host either withdraws or declares war.
+	public static void Answer(GameData gameData, Player host, Player human, bool withdraw) {
+		if (withdraw) {
+			Withdraw(gameData, host, human);
+			return;
+		}
+		log.Information($"{human} refuses to withdraw from {host}'s territory and declares war");
+		human.DeclareWarOn(host, gameData.turn);
+		new MsgWarDeclarationNotification(human, host).send();
+	}
+
+	// Moves the guest's trespassing units, with whatever they carry, out of
+	// the host's territory.
+	public static void Withdraw(GameData gameData, Player host, Player guest) {
+		List<MapUnit> leaders = Trespassers(host, guest)
+			.Select(TopCarrier)
+			.Distinct()
+			.ToList();
+		foreach (MapUnit unit in leaders) {
+			Tile destination = gameData.map.tiles
+				.Where(t => CanStandOn(unit, t, host))
+				.OrderBy(t => t.DistanceTo(unit.location))
+				.FirstOrDefault();
+			if (destination == null) {
+				log.Warning($"Nowhere to withdraw {unit} to from {host}'s territory");
+				continue;
+			}
+			Relocate(unit, destination);
+		}
+	}
+
+	private static MapUnit TopCarrier(MapUnit unit) {
+		MapUnit current = unit;
+		while (current.loadedOnUnitId != null) {
+			MapUnit carrier = current.location.unitsOnTile.FirstOrDefault(u => u.id == current.loadedOnUnitId);
+			if (carrier == null) {
+				break;
+			}
+			current = carrier;
+		}
+		return current;
+	}
+
+	// A square outside the host's territory, unclaimed or the unit's
+	// owner's, empty of others' units and cities, on the unit's own element.
+	private static bool CanStandOn(MapUnit unit, Tile tile, Player host) {
+		Player owner = tile.OwningPlayer();
+		if (owner != null && owner != unit.owner) {
+			return false;
+		}
+		if (tile.unitsOnTile.Any(u => u.owner != unit.owner)) {
+			return false;
+		}
+		if (tile.cityAtTile != null && tile.cityAtTile.owner != unit.owner) {
+			return false;
+		}
+		if (tile.IsImpassableTo(unit.unitType)) {
+			return false;
+		}
+		bool ownCity = tile.cityAtTile != null;
+		return unit.IsWaterUnit() ? tile.IsWater() || ownCity : tile.IsLand();
+	}
+
+	private static void Relocate(MapUnit unit, Tile destination) {
+		Tile origin = unit.location;
+		List<MapUnit> group = new() { unit };
+		for (int i = 0; i < group.Count; i++) {
+			MapUnit carrier = group[i];
+			group.AddRange(origin.unitsOnTile.Where(u => u.loadedOnUnitId == carrier.id && !group.Contains(u)));
+		}
+		foreach (MapUnit u in group) {
+			origin.unitsOnTile.Remove(u);
+			destination.unitsOnTile.Add(u);
+			u.location = destination;
+			new MsgUnitMoved(u).send();
+		}
+		log.Information($"{unit} withdrew from {origin} to {destination}");
+	}
+}
