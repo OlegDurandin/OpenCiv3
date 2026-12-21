@@ -100,6 +100,12 @@ namespace C7GameData.AIData {
 					continue;
 				}
 
+				// Honor a peace treaty we signed after a war until it runs out,
+				// otherwise we'd immediately declare war again.
+				if (HasActivePeaceTreaty(player, p)) {
+					continue;
+				}
+
 				// Players we share a longer border with are more likely to be
 				// our enemy.
 				score += borderTileCount[p];
@@ -130,6 +136,12 @@ namespace C7GameData.AIData {
 			}
 
 			return bestOpponent;
+		}
+
+		private static bool HasActivePeaceTreaty(Player player, Player other) {
+			int turn = EngineStorage.gameData.turn;
+			return PlayerRelationship.TryGetRelationship(player, other, out PlayerRelationship relationship)
+				&& relationship.multiTurnDeals.Any(d => d.dealSubType == DealSubType.Peace && d.TurnsRemaining(turn) > 0);
 		}
 
 		private static Dictionary<Player, int> CountSharedBorderTiles(Player player) {
