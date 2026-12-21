@@ -1,9 +1,17 @@
-using System.Numerics;
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using C7Engine;
 using C7GameData;
 using Godot;
-using Vector2 = Godot.Vector2;
+using static Localization;
+using Resource = C7GameData.Resource;
 
+// The Foreign Advisor: the leaders of the civs we have met, with how each
+// feels about us and who is at war (red lines) or allied (green lines) with
+// whom. Clicking a leader shows, in the tabs on the right, the treaties and
+// deals we have with that civ, what it could trade, and, if we have an
+// embassy in its capital, its details.
 [GlobalClass]
 [Tool]
 public partial class ForeignAdvisor : Control {
@@ -22,6 +30,22 @@ public partial class ForeignAdvisor : Control {
 	private TextureButton _dialogBox;
 	private Label _dialogBoxLabel;
 
+	// The leaders and the lines between them, rebuilt each time the advisor
+	// is shown.
+	private Control _civsLayer = new();
+	private Label _tabText = new();
+	private Theme _textTheme = new();
+	private Theme _smallTextTheme = new();
+
+	private enum Tab { Treaties, Trades, Details }
+	private Tab _tab = Tab.Treaties;
+	private ID _selected;
+
+	// The area the leaders are laid out in.
+	private static readonly Rect2 LeadersArea = new(80, 70, 645, 630);
+	private const int HeadSize = 115;
+	private const int MaxPerRing = 12;
+
 	public ForeignAdvisor() {
 		MouseFilter = MouseFilterEnum.Stop;
 	}
@@ -33,17 +57,34 @@ public partial class ForeignAdvisor : Control {
 	private void CreateUI() {
 		background.Texture = TextureLoader.Load("advisors.foreign.background");
 
+		FontFile font = ResourceLoader.Load<FontFile>("res://Fonts/NotoSans-Regular.ttf", null, ResourceLoader.CacheMode.Ignore);
+		_textTheme.DefaultFont = font;
+		_textTheme.SetFontSize("font_size", "Label", 13);
+		_textTheme.SetColor("font_color", "Label", Colors.Black);
+		_smallTextTheme.DefaultFont = font;
+		_smallTextTheme.SetFontSize("font_size", "Label", 12);
+		_smallTextTheme.SetColor("font_color", "Label", Colors.Black);
+
 		_advisorHead = AdvisorUtils.CreateAdvisorHead(background, AdvisorHead.Advisor.Foreign);
 		_close = AdvisorUtils.CreateExitButton(background);
 		_close.Pressed += () => { this.GetParent<Advisors>().Hide(); };
 		(_dialogBox, _dialogBoxLabel) = AdvisorUtils.CreateAdvisorDialogBox(background);
+
+		background.AddChild(_civsLayer);
 
 		// Tabs
 		Vector2 tabsPosition = new(740, 300);
 		CreateTabs(tabsPosition);
 		CreateTabHeaders(tabsPosition);
 
-		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), Tr("FOREIGN ADVISOR"));
+		_tabText.Theme = _smallTextTheme;
+		_tabText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		_tabText.Position = tabsPosition + new Vector2(10, 26);
+		_tabText.Size = new Vector2(205, 205);
+		_tabText.ClipText = true;
+		background.AddChild(_tabText);
+
+		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), Localization.Tr("FOREIGN ADVISOR"));
 	}
 
 	private void CreateTabs(Vector2 tabsPosition) {
@@ -68,20 +109,35 @@ public partial class ForeignAdvisor : Control {
 		Vector2 buttonSize = new(74, 18);
 		Vector2 xShift = new(buttonSize.X + 3, 0);
 
-		treatiesButton.SetSize(buttonSize);
-		treatiesButton.Pressed += () => { treaties.Show(); trades.Hide(); details.Hide(); };
-		treatiesButton.SetPosition(tabsPosition);
-		background.AddChild(treatiesButton);
+		(TextureButton button, Tab tab, string name)[] headers = {
+			(treatiesButton, Tab.Treaties, "Treaties"),
+			(tradesButton, Tab.Trades, "Trade"),
+			(detailsButton, Tab.Details, "Details"),
+		};
+		for (int i = 0; i < headers.Length; i++) {
+			(TextureButton button, Tab tab, string name) = headers[i];
+			button.SetSize(buttonSize);
+			button.Pressed += () => SelectTab(tab);
+			button.SetPosition(tabsPosition + xShift * i);
+			background.AddChild(button);
 
-		tradesButton.SetSize(buttonSize);
-		tradesButton.Pressed += () => { treaties.Hide(); trades.Show(); details.Hide(); };
-		tradesButton.SetPosition(tabsPosition + xShift);
-		background.AddChild(tradesButton);
+			Label title = new();
+			title.Theme = _smallTextTheme;
+			title.Text = Localization.Tr(name);
+			title.HorizontalAlignment = HorizontalAlignment.Center;
+			title.Size = buttonSize;
+			title.Position = tabsPosition + xShift * i + new Vector2(0, 1);
+			title.MouseFilter = MouseFilterEnum.Ignore;
+			background.AddChild(title);
+		}
+	}
 
-		detailsButton.SetSize(buttonSize);
-		detailsButton.Pressed += () => { treaties.Hide(); trades.Hide(); details.Show(); };
-		detailsButton.SetPosition(tabsPosition + xShift + xShift);
-		background.AddChild(detailsButton);
+	private void SelectTab(Tab tab) {
+		_tab = tab;
+		treaties.Visible = tab == Tab.Treaties;
+		trades.Visible = tab == Tab.Trades;
+		details.Visible = tab == Tab.Details;
+		EngineStorage.ReadGameData(RefreshTab);
 	}
 
 	public void ShowAdvisor() {
@@ -89,9 +145,229 @@ public partial class ForeignAdvisor : Control {
 
 		EngineStorage.ReadGameData((GameData gameData) => {
 			Player player = gameData.GetFirstHumanPlayer();
+			List<Player> known = ForeignRelations.KnownCivs(player, gameData);
+			if (_selected == null || !known.Any(p => p.id == _selected)) {
+				_selected = known.FirstOrDefault()?.id;
+			}
+			BuildLeaders(gameData, player, known);
+			RefreshTab(gameData);
 
-			// TODO: Choose advisor head
-			_advisorHead.Texture = AdvisorHead.GetPopupImage(AdvisorHead.Advisor.Foreign, AdvisorHead.Mood.Happy, player.EraIndex());
+			List<Player> enemies = known.Where(p => PlayerRelationship.AtWar(player, p)).ToList();
+			_dialogBoxLabel.Text = known.Count == 0
+				? Localization.Tr("We have met no one yet.")
+				: enemies.Count == 0
+					? Localization.Tr("We are at peace with everyone.")
+					: TrFormat("At war with: {0}", string.Join(", ", enemies.Select(p => TrName(p.civilization.name))));
+
+			AdvisorHead.Mood mood = enemies.Count == 0 ? AdvisorHead.Mood.Happy : AdvisorHead.Mood.Sad;
+			_advisorHead.Texture = AdvisorHead.GetPopupImage(AdvisorHead.Advisor.Foreign, mood, player.EraIndex());
 		});
+	}
+
+	// Lays the leaders out in a grid, with lines for the wars and alliances
+	// between them.
+	private void BuildLeaders(GameData gameData, Player viewer, List<Player> known) {
+		foreach (Node child in _civsLayer.GetChildren()) {
+			_civsLayer.RemoveChild(child);
+			child.QueueFree();
+		}
+		if (known.Count == 0) {
+			return;
+		}
+
+		// The leaders sit around an ellipse, as in Civ3, so that no line
+		// between two of them runs through a third; many leaders take two
+		// rings.
+		List<List<Player>> rings = known.Count <= MaxPerRing
+			? new() { known }
+			: new() { known.Take((known.Count * 3 + 4) / 5).ToList(), known.Skip((known.Count * 3 + 4) / 5).ToList() };
+		Vector2 middle = LeadersArea.GetCenter();
+		float labelHeight = 36;
+		float outerSpacing = (float)(Math.PI * (LeadersArea.Size.X + LeadersArea.Size.Y) / 2 * 0.75) / rings[0].Count;
+		float headSize = Math.Clamp(outerSpacing * 0.7f, 40, HeadSize);
+		float labelWidth = Math.Clamp(outerSpacing, 110, 200);
+		Vector2 radius = new(LeadersArea.Size.X / 2 - labelWidth / 2, (LeadersArea.Size.Y - headSize - labelHeight) / 2);
+
+		Dictionary<Player, Vector2> centers = new();
+		for (int r = 0; r < rings.Count; r++) {
+			Vector2 ringRadius = radius * (r == 0 ? 1 : 0.5f);
+			for (int i = 0; i < rings[r].Count; i++) {
+				// Clockwise from the top; the inner ring is turned half a step.
+				double angle = 2 * Math.PI * (i + 0.5 * r) / rings[r].Count - Math.PI / 2;
+				Vector2 offset = new((float)Math.Cos(angle) * ringRadius.X, (float)Math.Sin(angle) * ringRadius.Y);
+				centers[rings[r][i]] = middle + offset - new Vector2(0, labelHeight / 2);
+			}
+		}
+
+		// Lines first, so the leaders are drawn over them.
+		for (int i = 0; i < known.Count; i++) {
+			for (int j = i + 1; j < known.Count; j++) {
+				ForeignRelations.Link link = ForeignRelations.Between(known[i], known[j]);
+				if (link == ForeignRelations.Link.None) {
+					continue;
+				}
+				Line2D line = new();
+				line.Width = 3;
+				line.DefaultColor = link == ForeignRelations.Link.War ? new Color(0.8f, 0.1f, 0.1f, 0.7f) : new Color(0.1f, 0.6f, 0.1f, 0.7f);
+				line.AddPoint(centers[known[i]]);
+				line.AddPoint(centers[known[j]]);
+				_civsLayer.AddChild(line);
+			}
+		}
+
+		foreach (Player civ in known) {
+			Vector2 center = centers[civ];
+			Vector2 headTopLeft = center - new Vector2(headSize / 2, headSize / 2);
+
+			if (civ.id == _selected) {
+				ColorRect highlight = new();
+				highlight.Color = new Color(1, 1, 1, 0.5f);
+				highlight.Position = headTopLeft - new Vector2(4, 4);
+				highlight.Size = new Vector2(headSize + 8, headSize + 8);
+				highlight.MouseFilter = MouseFilterEnum.Ignore;
+				_civsLayer.AddChild(highlight);
+			}
+
+			TextureButton head = new();
+			head.TextureNormal = TextureLoader.Load("leader_heads", civ);
+			head.IgnoreTextureSize = true;
+			head.StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered;
+			head.Position = headTopLeft;
+			head.Size = new Vector2(headSize, headSize);
+			head.TooltipText = TrName(civ.civilization.leader);
+			ID id = civ.id;
+			head.Pressed += () => {
+				_selected = id;
+				EngineStorage.ReadGameData((GameData gd) => {
+					Player human = gd.GetFirstHumanPlayer();
+					BuildLeaders(gd, human, ForeignRelations.KnownCivs(human, gd));
+					RefreshTab(gd);
+				});
+			};
+			_civsLayer.AddChild(head);
+
+			Label name = new();
+			name.Theme = _textTheme;
+			name.Text = Diplomacy.CivNameWithAttitude(civ, viewer, gameData) + "\n" + StatusWith(gameData, viewer, civ);
+			name.HorizontalAlignment = HorizontalAlignment.Center;
+			name.Position = new Vector2(center.X - labelWidth / 2, headTopLeft.Y + headSize + 2);
+			name.Size = new Vector2(labelWidth, labelHeight);
+			name.MouseFilter = MouseFilterEnum.Ignore;
+			_civsLayer.AddChild(name);
+		}
+	}
+
+	private static string StatusWith(GameData gameData, Player viewer, Player civ) {
+		if (PlayerRelationship.AtWar(viewer, civ)) {
+			return Localization.Tr("War");
+		}
+		List<MultiTurnDeal> agreements = Treaties.AgreementsBetween(viewer, civ);
+		if (agreements.Any(d => d.dealSubType == DealSubType.MilitaryAlliance)) {
+			return Localization.Tr("Ally");
+		}
+		if (agreements.Any(d => d.dealSubType == DealSubType.MutualProtectionPact)) {
+			return Localization.Tr("Pact");
+		}
+		return Localization.Tr("Peace");
+	}
+
+	private void RefreshTab(GameData gameData) {
+		Player viewer = gameData.GetFirstHumanPlayer();
+		Player civ = _selected == null ? null : gameData.players.Find(p => p.id == _selected);
+		if (civ == null) {
+			_tabText.Text = "";
+			return;
+		}
+		List<string> lines = new() { TrName(civ.civilization.name).ToUpper() };
+		lines.AddRange(_tab switch {
+			Tab.Treaties => TreatyLines(gameData, viewer, civ),
+			Tab.Trades => TradeLines(gameData, viewer, civ),
+			_ => DetailLines(gameData, viewer, civ),
+		});
+		_tabText.Text = string.Join("\n", lines);
+	}
+
+	private static string ResourceName(GameData gameData, string key) {
+		Resource r = gameData.Resources.Find(x => x.Key == key);
+		return r != null ? TrName(r.Name) : key;
+	}
+
+	private static IEnumerable<string> TreatyLines(GameData gameData, Player viewer, Player civ) {
+		if (PlayerRelationship.AtWar(viewer, civ)) {
+			yield return Localization.Tr("We are at war.");
+		} else if (gameData.AreInLockedPeace(viewer, civ)) {
+			yield return Localization.Tr("We are at peace for good.");
+		} else {
+			yield return Localization.Tr("We are at peace.");
+		}
+		yield return Treaties.HasEmbassy(viewer, civ) ? Localization.Tr("We have an embassy with them.") : Localization.Tr("We have no embassy with them.");
+		if (Treaties.HasEmbassy(civ, viewer)) {
+			yield return Localization.Tr("They have an embassy with us.");
+		}
+
+		foreach (MultiTurnDeal agreement in Treaties.AgreementsBetween(viewer, civ)) {
+			string label = Diplomacy.AgreementLabel(Treaties.OfferFor(agreement, gameData));
+			int turns = agreement.TurnsRemaining(gameData.turn);
+			yield return turns > 0
+				? TrPlural("{1}: {0} turn left", "{1}: {0} turns left", turns, label)
+				: TrFormat("{0}: may be cancelled", label);
+		}
+
+		foreach ((MultiTurnDeal deal, bool weGive) in ForeignRelations.DealsBetween(viewer, civ)) {
+			string what = deal.dealSubType == DealSubType.GoldPerTurn
+				? TrFormat("{0} gold per turn", deal.goldPerTurn)
+				: ResourceName(gameData, deal.resourcePerTurn);
+			string line = weGive ? TrFormat("We give: {0}", what) : TrFormat("They give: {0}", what);
+			yield return TrPlural("{1} ({0} turn)", "{1} ({0} turns)", deal.TurnsRemaining(gameData.turn), line);
+		}
+	}
+
+	private static IEnumerable<string> TradeLines(GameData gameData, Player viewer, Player civ) {
+		if (PlayerRelationship.AtWar(viewer, civ)) {
+			yield return Localization.Tr("We do not trade with our enemies.");
+			yield break;
+		}
+		List<string> techs = gameData.techs
+			.Where(t => civ.knownTechs.Contains(t.id) && !viewer.knownTechs.Contains(t.id))
+			.Select(t => TrName(t.Name)).ToList();
+		yield return techs.Count > 0 ? TrFormat("Their techs: {0}", string.Join(", ", techs)) : Localization.Tr("They know no tech we lack.");
+
+		List<string> theirs = Trade.ResourcesFor(gameData, civ, viewer).Select(r => TrName(r.Name)).ToList();
+		if (theirs.Count > 0) {
+			yield return TrFormat("They can spare: {0}", string.Join(", ", theirs));
+		}
+		List<string> ours = Trade.ResourcesFor(gameData, viewer, civ).Select(r => TrName(r.Name)).ToList();
+		if (ours.Count > 0) {
+			yield return TrFormat("We could sell them: {0}", string.Join(", ", ours));
+		}
+		if (Trade.CanGiveWorldMap(civ, viewer)) {
+			yield return Localization.Tr("They could trade their world map.");
+		}
+		List<string> contacts = Trade.ContactsFor(gameData, civ, viewer).Select(p => TrName(p.civilization.name)).ToList();
+		if (contacts.Count > 0) {
+			yield return TrFormat("They could introduce us to: {0}", string.Join(", ", contacts));
+		}
+	}
+
+	private static IEnumerable<string> DetailLines(GameData gameData, Player viewer, Player civ) {
+		yield return TrFormat("Leader: {0}", TrName(civ.civilization.leader));
+		if (!ForeignRelations.CanSeeDetails(viewer, civ)) {
+			yield return Localization.Tr("We need an embassy in their capital to learn more.");
+			yield break;
+		}
+		yield return TrFormat("Government: {0}", TrName(civ.government.name));
+		yield return TrFormat("Treasury: {0} gold", civ.gold);
+		yield return TrPlural("{0} city", "{0} cities", civ.cities.Count);
+
+		List<string> enemies = ForeignRelations.EnemiesOf(civ, viewer, gameData)
+			.Select(p => p == viewer ? Localization.Tr("us") : TrName(p.civilization.name)).ToList();
+		yield return enemies.Count > 0 ? TrFormat("Their wars: {0}", string.Join(", ", enemies)) : Localization.Tr("At peace with everyone we know.");
+
+		List<string> allies = ForeignRelations.KnownCivs(viewer, gameData).Append(viewer)
+			.Where(p => p != civ && ForeignRelations.Between(civ, p) == ForeignRelations.Link.Alliance)
+			.Select(p => p == viewer ? Localization.Tr("us") : TrName(p.civilization.name)).ToList();
+		if (allies.Count > 0) {
+			yield return TrFormat("Allied with: {0}", string.Join(", ", allies));
+		}
 	}
 }
