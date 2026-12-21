@@ -149,7 +149,7 @@ public class GoodyHutContext {
 	/// (which recomputes what every unit sees) would reveal tiles.
 	public MapUnit SpawnUnitOfType(Player owner, UnitPrototype proto, Tile target) {
 		MapUnit unit = gameData.SpawnUnit(owner, proto, target);
-		owner.tileKnowledge.AddTilesToKnown(target);
+		owner.tileKnowledge.AddTileToKnown(target, recomputeActiveTiles: true);
 		return unit;
 	}
 
