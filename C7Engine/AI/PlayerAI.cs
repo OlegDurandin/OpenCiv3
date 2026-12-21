@@ -45,7 +45,7 @@ namespace C7Engine {
 			if (GameData.rng.Next(100) < 10) {
 				await MaybeProposeToHumans(player, gameData);
 			}
-			await MaybeAskHumansToLeave(player, gameData);
+			await MaybeAskTrespassersToLeave(player, gameData);
 			if (GameData.rng.Next(100) < 20) {
 				MaybeRecruitAllies(player, gameData);
 			}
@@ -243,24 +243,29 @@ namespace C7Engine {
 			}
 		}
 
-		// Asks humans whose troops stand in our territory against the peace
-		// to withdraw them, or declare war (see Trespass).
-		private static async Task MaybeAskHumansToLeave(Player us, GameData gameData) {
-			foreach (Player human in gameData.players.Where(p => p.isHuman && !p.defeated).ToList()) {
-				List<MapUnit> trespassers = Trespass.Trespassers(us, human);
+		// Asks those whose troops stand in our territory against the peace to
+		// withdraw them (see Trespass): a human withdraws or declares war, an
+		// AI withdraws or declares war on its own terms.
+		public static async Task MaybeAskTrespassersToLeave(Player us, GameData gameData) {
+			foreach (Player guest in gameData.players.Where(p => p != us && !p.defeated && !p.isBarbarians).ToList()) {
+				List<MapUnit> trespassers = Trespass.Trespassers(us, guest);
 				if (trespassers.Count == 0) {
 					continue;
 				}
-				PlayerRelationship relationship = us.playerRelationships[human.id];
+				PlayerRelationship relationship = us.playerRelationships[guest.id];
 				if (relationship.lastTrespassRequestTurn >= 0
 					&& gameData.turn - relationship.lastTrespassRequestTurn < Trespass.TurnsBetweenRequests) {
 					continue;
 				}
 				relationship.lastTrespassRequestTurn = gameData.turn;
-				log.Information($"{us} asks {human} to withdraw {trespassers.Count} units from its territory");
-				new MsgLeaveTerritoryDemand(us, human, trespassers[0].location).send();
-				MsgLeaveTerritoryAnswer answer = await EngineStorage.WaitForMessageToEngine<MsgLeaveTerritoryAnswer>();
-				Trespass.Answer(gameData, us, human, answer.withdraw);
+				log.Information($"{us} asks {guest} to withdraw {trespassers.Count} units from its territory");
+				if (guest.isHuman) {
+					new MsgLeaveTerritoryDemand(us, guest, trespassers[0].location).send();
+					MsgLeaveTerritoryAnswer answer = await EngineStorage.WaitForMessageToEngine<MsgLeaveTerritoryAnswer>();
+					Trespass.Answer(gameData, us, guest, answer.withdraw);
+				} else {
+					Trespass.AskAIToLeave(gameData, us, guest);
+				}
 			}
 		}
 
