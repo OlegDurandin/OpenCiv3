@@ -473,6 +473,11 @@ public partial class Game : Node {
 				}
 				EmitSignal(SignalName.ShowSpecificAdvisor, C7Action.ShowDomesticAdvisor);
 				break;
+			case MsgAgreementCancelled mAC:
+				if (mAC.humanPlayer.id == controller.id) {
+					EmitAgreementCancelled(mAC);
+				}
+				break;
 			case MsgTributeDemand mTD:
 				EmitTributeDemand(mTD);
 				InterestingEvent();

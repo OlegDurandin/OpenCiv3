@@ -34,6 +34,11 @@ namespace C7Engine {
 			MaybeMakePeaceWithOtherAIs(player, gameData);
 			await MaybeOfferPeaceToHumans(player, gameData);
 			MaybeEstablishEmbassy(player, gameData);
+			foreach ((Player partner, MultiTurnDeal agreement) in Treaties.ReviewAgreements(player, gameData)) {
+				if (partner.isHuman) {
+					new MsgAgreementCancelled(player, partner, Treaties.OfferFor(agreement, gameData)).send();
+				}
+			}
 			if (GameData.rng.Next(100) < 10) {
 				await MaybeDemandTribute(player, gameData);
 			}

@@ -74,6 +74,34 @@ public partial class TalkScreen : TextureRect {
 			}
 		});
 
+		// Agreements whose term is up can be cancelled freely; cancelling one
+		// sooner breaks it.
+		EngineStorage.ReadGameData((GameData gD) => {
+			Player human = gD.GetPlayer(humanPlayerId);
+			Player opponent = gD.GetPlayer(opponentPlayerId);
+			if (!Treaties.CanCancel(gD, human, opponent)) {
+				return;
+			}
+			foreach (MultiTurnDeal agreement in Treaties.AgreementsBetween(human, opponent)) {
+				string label = Diplomacy.AgreementLabel(Treaties.OfferFor(agreement, gD));
+				Button cancel = new();
+				cancel.FocusMode = Control.FocusModeEnum.None;
+				cancel.Text = Treaties.CancellingBreaksIt(agreement, gD.turn)
+					? TrFormat("We are cancelling this agreement before its term is up: {0}.", label)
+					: TrFormat("We wish to cancel this agreement: {0}.", label);
+				cancel.SetPosition(new Vector2(512 - 205, offset));
+				cancel.Theme = fontTheme;
+				cancel.Pressed += () => {
+					EngineStorage.ReadGameData((GameData data) => {
+						Treaties.Cancel(data, data.GetPlayer(humanPlayerId), data.GetPlayer(opponentPlayerId), agreement);
+					});
+					GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId);
+				};
+				AddChild(cancel);
+				offset += gap;
+			}
+		});
+
 		EngineStorage.ReadGameData((GameData gD) => {
 			if (!gD.AreInLockedPeace(gD.GetPlayer(humanPlayerId), gD.GetPlayer(opponentPlayerId))) {
 				Button declareWar = new();

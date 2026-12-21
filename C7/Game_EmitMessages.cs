@@ -477,6 +477,19 @@ public partial class Game {
 
 	// An AI demands tribute; the popup has no cancel button, as the AI waits
 	// for the answer.
+	private void EmitAgreementCancelled(MsgAgreementCancelled msg) {
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new InformationPopup(
+				controller.id,
+				Tr("Foreign Advisor"),
+				TrFormat("The {0} have cancelled an agreement with us: {1}.", TrNoun(msg.aiPlayer.civilization), Diplomacy.AgreementLabel(msg.agreement)),
+				Advisor.Foreign,
+				Mood.Sad,
+				400
+			)
+		));
+	}
+
 	private void EmitTributeDemand(MsgTributeDemand msg) {
 		List<string> items = new();
 		if (msg.demand.gold.HasValue) {

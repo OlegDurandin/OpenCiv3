@@ -843,6 +843,25 @@ msgstr "Хорошо, берите."
 msgid "Never!"
 msgstr "Никогда!"
 
+#: res://UIElements/Diplomacy/Diplomacy.cs
+msgid "Agreement"
+msgstr "Соглашение"
+
+#. {0} is the name of the agreement.
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "We wish to cancel this agreement: {0}."
+msgstr "Мы хотим расторгнуть соглашение: {0}."
+
+#. {0} is the name of the agreement.
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "We are cancelling this agreement before its term is up: {0}."
+msgstr "Мы расторгаем соглашение досрочно: {0}."
+
+#. {0} is the civilization (plural noun), {1} the name of the agreement.
+#: res://Game_EmitMessages.cs
+msgid "The {0} have cancelled an agreement with us: {1}."
+msgstr "{0} расторгли соглашение с нами: {1}."
+
 #: res://UIElements/Diplomacy/TradingTree.cs
 msgid "Technology"
 msgstr "Технологии"

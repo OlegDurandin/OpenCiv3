@@ -70,6 +70,23 @@ public partial class Diplomacy : CenterContainer {
 		return TrFormat("{0} ({1})", TrName(opponent.civilization.name), Localization.Tr(AttitudeLabel(band)));
 	}
 
+	// The name of an agreement, like "Military Alliance against Rome".
+	public static string AgreementLabel(TradeOffer agreement) {
+		if (agreement.rightOfPassage) {
+			return Localization.Tr("Right of Passage");
+		}
+		if (agreement.mutualProtection) {
+			return Localization.Tr("Mutual Protection Pact");
+		}
+		if (agreement.allianceAgainst != null) {
+			return TrFormat("Military Alliance against {0}", TrName(agreement.allianceAgainst.civilization.name));
+		}
+		if (agreement.embargoAgainst != null) {
+			return TrFormat("Trade Embargo against {0}", TrName(agreement.embargoAgainst.civilization.name));
+		}
+		return Localization.Tr("Agreement");
+	}
+
 	private static string AttitudeLabel(Attitude.Band band) => band switch {
 		Attitude.Band.Gracious => "Gracious",
 		Attitude.Band.Polite => "Polite",

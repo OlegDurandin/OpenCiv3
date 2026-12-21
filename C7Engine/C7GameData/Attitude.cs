@@ -155,8 +155,9 @@ public static class Attitude {
 		}
 	}
 
-	// A separate peace that breaks a military alliance.
-	public static void OnAllianceBroken(Player traitor, Player ally, IEnumerable<Player> players) {
+	// A separate peace that breaks a military alliance, or an agreement
+	// cancelled before its term is up.
+	public static void OnAgreementBroken(Player traitor, Player ally, IEnumerable<Player> players) {
 		foreach (Player witness in players) {
 			if (witness != traitor && PlayerRelationship.TryGetRelationship(witness, traitor, out PlayerRelationship seen)) {
 				seen.attitudeMemory += witness == ally ? 4 : 1;
