@@ -403,6 +403,19 @@ namespace C7Engine {
 		}
 	}
 
+	// The human caught the agents of another civilization (see Espionage).
+	public class MsgEspionageIncident : MessageToUI {
+		public Player actor;
+		public Player humanPlayer;
+		public Espionage.Mission mission;
+
+		public MsgEspionageIncident(Player actor, Player humanPlayer, Espionage.Mission mission) {
+			this.actor = actor;
+			this.humanPlayer = humanPlayer;
+			this.mission = mission;
+		}
+	}
+
 	// An AI asks a human to withdraw troops from its territory; the human
 	// answers with MsgLeaveTerritoryAnswer.
 	public class MsgLeaveTerritoryDemand : MessageToUI {

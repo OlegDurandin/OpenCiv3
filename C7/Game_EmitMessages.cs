@@ -490,6 +490,20 @@ public partial class Game {
 		));
 	}
 
+	private void EmitEspionageIncident(MsgEspionageIncident msg) {
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new InformationPopup(
+				controller.id,
+				Tr("Foreign Advisor"),
+				TrFormat("We caught agents of the {0} trying to carry out a mission against us: {1}!",
+					TrNoun(msg.actor.civilization), EspionagePanel.MissionName(msg.mission)),
+				Advisor.Foreign,
+				Mood.Sad,
+				400
+			)
+		));
+	}
+
 	private void EmitLeaveTerritoryDemand(MsgLeaveTerritoryDemand msg) {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(

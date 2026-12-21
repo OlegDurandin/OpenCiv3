@@ -2511,3 +2511,229 @@ msgstr "В союзе с: {0}"
 #: res://UIElements/Advisors/ForeignAdvisor.cs
 msgid "Their wars: {0}"
 msgstr "Воюют с: {0}"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "We have a spy in their capital."
+msgstr "У нас есть шпион в их столице."
+
+#. {0} is a civilization.
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Espionage: {0}"
+msgstr "Шпионаж: {0}"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Mission:"
+msgstr "Миссия:"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "City:"
+msgstr "Город:"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Risk:"
+msgstr "Риск:"
+
+#. A risk level of an espionage mission: the cheapest and riskiest.
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Immediate"
+msgstr "Немедленно"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Carefully"
+msgstr "Осторожно"
+
+#. A risk level of an espionage mission: the dearest and safest.
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Safely"
+msgstr "Наверняка"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Execute"
+msgstr "Выполнить"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Investigate City"
+msgstr "Изучение города"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Steal Technology"
+msgstr "Кража технологии"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Steal World Map"
+msgstr "Кража карты мира"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Plant Spy"
+msgstr "Внедрение шпиона"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Steal Plans"
+msgstr "Кража военных карт"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Initiate Propaganda"
+msgstr "Пропаганда"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Sabotage Production"
+msgstr "Диверсия"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Expose Enemy Spy"
+msgstr "Поиск вражеского шпиона"
+
+#. {0} is who carries out the mission: our embassy, our spy...
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Agent: {0}"
+msgstr "Исполнитель: {0}"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "our embassy"
+msgstr "наше посольство"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "our spy"
+msgstr "наш шпион"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "our veteran spy"
+msgstr "наш опытный шпион"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Cost: {0} gold (we have {1})"
+msgstr "Стоимость: {0} зол. (у нас {1})"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "We cannot afford it."
+msgstr "Нам это не по карману."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Each citizen is swayed with a chance of {0}%; the city joins us if 3 in 4 are."
+msgstr "Каждого жителя удаётся склонить с шансом {0}%; город перейдёт к нам, если склонить 3 из 4."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Each citizen is swayed with a chance of {0}% to {1}%; the city joins us if 3 in 4 are."
+msgstr "Каждого жителя удаётся склонить с шансом от {0}% до {1}%; город перейдёт к нам, если склонить 3 из 4."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Chance of success: {0}%"
+msgstr "Шанс успеха: {0}%"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Chance of getting away: {0}%"
+msgstr "Шанс уйти незамеченными: {0}%"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "If it fails, our agents are caught."
+msgstr "При неудаче наших агентов поймают."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "We need an embassy with them, and peace, or a spy planted with them."
+msgstr "Нужно посольство у них и мир с ними — или внедрённый к ним шпион."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "They know no tech we could learn now."
+msgstr "Они не знают технологий, которые мы могли бы сейчас освоить."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "We need the Intelligence Agency for spy missions."
+msgstr "Для шпионских миссий нужно Разведуправление."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Our spy is already in place."
+msgstr "Наш шпион уже на месте."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "We need an embassy with them, and peace, to plant a spy."
+msgstr "Чтобы внедрить шпиона, нужно посольство у них и мир с ними."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "We need a spy planted with them first."
+msgstr "Сначала нужно внедрить к ним шпиона."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Their government is immune to propaganda."
+msgstr "Их строй невосприимчив к пропаганде."
+
+#. {0} is a technology.
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Our agents stole the secrets of {0}!"
+msgstr "Наши агенты похитили секреты технологии «{0}»!"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Our agents copied their world map."
+msgstr "Наши агенты скопировали их карту мира."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Our spy is in place."
+msgstr "Наш шпион внедрён."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "We know where their troops are, for this turn."
+msgstr "На этот ход нам известно, где их войска."
+
+#. {0} is a number of shields, {1} a city.
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Our agents destroyed {0} shields in {1}."
+msgstr "Наши агенты уничтожили {0} щитов в городе {1}."
+
+#. {0} is a city.
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "{0} has revolted and joined us!"
+msgstr "{0} восстал и перешёл к нам!"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "We exposed their spy!"
+msgstr "Мы разоблачили их шпиона!"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Our propaganda swayed {0} of {1} citizens: too few to win the city over."
+msgstr "Наша пропаганда склонила {0} из {1} жителей — слишком мало, чтобы город перешёл к нам."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "We found no spy of theirs."
+msgstr "Мы не нашли у себя их шпиона."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "The mission failed."
+msgstr "Миссия провалилась."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Our agents were caught: an international incident!"
+msgstr "Наших агентов поймали: международный инцидент!"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "They have declared war on us!"
+msgstr "Они объявили нам войну!"
+
+#. {0} is a city, {1} its size.
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "{0}, size {1}."
+msgstr "{0}, размер {1}."
+
+#. {0} is a building or unit being built.
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Building: {0} ({1} shields stored)."
+msgstr "Строится: {0} (накоплено щитов: {1})."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Improvements: {0}."
+msgstr "Постройки: {0}."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "No improvements."
+msgstr "Построек нет."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Units: {0}."
+msgstr "Войска: {0}."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "No units."
+msgstr "Войск нет."
+
+#. {0} is a civilization (plural noun), {1} an espionage mission.
+#: res://Game_EmitMessages.cs
+msgid "We caught agents of the {0} trying to carry out a mission against us: {1}!"
+msgstr "Мы поймали агентов, которых {0} подослали к нам. Их миссия: {1}!"

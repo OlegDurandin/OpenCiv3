@@ -374,7 +374,9 @@ public partial class UnitLayer : LooseLayer {
 		}
 
 		// Only draw units on active tiles - otherwise if the tile is only known
-		// but not actively seen, we can't see units.
-		return player.tileKnowledge.isActiveTile(t);
+		// but not actively seen, we can't see units. Stolen military plans
+		// show where the rival's units are for the turn (see Espionage).
+		return player.tileKnowledge.isActiveTile(t)
+			|| t.unitsOnTile.Any(u => Espionage.SeesUnitsOf(gameData, player, u.owner));
 	}
 }

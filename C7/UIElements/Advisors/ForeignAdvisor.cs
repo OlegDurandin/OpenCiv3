@@ -11,7 +11,8 @@ using Resource = C7GameData.Resource;
 // feels about us and who is at war (red lines) or allied (green lines) with
 // whom. Clicking a leader shows, in the tabs on the right, the treaties and
 // deals we have with that civ, what it could trade, and, if we have an
-// embassy in its capital, its details.
+// embassy or a spy in its capital, its details. The Espionage button opens
+// the missions against it (see EspionagePanel).
 [GlobalClass]
 [Tool]
 public partial class ForeignAdvisor : Control {
@@ -36,6 +37,8 @@ public partial class ForeignAdvisor : Control {
 	private Label _tabText = new();
 	private Theme _textTheme = new();
 	private Theme _smallTextTheme = new();
+	private Button _espionageButton = new();
+	private EspionagePanel _espionage = new();
 
 	private enum Tab { Treaties, Trades, Details }
 	private Tab _tab = Tab.Treaties;
@@ -85,6 +88,30 @@ public partial class ForeignAdvisor : Control {
 		background.AddChild(_tabText);
 
 		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), Localization.Tr("FOREIGN ADVISOR"));
+
+		// Civ3's Espionage screen, for the selected civ.
+		_espionageButton.Text = Localization.Tr("Espionage");
+		_espionageButton.Position = tabsPosition + new Vector2(10, 240);
+		_espionageButton.Size = new Vector2(205, 30);
+		_espionageButton.FocusMode = FocusModeEnum.None;
+		Theme buttonTheme = new();
+		EspionagePanel.StyleButtons(buttonTheme, "Button");
+		_espionageButton.Theme = buttonTheme;
+		_espionageButton.Pressed += () => {
+			if (_selected != null) {
+				_espionage.Open(_selected);
+			}
+		};
+		background.AddChild(_espionageButton);
+
+		_espionage.Position = new Vector2(250, 170);
+		_espionage.Hide();
+		_espionage.MissionRun = () => EngineStorage.ReadGameData((GameData gd) => {
+			Player human = gd.GetFirstHumanPlayer();
+			BuildLeaders(gd, human, ForeignRelations.KnownCivs(human, gd));
+			RefreshTab(gd);
+		});
+		background.AddChild(_espionage);
 	}
 
 	private void CreateTabs(Vector2 tabsPosition) {
@@ -151,6 +178,9 @@ public partial class ForeignAdvisor : Control {
 			}
 			BuildLeaders(gameData, player, known);
 			RefreshTab(gameData);
+			_espionage.Hide();
+			// The Espionage screen opens once diplomats are known (Writing).
+			_espionageButton.Visible = known.Count > 0 && gameData.techs.Any(t => t.EnablesDiplomats && player.knownTechs.Contains(t.id));
 
 			List<Player> enemies = known.Where(p => PlayerRelationship.AtWar(player, p)).ToList();
 			_dialogBoxLabel.Text = known.Count == 0
@@ -368,6 +398,9 @@ public partial class ForeignAdvisor : Control {
 			.Select(p => p == viewer ? Localization.Tr("us") : TrName(p.civilization.name)).ToList();
 		if (allies.Count > 0) {
 			yield return TrFormat("Allied with: {0}", string.Join(", ", allies));
+		}
+		if (Espionage.HasSpy(viewer, civ)) {
+			yield return Localization.Tr("We have a spy in their capital.");
 		}
 	}
 }
