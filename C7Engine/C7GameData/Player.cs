@@ -927,7 +927,13 @@ namespace C7GameData {
 			TechImprovementCallback(this, tech);
 
 			if (CanAdvanceToNextEra(gameData)) {
-				eraCivilopediaName = GetNextEraNameByIndex(EraIndex());
+				string nextEra = GetNextEraNameByIndex(EraIndex());
+				// Scientific civilizations gain a bonus advance at the start
+				// of each new era.
+				if (nextEra != eraCivilopediaName && IsScientific()) {
+					++freeTechsRemaining;
+				}
+				eraCivilopediaName = nextEra;
 			}
 		}
 
