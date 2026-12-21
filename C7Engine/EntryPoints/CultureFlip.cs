@@ -74,7 +74,7 @@ namespace C7Engine {
 			points *= DistanceRatio(city, ourCapital, theirCapital);
 			points -= Garrison(city);
 
-			return Math.Max(0, points / owner.rules.CultureFlipDivisor);
+			return Math.Clamp(points / owner.rules.CultureFlipDivisor, 0, 1);
 		}
 
 		// How much farther the city is from its owner's capital than from the
