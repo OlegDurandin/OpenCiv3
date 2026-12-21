@@ -308,6 +308,24 @@ namespace C7Engine {
 		}
 	}
 
+	// A city defected to another civilization because of its culture: one
+	// message to the player who lost it, one to the player who gained it.
+	public class MsgCityFlipped : MessageToUI {
+		public ID controllerId;
+		public string cityName;
+		public string otherCivName;
+		public Tile location;
+		public bool gained;
+
+		public MsgCityFlipped(ID controllerId, string cityName, string otherCivName, Tile location, bool gained) {
+			this.controllerId = controllerId;
+			this.cityName = cityName;
+			this.otherCivName = otherCivName;
+			this.location = location;
+			this.gained = gained;
+		}
+	}
+
 	// A ship that ended its turn where it could sink was lost, with
 	// everything it carried.
 	public class MsgUnitLostAtSea : MessageToUI {

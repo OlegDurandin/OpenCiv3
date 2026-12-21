@@ -422,6 +422,15 @@ public partial class Game : Node {
 					: TrFormat("A great leader, {0}, has emerged from our victory!", mGLA.leaderName);
 				TemporaryPopup.Show(this.mapView, this, leaderMessage, mGLA.location);
 				break;
+			case MsgCityFlipped mCF:
+				if (mCF.controllerId != this.controller.id) return;
+				if (EngineStorage.gameData.observerMode) return;
+				string flipMessage = mCF.gained
+					? TrFormat("The citizens of {0} have left {1} to join our civilization!", mCF.cityName, mCF.otherCivName)
+					: TrFormat("The citizens of {0} have defected to {1}!", mCF.cityName, mCF.otherCivName);
+				this.ensureLocationIsInView(mCF.location);
+				TemporaryPopup.Show(this.mapView, this, flipMessage, mCF.location);
+				break;
 			case MsgUnitLostAtSea mULAS:
 				if (mULAS.controllerId != this.controller.id) return;
 				if (EngineStorage.gameData.observerMode) return;

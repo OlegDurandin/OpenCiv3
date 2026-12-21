@@ -74,6 +74,13 @@ namespace C7GameData {
 		public float SinkingChance = .5f;
 		public float SinkingChanceForSeafaringCivs = .25f;
 
+		// Cultural conversion: whether cities can defect to a civilization of
+		// greater culture (Civ3's "Allow Cultural Conversions", on by default),
+		// and what the flip points are divided by to get the chance (2000 in
+		// the formula Firaxis gave the community). See CultureFlip.
+		public bool AllowCulturalConversions = true;
+		public float CultureFlipDivisor = 2000;
+
 		public int MinimumPopulationForWeLoveTheKing = 6; // smallest city that can celebrate "We Love the King Day"
 	}
 }
