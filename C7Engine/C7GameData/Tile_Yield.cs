@@ -132,7 +132,9 @@ public partial class Tile {
 	}
 	public Yield ProductionYield(Player player) {
 		int yield = BaseProductionYield(player);
-		if (player.IsInGA) {
+		// Civilopedia: during a golden age, tiles that already produce at least one
+		// shield (or commerce) produce one more.
+		if (player.IsInGA && yield >= 1) {
 			yield += EngineStorage.gameData.rules.GoldenAgeBonuses.Shields;
 		}
 
@@ -140,7 +142,7 @@ public partial class Tile {
 	}
 	public Yield ProductionYield(City city) {
 		int yield = BaseProductionYield(city.owner);
-		if (city.owner.IsInGA) {
+		if (city.owner.IsInGA && yield >= 1) {
 			yield += EngineStorage.gameData.rules.GoldenAgeBonuses.Shields;
 		}
 
@@ -198,7 +200,8 @@ public partial class Tile {
 		}
 
 		yield += this.overlays.GetBaseYieldBonus(YieldType.Commerce);
-		if (player.IsInGA) {
+		// Like shields, only tiles that already produce commerce get the golden age bonus.
+		if (player.IsInGA && yield >= 1) {
 			yield += EngineStorage.gameData.rules.GoldenAgeBonuses.Commerce;
 		}
 
