@@ -88,6 +88,16 @@ namespace C7GameData {
 		public bool IsWaterUnit() {
 			return this.unitType.categories.Contains("Sea");
 		}
+
+		// The movement points this unit gets each turn. Ships of Seafaring
+		// civilizations "move faster": one extra point.
+		public int MaxMovementPoints() {
+			int movement = unitType.movement;
+			if (IsWaterUnit() && owner != null && owner.IsSeafaring()) {
+				movement += 1;
+			}
+			return movement;
+		}
 		public bool IsAirUnit() {
 			return this.unitType.categories.Contains("Air");
 		}
@@ -160,7 +170,7 @@ namespace C7GameData {
 			string hPDesc = ((type.attack > 0) || (type.defense > 0)) ? $" ({this.hitPointsRemaining}/{this.maxHitPoints})" : "";
 			string displayName = this.IsCaptive() ? $" ({this.nationality.adjective}) {this.name}" : $" {this.name}";
 			string attackDesc = (type.bombard > 0) ? $"{type.attack}({type.bombard})" : type.attack.ToString();
-			string stats = $" ({attackDesc}.{type.defense}.{(EngineStorage.uiControllerID == this.owner.id ? $"{this.movementPoints.getMixedNumber()}/" : "")}{type.movement})";
+			string stats = $" ({attackDesc}.{type.defense}.{(EngineStorage.uiControllerID == this.owner.id ? $"{this.movementPoints.getMixedNumber()}/" : "")}{MaxMovementPoints()})";
 			return $"{exp}{hPDesc}{displayName}{stats}".Trim();
 		}
 

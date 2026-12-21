@@ -9,7 +9,7 @@ namespace C7GameData;
 
 public partial class MapUnit {
 	public void OnBeginTurn(bool skipTurn = false) {
-		int maxMP = unitType.movement;
+		int maxMP = MaxMovementPoints();
 		if (movementPoints.remaining >= maxMP && !skipTurn) {
 			int maxHP = maxHitPoints;
 			if (hitPointsRemaining < maxHP)
