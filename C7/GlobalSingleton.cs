@@ -79,6 +79,7 @@ public partial class GlobalSingleton : Node {
 		// Note: classes in the C7GameData namespace are already registered as part of GameModeLoader logic
 		UserData.RegisterType<CityGraphicsDetails>();
 		UserData.RegisterType<PopHead.TextureKey>();
+		UserData.RegisterType<LeaderHead.MoodKey>();
 		UserData.RegisterType<BorderLayer.TextureDetails>();
 
 		// Note, we register all of AdvisorHeader rather than just
