@@ -1,0 +1,185 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using C7Engine;
+using C7Engine.Pathing;
+using Serilog;
+
+namespace C7GameData;
+
+// What civilizations can trade besides gold and techs, per the Civ3 manual
+// (chapter 12) and Civilopedia:
+//
+// - Gold per turn, paid for the length of a deal (20 turns) unless war
+//   breaks out.
+// - Luxuries and strategic resources, for the length of a deal, when a trade
+//   route joins the two capitals. Only a surplus can be sold: one source
+//   supplies the whole civilization. A bought resource reaches the cities
+//   connected to the buyer's capital.
+// - The world map (everything the giver knows) or the territory map (its
+//   borders), once both know a tech that enables map trading (Navigation).
+// - Contact with civilizations the receiver hasn't met, once both know a tech
+//   that enables communication trading (Printing Press).
+//
+// Civ3 shows a territory map as bare outlines; we reveal the squares inside
+// the borders. The gold values of these items are ours.
+public static class Trade {
+	private static ILogger log = Log.ForContext(typeof(Trade));
+
+	public static int DealDuration(GameData gameData) {
+		int duration = gameData.rules?.DefaultDealDuration ?? 0;
+		return duration > 0 ? duration : 20;
+	}
+
+	public static bool CanTradeMaps(Player p) => KnowsTechWith(p, t => t.EnablesMapTrading);
+
+	public static bool CanTradeCommunications(Player p) => KnowsTechWith(p, t => t.EnablesCommunicationTrading);
+
+	private static bool KnowsTechWith(Player p, Func<Tech, bool> flag) {
+		List<Tech> techs = EngineStorage.gameData?.techs ?? new();
+		return techs.Any(t => flag(t) && p.knownTechs.Contains(t.id));
+	}
+
+	// The most gold per turn the giver can promise: what it earns now.
+	public static int MaxGoldPerTurn(Player giver) {
+		return giver.cities.Count == 0 ? 0 : Math.Max(0, giver.CalculateGoldPerTurn());
+	}
+
+	// The luxuries and strategic resources the giver could supply the
+	// receiver: ones it has a surplus of and the receiver lacks and knows of.
+	public static List<Resource> ResourcesFor(GameData gameData, Player giver, Player receiver) {
+		TradeNetwork network = gameData.GetTradeNetwork();
+		if (!network.CapitalsConnected(giver, receiver)) {
+			return new();
+		}
+		return gameData.Resources
+			.Where(r => r.Category == ResourceCategory.LUXURY || r.Category == ResourceCategory.STRATEGIC)
+			.Where(r => giver.KnowsAboutResource(r) && receiver.KnowsAboutResource(r))
+			.Where(r => network.SurplusOf(giver, r) > 0 && !network.CapitalHasAccess(receiver, r))
+			.ToList();
+	}
+
+	public static bool CanGiveWorldMap(Player giver, Player receiver) {
+		return CanTradeMaps(giver) && CanTradeMaps(receiver)
+			&& giver.tileKnowledge.knownTiles.Any(t => !receiver.tileKnowledge.isTileKnown(t));
+	}
+
+	public static bool CanGiveTerritoryMap(Player giver, Player receiver) {
+		return CanTradeMaps(giver) && CanTradeMaps(receiver)
+			&& TerritoryOf(giver).Any(t => !receiver.tileKnowledge.isTileKnown(t));
+	}
+
+	private static IEnumerable<Tile> TerritoryOf(Player p) {
+		return p.tileKnowledge.knownTiles.Where(t => t.OwningPlayer() == p);
+	}
+
+	// The civilizations the giver could introduce the receiver to.
+	public static List<Player> ContactsFor(GameData gameData, Player giver, Player receiver) {
+		if (!CanTradeCommunications(giver) || !CanTradeCommunications(receiver)) {
+			return new();
+		}
+		return gameData.players
+			.Where(p => p != giver && p != receiver && !p.isBarbarians && !p.defeated && p.isIncludedInGame)
+			.Where(p => giver.playerRelationships.ContainsKey(p.id) && !receiver.playerRelationships.ContainsKey(p.id))
+			.ToList();
+	}
+
+	// Carries out what the giver promised the receiver, besides gold and techs.
+	public static void Give(GameData gameData, Player giver, Player receiver, TradeOffer offer) {
+		int duration = DealDuration(gameData);
+		if (offer.goldPerTurn is int gpt && gpt > 0) {
+			PlayerRelationship.RegisterMultiTurnDeal(giver, receiver, new MultiTurnDeal(DealType.Gold, DealSubType.GoldPerTurn,
+				DealDetails.Outbound, gpt, null, duration, gameData.turn));
+		}
+
+		foreach (Resource r in offer.resources) {
+			bool luxury = r.Category == ResourceCategory.LUXURY;
+			PlayerRelationship.RegisterMultiTurnDeal(giver, receiver, new MultiTurnDeal(
+				luxury ? DealType.Luxury : DealType.Resource,
+				luxury ? DealSubType.LuxuryPerTurn : DealSubType.ResourcePerTurn,
+				DealDetails.Outbound, 0, r.Key, duration, gameData.turn));
+		}
+		if (offer.resources.Count > 0) {
+			gameData.InvalidateCachedTradeNetwork();
+		}
+
+		if (offer.worldMap) {
+			ShareMap(giver, receiver, giver.tileKnowledge.knownTiles.ToList());
+		} else if (offer.territoryMap) {
+			ShareMap(giver, receiver, TerritoryOf(giver).ToList());
+		}
+
+		foreach (Player contact in offer.contacts) {
+			receiver.EnsureRelationshipExists(contact);
+		}
+
+		if (!offer.IsEmpty()) {
+			log.Information($"{giver} gives {receiver} {offer}");
+		}
+	}
+
+	private static void ShareMap(Player giver, Player receiver, List<Tile> tiles) {
+		receiver.tileKnowledge.LearnTilesFrom(giver.tileKnowledge, tiles);
+	}
+
+	// Our values: per turn, a luxury is worth a gold for every two cities and
+	// a strategic resource a little more, both for the length of a deal; maps
+	// and contacts grow with the era.
+	public static int ResourceValue(GameData gameData, Resource r, Player p) {
+		int perTurn = r.Category == ResourceCategory.LUXURY
+			? Math.Max(2, p.cities.Count / 2)
+			: Math.Max(3, p.cities.Count / 2 + 1);
+		return perTurn * DealDuration(gameData);
+	}
+
+	public static int WorldMapValue(Player p) => 30 * EraFactor(p);
+
+	public static int TerritoryMapValue(Player p) => 10 * EraFactor(p);
+
+	public static int ContactValue(Player p) => 40 * EraFactor(p);
+
+	private static int EraFactor(Player p) => Math.Max(0, p.EraIndex()) + 1;
+
+	// Ends deals that have run their course, on both sides.
+	public static void ExpireDeals(GameData gameData) {
+		bool resourcesChanged = false;
+		foreach (Player player in gameData.players) {
+			foreach ((ID otherId, PlayerRelationship relationship) in player.playerRelationships) {
+				Player other = gameData.players.Find(p => p.id == otherId);
+				if (other == null || relationship.AtWar() || gameData.AreInLockedPeace(player, other)) {
+					continue;
+				}
+				// Peace and pacts don't expire on their own.
+				List<MultiTurnDeal> ended = relationship.multiTurnDeals
+					.Where(d => d.dealSubType != DealSubType.Peace && d.dealSubType != DealSubType.MutualProtectionPact
+						&& d.TurnsRemaining(gameData.turn) <= 0)
+					.ToList();
+				foreach (MultiTurnDeal deal in ended) {
+					relationship.multiTurnDeals.Remove(deal);
+					resourcesChanged |= deal.dealSubType == DealSubType.ResourcePerTurn || deal.dealSubType == DealSubType.LuxuryPerTurn;
+					log.Information($"Deal {deal.dealSubType} between {player} and {other} has ended");
+				}
+			}
+		}
+		if (resourcesChanged) {
+			gameData.InvalidateCachedTradeNetwork();
+		}
+	}
+
+	// A civ that can't pay what it promised stops paying.
+	public static void CancelGoldPerTurnDealsOf(Player payer, GameData gameData) {
+		foreach ((ID otherId, PlayerRelationship relationship) in payer.playerRelationships) {
+			Player other = gameData.players.Find(p => p.id == otherId);
+			foreach (MultiTurnDeal deal in relationship.multiTurnDeals
+				.Where(d => d.dealSubType == DealSubType.GoldPerTurn && d.dealDetails == DealDetails.Outbound).ToList()) {
+				relationship.multiTurnDeals.Remove(deal);
+				if (other != null && other.playerRelationships.TryGetValue(payer.id, out PlayerRelationship theirs)) {
+					MultiTurnDeal counterpart = theirs.multiTurnDeals.FirstOrDefault(d => d.dealSubType == DealSubType.GoldPerTurn
+						&& d.dealDetails == DealDetails.Inbound && d.goldPerTurn == deal.goldPerTurn && d.turnStartDeal == deal.turnStartDeal);
+					theirs.multiTurnDeals.Remove(counterpart);
+				}
+				log.Information($"{payer} can't pay {other} {deal.goldPerTurn} gold per turn any more");
+			}
+		}
+	}
+}

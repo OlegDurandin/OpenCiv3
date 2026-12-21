@@ -1,5 +1,5 @@
-
 using System.Collections.Generic;
+using System.Linq;
 
 namespace C7GameData {
 	// A class representing one side of a diplomatic agreement between two civs.
@@ -10,6 +10,19 @@ namespace C7GameData {
 
 		public int? gold = null;
 		public List<Tech> techs = new();
+
+		// Gold paid every turn for the length of a deal.
+		public int? goldPerTurn = null;
+
+		// Luxuries and strategic resources supplied for the length of a deal.
+		public List<Resource> resources = new();
+
+		// The giver's whole map, or only its territory.
+		public bool worldMap = false;
+		public bool territoryMap = false;
+
+		// Civilizations the giver introduces the receiver to.
+		public List<Player> contacts = new();
 
 		// Calculate how much this trade offer is worth for a given player. This
 		// has to be per-player because tech costs vary based on how many civs
@@ -22,17 +35,41 @@ namespace C7GameData {
 			foreach (Tech t in techs) {
 				result += gameData.TechCostFor(t, p);
 			}
+			if (goldPerTurn.HasValue) {
+				result += goldPerTurn.Value * Trade.DealDuration(gameData);
+			}
+			foreach (Resource r in resources) {
+				result += Trade.ResourceValue(gameData, r, p);
+			}
+			if (worldMap) {
+				result += Trade.WorldMapValue(p);
+			}
+			if (territoryMap) {
+				result += Trade.TerritoryMapValue(p);
+			}
+			result += contacts.Count * Trade.ContactValue(p);
 
 			return result;
+		}
+
+		// Whether nothing is offered, not counting a peace treaty.
+		public bool IsEmpty() {
+			return (gold ?? 0) == 0 && techs.Count == 0 && (goldPerTurn ?? 0) == 0 && resources.Count == 0
+				&& !worldMap && !territoryMap && contacts.Count == 0;
 		}
 
 		public void Clear() {
 			partOfPeaceTreaty = false;
 			gold = null;
 			techs.Clear();
+			goldPerTurn = null;
+			resources.Clear();
+			worldMap = false;
+			territoryMap = false;
+			contacts.Clear();
 		}
 
-		public string ToString() {
+		public override string ToString() {
 			List<string> pieces = new();
 			if (partOfPeaceTreaty) {
 				pieces.Add("peace treaty");
@@ -43,6 +80,17 @@ namespace C7GameData {
 			foreach (Tech t in techs) {
 				pieces.Add(t.Name);
 			}
+			if (goldPerTurn != null) {
+				pieces.Add($"{goldPerTurn.Value} gold per turn");
+			}
+			pieces.AddRange(resources.Select(r => r.Name));
+			if (worldMap) {
+				pieces.Add("world map");
+			}
+			if (territoryMap) {
+				pieces.Add("territory map");
+			}
+			pieces.AddRange(contacts.Select(c => $"contact with {c}"));
 			return string.Join(",", pieces);
 		}
 	}

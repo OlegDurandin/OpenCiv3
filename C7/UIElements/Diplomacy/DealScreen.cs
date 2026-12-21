@@ -83,10 +83,11 @@ public partial class DealScreen : TextureRect {
 			List<Tech> techsHumanCanTrade = gD.techs.FindAll(x => {
 				return humanPlayer.knownTechs.Contains(x.id) && !opponentPlayer.knownTechs.Contains(x.id);
 			});
+			TradeItems opponentItems = new(gD, opponentPlayer, humanPlayer, techsOpponentCanTrade);
+			TradeItems humanItems = new(gD, humanPlayer, opponentPlayer, techsHumanCanTrade);
 
 			// Left hand side UI components.
-			opponentTree = new TradingTree(fontTheme, opponentPlayer.gold, techsOpponentCanTrade, opponentOffer,
-				playersAtWar);
+			opponentTree = new TradingTree(fontTheme, opponentItems, opponentOffer, playersAtWar);
 			AddChild(opponentTree);
 			opponentTree.Position = new Vector2(45, 220);
 
@@ -96,13 +97,12 @@ public partial class DealScreen : TextureRect {
 			weWant.Theme = blueFontTheme;
 			AddChild(weWant);
 
-			opponentOfferUi = new(fontTheme, techsOpponentCanTrade, opponentPlayer.gold, opponentOffer, playersAtWar,
-				HorizontalAlignment.Left);
+			opponentOfferUi = new(fontTheme, opponentItems, opponentOffer, playersAtWar, HorizontalAlignment.Left);
 			AddChild(opponentOfferUi);
 			opponentOfferUi.Position = new Vector2(314, 453);
 
 			// Right hand side UI components.
-			humanTree = new TradingTree(fontTheme, humanPlayer.gold, techsHumanCanTrade, humanOffer, playersAtWar);
+			humanTree = new TradingTree(fontTheme, humanItems, humanOffer, playersAtWar);
 			AddChild(humanTree);
 			humanTree.Position = new Vector2(789, 220);
 
@@ -112,8 +112,7 @@ public partial class DealScreen : TextureRect {
 			weOffer.Theme = blueFontTheme;
 			AddChild(weOffer);
 
-			humanOfferUi = new(fontTheme, techsHumanCanTrade, humanPlayer.gold, humanOffer, playersAtWar,
-				HorizontalAlignment.Right);
+			humanOfferUi = new(fontTheme, humanItems, humanOffer, playersAtWar, HorizontalAlignment.Right);
 			AddChild(humanOfferUi);
 			humanOfferUi.Position = new Vector2(527, 453);
 

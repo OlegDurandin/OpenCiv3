@@ -10,6 +10,13 @@ namespace C7GameData.Save {
 			BonusTechToFirstCivThatResearches,
 			EnablesBridges,
 			DoublesWealthProduction,
+			EnablesDiplomats,
+			EnablesMapTrading,
+			EnablesCommunicationTrading,
+			EnablesRightOfPassage,
+			EnablesMutualProtection,
+			EnablesMilitaryAlliances,
+			EnablesTradeEmbargoes,
 		}
 
 		public ID id;
@@ -46,6 +53,13 @@ namespace C7GameData.Save {
 				BonusTechToFirstCivThatResearches = this.flags.Contains(Flag.BonusTechToFirstCivThatResearches),
 				EnablesBridges = this.flags.Contains(Flag.EnablesBridges),
 				DoublesWealthProduction = this.flags.Contains(Flag.DoublesWealthProduction),
+				EnablesDiplomats = this.flags.Contains(Flag.EnablesDiplomats),
+				EnablesMapTrading = this.flags.Contains(Flag.EnablesMapTrading),
+				EnablesCommunicationTrading = this.flags.Contains(Flag.EnablesCommunicationTrading),
+				EnablesRightOfPassage = this.flags.Contains(Flag.EnablesRightOfPassage),
+				EnablesMutualProtection = this.flags.Contains(Flag.EnablesMutualProtection),
+				EnablesMilitaryAlliances = this.flags.Contains(Flag.EnablesMilitaryAlliances),
+				EnablesTradeEmbargoes = this.flags.Contains(Flag.EnablesTradeEmbargoes),
 				EraCivilopediaName = this.EraCivilopediaName,
 				SmallIconPath = this.SmallIconPath,
 				X = this.X,

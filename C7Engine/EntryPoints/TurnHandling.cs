@@ -94,6 +94,7 @@ namespace C7Engine {
 				}
 
 				CultureFlip.CheckAllCities(gameData);
+				Trade.ExpireDeals(gameData);
 
 				CheckVictory(gameData);
 

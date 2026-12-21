@@ -29,11 +29,8 @@ namespace C7Engine {
 			stopwatch.Start();
 			log.Information("-> Begin " + player.civilization.cityNames[0] + " turn");
 
-			// TODO: Before we call this method to automatically end obsolete deals, we could make this more versatile.
-			// For example unless we have a good reason, as a human, receiving luxuries, gpt,
-			// or having an active RoP, doesn't hurt us.
-			PlayerRelationship.CheckForObsoleteDeals(player, EngineStorage.gameData.players, EngineStorage.gameData.turn);
-
+			// Deals that have run their course end at the end of the turn, see
+			// Trade.ExpireDeals.
 			MaybeMakePeaceWithOtherAIs(player, gameData);
 			await MaybeOfferPeaceToHumans(player, gameData);
 			MaybeDoPriorityReevaluation(player);
@@ -42,6 +39,7 @@ namespace C7Engine {
 			// Roughly every 4 turns, see if there are trades to be made.
 			if (GameData.rng.Next(100) < 25) {
 				await AttemptTrading(player);
+				AttemptResourceTrades(player, gameData);
 			}
 
 			await DoUnitActions(player);
@@ -138,6 +136,48 @@ namespace C7Engine {
 				log.Information($"{us} offers {human} peace: wants {offer.Value.aiWants.ToString()}, gives {offer.Value.aiGives.ToString()}");
 				new MsgShowTradeOffer(us, human, offer.Value.aiWants, offer.Value.aiGives).send();
 				await EngineStorage.WaitForMessageToEngine<MsgDiplomacyCompleted>();
+			}
+		}
+
+		// Gets a luxury or strategic resource we lack from another AI that has
+		// one to spare: for one of ours if we have one they lack, topped up
+		// with gold, or else for gold. One deal a turn.
+		public static void AttemptResourceTrades(Player us, GameData gameData) {
+			foreach (Player them in gameData.players) {
+				if (them == us || them.isHuman || them.isBarbarians || them.defeated || !them.isIncludedInGame) {
+					continue;
+				}
+				if (!us.playerRelationships.ContainsKey(them.id) || AtWar(us, them)) {
+					continue;
+				}
+
+				Resource wanted = Trade.ResourcesFor(gameData, them, us)
+					.OrderByDescending(r => r.Category == ResourceCategory.STRATEGIC)
+					.FirstOrDefault();
+				if (wanted == null) {
+					continue;
+				}
+
+				TradeOffer weWant = new();
+				weWant.resources.Add(wanted);
+				TradeOffer weGive = new();
+				Resource swap = Trade.ResourcesFor(gameData, us, them).FirstOrDefault();
+				if (swap != null) {
+					weGive.resources.Add(swap);
+				}
+				int shortfall = weWant.GoldEquivalentFor(gameData, them) - weGive.GoldEquivalentFor(gameData, them);
+				if (shortfall > 0) {
+					if (us.gold < shortfall) {
+						continue;
+					}
+					weGive.gold = shortfall;
+				}
+
+				if (!them.WouldAcceptDealFrom(gameData, us, weGive, weWant)) {
+					continue;
+				}
+				us.ExecuteDeal(gameData, them, weWant, weGive);
+				return;
 			}
 		}
 

@@ -74,6 +74,26 @@ namespace C7GameData {
 			}
 		}
 
+		// Learns the given tiles from another civ's map, with the terrain
+		// improvements that civ knows of there.
+		public void LearnTilesFrom(TileKnowledge other, IEnumerable<Tile> tiles) {
+			foreach (Tile tile in tiles) {
+				if (!knownTiles.Add(tile)) {
+					continue;
+				}
+				borderTiles.Remove(tile);
+				if (other.knownTerrainImprovements.TryGetValue(tile.Id, out ICollection<string> improvements)) {
+					SetImprovementsForTile(tile.Id, improvements);
+				}
+				foreach (Tile border in tile.neighbors.Values) {
+					if (border != Tile.NONE && !knownTiles.Contains(border)) {
+						borderTiles.Add(border);
+					}
+				}
+			}
+			RecomputeActiveTiles();
+		}
+
 		public List<Tile> GetTilesVisibleFrom(Tile location) {
 			if (_player.HasUnitsOnTile(location)) {
 				return GetTilesVisibleToUnit(location);

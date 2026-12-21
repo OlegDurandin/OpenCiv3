@@ -8,24 +8,18 @@ using ConvertCiv3Media;
 using static Localization;
 
 public partial class TradingTree : Tree {
-	TreeItem goldHeader;
-	TreeItem techHeader;
-	TreeItem lumpSum;
-	List<TreeItem> techItems = new();
+	// The headers by name, to fold the same ones in both trees.
+	Dictionary<string, TreeItem> headers = new();
+	Dictionary<TreeItem, string> itemKeys = new();
 	TreeItem diplomacyHeader;
 	TreeItem peaceTreaty;
 
-	List<Tech> tradeableTechs;
+	TradeItems items;
 	TradeOffer currentOffer;
-	int playerGold;
 
-	public TradingTree(Theme fontTheme,
-						int playerGold,
-						List<Tech> tradeableTechs,
-						TradeOffer currentOffer, bool requiresPeaceTreaty) {
-		this.tradeableTechs = tradeableTechs;
+	public TradingTree(Theme fontTheme, TradeItems items, TradeOffer currentOffer, bool requiresPeaceTreaty) {
+		this.items = items;
 		this.currentOffer = currentOffer;
-		this.playerGold = playerGold;
 		this.Columns = 1;
 
 		ConfigureTreeTheme(this, fontTheme);
@@ -38,6 +32,7 @@ public partial class TradingTree : Tree {
 			diplomacyHeader = this.CreateItem(root);
 			diplomacyHeader.SetText(0, Tr("Diplomatic Agreements"));
 			diplomacyHeader.Collapsed = false;
+			headers["diplomacy"] = diplomacyHeader;
 
 			peaceTreaty = this.CreateItem(diplomacyHeader);
 			peaceTreaty.SetText(0, Tr("Peace Treaty"));
@@ -45,32 +40,52 @@ public partial class TradingTree : Tree {
 			// TODO: right of passage, mutual protection pacts, ect.
 		}
 
-		// Gold
-		{
-			goldHeader = this.CreateItem(root);
-			goldHeader.SetText(0, TrFormat("Gold ({0} in treasury)", playerGold));
-			goldHeader.Collapsed = true;
-
-			// TODO: per-turn gold
-
-			lumpSum = this.CreateItem(goldHeader);
-			lumpSum.SetText(0, Tr("Lump sum"));
+		TreeItem goldHeader = AddHeader(root, "gold", TrFormat("Gold ({0} in treasury)", items.gold));
+		AddItem(goldHeader, TradeItems.GoldKey);
+		if (items.maxGoldPerTurn > 0) {
+			AddItem(goldHeader, TradeItems.GoldPerTurnKey);
 		}
 
-		if (tradeableTechs.Count > 0) {
-			techHeader = this.CreateItem(root);
-			techHeader.SetText(0, Tr("Technology"));
-			techHeader.Collapsed = true;
-
-			foreach (Tech tech in tradeableTechs) {
-				TreeItem child = this.CreateItem(techHeader);
-				child.SetText(0, TrName(tech.Name));
-				child.SetMetadata(0, tech.Name);
-				techItems.Add(child);
-			}
+		AddSection(root, "techs", Tr("Technology"), items.techs.Select(TradeItems.Key));
+		AddSection(root, "luxuries", Tr("Luxuries"), items.luxuries.Select(TradeItems.Key));
+		AddSection(root, "strategics", Tr("Strategic Resources"), items.strategics.Select(TradeItems.Key));
+		List<string> maps = new();
+		if (items.worldMap) {
+			maps.Add(TradeItems.WorldMapKey);
 		}
+		if (items.territoryMap) {
+			maps.Add(TradeItems.TerritoryMapKey);
+		}
+		AddSection(root, "maps", Tr("Maps"), maps);
+		AddSection(root, "contacts", Tr("Communications"), items.contacts.Select(TradeItems.Key));
 
 		RefreshUiForOffer();
+	}
+
+	private TreeItem AddHeader(TreeItem root, string name, string text) {
+		TreeItem header = this.CreateItem(root);
+		header.SetText(0, text);
+		header.Collapsed = true;
+		headers[name] = header;
+		return header;
+	}
+
+	private void AddItem(TreeItem header, string key) {
+		TreeItem item = this.CreateItem(header);
+		item.SetText(0, items.Label(key));
+		itemKeys[item] = key;
+	}
+
+	// A header with its items, if there are any.
+	private void AddSection(TreeItem root, string name, string text, IEnumerable<string> keys) {
+		List<string> list = keys.ToList();
+		if (list.Count == 0) {
+			return;
+		}
+		TreeItem header = AddHeader(root, name, text);
+		foreach (string key in list) {
+			AddItem(header, key);
+		}
 	}
 
 	public void HandleClicks(TradingTree other, Action offerUpdated) {
@@ -82,53 +97,34 @@ public partial class TradingTree : Tree {
 			ti.Deselect(0);
 
 			// Ensure that we are synced with the folding of the other tree.
-			if (ti == goldHeader && other.goldHeader != null) {
-				other.goldHeader.Collapsed = goldHeader.Collapsed;
-			}
-			if (ti == techHeader && other.techHeader != null) {
-				other.techHeader.Collapsed = techHeader.Collapsed;
-			}
-			if (ti == diplomacyHeader && other.diplomacyHeader != null) {
-				other.diplomacyHeader.Collapsed = diplomacyHeader.Collapsed;
-			}
-
-			// Handle techs being clicked on.
-			if (ti.GetParent() == techHeader) {
-				Tech t = tradeableTechs.Find(x => x.Name == ti.GetMetadata(0).AsString());
-				currentOffer.techs.Add(t);
-			}
-
-			// Allow user input for gold amounts.
-			if (ti == lumpSum) {
-				var handleTextInput = (string input) => {
-					int gold = 0;
-					bool parsed = int.TryParse(input, out gold);
-					if (!parsed) {
-						return;
-					}
-					if (gold > playerGold || gold <= 0) {
-						GetParent<DealScreen>().GetParent<Diplomacy>().popupOverlay
-							.ShowPopup(new InformationalPopup(Tr("Insufficient gold")),
-									   PopupOverlay.PopupCategory.Advisor);
-						return;
-					}
-
-					currentOffer.gold = gold;
-					offerUpdated();
-					RefreshUiForOffer();
-				};
-
-				GetParent<DealScreen>().GetParent<Diplomacy>().popupOverlay
-					.ShowPopup(new TextDialog(Tr("Enter amount..."),
-											Tr("Gold: "), "0",
-											BoxContainer.AlignmentMode.Center,
-											handleTextInput),
-								PopupOverlay.PopupCategory.Advisor);
+			foreach ((string name, TreeItem header) in headers) {
+				if (ti == header && other.headers.TryGetValue(name, out TreeItem theirs)) {
+					theirs.Collapsed = header.Collapsed;
+				}
 			}
 
 			if (ti == peaceTreaty) {
 				currentOffer.partOfPeaceTreaty = true;
 				other.currentOffer.partOfPeaceTreaty = true;
+			}
+
+			if (itemKeys.TryGetValue(ti, out string key)) {
+				// Allow user input for gold amounts.
+				if (key == TradeItems.GoldKey) {
+					TradeItems.AskForGold(this, 0, items.gold, gold => {
+						currentOffer.gold = gold;
+						offerUpdated();
+						RefreshUiForOffer();
+					});
+				} else if (key == TradeItems.GoldPerTurnKey) {
+					TradeItems.AskForGold(this, 0, items.maxGoldPerTurn, gold => {
+						currentOffer.goldPerTurn = gold;
+						offerUpdated();
+						RefreshUiForOffer();
+					});
+				} else {
+					items.AddTo(currentOffer, key);
+				}
 			}
 
 			offerUpdated();
@@ -139,28 +135,14 @@ public partial class TradingTree : Tree {
 	public void RefreshUiForOffer() {
 		bool needsPeaceTreaty = peaceTreaty != null && !currentOffer.partOfPeaceTreaty;
 
-		if (needsPeaceTreaty) {
-			goldHeader.Visible = false;
-			peaceTreaty.Visible = true;
-
-			if (techHeader != null) {
-				techHeader.Visible = false;
-			}
-		} else {
-			goldHeader.Visible = true;
-			lumpSum.Visible = !currentOffer.gold.HasValue;
-
-			if (techHeader != null) {
-				techHeader.Visible = true;
-			}
-
-			foreach (TreeItem ti in techItems) {
-				ti.Visible = !currentOffer.techs.Any(x => x.Name == ti.GetMetadata(0).AsString());
-			}
-
-			if (peaceTreaty != null) {
-				peaceTreaty.Visible = false;
-			}
+		foreach ((string name, TreeItem header) in headers) {
+			header.Visible = name == "diplomacy" ? needsPeaceTreaty : !needsPeaceTreaty;
+		}
+		if (peaceTreaty != null) {
+			peaceTreaty.Visible = needsPeaceTreaty;
+		}
+		foreach ((TreeItem item, string key) in itemKeys) {
+			item.Visible = !items.IsIn(currentOffer, key);
 		}
 	}
 

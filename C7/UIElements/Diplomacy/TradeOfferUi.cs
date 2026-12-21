@@ -9,18 +9,14 @@ using static Localization;
 
 public partial class TradeOfferUi : Tree {
 	TreeItem peaceTreaty;
-	TreeItem lumpSumGold;
-	List<TreeItem> techs = new();
+	Dictionary<TreeItem, string> itemKeys = new();
 	TradeOffer currentOffer;
-	List<Tech> tradeableTechs;
-	int playerGold;
+	TradeItems items;
 
-	public TradeOfferUi(Theme fontTheme, List<Tech> tradeableTechs, int playerGold,
-						TradeOffer currentOffer, bool requiresPeaceTreaty,
+	public TradeOfferUi(Theme fontTheme, TradeItems items, TradeOffer currentOffer, bool requiresPeaceTreaty,
 						HorizontalAlignment alignment) {
 		this.currentOffer = currentOffer;
-		this.tradeableTechs = tradeableTechs;
-		this.playerGold = playerGold;
+		this.items = items;
 		this.Columns = 1;
 		this.AllowRmbSelect = true;
 		TradingTree.ConfigureTreeTheme(this, fontTheme);
@@ -38,15 +34,10 @@ public partial class TradeOfferUi : Tree {
 		// Add tree items for all the possible things that could be traded - we
 		// determine whether they're visible based on the current offer in
 		// RefreshUiForOffer.
-		lumpSumGold = this.CreateItem(root);
-		lumpSumGold.SetTextAlignment(0, alignment);
-
-		foreach (Tech tech in tradeableTechs) {
-			TreeItem child = this.CreateItem(root);
-			child.SetTextAlignment(0, alignment);
-			child.SetText(0, TrName(tech.Name));
-			child.SetMetadata(0, tech.Name);
-			techs.Add(child);
+		foreach (string key in new[] { TradeItems.GoldKey, TradeItems.GoldPerTurnKey }.Concat(items.ItemKeys())) {
+			TreeItem item = this.CreateItem(root);
+			item.SetTextAlignment(0, alignment);
+			itemKeys[item] = key;
 		}
 
 		RefreshUiForOffer();
@@ -57,41 +48,24 @@ public partial class TradeOfferUi : Tree {
 			TreeItem ti = this.GetSelected();
 			ti.Deselect(0);
 
-			// Handle techs being clicked on.
-			if (techs.Contains(ti)) {
-				Tech t = tradeableTechs.Find(x => x.Name == ti.GetMetadata(0).AsString());
-				currentOffer.techs.Remove(t);
-			}
-			if (ti == lumpSumGold && mouseButtonIndex != 2) {
-				currentOffer.gold = null;
-			}
-
-			// Allow right clicking the gold amount to change it.
-			if (ti == lumpSumGold && mouseButtonIndex == 2) {
-				var handleTextInput = (string input) => {
-					int gold = 0;
-					bool parsed = int.TryParse(input, out gold);
-					if (!parsed) {
-						return;
-					}
-					if (gold > playerGold || gold <= 0) {
-						GetParent<DealScreen>().GetParent<Diplomacy>().popupOverlay
-							.ShowPopup(new InformationalPopup(Tr("Insufficient gold")),
-									   PopupOverlay.PopupCategory.Advisor);
-						return;
-					}
-
-					currentOffer.gold = gold;
-					offerUpdated();
-					RefreshUiForOffer();
-				};
-
-				GetParent<DealScreen>().GetParent<Diplomacy>().popupOverlay
-					.ShowPopup(new TextDialog(Tr("Enter amount..."),
-											Tr("Gold: "), "" + currentOffer.gold.Value,
-											BoxContainer.AlignmentMode.Center,
-											handleTextInput),
-								PopupOverlay.PopupCategory.Advisor);
+			if (itemKeys.TryGetValue(ti, out string key)) {
+				bool isGold = key == TradeItems.GoldKey || key == TradeItems.GoldPerTurnKey;
+				if (isGold && mouseButtonIndex == 2) {
+					// Allow right clicking the gold amount to change it.
+					bool perTurn = key == TradeItems.GoldPerTurnKey;
+					int current = (perTurn ? currentOffer.goldPerTurn : currentOffer.gold) ?? 0;
+					TradeItems.AskForGold(this, current, perTurn ? items.maxGoldPerTurn : items.gold, gold => {
+						if (perTurn) {
+							currentOffer.goldPerTurn = gold;
+						} else {
+							currentOffer.gold = gold;
+						}
+						offerUpdated();
+						RefreshUiForOffer();
+					});
+				} else {
+					items.RemoveFrom(currentOffer, key);
+				}
 			}
 
 			if (ti == peaceTreaty) {
@@ -111,15 +85,11 @@ public partial class TradeOfferUi : Tree {
 	}
 
 	public void RefreshUiForOffer() {
-		if (currentOffer.gold.HasValue) {
-			lumpSumGold.SetText(0, TrFormat("{0} gold", currentOffer.gold.Value));
-			lumpSumGold.Visible = true;
-		} else {
-			lumpSumGold.Visible = false;
-		}
-
-		foreach (TreeItem ti in techs) {
-			ti.Visible = currentOffer.techs.Any(x => x.Name == ti.GetMetadata(0).AsString());
+		foreach ((TreeItem item, string key) in itemKeys) {
+			item.Visible = items.IsIn(currentOffer, key);
+			if (item.Visible) {
+				item.SetText(0, items.OfferLabel(currentOffer, key));
+			}
 		}
 
 		if (peaceTreaty != null) {

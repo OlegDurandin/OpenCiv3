@@ -13,6 +13,16 @@ namespace C7GameData {
 		public bool EnablesBridges;
 		public bool DoublesWealthProduction;
 
+		// What the tech allows in diplomacy: embassies, trading maps and
+		// contacts, and the treaties.
+		public bool EnablesDiplomats;
+		public bool EnablesMapTrading;
+		public bool EnablesCommunicationTrading;
+		public bool EnablesRightOfPassage;
+		public bool EnablesMutualProtection;
+		public bool EnablesMilitaryAlliances;
+		public bool EnablesTradeEmbargoes;
+
 		// The civilopedia name of the era this tech is part of
 		// (like ERA_Ancient_Times). This is what art lookups are based on.
 		public string EraCivilopediaName { get; set; }
