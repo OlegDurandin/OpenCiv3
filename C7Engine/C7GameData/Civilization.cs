@@ -81,6 +81,15 @@ namespace C7GameData {
 
 		public bool isBarbarian = false;
 
+		// How warlike the AI leading this civilization is, from -2 (peaceful)
+		// to 2 (aggressive), as in the editor's "aggression level".
+		public int aggression = 0;
+
+		// The names of the governments the AI leading this civilization likes
+		// and dislikes, if any.
+		public string favoriteGovernment;
+		public string shunnedGovernment;
+
 		public class SettlerTileAdjustments {
 			public int DistancePenaltyRadius = 4;
 

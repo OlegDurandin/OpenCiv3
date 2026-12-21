@@ -10199,6 +10199,7 @@
       "secondaryColorIndex": 0,
       "leaderGender": "male",
       "cultureGroupKey": "None",
+      "aggression": 0,
       "cityNames": [
         "Chanca",
         "Lupaca",
@@ -10291,6 +10292,9 @@
       "secondaryColorIndex": 1,
       "leaderGender": "male",
       "cultureGroupKey": "Mediterranean",
+      "aggression": 1,
+      "favoriteGovernment": "Republic",
+      "shunnedGovernment": "Communism",
       "leaderArtFile": "art\\advisors\\CE_all.pcx",
       "cityNames": [
         "Rome",
@@ -10375,6 +10379,9 @@
       "secondaryColorIndex": 3,
       "leaderGender": "female",
       "cultureGroupKey": "Mediterranean",
+      "aggression": 0,
+      "favoriteGovernment": "Despotism",
+      "shunnedGovernment": "Republic",
       "leaderArtFile": "art\\advisors\\CL_all.pcx",
       "cityNames": [
         "Thebes",
@@ -10442,6 +10449,9 @@
       "secondaryColorIndex": 10,
       "leaderGender": "male",
       "cultureGroupKey": "Mediterranean",
+      "aggression": 0,
+      "favoriteGovernment": "Democracy",
+      "shunnedGovernment": "Despotism",
       "leaderArtFile": "art\\advisors\\AL_all.pcx",
       "cityNames": [
         "Athens",
@@ -10511,6 +10521,9 @@
       "secondaryColorIndex": 13,
       "leaderGender": "male",
       "cultureGroupKey": "Mid East",
+      "aggression": 0,
+      "favoriteGovernment": "Monarchy",
+      "shunnedGovernment": "Despotism",
       "leaderArtFile": "art\\advisors\\HA_all.pcx",
       "cityNames": [
         "Babylon",
@@ -10576,6 +10589,9 @@
       "secondaryColorIndex": 6,
       "leaderGender": "male",
       "cultureGroupKey": "European",
+      "aggression": 2,
+      "favoriteGovernment": "Republic",
+      "shunnedGovernment": "Communism",
       "leaderArtFile": "art\\advisors\\BS_all.pcx",
       "cityNames": [
         "Berlin",
@@ -10634,6 +10650,9 @@
       "secondaryColorIndex": 9,
       "leaderGender": "female",
       "cultureGroupKey": "European",
+      "aggression": 1,
+      "favoriteGovernment": "Communism",
+      "shunnedGovernment": "Democracy",
       "leaderArtFile": "art\\advisors\\CA_all.pcx",
       "cityNames": [
         "Moscow",
@@ -10711,6 +10730,9 @@
       "secondaryColorIndex": 15,
       "leaderGender": "male",
       "cultureGroupKey": "Asian",
+      "aggression": -1,
+      "favoriteGovernment": "Communism",
+      "shunnedGovernment": "Feudalism",
       "leaderArtFile": "art\\advisors\\MO_all.pcx",
       "cityNames": [
         "Beijing",
@@ -10768,6 +10790,9 @@
       "secondaryColorIndex": 5,
       "leaderGender": "male",
       "cultureGroupKey": "American",
+      "aggression": 0,
+      "favoriteGovernment": "Democracy",
+      "shunnedGovernment": "Communism",
       "leaderArtFile": "art\\advisors\\AB_all.pcx",
       "cityNames": [
         "Washington",
@@ -10849,6 +10874,9 @@
       "secondaryColorIndex": 11,
       "leaderGender": "male",
       "cultureGroupKey": "Asian",
+      "aggression": 1,
+      "favoriteGovernment": "Feudalism",
+      "shunnedGovernment": "Republic",
       "leaderArtFile": "art\\advisors\\TO_all.pcx",
       "cityNames": [
         "Kyoto",
@@ -10908,6 +10936,9 @@
       "secondaryColorIndex": 7,
       "leaderGender": "female",
       "cultureGroupKey": "European",
+      "aggression": -2,
+      "favoriteGovernment": "Republic",
+      "shunnedGovernment": "Fascism",
       "leaderArtFile": "art\\advisors\\JO_all.pcx",
       "cityNames": [
         "Paris",
@@ -10964,6 +10995,9 @@
       "secondaryColorIndex": 12,
       "leaderGender": "male",
       "cultureGroupKey": "Asian",
+      "aggression": -2,
+      "favoriteGovernment": "Democracy",
+      "shunnedGovernment": "Despotism",
       "leaderArtFile": "art\\advisors\\GH_all.pcx",
       "cityNames": [
         "Delhi",
@@ -11022,6 +11056,9 @@
       "secondaryColorIndex": 14,
       "leaderGender": "male",
       "cultureGroupKey": "Mid East",
+      "aggression": 1,
+      "favoriteGovernment": "Monarchy",
+      "shunnedGovernment": "Republic",
       "leaderArtFile": "art\\advisors\\XE_all.pcx",
       "cityNames": [
         "Persepolis",
@@ -11087,6 +11124,9 @@
       "secondaryColorIndex": 4,
       "leaderGender": "male",
       "cultureGroupKey": "American",
+      "aggression": 1,
+      "favoriteGovernment": "Despotism",
+      "shunnedGovernment": "Monarchy",
       "leaderArtFile": "art\\advisors\\MN_all.pcx",
       "cityNames": [
         "Tenochtitlan",
@@ -11163,6 +11203,9 @@
       "secondaryColorIndex": 16,
       "leaderGender": "male",
       "cultureGroupKey": "Mid East",
+      "aggression": 2,
+      "favoriteGovernment": "Despotism",
+      "shunnedGovernment": "Republic",
       "leaderArtFile": "art\\advisors\\ZU_all.pcx",
       "cityNames": [
         "Zimbabwe",
@@ -11213,6 +11256,9 @@
       "secondaryColorIndex": 8,
       "leaderGender": "male",
       "cultureGroupKey": "American",
+      "aggression": -1,
+      "favoriteGovernment": "Communism",
+      "shunnedGovernment": "Monarchy",
       "leaderArtFile": "art\\advisors\\HI_all.pcx",
       "cityNames": [
         "Salamanca",
@@ -11277,6 +11323,9 @@
       "secondaryColorIndex": 2,
       "leaderGender": "female",
       "cultureGroupKey": "European",
+      "aggression": 0,
+      "favoriteGovernment": "Democracy",
+      "shunnedGovernment": "Fascism",
       "leaderArtFile": "art\\advisors\\LZ_all.pcx",
       "cityNames": [
         "London",
@@ -11345,6 +11394,9 @@
       "secondaryColorIndex": 26,
       "leaderGender": "male",
       "cultureGroupKey": "Asian",
+      "aggression": 2,
+      "favoriteGovernment": "Despotism",
+      "shunnedGovernment": "Democracy",
       "leaderArtFile": "art\\advisors\\x_temujin advisor.pcx",
       "cityNames": [
         "Karakorum",
@@ -11411,6 +11463,9 @@
       "secondaryColorIndex": 20,
       "leaderGender": "female",
       "cultureGroupKey": "European",
+      "aggression": 0,
+      "favoriteGovernment": "Monarchy",
+      "shunnedGovernment": "Despotism",
       "leaderArtFile": "art\\advisors\\x_isabell advisor.pcx",
       "cityNames": [
         "Madrid",
@@ -11478,6 +11533,9 @@
       "secondaryColorIndex": 31,
       "leaderGender": "male",
       "cultureGroupKey": "European",
+      "aggression": 1,
+      "favoriteGovernment": "Monarchy",
+      "shunnedGovernment": "Republic",
       "leaderArtFile": "art\\advisors\\x_ragnar advisor.pcx",
       "cityNames": [
         "Trondheim",
@@ -11549,6 +11607,9 @@
       "secondaryColorIndex": 18,
       "leaderGender": "male",
       "cultureGroupKey": "Mid East",
+      "aggression": 0,
+      "favoriteGovernment": "Republic",
+      "shunnedGovernment": "Despotism",
       "leaderArtFile": "art\\advisors\\x_osman advisor.pcx",
       "cityNames": [
         "Istanbul",
@@ -11617,6 +11678,9 @@
       "secondaryColorIndex": 25,
       "leaderGender": "male",
       "cultureGroupKey": "European",
+      "aggression": 1,
+      "favoriteGovernment": "Despotism",
+      "shunnedGovernment": "Feudalism",
       "leaderArtFile": "art\\advisors\\x_brennus advisor.pcx",
       "cityNames": [
         "Entremont",
@@ -11684,6 +11748,9 @@
       "secondaryColorIndex": 30,
       "leaderGender": "male",
       "cultureGroupKey": "Mid East",
+      "aggression": 1,
+      "favoriteGovernment": "Republic",
+      "shunnedGovernment": "Despotism",
       "leaderArtFile": "art\\advisors\\x_abu bakr advisor.pcx",
       "cityNames": [
         "Mecca",
@@ -11747,6 +11814,9 @@
       "secondaryColorIndex": 11,
       "leaderGender": "male",
       "cultureGroupKey": "Mediterranean",
+      "aggression": -1,
+      "favoriteGovernment": "Republic",
+      "shunnedGovernment": "Communism",
       "leaderArtFile": "art\\advisors\\x_Hannibal advisor.pcx",
       "cityNames": [
         "Carthage",
@@ -11813,6 +11883,9 @@
       "secondaryColorIndex": 19,
       "leaderGender": "male",
       "cultureGroupKey": "Asian",
+      "aggression": -1,
+      "favoriteGovernment": "Monarchy",
+      "shunnedGovernment": "Republic",
       "leaderArtFile": "art\\advisors\\x_Wang Kon advisor.pcx",
       "cityNames": [
         "Seoul",
@@ -11879,6 +11952,9 @@
       "secondaryColorIndex": 20,
       "leaderGender": "male",
       "cultureGroupKey": "Mid East",
+      "aggression": -1,
+      "favoriteGovernment": "Monarchy",
+      "shunnedGovernment": "Republic",
       "leaderArtFile": "art\\advisors\\x2_Gilgamesh advisor.pcx",
       "cityNames": [
         "Ur",
@@ -11941,6 +12017,9 @@
       "secondaryColorIndex": 27,
       "leaderGender": "male",
       "cultureGroupKey": "Mid East",
+      "aggression": 1,
+      "favoriteGovernment": "Fascism",
+      "shunnedGovernment": "Republic",
       "leaderArtFile": "art\\advisors\\x2_Mursilis advisor.pcx",
       "cityNames": [
         "Hattusas",
@@ -12002,6 +12081,9 @@
       "secondaryColorIndex": 18,
       "leaderGender": "male",
       "cultureGroupKey": "European",
+      "aggression": 0,
+      "favoriteGovernment": "Monarchy",
+      "shunnedGovernment": "Despotism",
       "leaderArtFile": "art\\advisors\\x2_William advisor.pcx",
       "cityNames": [
         "Amsterdam",
@@ -12063,6 +12145,9 @@
       "secondaryColorIndex": 17,
       "leaderGender": "male",
       "cultureGroupKey": "European",
+      "aggression": 0,
+      "favoriteGovernment": "Democracy",
+      "shunnedGovernment": "Fascism",
       "leaderArtFile": "art\\advisors\\x2_Henry advisor.pcx",
       "cityNames": [
         "Lisbon",
@@ -12137,6 +12222,9 @@
       "secondaryColorIndex": 1,
       "leaderGender": "female",
       "cultureGroupKey": "Mediterranean",
+      "aggression": 0,
+      "favoriteGovernment": "Republic",
+      "shunnedGovernment": "Feudalism",
       "leaderArtFile": "art\\advisors\\x2_Theodora advisor.pcx",
       "cityNames": [
         "Constantinople",
@@ -12199,6 +12287,9 @@
       "secondaryColorIndex": 8,
       "leaderGender": "male",
       "cultureGroupKey": "American",
+      "aggression": 0,
+      "favoriteGovernment": "Communism",
+      "shunnedGovernment": "Republic",
       "leaderArtFile": "art\\advisors\\x2_Pachacuti advisor.pcx",
       "cityNames": [
         "Cuzco",
@@ -12262,6 +12353,9 @@
       "secondaryColorIndex": 5,
       "leaderGender": "male",
       "cultureGroupKey": "American",
+      "aggression": 0,
+      "favoriteGovernment": "Feudalism",
+      "shunnedGovernment": "Democracy",
       "leaderArtFile": "art\\advisors\\x2_Smoke-Jaguar_advisor.pcx",
       "cityNames": [
         "Chichén Itza",

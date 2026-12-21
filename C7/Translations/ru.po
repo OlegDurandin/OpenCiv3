@@ -789,10 +789,30 @@ msgstr "Введите сумму..."
 msgid "Gold: "
 msgstr "Золото: "
 
+#. The opponent's civilization and its leader's attitude, like "Rome (Cautious)".
 #: res://UIElements/Diplomacy/Diplomacy.cs
-#: res://UIElements/Diplomacy/TalkScreen.cs
-msgid "{0} (Cautious)"
-msgstr "{0} (осторожны)"
+msgid "{0} ({1})"
+msgstr "{0} ({1})"
+
+#: res://UIElements/Diplomacy/Diplomacy.cs
+msgid "Gracious"
+msgstr "любезны"
+
+#: res://UIElements/Diplomacy/Diplomacy.cs
+msgid "Polite"
+msgstr "вежливы"
+
+#: res://UIElements/Diplomacy/Diplomacy.cs
+msgid "Cautious"
+msgstr "осторожны"
+
+#: res://UIElements/Diplomacy/Diplomacy.cs
+msgid "Annoyed"
+msgstr "раздражены"
+
+#: res://UIElements/Diplomacy/Diplomacy.cs
+msgid "Furious"
+msgstr "в ярости"
 
 #: res://UIElements/Diplomacy/TalkScreen.cs
 msgid "We would like to propose a deal..."
@@ -835,8 +855,16 @@ msgid "\"Let's get down to business...\""
 msgstr "«Перейдем к делу...»"
 
 #: res://UIElements/Diplomacy/DealScreen.cs
-msgid "\"I value my offer at {0} gold and I value your offer at {1} gold\""
-msgstr "«Я оцениваю свое предложение в {0} зол., а ваше — в {1} зол.»"
+msgid "\"This deal is acceptable.\""
+msgstr "«Эта сделка нас устраивает.»"
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "\"We will not accept this deal.\""
+msgstr "«Мы не примем эту сделку.»"
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "\"We are not ready to make peace.\""
+msgstr "«Мы не готовы к миру.»"
 
 #: res://UIElements/GameStatus/LowerRightInfoBox.cs
 msgid "ENTER or SPACEBAR for next turn"

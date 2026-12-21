@@ -572,6 +572,9 @@ namespace C7GameData {
 					primaryColorIndex = race.DefaultColor,
 					secondaryColorIndex = race.UniqueColor,
 					isBarbarian = i == 0 ? true : false,
+					aggression = Math.Clamp(race.AggressionLevel, -2, 2),
+					favoriteGovernment = GovernmentName(race.FavoriteGovernment),
+					shunnedGovernment = GovernmentName(race.ShunnedGovernment),
 				};
 				foreach (RACE_City city in theBiq.RaceCityName[i]) {
 					civ.cityNames.Add(city.Name);
@@ -598,6 +601,16 @@ namespace C7GameData {
 				save.Civilizations.Add(civ);
 				i++;
 			}
+		}
+
+		// The name of the government with the given index in the BIQ, or null
+		// for -1 ("none") and other indexes out of range.
+		private string GovernmentName(int index) {
+			BiqData theBiq = biq.Govt is null ? defaultBiq : biq;
+			if (theBiq.Govt is null || index < 0 || index >= theBiq.Govt.Length) {
+				return null;
+			}
+			return theBiq.Govt[index].Name;
 		}
 
 		private static string GetCultureGroupIdentifier(int cultureGroupIndex) {

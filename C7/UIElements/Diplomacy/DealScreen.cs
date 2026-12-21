@@ -74,7 +74,7 @@ public partial class DealScreen : TextureRect {
 			Player opponentPlayer = gD.players.Find(x => x.id == opponentPlayerId);
 			Player humanPlayer = gD.players.Find(x => x.id == humanPlayerId);
 			bool playersAtWar = AtWar(humanPlayer, opponentPlayer);
-			GetParent<Diplomacy>().AddLeaderHeadAndLabel(this, opponentPlayer, fontTheme);
+			GetParent<Diplomacy>().AddLeaderHeadAndLabel(this, opponentPlayer, humanPlayer, gD, fontTheme);
 
 			// Figure out which technologies can be traded by each player, if any.
 			List<Tech> techsOpponentCanTrade = gD.techs.FindAll(x => {
@@ -180,8 +180,22 @@ public partial class DealScreen : TextureRect {
 				opponentPlayer.ExecuteDeal(gD, humanPlayer, humanOffer, opponentOffer);
 
 				GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId);
+			} else {
+				opponentResponse.Text = Response(gD, opponentPlayer, humanPlayer);
 			}
 		});
+	}
+
+	// What the opponent says about the deal on the table.
+	private string Response(GameData gD, Player opponentPlayer, Player humanPlayer) {
+		bool peace = humanOffer.partOfPeaceTreaty || opponentOffer.partOfPeaceTreaty;
+		if (peace && AtWar(opponentPlayer, humanPlayer) && PeaceTalks.Price(opponentPlayer, humanPlayer, gD) == null) {
+			return Tr("\"We are not ready to make peace.\"");
+		}
+		if (opponentPlayer.WouldAcceptDealFrom(gD, humanPlayer, humanOffer, opponentOffer)) {
+			return Tr("\"This deal is acceptable.\"");
+		}
+		return Tr("\"We will not accept this deal.\"");
 	}
 
 	private void UpdateText() {
@@ -189,10 +203,7 @@ public partial class DealScreen : TextureRect {
 			Player opponentPlayer = gD.players.Find(x => x.id == opponentPlayerId);
 			Player humanPlayer = gD.players.Find(x => x.id == humanPlayerId);
 
-			int theirGoldValue = opponentOffer.GoldEquivalentFor(gD, opponentPlayer);
-			int ourGoldValue = humanOffer.GoldEquivalentFor(gD, opponentPlayer);
-			opponentResponse.Text =
-				TrFormat("\"I value my offer at {0} gold and I value your offer at {1} gold\"", theirGoldValue, ourGoldValue);
+			opponentResponse.Text = Response(gD, opponentPlayer, humanPlayer);
 		});
 	}
 }

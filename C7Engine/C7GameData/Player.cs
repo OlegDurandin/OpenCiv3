@@ -342,7 +342,13 @@ namespace C7GameData {
 			// use a higher upper bound.
 			int refuseContactUntilTurn = currentTurn + new Random().Next(5, isSneakAttack ? 16 : 12);
 
+			// A peace signed after a war holds for a while; one from the
+			// first meeting has no end, and breaking it is no betrayal.
+			bool breaksTreaty = playerRelationships[other.id].multiTurnDeals
+				.Any(d => d.dealSubType == DealSubType.Peace && d.TurnsRemaining(currentTurn) > 0);
+
 			DeclareWar(this, other, isSneakAttack, currentTurn, refuseContactUntilTurn);
+			Attitude.OnWarDeclared(this, other, breaksTreaty, EngineStorage.gameData?.players ?? new List<Player>());
 
 			// Whenever war is declared, re-evaluate priorities.
 			turnsUntilPriorityReevaluation = 0;
@@ -512,9 +518,11 @@ namespace C7GameData {
 
 		public bool WouldAcceptDealFrom(GameData gameData, Player other, TradeOffer theirOffer, TradeOffer ourOffer) {
 			// TODO: consider any factors like trade reputations here and culture groups
-			// TODO: figure out when peace is acceptable
 			int theirGoldValue = theirOffer.GoldEquivalentFor(gameData, this);
 			int ourGoldValue = ourOffer.GoldEquivalentFor(gameData, this);
+			if ((theirOffer.partOfPeaceTreaty || ourOffer.partOfPeaceTreaty) && AtWar(this, other)) {
+				return PeaceTalks.Accepts(this, other, gameData, theirGoldValue, ourGoldValue);
+			}
 			return theirGoldValue >= ourGoldValue;
 		}
 
@@ -537,6 +545,8 @@ namespace C7GameData {
 
 			other.AcquireTechs(gameData, ourOffer.techs);
 			this.AcquireTechs(gameData, theirOffer.techs);
+
+			Attitude.OnDeal(gameData, this, other, theirOffer, ourOffer);
 		}
 
 		public int EstimateTurnsToResearch(GameData gameData, Tech tech) {
