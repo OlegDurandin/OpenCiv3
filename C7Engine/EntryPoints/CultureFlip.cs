@@ -16,8 +16,8 @@ namespace C7Engine {
 	//
 	//   chance = [(F + T) * C * H * (their culture / our culture) * distance - G] / 2000
 	//
-	// - F: the city's citizens of the other civilization's nationality.
-	//   Resisters would count twice, but resistance isn't tracked yet.
+	// - F: the city's citizens of the other civilization's nationality,
+	//   resisters counting twice.
 	// - T: squares of the city's radius inside the other civilization's
 	//   borders.
 	// - C: 2 if the other civilization has more historic culture in the city
@@ -51,7 +51,8 @@ namespace C7Engine {
 				return 0;
 			}
 
-			int foreigners = city.residents.Count(r => r.nationality == other.civilization);
+			// Resisters count twice.
+			int foreigners = city.residents.Where(r => r.nationality == other.civilization).Sum(r => r.isResisting ? 2 : 1);
 			int foreignTiles = city.location
 				.GetTilesWithinRankDistance(owner.rules.MaxRankOfWorkableTiles)
 				.Count(t => t != city.location && t.OwningPlayer() == other);

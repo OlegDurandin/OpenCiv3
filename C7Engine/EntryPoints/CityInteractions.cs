@@ -75,6 +75,10 @@ namespace C7Engine {
 			city.foodStored = 0;
 			city.SetStoredShields(0);
 
+			// Before the transfer, so the city's culture still counts for its
+			// previous owner.
+			Resistance.OnCityCaptured(city, warmonger, gameData);
+
 			TransferCity(city, warmonger);
 
 			victimNotice?.send();

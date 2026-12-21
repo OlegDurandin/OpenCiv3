@@ -1,0 +1,297 @@
+using System;
+using System.Linq;
+using C7Engine;
+using C7GameData;
+using C7GameData.Save;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+// Civ3's resistance and assimilation: citizens of a taken city may resist,
+// resisters don't work, troops quell them, and foreigners slowly take on
+// their city's nationality.
+public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
+	private readonly C7GameData.GameData gameData;
+	private readonly Player us;
+	private readonly Player them;
+	private readonly City ourCapital;
+	private readonly City theirCapital;
+	private readonly City target;
+	private readonly Random originalRng = C7GameData.GameData.rng;
+
+	private class FixedRandom(double value) : Random {
+		public override double NextDouble() => value;
+		protected override double Sample() => value;
+	}
+
+	public ResistanceTest(SaveGameFixture fixture) {
+		EngineStorage.animationsEnabled = false;
+		// Engine message queue is static; parallelization is disabled repo-wide (XunitSettings.cs)
+		EngineStorage.messagesToUI.Clear();
+		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(gameData);
+		us = gameData.players.First(p => !p.isHuman && !p.isBarbarians);
+		them = gameData.players.First(p => p != us && !p.isHuman && !p.isBarbarians);
+		us.DeclareWarOn(them, 0);
+		gameData.rules.AllowCulturalConversions = false;
+
+		ourCapital = Found(us, _ => true);
+		theirCapital = Found(them, t => t.DistanceTo(ourCapital.location) >= 12);
+		target = Found(them, t => t.DistanceTo(theirCapital.location) >= 4);
+	}
+
+	public void Dispose() {
+		C7GameData.GameData.rng = originalRng;
+		EngineStorage.messagesToUI.Clear();
+	}
+
+	private City Found(Player owner, Func<Tile, bool> where) {
+		Tile site = gameData.map.tiles
+			.Where(t => t.IsLand() && t.IsAllowCities() && t.unitsOnTile.Count == 0 && t.cityAtTile == null)
+			.Where(t => gameData.cities.All(c => c.location.DistanceTo(t) >= 4))
+			.First(where);
+		return CityInteractions.BuildCity(site, owner, $"City {gameData.cities.Count}");
+	}
+
+	private void Grow(City city, Player nationality, int count) {
+		for (int i = 0; i < count; ++i) {
+			CityResident resident = new() {
+				nationality = nationality.civilization,
+				city = city,
+				citizenType = gameData.citizenTypes.Find(x => x.IsDefaultCitizen),
+			};
+			city.AddCitizen(resident);
+			C7Engine.AI.CityTileAssignmentAI.AssignNewCitizenToTile(gameData, resident);
+		}
+	}
+
+	private void MakeResisters(City city, int count) {
+		foreach (CityResident r in city.residents.Where(r => !r.isResisting).Take(count).ToList()) {
+			Resistance.StartResisting(r);
+		}
+	}
+
+	private MapUnit Spawn(Player owner, string unitName, Tile tile) {
+		MapUnit unit = gameData.SpawnUnit(owner, gameData.unitPrototypes.Find(u => u.name == unitName), tile);
+		unit.OnBeginTurn();
+		return unit;
+	}
+
+	private void Roll(double value) => C7GameData.GameData.rng = new FixedRandom(value);
+
+	private Government Government(string name) => gameData.governments.Find(g => g.name == name);
+
+	[Fact]
+	public void TheOpinionFollowsTheCultureRatio() {
+		Rules rules = gameData.rules;
+		Assert.Equal("In Awe Of", Resistance.Opinion(rules, 100, 300).name);
+		Assert.Equal("Admirers Of", Resistance.Opinion(rules, 100, 200).name);
+		Assert.Equal("Impressed With", Resistance.Opinion(rules, 100, 100).name);
+		Assert.Equal("Unimpressed By", Resistance.Opinion(rules, 100, 75).name);
+		Assert.Equal("Dismissive Of", Resistance.Opinion(rules, 100, 50).name);
+		Assert.Equal("Disdainful Of", Resistance.Opinion(rules, 100, 34).name);
+		Assert.Equal("Disdainful Of", Resistance.Opinion(rules, 100, 0).name);
+		Assert.Equal("Disdainful Of", Resistance.Opinion(rules, 0, 0).name);
+		Assert.Equal("In Awe Of", Resistance.Opinion(rules, 0, 10).name);
+	}
+
+	[Fact]
+	public void TheRulesetHasCiv3sGovernmentValues() {
+		Assert.Equal(4, Government("Democracy").assimilationChance);
+		Assert.Equal(1, Government("Despotism").assimilationChance);
+		Assert.Equal(-5, Government("Democracy").resistanceModifiers["Anarchy"]);
+		Assert.Equal(5, Government("Democracy").resistanceModifiers["Communism"]);
+		Assert.Equal(5, Government("Republic").resistanceModifiers["Monarchy"]);
+	}
+
+	[Fact]
+	public void TheGovernmentsChangeTheChance() {
+		ourCapital.perPlayerCulture[us] = 100;
+		theirCapital.perPlayerCulture[them] = 100;
+		target.perPlayerCulture[them] = 0;
+		us.government = Government("Despotism");
+		them.government = Government("Despotism");
+		Assert.Equal(60, Resistance.InitialChance(us, them));
+		Assert.Equal(50, Resistance.ContinuedChance(us, them));
+
+		us.government = Government("Democracy");
+		them.government = Government("Anarchy");
+		Assert.Equal(55, Resistance.InitialChance(us, them));
+		Assert.Equal(45, Resistance.ContinuedChance(us, them));
+	}
+
+	[Fact]
+	public void CitizensOfTheLoserResistWhenTheCityIsTaken() {
+		Grow(target, them, 3);
+		Grow(target, us, 1);
+		Roll(0);
+		CityInteractions.CaptureCity(us, target);
+
+		Assert.Equal(us, target.owner);
+		Assert.All(target.residents.Where(r => r.nationality == them.civilization), r => Assert.True(r.isResisting));
+		Assert.All(target.residents.Where(r => r.nationality == us.civilization), r => Assert.False(r.isResisting));
+		Assert.Equal(4, target.ResisterCount());
+		Assert.All(target.residents.Where(r => r.isResisting), r => Assert.Equal(Tile.NONE, r.tileWorked));
+	}
+
+	[Fact]
+	public void NoOneResistsWhenTheRollFails() {
+		Grow(target, them, 3);
+		Roll(0.999);
+		CityInteractions.CaptureCity(us, target);
+		Assert.Equal(0, target.ResisterCount());
+	}
+
+	[Fact]
+	public void CitizensOfACivilizationAtPeaceDontResist() {
+		Player stranger = gameData.players.First(p => p != us && p != them && !p.isHuman && !p.isBarbarians);
+		Grow(target, stranger, 2);
+		Roll(0);
+		CityInteractions.CaptureCity(us, target);
+		Assert.All(target.residents.Where(r => r.nationality == stranger.civilization), r => Assert.False(r.isResisting));
+	}
+
+	[Fact]
+	public void ResistersNeitherEatNorCountForMoods() {
+		Grow(target, them, 3);
+		MakeResisters(target, 2);
+
+		Assert.Equal(2, target.ResisterCount());
+		Assert.Equal(2 * (target.residents.Count - 2), target.FoodConsumedPerTurn());
+		target.RecalculateCitizenMoods(gameData);
+		Assert.False(target.isInCivilDisorder);
+		Assert.Equal(target.residents.Count - 2, target.residents.Count(r => r.IsLaborer));
+		Assert.False(target.QualifiesForWeLoveTheKingDay());
+		Assert.Equal("The city has resisters and cannot hurry production.", target.GetHurryProductionDetails().errorMessage);
+	}
+
+	[Fact]
+	public void ResistersAreTheFirstToStarve() {
+		Grow(target, them, 3);
+		MakeResisters(target, 1);
+		target.foodStored = -100;
+		int size = target.residents.Count;
+
+		target.HandleCityGrowth(gameData);
+
+		Assert.Equal(size - 1, target.residents.Count);
+		Assert.Equal(0, target.ResisterCount());
+	}
+
+	[Fact]
+	public void EachUnitQuellsAtMostOneResister() {
+		CityInteractions.CaptureCity(us, target);
+		Grow(target, them, 3);
+		MakeResisters(target, 4);
+		Spawn(us, "Spearman", target.location);
+		Spawn(us, "Spearman", target.location);
+		Spawn(us, "Worker", target.location);
+
+		Roll(0.999);
+		Resistance.QuellResisters(target, gameData);
+
+		Assert.Equal(2, target.ResisterCount());
+		Assert.All(target.residents.Where(r => !r.isResisting), r => Assert.True(r.IsLaborer));
+	}
+
+	[Fact]
+	public void ResistersMayKeepResisting() {
+		CityInteractions.CaptureCity(us, target);
+		Grow(target, them, 1);
+		MakeResisters(target, 2);
+		Spawn(us, "Spearman", target.location);
+
+		Roll(0);
+		Resistance.QuellResisters(target, gameData);
+		Assert.Equal(2, target.ResisterCount());
+	}
+
+	[Fact]
+	public void WithoutTroopsResistanceGoesOn() {
+		CityInteractions.CaptureCity(us, target);
+		Grow(target, them, 1);
+		MakeResisters(target, 2);
+
+		Roll(0.999);
+		Resistance.QuellResisters(target, gameData);
+		Assert.Equal(2, target.ResisterCount());
+	}
+
+	[Fact]
+	public void WithoutWarTroopsAlwaysQuell() {
+		Player stranger = gameData.players.First(p => p != us && p != them && !p.isHuman && !p.isBarbarians);
+		Grow(ourCapital, stranger, 2);
+		MakeResisters(ourCapital, 2);
+		Spawn(us, "Spearman", ourCapital.location);
+		Spawn(us, "Spearman", ourCapital.location);
+
+		Roll(0);
+		Resistance.QuellResisters(ourCapital, gameData);
+		Assert.Equal(0, ourCapital.ResisterCount());
+	}
+
+	[Fact]
+	public void ForeignersAssimilateWithTheGovernmentsChance() {
+		us.government = Government("Democracy");
+		Grow(ourCapital, them, 2);
+		Roll(0.039);
+		Resistance.Assimilate(ourCapital);
+		Assert.All(ourCapital.residents, r => Assert.Equal(us.civilization, r.nationality));
+	}
+
+	[Fact]
+	public void ForeignersStayForeignWhenTheRollFails() {
+		us.government = Government("Democracy");
+		Grow(ourCapital, them, 2);
+		Roll(0.041);
+		Resistance.Assimilate(ourCapital);
+		Assert.Equal(2, ourCapital.residents.Count(r => r.nationality == them.civilization));
+	}
+
+	[Fact]
+	public void ResistersDontAssimilate() {
+		us.government = Government("Democracy");
+		Grow(ourCapital, them, 1);
+		Resistance.StartResisting(ourCapital.residents.First(r => r.nationality == them.civilization));
+		Roll(0);
+		Resistance.Assimilate(ourCapital);
+		Assert.Contains(ourCapital.residents, r => r.isResisting && r.nationality == them.civilization);
+	}
+
+	[Fact]
+	public void ReassigningCitizensKeepsWhoTheyAre() {
+		Grow(ourCapital, them, 2);
+		MakeResisters(ourCapital, 1);
+		int foreigners = ourCapital.residents.Count(r => r.nationality == them.civilization);
+
+		ourCapital.ReassignCitizens(gameData, manageMoods: true);
+
+		Assert.Equal(foreigners, ourCapital.residents.Count(r => r.nationality == them.civilization));
+		Assert.Equal(1, ourCapital.ResisterCount());
+		Assert.All(ourCapital.residents.Where(r => r.isResisting), r => Assert.Equal(Tile.NONE, r.tileWorked));
+	}
+
+	[Fact]
+	public void ResistersAreSaved() {
+		Grow(target, them, 2);
+		MakeResisters(target, 1);
+
+		SaveCity saved = new(target);
+		Assert.Single(saved.residents, r => r.resisting);
+		City loaded = saved.ToCity(gameData.map, gameData.players, gameData.unitPrototypes, gameData.civilizations,
+			gameData.Buildings, gameData.citizenTypes, gameData.Inflows);
+		Assert.Equal(1, loaded.ResisterCount());
+	}
+
+	[Fact]
+	public void ResistersCountTwiceTowardsACultureFlip() {
+		Grow(target, us, 2);
+		double before = CultureFlip.Chance(target, us);
+		MakeResisters(target, 1);
+		CityResident resister = target.residents.First(r => r.isResisting);
+		resister.nationality = us.civilization;
+
+		Assert.True(CultureFlip.Chance(target, us) > before);
+	}
+}

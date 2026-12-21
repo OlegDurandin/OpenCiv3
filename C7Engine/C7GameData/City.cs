@@ -285,6 +285,12 @@ namespace C7GameData {
 				return new HurryProductionDetails() { errorMessage = "The city is in disorder and cannot hurry production." };
 			}
 
+			// The Civ3 manual: "you cannot rush completion of a job if there
+			// are any resistors in a city".
+			if (ResisterCount() > 0) {
+				return new HurryProductionDetails() { errorMessage = "The city has resisters and cannot hurry production." };
+			}
+
 			if (this.itemBeingProduced is Building building) {
 				// TODO: expose rules and make configurable
 				if (building.greatWonderProperties != null || building.isSmallWonder)
@@ -428,8 +434,10 @@ namespace C7GameData {
 			if (foodStored < 0) {
 				// A city never starves below size 1, otherwise we'd be left with
 				// an empty city that still exists on the map.
+				// Resisters are the first to starve.
 				if (residents.Count > 1) {
-					RemoveLastCitizen();
+					int resister = residents.FindLastIndex(r => r.isResisting);
+					RemoveCitizenAt(resister >= 0 ? resister : residents.Count - 1);
 				}
 				foodStored = 0;
 				return;
@@ -743,9 +751,32 @@ namespace C7GameData {
 			return CurrentFoodYield() - FoodConsumedPerTurn();
 		}
 
+		// Resisters don't eat.
 		public int FoodConsumedPerTurn() {
-			// TODO: exclude resisters in the future.
-			return residents.Count * 2;
+			return residents.Count(r => !r.isResisting) * 2;
+		}
+
+		public int ResisterCount() {
+			return residents.Count(r => r.isResisting);
+		}
+
+		// Puts every citizen who isn't resisting back to work, one at a time,
+		// using the same logic as for a new citizen, so that the city's tiles
+		// are chosen afresh. The citizens keep their nationality.
+		public void ReassignCitizens(GameData gameData, bool manageMoods) {
+			List<CityResident> workers = residents.Where(r => !r.isResisting).ToList();
+			foreach (CityResident r in workers) {
+				if (r.tileWorked != Tile.NONE) {
+					r.tileWorked.personWorkingTile = null;
+					r.tileWorked = Tile.NONE;
+				}
+				r.citizenType = gameData.citizenTypes.Find(x => x.IsDefaultCitizen);
+				residents.Remove(r);
+			}
+			foreach (CityResident r in workers) {
+				AddCitizen(r);
+				C7Engine.AI.CityTileAssignmentAI.AssignNewCitizenToTile(gameData, r, manageMoods, totalResidents: workers.Count);
+			}
 		}
 
 
@@ -1004,9 +1035,8 @@ namespace C7GameData {
 		// Civilopedia: a city celebrates We Love the King Day when it is not
 		// starving, has no unhappy citizens, has more happy than content
 		// citizens and is big enough. Call after the moods are recalculated.
-		// TODO: also require no resisters once resistance is tracked.
 		public bool QualifiesForWeLoveTheKingDay() {
-			if (isInCivilDisorder || residents.Count < owner.rules.MinimumPopulationForWeLoveTheKing) {
+			if (isInCivilDisorder || ResisterCount() > 0 || residents.Count < owner.rules.MinimumPopulationForWeLoveTheKing) {
 				return false;
 			}
 			if (FoodGrowthPerTurn() < 0) {
@@ -1014,7 +1044,7 @@ namespace C7GameData {
 			}
 
 			int happy = 0, content = 0, unhappy = 0;
-			foreach (CityResident r in residents.Where(r => r.citizenType.IsDefaultCitizen)) {
+			foreach (CityResident r in residents.Where(r => r.IsLaborer)) {
 				switch (r.mood) {
 					case CityResident.Mood.Happy: ++happy; break;
 					case CityResident.Mood.Content: ++content; break;
@@ -1043,11 +1073,11 @@ namespace C7GameData {
 		// based on the difficulty level, and after that all citizens are born
 		// unhappy. Specialists and resisters are excluded from this.
 		private void InitializeMoodsForDifficulty(Difficulty gameDifficulty) {
-			int numLaborers = residents.Count(x => x.citizenType.IsDefaultCitizen);
+			int numLaborers = residents.Count(x => x.IsLaborer);
 			int content = Math.Min(gameDifficulty.NumberOfCitizensBornContent, numLaborers);
 
 			foreach (CityResident r in residents) {
-				if (!r.citizenType.IsDefaultCitizen) {
+				if (!r.IsLaborer) {
 					continue;
 				}
 
@@ -1066,7 +1096,7 @@ namespace C7GameData {
 			int result = 0;
 
 			foreach (CityResident r in residents) {
-				if (!r.citizenType.IsDefaultCitizen) {
+				if (!r.IsLaborer) {
 					continue;
 				}
 
@@ -1240,7 +1270,7 @@ namespace C7GameData {
 			int unhappyCount = 0;
 			// Only loop through default citizens
 			// Specialists retain their mood in CityResident data which we don't want to count here
-			foreach (CityResident cr in residents.Where(c => c.citizenType.IsDefaultCitizen)) {
+			foreach (CityResident cr in residents.Where(c => c.IsLaborer)) {
 				if (cr.mood == CityResident.Mood.Happy) { ++happyCount; }
 				if (cr.mood == CityResident.Mood.Unhappy) { ++unhappyCount; }
 			}

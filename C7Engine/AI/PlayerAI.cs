@@ -485,19 +485,7 @@ namespace C7Engine {
 		// don't have any cities that will riot.
 		private static void FixRemainingUnhappyCities(Player player) {
 			foreach (City city in player.cities) {
-				// TODO: This throws away existing nationalities, fix that.
-				int numResidents = city.residents.Count;
-				city.RemoveAllCitizens();
-
-				for (int i = 0; i < numResidents; ++i) {
-					CityResident newResident = new() {
-						citizenType = EngineStorage.gameData.citizenTypes.Find(x => x.IsDefaultCitizen),
-						nationality = city.owner.civilization,
-						city = city
-					};
-					city.AddCitizen(newResident);
-					CityTileAssignmentAI.AssignNewCitizenToTile(EngineStorage.gameData, newResident, manageMoods: true, totalResidents: numResidents);
-				}
+				city.ReassignCitizens(EngineStorage.gameData, manageMoods: true);
 			}
 		}
 

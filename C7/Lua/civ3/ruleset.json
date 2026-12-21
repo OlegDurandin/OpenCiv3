@@ -12408,7 +12408,51 @@
     "sinkingChance": 0.5,
     "sinkingChanceForSeafaringCivs": 0.25,
     "allowCulturalConversions": true,
-    "cultureFlipDivisor": 2000
+    "cultureFlipDivisor": 2000,
+    "culturalOpinions": [
+      {
+        "name": "In Awe Of",
+        "ratioNumerator": 3,
+        "ratioDenominator": 1,
+        "initialResistanceChance": 40,
+        "continuedResistanceChance": 30
+      },
+      {
+        "name": "Admirers Of",
+        "ratioNumerator": 2,
+        "ratioDenominator": 1,
+        "initialResistanceChance": 50,
+        "continuedResistanceChance": 40
+      },
+      {
+        "name": "Impressed With",
+        "ratioNumerator": 1,
+        "ratioDenominator": 1,
+        "initialResistanceChance": 60,
+        "continuedResistanceChance": 50
+      },
+      {
+        "name": "Unimpressed By",
+        "ratioNumerator": 3,
+        "ratioDenominator": 4,
+        "initialResistanceChance": 70,
+        "continuedResistanceChance": 60
+      },
+      {
+        "name": "Dismissive Of",
+        "ratioNumerator": 1,
+        "ratioDenominator": 2,
+        "initialResistanceChance": 80,
+        "continuedResistanceChance": 70
+      },
+      {
+        "name": "Disdainful Of",
+        "ratioNumerator": 1,
+        "ratioDenominator": 3,
+        "initialResistanceChance": 90,
+        "continuedResistanceChance": 80
+      }
+    ]
   },
   "timeOptions": {
     "baseUnit": "years",
@@ -13842,6 +13886,14 @@
       "hurryingType": "cannotHurry",
       "draftLimit": 0,
       "militaryPoliceLimit": 0,
+      "assimilationChance": 1,
+      "resistanceModifiers": {
+        "Despotism": 5,
+        "Monarchy": 5,
+        "Communism": 5,
+        "Republic": 5,
+        "Democracy": 5
+      },
       "workerRate": 1,
       "allUnitsFree": true,
       "freeUnitsPerTown": 0,
@@ -13861,6 +13913,14 @@
       "hurryingType": "forcedLabor",
       "draftLimit": 2,
       "militaryPoliceLimit": 2,
+      "assimilationChance": 1,
+      "resistanceModifiers": {
+        "Anarchy": -5,
+        "Monarchy": 5,
+        "Communism": 5,
+        "Republic": 5,
+        "Democracy": 5
+      },
       "workerRate": 2,
       "allUnitsFree": false,
       "freeUnitsPerTown": 4,
@@ -13881,6 +13941,14 @@
       "hurryingType": "paidLabor",
       "draftLimit": 2,
       "militaryPoliceLimit": 3,
+      "assimilationChance": 2,
+      "resistanceModifiers": {
+        "Anarchy": -5,
+        "Despotism": -5,
+        "Communism": 5,
+        "Republic": 5,
+        "Democracy": 5
+      },
       "workerRate": 2,
       "allUnitsFree": false,
       "freeUnitsPerTown": 2,
@@ -13901,6 +13969,14 @@
       "hurryingType": "forcedLabor",
       "draftLimit": 2,
       "militaryPoliceLimit": 4,
+      "assimilationChance": 4,
+      "resistanceModifiers": {
+        "Anarchy": -5,
+        "Despotism": -5,
+        "Monarchy": -5,
+        "Republic": -5,
+        "Democracy": 5
+      },
       "workerRate": 2,
       "allUnitsFree": false,
       "freeUnitsPerTown": 6,
@@ -13921,6 +13997,14 @@
       "hurryingType": "paidLabor",
       "draftLimit": 1,
       "militaryPoliceLimit": 0,
+      "assimilationChance": 2,
+      "resistanceModifiers": {
+        "Anarchy": -5,
+        "Despotism": -5,
+        "Monarchy": 5,
+        "Communism": 5,
+        "Democracy": 5
+      },
       "workerRate": 2,
       "warWeariness": 1,
       "allUnitsFree": false,
@@ -13942,6 +14026,14 @@
       "hurryingType": "paidLabor",
       "draftLimit": 1,
       "militaryPoliceLimit": 0,
+      "assimilationChance": 4,
+      "resistanceModifiers": {
+        "Anarchy": -5,
+        "Despotism": -5,
+        "Monarchy": -5,
+        "Communism": 5,
+        "Republic": -5
+      },
       "workerRate": 3,
       "warWeariness": 2,
       "allUnitsFree": false,
@@ -13963,6 +14055,14 @@
       "hurryingType": "forcedLabor",
       "draftLimit": 2,
       "militaryPoliceLimit": 4,
+      "assimilationChance": 2,
+      "resistanceModifiers": {
+        "Anarchy": -5,
+        "Despotism": -5,
+        "Communism": -10,
+        "Republic": -5,
+        "Democracy": -5
+      },
       "workerRate": 4,
       "allUnitsFree": false,
       "freeUnitsPerTown": 4,
@@ -13983,6 +14083,14 @@
       "hurryingType": "forcedLabor",
       "draftLimit": 2,
       "militaryPoliceLimit": 3,
+      "assimilationChance": 3,
+      "resistanceModifiers": {
+        "Anarchy": -5,
+        "Despotism": -5,
+        "Monarchy": 5,
+        "Communism": 5,
+        "Fascism": 5
+      },
       "workerRate": 2,
       "warWeariness": 1,
       "allUnitsFree": false,

@@ -1,8 +1,24 @@
+using System.Collections.Generic;
+
 namespace C7GameData {
 	// Extra yield added to tiles for a player in a golden age.
 	public struct GoldenAgeBonus {
 		public int Shields;
 		public int Commerce;
+	}
+
+	// How one civilization regards another's culture (Civ3's "cultural
+	// opinions", the BIQ's CULT section): it holds the opinion when the other
+	// civilization's culture is at least ratioNumerator / ratioDenominator
+	// times its own. The opinion of the conquered towards the conqueror sets
+	// the chance, in percent, that a citizen resists when its city is taken
+	// and that a resister keeps resisting each turn. See Resistance.
+	public class CulturalOpinion {
+		public string name;
+		public int ratioNumerator;
+		public int ratioDenominator;
+		public int initialResistanceChance;
+		public int continuedResistanceChance;
 	}
 
 	public class Rules {
@@ -80,6 +96,17 @@ namespace C7GameData {
 		// the formula Firaxis gave the community). See CultureFlip.
 		public bool AllowCulturalConversions = true;
 		public float CultureFlipDivisor = 2000;
+
+		// Cultural opinions, from the most to the least impressed. These are
+		// Civ3's values, also the default for rulesets without them.
+		public List<CulturalOpinion> CulturalOpinions = [
+			new() { name = "In Awe Of", ratioNumerator = 3, ratioDenominator = 1, initialResistanceChance = 40, continuedResistanceChance = 30 },
+			new() { name = "Admirers Of", ratioNumerator = 2, ratioDenominator = 1, initialResistanceChance = 50, continuedResistanceChance = 40 },
+			new() { name = "Impressed With", ratioNumerator = 1, ratioDenominator = 1, initialResistanceChance = 60, continuedResistanceChance = 50 },
+			new() { name = "Unimpressed By", ratioNumerator = 3, ratioDenominator = 4, initialResistanceChance = 70, continuedResistanceChance = 60 },
+			new() { name = "Dismissive Of", ratioNumerator = 1, ratioDenominator = 2, initialResistanceChance = 80, continuedResistanceChance = 70 },
+			new() { name = "Disdainful Of", ratioNumerator = 1, ratioDenominator = 3, initialResistanceChance = 90, continuedResistanceChance = 80 },
+		];
 
 		public int MinimumPopulationForWeLoveTheKing = 6; // smallest city that can celebrate "We Love the King Day"
 	}

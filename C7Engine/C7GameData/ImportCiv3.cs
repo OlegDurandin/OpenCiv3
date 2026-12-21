@@ -1295,8 +1295,15 @@ namespace C7GameData {
 						scr.nationality = save.Civilizations[ctzn.Nationality].name;
 						scr.citizenType = save.CitizenTypes.Find(x => x.SpecialistIndex == ctzn.SpecialistType).Id;
 						saveCity.residents.Add(scr);
+					} else if (ctzn.Type == 3) {  // Resistor
+						SaveCityResident scr = new();
+						scr.city = saveCity.id;
+						scr.nationality = save.Civilizations[ctzn.Nationality].name;
+						scr.citizenType = save.CitizenTypes.Find(x => x.IsDefaultCitizen).Id;
+						scr.resisting = true;
+						saveCity.residents.Add(scr);
 					} else if (ctzn.TileWorked == 0) {
-						// TODO: handle resistors
+						// TODO: handle citizens working no tile
 					} else {
 						SaveCityResident scr = new();
 						scr.city = saveCity.id;
@@ -2189,6 +2196,7 @@ namespace C7GameData {
 				g.hurryingType = (Government.HurryProductionType)govt.Hurrying;
 				g.draftLimit = govt.DraftLimit;
 				g.militaryPoliceLimit = govt.MilitaryPoliceLimit;
+				g.assimilationChance = govt.AssimilationChance;
 				g.workerRate = govt.WorkerRate;
 				g.warWeariness = govt.WarWeariness;
 				g.allUnitsFree = govt.FreeUnits == -1;
@@ -2198,6 +2206,21 @@ namespace C7GameData {
 				g.unitCost = govt.UnitCost;
 
 				save.Governments.Add(g);
+			}
+
+			// Row: the government ruling the city; column: the government of
+			// the resisters' civilization. Checked against the Firaxis account
+			// of resistance (CivFanatics, "The Inner Workings of Resistance
+			// Revealed"): Democracy over Communism +5, over Anarchy -5.
+			if (theBiq.GovtGovt != null) {
+				for (int i = 0; i < save.Governments.Count; ++i) {
+					for (int j = 0; j < save.Governments.Count; ++j) {
+						int modifier = theBiq.GovtGovt[i, j].ResistanceModifier;
+						if (modifier != 0) {
+							save.Governments[i].resistanceModifiers[save.Governments[j].name] = modifier;
+						}
+					}
+				}
 			}
 		}
 
@@ -2268,6 +2291,20 @@ namespace C7GameData {
 			}
 			if (theBiq.Game is { Length: > 0 }) {
 				save.Rules.AllowScientificLeaders = theBiq.Game[0].AllowScientificLeaders;
+			}
+
+			BiqData cultBiq = biq.Cult is null ? defaultBiq : biq;
+			if (cultBiq.Cult is { Length: > 0 }) {
+				save.Rules.CulturalOpinions = cultBiq.Cult
+					.Select(c => new CulturalOpinion {
+						name = c.Name,
+						ratioNumerator = c.CultureRatioNumerator,
+						ratioDenominator = c.CultureRatioDenominator,
+						initialResistanceChance = c.InitialResistanceChance,
+						continuedResistanceChance = c.ContinuedResistanceChance,
+					})
+					.OrderByDescending(o => (double)o.ratioNumerator / o.ratioDenominator)
+					.ToList();
 			}
 		}
 
