@@ -19,6 +19,21 @@ public partial class TalkScreen : TextureRect {
 		this.CreateUI();
 	}
 
+	// What the leader says on meeting us, by how it feels about us (our
+	// wording; Civ3's leaders speak through their animations).
+	private static string Greeting(Player leader, Player human, GameData gameData) {
+		if (PlayerRelationship.AtWar(leader, human)) {
+			return Localization.Tr("\"We have nothing to say to you, unless you have come to talk of peace.\"");
+		}
+		return Attitude.Of(leader, human, gameData) switch {
+			Attitude.Band.Gracious => Localization.Tr("\"Welcome, my friend! What can we do for you?\""),
+			Attitude.Band.Polite => Localization.Tr("\"Greetings. We are glad to see you.\""),
+			Attitude.Band.Cautious => Localization.Tr("\"What brings you here?\""),
+			Attitude.Band.Annoyed => Localization.Tr("\"Make it quick. Our patience with you is short.\""),
+			_ => Localization.Tr("\"You dare show your face here? Speak, and be gone!\""),
+		};
+	}
+
 	private void CreateUI() {
 		// Load the font we'll use.
 		//
@@ -32,15 +47,27 @@ public partial class TalkScreen : TextureRect {
 
 		string civNameText = "";
 		string leaderName = "";
+		string greeting = "";
 		EngineStorage.ReadGameData((GameData gD) => {
 			Player opponentPlayer = gD.players.Find(x => x.id == opponentPlayerId);
 			Player humanPlayer = gD.players.Find(x => x.id == humanPlayerId);
 			GetParent<Diplomacy>().AddLeaderHeadAndLabel(this, opponentPlayer, humanPlayer, gD, fontTheme);
 			civNameText = Diplomacy.CivNameWithAttitude(opponentPlayer, humanPlayer, gD);
 			leaderName = TrName(opponentPlayer.civilization.leader);
+			greeting = Greeting(opponentPlayer, humanPlayer, gD);
 		});
 
-		int offset = 500;
+		Label greetingLabel = new();
+		greetingLabel.Text = greeting;
+		greetingLabel.SetPosition(new Vector2(512 - 205, 365));
+		greetingLabel.CustomMinimumSize = new Vector2(410, 0);
+		greetingLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		greetingLabel.Theme = fontTheme;
+		AddChild(greetingLabel);
+
+		// The choices start below the greeting; with many agreements to
+		// cancel, there are enough of them to fill the panel.
+		int offset = 425;
 		int gap = 20;
 
 		Button proposeDeal = new();
@@ -128,7 +155,9 @@ public partial class TalkScreen : TextureRect {
 		});
 
 		EngineStorage.ReadGameData((GameData gD) => {
-			if (!gD.AreInLockedPeace(gD.GetPlayer(humanPlayerId), gD.GetPlayer(opponentPlayerId))) {
+			Player human = gD.GetPlayer(humanPlayerId);
+			Player opponent = gD.GetPlayer(opponentPlayerId);
+			if (!gD.AreInLockedPeace(human, opponent) && !PlayerRelationship.AtWar(human, opponent)) {
 				Button declareWar = new();
 				declareWar.FocusMode = Control.FocusModeEnum.None;
 				declareWar.Text = Tr("That's it! Prepare for WAR!");

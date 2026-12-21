@@ -871,12 +871,12 @@ msgstr "Соглашение"
 #. {0} is the name of the agreement.
 #: res://UIElements/Diplomacy/TalkScreen.cs
 msgid "We wish to cancel this agreement: {0}."
-msgstr "Мы хотим расторгнуть соглашение: {0}."
+msgstr "Расторгнуть соглашение: {0}."
 
 #. {0} is the name of the agreement.
 #: res://UIElements/Diplomacy/TalkScreen.cs
 msgid "We are cancelling this agreement before its term is up: {0}."
-msgstr "Мы расторгаем соглашение досрочно: {0}."
+msgstr "Досрочно расторгнуть: {0}."
 
 #. {0} is the civilization (plural noun), {1} the name of the agreement.
 #: res://Game_EmitMessages.cs
@@ -2811,3 +2811,27 @@ msgid_plural "They have broken their word {0} times."
 msgstr[0] "Нарушали своё слово {0} раз."
 msgstr[1] "Нарушали своё слово {0} раза."
 msgstr[2] "Нарушали своё слово {0} раз."
+
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "\"We have nothing to say to you, unless you have come to talk of peace.\""
+msgstr "«Нам не о чем с вами говорить — разве что вы пришли говорить о мире.»"
+
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "\"Welcome, my friend! What can we do for you?\""
+msgstr "«Добро пожаловать, друг мой! Чем мы можем вам помочь?»"
+
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "\"Greetings. We are glad to see you.\""
+msgstr "«Приветствуем вас. Рады вас видеть.»"
+
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "\"What brings you here?\""
+msgstr "«Что привело вас к нам?»"
+
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "\"Make it quick. Our patience with you is short.\""
+msgstr "«Говорите быстрее. Наше терпение на исходе.»"
+
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "\"You dare show your face here? Speak, and be gone!\""
+msgstr "«Вы смеете являться сюда? Говорите — и убирайтесь!»"

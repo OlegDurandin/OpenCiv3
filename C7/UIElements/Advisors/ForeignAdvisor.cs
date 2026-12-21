@@ -259,7 +259,7 @@ public partial class ForeignAdvisor : Control {
 			}
 
 			TextureButton head = new();
-			head.TextureNormal = TextureLoader.Load("leader_heads", civ);
+			head.TextureNormal = LeaderHead.Load(civ, viewer, gameData);
 			head.IgnoreTextureSize = true;
 			head.StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered;
 			head.Position = headTopLeft;

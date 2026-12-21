@@ -103,7 +103,7 @@ public partial class Diplomacy : CenterContainer {
 		node.AddChild(headBackground);
 
 		TextureRect leaderHead = new();
-		leaderHead.Texture = TextureLoader.Load("leader_heads", player);
+		leaderHead.Texture = LeaderHead.Load(player, human, gameData);
 		leaderHead.Scale = new Vector2(1.7f, 1.7f);
 		leaderHead.SetPosition(new Vector2(512 - (115 * 1.7f) / 2, 59 + 120 - (115 * 1.7f) / 2));
 		node.AddChild(leaderHead);
