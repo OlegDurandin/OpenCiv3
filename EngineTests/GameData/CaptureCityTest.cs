@@ -50,6 +50,12 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 		}
 	}
 
+	private static void WithoutCulture(City city) {
+		foreach (Player player in city.perPlayerCulture.Keys.ToList()) {
+			city.perPlayerCulture[player] = 0;
+		}
+	}
+
 	private Building Palace => gameData.Buildings.Find(b => b.isCenterOfEmpire);
 
 	// The victim's capital plus a second city, so the victim survives losing either.
@@ -132,9 +138,61 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 	}
 
 	[Fact]
-	public void CapturingASizeOneCityKeepsIt() {
-		// Civ3 manual: "cities of size 1 are not destroyed when you occupy them".
+	public void ASizeOneCityWithoutCultureIsDestroyedOnCapture() {
 		var (_, other) = VictimWithTwoCities(otherSize: 1);
+		WithoutCulture(other);
+
+		Assert.True(CityInteractions.IsDestroyedOnCapture(other, attacker));
+	}
+
+	[Fact]
+	public void CultureSavesASizeOneCity() {
+		var (_, other) = VictimWithTwoCities(otherSize: 1);
+		other.perPlayerCulture[victim] = 1;
+
+		Assert.False(CityInteractions.IsDestroyedOnCapture(other, attacker));
+	}
+
+	[Fact]
+	public void TakingBackYourOwnTownKeepsIt() {
+		var (_, other) = VictimWithTwoCities(otherSize: 1);
+		WithoutCulture(other);
+		other.residents[0].nationality = attacker.civilization;
+
+		Assert.False(CityInteractions.IsDestroyedOnCapture(other, attacker));
+	}
+
+	[Fact]
+	public void LargerCitiesAreNeverDestroyedOnCapture() {
+		var (_, other) = VictimWithTwoCities(otherSize: 2);
+		WithoutCulture(other);
+
+		Assert.False(CityInteractions.IsDestroyedOnCapture(other, attacker));
+	}
+
+	[Fact]
+	public async System.Threading.Tasks.Task MarchingIntoACityWithoutCultureDestroysIt() {
+		var (_, other) = VictimWithTwoCities(otherSize: 1);
+		WithoutCulture(other);
+		other.location.unitsOnTile.Where(u => u.owner == victim).ToList().ForEach(u => gameData.RemoveUnit(u));
+		victim.gold = 100;
+		attacker.DeclareWarOn(victim, 0);
+		Tile location = other.location;
+		Tile next = location.neighbors.Values.First(t => t.IsLand() && t.cityAtTile == null);
+		MapUnit warrior = gameData.SpawnUnit(attacker, gameData.unitPrototypes.Find(p => p.name == "Warrior"), next);
+		warrior.OnBeginTurn();
+
+		await warrior.Move(next.DirectionTo(location));
+
+		Assert.DoesNotContain(other, gameData.cities);
+		Assert.Null(location.cityAtTile);
+		Assert.Contains(EngineStorage.messagesToUI, m => m is MsgCityRaised { controllerWon: true });
+	}
+
+	[Fact]
+	public void CapturingASizeOneCityWithCultureKeepsIt() {
+		var (_, other) = VictimWithTwoCities(otherSize: 1);
+		other.perPlayerCulture[victim] = 5;
 		Assert.Single(other.residents);
 		Tile location = other.location;
 
