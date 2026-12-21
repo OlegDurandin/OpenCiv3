@@ -2339,3 +2339,154 @@ msgstr "Жители деревни открывают нам секреты т�
 
 msgid "The village defy your colonial intent with their own attack!"
 msgstr "Жители деревни отвергают наши притязания и нападают!"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "Treaties"
+msgstr "Договоры"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "Trade"
+msgstr "Торговля"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "Details"
+msgstr "Подробно"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "We have met no one yet."
+msgstr "Мы ещё ни с кем не встречались."
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "We are at peace with everyone."
+msgstr "Мы со всеми в мире."
+
+#. {0} is a list of civilizations.
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "At war with: {0}"
+msgstr "Воюем с: {0}"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "War"
+msgstr "Война"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "Ally"
+msgstr "Союзник"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "Pact"
+msgstr "Пакт"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "Peace"
+msgstr "Мир"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "We are at war."
+msgstr "Мы воюем."
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "We are at peace for good."
+msgstr "У нас вечный мир."
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "We are at peace."
+msgstr "У нас мир."
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "We have an embassy with them."
+msgstr "У нас есть у них посольство."
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "We have no embassy with them."
+msgstr "У нас нет у них посольства."
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "They have an embassy with us."
+msgstr "У них есть у нас посольство."
+
+#. {1} is the name of an agreement.
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "{1}: {0} turn left"
+msgid_plural "{1}: {0} turns left"
+msgstr[0] "{1}: остался {0} ход"
+msgstr[1] "{1}: осталось {0} хода"
+msgstr[2] "{1}: осталось {0} ходов"
+
+#. {0} is the name of an agreement.
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "{0}: may be cancelled"
+msgstr "{0}: можно расторгнуть"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "We give: {0}"
+msgstr "Мы даём: {0}"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "They give: {0}"
+msgstr "Они дают: {0}"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "We do not trade with our enemies."
+msgstr "С врагами мы не торгуем."
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "Their techs: {0}"
+msgstr "Их технологии: {0}"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "They know no tech we lack."
+msgstr "Они не знают технологий, которых нет у нас."
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "They can spare: {0}"
+msgstr "Могут продать: {0}"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "We could sell them: {0}"
+msgstr "Мы можем продать им: {0}"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "They could trade their world map."
+msgstr "Могут обменять свою карту мира."
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "They could introduce us to: {0}"
+msgstr "Могут свести нас с: {0}"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "We need an embassy in their capital to learn more."
+msgstr "Чтобы узнать больше, нужно посольство в их столице."
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "Government: {0}"
+msgstr "Правление: {0}"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "Treasury: {0} gold"
+msgstr "Казна: {0} зол."
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "{0} city"
+msgid_plural "{0} cities"
+msgstr[0] "{0} город"
+msgstr[1] "{0} города"
+msgstr[2] "{0} городов"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "us"
+msgstr "нами"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "At peace with everyone we know."
+msgstr "В мире со всеми, кого мы знаем."
+
+#. {0} is a list of civilizations.
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "Allied with: {0}"
+msgstr "В союзе с: {0}"
+
+#. {0} is a list of civilizations, "us" among them.
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "Their wars: {0}"
+msgstr "Воюют с: {0}"
