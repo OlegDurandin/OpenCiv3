@@ -123,6 +123,13 @@ namespace C7GameData {
 			return location.continent == other.location.continent;
 		}
 
+		// Whether a unit disbanded in this city adds shields to its production:
+		// not to a great wonder, and not to an ongoing inflow (like wealth).
+		[LuaMethod]
+		public bool TakesDisbandShields() {
+			return itemBeingProduced is not Inflow && !(itemBeingProduced is Building b && b.IsGreatWonder());
+		}
+
 		/// <summary>
 		/// Sets the current shield amount in the production box. If the add parameter is true, the shields get appended.<br/>
 		/// </summary>

@@ -23,13 +23,7 @@ local function disband_reward(context)
 
   if has_city and is_unit_on_own_city then
     local city = unit.location.owningCity;
-    local item_produced = city.itemBeingProduced
-
-    if (item_produced:GetType().Name == "Building" and item_produced.IsGreatWonder() == true) then
-      return
-    end
-
-    if (item_produced:GetType().Name == "Inflow") then
+    if not city.TakesDisbandShields() then
       return
     end
 
