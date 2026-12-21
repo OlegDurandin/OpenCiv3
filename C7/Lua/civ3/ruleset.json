@@ -4751,7 +4751,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -4800,7 +4801,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -4849,7 +4851,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -4898,7 +4901,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -4947,7 +4951,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -4999,7 +5004,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -5051,7 +5057,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "wheeled"
+        "wheeled",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -5117,6 +5124,9 @@
       "requiredResources": [
         "Horses",
         "Iron"
+      ],
+      "flags": [
+        "startsGoldenAge"
       ]
     },
     {
@@ -5166,6 +5176,9 @@
       ],
       "requiredResources": [
         "Horses"
+      ],
+      "flags": [
+        "startsGoldenAge"
       ]
     },
     {
@@ -5202,7 +5215,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -5254,7 +5268,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -5316,6 +5331,9 @@
         "goto",
         "explore",
         "load"
+      ],
+      "flags": [
+        "startsGoldenAge"
       ]
     },
     {
@@ -5350,7 +5368,8 @@
       "unproducible": false,
       "flags": [
         "blitz",
-        "zoneOfControl"
+        "zoneOfControl",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -5404,7 +5423,8 @@
       "unproducible": false,
       "flags": [
         "blitz",
-        "zoneOfControl"
+        "zoneOfControl",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -5454,7 +5474,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "rotateBeforeAttack"
+        "rotateBeforeAttack",
+        "startsGoldenAge"
       ],
       "categories": [
         "Sea"
@@ -5505,7 +5526,8 @@
       "unproducible": false,
       "flags": [
         "lethalLandBombardment",
-        "lethalSeaBombardment"
+        "lethalSeaBombardment",
+        "startsGoldenAge"
       ],
       "categories": [
         "Air"
@@ -5636,7 +5658,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "zoneOfControl"
+        "zoneOfControl",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -5686,7 +5709,8 @@
       "unproducible": false,
       "flags": [
         "zoneOfControl",
-        "allTerrainAsRoads"
+        "allTerrainAsRoads",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -5739,7 +5763,8 @@
       "unproducible": false,
       "flags": [
         "footSoldier",
-        "amphibious"
+        "amphibious",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -5785,7 +5810,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "zoneOfControl"
+        "zoneOfControl",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -5838,7 +5864,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -5904,6 +5931,9 @@
       "requiredResources": [
         "Horses",
         "Iron"
+      ],
+      "flags": [
+        "startsGoldenAge"
       ]
     },
     {
@@ -5940,7 +5970,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -5991,7 +6022,8 @@
       "flags": [
         "wheeled",
         "lethalLandBombardment",
-        "lethalSeaBombardment"
+        "lethalSeaBombardment",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -7150,7 +7182,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -7199,7 +7232,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "wheeled"
+        "wheeled",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -7365,7 +7399,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "rotateBeforeAttack"
+        "rotateBeforeAttack",
+        "startsGoldenAge"
       ],
       "categories": [
         "Sea"
@@ -7414,7 +7449,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -7697,7 +7733,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -7746,7 +7783,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "startsGoldenAge"
       ],
       "categories": [
         "Land"
@@ -7795,7 +7833,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "lethalSeaBombardment"
+        "lethalSeaBombardment",
+        "startsGoldenAge"
       ],
       "categories": [
         "Sea"

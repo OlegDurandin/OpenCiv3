@@ -20,6 +20,7 @@ namespace C7GameData.Save {
 			Invisible,
 			DetectInvisible,
 			HiddenNationality,
+			StartsGoldenAge,
 		}
 
 		public string name { get; set; }

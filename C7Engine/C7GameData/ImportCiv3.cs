@@ -716,6 +716,7 @@ namespace C7GameData {
 				player.taxRate = leader.TaxRate;
 				player.governmentId = save.Governments[leader.Government].id;
 				player.inAnarchyUntilTurn = save.TurnNumber + leader.AnarchyTurnsLeft;
+				player.goldenAgeEnds = leader.GoldenAgeEndTurn;
 				player.primaryColorIndex = leader.Color;
 
 				player.defeated = IsDefeated(player, leader);
@@ -1477,6 +1478,7 @@ namespace C7GameData {
 				if (prto.Submarine) prototype.flags.Add(SaveUnitPrototype.Flag.Invisible);
 				if (prto.CanSeeSubmarines) prototype.flags.Add(SaveUnitPrototype.Flag.DetectInvisible);
 				if (prto.HiddenNationality) prototype.flags.Add(SaveUnitPrototype.Flag.HiddenNationality);
+				if (prto.StartsGoldenAge) prototype.flags.Add(SaveUnitPrototype.Flag.StartsGoldenAge);
 
 				prototype.actions.UnionWith(GetUnitActions(prto));
 				prototype.terraformActions.UnionWith(GetUnitTerraforms(prto).Select(tfKey => terraformIdByCiv3Key[tfKey]));
@@ -2201,6 +2203,8 @@ namespace C7GameData {
 			BiqData theBiq = biq.Rule is null ? defaultBiq : biq;
 			RULE rule = theBiq.Rule[0];
 
+			save.Rules.GoldenAgeDuration = rule.GoldenAgeDuration;
+			save.Rules.GoldenAgeBonuses = new GoldenAgeBonus { Shields = 1, Commerce = 1 }; // not in the BIQ
 			save.Rules.MaximumResearchTime = rule.MaximumResearchTime;
 			save.Rules.MinimumResearchTime = rule.MinimumResearchTime;
 			save.Rules.MaximumLevel1CitySize = rule.MaximumLevel1CitySize;

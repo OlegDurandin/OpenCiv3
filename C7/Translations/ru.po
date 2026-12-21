@@ -2027,3 +2027,15 @@ msgstr "Артиллерийский обстрел удался! Вражеск
 
 msgid "Our cultural influence is expanding!"
 msgstr "Наше культурное влияние растет!"
+
+#: res://Game_EmitMessages.cs
+msgid "Our civilization has entered a Golden Age!"
+msgstr "Наша держава вступила в золотой век!"
+
+#: res://Game_EmitMessages.cs
+msgid "Our Golden Age has ended, so says our analysis."
+msgstr "Наш золотой век, по нашим оценкам, завершился."
+
+#: res://UIElements/GameStatus/LowerRightInfoBox.cs
+msgid "Golden Age ({0}) - "
+msgstr "Золотой век ({0}) – "
