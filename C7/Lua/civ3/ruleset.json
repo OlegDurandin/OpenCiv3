@@ -1106,6 +1106,9 @@
         "Maya"
       ],
       "unproducible": false,
+      "flags": [
+        "allTerrainAsRoads"
+      ],
       "categories": [
         "Land"
       ],
@@ -1179,6 +1182,10 @@
         "Maya"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier",
+        "amphibious"
+      ],
       "categories": [
         "Land"
       ],
@@ -1256,7 +1263,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "zoneOfControl"
+        "zoneOfControl",
+        "footSoldier"
       ],
       "categories": [
         "Land"
@@ -1340,6 +1348,9 @@
         "Swordsman"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -1415,6 +1426,9 @@
         "Longbowman"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -1488,6 +1502,9 @@
         "Pikeman"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -1561,6 +1578,9 @@
         "Medieval Infantry"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -1804,6 +1824,9 @@
         "Musketman"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -1882,6 +1905,9 @@
         "Guerilla"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -1958,6 +1984,9 @@
         "Swiss Mercenary"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -2114,6 +2143,9 @@
         "Infantry"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -2268,6 +2300,9 @@
         "Mech Infantry"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -4705,6 +4740,9 @@
         "Swordsman"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -4751,6 +4789,9 @@
         "Longbowman"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -4797,6 +4838,9 @@
         "Musketman"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -4843,6 +4887,9 @@
         "Musketman"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -4889,6 +4936,9 @@
         "Medieval Infantry"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -4938,6 +4988,9 @@
         "Guerilla"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -5138,6 +5191,9 @@
         "Rifleman"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -5187,6 +5243,9 @@
         "Cavalry"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -5615,7 +5674,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "zoneOfControl"
+        "zoneOfControl",
+        "allTerrainAsRoads"
       ],
       "categories": [
         "Land"
@@ -5666,6 +5726,10 @@
         "Guerilla"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier",
+        "amphibious"
+      ],
       "categories": [
         "Land"
       ],
@@ -5762,6 +5826,9 @@
         "Medieval Infantry"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -5861,6 +5928,9 @@
         "Musketman"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -5991,6 +6061,9 @@
         "Guerilla"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -6070,6 +6143,9 @@
         "TOW Infantry"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -7062,6 +7138,9 @@
         "Pikeman"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -7323,6 +7402,9 @@
         "Rifleman"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -7603,6 +7685,9 @@
         "Explorer"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -7649,6 +7734,9 @@
         "Longbowman"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -7820,6 +7908,9 @@
       "capacity": 0,
       "hpBonus": 0,
       "unproducible": true,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],
@@ -8018,7 +8109,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "zoneOfControl"
+        "zoneOfControl",
+        "footSoldier"
       ],
       "categories": [
         "Land"
@@ -8097,6 +8189,9 @@
         "Maya"
       ],
       "unproducible": false,
+      "flags": [
+        "footSoldier"
+      ],
       "categories": [
         "Land"
       ],

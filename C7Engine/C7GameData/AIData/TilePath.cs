@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using C7Engine;
 
 namespace C7GameData {
 	public class TilePath {
@@ -33,7 +34,7 @@ namespace C7GameData {
 			return path != null ? path.Count : -1;
 		}
 
-		public int PathCost(Player player, Tile from, float perTurnMovePoints, float remainingMovementPoints) {
+		public int PathCost(Player player, Tile from, float perTurnMovePoints, float remainingMovementPoints, MapUnit unit = null) {
 			// If we have no path (such as if we are a land unit trying to move to the water)
 			// return -1 so we don't display a goto cursor.
 			if (path == null || path.Count == 0) { return -1; }
@@ -46,7 +47,9 @@ namespace C7GameData {
 
 			foreach (Tile tile in path) {
 				// Subtract the cost of the next move.
-				float cost = GetMovementCost(player, from, from.DirectionTo(tile), tile);
+				float cost = unit != null
+					? GetMovementCost(unit, from, from.DirectionTo(tile), tile)
+					: GetMovementCost(player, from, from.DirectionTo(tile), tile);
 				movementPoints.onUnitMove(cost);
 
 				// If we can't do any more moves, bump up the turn cost and reset
@@ -86,6 +89,21 @@ namespace C7GameData {
 		// A valid path of length 0
 		public static TilePath EmptyPath(Tile destination) {
 			return new TilePath(destination, new Queue<Tile>());
+		}
+
+		// The cost for a particular unit, which may have abilities that change
+		// it, such as explorers treating all terrain as roads.
+		public static float GetMovementCost(MapUnit unit, Tile from, TileDirection dir, Tile newLocation) {
+			float cost = GetMovementCost(unit.owner, from, dir, newLocation);
+			if (unit.unitType.allTerrainAsRoads && from.IsLand() && newLocation.IsLand()) {
+				cost = Math.Min(cost, RoadMovementCost());
+			}
+			return cost;
+		}
+
+		private static float RoadMovementCost() {
+			TerrainImprovement road = EngineStorage.gameData?.terrainImprovements.Find(i => i.key == Tile.TileOverlays.ROAD);
+			return road?.movementCost ?? 1f / 3;
 		}
 
 		public static float GetMovementCost(Player player, Tile from, TileDirection dir, Tile newLocation) {

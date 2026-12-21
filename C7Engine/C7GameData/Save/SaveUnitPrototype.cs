@@ -14,6 +14,9 @@ namespace C7GameData.Save {
 			Wheeled,
 			Blitz,
 			ZoneOfControl,
+			FootSoldier,
+			AllTerrainAsRoads,
+			Amphibious,
 		}
 
 		public string name { get; set; }

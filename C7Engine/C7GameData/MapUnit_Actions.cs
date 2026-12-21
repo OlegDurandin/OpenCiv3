@@ -263,7 +263,7 @@ public partial class MapUnit {
 		}
 
 		facingDirection = dir;
-		float movementCost = TilePath.GetMovementCost(this.owner, location, dir, newLoc);
+		float movementCost = TilePath.GetMovementCost(this, location, dir, newLoc);
 		Tile previousTile = location;
 
 		// Leave old tile

@@ -510,6 +510,15 @@ namespace C7GameData {
 
 			// TODO: add check for when we want to pillage something
 
+			// Civilopedia: marines (amphibious units) are trained to land from a
+			// transport onto enemy cities and enemy-occupied squares. Other units
+			// can't attack from a ship.
+			bool attackingFromShip = IsLoaded() && !location.IsLand();
+			if (attackingFromShip && !unitType.amphibious
+				&& (hasHostileUnits || hasHostileCity || hasForeignUnits || hasForeignCity)) {
+				return Intent.Disabled;
+			}
+
 			if (isCombatUnit) {
 				if (hasHostileUnits || hasHostileCity) {
 					return Intent.Fight;
@@ -617,6 +626,8 @@ namespace C7GameData {
 
 			// TODO: type restrictions: only subs can carry nukes, carriers take aircraft, etc.
 			var suitableUnit = mapUnit.IsLandUnit();  // only land units in transports for now
+			if (unitType.canCarryFootUnitsOnly && !mapUnit.unitType.footSoldier)
+				suitableUnit = false;
 			return hasRoom && suitableUnit;
 		}
 
