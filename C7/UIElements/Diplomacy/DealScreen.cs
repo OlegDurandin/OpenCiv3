@@ -19,11 +19,6 @@ using static Localization;
 // trade offer ui to swap the visibility.
 //
 // Things that aren't yet implemented:
-//  - Gifts
-//  - Demands
-//  - What do you need for ...
-//  - What will you give me for ...
-//  - Per-turn deals
 //  - Interesting messages from the opponent player
 public partial class DealScreen : TextureRect {
 	private ID humanPlayerId;
@@ -40,6 +35,9 @@ public partial class DealScreen : TextureRect {
 
 	Button acceptDeal;
 	Button demandTribute;
+	Button whatWillYouGive;
+	Button whatDoYouWant;
+	System.Action syncUis;
 	Label opponentResponse;
 
 	TradeOffer opponentOffer = new();
@@ -117,7 +115,7 @@ public partial class DealScreen : TextureRect {
 			AddChild(humanOfferUi);
 			humanOfferUi.Position = new Vector2(527, 453);
 
-			var syncUis = () => {
+			syncUis = () => {
 				opponentTree.RefreshUiForOffer();
 				humanTree.RefreshUiForOffer();
 				opponentOfferUi.RefreshUiForOffer();
@@ -159,6 +157,23 @@ public partial class DealScreen : TextureRect {
 			demandTribute.Pressed += DemandTribute;
 			demandTribute.Visible = false;
 			AddChild(demandTribute);
+
+			// Asking the opponent to fill in one side of the table.
+			whatWillYouGive = new();
+			whatWillYouGive.Text = Tr("\"What will you give us for this?\"");
+			whatWillYouGive.SetPosition(new Vector2(512 + 25, 650));
+			whatWillYouGive.Theme = fontTheme;
+			whatWillYouGive.Pressed += () => AskForCounterOffer(opponentFillsTheirSide: true);
+			whatWillYouGive.Visible = false;
+			AddChild(whatWillYouGive);
+
+			whatDoYouWant = new();
+			whatDoYouWant.Text = Tr("\"What do you want for this?\"");
+			whatDoYouWant.SetPosition(new Vector2(512 + 25, 670));
+			whatDoYouWant.Theme = fontTheme;
+			whatDoYouWant.Pressed += () => AskForCounterOffer(opponentFillsTheirSide: false);
+			whatDoYouWant.Visible = false;
+			AddChild(whatDoYouWant);
 
 			Button goodbye = new();
 			goodbye.Text = Tr("\"Never mind...\"");
@@ -210,6 +225,27 @@ public partial class DealScreen : TextureRect {
 		});
 	}
 
+	// The opponent fills in its own side for what we offer, or ours for
+	// what we ask; it says so if it can't.
+	private void AskForCounterOffer(bool opponentFillsTheirSide) {
+		EngineStorage.ReadGameData((GameData gD) => {
+			Player opponentPlayer = gD.players.Find(x => x.id == opponentPlayerId);
+			Player humanPlayer = gD.players.Find(x => x.id == humanPlayerId);
+			TradeOffer counter = opponentFillsTheirSide
+				? Negotiation.WhatWillYouGive(gD, opponentPlayer, humanPlayer, humanOffer)
+				: Negotiation.WhatDoYouWant(gD, opponentPlayer, humanPlayer, opponentOffer);
+			if (counter == null) {
+				opponentResponse.Text = opponentFillsTheirSide
+					? Tr("\"We have nothing to offer for that.\"")
+					: Tr("\"You have nothing that would be enough.\"");
+				return;
+			}
+			(opponentFillsTheirSide ? opponentOffer : humanOffer).ReplaceWith(counter);
+		});
+		syncUis();
+		UpdateText();
+	}
+
 	// What the opponent says about the deal on the table.
 	private string Response(GameData gD, Player opponentPlayer, Player humanPlayer) {
 		bool peace = humanOffer.partOfPeaceTreaty || opponentOffer.partOfPeaceTreaty;
@@ -228,8 +264,12 @@ public partial class DealScreen : TextureRect {
 			Player humanPlayer = gD.players.Find(x => x.id == humanPlayerId);
 
 			opponentResponse.Text = Response(gD, opponentPlayer, humanPlayer);
-			demandTribute.Visible = !AtWar(humanPlayer, opponentPlayer) && humanOffer.IsEmpty() && !humanOffer.HasAgreements()
+			bool atPeace = !AtWar(humanPlayer, opponentPlayer);
+			bool weAskSomething = !opponentOffer.IsEmpty() || opponentOffer.HasAgreements();
+			demandTribute.Visible = atPeace && humanOffer.IsEmpty() && !humanOffer.HasAgreements()
 				&& !opponentOffer.IsEmpty() && !opponentOffer.HasAgreements();
+			whatWillYouGive.Visible = atPeace && !humanOffer.IsEmpty() && opponentOffer.IsEmpty();
+			whatDoYouWant.Visible = atPeace && weAskSomething && humanOffer.IsEmpty();
 		});
 	}
 }

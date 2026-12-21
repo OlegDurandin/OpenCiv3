@@ -84,6 +84,24 @@ namespace C7GameData {
 			contacts.Clear();
 		}
 
+		// Makes this offer the same as the other, keeping this object (the
+		// deal screen shares it between its parts).
+		public void ReplaceWith(TradeOffer other) {
+			Clear();
+			partOfPeaceTreaty = other.partOfPeaceTreaty;
+			rightOfPassage = other.rightOfPassage;
+			mutualProtection = other.mutualProtection;
+			allianceAgainst = other.allianceAgainst;
+			embargoAgainst = other.embargoAgainst;
+			gold = other.gold;
+			techs.AddRange(other.techs);
+			goldPerTurn = other.goldPerTurn;
+			resources.AddRange(other.resources);
+			worldMap = other.worldMap;
+			territoryMap = other.territoryMap;
+			contacts.AddRange(other.contacts);
+		}
+
 		public override string ToString() {
 			List<string> pieces = new();
 			if (partOfPeaceTreaty) {
