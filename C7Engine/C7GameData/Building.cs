@@ -139,6 +139,12 @@ namespace C7GameData {
 		// onFinishedUnitProduction, which City.AddUnit applies to new units.
 		public bool providesVeteranGroundUnits;
 
+		// The buildings that train veteran units (Barracks, Harbor, Airport) also
+		// fully repair damaged units of the same kind in one turn, see
+		// MapUnit.HealRateAt.
+		public bool providesVeteranSeaUnits;
+		public bool providesVeteranAirUnits;
+
 		// Wonder flags, shared by small and great wonders. Use HasWonderFlag.
 		//
 		// Implemented flags:
@@ -247,6 +253,8 @@ namespace C7GameData {
 			doublesSacrifice = building.flags.Contains(SaveBuilding.Flag.DoublesSacrifice);
 			continentalMoodEffects = building.flags.Contains(SaveBuilding.Flag.ContinentalMoodEffects);
 			providesVeteranGroundUnits = building.flags.Contains(SaveBuilding.Flag.VeteranGroundUnits);
+			providesVeteranSeaUnits = building.flags.Contains(SaveBuilding.Flag.VeteranSeaUnits);
+			providesVeteranAirUnits = building.flags.Contains(SaveBuilding.Flag.VeteranAirUnits);
 
 			wonderFlags = new(building.wonderFlags);
 
