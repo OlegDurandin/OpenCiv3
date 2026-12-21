@@ -90,7 +90,7 @@ public partial class MapUnit {
 		}
 		if (!CanSupportAnotherArmy(owner)) {
 			if (owner.isHuman) {
-				new MsgShowTemporaryPopup(owner.id, "We do not have enough cities to support another army.", location).send();
+				new MsgShowTemporaryPopup(owner.id, Translation.Tr("We do not have enough cities to support another army."), location).send();
 			}
 			return null;
 		}
@@ -149,9 +149,9 @@ public partial class MapUnit {
 	private static string NextGreatLeaderName(Player player, UnitPrototype leaderType) {
 		var names = player.civilization.greatLeaderNames;
 		if (player.greatLeadersCreated < names.Count) {
-			return names[player.greatLeadersCreated];
+			return Translation.Tr(names[player.greatLeadersCreated]);
 		}
-		return leaderType.name;
+		return Translation.Tr(leaderType.name);
 	}
 
 	// Called when the player is the first civilization to research a technology.
@@ -174,7 +174,7 @@ public partial class MapUnit {
 		MapUnit leader = gameData.SpawnUnit(player, leaderType, capital.location);
 		leader.isScientificLeader = true;
 		var names = player.civilization.scientificLeaderNames;
-		leader.name = player.scientificLeadersCreated < names.Count ? names[player.scientificLeadersCreated] : "Scientific Leader";
+		leader.name = Translation.Tr(player.scientificLeadersCreated < names.Count ? names[player.scientificLeadersCreated] : "Scientific Leader");
 		player.scientificLeadersCreated += 1;
 		if (player.isHuman) {
 			new MsgGreatLeaderAppeared(player.id, leader.name, capital.location, scientific: true).send();

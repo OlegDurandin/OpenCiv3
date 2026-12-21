@@ -271,18 +271,19 @@ namespace C7GameData {
 			ResearchQueue.Enqueue(tech);
 		}
 
+		// New cities are named in the player's language, as in Civ3.
 		private IEnumerable<string> CityNameGenerator() {
-			List<string> cityNames = civilization.cityNames;
+			List<string> cityNames = civilization.cityNames.Select(name => Translation.Tr(name)).ToList();
 			int loopCounter = 0;
 
 			// Perpetual generator expression to yield all city names lazily
 			while (true) {
 				foreach (string city in cityNames) {
 					if (loopCounter == 0) yield return city;
-					else if (loopCounter == 1) yield return $"New {city}";
+					else if (loopCounter == 1) yield return Translation.TrFormat("New {0}", city);
 					else {
 						if (loopCounter % 2 == 0) yield return $"{city} {(loopCounter / 2) + 1}";
-						else yield return $"New {city} {(loopCounter / 2) + 1}";
+						else yield return $"{Translation.TrFormat("New {0}", city)} {(loopCounter / 2) + 1}";
 					}
 				}
 				loopCounter++;
@@ -831,7 +832,7 @@ namespace C7GameData {
 				if (c.UpdateCultureAndCheckForExpansion()) {
 					gameData.UpdateTileOwners();
 
-					new MsgShowTemporaryPopup(c.owner.id, "Our cultural influence is expanding!", c.location).send();
+					new MsgShowTemporaryPopup(c.owner.id, Translation.Tr("Our cultural influence is expanding!"), c.location).send();
 
 					// Update the trade network if borders expanded, as a new
 					// resource may be part of the network.

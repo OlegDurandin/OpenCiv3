@@ -13,6 +13,31 @@ using Xunit;
 namespace EngineTests.GameData;
 
 public class CodexTest {
+	private static CodexEntry ReadEntry(string text, int codePage, string key) {
+		Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+		string path = Path.GetTempFileName();
+		try {
+			File.WriteAllBytes(path, Encoding.GetEncoding(codePage).GetBytes(text));
+			return new Codex(path).GetEntry(key);
+		} finally {
+			File.Delete(path);
+		}
+	}
+
+	[Fact]
+	public void TheRussianCivilopediaIsReadInItsCodePage() {
+		CodexEntry entry = ReadEntry("#PRTO_Warrior\n^Воины — первые боевые юниты.\n", 1251, "PRTO_Warrior");
+
+		Assert.Equal("Воины — первые боевые юниты.", entry.Body);
+	}
+
+	[Fact]
+	public void TheEnglishCivilopediaKeepsItsAccents() {
+		CodexEntry entry = ReadEntry("#PRTO_Warrior\n^Warriors fought at Chichén Itza.\n", 1252, "PRTO_Warrior");
+
+		Assert.Equal("Warriors fought at Chichén Itza.", entry.Body);
+	}
+
 	[Fact]
 	public void TestParseConvertsLinksToMarkdown() {
 		const string sample = """

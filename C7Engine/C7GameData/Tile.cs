@@ -499,7 +499,7 @@ namespace C7GameData {
 				c.SetStoredShields(shieldsAwarded, true);
 				c.SetStoredShields(Math.Min(c.shieldsStored, c.owner.ShieldCost(c.itemBeingProduced)));
 
-				new MsgShowTemporaryPopup(c.owner.id, $"{shieldsAwarded} shields awarded for clearing forests", other).send();
+				new MsgShowTemporaryPopup(c.owner.id, Translation.TrPlural("{0} shield awarded for clearing forests", "{0} shields awarded for clearing forests", shieldsAwarded), other).send();
 
 				return;
 			}

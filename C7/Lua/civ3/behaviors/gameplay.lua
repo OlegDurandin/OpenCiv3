@@ -28,7 +28,8 @@ local function disband_reward(context)
     end
 
     local reward = math.floor(unit_shield_cost * rules().ShieldRateForDisbanding)
-    game_data().SendMessageToUiFromLua(unit.owner.id, "Our " .. unit.name .. " has been converted to " .. reward .. " shields.",
+    local message = string.format(game_data().Tr("Our %s has been converted to %d shields."), game_data().Tr(unit.name), reward)
+    game_data().SendMessageToUiFromLua(unit.owner.id, message,
       unit.location)
     city.SetStoredShields(reward, true)
   end
@@ -49,8 +50,8 @@ local golden_age_config = {
 }
 
 local function get_display_time_text(raw_time)
-  local bc = game_data().timeOptions.negativeLabel
-  local ad = game_data().timeOptions.positiveLabel
+  local bc = game_data().Tr(game_data().timeOptions.negativeLabel)
+  local ad = game_data().Tr(game_data().timeOptions.positiveLabel)
 
   -- Years
   if (game_data().timeOptions.baseUnit == time_unit.Years) then

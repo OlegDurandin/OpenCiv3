@@ -101,7 +101,7 @@ public partial class ScenarioSetup : Control {
 		leaderHead.SetPosition(new Vector2(414, 46));
 
 		string traits = string.Join(", ", civilization.traits.Select(t => Tr(t.ToString())));
-		civLabel.Text = TrFormat("{0} of the {1}\n({2})", civilization.leader, civilization.noun, traits);
+		civLabel.Text = TrFormat("{0} of the {1}\n({2})", TrName(civilization.leader), TrNoun(civilization), traits);
 	}
 
 	private SaveGame GetSave() {

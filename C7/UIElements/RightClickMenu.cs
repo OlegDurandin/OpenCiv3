@@ -272,12 +272,12 @@ public partial class RightClickTileMenu : RightClickMenu {
 			}
 
 			if (!nonPlayerUnits[0].owner.isBarbarians && nonPlayerUnits[0].NationalityVisibleTo(game.controller))
-				AddItem(TrFormat("Contact {0}", nonPlayerUnits[0].owner.civilization.name), contactCiv);
+				AddItem(TrFormat("Contact {0}", TrName(nonPlayerUnits[0].owner.civilization.name)), contactCiv);
 		}
 	}
 
 	private string Nationality(MapUnit unit) {
-		return unit.NationalityVisibleTo(game.controller) ? unit.owner.civilization.noun : TranslationServer.Translate("Unknown", "Nationality");
+		return unit.NationalityVisibleTo(game.controller) ? TrNoun(unit.owner.civilization) : TranslationServer.Translate("Unknown", "Nationality");
 	}
 
 	private static void ApplyAltItemOverrides(Button menuItem) {
@@ -404,7 +404,7 @@ public partial class RightClickChooseProductionMenu : RightClickMenu {
 		EngineStorage.ReadGameData((GameData gameData) => {
 			foreach (IProducible option in city.ListProductionOptions(gameData)) {
 				int buildTime = city.TurnsToProduce(option);
-				AddItem(TrPlural("{1} ({0} turn)", "{1} ({0} turns)", buildTime, option.name), () => ChooseProduction(option.name), GetProducibleIcon(option, city.owner));
+				AddItem(TrPlural("{1} ({0} turn)", "{1} ({0} turns)", buildTime, TrName(option.name)), () => ChooseProduction(option.name), GetProducibleIcon(option, city.owner));
 			}
 		});
 	}

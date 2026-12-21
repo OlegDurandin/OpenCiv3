@@ -306,7 +306,7 @@ show_demographics_view={
 
 [internationalization]
 
-locale/translations=PackedStringArray("res://Translations/ru.po")
+locale/translations=PackedStringArray("res://Translations/ru.po", "res://Translations/civ3_ru.po")
 
 [mono]
 

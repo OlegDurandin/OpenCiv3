@@ -190,13 +190,13 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 
 		bool showRank = false;
 
-		terrainType.Text = terrain.DisplayName;
+		terrainType.Text = TrName(terrain.DisplayName);
 		if (unit.location.HasCity() && unit.owner == unit.location.cityAtTile.owner) {
 			terrainType.Text = unit.location.cityAtTile.name;
 		}
 		if (unit.IsCombatUnit()) {
 			showRank = true;
-			unitRank.Text = unit.experienceLevel.displayName;
+			unitRank.Text = TrName(unit.experienceLevel.displayName);
 			attackDefenseMovement.SetPosition(new Vector2(0, 46));
 			terrainType.SetPosition(new Vector2(0, 60));
 		} else {
@@ -266,7 +266,7 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 			scienceProgress.SetTextAndCenterLabel(goldenAgePrefix + AdvisorUtils.SummarizeScience(player, gD)).AddXOffset(extraXOffset);
 
 			// Civ and government.
-			civAndGovt.SetTextAndCenterLabel($"{player.civilization.name} - {player.government.name} (5.5.0)").AddXOffset(extraXOffset);
+			civAndGovt.SetTextAndCenterLabel($"{TrName(player.civilization.name)} - {TrName(player.government.name)} (5.5.0)").AddXOffset(extraXOffset);
 		});
 
 		base._Process(delta);

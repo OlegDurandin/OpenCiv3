@@ -50,9 +50,9 @@ public static class AdvisorUtils {
 		}
 		int turns = player.EstimateTurnsToResearch(gameData, tech);
 		if (turns == int.MaxValue) {
-			return Localization.TrFormat("{0} (-- turns)", tech.Name);
+			return Localization.TrFormat("{0} (-- turns)", Localization.TrName(tech.Name));
 		}
-		return Localization.TrPlural("{1} ({0} turn)", "{1} ({0} turns)", turns, tech.Name);
+		return Localization.TrPlural("{1} ({0} turn)", "{1} ({0} turns)", turns, Localization.TrName(tech.Name));
 	}
 
 	public static Label CreateAdvisorTitle(Control parent, float containerWidth, string advisorTitleString) {

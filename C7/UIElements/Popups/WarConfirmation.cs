@@ -31,7 +31,7 @@ public partial class WarConfirmation : Popup {
 		AddHeader(Tr("Foreign Advisor"), 120);
 
 		Label warningMessage = new Label();
-		warningMessage.Text = TrFormat("This will cause war with the {0}.\nAre you sure?", opponent.civilization.noun);
+		warningMessage.Text = TrFormat("This will cause war with the {0}.\nAre you sure?", TrNoun(opponent.civilization));
 		warningMessage.SetPosition(new Vector2(25, 170));
 		AddChild(warningMessage);
 

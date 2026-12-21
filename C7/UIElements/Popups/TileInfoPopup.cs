@@ -114,9 +114,9 @@ public partial class TileInfoPopup : Popup {
 		var isObserverMode = gameData.observerMode;
 
 		if (player.tileKnowledge.isTileKnown(tile) || isObserverMode) {
-			terrainLabel.Text = tile.baseTerrainType?.DisplayName ?? "";
-			overlayLabel.Text = tile.overlayTerrainType?.DisplayName ?? "";
-			resourceLabel.Text = tile.Resource?.Name ?? "";
+			terrainLabel.Text = TrName(tile.baseTerrainType?.DisplayName);
+			overlayLabel.Text = TrName(tile.overlayTerrainType?.DisplayName);
+			resourceLabel.Text = TrName(tile.Resource?.Name);
 			foodLabel.Text = TrFormat("Food: {0}", tile.FoodYield(player).baseYield);
 			shieldLabel.Text = TrFormat("Shields: {0}", tile.ProductionYield(player).baseYield);
 			goldLabel.Text = TrFormat("Gold: {0}", tile.CommerceYield(player).baseYield);

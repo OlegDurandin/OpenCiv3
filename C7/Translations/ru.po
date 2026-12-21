@@ -336,12 +336,12 @@ msgid ""
 "They should pay dearly for this atrocity!"
 msgstr ""
 "Ужасные новости, повелитель!\n"
-"Коварные враги ({0}) похитили [i]{1} зол.[/i] из города {2} и сожгли его дотла!\n"
+"Коварный {0} враг похитил [i]{1} зол.[/i] из города {2} и сжег его дотла!\n"
 "Они дорого заплатят за это злодеяние!"
 
 #: res://Game_EmitMessages.cs
 msgid "The {0} declared war on the {1}"
-msgstr "{0} объявили войну народу «{1}»"
+msgstr "{0} объявили войну. Их противник: {1}."
 
 #: res://Game_EmitMessages.cs
 #: res://UIElements/Popups/WarConfirmation.cs
@@ -357,7 +357,7 @@ msgid ""
 "Sir, this will cause war with the {0} people.\n"
 "Are you sure?"
 msgstr ""
-"Повелитель, это приведет к войне. Противник: {0}.\n"
+"Повелитель, это приведет к войне: {0} народ станет нашим врагом.\n"
 "Вы уверены?"
 
 #: res://Game_EmitMessages.cs
@@ -2047,7 +2047,7 @@ msgid ""
 "They should pay dearly for this atrocity!"
 msgstr ""
 "Ужасные новости, господин!\n"
-"Подлые {0} захватили город {1} и похитили из его казны [i]{2} зол.[/i]!\n"
+"Подлый {0} враг захватил город {1} и похитил из его казны [i]{2} зол.[/i]!\n"
 "Они дорого заплатят за это злодеяние!"
 
 #: res://Game_EmitMessages.cs
@@ -2112,3 +2112,93 @@ msgstr "Наш век науки завершился."
 #: res://UIElements/GameStatus/LowerRightInfoBox.cs
 msgid "Age of Science ({0}) - "
 msgstr "Век науки ({0}) – "
+
+#. Messages built by the engine (C7Engine) through C7Engine.Translation
+msgid "The city is in disorder and cannot hurry production."
+msgstr "В городе беспорядки, ускорить производство нельзя."
+
+msgid "The city has resisters and cannot hurry production."
+msgstr "В городе есть сопротивляющиеся, ускорить производство нельзя."
+
+msgid "We cannot hurry production with this government."
+msgstr "При нашем строе ускорять производство нельзя."
+
+msgid "We cannot hurry {0}"
+msgstr "Мы не можем ускорить постройку: {0}"
+
+msgid "Rushing this project would cost the lives of too many citizens ({0})."
+msgstr "Ускорение этой постройки будет стоить жизни слишком многим жителям ({0})."
+
+msgid "Ummm.. sir. We would need at least {0} gold to do that.."
+msgstr "Э-э... повелитель, для этого нам нужно хотя бы {0} зол."
+
+msgid "Hurrying {0} will cost {1} gold... Are you sure?"
+msgstr "Ускорение постройки «{0}» обойдется в {1} зол. Вы уверены?"
+
+msgid "Are you sure? Hurrying {1} will take the lives of {0} citizen."
+msgid_plural "Are you sure? Hurrying {1} will take the lives of {0} citizens."
+msgstr[0] "Вы уверены? Ускорение постройки «{1}» будет стоить жизни {0} жителю."
+msgstr[1] "Вы уверены? Ускорение постройки «{1}» будет стоить жизни {0} жителям."
+msgstr[2] "Вы уверены? Ускорение постройки «{1}» будет стоить жизни {0} жителям."
+
+msgid "{0} built {1}."
+msgstr "{0}: построен юнит «{1}»."
+
+msgid "Our {0} {1} is now a {2}!"
+msgstr "Наш юнит «{1}» получил звание «{2}» (было: «{0}»)!"
+
+msgid "The Walls of {0} have been destroyed."
+msgstr "Стены города {0} разрушены."
+
+msgid "The {0} of {1} has been destroyed!"
+msgstr "В городе {1} разрушено здание «{0}»!"
+
+msgid "Some of {0}'s citizens have been killed!"
+msgstr "Часть жителей города {0} погибла!"
+
+msgid "Artillery bombardment successful! Destroyed {0}."
+msgstr "Артиллерийский обстрел удался! Уничтожено: {0}."
+
+msgid "New {0}"
+msgstr "Новый {0}"
+
+msgid "{0} shield awarded for clearing forests"
+msgid_plural "{0} shields awarded for clearing forests"
+msgstr[0] "Вырубка леса принесла {0} щит"
+msgstr[1] "Вырубка леса принесла {0} щита"
+msgstr[2] "Вырубка леса принесла {0} щитов"
+
+msgid "{0} founded: {1}"
+msgstr "Основан город {0}: {1}"
+
+msgid "Scientific Leader"
+msgstr "Научный лидер"
+
+
+#. Messages of the Lua scripts in C7/Lua/civ3/behaviors, which keep the %d and %s of string.format
+msgid "Our %s has been converted to %d shields."
+msgstr "Наш юнит «%s» распущен. Получено щитов: %d."
+
+msgid "The tribal elders give us a gift of %d gold!"
+msgstr "Старейшины племени дарят нам %d зол.!"
+
+msgid "The villagers share their maps of the surrounding lands!"
+msgstr "Жители деревни делятся с нами картами окрестных земель!"
+
+msgid "The village joins our civilization as the city of %s!"
+msgstr "Деревня присоединяется к нашей державе как город %s!"
+
+msgid "The village is deserted."
+msgstr "Деревня покинута."
+
+msgid "The villagers have given us a settler!"
+msgstr "Жители деревни дали нам поселенца!"
+
+msgid "The villagers have given us a skilled warrior!"
+msgstr "Жители деревни дали нам опытного воина!"
+
+msgid "The villagers teach us the secrets of %s!"
+msgstr "Жители деревни открывают нам секреты технологии «%s»!"
+
+msgid "The village defy your colonial intent with their own attack!"
+msgstr "Жители деревни отвергают наши притязания и нападают!"

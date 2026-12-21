@@ -282,32 +282,32 @@ namespace C7GameData {
 			int shieldCost = ShieldCostForHurrying();
 
 			if (isInCivilDisorder) {
-				return new HurryProductionDetails() { errorMessage = "The city is in disorder and cannot hurry production." };
+				return new HurryProductionDetails() { errorMessage = Translation.Tr("The city is in disorder and cannot hurry production.") };
 			}
 
 			// The Civ3 manual: "you cannot rush completion of a job if there
 			// are any resistors in a city".
 			if (ResisterCount() > 0) {
-				return new HurryProductionDetails() { errorMessage = "The city has resisters and cannot hurry production." };
+				return new HurryProductionDetails() { errorMessage = Translation.Tr("The city has resisters and cannot hurry production.") };
 			}
 
 			if (this.itemBeingProduced is Building building) {
 				// TODO: expose rules and make configurable
 				if (building.greatWonderProperties != null || building.isSmallWonder)
-					return new HurryProductionDetails() { errorMessage = $"We cannot hurry {building.name}" };
+					return new HurryProductionDetails() { errorMessage = Translation.TrFormat("We cannot hurry {0}", Translation.Tr(building.name)) };
 			}
 
 			switch (owner.government.hurryingType) {
 				case Government.HurryProductionType.CannotHurry:
-					return new HurryProductionDetails() { errorMessage = "We cannot hurry production with this government." };
+					return new HurryProductionDetails() { errorMessage = Translation.Tr("We cannot hurry production with this government.") };
 
 				case Government.HurryProductionType.ForcedLabor:
 					int popCost = (int)Math.Ceiling((float)shieldCost / rules.CitizenValueInShields);
 					if (popCost > residents.Count / 2f) {
-						return new HurryProductionDetails() { errorMessage = $"Rushing this project would cost the lives of too many citizens ({popCost})." };
+						return new HurryProductionDetails() { errorMessage = Translation.TrFormat("Rushing this project would cost the lives of too many citizens ({0}).", popCost) };
 					}
 					return new HurryProductionDetails() {
-						costMessage = $"Are you sure? Hurrying {this.itemBeingProduced.name} will take the lives of {popCost} citizen(s).",
+						costMessage = Translation.TrPlural("Are you sure? Hurrying {1} will take the lives of {0} citizen.", "Are you sure? Hurrying {1} will take the lives of {0} citizens.", popCost, Translation.Tr(this.itemBeingProduced.name)),
 						popCost = popCost,
 						hurryProductionType = Government.HurryProductionType.ForcedLabor,
 					};
@@ -315,10 +315,10 @@ namespace C7GameData {
 				case Government.HurryProductionType.PaidLabor:
 					int goldCost = shieldCost * rules.ShieldValueInGold;
 					if (goldCost > owner.gold) {
-						return new HurryProductionDetails() { errorMessage = $"Ummm.. sir. We would need at least {goldCost} gold to do that.." };
+						return new HurryProductionDetails() { errorMessage = Translation.TrFormat("Ummm.. sir. We would need at least {0} gold to do that..", goldCost) };
 					}
 					return new HurryProductionDetails() {
-						costMessage = $"Hurrying {this.itemBeingProduced.name} will cost {goldCost} gold... Are you sure?",
+						costMessage = Translation.TrFormat("Hurrying {0} will cost {1} gold... Are you sure?", Translation.Tr(this.itemBeingProduced.name), goldCost),
 						goldCost = goldCost,
 						hurryProductionType = Government.HurryProductionType.PaidLabor,
 					};
@@ -362,7 +362,7 @@ namespace C7GameData {
 			log.Debug($"Produced {producedItem} in {this}");
 			if (producedItem is UnitPrototype prototype) {
 				AddUnit(prototype, gameData);
-				new MsgShowTemporaryPopup(this.owner.id, $"{this.name} built {prototype.name}.", this.location).send();
+				new MsgShowTemporaryPopup(this.owner.id, Translation.TrFormat("{0} built {1}.", this.name, Translation.Tr(prototype.name)), this.location).send();
 			} else if (producedItem is Building building) {
 				AddBuilding(building);
 
@@ -556,7 +556,7 @@ namespace C7GameData {
 			// until the civilization has enough cities for it.
 			bool unsupportedArmy = itemBeingProduced is UnitPrototype { isArmy: true } && !MapUnit.CanSupportAnotherArmy(owner);
 			if (unsupportedArmy && shieldsStored >= owner.ShieldCost(itemBeingProduced) && owner.isHuman) {
-				new MsgShowTemporaryPopup(owner.id, "We do not have enough cities to support another army.", location).send();
+				new MsgShowTemporaryPopup(owner.id, Translation.Tr("We do not have enough cities to support another army."), location).send();
 			}
 			if (!unsupportedArmy && shieldsStored >= owner.ShieldCost(itemBeingProduced) && residents.Count > itemBeingProduced.populationCost) {
 				shieldsStored = 0;
