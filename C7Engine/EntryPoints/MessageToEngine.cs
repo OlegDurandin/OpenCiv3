@@ -514,6 +514,10 @@ namespace C7Engine {
 	public class MsgDiplomacyCompleted : MessageToEngine {
 		public override void process() { }
 	}
+	public class MsgTributeAnswer(bool pay) : MessageToEngine {
+		public readonly bool pay = pay;
+		public override void process() { }
+	}
 	public class MsgUiDisengaged : MessageToEngine {
 		public override void process() { }
 	}

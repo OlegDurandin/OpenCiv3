@@ -475,6 +475,32 @@ public partial class Game {
 		));
 	}
 
+	// An AI demands tribute; the popup has no cancel button, as the AI waits
+	// for the answer.
+	private void EmitTributeDemand(MsgTributeDemand msg) {
+		List<string> items = new();
+		if (msg.demand.gold.HasValue) {
+			items.Add(TrFormat("{0} gold", msg.demand.gold.Value));
+		}
+		items.AddRange(msg.demand.techs.Select(t => TrName(t.Name)));
+
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new ConfirmPopUp(
+				controller.id,
+				Tr("Foreign Advisor"),
+				TrFormat("{0} of the {1} demands {2} from us. Give it to them, or face the consequences!",
+					TrName(msg.aiPlayer.civilization.leader), TrNoun(msg.aiPlayer.civilization), string.Join(", ", items)),
+				Advisor.Foreign,
+				Mood.Sad,
+				Tr("Very well, take it."),
+				Tr("Never!"),
+				yesAction: () => new MsgTributeAnswer(true).send(),
+				noAction: () => new MsgTributeAnswer(false).send(),
+				hasCancel: false
+			)
+		));
+	}
+
 	private void EmitWarDeclarationNotificationSignal(MsgWarDeclarationNotification msg) {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(

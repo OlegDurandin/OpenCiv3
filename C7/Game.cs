@@ -473,6 +473,10 @@ public partial class Game : Node {
 				}
 				EmitSignal(SignalName.ShowSpecificAdvisor, C7Action.ShowDomesticAdvisor);
 				break;
+			case MsgTributeDemand mTD:
+				EmitTributeDemand(mTD);
+				InterestingEvent();
+				break;
 			case MsgShowTradeOffer mSTO:
 				diplomacy.ShowDealScreenForPlayer(
 					mSTO.humanPlayer.id, mSTO.aiPlayer.id,

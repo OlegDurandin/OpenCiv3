@@ -80,6 +80,9 @@ public class PlayerRelationship {
 	// Whether p1 has an embassy in p2's capital (see Treaties).
 	public bool hasEmbassy = false;
 
+	// The last turn p1 demanded tribute from p2, or -1 (see Tribute).
+	public int lastTributeDemandTurn = -1;
+
 	public bool AtWar() {
 		return multiTurnDeals.Count == 0;
 	}

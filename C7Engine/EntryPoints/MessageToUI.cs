@@ -390,6 +390,19 @@ namespace C7Engine {
 		}
 	}
 
+	// An AI demands tribute from a human, who answers with MsgTributeAnswer.
+	public class MsgTributeDemand : MessageToUI {
+		public Player aiPlayer;
+		public Player humanPlayer;
+		public TradeOffer demand;
+
+		public MsgTributeDemand(Player aiPlayer, Player humanPlayer, TradeOffer demand) {
+			this.aiPlayer = aiPlayer;
+			this.humanPlayer = humanPlayer;
+			this.demand = demand;
+		}
+	}
+
 	public class MsgShowTradeOffer : MessageToUI {
 		public Player aiPlayer;
 		public Player humanPlayer;
