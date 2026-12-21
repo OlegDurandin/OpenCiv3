@@ -7,6 +7,14 @@ namespace C7GameData {
 		public Civilization nationality;
 		public City city;
 
+		// A resister refuses to work under its city's new owner: it works no
+		// tile, eats nothing and has no mood. See Resistance.
+		public bool isResisting;
+
+		// A citizen working a tile, or able to: a default citizen who isn't
+		// resisting.
+		public bool IsLaborer => citizenType.IsDefaultCitizen && !isResisting;
+
 		// Only relevant if citizenType.IsDefaultCitizen == true
 		public enum Mood {
 			Happy,

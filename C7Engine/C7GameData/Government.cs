@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
 namespace C7GameData {
@@ -71,6 +72,15 @@ namespace C7GameData {
 
 		public int draftLimit;
 		public int militaryPoliceLimit;
+
+		// The chance, in percent, that a foreign citizen in a city under this
+		// government takes on the city's nationality each turn.
+		public int assimilationChance;
+
+		// Added to a citizen's chance of resisting, in percent, when a city
+		// under this government rules citizens of a civilization under the
+		// named government: e.g. -5 for Democracy over Anarchy. See Resistance.
+		public Dictionary<string, int> resistanceModifiers = new();
 		// How fast workers work under this government, in steps of 50%: in the
 		// Civ3 rules Anarchy has 1 (50%), most governments 2 (100%), Democracy
 		// 3 (150%) and Fascism 4 (200%).

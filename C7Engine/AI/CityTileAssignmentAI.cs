@@ -66,7 +66,7 @@ namespace C7Engine.AI {
 		// The food the tiles of citizens yet to be placed need to provide to
 		// reach the desired surplus.
 		internal static int TargetTileFoodAmount(City city, int totalResidents) {
-			int residents = Math.Max(totalResidents, city.residents.Count);
+			int residents = Math.Max(totalResidents, city.residents.Count(r => !r.isResisting));
 			int desiredFoodRate = residents * FOOD_PER_CITIZEN + DesiredFoodSurplusPerTurn;
 			return desiredFoodRate - city.CurrentFoodYield();
 		}

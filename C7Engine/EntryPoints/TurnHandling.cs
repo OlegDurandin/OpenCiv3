@@ -73,6 +73,7 @@ namespace C7Engine {
 					player.MaybeSpawnBonusUnits(gameData);
 					player.DecrementCityUnhappinessPenalties(gameData);
 					WarWeariness.AccumulateTurn(player, gameData);
+					Resistance.DoTurn(player, gameData);
 					player.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
 					player.DoCorruptionCalculations(gameData);
 

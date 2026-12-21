@@ -2,6 +2,7 @@ using Godot;
 using System;
 using Serilog;
 using System.Collections.Generic;
+using System.Linq;
 using C7GameData;
 using C7.Map;
 using C7.Textures;
@@ -247,7 +248,7 @@ public partial class CityScreen : Control {
 			int worstYield = int.MaxValue;
 			CityResident worst = null;
 
-			foreach (CityResident cr in city.residents) {
+			foreach (CityResident cr in city.residents.Where(r => !r.isResisting)) {
 				int tileYield = cr.tileWorked.FoodYield(city.owner).yield +
 								cr.tileWorked.ProductionYield(city.owner).yield +
 								cr.tileWorked.CommerceYield(city.owner).yield;
@@ -255,6 +256,11 @@ public partial class CityScreen : Control {
 					worstYield = tileYield;
 					worst = cr;
 				}
+			}
+
+			// Everyone may be resisting.
+			if (worst == null) {
+				return;
 			}
 
 			// Move the worst citizen to our new tile, being sure to update
@@ -269,21 +275,8 @@ public partial class CityScreen : Control {
 		// If we've clicked the city center, re-assign all the citizens using
 		// the basic AI, but specify that we want to manage moods by using
 		// entertainers if necessary.
-		//
-		// TODO: This throws away existing nationalities, fix that.
 		if (tile.cityAtTile == city) {
-			int numResidents = city.residents.Count;
-			city.RemoveAllCitizens();
-
-			for (int i = 0; i < numResidents; ++i) {
-				CityResident newResident = new() {
-					citizenType = citizenTypes.Find(x => x.IsDefaultCitizen),
-					nationality = city.owner.civilization,
-					city = city
-				};
-				city.AddCitizen(newResident);
-				CityTileAssignmentAI.AssignNewCitizenToTile(gameData, newResident, manageMoods: true, totalResidents: numResidents);
-			}
+			city.ReassignCitizens(gameData, manageMoods: true);
 		}
 	}
 
@@ -818,11 +811,12 @@ public partial class CityScreen : Control {
 		// Start by splitting the default residents from the specialists, since
 		// they are spaced apart in the UI.
 		List<CityResident> happyResidents =
-			city.residents.FindAll(x => x.citizenType.IsDefaultCitizen && x.mood == CityResident.Mood.Happy);
+			city.residents.FindAll(x => x.IsLaborer && x.mood == CityResident.Mood.Happy);
 		List<CityResident> contentResidents =
-			city.residents.FindAll(x => x.citizenType.IsDefaultCitizen && x.mood == CityResident.Mood.Content);
+			city.residents.FindAll(x => x.IsLaborer && x.mood == CityResident.Mood.Content);
 		List<CityResident> unhappyResidents =
-			city.residents.FindAll(x => x.citizenType.IsDefaultCitizen && x.mood == CityResident.Mood.Unhappy);
+			city.residents.FindAll(x => x.IsLaborer && x.mood == CityResident.Mood.Unhappy);
+		List<CityResident> resisters = city.residents.FindAll(x => x.isResisting);
 		List<CityResident> specialists = city.residents.FindAll(x => !x.citizenType.IsDefaultCitizen);
 
 		// Leave a 1 head gap if we have specialists.
@@ -834,7 +828,8 @@ public partial class CityScreen : Control {
 		// Leave a 1 head gap between each section of moods.
 		int numMoodsPresent = (happyResidents.Count > 0 ? 1 : 0)
 			+ (contentResidents.Count > 0 ? 1: 0)
-			+ (unhappyResidents.Count > 0 ? 1: 0);
+			+ (unhappyResidents.Count > 0 ? 1: 0)
+			+ (resisters.Count > 0 ? 1 : 0);
 		width += (numMoodsPresent - 1) * PopHead.HEAD_SIZE;
 
 		// Track the x position of each head so that we're centered in the screen
@@ -856,6 +851,12 @@ public partial class CityScreen : Control {
 			xPos += PopHead.HEAD_SIZE;
 		}
 		foreach (CityResident cr in unhappyResidents) {
+			xPos = AddDefaultCitizen(cr, xPos, eraNum);
+		}
+		if (resisters.Count > 0 && happyResidents.Count + contentResidents.Count + unhappyResidents.Count > 0) {
+			xPos += PopHead.HEAD_SIZE;
+		}
+		foreach (CityResident cr in resisters) {
 			xPos = AddDefaultCitizen(cr, xPos, eraNum);
 		}
 

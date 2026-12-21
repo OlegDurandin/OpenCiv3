@@ -352,10 +352,10 @@ public partial class DomesticAdvisor : Control {
 			int happy = 0;
 			int content = 0;
 			foreach (CityResident cr in city.residents) {
-				if (cr.citizenType.IsDefaultCitizen && cr.mood == CityResident.Mood.Happy) {
+				if (cr.IsLaborer && cr.mood == CityResident.Mood.Happy) {
 					++happy;
 				}
-				if (cr.citizenType.IsDefaultCitizen && cr.mood == CityResident.Mood.Content) {
+				if (cr.IsLaborer && cr.mood == CityResident.Mood.Content) {
 					++content;
 				}
 			}
@@ -431,11 +431,12 @@ public partial class DomesticAdvisor : Control {
 		// Start by splitting the default residents from the specialists, since
 		// they are spaced apart in the UI.
 		List<CityResident> happyResidents =
-			city.residents.FindAll(x => x.citizenType.IsDefaultCitizen && x.mood == CityResident.Mood.Happy);
+			city.residents.FindAll(x => x.IsLaborer && x.mood == CityResident.Mood.Happy);
 		List<CityResident> contentResidents =
-			city.residents.FindAll(x => x.citizenType.IsDefaultCitizen && x.mood == CityResident.Mood.Content);
+			city.residents.FindAll(x => x.IsLaborer && x.mood == CityResident.Mood.Content);
 		List<CityResident> unhappyResidents =
-			city.residents.FindAll(x => x.citizenType.IsDefaultCitizen && x.mood == CityResident.Mood.Unhappy);
+			city.residents.FindAll(x => x.IsLaborer && x.mood == CityResident.Mood.Unhappy);
+		List<CityResident> resisters = city.residents.FindAll(x => x.isResisting);
 		List<CityResident> specialists = city.residents.FindAll(x => !x.citizenType.IsDefaultCitizen);
 
 		// Leave a 1 head gap if we have specialists.
@@ -447,7 +448,8 @@ public partial class DomesticAdvisor : Control {
 		// Leave a 1 head gap between each section of moods.
 		int numMoodsPresent = (happyResidents.Count > 0 ? 1 : 0)
 			+ (contentResidents.Count > 0 ? 1: 0)
-			+ (unhappyResidents.Count > 0 ? 1: 0);
+			+ (unhappyResidents.Count > 0 ? 1: 0)
+			+ (resisters.Count > 0 ? 1 : 0);
 		width += (numMoodsPresent - 1) * PopHead.HEAD_SIZE;
 
 		// Figure out the actual spacing we'll use, to ensure we fit withing the
@@ -475,6 +477,12 @@ public partial class DomesticAdvisor : Control {
 			xPos += spacer;
 		}
 		foreach (CityResident cr in unhappyResidents) {
+			xPos = AddCitizen(node, cr, xPos, spacer, eraNum);
+		}
+		if (resisters.Count > 0 && happyResidents.Count + contentResidents.Count + unhappyResidents.Count > 0) {
+			xPos += spacer;
+		}
+		foreach (CityResident cr in resisters) {
 			xPos = AddCitizen(node, cr, xPos, spacer, eraNum);
 		}
 

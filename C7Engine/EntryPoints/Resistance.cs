@@ -1,0 +1,161 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using C7Engine.AI;
+using C7GameData;
+using Serilog;
+
+namespace C7Engine {
+	// Civ3's resistance and assimilation of conquered citizens.
+	//
+	// The numbers come from the BIQ, and the rules from Firaxis' account of
+	// resistance (Mike B., relayed in "The Inner Workings of Resistance
+	// Revealed" on CivFanatics) and the Civilopedia:
+	//
+	// - When a city is taken, each citizen whose civilization is at war with
+	//   the conqueror may resist. The chance depends on that civilization's
+	//   opinion of the conqueror's culture (Rules.CulturalOpinions: 40% if
+	//   "in awe of" it, up to 90% if "disdainful of" it) and on the two
+	//   governments (Government.resistanceModifiers, +-5%). Citizens of the
+	//   conqueror's own nationality never resist.
+	// - Resisters work no tile, eat nothing and have no mood. While a city has
+	//   any it can't hurry production or celebrate, they count twice towards
+	//   a culture flip, and they are the first to starve.
+	// - Each turn, every ground combat unit in the city can quell one
+	//   resister (times the difficulty's "citizens quelled by military"), and
+	//   a resister stops with the chance it doesn't keep resisting (the
+	//   opinion's continued resistance chance with the same government
+	//   modifier). Without war between the city's owner and the resisters'
+	//   civilization, or if that civilization is gone, quelling always works.
+	// - Each turn, each foreign citizen who isn't resisting takes on the city's
+	//   nationality with the owner's government's assimilation chance (1% to
+	//   4% in Civ3).
+	public static class Resistance {
+		private static ILogger log = Log.ForContext<City>();
+
+		// The opinion that a civilization with culture `ofCulture` holds of a
+		// civilization with culture `towardsCulture`. A civilization with no
+		// culture is held in the lowest regard.
+		public static CulturalOpinion Opinion(Rules rules, int ofCulture, int towardsCulture) {
+			if (towardsCulture > 0) {
+				foreach (CulturalOpinion opinion in rules.CulturalOpinions) {
+					if ((long)towardsCulture * opinion.ratioDenominator >= (long)ofCulture * opinion.ratioNumerator) {
+						return opinion;
+					}
+				}
+			}
+			return rules.CulturalOpinions.Last();
+		}
+
+		// The resisters' civilization still in the game, if any.
+		private static Player HomeOf(CityResident resident, GameData gameData) {
+			return gameData.players.Find(p => p.civilization == resident.nationality && !p.isBarbarians && !p.defeated);
+		}
+
+		private static int GovernmentModifier(Player ruler, Player resisters) {
+			if (ruler.government == null || resisters.government == null) {
+				return 0;
+			}
+			return ruler.government.resistanceModifiers.GetValueOrDefault(resisters.government.name, 0);
+		}
+
+		// The chance, in percent, that a citizen of `home` resists when `ruler`
+		// takes its city.
+		public static int InitialChance(Player ruler, Player home) {
+			int ours = CultureFlip.TotalCulture(ruler);
+			int theirs = CultureFlip.TotalCulture(home);
+			return Opinion(ruler.rules, theirs, ours).initialResistanceChance + GovernmentModifier(ruler, home);
+		}
+
+		// The chance, in percent, that a resister from `home` keeps resisting
+		// `ruler` this turn.
+		public static int ContinuedChance(Player ruler, Player home) {
+			int ours = CultureFlip.TotalCulture(ruler);
+			int theirs = CultureFlip.TotalCulture(home);
+			return Opinion(ruler.rules, theirs, ours).continuedResistanceChance + GovernmentModifier(ruler, home);
+		}
+
+		// Rolls for each citizen of a city that `conqueror` is about to take.
+		// Call before the city changes hands, while the cultures of both
+		// civilizations still count the city.
+		public static void OnCityCaptured(City city, Player conqueror, GameData gameData) {
+			foreach (CityResident resident in city.residents) {
+				if (resident.isResisting || resident.nationality == conqueror.civilization) {
+					continue;
+				}
+				Player home = HomeOf(resident, gameData);
+				if (home == null || home == conqueror || !PlayerRelationship.AtWar(conqueror, home)) {
+					continue;
+				}
+				if (GameData.rng.NextDouble() * 100 < InitialChance(conqueror, home)) {
+					StartResisting(resident);
+				}
+			}
+		}
+
+		public static void StartResisting(CityResident resident) {
+			if (resident.tileWorked != Tile.NONE) {
+				resident.tileWorked.personWorkingTile = null;
+				resident.tileWorked = Tile.NONE;
+			}
+			resident.citizenType = EngineStorage.gameData.citizenTypes.Find(x => x.IsDefaultCitizen);
+			resident.isResisting = true;
+		}
+
+		// The units that can quell resisters: the owner's ground combat units
+		// in the city. The units inside an army count, the army itself doesn't.
+		public static int QuellingUnits(City city) {
+			return city.location.unitsOnTile.Count(u =>
+				u.owner == city.owner && u.IsLandUnit() && !u.IsArmy() && u.unitType.attack >= 1);
+		}
+
+		// Each turn for each of the player's cities: quell resisters, then
+		// assimilate foreigners.
+		public static void DoTurn(Player player, GameData gameData) {
+			foreach (City city in player.cities.ToList()) {
+				QuellResisters(city, gameData);
+				Assimilate(city);
+			}
+		}
+
+		public static void QuellResisters(City city, GameData gameData) {
+			if (city.ResisterCount() == 0) {
+				return;
+			}
+			int canQuell = QuellingUnits(city) * Math.Max(1, gameData.gameDifficulty.MilitaryLaw);
+			int quelled = 0;
+			foreach (CityResident resident in city.residents.Where(r => r.isResisting).ToList()) {
+				if (quelled >= canQuell) {
+					break;
+				}
+				Player home = HomeOf(resident, gameData);
+				bool keepsResisting = home != null && home != city.owner && PlayerRelationship.AtWar(city.owner, home)
+					&& GameData.rng.NextDouble() * 100 < ContinuedChance(city.owner, home);
+				if (keepsResisting) {
+					continue;
+				}
+				resident.isResisting = false;
+				++quelled;
+				CityTileAssignmentAI.AssignNewCitizenToTile(gameData, resident);
+			}
+			if (quelled > 0) {
+				log.Information($"{city.name}: {quelled} resisters quelled, {city.ResisterCount()} left");
+			}
+		}
+
+		public static void Assimilate(City city) {
+			int chance = city.owner.government?.assimilationChance ?? 0;
+			if (chance <= 0) {
+				return;
+			}
+			foreach (CityResident resident in city.residents) {
+				if (resident.isResisting || resident.nationality == city.owner.civilization) {
+					continue;
+				}
+				if (GameData.rng.NextDouble() * 100 < chance) {
+					resident.nationality = city.owner.civilization;
+				}
+			}
+		}
+	}
+}

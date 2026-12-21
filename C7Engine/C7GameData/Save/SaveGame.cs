@@ -214,7 +214,7 @@ namespace C7GameData.Save {
 				// them.
 				foreach (City c in p.cities) {
 					foreach (CityResident cr in c.residents) {
-						if (cr.citizenType.IsDefaultCitizen && cr.tileWorked == Tile.NONE) {
+						if (cr.IsLaborer && cr.tileWorked == Tile.NONE) {
 							C7Engine.AI.CityTileAssignmentAI.AssignNewCitizenToTile(EngineStorage.gameData, cr);
 						}
 					}
