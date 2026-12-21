@@ -69,9 +69,9 @@ namespace C7Engine {
 			// TODO: capture non-combat units instead of disbanding them (see DestroyCity).
 			city.location.DisbandNonDefendingUnits(previousOwner);
 
-			// Capturing doesn't cost citizens: the Civ3 manual says that "cities of
-			// size 1 are not destroyed when you occupy them" (they were in Civ2).
-			// Food and shields in storage are lost.
+			// Capturing doesn't cost citizens (it did in Civ2); a size 1 city
+			// without culture is destroyed before it gets here, see
+			// IsDestroyedOnCapture. Food and shields in storage are lost.
 			city.foodStored = 0;
 			city.SetStoredShields(0);
 
@@ -150,13 +150,38 @@ namespace C7Engine {
 			newOwner.DoCorruptionCalculations(gameData);
 		}
 
-		// Destroys a city that an enemy took, with the attacker taking the owner's gold.
-		public static void RazeCity(Player attacker, City city) {
+		// Civ3 destroys a captured city of size 1 that has no culture at all,
+		// unless its citizen is of the conqueror's own nationality, as when a
+		// civilization takes back its own town. A city with culture can be
+		// kept, and a human conqueror is asked whether to keep or raze it.
+		//
+		// The manual of the first release says that "cities of size 1 are not
+		// destroyed when you occupy them"; patch 1.16f brought the culture rule,
+		// which Play the World and Conquests keep. Firaxis did not document it:
+		// this follows the players' reports on CivFanatics and Apolyton. Some say
+		// the city needs 10 culture, enough to expand its borders, but most say
+		// any culture saves it, which we follow.
+		public static bool IsDestroyedOnCapture(City city, Player conqueror) {
+			if (city.residents.Count != 1) {
+				return false;
+			}
+			if (city.perPlayerCulture.Values.Sum() > 0) {
+				return false;
+			}
+			return city.residents[0].nationality != conqueror.civilization;
+		}
+
+		// Destroys a city that an enemy took, with the attacker taking the owner's
+		// gold. tellAttacker is for a city the attacker did not choose to raze.
+		public static void RazeCity(Player attacker, City city, bool tellAttacker = false) {
 			Player previousOwner = city.owner;
 
 			// Both must be computed before DestroyCity removes the citizens.
 			MsgCityRaised victimNotice = previousOwner.isHuman
 				? new MsgCityRaised(attacker.id, previousOwner.id, city, false)
+				: null;
+			MsgCityRaised attackerNotice = tellAttacker && attacker.isHuman
+				? new MsgCityRaised(attacker.id, previousOwner.id, city, true)
 				: null;
 			int goldTransferred = city.goldOnDestruction;
 			previousOwner.gold -= goldTransferred;
@@ -165,6 +190,7 @@ namespace C7Engine {
 			DestroyCity(city);
 
 			victimNotice?.send();
+			attackerNotice?.send();
 		}
 
 		public static void DestroyCity(City city) {

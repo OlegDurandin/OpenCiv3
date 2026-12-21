@@ -67,6 +67,8 @@ public partial class MapUnit {
 				if (city.owner.isHuman) {
 					new MsgCityRansacked(city.owner.id, city, this.owner.civilization.adjective, goldTaken).send();
 				}
+			} else if (CityInteractions.IsDestroyedOnCapture(city, owner)) {
+				CityInteractions.RazeCity(owner, city, tellAttacker: true);
 			} else if (owner.isHuman) {
 				new MsgCityCaptureOrDestroy(
 					owner.id, city.owner.id, city, true,
