@@ -49,7 +49,7 @@ public static class Trade {
 	// receiver: ones it has a surplus of and the receiver lacks and knows of.
 	public static List<Resource> ResourcesFor(GameData gameData, Player giver, Player receiver) {
 		TradeNetwork network = gameData.GetTradeNetwork();
-		if (!network.CapitalsConnected(giver, receiver)) {
+		if (Treaties.Embargoed(giver, receiver) || !network.CapitalsConnected(giver, receiver)) {
 			return new();
 		}
 		return gameData.Resources
@@ -149,10 +149,9 @@ public static class Trade {
 				if (other == null || relationship.AtWar() || gameData.AreInLockedPeace(player, other)) {
 					continue;
 				}
-				// Peace and pacts don't expire on their own.
+				// Peace doesn't expire on its own.
 				List<MultiTurnDeal> ended = relationship.multiTurnDeals
-					.Where(d => d.dealSubType != DealSubType.Peace && d.dealSubType != DealSubType.MutualProtectionPact
-						&& d.TurnsRemaining(gameData.turn) <= 0)
+					.Where(d => d.dealSubType != DealSubType.Peace && d.TurnsRemaining(gameData.turn) <= 0)
 					.ToList();
 				foreach (MultiTurnDeal deal in ended) {
 					relationship.multiTurnDeals.Remove(deal);

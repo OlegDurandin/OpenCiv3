@@ -802,6 +802,26 @@ msgstr "Контакты"
 msgid "Contact with {0}"
 msgstr "Контакт: {0}"
 
+#: res://UIElements/Diplomacy/TradeItems.cs
+msgid "Right of Passage"
+msgstr "Открытые границы"
+
+#: res://UIElements/Diplomacy/TradeItems.cs
+msgid "Mutual Protection Pact"
+msgstr "Пакт о взаимной обороне"
+
+#: res://UIElements/Diplomacy/TradeItems.cs
+msgid "Military Alliance against {0}"
+msgstr "Военный союз против: {0}"
+
+#: res://UIElements/Diplomacy/TradeItems.cs
+msgid "Trade Embargo against {0}"
+msgstr "Торговое эмбарго против: {0}"
+
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "We wish to establish an embassy ({0} gold)."
+msgstr "Мы хотим открыть у вас посольство ({0} зол.)."
+
 #: res://UIElements/Diplomacy/TradingTree.cs
 msgid "Technology"
 msgstr "Технологии"

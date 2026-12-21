@@ -33,6 +33,10 @@ namespace C7Engine {
 			// Trade.ExpireDeals.
 			MaybeMakePeaceWithOtherAIs(player, gameData);
 			await MaybeOfferPeaceToHumans(player, gameData);
+			MaybeEstablishEmbassy(player, gameData);
+			if (GameData.rng.Next(100) < 20) {
+				MaybeRecruitAllies(player, gameData);
+			}
 			MaybeDoPriorityReevaluation(player);
 			MaybePickTechToResearch(player, techs);
 
@@ -178,6 +182,44 @@ namespace C7Engine {
 				}
 				us.ExecuteDeal(gameData, them, weWant, weGive);
 				return;
+			}
+		}
+
+		// Sets up the cheapest embassy we can easily afford, one a turn.
+		public static void MaybeEstablishEmbassy(Player us, GameData gameData) {
+			Player host = gameData.players
+				.Where(p => Treaties.CanEstablishEmbassy(us, p, gameData) && Treaties.EmbassyCost(us, p) * 3 <= us.gold)
+				.OrderBy(p => Treaties.EmbassyCost(us, p))
+				.FirstOrDefault();
+			if (host != null) {
+				Treaties.EstablishEmbassy(us, host, gameData);
+			}
+		}
+
+		// At war, looks for another AI to ally with against the enemy, paying
+		// what it asks if we can easily afford it.
+		public static void MaybeRecruitAllies(Player us, GameData gameData) {
+			foreach (Player enemy in gameData.players) {
+				if (enemy == us || enemy.isBarbarians || enemy.defeated || !us.playerRelationships.ContainsKey(enemy.id)
+					|| !AtWar(us, enemy) || Treaties.HasAllianceAgainst(us, enemy)) {
+					continue;
+				}
+				foreach (Player ally in gameData.players) {
+					if (ally == us || ally == enemy || ally.isHuman || ally.isBarbarians || ally.defeated || !ally.isIncludedInGame) {
+						continue;
+					}
+					if (!Treaties.Available(gameData, us, ally).allianceTargets.Contains(enemy)) {
+						continue;
+					}
+					TradeOffer theirSide = new() { allianceAgainst = enemy };
+					int? price = Treaties.Price(ally, us, theirSide, gameData);
+					if (!price.HasValue || price.Value > us.gold / 2) {
+						continue;
+					}
+					TradeOffer ourSide = new() { allianceAgainst = enemy, gold = price.Value > 0 ? price.Value : null };
+					us.ExecuteDeal(gameData, ally, theirSide, ourSide);
+					return;
+				}
 			}
 		}
 

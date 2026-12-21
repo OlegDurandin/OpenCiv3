@@ -1,0 +1,309 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using C7Engine;
+using Serilog;
+
+namespace C7GameData;
+
+// Embassies and the diplomatic agreements, per the Civ3 manual (chapter 12)
+// and Civilopedia:
+//
+// - An embassy is set up in a rival's capital for gold, once you know a tech
+//   that enables diplomats (Writing) and are at peace with the rival. It is
+//   set up once and for good; a war only shuts it until peace. Its cost is
+//   distance * size level + 20 + population (CivFanatics, "A Study of
+//   Espionage Missions"): the distance from their capital to our nearest
+//   city, the level of their capital (1 town, 2 city, 3 metropolis) and its
+//   size.
+// - Agreements need peace and an embassy on either side, and a tech one of
+//   the two knows (per the BIQ: right of passage with Map Making, military
+//   alliances with Writing, mutual protection and embargoes with
+//   Nationalism). They last 20 turns.
+//   - Right of passage: each side's units pass freely through the other's
+//     territory and use its roads (see Player.CanMoveFreely).
+//   - Mutual protection pact: whoever declares war on one side is at war with
+//     both.
+//   - Military alliance against a third civ: both go to war with it. Making
+//     a separate peace with it breaks the alliance.
+//   - Trade embargo against a third civ: neither side trades luxuries or
+//     strategic resources with it.
+//   Breaking an agreement (attacking the partner, a separate peace) is
+//   remembered by the victim and by everyone else (see Attitude).
+//
+// What the AI asks for an agreement is our own model.
+public static class Treaties {
+	private static ILogger log = Log.ForContext(typeof(Treaties));
+
+	public const int EmbassyBaseCost = 20;
+
+	public static bool HasEmbassy(Player owner, Player host) {
+		return PlayerRelationship.TryGetRelationship(owner, host, out PlayerRelationship r) && r.hasEmbassy;
+	}
+
+	public static bool EitherHasEmbassy(Player a, Player b) => HasEmbassy(a, b) || HasEmbassy(b, a);
+
+	private static City CapitalOf(Player p) {
+		return p.cities.Find(c => c.IsCapital()) ?? p.cities.FirstOrDefault();
+	}
+
+	// The gold an embassy in the host's capital costs, or null if it has no
+	// capital or we have no city.
+	public static int? EmbassyCost(Player owner, Player host) {
+		City capital = CapitalOf(host);
+		if (capital == null || owner.cities.Count == 0) {
+			return null;
+		}
+		int distance = owner.cities.Min(c => c.location.DistanceTo(capital.location));
+		return distance * capital.SizeLevel() + EmbassyBaseCost + capital.residents.Count;
+	}
+
+	public static bool CanEstablishEmbassy(Player owner, Player host, GameData gameData) {
+		if (owner == host || owner.isBarbarians || host.isBarbarians || host.defeated) {
+			return false;
+		}
+		if (!owner.playerRelationships.ContainsKey(host.id) || PlayerRelationship.AtWar(owner, host) || HasEmbassy(owner, host)) {
+			return false;
+		}
+		if (!KnowsTechWith(owner, gameData, t => t.EnablesDiplomats)) {
+			return false;
+		}
+		int? cost = EmbassyCost(owner, host);
+		return cost.HasValue && owner.gold >= cost.Value;
+	}
+
+	public static void EstablishEmbassy(Player owner, Player host, GameData gameData) {
+		if (!CanEstablishEmbassy(owner, host, gameData)) {
+			return;
+		}
+		int cost = EmbassyCost(owner, host).Value;
+		owner.gold -= cost;
+		owner.playerRelationships[host.id].hasEmbassy = true;
+		log.Information($"{owner} established an embassy with {host} for {cost} gold");
+	}
+
+	private static bool KnowsTechWith(Player p, GameData gameData, Func<Tech, bool> flag) {
+		return gameData.techs.Any(t => flag(t) && p.knownTechs.Contains(t.id));
+	}
+
+	private static bool EitherKnows(Player a, Player b, GameData gameData, Func<Tech, bool> flag) {
+		return KnowsTechWith(a, gameData, flag) || KnowsTechWith(b, gameData, flag);
+	}
+
+	public static bool Has(Player a, Player b, DealSubType type) {
+		return PlayerRelationship.TryGetRelationship(a, b, out PlayerRelationship r) && r.multiTurnDeals.Any(d => d.dealSubType == type);
+	}
+
+	public static bool AlliedAgainst(Player a, Player b, Player enemy) {
+		return PlayerRelationship.TryGetRelationship(a, b, out PlayerRelationship r)
+			&& r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MilitaryAlliance && d.againstPlayer == enemy.id);
+	}
+
+	// Whether the player is allied with anyone against the enemy.
+	public static bool HasAllianceAgainst(Player p, Player enemy) {
+		return p.playerRelationships.Values.Any(r =>
+			r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MilitaryAlliance && d.againstPlayer == enemy.id));
+	}
+
+	public static bool HasEmbargoAgainst(Player p, Player target) {
+		return p.playerRelationships.Values.Any(r =>
+			r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.TradeEmbargo && d.againstPlayer == target.id));
+	}
+
+	// Whether an embargo keeps the two from trading.
+	public static bool Embargoed(Player a, Player b) => HasEmbargoAgainst(a, b) || HasEmbargoAgainst(b, a);
+
+	// What agreements the two could sign now.
+	public class Options {
+		public bool rightOfPassage;
+		public bool mutualProtection;
+		public List<Player> allianceTargets = new();
+		public List<Player> embargoTargets = new();
+
+		public bool Any => rightOfPassage || mutualProtection || allianceTargets.Count > 0 || embargoTargets.Count > 0;
+	}
+
+	public static Options Available(GameData gameData, Player a, Player b) {
+		Options result = new();
+		if (a.isBarbarians || b.isBarbarians || !a.playerRelationships.ContainsKey(b.id) || PlayerRelationship.AtWar(a, b)
+			|| !EitherHasEmbassy(a, b)) {
+			return result;
+		}
+		result.rightOfPassage = EitherKnows(a, b, gameData, t => t.EnablesRightOfPassage) && !Has(a, b, DealSubType.RightOfPassage);
+		result.mutualProtection = EitherKnows(a, b, gameData, t => t.EnablesMutualProtection) && !Has(a, b, DealSubType.MutualProtectionPact);
+
+		List<Player> thirdParties = gameData.players
+			.Where(x => x != a && x != b && !x.isBarbarians && !x.defeated && x.isIncludedInGame)
+			.Where(x => a.playerRelationships.ContainsKey(x.id) && b.playerRelationships.ContainsKey(x.id))
+			.ToList();
+		if (EitherKnows(a, b, gameData, t => t.EnablesMilitaryAlliances)) {
+			result.allianceTargets = thirdParties
+				.Where(x => !AlliedAgainst(a, b, x) && !gameData.AreInLockedPeace(a, x) && !gameData.AreInLockedPeace(b, x))
+				.ToList();
+		}
+		if (EitherKnows(a, b, gameData, t => t.EnablesTradeEmbargoes)) {
+			result.embargoTargets = thirdParties
+				.Where(x => !(HasEmbargoAgainst(a, x) && HasEmbargoAgainst(b, x)))
+				.ToList();
+		}
+		return result;
+	}
+
+	// Signs the agreements on the table between a and b.
+	public static void Sign(GameData gameData, Player a, Player b, TradeOffer offer) {
+		int duration = Trade.DealDuration(gameData);
+		MultiTurnDeal Deal(DealType type, DealSubType subType, Player against = null) =>
+			new(type, subType, DealDetails.Exchange, 0, null, duration, gameData.turn, against?.id);
+
+		if (offer.rightOfPassage) {
+			PlayerRelationship.RegisterMultiTurnDeal(a, b, Deal(DealType.DiplomaticAgreement, DealSubType.RightOfPassage));
+		}
+		if (offer.mutualProtection) {
+			PlayerRelationship.RegisterMultiTurnDeal(a, b, Deal(DealType.DiplomaticAgreement, DealSubType.MutualProtectionPact));
+		}
+		if (offer.allianceAgainst is Player enemy) {
+			PlayerRelationship.RegisterMultiTurnDeal(a, b, Deal(DealType.Alliance, DealSubType.MilitaryAlliance, enemy));
+			foreach (Player ally in new[] { a, b }) {
+				if (!PlayerRelationship.AtWar(ally, enemy)) {
+					ally.DeclareWarOn(enemy, gameData.turn, honoringTreaty: true);
+					new MsgWarDeclarationNotification(ally, enemy).send();
+				}
+			}
+		}
+		if (offer.embargoAgainst is Player target) {
+			PlayerRelationship.RegisterMultiTurnDeal(a, b, Deal(DealType.Embargo, DealSubType.TradeEmbargo, target));
+			EndTradeBetween(a, target);
+			EndTradeBetween(b, target);
+			gameData.InvalidateCachedTradeNetwork();
+		}
+		log.Information($"{a} and {b} signed: {offer}");
+	}
+
+	// Ends the luxury and resource deals between the two, on both sides.
+	private static void EndTradeBetween(Player a, Player b) {
+		foreach ((Player from, Player to) in new[] { (a, b), (b, a) }) {
+			if (PlayerRelationship.TryGetRelationship(from, to, out PlayerRelationship r)) {
+				r.multiTurnDeals.RemoveAll(d => d.dealSubType == DealSubType.ResourcePerTurn || d.dealSubType == DealSubType.LuxuryPerTurn);
+			}
+		}
+	}
+
+	// The agreements in force between the two that a war between them
+	// would break.
+	public static int AgreementsBrokenByWar(Player aggressor, Player defender, int currentTurn, bool sneakAttack) {
+		if (!PlayerRelationship.TryGetRelationship(aggressor, defender, out PlayerRelationship r)) {
+			return 0;
+		}
+		int broken = 0;
+		// A peace signed after a war holds for a while; one from the first
+		// meeting has no end, and breaking it is no betrayal.
+		if (r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.Peace && d.TurnsRemaining(currentTurn) > 0)) {
+			broken++;
+		}
+		if (r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.RightOfPassage)) {
+			// Using a right of passage to slip troops in is worse still.
+			broken += sneakAttack ? 2 : 1;
+		}
+		broken += r.multiTurnDeals.Count(d => d.dealSubType == DealSubType.MutualProtectionPact);
+		broken += r.multiTurnDeals.Count(d => d.dealSubType == DealSubType.MilitaryAlliance);
+		return broken;
+	}
+
+	// Those with a pact with the victim go to war with the aggressor.
+	public static void HonorPacts(Player aggressor, Player victim, GameData gameData) {
+		foreach (Player partner in gameData.players.ToList()) {
+			if (partner == aggressor || partner == victim || partner.defeated || partner.isBarbarians) {
+				continue;
+			}
+			if (!Has(partner, victim, DealSubType.MutualProtectionPact) || PlayerRelationship.AtWar(partner, aggressor)) {
+				continue;
+			}
+			// A pact with both sides can't be honored.
+			if (Has(partner, aggressor, DealSubType.MutualProtectionPact) || gameData.AreInLockedPeace(partner, aggressor)) {
+				continue;
+			}
+			if (!partner.playerRelationships.ContainsKey(aggressor.id)) {
+				continue;
+			}
+			log.Information($"{partner} honors its pact with {victim} and declares war on {aggressor}");
+			partner.DeclareWarOn(aggressor, gameData.turn, honoringTreaty: true);
+			new MsgWarDeclarationNotification(partner, aggressor).send();
+		}
+	}
+
+	// A separate peace with the common enemy breaks military alliances.
+	public static void OnPeace(Player left, Player right, GameData gameData) {
+		BreakAlliancesAgainst(left, right, gameData);
+		BreakAlliancesAgainst(right, left, gameData);
+	}
+
+	private static void BreakAlliancesAgainst(Player traitor, Player enemy, GameData gameData) {
+		foreach ((ID allyId, PlayerRelationship r) in traitor.playerRelationships) {
+			List<MultiTurnDeal> alliances = r.multiTurnDeals
+				.Where(d => d.dealSubType == DealSubType.MilitaryAlliance && d.againstPlayer == enemy.id).ToList();
+			if (alliances.Count == 0) {
+				continue;
+			}
+			Player ally = gameData.players.Find(p => p.id == allyId);
+			foreach (MultiTurnDeal alliance in alliances) {
+				r.multiTurnDeals.Remove(alliance);
+				if (ally != null && ally.playerRelationships.TryGetValue(traitor.id, out PlayerRelationship theirs)) {
+					theirs.multiTurnDeals.Remove(alliance);
+				}
+			}
+			if (ally != null) {
+				Attitude.OnAllianceBroken(traitor, ally, gameData.players);
+				log.Information($"{traitor} made a separate peace with {enemy}, breaking its alliance with {ally}");
+			}
+		}
+	}
+
+	// What the AI asks, in gold, for signing the agreements in the offer
+	// with the other civ, or null if it won't sign them at all.
+	public static int? Price(Player ai, Player other, TradeOffer offer, GameData gameData) {
+		int k = 100 * (Math.Max(0, ai.EraIndex()) + 1);
+		Attitude.Band towardsThem = Attitude.Of(ai, other, gameData);
+		bool friendly = towardsThem == Attitude.Band.Polite || towardsThem == Attitude.Band.Gracious;
+		bool hostile = towardsThem == Attitude.Band.Annoyed || towardsThem == Attitude.Band.Furious;
+		int price = 0;
+
+		if (offer.rightOfPassage) {
+			if (hostile) {
+				return null;
+			}
+			price += friendly ? 0 : k / 2;
+		}
+
+		if (offer.mutualProtection) {
+			if (!friendly) {
+				return null;
+			}
+			price += towardsThem == Attitude.Band.Gracious ? 0 : k;
+		}
+
+		if (offer.allianceAgainst is Player enemy) {
+			// It joins a war only against someone it likes less, and only if
+			// it isn't badly outmatched.
+			if (hostile || Attitude.Points(ai, enemy, gameData) <= Attitude.Points(ai, other, gameData)) {
+				return null;
+			}
+			if (!PlayerRelationship.AtWar(ai, enemy)) {
+				double strength = Math.Log2(ai.CalculateMilitaryStrength() / enemy.CalculateMilitaryStrength());
+				if (strength < -1) {
+					return null;
+				}
+				price += Attitude.Of(ai, enemy, gameData) == Attitude.Band.Furious ? 0 : k;
+			}
+		}
+
+		if (offer.embargoAgainst is Player target) {
+			Attitude.Band towardsTarget = Attitude.Of(ai, target, gameData);
+			if (towardsTarget == Attitude.Band.Polite || towardsTarget == Attitude.Band.Gracious) {
+				return null;
+			}
+			price += towardsTarget == Attitude.Band.Cautious ? k / 2 : 0;
+		}
+
+		return price;
+	}
+}

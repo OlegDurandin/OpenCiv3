@@ -55,6 +55,26 @@ public partial class TalkScreen : TextureRect {
 		offset += gap;
 
 		EngineStorage.ReadGameData((GameData gD) => {
+			Player human = gD.GetPlayer(humanPlayerId);
+			Player opponent = gD.GetPlayer(opponentPlayerId);
+			if (Treaties.CanEstablishEmbassy(human, opponent, gD)) {
+				Button embassy = new();
+				embassy.FocusMode = Control.FocusModeEnum.None;
+				embassy.Text = TrFormat("We wish to establish an embassy ({0} gold).", Treaties.EmbassyCost(human, opponent));
+				embassy.SetPosition(new Vector2(512 - 205, offset));
+				embassy.Theme = fontTheme;
+				embassy.Pressed += () => {
+					EngineStorage.ReadGameData((GameData data) => {
+						Treaties.EstablishEmbassy(data.GetPlayer(humanPlayerId), data.GetPlayer(opponentPlayerId), data);
+					});
+					GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId);
+				};
+				AddChild(embassy);
+				offset += gap;
+			}
+		});
+
+		EngineStorage.ReadGameData((GameData gD) => {
 			if (!gD.AreInLockedPeace(gD.GetPlayer(humanPlayerId), gD.GetPlayer(opponentPlayerId))) {
 				Button declareWar = new();
 				declareWar.FocusMode = Control.FocusModeEnum.None;
@@ -96,7 +116,12 @@ public partial class TalkScreen : TextureRect {
 	private void TradeWorldMaps() {
 		var weGive = new TradeOffer();
 		var theyGive = new TradeOffer();
-		// TODO: make maps tradeable, and (pre)add them to this deal/ call the method that adds them
+		EngineStorage.ReadGameData((GameData gD) => {
+			Player human = gD.GetPlayer(humanPlayerId);
+			Player opponent = gD.GetPlayer(opponentPlayerId);
+			weGive.worldMap = Trade.CanGiveWorldMap(human, opponent);
+			theyGive.worldMap = Trade.CanGiveWorldMap(opponent, human);
+		});
 		GetParent<Diplomacy>().ShowDealScreenForPlayer(humanPlayerId, opponentPlayerId, weGive, theyGive);
 	}
 }
