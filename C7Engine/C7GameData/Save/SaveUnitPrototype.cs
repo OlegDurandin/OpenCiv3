@@ -19,6 +19,7 @@ namespace C7GameData.Save {
 			Amphibious,
 			Invisible,
 			DetectInvisible,
+			HiddenNationality,
 		}
 
 		public string name { get; set; }

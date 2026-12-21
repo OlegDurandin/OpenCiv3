@@ -223,7 +223,7 @@ public partial class MapUnit {
 		// Trigger combat if the tile we're moving into has an enemy  Or if this unit can't fight, do nothing.
 		// We can only attack units we can see.
 		MapUnit defender = newLoc.FindTopDefender(this, newLoc.UnitsVisibleTo(owner));
-		if (defender != MapUnit.NONE && !owner.IsAtPeaceWith(defender.owner)) {
+		if (defender != MapUnit.NONE && (!owner.IsAtPeaceWith(defender.owner) || CanFightWithoutWar(defender))) {
 			if (unitType.attack <= 0) {
 				return true;
 			}
@@ -411,7 +411,8 @@ public partial class MapUnit {
 			}
 		}
 
-		if (result != CombatResult.Impossible) {
+		// Battles with a privateer are fought without a war, so they don't tire anyone of war.
+		if (result != CombatResult.Impossible && !attacker.owner.IsAtPeaceWith(defender.owner)) {
 			WarWeariness.OnBattle(attacker.owner, defender.owner);
 		}
 

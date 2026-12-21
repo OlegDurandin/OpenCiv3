@@ -5583,7 +5583,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "rotateBeforeAttack"
+        "rotateBeforeAttack",
+        "hiddenNationality"
       ],
       "categories": [
         "Sea"
