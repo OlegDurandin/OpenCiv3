@@ -41,6 +41,12 @@ public class CityLayer : LooseLayer {
 		City city = tile.cityAtTile;
 		Vector2I tileCenter2I = new((int)tileCenter.X, (int)tileCenter.Y);
 
+		// A captured or defected city is redrawn in its new owner's colors.
+		if (citySceneLookup.TryGetValue(city, out CityScene oldScene) && oldScene.Owner != city.owner) {
+			citySceneLookup.Remove(city);
+			oldScene.QueueFree();
+		}
+
 		if (!citySceneLookup.TryGetValue(city, out CityScene scene)) {
 			scene = new CityScene(city);
 			scene.SetTileCenter(tileCenter2I);

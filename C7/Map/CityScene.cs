@@ -19,6 +19,10 @@ public partial class CityScene : Node2D {
 	private CityLabelScene cityLabelScene;
 	private City city;
 	private Rules rules;
+
+	// The owner the scene was drawn for. The label takes its color from the
+	// owner, so a city that changes hands needs a new scene.
+	public Player Owner { get; }
 	private CityGraphicsDetails cachedDetails;
 	private Vector2I tileCenter;
 
@@ -29,6 +33,7 @@ public partial class CityScene : Node2D {
 		cityLabelScene = new CityLabelScene(city);
 		this.city = city;
 		this.rules = city.owner.rules;
+		Owner = city.owner;
 
 		cachedDetails = GetCityGraphicsDetails(city);
 		ConfigureCityGraphics(cachedDetails);
