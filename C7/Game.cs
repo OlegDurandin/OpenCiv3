@@ -478,6 +478,19 @@ public partial class Game : Node {
 					EmitAgreementCancelled(mAC);
 				}
 				break;
+			case MsgUNCallElection mUCE:
+				EmitUNCallElection(mUCE);
+				InterestingEvent();
+				break;
+			case MsgUNVote mUV:
+				EmitUNVote(mUV);
+				InterestingEvent();
+				break;
+			case MsgUNElectionResult mUER:
+				if (mUER.humanPlayer.id == controller.id) {
+					EmitUNElectionResult(mUER);
+				}
+				break;
 			case MsgEspionageIncident mEI:
 				if (mEI.humanPlayer.id == controller.id) {
 					EmitEspionageIncident(mEI);

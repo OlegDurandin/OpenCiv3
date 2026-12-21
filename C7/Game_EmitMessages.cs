@@ -490,6 +490,80 @@ public partial class Game {
 		));
 	}
 
+	private static string CandidateNames(IEnumerable<Player> candidates) {
+		return string.Join(", ", candidates.Select(c => TrName(c.civilization.name)));
+	}
+
+	// We own the United Nations: shall we call an election? The engine waits
+	// for the answer, so there is no cancel button.
+	private void EmitUNCallElection(MsgUNCallElection msg) {
+		string candidates = "";
+		EngineStorage.ReadGameData(data => candidates = CandidateNames(UnitedNations.Candidates(data)));
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new ConfirmPopUp(
+				controller.id,
+				Tr("Foreign Advisor"),
+				TrFormat("As the home of the United Nations, we may call an election for Secretary-General. Whoever wins the votes of most civilizations wins the game. Candidates: {0}. Shall we call it?",
+					candidates),
+				Advisor.Foreign,
+				Mood.Happy,
+				Tr("Call the election."),
+				Tr("Not now."),
+				yesAction: () => new MsgUNCallElectionAnswer(true).send(),
+				noAction: () => new MsgUNCallElectionAnswer(false).send(),
+				hasCancel: false
+			)
+		));
+	}
+
+	private void EmitUNVote(MsgUNVote msg) {
+		List<ButtonAction> options = msg.candidates
+			.Select(c => new ButtonAction {
+				message = TrName(c.civilization.name),
+				action = () => new MsgUNVoteAnswer(c.id).send(),
+			})
+			.Append(new ButtonAction {
+				message = Tr("We abstain."),
+				action = () => new MsgUNVoteAnswer(null).send(),
+			})
+			.ToList();
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new OptionsPopUp(
+				controller.id,
+				Tr("United Nations"),
+				Tr("The United Nations elects its Secretary-General. Whoever wins the votes of most civilizations wins the game. Whom do we vote for?"),
+				options,
+				Advisor.Foreign,
+				Mood.Happy,
+				hSize: 450
+			) { hasCancel = false }
+		));
+	}
+
+	private void EmitUNElectionResult(MsgUNElectionResult msg) {
+		UnitedNations.Election election = msg.election;
+		List<string> lines = election.candidates
+			.Select(c => TrPlural("{1}: {0} vote", "{1}: {0} votes", election.VotesFor(c), TrName(c.civilization.name)))
+			.ToList();
+		int abstained = election.voters - election.votes.Count;
+		if (abstained > 0) {
+			lines.Add(TrPlural("{0} civilization abstained.", "{0} civilizations abstained.", abstained));
+		}
+		lines.Add(election.winner != null
+			? TrFormat("The {0} lead the United Nations!", TrNoun(election.winner.civilization))
+			: TrFormat("No one won the votes of a majority ({0}): the election is inconclusive.", election.voters / 2 + 1));
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new InformationPopup(
+				controller.id,
+				Tr("United Nations"),
+				string.Join("\n", lines),
+				Advisor.Foreign,
+				election.winner == controller ? Mood.Happy : Mood.Sad,
+				450
+			)
+		));
+	}
+
 	private void EmitEspionageIncident(MsgEspionageIncident msg) {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(

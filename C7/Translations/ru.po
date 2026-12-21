@@ -2737,3 +2737,66 @@ msgstr "Войск нет."
 #: res://Game_EmitMessages.cs
 msgid "We caught agents of the {0} trying to carry out a mission against us: {1}!"
 msgstr "Мы поймали агентов, которых {0} подослали к нам. Их миссия: {1}!"
+
+#: res://UIElements/NewGame/PlayerSetup.cs
+msgid "Allow Diplomatic Victory"
+msgstr "Дипломатическая победа"
+
+#. A kind of victory: election as Secretary-General of the UN.
+#: res://UIElements/GameViews/VictoryStatusView.cs
+msgid "Diplomatic"
+msgstr "Дипломатическая"
+
+#: res://UIElements/GameViews/VictoryStatusView.cs
+msgid "Be elected Secretary-General of the UN"
+msgstr "Стать Генеральным секретарём ООН"
+
+#. {0} is a list of civilizations.
+#: res://Game_EmitMessages.cs
+msgid "As the home of the United Nations, we may call an election for Secretary-General. Whoever wins the votes of most civilizations wins the game. Candidates: {0}. Shall we call it?"
+msgstr "Штаб-квартира ООН у нас, и мы можем объявить выборы Генерального секретаря. Кто получит голоса большинства цивилизаций, тот выиграет игру. Кандидаты: {0}. Объявляем выборы?"
+
+#: res://Game_EmitMessages.cs
+msgid "Call the election."
+msgstr "Объявляем."
+
+#: res://Game_EmitMessages.cs
+msgid "Not now."
+msgstr "Не сейчас."
+
+#: res://Game_EmitMessages.cs
+msgid "United Nations"
+msgstr "ООН"
+
+#: res://Game_EmitMessages.cs
+msgid "The United Nations elects its Secretary-General. Whoever wins the votes of most civilizations wins the game. Whom do we vote for?"
+msgstr "ООН выбирает Генерального секретаря. Кто получит голоса большинства цивилизаций, тот выиграет игру. За кого мы голосуем?"
+
+#: res://Game_EmitMessages.cs
+msgid "We abstain."
+msgstr "Мы воздерживаемся."
+
+#. {1} is a civilization, {0} the number of votes it got.
+#: res://Game_EmitMessages.cs
+msgid "{1}: {0} vote"
+msgid_plural "{1}: {0} votes"
+msgstr[0] "{1}: {0} голос"
+msgstr[1] "{1}: {0} голоса"
+msgstr[2] "{1}: {0} голосов"
+
+#: res://Game_EmitMessages.cs
+msgid "{0} civilization abstained."
+msgid_plural "{0} civilizations abstained."
+msgstr[0] "Воздержалась {0} цивилизация."
+msgstr[1] "Воздержались {0} цивилизации."
+msgstr[2] "Воздержались {0} цивилизаций."
+
+#. {0} is a civilization (plural noun).
+#: res://Game_EmitMessages.cs
+msgid "The {0} lead the United Nations!"
+msgstr "{0} возглавили ООН!"
+
+#. {0} is the number of votes needed.
+#: res://Game_EmitMessages.cs
+msgid "No one won the votes of a majority ({0}): the election is inconclusive."
+msgstr "Никто не набрал большинства голосов ({0}): выборы не дали результата."
