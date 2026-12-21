@@ -2039,3 +2039,29 @@ msgstr "Наш золотой век, по нашим оценкам, завер
 #: res://UIElements/GameStatus/LowerRightInfoBox.cs
 msgid "Golden Age ({0}) - "
 msgstr "Золотой век ({0}) – "
+
+#: res://Game_EmitMessages.cs
+msgid ""
+"Terrible news, Sir!\n"
+"The evil {0} have captured {1} and stole [i]{2} gold[/i] from its vaults!\n"
+"They should pay dearly for this atrocity!"
+msgstr ""
+"Ужасные новости, господин!\n"
+"Подлые {0} захватили город {1} и похитили из его казны [i]{2} зол.[/i]!\n"
+"Они дорого заплатят за это злодеяние!"
+
+#: res://Game_EmitMessages.cs
+msgid "Great! Install a new governor."
+msgstr "Отлично! Назначим нового наместника."
+
+#: res://Game_EmitMessages.cs
+msgid "We don't want it. Raze the city!"
+msgstr "Он нам не нужен. Сровнять город с землёй!"
+
+#: res://Game_EmitMessages.cs
+msgid ""
+"Master, once again our magnificent armies are victorious!\n"
+"We captured {0} and \"liberated\" {1} gold."
+msgstr ""
+"Повелитель, наши славные армии вновь победили!\n"
+"Мы захватили город {0} и «освободили» {1} зол."

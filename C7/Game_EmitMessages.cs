@@ -401,11 +401,11 @@ public partial class Game {
 			EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 				new InformationPopup(
 					controller.id,
-					"Military Advisor",
-					$"Terrible news, Sir!\n" +
-					$"The evil {attacker.civilization.adjective} have captured {msg.city.name} " +
-					$"and stole [i]{msg.goldTaken} gold[/i] from its vaults!\n" +
-					$"They should pay dearly for this atrocity!",
+					Tr("Military Advisor"),
+					TrFormat("Terrible news, Sir!\n" +
+						"The evil {0} have captured {1} and stole [i]{2} gold[/i] from its vaults!\n" +
+						"They should pay dearly for this atrocity!",
+						attacker.civilization.adjective, msg.city.name, msg.goldTaken),
 					Advisor.Military,
 					Mood.Angry,
 					350
@@ -416,12 +416,12 @@ public partial class Game {
 
 		var options = new List<ButtonAction>() {
 			new ButtonAction() {
-				message = "Great! Install a new governor.",
+				message = Tr("Great! Install a new governor."),
 				action = msg.onCapture,
 				pressed = true
 			},
 			new ButtonAction() {
-				message = "We don't want it. Raze the city!",
+				message = Tr("We don't want it. Raze the city!"),
 				action = msg.onDestroy
 			}
 		};
@@ -429,9 +429,10 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new OptionsPopUp(
 				controller.id,
-				"Military Advisor",
-				"Master, once again our magnificent armies are victorious!\n" +
-				$"We captured {msg.city.name} and \"liberated\" {msg.goldTaken} gold.",
+				Tr("Military Advisor"),
+				TrFormat("Master, once again our magnificent armies are victorious!\n" +
+					"We captured {0} and \"liberated\" {1} gold.",
+					msg.city.name, msg.goldTaken),
 				options,
 				Advisor.Military,
 				Mood.Happy,
