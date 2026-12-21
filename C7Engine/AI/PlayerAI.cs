@@ -53,6 +53,9 @@ namespace C7Engine {
 			if (GameData.rng.Next(100) < 20) {
 				MaybeRecruitAllies(player, gameData);
 			}
+			if (GameData.rng.Next(100) < 20) {
+				MaybeMakeAgreementWithAIs(player, gameData);
+			}
 			MaybeDoPriorityReevaluation(player);
 			MaybePickTechToResearch(player, techs);
 
@@ -420,6 +423,75 @@ namespace C7Engine {
 					return;
 				}
 			}
+		}
+
+		// Our model of the agreements between AIs, one a call, with the first
+		// AI that will sign: a right of passage through a civ whose land
+		// touches an enemy's (paying for it, if it can easily), an embargo
+		// against an enemy (likewise), and a pact or a right of passage that
+		// both sides would sign for nothing.
+		public static TradeOffer MaybeMakeAgreementWithAIs(Player us, GameData gameData) {
+			foreach (Player partner in gameData.players) {
+				if (partner == us || partner.isHuman || partner.isBarbarians || partner.defeated || !partner.isIncludedInGame
+					|| !us.playerRelationships.ContainsKey(partner.id) || AtWar(us, partner)) {
+					continue;
+				}
+				Treaties.Options options = Treaties.Available(gameData, us, partner);
+				if (!options.Any) {
+					continue;
+				}
+
+				List<(TradeOffer offer, bool paid)> wanted = new();
+				if (options.rightOfPassage && LeadsToAnEnemy(us, partner, gameData)) {
+					wanted.Add((new() { rightOfPassage = true }, true));
+				}
+				wanted.AddRange(options.embargoTargets
+					.Where(x => AtWar(us, x) && !AtWar(partner, x))
+					.Select(x => (new TradeOffer { embargoAgainst = x }, true)));
+				if (options.mutualProtection) {
+					wanted.Add((new() { mutualProtection = true }, false));
+				}
+				if (options.rightOfPassage) {
+					wanted.Add((new() { rightOfPassage = true }, false));
+				}
+
+				foreach ((TradeOffer offer, bool paid) in wanted) {
+					int? ours = Treaties.Price(us, partner, offer, gameData);
+					int? theirs = Treaties.Price(partner, us, offer, gameData);
+					if (!ours.HasValue || !theirs.HasValue) {
+						continue;
+					}
+					if (paid ? theirs.Value > us.gold / 2 : ours.Value > 0 || theirs.Value > 0) {
+						continue;
+					}
+					// An agreement binds both sides, so it goes in both offers.
+					TradeOffer ourSide = new() {
+						rightOfPassage = offer.rightOfPassage,
+						mutualProtection = offer.mutualProtection,
+						embargoAgainst = offer.embargoAgainst,
+					};
+					if (theirs.Value > 0) {
+						ourSide.gold = theirs.Value;
+					}
+					us.ExecuteDeal(gameData, partner, offer, ourSide);
+					log.Information($"{us} and {partner} agree on {offer}");
+					return offer;
+				}
+			}
+			return null;
+		}
+
+		// Whether the partner's territory touches the territory of a civ we
+		// are at war with, so that a right of passage opens a way to it.
+		public static bool LeadsToAnEnemy(Player us, Player partner, GameData gameData) {
+			HashSet<Player> enemies = gameData.players
+				.Where(p => p != us && p != partner && !p.isBarbarians && !p.defeated && AtWar(us, p))
+				.ToHashSet();
+			if (enemies.Count == 0) {
+				return false;
+			}
+			return gameData.map.tiles.Any(t => t.OwningPlayer() == partner
+				&& t.neighbors.Values.Any(n => n != Tile.NONE && n.OwningPlayer() is Player owner && enemies.Contains(owner)));
 		}
 
 		private static void MaybeDoPriorityReevaluation(Player player) {
