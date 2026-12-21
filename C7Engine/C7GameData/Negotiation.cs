@@ -1,0 +1,121 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace C7GameData;
+
+// The deal screen's "What will you give us for this?" and "What do you want
+// for this?" (Civ3 manual, chapter 12): the AI fills in its own side for
+// what we offer, or ours for what we ask, with a deal it would accept (see
+// Player.WouldAcceptDealFrom). Which items it picks is our own model: the
+// most valuable that still fit, then gold to make up the difference.
+public static class Negotiation {
+	// The items the giver could hand the receiver at peace, one offer each.
+	private static List<TradeOffer> ItemsOf(GameData gameData, Player giver, Player receiver) {
+		List<TradeOffer> items = new();
+		items.AddRange(gameData.techs
+			.Where(t => giver.knownTechs.Contains(t.id) && !receiver.knownTechs.Contains(t.id))
+			.Select(t => new TradeOffer { techs = { t } }));
+		items.AddRange(Trade.ResourcesFor(gameData, giver, receiver).Select(r => new TradeOffer { resources = { r } }));
+		if (Trade.CanGiveWorldMap(giver, receiver)) {
+			items.Add(new TradeOffer { worldMap = true });
+		} else if (Trade.CanGiveTerritoryMap(giver, receiver)) {
+			items.Add(new TradeOffer { territoryMap = true });
+		}
+		items.AddRange(Trade.ContactsFor(gameData, giver, receiver).Select(p => new TradeOffer { contacts = { p } }));
+		return items;
+	}
+
+	private static void Add(TradeOffer to, TradeOffer item) {
+		to.techs.AddRange(item.techs);
+		to.resources.AddRange(item.resources);
+		to.worldMap |= item.worldMap;
+		to.territoryMap |= item.territoryMap;
+		to.contacts.AddRange(item.contacts);
+	}
+
+	private static TradeOffer AgreementsOf(TradeOffer offer) {
+		return new TradeOffer {
+			rightOfPassage = offer.rightOfPassage,
+			mutualProtection = offer.mutualProtection,
+			allianceAgainst = offer.allianceAgainst,
+			embargoAgainst = offer.embargoAgainst,
+		};
+	}
+
+	// What the AI would give for what the other offers, or null if nothing:
+	// as much as the offer is worth to it, less what it asks for the
+	// agreements on the table.
+	public static TradeOffer WhatWillYouGive(GameData gameData, Player ai, Player other, TradeOffer otherGives) {
+		int budget = otherGives.GoldEquivalentFor(gameData, ai);
+		if (otherGives.HasAgreements()) {
+			int? price = Treaties.Price(ai, other, otherGives, gameData);
+			if (!price.HasValue) {
+				return null;
+			}
+			budget -= price.Value;
+		}
+
+		TradeOffer result = AgreementsOf(otherGives);
+		foreach (TradeOffer item in ItemsOf(gameData, ai, other).OrderByDescending(i => i.GoldEquivalentFor(gameData, ai))) {
+			int value = item.GoldEquivalentFor(gameData, ai);
+			if (value <= budget) {
+				Add(result, item);
+				budget -= value;
+			}
+		}
+		int gold = Math.Min(budget, Math.Max(0, ai.gold));
+		if (gold > 0) {
+			result.gold = gold;
+		}
+		return result.IsEmpty() ? null : result;
+	}
+
+	// What the AI would want from the other for what it asks, or null if the
+	// other has nothing that would do: its most valuable items that don't
+	// overshoot, then gold, then gold per turn, and if that is still not
+	// enough, the cheapest item that covers the rest.
+	public static TradeOffer WhatDoYouWant(GameData gameData, Player ai, Player other, TradeOffer aiGives) {
+		int need = aiGives.GoldEquivalentFor(gameData, ai);
+		if (aiGives.HasAgreements()) {
+			int? price = Treaties.Price(ai, other, aiGives, gameData);
+			if (!price.HasValue) {
+				return null;
+			}
+			need += price.Value;
+		}
+
+		TradeOffer result = AgreementsOf(aiGives);
+		List<TradeOffer> items = ItemsOf(gameData, other, ai).OrderByDescending(i => i.GoldEquivalentFor(gameData, ai)).ToList();
+		foreach (TradeOffer item in items.ToList()) {
+			int value = item.GoldEquivalentFor(gameData, ai);
+			if (need > 0 && value <= need) {
+				Add(result, item);
+				items.Remove(item);
+				need -= value;
+			}
+		}
+		if (need > 0 && other.gold > 0) {
+			int gold = Math.Min(need, other.gold);
+			result.gold = gold;
+			need -= gold;
+		}
+		if (need > 0) {
+			int duration = Trade.DealDuration(gameData);
+			int perTurn = (need + duration - 1) / duration;
+			if (perTurn <= Trade.MaxGoldPerTurn(other)) {
+				result.goldPerTurn = perTurn;
+				need = 0;
+			}
+		}
+		if (need > 0) {
+			TradeOffer cover = items.Where(i => i.GoldEquivalentFor(gameData, ai) >= need)
+				.OrderBy(i => i.GoldEquivalentFor(gameData, ai)).FirstOrDefault();
+			if (cover == null) {
+				return null;
+			}
+			Add(result, cover);
+		}
+		return result.IsEmpty() && !result.HasAgreements() ? null : result;
+	}
+}

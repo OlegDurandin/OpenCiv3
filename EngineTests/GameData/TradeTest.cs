@@ -145,6 +145,41 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void AskedWhatItWouldGiveTheAIOffersWhatItWouldAccept() {
+		GiveSources(sellerCapital, wine, 2);
+		seller.gold = 1000;
+		TradeOffer humanGives = new() { gold = 300 };
+
+		TradeOffer counter = Negotiation.WhatWillYouGive(gameData, seller, buyer, humanGives);
+
+		Assert.Contains(wine, counter.resources);
+		Assert.True(counter.GoldEquivalentFor(gameData, seller) <= 300);
+		Assert.True(counter.GoldEquivalentFor(gameData, seller) >= 290);
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, humanGives, counter));
+	}
+
+	[Fact]
+	public void AskedWhatItWantsTheAIAsksForEnough() {
+		GiveSources(sellerCapital, wine, 2);
+		GiveSources(buyerCapital, silk, 2);
+		buyer.gold = 1000;
+		TradeOffer aiGives = new() { resources = { wine } };
+
+		TradeOffer counter = Negotiation.WhatDoYouWant(gameData, seller, buyer, aiGives);
+
+		Assert.Contains(silk, counter.resources);
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, counter, aiGives));
+	}
+
+	[Fact]
+	public void ABrokeCivHasNothingThatWouldBeEnough() {
+		GiveSources(sellerCapital, wine, 2);
+		buyer.gold = 0;
+
+		Assert.Null(Negotiation.WhatDoYouWant(gameData, seller, buyer, new TradeOffer { gold = 5000 }));
+	}
+
+	[Fact]
 	public void TheLastSourceIsNotForSale() {
 		GiveSources(sellerCapital, wine, 1);
 

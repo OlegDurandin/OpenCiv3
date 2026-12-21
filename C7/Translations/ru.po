@@ -830,6 +830,22 @@ msgstr "«Отдайте это, иначе пожалеете!»"
 msgid "\"We will not be intimidated!\""
 msgstr "«Нас не запугать!»"
 
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "\"What will you give us for this?\""
+msgstr "«Что вы дадите нам за это?»"
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "\"What do you want for this?\""
+msgstr "«Что вы хотите за это?»"
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "\"We have nothing to offer for that.\""
+msgstr "«Нам нечего за это предложить.»"
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "\"You have nothing that would be enough.\""
+msgstr "«У вас нет ничего, что бы нас устроило.»"
+
 #. {0} is the leader, {1} the civilization (plural noun), {2} what they demand.
 #: res://Game_EmitMessages.cs
 msgid "{0} of the {1} demands {2} from us. Give it to them, or face the consequences!"
