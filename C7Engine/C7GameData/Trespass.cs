@@ -10,11 +10,12 @@ namespace C7GameData;
 // 12, Peace): at peace, units may not enter the other's territory without a
 // right of passage; those that do may be asked to leave, and failing to do
 // so at once can be taken as breaking the treaty. Either side can ask: a
-// human by contacting the other ruler, an AI on its turn.
+// human by contacting the other ruler, an AI on its turn. The AI's troops
+// keep out of such land (see PathingAlgorithmChooser).
 //
-// Our model: a human asked by an AI either withdraws or declares war; an AI
-// asked by a human withdraws unless it is furious and no weaker, in which
-// case it declares war. Withdrawn units are moved at once to the nearest
+// Our model: a human asked either withdraws or declares war; an AI asked
+// withdraws unless it is furious and no weaker, in which case it declares
+// war. Withdrawn units are moved at once to the nearest
 // squares outside the territory they can stand on.
 public static class Trespass {
 	private static ILogger log = Log.ForContext(typeof(Trespass));
@@ -22,11 +23,17 @@ public static class Trespass {
 	// How often an AI may ask the same civ to withdraw.
 	public const int TurnsBetweenRequests = 5;
 
+	// Whether the guest's military units would break the peace by standing
+	// in the host's territory.
+	public static bool WouldTrespass(Player guest, Player host) {
+		return guest != host && PlayerRelationship.TryGetRelationship(host, guest, out PlayerRelationship r) && !r.AtWar()
+			&& !PlayerRelationship.HaveActiveRightOfPassage(host, guest);
+	}
+
 	// The guest's military units standing in the host's territory against
 	// the peace treaty.
 	public static List<MapUnit> Trespassers(Player host, Player guest) {
-		if (!PlayerRelationship.TryGetRelationship(host, guest, out PlayerRelationship r) || r.AtWar()
-			|| PlayerRelationship.HaveActiveRightOfPassage(host, guest)) {
+		if (!WouldTrespass(guest, host)) {
 			return new();
 		}
 		return guest.units.Where(u => u.location.OwningPlayer() == host && u.IsCombatUnit() && !u.IsInArmy()).ToList();

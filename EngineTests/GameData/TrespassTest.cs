@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using C7Engine;
+using C7Engine.Pathing;
 using C7GameData;
 using EngineTests.Utils;
 using Xunit;
@@ -27,7 +29,7 @@ public class TrespassTest : IClassFixture<SaveGameFixture> {
 
 		Tile hostSite = gameData.map.tiles.First(t => IsFreeLand(t) && t.neighbors.Values.All(n => n != Tile.NONE && n.IsLand()));
 		hostCity = CityInteractions.BuildCity(hostSite, host, "Host Town");
-		Tile guestSite = gameData.map.tiles.First(t => IsFreeLand(t) && t.DistanceTo(hostSite) >= 10);
+		Tile guestSite = gameData.map.tiles.First(t => IsFreeLand(t) && t.DistanceTo(hostSite) >= 10 && t.continent == hostSite.continent);
 		guestCity = CityInteractions.BuildCity(guestSite, guest, "Guest Town");
 	}
 
@@ -101,5 +103,41 @@ public class TrespassTest : IClassFixture<SaveGameFixture> {
 		}
 		Assert.False(Trespass.AskAIToLeave(gameData, host, guest));
 		Assert.True(PlayerRelationship.AtWar(host, guest));
+	}
+
+	private int PathLength(MapUnit unit, Tile destination) {
+		return PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, destination, unit).PathLength();
+	}
+
+	[Fact]
+	public void AnAIKeepsItsTroopsOutOfLandItIsAtPeaceWith() {
+		MapUnit spearman = Spawn(guest, "Spearman", guestCity.location);
+		MapUnit worker = Spawn(guest, "Worker", guestCity.location);
+		Tile inside = HostLand();
+
+		Assert.Equal(0, PathLength(spearman, inside));
+		Assert.True(PathLength(worker, inside) > 0);
+
+		TradeOffer passage = new() { rightOfPassage = true };
+		host.ExecuteDeal(gameData, guest, passage, passage);
+		Assert.True(PathLength(spearman, inside) > 0);
+	}
+
+	[Fact]
+	public void TroopsInLandTheyMayNotBeInCanWalkOut() {
+		MapUnit spearman = Spawn(guest, "Spearman", HostLand());
+
+		Assert.True(PathLength(spearman, guestCity.location) > 0);
+	}
+
+	[Fact]
+	public async Task AnAIAsksAnotherToWithdraw() {
+		MapUnit spearman = Spawn(guest, "Spearman", HostLand());
+
+		await PlayerAI.MaybeAskTrespassersToLeave(host, gameData);
+
+		Assert.NotEqual(host, spearman.location.OwningPlayer());
+		Assert.Equal(gameData.turn, host.playerRelationships[guest.id].lastTrespassRequestTurn);
+		Assert.True(PlayerRelationship.AtPeace(host, guest));
 	}
 }

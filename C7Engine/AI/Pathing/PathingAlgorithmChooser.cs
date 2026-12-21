@@ -6,6 +6,19 @@ namespace C7Engine.Pathing {
 	 */
 	public class PathingAlgorithmChooser {
 		public static PathingAlgorithm GetAlgorithm(MapUnit unit) {
+			// The AI keeps its troops out of the land of those it is at peace
+			// with, unless they have a right of passage (see Trespass); troops
+			// already in such land may still walk out of it.
+			bool respectsBorders = unit.owner is { isHuman: false } && unit.IsCombatUnit();
+			Player startOwner = respectsBorders && Tile.IsTileValid(unit.location) ? unit.location.OwningPlayer() : null;
+			bool KeepsOut(Tile tile) {
+				if (!respectsBorders) {
+					return false;
+				}
+				Player owner = tile.OwningPlayer();
+				return owner != null && owner != startOwner && Trespass.WouldTrespass(unit.owner, owner);
+			}
+
 			return new AStarAlgorithm(
 				new UnitWalker(unit),
 				(Tile from, Tile to) => {
@@ -26,6 +39,9 @@ namespace C7Engine.Pathing {
 					return from.DistanceTo(to);
 				},
 				(Tile neighbor, Tile destination) => {
+					if (KeepsOut(neighbor)) {
+						return false;
+					}
 					if (neighbor == destination) {
 						return unit.CanEnterForcefully(neighbor);
 					}
