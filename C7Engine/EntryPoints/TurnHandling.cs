@@ -23,6 +23,8 @@ namespace C7Engine {
 			foreach (MapUnit busyWorker in busyWorkers)
 				if (busyWorker.WorkerJob != null)
 					_ = busyWorker.PerformEndOfTurnAction();
+
+			MapUnit.SinkShipsAtSea(player, gameData);
 		}
 
 		public static void InitTurnData(Player player = null, bool skipTurn = false) {

@@ -19,7 +19,8 @@ namespace C7Engine {
 		public static ExplorerAIData? MaybeMakeAiData(MapUnit unit, Player player) {
 			HashSet<Tile> borderTiles = player.tileKnowledge.borderTiles;
 
-			IEnumerable<Tile> candidates = borderTiles.Where(x => (x.IsLand() && unit.IsLandUnit()) || (!x.IsLand() && !unit.IsLandUnit()));
+			// Ships don't explore squares where they could sink.
+			IEnumerable<Tile> candidates = borderTiles.Where(x => (x.IsLand() && unit.IsLandUnit()) || (!x.IsLand() && !unit.IsLandUnit() && !unit.RisksSinkingAt(x)));
 			ExplorerAIData? result = PickBestTileToExplore(unit, CalculateExplorationScores(player, unit, candidates));
 
 			if (result == null) {

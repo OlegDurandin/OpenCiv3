@@ -90,15 +90,19 @@ namespace C7GameData {
 		}
 
 		// The movement points this unit gets each turn. Ships of Seafaring
-		// civilizations "move faster": one extra point. An army moves at the
-		// speed of its slowest member.
+		// civilizations "move faster": one extra point. Ships also gain the
+		// bonus of their owner's wonders (see ShipMovementBonus). An army moves
+		// at the speed of its slowest member.
 		public int MaxMovementPoints() {
 			if (IsArmy()) {
 				return ArmyMovementPoints();
 			}
 			int movement = unitType.movement;
-			if (IsWaterUnit() && owner != null && owner.IsSeafaring()) {
-				movement += 1;
+			if (IsWaterUnit() && owner != null) {
+				if (owner.IsSeafaring()) {
+					movement += 1;
+				}
+				movement += owner.ShipMovementBonus();
 			}
 			return movement;
 		}

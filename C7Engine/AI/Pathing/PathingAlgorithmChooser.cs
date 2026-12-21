@@ -26,7 +26,13 @@ namespace C7Engine.Pathing {
 					return from.DistanceTo(to);
 				},
 				(Tile neighbor, Tile destination) => {
-					return neighbor == destination ? unit.CanEnterForcefully(neighbor) : unit.CanEnterPeacefully(neighbor);
+					if (neighbor == destination) {
+						return unit.CanEnterForcefully(neighbor);
+					}
+					// Ships that can sink only pass through squares where
+					// they are safe, so they never end a turn on the way in
+					// one where they could sink.
+					return unit.CanEnterPeacefully(neighbor) && !unit.RisksSinkingAt(neighbor);
 				});
 		}
 	}

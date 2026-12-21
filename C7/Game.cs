@@ -422,6 +422,11 @@ public partial class Game : Node {
 					: TrFormat("A great leader, {0}, has emerged from our victory!", mGLA.leaderName);
 				TemporaryPopup.Show(this.mapView, this, leaderMessage, mGLA.location);
 				break;
+			case MsgUnitLostAtSea mULAS:
+				if (mULAS.controllerId != this.controller.id) return;
+				if (EngineStorage.gameData.observerMode) return;
+				TemporaryPopup.Show(this.mapView, this, TrFormat("Our {0} has been lost at sea!", mULAS.unitName), mULAS.location);
+				break;
 			case MsgScienceAgeStarted mSAS:
 				if (mSAS.controllerId == controller.id)
 					this.EmitScienceAgeSignal(started: true);

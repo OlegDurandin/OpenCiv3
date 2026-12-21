@@ -1501,6 +1501,8 @@ namespace C7GameData {
 				if (prto.StartsGoldenAge) prototype.flags.Add(SaveUnitPrototype.Flag.StartsGoldenAge);
 				if (prto.Leader) prototype.flags.Add(SaveUnitPrototype.Flag.Leader);
 				if (prto.Army) prototype.flags.Add(SaveUnitPrototype.Flag.Army);
+				if (prto.SinkInSea) prototype.flags.Add(SaveUnitPrototype.Flag.SinkInSea);
+				if (prto.SinkInOcean) prototype.flags.Add(SaveUnitPrototype.Flag.SinkInOcean);
 
 				prototype.actions.UnionWith(GetUnitActions(prto));
 				prototype.terraformActions.UnionWith(GetUnitTerraforms(prto).Select(tfKey => terraformIdByCiv3Key[tfKey]));

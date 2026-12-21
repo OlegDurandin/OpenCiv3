@@ -2089,6 +2089,10 @@ msgstr "Начать век науки"
 msgid "A great scientist, {0}, has come to our capital!"
 msgstr "В нашу столицу прибыл великий учёный: {0}!"
 
+#: res://Game.cs
+msgid "Our {0} has been lost at sea!"
+msgstr "Наш корабль «{0}» погиб в море!"
+
 #: res://Game_EmitMessages.cs
 msgid "Our civilization has entered an Age of Science!"
 msgstr "Наша держава вступила в век науки!"

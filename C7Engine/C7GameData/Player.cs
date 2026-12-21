@@ -1269,6 +1269,35 @@ namespace C7GameData {
 			return cities.Any(c => c.constructed_buildings.Any(cb => !cb.building.IsObsolete(this) && predicate(cb.building)));
 		}
 
+		// The extra movement points of this player's ships from its wonders:
+		// +1 for each one with "+1 Ship Movement" (the Great Lighthouse,
+		// Magellan's Voyage) and +2 for each one with "+2 Ship Movement". The
+		// editor help says the two attributes add up; that two "+1" wonders
+		// also add up is our reading.
+		public int ShipMovementBonus() {
+			int bonus = 0;
+			foreach (City city in cities) {
+				foreach (CityBuilding cb in city.constructed_buildings) {
+					if (cb.building.IsObsolete(this)) {
+						continue;
+					}
+					if (cb.building.HasWonderFlag(SaveBuilding.WonderFlag.IncreasedShipMovement)) {
+						bonus += 1;
+					}
+					if (cb.building.HasWonderFlag(SaveBuilding.WonderFlag.PlusTwoShipMovement)) {
+						bonus += 2;
+					}
+				}
+			}
+			return bonus;
+		}
+
+		// Whether this player has a wonder with "Safe Sea Travel" (the Great
+		// Lighthouse): its ships that would sink on a sea square don't.
+		public bool HasSafeSeaTravel() {
+			return OwnsBuilding(b => b.HasWonderFlag(SaveBuilding.WonderFlag.SafeSeaTravel));
+		}
+
 		// Whether any of this player's cities is currently producing the given
 		// item, optionally ignoring one city.
 		public bool IsProducing(IProducible item, City excludedCity = null) {
