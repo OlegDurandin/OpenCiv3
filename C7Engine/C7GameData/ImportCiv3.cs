@@ -1255,6 +1255,7 @@ namespace C7GameData {
 					foodStored = city.TotalFood,
 					buildings = ImportCityBuildingsFromSav(i),
 					turnsOfUnhappinessDueToPopRushing = city.TurnsOfUnhappinessDueToPopRushing,
+					celebratingWeLoveTheKingDay = city.WeLoveTheKingDay,
 				};
 
 				List<int> culturePerLeader = city.GetCulturePerLeader();
@@ -2213,6 +2214,7 @@ namespace C7GameData {
 			save.Rules.MaxRankOfBarbarianCampTiles = 2;
 			save.Rules.DefaultDealDuration = 20;
 			save.Rules.ShieldCostPerGold = rule.ShieldsCostPerGold;
+			save.Rules.MinimumPopulationForWeLoveTheKing = rule.MinimumPopulationForWeLoveTheKing;
 			save.Rules.ShieldRateForDisbanding = 0.25f;
 			save.Rules.AllowLesserUnitProduction = false;
 			save.Rules.RadarTileVisibility = 2;

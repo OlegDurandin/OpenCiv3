@@ -1,0 +1,128 @@
+using System.Linq;
+using C7Engine;
+using C7Engine.AI;
+using C7GameData;
+using C7GameData.Save;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+// Civilopedia: a city celebrates We Love the King Day when it is not starving,
+// has no unhappy citizens, has more happy than content citizens and is at
+// least the minimum size (6 in Civ3). While celebrating, a city wastes fewer
+// shields (CivFanatics "Everything about corruption: C3C edition").
+public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
+	private readonly C7GameData.GameData gameData;
+	private readonly Player human;
+
+	public WeLoveTheKingDayTest(SaveGameFixture fixture) {
+		EngineStorage.animationsEnabled = false;
+		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(gameData);
+		human = gameData.players.First(p => p.isHuman);
+	}
+
+	private static bool IsFree(Tile t) => t.IsLand() && t.unitsOnTile.Count == 0 && !t.HasCity();
+
+	private City BuildCityAtDistance(int minDistance, string name) {
+		Tile start = human.units[0].location;
+		Tile tile = start.GetTilesWithinRankDistance(minDistance + 6)
+			.Where(t => t.DistanceTo(start) >= minDistance && IsFree(t) && t.neighbors.Values.All(n => !n.HasCity()))
+			.OrderBy(t => t.DistanceTo(start))
+			.First();
+		return CityInteractions.BuildCity(tile, human, name);
+	}
+
+	// A city of the given size whose laborers have the given moods, in order.
+	// Terrain is made fertile so the city never starves, whatever the map.
+	private City CityWithMoods(params CityResident.Mood[] moods) {
+		foreach (TerrainType terrain in gameData.terrainTypes) {
+			terrain.baseFoodProduction = 4;
+		}
+		City city = BuildCityAtDistance(0, "Partytown");
+		CitizenType laborer = gameData.citizenTypes.Find(x => x.IsDefaultCitizen);
+		while (city.residents.Count < moods.Length) {
+			CityResident resident = new() { city = city, citizenType = laborer, nationality = human.civilization };
+			city.AddCitizen(resident);
+			CityTileAssignmentAI.AssignNewCitizenToTile(gameData, resident);
+		}
+		for (int i = 0; i < moods.Length; ++i) {
+			city.residents[i].mood = moods[i];
+		}
+		return city;
+	}
+
+	private static CityResident.Mood[] Moods(int happy, int content, int unhappy) =>
+		Enumerable.Repeat(CityResident.Mood.Happy, happy)
+			.Concat(Enumerable.Repeat(CityResident.Mood.Content, content))
+			.Concat(Enumerable.Repeat(CityResident.Mood.Unhappy, unhappy))
+			.ToArray();
+
+	[Fact]
+	public void MinimumSizeComesFromTheRules() {
+		Assert.Equal(6, gameData.rules.MinimumPopulationForWeLoveTheKing);
+	}
+
+	[Fact]
+	public void HappyCityCelebrates() {
+		City city = CityWithMoods(Moods(happy: 4, content: 2, unhappy: 0));
+		Assert.True(city.FoodGrowthPerTurn() >= 0);
+
+		Assert.True(city.QualifiesForWeLoveTheKingDay());
+	}
+
+	[Fact]
+	public void AnyUnhappyCitizenPreventsTheCelebration() {
+		City city = CityWithMoods(Moods(happy: 5, content: 0, unhappy: 1));
+
+		Assert.False(city.QualifiesForWeLoveTheKingDay());
+	}
+
+	[Fact]
+	public void HappyMustOutnumberContent() {
+		City city = CityWithMoods(Moods(happy: 3, content: 3, unhappy: 0));
+
+		Assert.False(city.QualifiesForWeLoveTheKingDay());
+	}
+
+	[Fact]
+	public void SmallCitiesDoNotCelebrate() {
+		City city = CityWithMoods(Moods(happy: 5, content: 0, unhappy: 0));
+
+		Assert.False(city.QualifiesForWeLoveTheKingDay());
+	}
+
+	[Fact]
+	public void CitiesInDisorderDoNotCelebrate() {
+		City city = CityWithMoods(Moods(happy: 4, content: 2, unhappy: 0));
+		city.isInCivilDisorder = true;
+
+		Assert.False(city.QualifiesForWeLoveTheKingDay());
+	}
+
+	[Fact]
+	public void CelebrationReducesWasteButNotCorruption() {
+		BuildCityAtDistance(0, "Capital");
+		City far = BuildCityAtDistance(8, "Faraway");
+
+		human.DoCorruptionCalculations(gameData);
+		float corruption = far.corruption;
+		Assert.True(corruption > 0);
+		Assert.Equal(corruption, far.waste);
+
+		far.celebratingWeLoveTheKingDay = true;
+		human.DoCorruptionCalculations(gameData);
+
+		Assert.Equal(corruption, far.corruption);
+		Assert.True(far.waste < corruption);
+	}
+
+	[Fact]
+	public void CelebrationIsSaved() {
+		City city = BuildCityAtDistance(0, "Partytown");
+		city.celebratingWeLoveTheKingDay = true;
+
+		Assert.True(new SaveCity(city).celebratingWeLoveTheKingDay);
+	}
+}
