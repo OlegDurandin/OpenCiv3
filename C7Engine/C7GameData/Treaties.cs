@@ -154,6 +154,7 @@ public static class Treaties {
 		}
 		if (broken) {
 			Attitude.OnAgreementBroken(canceller, partner, gameData.players);
+			Reputation.OnWordBroken(canceller, $"cancelled its {agreement.dealSubType} with {partner} early");
 		}
 		if (agreement.dealSubType == DealSubType.TradeEmbargo) {
 			gameData.InvalidateCachedTradeNetwork();
@@ -336,6 +337,7 @@ public static class Treaties {
 			}
 			if (ally != null) {
 				Attitude.OnAgreementBroken(traitor, ally, gameData.players);
+				Reputation.OnWordBroken(traitor, $"separate peace with {enemy}");
 				log.Information($"{traitor} made a separate peace with {enemy}, breaking its alliance with {ally}");
 			}
 		}

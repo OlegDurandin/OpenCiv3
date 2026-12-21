@@ -1,0 +1,81 @@
+using System.Collections.Generic;
+using System.Linq;
+using C7Engine;
+using C7GameData;
+using C7GameData.Save;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+// Breaking one's word, and the credit it costs (see Reputation).
+public class ReputationTest : IClassFixture<SaveGameFixture> {
+	private readonly SaveGameFixture fixture;
+	private readonly C7GameData.GameData gameData;
+	private readonly Player ai;
+	private readonly Player other;
+
+	public ReputationTest(SaveGameFixture fixture) {
+		this.fixture = fixture;
+		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(gameData);
+		EngineStorage.messagesToUI.Clear();
+		List<Player> ais = gameData.players.Where(p => !p.isHuman && !p.isBarbarians).ToList();
+		(ai, other) = (ais[0], ais[1]);
+		ai.EnsureRelationshipExists(other);
+		other.EnsureRelationshipExists(ai);
+	}
+
+	[Fact]
+	public void AWarThatBreaksAnAgreementBreaksOnesWord() {
+		Treaties.Sign(gameData, ai, other, new TradeOffer { rightOfPassage = true });
+
+		other.DeclareWarOn(ai, gameData.turn);
+
+		Assert.Equal(1, other.dealsBroken);
+		Assert.False(Reputation.TrustedWithCredit(other));
+		Assert.Equal(0, ai.dealsBroken);
+	}
+
+	[Fact]
+	public void AWarWithNothingSignedKeepsOnesWord() {
+		other.DeclareWarOn(ai, gameData.turn);
+
+		Assert.Equal(0, other.dealsBroken);
+	}
+
+	[Fact]
+	public void NoCreditForAnOathBreaker() {
+		other.gold = 1000;
+		TradeOffer credit = new() { goldPerTurn = 10 };
+		TradeOffer cash = new() { gold = 300 };
+		TradeOffer forIt = new() { gold = 50 };
+		ai.gold = 1000;
+		Assert.True(ai.WouldAcceptDealFrom(gameData, other, credit, forIt));
+
+		other.dealsBroken = 1;
+
+		Assert.False(ai.WouldAcceptDealFrom(gameData, other, credit, forIt));
+		Assert.True(ai.WouldAcceptDealFrom(gameData, other, cash, forIt));
+	}
+
+	[Fact]
+	public void TheAIAsksAnOathBreakerForNoPaymentsOverTime() {
+		other.gold = 0;
+		other.dealsBroken = 1;
+		TradeOffer aiGives = new() { gold = 100 };
+
+		TradeOffer wants = Negotiation.WhatDoYouWant(gameData, ai, other, aiGives);
+
+		Assert.True(wants == null || !Reputation.IsCredit(wants));
+	}
+
+	[Fact]
+	public void ReputationIsSaved() {
+		other.dealsBroken = 2;
+
+		C7GameData.GameData loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
+
+		Assert.Equal(2, loaded.players.Find(p => p.id == other.id).dealsBroken);
+	}
+}

@@ -214,7 +214,9 @@ namespace C7Engine {
 			TradeOffer aiGives = new();
 			aiGives.resources.Add(spare);
 			TradeOffer aiWants = new();
-			Resource wanted = Trade.ResourcesFor(gameData, them, us)
+			// No payments over time from a civ that broke its word.
+			bool credit = Reputation.TrustedWithCredit(them);
+			Resource wanted = !credit ? null : Trade.ResourcesFor(gameData, them, us)
 				.OrderByDescending(r => r.Category == ResourceCategory.STRATEGIC)
 				.FirstOrDefault();
 			if (wanted != null) {
@@ -227,7 +229,7 @@ namespace C7Engine {
 				int perTurn = (shortfall + duration - 1) / duration;
 				if (them.gold >= shortfall) {
 					aiWants.gold = shortfall;
-				} else if (perTurn <= Trade.MaxGoldPerTurn(them)) {
+				} else if (credit && perTurn <= Trade.MaxGoldPerTurn(them)) {
 					aiWants.goldPerTurn = perTurn;
 				} else {
 					return null;

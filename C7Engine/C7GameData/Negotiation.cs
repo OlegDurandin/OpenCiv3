@@ -86,7 +86,10 @@ public static class Negotiation {
 		}
 
 		TradeOffer result = AgreementsOf(aiGives);
-		List<TradeOffer> items = ItemsOf(gameData, other, ai).OrderByDescending(i => i.GoldEquivalentFor(gameData, ai)).ToList();
+		bool credit = Reputation.TrustedWithCredit(other);
+		List<TradeOffer> items = ItemsOf(gameData, other, ai)
+			.Where(i => credit || !Reputation.IsCredit(i))
+			.OrderByDescending(i => i.GoldEquivalentFor(gameData, ai)).ToList();
 		foreach (TradeOffer item in items.ToList()) {
 			int value = item.GoldEquivalentFor(gameData, ai);
 			if (need > 0 && value <= need) {
@@ -100,7 +103,7 @@ public static class Negotiation {
 			result.gold = gold;
 			need -= gold;
 		}
-		if (need > 0) {
+		if (need > 0 && credit) {
 			int duration = Trade.DealDuration(gameData);
 			int perTurn = (need + duration - 1) / duration;
 			if (perTurn <= Trade.MaxGoldPerTurn(other)) {
