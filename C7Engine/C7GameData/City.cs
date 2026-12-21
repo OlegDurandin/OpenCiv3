@@ -72,6 +72,13 @@ namespace C7GameData {
 		// The amount of corruption, between 0 and 1.
 		public float corruption = 0;
 
+		// The amount of waste (lost shields), between 0 and 1. Waste follows
+		// the corruption rules except during We Love the King Day.
+		public float waste = 0;
+
+		// Whether the city is celebrating "We Love the King Day".
+		public bool celebratingWeLoveTheKingDay = false;
+
 		// The number of turns of unhappiness this city will experience due to
 		// pop rushing. Larger values result in larger numbers of citizens being
 		// unhappy as well, in addition to the time penalty.
@@ -567,9 +574,9 @@ namespace C7GameData {
 			foreach (CityResident r in residents) {
 				yield += r.tileWorked.ProductionYield(this).yield;
 			}
-			CorruptableValue result = new(yield, corruption);
+			CorruptableValue result = new(yield, waste);
 
-			// Using our value of corruption, figure out how much useful
+			// Using our value of waste, figure out how much useful
 			// production we have to work with. Special case anarchy, where no
 			// useful production is available. We do this here rather than
 			// setting corruption to 100% because CorruptableValue would give us
@@ -908,7 +915,7 @@ namespace C7GameData {
 		}
 
 		// See https://forums.civfanatics.com/threads/everything-about-corruption-c3c-edition.76619/
-		private float CalculateRankCorruption(GameData gameData, int numAntiCorruptionBuildings) {
+		private float CalculateRankCorruption(GameData gameData, int numAntiCorruptionBuildings, float extraOptimalCities = 0) {
 			int rank = rankIndex;
 			if (owner.government.corruptionType == Government.CorruptionType.Communal) {
 				rank = owner.cities.Count / 2;
@@ -916,7 +923,7 @@ namespace C7GameData {
 
 			float nOpt = Math.Max(
 				1,
-				owner.GetAdjustedOptimalCityNumber(gameData) + .25f * numAntiCorruptionBuildings);
+				owner.GetAdjustedOptimalCityNumber(gameData) + .25f * numAntiCorruptionBuildings + extraOptimalCities);
 
 			if (rank < nOpt) {
 				return rank / (2 * nOpt);
@@ -933,17 +940,49 @@ namespace C7GameData {
 			// TODO: Handle the SPHQ.
 			int numCorruptionReducingSmallWondersInCity = buildings.Count(x => x.building.HasWonderFlag(SaveBuilding.WonderFlag.ReducesCorruption));
 
-			corruption = CalculateDistanceCorruption(numAntiCorruptionBuildings)
-					+ CalculateRankCorruption(gameData, numAntiCorruptionBuildings);
+			float distanceCorruption = CalculateDistanceCorruption(numAntiCorruptionBuildings);
+			corruption = distanceCorruption + CalculateRankCorruption(gameData, numAntiCorruptionBuildings);
 			// TODO: apply policeman modifiers, before applying the max
+
+			// Waste is governed by the same rules, except that a city celebrating
+			// We Love the King Day halves its distance waste and adds a quarter
+			// of the optimal city number to its rank calculation.
+			waste = corruption;
+			if (celebratingWeLoveTheKingDay) {
+				waste = distanceCorruption / 2
+					+ CalculateRankCorruption(gameData, numAntiCorruptionBuildings, gameData.map.optimalNumberOfCities / 4f);
+			}
 
 			// Corruption maxes out at 90%, and this max can be reduced further
 			// via courthouses/police stations, and the forbidden palace/SPHQ.
 			float maxCorruption = Math.Max(
 				0,
 				.9f - (.1f * numAntiCorruptionBuildings + .7f * numCorruptionReducingSmallWondersInCity));
-			corruption = Math.Max(corruption, 0);
-			corruption = Math.Min(corruption, maxCorruption);
+			corruption = Math.Clamp(corruption, 0, maxCorruption);
+			waste = Math.Clamp(waste, 0, maxCorruption);
+		}
+
+		// Civilopedia: a city celebrates We Love the King Day when it is not
+		// starving, has no unhappy citizens, has more happy than content
+		// citizens and is big enough. Call after the moods are recalculated.
+		// TODO: also require no resisters once resistance is tracked.
+		public bool QualifiesForWeLoveTheKingDay() {
+			if (isInCivilDisorder || residents.Count < owner.rules.MinimumPopulationForWeLoveTheKing) {
+				return false;
+			}
+			if (FoodGrowthPerTurn() < 0) {
+				return false;
+			}
+
+			int happy = 0, content = 0, unhappy = 0;
+			foreach (CityResident r in residents.Where(r => r.citizenType.IsDefaultCitizen)) {
+				switch (r.mood) {
+					case CityResident.Mood.Happy: ++happy; break;
+					case CityResident.Mood.Content: ++content; break;
+					case CityResident.Mood.Unhappy: ++unhappy; break;
+				}
+			}
+			return unhappy == 0 && happy > content;
 		}
 
 		// Does the per turn culture updating for the city and returns whether

@@ -1133,6 +1133,9 @@ namespace C7GameData {
 			foreach (City c in cities) {
 				City.Mood cityMood = c.RecalculateCitizenMoods(gameData);
 				c.isInCivilDisorder = cityMood == City.Mood.Unhappy && goIntoDisorderIfUnhappy;
+				if (goIntoDisorderIfUnhappy) {
+					c.celebratingWeLoveTheKingDay = c.QualifiesForWeLoveTheKingDay();
+				}
 			}
 		}
 
