@@ -65,6 +65,10 @@ namespace C7GameData {
 		};
 		public HurryProductionType hurryingType;
 
+		// How strongly citizens tire of war under this government, see
+		// WarWeariness: 0 none, 1 low (Republic, Feudalism), 2 high (Democracy).
+		public int warWeariness;
+
 		public int draftLimit;
 		public int militaryPoliceLimit;
 		public int workerRate;

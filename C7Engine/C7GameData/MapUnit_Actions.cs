@@ -394,6 +394,10 @@ public partial class MapUnit {
 			}
 		}
 
+		if (result != CombatResult.Impossible) {
+			WarWeariness.OnBattle(attacker.owner, defender.owner);
+		}
+
 		if ((result == CombatResult.AttackerKilled) || (result == CombatResult.DefenderKilled)) {
 			var (dead, alive) = (result == CombatResult.AttackerKilled) ? (attacker, defender) : (defender, attacker);
 			alive.RollToPromote(dead);
