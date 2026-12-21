@@ -1,0 +1,347 @@
+using System.Linq;
+using C7Engine;
+using C7Engine.Lua;
+using C7GameData;
+using C7GameData.Save;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+public class DiplomacyTest {
+	private readonly C7GameData.GameData gameData;
+	private readonly Player us;
+	private readonly Player them;
+	private readonly Player bystander;
+
+	public DiplomacyTest() {
+		gameData = new C7GameData.GameData() {
+			gameDifficulty = new Difficulty(),
+			rules = new Rules() { DefaultDealDuration = 20 },
+		};
+		EngineStorage.InitializeGameDataForTests(gameData);
+		us = MakePlayer("us", 1);
+		them = MakePlayer("them", 2);
+		bystander = MakePlayer("bystander", 3);
+		gameData.players.AddRange([us, them, bystander]);
+		us.EnsureRelationshipExists(them);
+		us.EnsureRelationshipExists(bystander);
+		them.EnsureRelationshipExists(bystander);
+	}
+
+	private static Player MakePlayer(string name, int number) {
+		return new Player() {
+			id = ID.FromString($"Player-{number}"),
+			civilization = new Civilization(name),
+			government = new Government() { name = name },
+		};
+	}
+
+	private void DeclareWar(Player aggressor, Player defender) {
+		aggressor.playerRelationships[defender.id].startedCurrentWar = true;
+		PlayerRelationship.DeclareWar(aggressor, defender, sneakAttack: false, currentTurn: gameData.turn, refuseContactUntilTurn: 0);
+	}
+
+	private PlayerRelationship Relationship(Player from, Player to) => from.playerRelationships[to.id];
+
+	private int Points(Player ai, Player other) => Attitude.Points(ai, other, gameData);
+
+	[Fact]
+	public void TheRulesetGivesLeadersTheirCharacter() {
+		SaveGame save = GameMode.Load(PathUtils.GameModesDir, new GameMode.Config("civ3")).GetSave();
+
+		Civilization zulu = save.Civilizations.Single(c => c.name == "Zululand");
+		Assert.Equal(2, zulu.aggression);
+		Assert.Equal("Despotism", zulu.favoriteGovernment);
+		Assert.Equal("Republic", zulu.shunnedGovernment);
+
+		Civilization india = save.Civilizations.Single(c => c.name == "India");
+		Assert.Equal(-2, india.aggression);
+		Assert.Equal("Democracy", india.favoriteGovernment);
+		Assert.Equal("Despotism", india.shunnedGovernment);
+	}
+
+	[Theory]
+	[InlineData(-11, Attitude.Band.Gracious)]
+	[InlineData(-10, Attitude.Band.Polite)]
+	[InlineData(-1, Attitude.Band.Polite)]
+	[InlineData(0, Attitude.Band.Cautious)]
+	[InlineData(1, Attitude.Band.Annoyed)]
+	[InlineData(10, Attitude.Band.Annoyed)]
+	[InlineData(11, Attitude.Band.Furious)]
+	public void BandsFollowThePoints(int points, Attitude.Band band) {
+		Assert.Equal(band, Attitude.BandFor(points));
+	}
+
+	[Fact]
+	public void NewAcquaintancesAreCautious() {
+		Assert.Equal(Attitude.Band.Cautious, Attitude.Of(us, them, gameData));
+	}
+
+	[Fact]
+	public void AggressiveLeadersAreColderOnHarderLevels() {
+		foreach (string name in new[] { "Chieftain", "Warlord", "Regent", "Monarch", "Emperor", "Demigod" }) {
+			gameData.difficulties.Add(new Difficulty() { Name = name });
+		}
+		us.civilization.aggression = 2;
+
+		gameData.gameDifficulty = gameData.difficulties[0];
+		Assert.Equal(2, Points(us, them));
+		gameData.gameDifficulty = gameData.difficulties[3];
+		Assert.Equal(3, Points(us, them));
+
+		us.civilization.aggression = -2;
+		gameData.gameDifficulty = gameData.difficulties[5];
+		Assert.Equal(0, Points(us, them));
+	}
+
+	[Fact]
+	public void TheLeadersFavoriteGovernmentWinsItsFriendship() {
+		us.government.name = "Republic";
+		them.government.name = "Republic";
+		Assert.Equal(-1, Points(us, them));
+
+		us.civilization.favoriteGovernment = "Republic";
+		Assert.Equal(-5, Points(us, them));
+	}
+
+	[Fact]
+	public void TheLeadersShunnedGovernmentIsResented() {
+		them.government.name = "Communism";
+		us.civilization.shunnedGovernment = "Communism";
+
+		Assert.Equal(4, Points(us, them));
+	}
+
+	[Fact]
+	public void TheSameCultureGroupHelps() {
+		us.civilization.SetCultureGroup(1, "European");
+		them.civilization.SetCultureGroup(1, "European");
+
+		Assert.Equal(-1, Points(us, them));
+	}
+
+	[Fact]
+	public void BeingDeclaredWarOnIsRememberedAndRepeatsCostMore() {
+		them.DeclareWarOn(us, gameData.turn);
+		Assert.Equal(4, Points(us, them));
+		Assert.Equal(1, Points(bystander, them));
+
+		PlayerRelationship.SignPeaceAfterWar(us, them, gameData);
+		gameData.turn = 50;
+		them.DeclareWarOn(us, gameData.turn);
+
+		Assert.Equal(4 + 8, Points(us, them));
+		Assert.Equal(2, Points(bystander, them));
+	}
+
+	[Fact]
+	public void BreakingAPeaceTreatyCostsMore() {
+		gameData.turn = 1;
+		them.DeclareWarOn(us, gameData.turn);
+		PlayerRelationship.SignPeaceAfterWar(us, them, gameData);
+		gameData.turn = 5;
+
+		them.DeclareWarOn(us, gameData.turn);
+
+		Assert.Equal(4 + 8 + 4, Points(us, them));
+		// Two war declarations, and one broken treaty.
+		Assert.Equal(2 + 1, Points(bystander, them));
+	}
+
+	[Fact]
+	public void GiftsWarmTheLeaderUpForAWhile() {
+		them.gold = 100;
+		us.ExecuteDeal(gameData, them, new TradeOffer() { gold = 100 }, new TradeOffer());
+
+		// 10 for the gift, and 1 for good since it was 100 gold.
+		Assert.Equal(-11, Points(us, them));
+		Assert.Equal(Attitude.Band.Gracious, Attitude.Of(us, them, gameData));
+
+		for (int turn = 0; turn < 10; ++turn) {
+			Attitude.DoTurn(us);
+		}
+		Assert.Equal(-1, Points(us, them));
+	}
+
+	[Fact]
+	public void TradingWarmsBothSidesUpForAWhile() {
+		us.gold = 50;
+		them.gold = 50;
+		us.ExecuteDeal(gameData, them, new TradeOffer() { gold = 10 }, new TradeOffer() { gold = 10 });
+
+		Assert.Equal(-1, Points(us, them));
+		Assert.Equal(-1, Points(them, us));
+
+		gameData.turn = Attitude.RecentTradeTurns + 1;
+		Assert.Equal(0, Points(us, them));
+	}
+
+	[Fact]
+	public void LossesInAWarAreHeldAgainstTheEnemyUntilPeaceHasLasted() {
+		DeclareWar(them, us);
+		Attitude.OnUnitKilled(us, them);
+		Attitude.OnUnitKilled(us, them);
+		Attitude.OnCityCaptured(us, them);
+
+		Assert.Equal(2, Relationship(us, them).unitsLostThisWar);
+		Assert.Equal(1, Relationship(us, them).citiesLostThisWar);
+		Assert.Equal(2 + 3, Points(us, them));
+
+		// Nothing is forgotten while the war goes on.
+		Attitude.DoTurn(us);
+		Assert.Equal(5, Points(us, them));
+
+		PlayerRelationship.SignPeaceAfterWar(us, them, gameData);
+		Attitude.DoTurn(us);
+		Assert.Equal(4, Points(us, them));
+		for (int turn = 0; turn < 4; ++turn) {
+			Attitude.DoTurn(us);
+		}
+		Assert.Equal(0, Points(us, them));
+	}
+
+	[Fact]
+	public void KillsOutsideAWarDontCount() {
+		Attitude.OnUnitKilled(us, them);
+
+		Assert.Equal(0, Relationship(us, them).unitsLostThisWar);
+	}
+
+	[Fact]
+	public void AnEvenWarEndsInAPlainPeace() {
+		DeclareWar(them, us);
+		gameData.turn = 30;
+
+		Assert.Equal(0, PeaceTalks.Price(us, them, gameData));
+		Assert.Equal(0, PeaceTalks.Price(them, us, gameData));
+	}
+
+	[Fact]
+	public void TheAggressorWontStopTooSoonUnlessItIsLosing() {
+		them.civilization.aggression = 2;
+		DeclareWar(them, us);
+		gameData.turn = PeaceTalks.MinimumWarTurns(them) - 1;
+
+		Assert.Equal(17, PeaceTalks.MinimumWarTurns(them));
+		Assert.Null(PeaceTalks.Price(them, us, gameData));
+
+		Relationship(them, us).unitsLostThisWar = 10;
+		Assert.NotNull(PeaceTalks.Price(them, us, gameData));
+	}
+
+	[Fact]
+	public void TheWinnerAsksForGoldAndTheLoserPays() {
+		DeclareWar(them, us);
+		gameData.turn = 30;
+		Relationship(us, them).unitsLostThisWar = 10;
+
+		// Standing 2 for the winner: (2 - 0.5) * 100.
+		Assert.Equal(150, PeaceTalks.Price(them, us, gameData));
+		Assert.Equal(-150, PeaceTalks.Price(us, them, gameData));
+	}
+
+	[Fact]
+	public void PeaceCostsMoreInLaterEras() {
+		DeclareWar(them, us);
+		gameData.turn = 30;
+		Relationship(us, them).unitsLostThisWar = 10;
+		them.eraCivilopediaName = "ERAS_Modern_Era";
+
+		Assert.Equal(600, PeaceTalks.Price(them, us, gameData));
+	}
+
+	[Fact]
+	public void AFuriousLeaderWantsMore() {
+		DeclareWar(us, them);
+		gameData.turn = 30;
+		Relationship(them, us).attitudeMemory = 20;
+
+		Assert.Equal(Attitude.Band.Furious, Attitude.Of(them, us, gameData));
+		Assert.Equal(50, PeaceTalks.Price(them, us, gameData));
+	}
+
+	[Fact]
+	public void TheAIWantsPayingForPeaceWhenItIsWinning() {
+		DeclareWar(them, us);
+		gameData.turn = 30;
+		Relationship(us, them).unitsLostThisWar = 10;
+		TradeOffer peace() => new TradeOffer() { partOfPeaceTreaty = true };
+
+		Assert.False(them.WouldAcceptDealFrom(gameData, us, peace(), peace()));
+
+		TradeOffer paid = peace();
+		paid.gold = 150;
+		Assert.True(them.WouldAcceptDealFrom(gameData, us, paid, peace()));
+	}
+
+	[Fact]
+	public void AIsAgreeOnPeaceAndTheLoserPays() {
+		DeclareWar(them, us);
+		gameData.turn = 30;
+		Relationship(us, them).unitsLostThisWar = 10;
+		us.gold = 1000;
+		them.gold = 0;
+
+		PlayerAI.MaybeMakePeaceWithOtherAIs(us, gameData);
+
+		Assert.True(PlayerRelationship.AtPeace(us, them));
+		Assert.Equal(850, us.gold);
+		Assert.Equal(150, them.gold);
+	}
+
+	[Fact]
+	public void AIsKeepFightingWhileTheAggressorIsEager() {
+		DeclareWar(them, us);
+		gameData.turn = 2;
+
+		PlayerAI.MaybeMakePeaceWithOtherAIs(us, gameData);
+
+		Assert.True(PlayerRelationship.AtWar(us, them));
+	}
+
+	[Fact]
+	public void AnAIThatIsLosingOffersAHumanGold() {
+		us.isHuman = true;
+		DeclareWar(them, us);
+		gameData.turn = 30;
+		Relationship(them, us).unitsLostThisWar = 10;
+		them.gold = 100;
+
+		var offer = PlayerAI.PeaceOfferFor(them, us, gameData);
+
+		Assert.NotNull(offer);
+		Assert.True(offer.Value.aiWants.partOfPeaceTreaty);
+		Assert.Null(offer.Value.aiWants.gold);
+		Assert.Equal(100, offer.Value.aiGives.gold);
+	}
+
+	[Fact]
+	public void AnAIThatIsWinningAsksAHumanForWhatTheyCanPay() {
+		us.isHuman = true;
+		DeclareWar(them, us);
+		gameData.turn = 30;
+		Relationship(us, them).unitsLostThisWar = 10;
+
+		us.gold = 100;
+		Assert.Null(PlayerAI.PeaceOfferFor(them, us, gameData));
+
+		us.gold = 200;
+		var offer = PlayerAI.PeaceOfferFor(them, us, gameData);
+		Assert.NotNull(offer);
+		Assert.Equal(150, offer.Value.aiWants.gold);
+	}
+
+	[Fact]
+	public void AnAIDoesntRepeatAPeaceOfferEveryTurn() {
+		us.isHuman = true;
+		DeclareWar(them, us);
+		gameData.turn = 30;
+		Relationship(them, us).lastPeaceProposalTurn = 25;
+
+		Assert.Null(PlayerAI.PeaceOfferFor(them, us, gameData));
+
+		gameData.turn = 25 + PlayerAI.TURNS_BETWEEN_PEACE_OFFERS;
+		Assert.NotNull(PlayerAI.PeaceOfferFor(them, us, gameData));
+	}
+}

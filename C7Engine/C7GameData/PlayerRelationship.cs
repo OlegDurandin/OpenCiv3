@@ -49,6 +49,34 @@ public class PlayerRelationship {
 	// Whether p1 declared the current war on p2.
 	public bool startedCurrentWar = false;
 
+	// What p1 holds against p2, see Attitude. Positive points make p1 colder
+	// towards p2.
+
+	// Points that are never forgotten, like being declared war on.
+	public int attitudeMemory = 0;
+
+	// Points for the harm done in a war, forgotten one a turn in peace.
+	public int warGrievance = 0;
+
+	// Gold p2 has given p1 lately, forgotten 10 gold a turn.
+	public int giftGold = 0;
+
+	// How many wars p1 has watched p2 declare on others (at most 2 count).
+	public int warDeclarationsWitnessed = 0;
+
+	// The last turn p1 and p2 traded, or -1.
+	public int lastTradeTurn = -1;
+
+	// The turn the current war began.
+	public int warStartTurn = 0;
+
+	// What p1 has lost to p2 in the current war.
+	public int unitsLostThisWar = 0;
+	public int citiesLostThisWar = 0;
+
+	// The last turn p1 offered p2 peace, or -1.
+	public int lastPeaceProposalTurn = -1;
+
 	public bool AtWar() {
 		return multiTurnDeals.Count == 0;
 	}
@@ -135,6 +163,13 @@ public class PlayerRelationship {
 		// The thinking is that if AI attacks a human, the human as a defender
 		// might try to talk to the AI aggressor earlier than an AI in it's place is programmed to do.
 		aggressorRelationshipToDefender.refuseContactUntilTurn = refuseContactUntilTurn / 2;
+
+		// Start counting this war's losses.
+		foreach (PlayerRelationship relationship in new[] { aggressorRelationshipToDefender, defenderRelationshipToAggressor }) {
+			relationship.warStartTurn = currentTurn;
+			relationship.unitsLostThisWar = 0;
+			relationship.citiesLostThisWar = 0;
+		}
 
 		// Finally clear all multi-turn deals, including Peace, which is how we actually declare war
 		aggressorRelationshipToDefender.multiTurnDeals = new List<MultiTurnDeal>();

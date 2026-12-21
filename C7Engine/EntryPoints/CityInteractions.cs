@@ -78,6 +78,7 @@ namespace C7Engine {
 			// Before the transfer, so the city's culture still counts for its
 			// previous owner.
 			Resistance.OnCityCaptured(city, warmonger, gameData);
+			Attitude.OnCityCaptured(previousOwner, warmonger);
 
 			TransferCity(city, warmonger);
 
@@ -186,6 +187,13 @@ namespace C7Engine {
 			int goldTransferred = city.goldOnDestruction;
 			previousOwner.gold -= goldTransferred;
 			attacker.gold += goldTransferred;
+
+			// A town that falls apart when taken is a city lost, not a razing.
+			if (tellAttacker) {
+				Attitude.OnCityCaptured(previousOwner, attacker);
+			} else {
+				Attitude.OnCityRazed(previousOwner, attacker, EngineStorage.gameData.players);
+			}
 
 			DestroyCity(city);
 

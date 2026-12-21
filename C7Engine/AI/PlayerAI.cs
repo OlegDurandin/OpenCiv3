@@ -35,6 +35,7 @@ namespace C7Engine {
 			PlayerRelationship.CheckForObsoleteDeals(player, EngineStorage.gameData.players, EngineStorage.gameData.turn);
 
 			MaybeMakePeaceWithOtherAIs(player, gameData);
+			await MaybeOfferPeaceToHumans(player, gameData);
 			MaybeDoPriorityReevaluation(player);
 			MaybePickTechToResearch(player, techs);
 
@@ -53,14 +54,10 @@ namespace C7Engine {
 			log.Information("-> End " + player.civilization.cityNames[0] + $" turn {stopwatch.ElapsedMilliseconds} milliseconds");
 		}
 
-		// Chance per turn that two AIs at war agree to peace, once both are
-		// willing to talk again. Without this (and without war weariness) wars
-		// between AIs never end, because AIs only trade with players they're at
-		// peace with.
-		// TODO: Base this on war weariness and the state of the war.
-		private const int AI_PEACE_CHANCE_PERCENT = 10;
-
-		private static void MaybeMakePeaceWithOtherAIs(Player us, GameData gameData) {
+		// AIs at war make peace once both are willing to talk and agree on
+		// the price (see PeaceTalks): when one wants paying, the other pays
+		// what it can.
+		public static void MaybeMakePeaceWithOtherAIs(Player us, GameData gameData) {
 			foreach (Player them in gameData.players) {
 				if (them == us || them.isHuman || them.isBarbarians || them.defeated || !them.isIncludedInGame) {
 					continue;
@@ -71,15 +68,76 @@ namespace C7Engine {
 				if (!us.WillAcceptCommunicationFrom(them, gameData.turn) || !them.WillAcceptCommunicationFrom(us, gameData.turn)) {
 					continue;
 				}
-				if (GameData.rng.Next(100) >= AI_PEACE_CHANCE_PERCENT) {
+
+				int? ourPrice = PeaceTalks.Price(us, them, gameData);
+				int? theirPrice = PeaceTalks.Price(them, us, gameData);
+				if (!ourPrice.HasValue || !theirPrice.HasValue || ourPrice.Value + theirPrice.Value > 0) {
 					continue;
 				}
 
 				SignPeaceAfterWar(us, them, gameData);
+				if (ourPrice.Value > 0) {
+					PayForPeace(them, us, ourPrice.Value);
+				} else if (theirPrice.Value > 0) {
+					PayForPeace(us, them, theirPrice.Value);
+				}
 
 				// Our war priorities are no longer valid.
 				us.turnsUntilPriorityReevaluation = 0;
 				them.turnsUntilPriorityReevaluation = 0;
+			}
+		}
+
+		private static void PayForPeace(Player payer, Player receiver, int price) {
+			int paid = Math.Min(price, Math.Max(0, payer.gold));
+			payer.gold -= paid;
+			receiver.gold += paid;
+			log.Information($"{payer} paid {receiver} {paid} gold for peace");
+		}
+
+		// How often an AI may offer a human peace.
+		public const int TURNS_BETWEEN_PEACE_OFFERS = 10;
+
+		// The peace an AI at war with a human would offer this turn, if any:
+		// it asks for what it wants (when the human can pay), or offers what
+		// it would pay.
+		public static (TradeOffer aiWants, TradeOffer aiGives)? PeaceOfferFor(Player us, Player human, GameData gameData) {
+			if (!PlayerRelationship.TryGetRelationship(us, human, out PlayerRelationship relationship) || !relationship.AtWar()) {
+				return null;
+			}
+			if (gameData.AreInLockedWar(us, human) || !us.WillAcceptCommunicationFrom(human, gameData.turn)) {
+				return null;
+			}
+			if (relationship.lastPeaceProposalTurn >= 0
+				&& gameData.turn - relationship.lastPeaceProposalTurn < TURNS_BETWEEN_PEACE_OFFERS) {
+				return null;
+			}
+
+			int? price = PeaceTalks.Price(us, human, gameData);
+			if (!price.HasValue || (price.Value > 0 && human.gold < price.Value)) {
+				return null;
+			}
+
+			TradeOffer aiWants = new() { partOfPeaceTreaty = true };
+			TradeOffer aiGives = new() { partOfPeaceTreaty = true };
+			if (price.Value > 0) {
+				aiWants.gold = price.Value;
+			} else if (price.Value < 0 && us.gold > 0) {
+				aiGives.gold = Math.Min(-price.Value, us.gold);
+			}
+			return (aiWants, aiGives);
+		}
+
+		private static async Task MaybeOfferPeaceToHumans(Player us, GameData gameData) {
+			foreach (Player human in gameData.players.Where(p => p.isHuman && !p.defeated).ToList()) {
+				var offer = PeaceOfferFor(us, human, gameData);
+				if (offer == null) {
+					continue;
+				}
+				us.playerRelationships[human.id].lastPeaceProposalTurn = gameData.turn;
+				log.Information($"{us} offers {human} peace: wants {offer.Value.aiWants.ToString()}, gives {offer.Value.aiGives.ToString()}");
+				new MsgShowTradeOffer(us, human, offer.Value.aiWants, offer.Value.aiGives).send();
+				await EngineStorage.WaitForMessageToEngine<MsgDiplomacyCompleted>();
 			}
 		}
 

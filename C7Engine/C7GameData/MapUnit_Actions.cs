@@ -493,6 +493,7 @@ public partial class MapUnit {
 		if ((result == CombatResult.AttackerKilled) || (result == CombatResult.DefenderKilled)) {
 			var (dead, alive) = (result == CombatResult.AttackerKilled) ? (attacker, defender) : (defender, attacker);
 			var aliveFighters = (result == CombatResult.AttackerKilled) ? defenderFighters : attackerFighters;
+			Attitude.OnUnitKilled(dead.owner, alive.owner);
 			if (alive.IsArmy()) {
 				// Every member that fought may be promoted, and the civilization
 				// now has a victorious army.

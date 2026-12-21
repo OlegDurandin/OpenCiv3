@@ -1,0 +1,209 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using C7Engine;
+
+namespace C7GameData;
+
+// How an AI leader feels about another civilization, shown in the diplomacy
+// screen and weighed when it talks peace.
+//
+// Civ3 adds up points for and against the other civilization; the point
+// values here are the ones measured in PTW's debug mode (by Bamspeedy on
+// CivFanatics). More points make the AI colder:
+//
+//   -11 or less  Gracious
+//   -10 to -1    Polite
+//   0            Cautious
+//   1 to 10      Annoyed
+//   11 or more   Furious
+public static class Attitude {
+	public enum Band {
+		Gracious,
+		Polite,
+		Cautious,
+		Annoyed,
+		Furious,
+	}
+
+	// How long a trade keeps the AI warmer.
+	public const int RecentTradeTurns = 20;
+
+	// The aggression modifier by difficulty and aggression level (-2..2).
+	private static readonly int[] EasyAggression = [-1, -1, 0, 1, 2];     // Chieftain, Warlord
+	private static readonly int[] MediumAggression = [-1, 0, 1, 2, 3];    // Regent, Monarch
+	private static readonly int[] HardAggression = [0, 1, 2, 3, 3];       // Emperor and up
+
+	public static Band BandFor(int points) {
+		if (points <= -11) return Band.Gracious;
+		if (points < 0) return Band.Polite;
+		if (points == 0) return Band.Cautious;
+		if (points <= 10) return Band.Annoyed;
+		return Band.Furious;
+	}
+
+	public static Band Of(Player ai, Player other, GameData gameData) {
+		return BandFor(Points(ai, other, gameData));
+	}
+
+	public static int Points(Player ai, Player other, GameData gameData) {
+		int points = AggressionModifier(ai, gameData);
+
+		CultureGroup ourGroup = ai.civilization?.cultureGroup;
+		CultureGroup theirGroup = other.civilization?.cultureGroup;
+		if (ourGroup != null && theirGroup != null && ourGroup.index == theirGroup.index) {
+			points -= 1;
+		}
+
+		points += GovernmentModifier(ai, other);
+
+		int ourCulture = CultureFlip.TotalCulture(ai);
+		int theirCulture = CultureFlip.TotalCulture(other);
+		if (theirCulture > ourCulture) {
+			points -= 1;
+		} else if (ourCulture > theirCulture) {
+			points += 1;
+		}
+
+		if (PlayerRelationship.TryGetRelationship(ai, other, out PlayerRelationship relationship)) {
+			if (relationship.lastTradeTurn >= 0 && gameData.turn - relationship.lastTradeTurn <= RecentTradeTurns) {
+				points -= 1;
+			}
+			if (relationship.multiTurnDeals.Any(d => d.dealSubType == DealSubType.RightOfPassage)) {
+				points -= 5;
+			}
+			if (relationship.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MutualProtectionPact)) {
+				points -= 10;
+			}
+			points -= Math.Min(relationship.giftGold / 10, 10);
+			points += relationship.attitudeMemory;
+			points += relationship.warGrievance;
+			points += Math.Min(relationship.warDeclarationsWitnessed, 2);
+		}
+
+		return points;
+	}
+
+	private static int AggressionModifier(Player ai, GameData gameData) {
+		int level = Math.Clamp(ai.civilization?.aggression ?? 0, -2, 2) + 2;
+		int difficulty = gameData.difficulties.FindIndex(d => d.Name == gameData.gameDifficulty?.Name);
+		if (difficulty < 0 || difficulty <= 1) {
+			return EasyAggression[level];
+		}
+		if (difficulty <= 3) {
+			return MediumAggression[level];
+		}
+		return HardAggression[level];
+	}
+
+	private static int GovernmentModifier(Player ai, Player other) {
+		string ours = ai.government?.name;
+		string theirs = other.government?.name;
+		if (theirs == null) {
+			return 0;
+		}
+
+		int points = 0;
+		if (theirs == ours) {
+			points -= theirs == ai.civilization?.favoriteGovernment ? 5 : 1;
+		}
+		if (theirs == ai.civilization?.shunnedGovernment) {
+			points += 4;
+		}
+		return points;
+	}
+
+	// The aggressor's victim remembers each declaration, more for repeats;
+	// everyone else who knows the aggressor holds the first two against it.
+	// Breaking a signed peace treaty costs more still.
+	public static void OnWarDeclared(Player aggressor, Player defender, bool brokeTreaty, IEnumerable<Player> players) {
+		if (PlayerRelationship.TryGetRelationship(defender, aggressor, out PlayerRelationship victim)) {
+			victim.attitudeMemory += 4 * Math.Min(victim.warDeclarationCount, 3);
+			if (brokeTreaty) {
+				victim.attitudeMemory += 4;
+			}
+		}
+
+		foreach (Player witness in players) {
+			if (witness == aggressor || witness == defender) {
+				continue;
+			}
+			if (PlayerRelationship.TryGetRelationship(witness, aggressor, out PlayerRelationship seen)) {
+				seen.warDeclarationsWitnessed = Math.Min(seen.warDeclarationsWitnessed + 1, 2);
+				if (brokeTreaty) {
+					seen.attitudeMemory += 1;
+				}
+			}
+		}
+	}
+
+	public static void OnUnitKilled(Player loser, Player winner) {
+		if (PlayerRelationship.TryGetRelationship(loser, winner, out PlayerRelationship relationship) && relationship.AtWar()) {
+			relationship.unitsLostThisWar++;
+			relationship.warGrievance++;
+		}
+	}
+
+	public static void OnCityCaptured(Player loser, Player winner) {
+		if (PlayerRelationship.TryGetRelationship(loser, winner, out PlayerRelationship relationship)) {
+			relationship.citiesLostThisWar++;
+			relationship.warGrievance += 3;
+		}
+	}
+
+	// A city razed on purpose angers its owner, and a little everyone else.
+	public static void OnCityRazed(Player loser, Player razer, IEnumerable<Player> players) {
+		if (PlayerRelationship.TryGetRelationship(loser, razer, out PlayerRelationship relationship)) {
+			relationship.citiesLostThisWar++;
+			relationship.warGrievance += 12;
+		}
+		foreach (Player witness in players) {
+			if (witness != loser && witness != razer
+				&& PlayerRelationship.TryGetRelationship(witness, razer, out PlayerRelationship seen)) {
+				seen.attitudeMemory += 1;
+			}
+		}
+	}
+
+	// Gifts warm the receiver up, for good once they reach 100 gold; any
+	// other deal warms both sides up for a while. aGets is what a receives
+	// from b, bGets what b receives from a.
+	public static void OnDeal(GameData gameData, Player a, Player b, TradeOffer aGets, TradeOffer bGets) {
+		bool peace = aGets.partOfPeaceTreaty || bGets.partOfPeaceTreaty;
+		if (!peace && IsEmpty(bGets) && !IsEmpty(aGets)) {
+			OnGift(gameData, a, b, aGets);
+		} else if (!peace && IsEmpty(aGets) && !IsEmpty(bGets)) {
+			OnGift(gameData, b, a, bGets);
+		} else {
+			if (PlayerRelationship.TryGetRelationship(a, b, out PlayerRelationship ab)) {
+				ab.lastTradeTurn = gameData.turn;
+			}
+			if (PlayerRelationship.TryGetRelationship(b, a, out PlayerRelationship ba)) {
+				ba.lastTradeTurn = gameData.turn;
+			}
+		}
+	}
+
+	private static bool IsEmpty(TradeOffer offer) => (offer.gold ?? 0) == 0 && offer.techs.Count == 0;
+
+	private static void OnGift(GameData gameData, Player receiver, Player giver, TradeOffer gift) {
+		if (PlayerRelationship.TryGetRelationship(receiver, giver, out PlayerRelationship relationship)) {
+			int value = gift.GoldEquivalentFor(gameData, receiver);
+			relationship.giftGold += value;
+			if (value >= 100) {
+				relationship.attitudeMemory -= 1;
+			}
+		}
+	}
+
+	// Gifts are forgotten 10 gold a turn, and the harm of a war one point a
+	// turn once it is over.
+	public static void DoTurn(Player player) {
+		foreach (PlayerRelationship relationship in player.playerRelationships.Values) {
+			relationship.giftGold = Math.Max(0, relationship.giftGold - 10);
+			if (!relationship.AtWar()) {
+				relationship.warGrievance = Math.Max(0, relationship.warGrievance - 1);
+			}
+		}
+	}
+}

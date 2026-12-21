@@ -63,7 +63,22 @@ public partial class Diplomacy : CenterContainer {
 		this.Show();
 	}
 
-	public void AddLeaderHeadAndLabel(TextureRect node, Player player, Theme fontTheme) {
+	// The name of the opponent's civilization and how its leader feels about
+	// us, like "Rome (Cautious)".
+	public static string CivNameWithAttitude(Player opponent, Player human, GameData gameData) {
+		Attitude.Band band = Attitude.Of(opponent, human, gameData);
+		return TrFormat("{0} ({1})", TrName(opponent.civilization.name), Localization.Tr(AttitudeLabel(band)));
+	}
+
+	private static string AttitudeLabel(Attitude.Band band) => band switch {
+		Attitude.Band.Gracious => "Gracious",
+		Attitude.Band.Polite => "Polite",
+		Attitude.Band.Cautious => "Cautious",
+		Attitude.Band.Annoyed => "Annoyed",
+		_ => "Furious",
+	};
+
+	public void AddLeaderHeadAndLabel(TextureRect node, Player player, Player human, GameData gameData, Theme fontTheme) {
 		ColorRect headBackground = new();
 		headBackground.Color = Colors.Black;
 		headBackground.Size = new Vector2(200, 240);
@@ -76,7 +91,7 @@ public partial class Diplomacy : CenterContainer {
 		leaderHead.SetPosition(new Vector2(512 - (115 * 1.7f) / 2, 59 + 120 - (115 * 1.7f) / 2));
 		node.AddChild(leaderHead);
 
-		string civNameText = TrFormat("{0} (Cautious)", TrName(player.civilization.name));
+		string civNameText = CivNameWithAttitude(player, human, gameData);
 		Label civName = new();
 		civName.SetPosition(new Vector2(0, 330));
 		node.AddChild(civName);
