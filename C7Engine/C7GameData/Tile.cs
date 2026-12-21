@@ -186,6 +186,9 @@ namespace C7GameData {
 			return false;
 		}
 
+		// A barricade extends a fortress and keeps its zone of control.
+		public bool HasFortress => HasImprovementWithKey(TileOverlays.FORTRESS) || HasImprovementWithKey(TileOverlays.BARRICADE);
+
 		private bool HasImprovementWithKey(string key) {
 			return overlays.GetImprovements().Any(i => i.key == key);
 		}
