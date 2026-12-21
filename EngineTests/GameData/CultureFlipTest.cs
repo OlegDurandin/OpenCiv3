@@ -107,6 +107,15 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 	}
 
 	[Fact]
+	public void TheChanceNeverExceedsCertainty() {
+		AddForeigners(border, us, 20);
+		ourCapital.perPlayerCulture[us] = 1_000_000;
+		border.perPlayerCulture[us] = 1000;
+
+		Assert.Equal(1, Chance());
+	}
+
+	[Fact]
 	public void DisorderDoublesTheChanceAndWeLoveTheKingDayHalvesIt() {
 		AddForeigners(border, us, 2);
 		double normal = Chance();
