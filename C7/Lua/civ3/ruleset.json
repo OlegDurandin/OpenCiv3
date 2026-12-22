@@ -1056,7 +1056,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -1131,7 +1133,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage"
       ]
     },
     {
@@ -1208,7 +1211,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage"
       ],
       "requiredResources": [
         "Rubber"
@@ -1288,7 +1292,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage"
       ],
       "requiredResources": [
         "Oil",
@@ -1373,7 +1378,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -1451,7 +1458,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -1528,7 +1537,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -1604,7 +1615,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Iron"
@@ -1685,7 +1698,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Horses"
@@ -1770,7 +1785,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Horses"
@@ -1851,7 +1868,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Iron"
@@ -1932,7 +1951,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -2012,7 +2033,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Saltpeter"
@@ -2088,7 +2111,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Horses",
@@ -2172,7 +2197,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -2246,7 +2273,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Horses",
@@ -2330,7 +2359,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Rubber"
@@ -2412,7 +2443,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Oil",
@@ -2493,7 +2526,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage"
       ],
       "requiredResources": [
         "Oil",
@@ -2574,7 +2608,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage"
       ],
       "requiredResources": [
         "Oil",
@@ -2658,7 +2693,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "upgrade"
       ]
     },
     {
@@ -2739,7 +2775,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "upgrade"
       ],
       "requiredResources": [
         "Iron",
@@ -2820,7 +2857,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "upgrade"
       ]
     },
     {
@@ -3227,7 +3265,8 @@
         "disband",
         "goto",
         "explore",
-        "unload"
+        "unload",
+        "upgrade"
       ]
     },
     {
@@ -3306,7 +3345,8 @@
         "disband",
         "goto",
         "explore",
-        "unload"
+        "unload",
+        "upgrade"
       ]
     },
     {
@@ -3464,7 +3504,8 @@
         "disband",
         "goto",
         "explore",
-        "unload"
+        "unload",
+        "upgrade"
       ]
     },
     {
@@ -3540,7 +3581,8 @@
         "fortify",
         "disband",
         "goto",
-        "explore"
+        "explore",
+        "upgrade"
       ],
       "requiredResources": [
         "Iron",
@@ -4187,7 +4229,8 @@
         "bombing",
         "recon",
         "airSuperiority",
-        "rebase"
+        "rebase",
+        "upgrade"
       ],
       "requiredResources": [
         "Oil"
@@ -4430,7 +4473,8 @@
         "bombing",
         "recon",
         "airSuperiority",
-        "rebase"
+        "rebase",
+        "upgrade"
       ],
       "requiredResources": [
         "Oil",
@@ -4782,7 +4826,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage"
       ]
     },
     {
@@ -4832,7 +4877,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -4882,7 +4929,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -4932,7 +4981,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -4982,7 +5033,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -5032,7 +5085,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Iron"
@@ -5085,7 +5140,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Iron"
@@ -5138,7 +5195,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Horses"
@@ -5187,7 +5246,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Horses",
@@ -5240,7 +5301,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Horses"
@@ -5296,7 +5359,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Saltpeter"
@@ -5349,7 +5414,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Iron"
@@ -5398,7 +5465,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "flags": [
         "startsGoldenAge"
@@ -5449,7 +5518,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage"
       ],
       "requiredResources": [
         "Horses",
@@ -5504,7 +5574,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Oil",
@@ -5745,7 +5817,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Horses"
@@ -5796,7 +5870,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Horses"
@@ -5850,7 +5926,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -5897,7 +5975,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Horses",
@@ -5951,7 +6031,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Iron"
@@ -6000,7 +6082,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Horses",
@@ -6058,7 +6142,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -6111,7 +6197,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "upgrade"
       ],
       "requiredResources": [
         "Saltpeter"
@@ -6193,7 +6280,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Iron"
@@ -6276,7 +6365,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -7272,7 +7363,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -7322,7 +7415,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Horses"
@@ -7489,7 +7584,8 @@
         "disband",
         "goto",
         "explore",
-        "unload"
+        "unload",
+        "upgrade"
       ]
     },
     {
@@ -7540,7 +7636,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Iron"
@@ -7661,7 +7759,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "upgrade"
       ]
     },
     {
@@ -7824,7 +7923,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -7874,7 +7975,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ]
     },
     {
@@ -7927,7 +8030,8 @@
         "disband",
         "goto",
         "explore",
-        "unload"
+        "unload",
+        "upgrade"
       ]
     },
     {
@@ -8007,7 +8111,8 @@
         "fortify",
         "disband",
         "goto",
-        "explore"
+        "explore",
+        "upgrade"
       ],
       "requiredResources": [
         "Oil"
@@ -8052,7 +8157,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage"
       ],
       "terraformActions": [
         "Terraform-3"
@@ -8094,7 +8200,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage"
       ]
     },
     {
@@ -8175,7 +8282,8 @@
         "fortify",
         "disband",
         "goto",
-        "explore"
+        "explore",
+        "upgrade"
       ]
     },
     {
@@ -8255,7 +8363,9 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage",
+        "upgrade"
       ],
       "requiredResources": [
         "Oil",
@@ -8336,7 +8446,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "pillage"
       ]
     },
     {
@@ -8413,7 +8524,8 @@
         "disband",
         "goto",
         "explore",
-        "load"
+        "load",
+        "upgrade"
       ]
     },
     {
@@ -12572,6 +12684,7 @@
     "cultureFlipDivisor": 2000,
     "eruptionPeriod": 5000,
     "meltdownChancePercent": 50,
+    "upgradeCost": 3,
     "culturalOpinions": [
       {
         "name": "In Awe Of",

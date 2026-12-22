@@ -3045,3 +3045,27 @@ msgstr "Беспорядки!"
 #. C7Engine/Actions.cs, tooltip of Civ3's Shift-D order.
 msgid "Automate Worker (Pollution Only)"
 msgstr "Устранить все загрязнение"
+
+#. C7Engine/Actions.cs, tooltip of the Pillage order.
+msgid "Pillage"
+msgstr "Разграбить"
+
+#. C7Engine/Actions.cs, tooltip of the Upgrade order.
+msgid "Upgrade"
+msgstr "Модернизировать"
+
+#. C7/UIElements/UnitButtons/UnitButtons.cs, tooltip of the upgrade button. {0} is a unit, {1} an amount of gold.
+msgid "Upgrade to {0} ({1} gold)"
+msgstr "Модернизировать в «{0}» ({1} зол.)"
+
+#. C7Engine/C7GameData/UnitUpgrade.cs
+msgid "This unit can't be upgraded here."
+msgstr "Здесь этот юнит модернизировать нельзя."
+
+#. C7Engine/C7GameData/UnitUpgrade.cs. {0} is a unit, {1} and {2} amounts of gold.
+msgid "Upgrading to {0} costs {1} gold; we have {2}."
+msgstr "Модернизация в «{0}» стоит {1} зол., а у нас {2}."
+
+#. C7Engine/C7GameData/UnitUpgrade.cs, after Shift-U. {0} is a unit, {1} how many were upgraded.
+msgid "{0} upgraded: {1}."
+msgstr "Модернизировано «{0}»: {1}."

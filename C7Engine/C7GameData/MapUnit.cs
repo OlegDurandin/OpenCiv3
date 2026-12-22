@@ -891,6 +891,12 @@ namespace C7GameData {
 			if (CanAutomatePollutionCleanup()) {
 				result.Add(UnitAction.AutomatePollution);
 			}
+			if (CanPillage()) {
+				result.Add(UnitAction.Pillage);
+			}
+			if (UnitUpgrade.Target(EngineStorage.gameData, this) != null) {
+				result.Add(UnitAction.Upgrade);
+			}
 
 			if (CanBoardTransportOnTile(this.location) && this.loadedOnUnitId == null) {
 				result.Add(UnitAction.Load);

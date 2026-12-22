@@ -1444,6 +1444,8 @@ namespace C7GameData {
 			if (prto.Unload) yield return UnitAction.Unload;
 			if (prto.BuildArmy) yield return UnitAction.BuildArmy;
 			if (prto.FinishImprovements) yield return UnitAction.HurryBuilding;
+			if (prto.Pillage) yield return UnitAction.Pillage;
+			if (prto.UpgradeUnit) yield return UnitAction.Upgrade;
 			if (prto.Type == PRTO.TYPE_AIR) {
 				if (prto.Bombing) yield return UnitAction.Bombing;
 				if (prto.Recon) yield return UnitAction.Recon;
@@ -2322,6 +2324,7 @@ namespace C7GameData {
 			save.Rules.CitizenValueInShields = rule.CitizenValueInShields;
 			save.Rules.TurnPenaltyForEachHurrySacrifice = rule.TurnPenaltyForEachHurrySacrifice;
 			save.Rules.TurnPenaltyForEachDraftedCitizen = rule.TurnPenaltyForEachDraftedCitizen;
+			save.Rules.UpgradeCost = rule.UpgradeCost;
 			if ((biq.Game ?? defaultBiq.Game) is { Length: > 0 } games && games[0].EruptionPeriod > 0) {
 				save.Rules.EruptionPeriod = games[0].EruptionPeriod;
 			}

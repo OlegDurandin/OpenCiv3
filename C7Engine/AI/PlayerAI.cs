@@ -66,7 +66,9 @@ namespace C7Engine {
 				AttemptResourceTrades(player, gameData);
 			}
 
+			MaybeUpgradeUnits(player, gameData);
 			await DoUnitActions(player);
+			PillageEnemySquares(player);
 
 			// Before ending the turn, adjust our sliders. We do this after unit
 			// moves so that any worker moves that finished during the unit moves
@@ -426,6 +428,34 @@ namespace C7Engine {
 		// At war, drafts a defender in big cities with fewer than two, no more
 		// than once in the unhappiness a draft leaves (our model; no source
 		// says how Civ3's AI drafts).
+		// Ours: the AI upgrades whatever it can, defenders first, spending at
+		// most half its treasury on each unit.
+		public static int MaybeUpgradeUnits(Player us, GameData gameData) {
+			int upgraded = 0;
+			foreach (MapUnit unit in us.units.Where(u => u.location?.cityAtTile?.owner == us)
+					.OrderByDescending(u => u.unitType.defense).ToList()) {
+				UnitPrototype target = UnitUpgrade.Target(gameData, unit);
+				if (target != null && UnitUpgrade.Cost(us, unit.unitType, target) <= us.gold / 2
+						&& UnitUpgrade.Upgrade(gameData, unit)) {
+					++upgraded;
+				}
+			}
+			return upgraded;
+		}
+
+		// Ours: units that end their moves on an improved square of an enemy
+		// pillage it, with the moves they have left.
+		public static int PillageEnemySquares(Player us) {
+			int pillaged = 0;
+			foreach (MapUnit unit in us.units.Where(u => !u.IsInArmy()).ToList()) {
+				Player tileOwner = unit.location?.OwningPlayer();
+				if (tileOwner != null && tileOwner != us && unit.CanPillage() && unit.Pillage()) {
+					++pillaged;
+				}
+			}
+			return pillaged;
+		}
+
 		public static int MaybeDraft(Player us, GameData gameData) {
 			if (!IsInAnyWar(us, gameData.players)) {
 				return 0;

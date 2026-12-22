@@ -1468,6 +1468,21 @@ public partial class Game : Node {
 			new ActionToEngineMsg(() => CurrentlySelectedUnit.Automate()).send();
 		}
 
+		if (currentAction == C7Action.UnitPillage) {
+			MapUnit pillager = CurrentlySelectedUnit;
+			new ActionToEngineMsg(() => pillager.Pillage()).send();
+		}
+
+		if (currentAction == C7Action.UnitUpgrade) {
+			MapUnit upgraded = CurrentlySelectedUnit;
+			new ActionToEngineMsg(() => UnitUpgrade.Order(EngineStorage.gameData, upgraded)).send();
+		}
+
+		if (currentAction == C7Action.UnitUpgradeAll) {
+			MapUnit upgraded = CurrentlySelectedUnit;
+			new ActionToEngineMsg(() => UnitUpgrade.OrderAllOfType(EngineStorage.gameData, upgraded)).send();
+		}
+
 		if (currentAction == C7Action.UnitAutomatePollution) {
 			new ActionToEngineMsg(() => CurrentlySelectedUnit.AutomatePollutionCleanup()).send();
 		}
@@ -1513,7 +1528,14 @@ public partial class Game : Node {
 
 
 		if (currentAction == C7Action.UnitLoad) {
-			new MsgSelectTransport(CurrentlySelectedUnit).send();
+			// Civ3's [L] both loads and unloads ("Погрузить/разгрузить", the
+			// Civilopedia's hotkeys); [U] is the upgrade.
+			if (!CurrentlySelectedUnit.GetAvailableActions().Contains(UnitAction.Load)
+					&& CurrentlySelectedUnit.GetAvailableActions().Contains(UnitAction.Unload)) {
+				new MsgUnloadTransport(CurrentlySelectedUnit.id).send();
+			} else {
+				new MsgSelectTransport(CurrentlySelectedUnit).send();
+			}
 		}
 		if (currentAction == C7Action.UnitUnload) {
 			new MsgUnloadTransport(CurrentlySelectedUnit.id).send();
