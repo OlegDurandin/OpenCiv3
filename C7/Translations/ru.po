@@ -3131,3 +3131,31 @@ msgstr "Корабли соперников"
 #. C7/UIElements/GameViews/SpaceRaceView.cs. {0} is a civilization, {1} and {2} numbers of parts.
 msgid "{0}: {1} of {2}"
 msgstr "{0}: {1} из {2}"
+
+#. C7/UIElements/NewGame/PlayerSetup.cs
+msgid "Allow Cultural Victory"
+msgstr "Культурная победа"
+
+#. A kind of victory: a culture that overwhelms the world.
+msgid "Cultural"
+msgstr "Культурная"
+
+#. C7Engine/C7GameData/Victory/CulturalVictory.cs
+msgid "One city:"
+msgstr "Один город:"
+
+#. C7Engine/C7GameData/Victory/CulturalVictory.cs
+msgid "Your best city:"
+msgstr "Ваш лучший город:"
+
+#. C7Engine/C7GameData/Victory/CulturalVictory.cs
+msgid "Whole civilization:"
+msgstr "Вся держава:"
+
+#. C7Engine/C7GameData/Victory/CulturalVictory.cs
+msgid "Your culture:"
+msgstr "Ваша культура:"
+
+#. C7Engine/C7GameData/Victory/CulturalVictory.cs
+msgid "...and twice the culture of any other civilization"
+msgstr "...и вдвое больше любого соперника"

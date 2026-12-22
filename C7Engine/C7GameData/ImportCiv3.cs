@@ -2332,6 +2332,10 @@ namespace C7GameData {
 			if ((biq.Game ?? defaultBiq.Game) is { Length: > 0 } games && games[0].EruptionPeriod > 0) {
 				save.Rules.EruptionPeriod = games[0].EruptionPeriod;
 			}
+			if ((biq.Game ?? defaultBiq.Game) is { Length: > 0 } cultureGames && cultureGames[0].AllCitiesCultureWin > 0) {
+				save.Rules.OneCityCultureWin = cultureGames[0].OneCityCultureWin;
+				save.Rules.AllCitiesCultureWin = cultureGames[0].AllCitiesCultureWin;
+			}
 			save.GameDifficulty = save.Difficulties[rule.DefaultDifficultyLevel];
 			if (rule.StartUnitType1 >= 0) {
 				save.Rules.StartUnitType1 = theBiq.Prto[rule.StartUnitType1].Name;

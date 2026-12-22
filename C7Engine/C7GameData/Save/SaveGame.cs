@@ -212,6 +212,10 @@ namespace C7GameData.Save {
 				data.victories.Add(new SpaceRaceVictory());
 			}
 
+			if (conditions.AllowCulturalVictory) {
+				data.victories.Add(new CulturalVictory());
+			}
+
 			// There is no "score victory", but we can treat score as if it were, so
 			// we can render the current score alongside the state of other conditions
 			data.victories.Add(new ScoreVictory());

@@ -13,6 +13,7 @@ public partial class VictoryStatusView : Control {
 	[Export] public GridContainer grid;
 
 	private TextureButton _close;
+	private ScrollContainer _scroll;
 
 	private const float LabelColumnWidth = 185f;
 	private const float ValueColumnWidth = 40f;
@@ -47,10 +48,20 @@ public partial class VictoryStatusView : Control {
 		grid.Columns = GridColumns;
 		grid.AddThemeConstantOverride("h_separation", 0); // horizontal gap between columns
 		grid.AddThemeConstantOverride("v_separation", 5);
+
+		// With many victory conditions the rows don't fit in the frame:
+		// they scroll.
+		_scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+		_scroll.SetPosition(grid.Position);
+		_scroll.Size = grid.Size;
+		background.RemoveChild(grid);
+		_scroll.AddChild(grid);
+		background.AddChild(_scroll);
 	}
 
 	public void ShowView() {
 		Show();
+		_scroll.ScrollVertical = 0;
 
 		EngineStorage.ReadGameData(DrawGrid);
 	}

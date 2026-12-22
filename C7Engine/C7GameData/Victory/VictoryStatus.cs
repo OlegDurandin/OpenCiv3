@@ -15,6 +15,13 @@ public class VictoryStatus {
 	// The spaceship parts on the launch pad, and how many make a ship.
 	public int SpaceshipParts { get; set; }
 	public int SpaceshipPartsNeeded { get; set; }
+	// Culture: of the best city and of the whole civilization, what each
+	// needs to win, and the culture of the strongest other civilization.
+	public int CityCulture { get; set; }
+	public int CityCultureNeeded { get; set; }
+	public int CivCulture { get; set; }
+	public int CivCultureNeeded { get; set; }
+	public int StrongestRivalCulture { get; set; }
 	// The United Nations: who has it, when an election may next be called,
 	// how many votes win it, and the candidates with the votes each would
 	// get today.

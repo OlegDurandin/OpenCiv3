@@ -67,6 +67,20 @@ public class SaveUpgradeTest : IClassFixture<SaveGameFixture> {
 		Assert.True(upgraded.VictoryConditions.AllowDiplomaticVictory);
 	}
 
+	// Nor the cultural victory before revision 6.
+	[Fact]
+	public void SwitchesOnTheCulturalVictoryInAnOldSave() {
+		SaveGame old = OldSave();
+		old.RulesetRevision = 5;
+		old.VictoryConditions = new VictoryConditions { AllowSpaceRaceVictory = false, AllowCulturalVictory = false };
+
+		SaveGame upgraded = SaveUpgrade.FromRuleset(old, fixture.ruleset);
+
+		Assert.True(upgraded.VictoryConditions.AllowCulturalVictory);
+		Assert.False(upgraded.VictoryConditions.AllowSpaceRaceVictory);
+		Assert.Equal(100000, upgraded.Rules.AllCitiesCultureWin);
+	}
+
 	[Fact]
 	public void KeepsTheSpaceRaceOffInARecentSave() {
 		SaveGame recent = OldSave();
