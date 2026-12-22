@@ -735,7 +735,7 @@ msgstr[2] "{1} ({0} ходов)"
 
 #: res://UIElements/Diplomacy/TradingTree.cs
 msgid "Diplomatic Agreements"
-msgstr "Дипломатические соглашения"
+msgstr "Соглашения"
 
 #: res://UIElements/Diplomacy/TradeOfferUi.cs
 #: res://UIElements/Diplomacy/TradingTree.cs
@@ -793,6 +793,14 @@ msgstr "Пакт о взаимной обороне"
 #: res://UIElements/Diplomacy/TradeItems.cs
 msgid "Military Alliance against {0}"
 msgstr "Военный союз против: {0}"
+
+#: res://UIElements/Diplomacy/TradingTree.cs
+msgid "Alliance against"
+msgstr "Союз против"
+
+#: res://UIElements/Diplomacy/TradingTree.cs
+msgid "Embargo against"
+msgstr "Эмбарго против"
 
 #: res://UIElements/Diplomacy/TradeItems.cs
 msgid "Trade Embargo against {0}"
