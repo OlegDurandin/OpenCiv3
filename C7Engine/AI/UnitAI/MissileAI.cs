@@ -53,14 +53,19 @@ namespace C7Engine.AI.UnitAI {
 		}
 
 		public static Tile NuclearTarget(Player player, MapUnit unit, List<Player> enemies) {
+			return SafeNuclearTargets(player, enemies).FirstOrDefault(unit.CanNukeTile);
+		}
+
+		// The enemy cities worth a nuke, best first, wherever they are: never
+		// where the blast would hit our own units or a civ we are not at war
+		// with, and rather a big city without missile defense.
+		public static IEnumerable<Tile> SafeNuclearTargets(Player player, List<Player> enemies) {
 			return enemies.SelectMany(e => e.cities)
 				.Select(c => c.location)
-				.Where(t => unit.CanNukeTile(t))
 				.Where(t => !NuclearStrike.BlastArea(t).Any(a => a.unitsOnTile.Any(u => u.owner == player)))
 				.Where(t => NuclearStrike.Victims(player, t).All(enemies.Contains))
 				.OrderBy(t => NuclearStrike.IsDefended(player, t) ? 1 : 0)
-				.ThenByDescending(t => t.cityAtTile.residents.Count)
-				.FirstOrDefault();
+				.ThenByDescending(t => t.cityAtTile.residents.Count);
 		}
 	}
 }

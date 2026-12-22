@@ -44,6 +44,12 @@ namespace C7GameData {
 		}
 		public Civ3FoliageAction allowedFoliageAction = Civ3FoliageAction.None;
 
+		// What global warming turns this terrain into: another terrain's key,
+		// RevealBase for forest and jungle dying off, or null if it is spared
+		// (the editor's "pollution effect").
+		public string pollutionEffect = null;
+		public const string RevealBase = "base";
+
 		//some stuff about graphics would probably make sense, too
 
 		public bool isHilly() {
@@ -117,6 +123,8 @@ namespace C7GameData {
 					amount = civ3Terrain.DefenseBonus / 100.0
 				},
 				allowedFoliageAction = LoadFoliageAction(civ3Terrain),
+				pollutionEffect = civ3Terrain.PollutionEffect < 0 ? null
+					: civTerrainKeyLookup.GetValueOrDefault(civ3Terrain.PollutionEffect, RevealBase),
 			};
 
 			// Civ3's only unit-specific terrain restriction. It is not absolute:

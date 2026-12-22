@@ -22,6 +22,9 @@ namespace C7GameData;
 //   (players on CivFanatics, 2004), but never a wonder; we spare the palace
 //   too, as bombardment does.
 // - The land squares around the impact square become polluted (manual p.104).
+// - Roads and other improvements on the squares hit are blown away
+//   (planetfall and tjs282, CivFanatics); a city's square keeps its own.
+// - Its fallout warms the world (Civilopedia), see GlobalWarming.
 // - The civs hit hold it against the attacker with 32 points, all others
 //   with 16, for good (Bamspeedy, PTW 1.01 debug mode).
 //
@@ -126,6 +129,14 @@ public static class NuclearStrike {
 			}
 		}
 
+		// The blast sweeps away roads, irrigation, mines and the like, but a
+		// city's own square keeps its streets.
+		foreach (Tile tile in area.Where(t => !t.HasCity())) {
+			foreach (TerrainImprovement improvement in tile.overlays.GetManMadeImprovements().ToList()) {
+				tile.overlays.Remove(improvement);
+			}
+		}
+
 		TerrainImprovement pollution = gameData.terrainImprovements.Find(t => t.key == Tile.TileOverlays.POLLUTION);
 		foreach (Tile tile in area.Where(t => t != target && t.IsLand() && !t.HasPollution())) {
 			tile.overlays.Add(pollution);
@@ -139,6 +150,7 @@ public static class NuclearStrike {
 		}
 
 		attacker.usedNuclearWeapons = true;
+		gameData.nuclearFallout += 1;
 		foreach (Player victim in victims) {
 			victim.EnsureRelationshipExists(attacker);
 			victim.playerRelationships[attacker.id].nukedUs = true;

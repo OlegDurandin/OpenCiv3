@@ -127,6 +127,12 @@ public static class TextureLoader {
 	///
 	/// Note that the type of the object passed to the method should
 	/// be registered as Moonsharp userdata.
+	// Drops the cached texture of an object whose texture-affecting
+	// properties changed.
+	public static void Forget(string configKey, object obj) {
+		objectMappingCache.Remove((configKey, obj));
+	}
+
 	public static ImageTexture Load(string configKey, object obj, bool useCache = false) {
 		var cacheKey = (configKey, obj);
 

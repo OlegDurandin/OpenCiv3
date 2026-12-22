@@ -616,6 +616,14 @@ public partial class Game : Node {
 				if (EngineStorage.gameData.observerMode) return; // TODO: make configurable
 				TemporaryPopup.Show(this.mapView, this, Tr(mSTP.message), mSTP.location);
 				break;
+			case MsgTerrainChanged mTC:
+				foreach (Tile changed in mTC.tiles) {
+					TextureLoader.Forget("terrain.base", changed);
+					foreach (Tile neighbor in changed.neighbors.Values) {
+						TextureLoader.Forget("terrain.base", neighbor);
+					}
+				}
+				break;
 			case MsgUnitMoved mUUAAB:
 				EmitSignal(SignalName.UnitMoved, new ParameterWrapper<MapUnit>(mUUAAB.Unit));
 				break;

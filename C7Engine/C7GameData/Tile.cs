@@ -616,6 +616,18 @@ namespace C7GameData {
 			overlayTerrainType = baseTerrainType;
 		}
 
+		// A worker's Clear Damage order: the square yields again.
+		public void CleanPollution() {
+			TerrainImprovement pollution = overlays.GetImprovements().FirstOrDefault(i => i.key == POLLUTION);
+			if (pollution == null) {
+				return;
+			}
+			overlays.Remove(pollution);
+			foreach (Player player in EngineStorage.gameData.players.Where(p => p.tileKnowledge.isActiveTile(this))) {
+				player.tileKnowledge.TileSeen(this);
+			}
+		}
+
 		public bool HasImprovements => overlays.HasBeenImproved();
 
 		public bool IsOwnedByPlayer(Player player) {
