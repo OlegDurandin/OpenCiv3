@@ -2859,3 +2859,15 @@ msgstr "«Вы смеете являться сюда? Говорите — и �
 #: res://UIElements/Advisors/ForeignAdvisor.cs
 msgid "Click again to talk."
 msgstr "Щёлкните ещё раз, чтобы начать переговоры."
+
+#: res://UIElements/Advisors/DealsPanel.cs
+msgid "All deals"
+msgstr "Все сделки"
+
+#: res://UIElements/Advisors/DealsPanel.cs
+msgid "We have no deals in force."
+msgstr "Действующих сделок нет."
+
+#: res://UIElements/Advisors/DealsPanel.cs
+msgid "Each turn we get {0} gold and pay {1}."
+msgstr "Каждый ход мы получаем {0} зол. и платим {1} зол."
