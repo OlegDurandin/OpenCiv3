@@ -22,6 +22,12 @@ public class VictoryStatus {
 	public int CivCulture { get; set; }
 	public int CivCultureNeeded { get; set; }
 	public int StrongestRivalCulture { get; set; }
+	// Great wonders: how many the game has, how many are built, how many
+	// this civ owns, and whether none is left to build.
+	public int GreatWonders { get; set; }
+	public int GreatWondersBuilt { get; set; }
+	public int GreatWondersOwned { get; set; }
+	public bool AllGreatWondersDone { get; set; }
 	// The United Nations: who has it, when an election may next be called,
 	// how many votes win it, and the candidates with the votes each would
 	// get today.

@@ -419,6 +419,12 @@ namespace C7GameData {
 							}
 						}
 					}
+
+					// With the wonder victory, the last great wonder ends the
+					// game at once.
+					if (gameData.victories.Any(v => v is WonderVictory) && WonderVictory.AllBuilt(gameData)) {
+						TurnHandling.CheckVictory(gameData);
+					}
 				}
 			} else if (producedItem is Inflow inflow) {
 				// we don't want to "complete" the inflow production

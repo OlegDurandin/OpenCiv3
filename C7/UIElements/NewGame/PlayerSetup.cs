@@ -142,6 +142,11 @@ public partial class PlayerSetup : Control {
 		culturalVictory.SetPressed(victoryConditions.AllowCulturalVictory);
 		culturalVictory.Toggled += (state) => { victoryConditions.AllowCulturalVictory = state; };
 		rulesContainer.AddChild(culturalVictory);
+
+		var wonderVictory = new Civ3Checkbox() { Text = Tr("Allow Wonder Victory") };
+		wonderVictory.SetPressed(victoryConditions.AllowWonderVictory);
+		wonderVictory.Toggled += (state) => { victoryConditions.AllowWonderVictory = state; };
+		rulesContainer.AddChild(wonderVictory);
 	}
 
 	private void BackToMainMenu() {
@@ -365,6 +370,7 @@ public partial class PlayerSetup : Control {
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.AllowDiplomaticVictory, vcs.AllowDiplomaticVictory.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.AllowSpaceRaceVictory, vcs.AllowSpaceRaceVictory.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.AllowCulturalVictory, vcs.AllowCulturalVictory.ToString());
+		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.AllowWonderVictory, vcs.AllowWonderVictory.ToString());
 	}
 
 	private void StartGame() {
