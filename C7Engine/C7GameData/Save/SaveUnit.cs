@@ -14,7 +14,7 @@ namespace C7GameData.Save {
 		public List<TileLocation> path;
 		public int hitPointsRemaining;
 		public float movePointsRemaining;
-		public string action; // "fortified"
+		public string action; // "fortified" or "airSuperiority"
 		public TileDirection facingDirection = TileDirection.SOUTHEAST;
 		public string experience;
 		public float WorkerProgressTowardsJob;
@@ -27,6 +27,9 @@ namespace C7GameData.Save {
 
 		// Civ3 allows one attack per turn for units without Blitz.
 		public bool hasAttackedThisTurn;
+
+		// A fighter intercepts at most once between two of its turns.
+		public bool hasInterceptedThisTurn;
 
 		// A unit only produces one military great leader.
 		public bool hasProducedLeader;
@@ -51,7 +54,8 @@ namespace C7GameData.Save {
 				path = unit.path.path.ToList().ConvertAll(tile => new TileLocation(tile));
 			}
 			hitPointsRemaining = unit.hitPointsRemaining;
-			action = unit.isFortified ? "fortified" : "";
+			action = unit.isFortified ? "fortified" : unit.onAirSuperiority ? "airSuperiority" : "";
+			hasInterceptedThisTurn = unit.hasInterceptedThisTurn;
 			isAutomated = unit.isAutomated;
 			hasAttackedThisTurn = unit.hasAttackedThisTurn;
 			hasProducedLeader = unit.hasProducedLeader;
@@ -77,6 +81,8 @@ namespace C7GameData.Save {
 				hitPointsRemaining = hitPointsRemaining,
 				movementPoints = new MovementPoints(),
 				isFortified = action == "fortified",
+				onAirSuperiority = action == "airSuperiority",
+				hasInterceptedThisTurn = hasInterceptedThisTurn,
 				isAutomated = isAutomated,
 				hasAttackedThisTurn = hasAttackedThisTurn,
 				hasProducedLeader = hasProducedLeader,

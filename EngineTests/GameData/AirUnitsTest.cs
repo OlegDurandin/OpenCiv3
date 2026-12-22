@@ -1,0 +1,248 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using C7Engine;
+using C7GameData;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+public class AirUnitsTest : IClassFixture<SaveGameFixture> {
+	private readonly C7GameData.GameData gameData;
+	private readonly Player human;
+	private readonly Player enemy;
+
+	public AirUnitsTest(SaveGameFixture fixture) {
+		EngineStorage.animationsEnabled = false;
+		EngineStorage.messagesToUI.Clear();
+		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(gameData);
+		human = gameData.players.First(p => p.isHuman);
+		enemy = gameData.players.First(p => !p.isHuman && !p.isBarbarians);
+		human.EnsureRelationshipExists(enemy);
+		enemy.EnsureRelationshipExists(human);
+		human.DeclareWarOn(enemy, gameData.turn);
+	}
+
+	private MapUnit Spawn(Player owner, string unitName, Tile tile) {
+		gameData.SpawnUnit(owner, gameData.unitPrototypes.Find(u => u.name == unitName), tile);
+		MapUnit unit = owner.units.Last();
+		unit.hitPointsRemaining = unit.maxHitPoints;
+		unit.OnBeginTurn();
+		return unit;
+	}
+
+	private Tile LandAt(int distance) {
+		Tile start = HumanCityTile();
+		return gameData.map.tiles
+			.Where(t => t.IsLand() && !t.HasCity() && t.unitsOnTile.Count == 0 && start.DistanceTo(t) == distance)
+			.First();
+	}
+
+	private Tile HumanCityTile() {
+		Tile tile = human.units[0].location;
+		if (!tile.HasCity()) {
+			CityInteractions.BuildCity(tile, human, "Airbase");
+		}
+		return tile;
+	}
+
+	[Fact]
+	public void TheAirRulesAreRead() {
+		UnitPrototype Unit(string name) => gameData.unitPrototypes.Find(u => u.name == name);
+
+		Assert.Equal(10, Unit("Bomber").operationalRange);
+		Assert.Contains(UnitAction.Bombing, Unit("Bomber").actions);
+		Assert.Contains(UnitAction.AirSuperiority, Unit("Fighter").actions);
+		Assert.DoesNotContain(UnitAction.AirSuperiority, Unit("Bomber").actions);
+		Assert.True(Unit("Stealth Bomber").stealth);
+		Assert.Equal(4, Unit("Mobile SAM").airDefense);
+		Assert.Equal(50, gameData.rules.InterceptChance);
+		Assert.Equal(5, gameData.rules.StealthInterceptChance);
+	}
+
+	[Fact]
+	public void PlanesFlyMissionsInsteadOfMoving() {
+		MapUnit bomber = Spawn(human, "Bomber", HumanCityTile());
+		Tile near = LandAt(3);
+		Tile far = LandAt(11);
+		Spawn(enemy, "Warrior", near);
+		Spawn(enemy, "Warrior", far);
+
+		Assert.Contains(UnitAction.Bombing, bomber.GetAvailableActions());
+		Assert.Contains(UnitAction.Rebase, bomber.GetAvailableActions());
+		Assert.DoesNotContain(UnitAction.AirSuperiority, bomber.GetAvailableActions());
+		Assert.True(bomber.CanBombTile(near));
+		// Beyond its operational range.
+		Assert.False(bomber.CanBombTile(far));
+	}
+
+	[Fact]
+	public void BombingTakesThePlanesTurn() {
+		MapUnit bomber = Spawn(human, "Bomber", HumanCityTile());
+		Tile target = LandAt(3);
+		MapUnit warrior = Spawn(enemy, "Warrior", target);
+
+		bomber.Bombard(target).Wait();
+
+		Assert.False(bomber.movementPoints.canMove);
+		Assert.False(bomber.CanFlyMission());
+		Assert.Empty(bomber.GetAvailableActions().Where(a => a == UnitAction.Bombing || a == UnitAction.Recon));
+	}
+
+	[Fact]
+	public void AFighterOnAirSuperiorityStaysOnIt() {
+		MapUnit fighter = Spawn(human, "Fighter", HumanCityTile());
+
+		fighter.StartAirSuperiority();
+
+		Assert.True(fighter.onAirSuperiority);
+		Assert.True(fighter.IsBusy());
+		fighter.OnBeginTurn();
+		Assert.True(fighter.onAirSuperiority);
+		fighter.Wake();
+		Assert.False(fighter.onAirSuperiority);
+	}
+
+	[Fact]
+	public void InterceptorsCoverHalfTheirRange() {
+		Tile city = HumanCityTile();
+		MapUnit fighter = Spawn(human, "Fighter", city);
+		fighter.StartAirSuperiority();
+		MapUnit bomber = Spawn(enemy, "Bomber", LandAt(5));
+
+		Assert.Equal(3, fighter.InterceptRange());
+		Assert.Same(fighter, AirDefense.Interceptor(gameData, bomber, LandAt(3)));
+		Assert.Null(AirDefense.Interceptor(gameData, bomber, LandAt(4)));
+
+		fighter.hasInterceptedThisTurn = true;
+		Assert.Null(AirDefense.Interceptor(gameData, bomber, LandAt(3)));
+	}
+
+	[Fact]
+	public void AnInterceptedPlaneNeverBombs() {
+		Tile city = HumanCityTile();
+		MapUnit fighter = Spawn(human, "Fighter", city);
+		fighter.StartAirSuperiority();
+		MapUnit bomber = Spawn(enemy, "Bomber", LandAt(5));
+
+		// A chance of 100% makes the fighter always take off.
+		gameData.rules.InterceptChance = 100;
+		AirDefense.Outcome outcome = AirDefense.Defend(gameData, bomber, LandAt(2), new Random(1));
+
+		Assert.NotEqual(AirDefense.Outcome.Through, outcome);
+		Assert.True(fighter.hasInterceptedThisTurn || !gameData.mapUnits.Contains(fighter));
+	}
+
+	[Fact]
+	public void AtMostFourGunsShootAtAPlane() {
+		Tile target = LandAt(2);
+		for (int i = 0; i < 6; ++i) {
+			Spawn(enemy, "Mobile SAM", target);
+		}
+		Spawn(enemy, "Warrior", target);
+
+		Assert.Equal(AirDefense.MaxAntiAircraftShots, AirDefense.AntiAircraft(target, human).Count);
+		Assert.All(AirDefense.AntiAircraft(target, human), u => Assert.Equal("Mobile SAM", u.unitType.name));
+	}
+
+	[Fact]
+	public void TheDogfightEndsWithOnePlaneDown() {
+		MapUnit fighter = Spawn(human, "Fighter", HumanCityTile());
+		MapUnit bomber = Spawn(enemy, "Bomber", LandAt(5));
+
+		MapUnit loser = AirDefense.Dogfight(fighter, bomber, new Random(7));
+
+		Assert.Equal(0, loser.hitPointsRemaining);
+		MapUnit winner = loser == fighter ? bomber : fighter;
+		Assert.True(winner.hitPointsRemaining > 0);
+	}
+
+	[Fact]
+	public void PlanesRebaseToOurCitiesWithinSixTimesTheirRange() {
+		MapUnit fighter = Spawn(human, "Fighter", HumanCityTile());
+		Tile other = LandAt(8);
+		CityInteractions.BuildCity(other, human, "Forward");
+
+		Assert.True(fighter.CanRebaseTo(other));
+		Assert.False(fighter.CanRebaseTo(LandAt(9)));
+
+		fighter.Rebase(other);
+
+		Assert.Same(other, fighter.location);
+		Assert.Contains(fighter, other.unitsOnTile);
+		Assert.False(fighter.movementPoints.canMove);
+	}
+
+	[Fact]
+	public void CarriersTakePlanesAndCarryThem() {
+		MapUnit fighter = Spawn(human, "Fighter", HumanCityTile());
+		Tile sea = gameData.map.tiles.First(t => t.IsWater() && t.DistanceTo(fighter.location) <= 10);
+		MapUnit carrier = Spawn(human, "Carrier", sea);
+
+		Assert.True(carrier.CanTransport());
+		Assert.True(fighter.CanRebaseTo(sea));
+		fighter.Rebase(sea);
+
+		Assert.Same(carrier, fighter.AirBaseCarrier());
+		Assert.Equal(carrier.Capacity() - 1, carrier.FreeCapacity());
+	}
+
+	[Fact]
+	public void TheAIBombsTheEnemyNearestItsCities() {
+		Tile enemyCity = LandAt(9);
+		CityInteractions.BuildCity(enemyCity, enemy, "Target");
+		Tile near = LandAt(2);
+		Spawn(enemy, "Warrior", near);
+		Tile ours = HumanCityTile();
+		MapUnit bomber = Spawn(human, "Bomber", ours);
+		human.tileKnowledge.AddTilesToKnown(gameData.map.tiles, recomputeActiveTiles: true);
+
+		Tile target = C7Engine.AI.UnitAI.AirAI.BombingTarget(gameData, human, bomber, [enemy]);
+
+		Assert.Same(near, target);
+	}
+
+	[Fact]
+	public async Task AnAIFighterFliesAirSuperiority() {
+		MapUnit fighter = Spawn(enemy, "Fighter", LandAt(4));
+		C7GameData.UnitAI ai = new C7Engine.AI.UnitAI.AirAI();
+
+		await ai.PlayTurn(enemy, fighter);
+
+		Assert.True(fighter.onAirSuperiority);
+	}
+
+	[Fact]
+	public async Task PrecisionBombingStrikesTheBuildingsOverTheGarrison() {
+		Tile cityTile = LandAt(5);
+		City city = CityInteractions.BuildCity(cityTile, enemy, "Target");
+		city.AddBuilding(gameData.Buildings.Find(b => b.name == "Barracks"));
+		MapUnit guard = Spawn(enemy, "Infantry", cityTile);
+		MapUnit f15 = Spawn(human, "F-15", HumanCityTile());
+		Assert.False(f15.CanPrecisionBombTile(cityTile));
+
+		human.knownTechs.Add(gameData.techs.First(t => t.CivilopediaEntry == "TECH_Smart_Weapons").id);
+		Assert.True(f15.CanPrecisionBombTile(cityTile));
+
+		bool HasBarracks() => city.GetBuildings().Any(b => b.building.name == "Barracks");
+		for (int i = 0; i < 30 && HasBarracks(); i++) {
+			f15.OnBeginTurn();
+			await f15.Bombard(cityTile, precision: true);
+			Assert.Equal(guard.maxHitPoints, guard.hitPointsRemaining);
+		}
+		Assert.False(HasBarracks());
+	}
+
+	[Fact]
+	public void ReconShowsTheSquareAndAroundIt() {
+		MapUnit fighter = Spawn(human, "Fighter", HumanCityTile());
+		Tile target = LandAt(5);
+
+		fighter.Recon(target);
+
+		Assert.Contains(target, human.tileKnowledge.AllKnownTiles());
+		Assert.False(fighter.movementPoints.canMove);
+	}
+}

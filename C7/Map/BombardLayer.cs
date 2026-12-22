@@ -39,11 +39,8 @@ public class BombardLayer : LooseLayer {
 		if (bombardInfo == null || bombardInfo.bombardingUnit.location != tile)
 			return;
 
-		var unit = bombardInfo.bombardingUnit;
-		var range = unit.unitType.bombardRange;
-		var reachableTiles = GetTileSquare(tile, range);
-		var targetTiles = reachableTiles.Where(t => unit.CanBombardTile(t));
-		var bombardTiles = targetTiles.ToHashSet();
+		var reachableTiles = GetTileSquare(tile, bombardInfo.Range);
+		var bombardTiles = bombardInfo.Candidates(reachableTiles).Where(bombardInfo.CanTarget).ToHashSet();
 
 		// Choose one of two cursors depending on mouse tile hover
 		if (bombardInfo.mouseTile != null) {
@@ -55,8 +52,9 @@ public class BombardLayer : LooseLayer {
 				DrawBombardDenyCursor();
 		}
 
-		// Draw bombard grid
-		foreach (var bt in reachableTiles) {
+		// Draw bombard grid. A rebase reaches too far to outline it all, so
+		// only the bases it can fly to are outlined.
+		foreach (var bt in bombardInfo.OutlinesRange ? reachableTiles : bombardTiles.ToList()) {
 			drawBombardTile(looseView, TileCenter(bt));
 		}
 	}

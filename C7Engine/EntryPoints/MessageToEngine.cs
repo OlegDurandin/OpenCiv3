@@ -100,6 +100,43 @@ namespace C7Engine {
 		}
 	}
 
+	// A plane's mission on a square: bombing, precision bombing, recon or
+	// rebasing there.
+	public class MsgAirMission : MessageToEngine {
+		private ID unitID;
+		private readonly int tileX;
+		private readonly int tileY;
+		private readonly UnitAction mission;
+
+		public MsgAirMission(ID unitID, Tile tile, UnitAction mission) {
+			this.unitID = unitID;
+			this.tileX = tile.XCoordinate;
+			this.tileY = tile.YCoordinate;
+			this.mission = mission;
+		}
+
+		public override async void process() {
+			MapUnit unit = EngineStorage.gameData.GetUnit(unitID);
+			Tile tile = EngineStorage.gameData.map.tileAt(tileX, tileY);
+			if (unit == null || tile == null) return;
+
+			switch (mission) {
+				case UnitAction.Bombing:
+					if (unit.CanBombTile(tile)) await unit.Bombard(tile);
+					break;
+				case UnitAction.PrecisionBombing:
+					if (unit.CanPrecisionBombTile(tile)) await unit.Bombard(tile, precision: true);
+					break;
+				case UnitAction.Recon:
+					unit.Recon(tile);
+					break;
+				case UnitAction.Rebase:
+					unit.Rebase(tile);
+					break;
+			}
+		}
+	}
+
 	public class MsgLoadToTransport : MessageToEngine {
 		private ILogger log = Log.ForContext<MsgLoadToTransport>();
 

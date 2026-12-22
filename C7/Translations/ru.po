@@ -2906,3 +2906,50 @@ msgid_plural "We have broken our word {0} times: no one will take our payments o
 msgstr[0] "Мы нарушили слово {0} раз: никто не примет от нас платежей на много ходов. Ближайшая метка снимется на ходу {1}."
 msgstr[1] "Мы нарушили слово {0} раза: никто не примет от нас платежей на много ходов. Ближайшая метка снимется на ходу {1}."
 msgstr[2] "Мы нарушили слово {0} раз: никто не примет от нас платежей на много ходов. Ближайшая метка снимется на ходу {1}."
+
+#. Air missions, as the Civ3 Civilopedia names them (C7Engine/Actions.cs)
+msgid "Bombing Mission"
+msgstr "Бомбардировка"
+
+msgid "Precision Bombing"
+msgstr "Точечный удар"
+
+msgid "Recon Mission"
+msgstr "Разведка"
+
+msgid "Air Superiority Mission"
+msgstr "Контроль воздушного пространства"
+
+msgid "Re-base"
+msgstr "Перебазирование"
+
+#. Air defence, C7Engine/C7GameData/AirDefense.cs and MapUnit_Bombard.cs
+msgid "Bombing run failed."
+msgstr "Бомбардировка не удалась."
+
+msgid "Bombing run successful! Enemy units injured."
+msgstr "Бомбардировка удалась! Вражеские юниты понесли потери."
+
+msgid "Bombing run successful! Destroyed {0}."
+msgstr "Бомбардировка удалась! Уничтожено: {0}."
+
+msgid "Our {0} intercepted an enemy {1}."
+msgstr "Наш юнит «{0}» перехватил вражеский «{1}»."
+
+msgid "Our {0} was shot down by an enemy {1}."
+msgstr "Наш юнит «{0}» сбит вражеским «{1}»."
+
+msgid "Our {0} was intercepted by an enemy {1} and shot it down."
+msgstr "Наш юнит «{0}» перехвачен вражеским «{1}», но сбил его."
+
+msgid "Our {0} was shot down over {1}."
+msgstr "Наш юнит «{0}» сбит над городом {1}."
+
+msgid "Our air defenses in {0} shot down an enemy {1}."
+msgstr "ПВО города {0} сбила вражеский «{1}»."
+
+msgid "Our {0} was driven off by the air defenses of {1}."
+msgstr "Наш юнит «{0}» отогнан ПВО города {1}."
+
+msgid "Our {0} shot down an enemy {1}."
+msgstr "Наш юнит «{0}» сбил вражеский «{1}»."

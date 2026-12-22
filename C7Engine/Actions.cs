@@ -71,6 +71,11 @@ public static class C7Action {
 	public const string UnitBuildArmy = "unit_build_army";
 	public const string UnitHurryBuilding = "unit_hurry_building";
 	public const string UnitScienceAge = "unit_science_age";
+	public const string UnitBombing = "unit_bombing";
+	public const string UnitPrecisionBombing = "unit_precision_bombing";
+	public const string UnitRecon = "unit_recon";
+	public const string UnitAirSuperiority = "unit_air_superiority";
+	public const string UnitRebase = "unit_rebase";
 
 	private static readonly Dictionary<string, UnitAction> toUnitAction = new() {
 		[UnitBuildCity] = UnitAction.BuildCity,
@@ -87,6 +92,11 @@ public static class C7Action {
 		[UnitBuildArmy] = UnitAction.BuildArmy,
 		[UnitHurryBuilding] = UnitAction.HurryBuilding,
 		[UnitScienceAge] = UnitAction.ScienceAge,
+		[UnitBombing] = UnitAction.Bombing,
+		[UnitPrecisionBombing] = UnitAction.PrecisionBombing,
+		[UnitRecon] = UnitAction.Recon,
+		[UnitAirSuperiority] = UnitAction.AirSuperiority,
+		[UnitRebase] = UnitAction.Rebase,
 	};
 
 	private static readonly Dictionary<string, string> toTooltip = new() {
@@ -119,6 +129,11 @@ public static class C7Action {
 		[UnitBuildArmy] = "Build Army",
 		[UnitHurryBuilding] = "Hurry Building",
 		[UnitScienceAge] = "Increase Scientific Output",
+		[UnitBombing] = "Bombing Mission",
+		[UnitPrecisionBombing] = "Precision Bombing",
+		[UnitRecon] = "Recon Mission",
+		[UnitAirSuperiority] = "Air Superiority Mission",
+		[UnitRebase] = "Re-base",
 	};
 
 	public static UnitAction? ToUnitAction(string action) {
