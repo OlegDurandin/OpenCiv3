@@ -116,6 +116,9 @@ public class Terraform {
 		return dataSource;
 	}
 
+	// Civ3's Clear Damage, which the Shift-D order repeats.
+	public bool CleansPollution() => UIAction == C7Action.UnitClearDamage;
+
 	public bool ProvidesRoad() {
 		if (Improvement == null) return false;
 

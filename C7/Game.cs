@@ -1468,6 +1468,10 @@ public partial class Game : Node {
 			new ActionToEngineMsg(() => CurrentlySelectedUnit.Automate()).send();
 		}
 
+		if (currentAction == C7Action.UnitAutomatePollution) {
+			new ActionToEngineMsg(() => CurrentlySelectedUnit.AutomatePollutionCleanup()).send();
+		}
+
 		if (currentAction == C7Action.UnitSentry) {
 			// unimplemented
 		}

@@ -823,7 +823,9 @@ namespace C7GameData {
 		public bool CanPerformTerraformAction(Terraform terraform, Tile tile) {
 			var containsTerraform = unitType.terraformActions.Contains(terraform);
 			var meetsRequirements = terraform.MeetsRequirements(owner, tile);
-			var hasCity = tile.HasCity();
+			// Pollution can fall on a city's own square; it's the only work
+			// done there.
+			var hasCity = tile.HasCity() && !terraform.CleansPollution();
 			return containsTerraform && meetsRequirements && !hasCity;
 		}
 
@@ -846,6 +848,11 @@ namespace C7GameData {
 
 		public bool canAutomate() {
 			return unitType.actions.Contains(UnitAction.Automate);
+		}
+
+		// Civ3's Shift-D: the worker cleans up pollution and nothing else.
+		public bool CanAutomatePollutionCleanup() {
+			return canAutomate() && unitType.terraformActions.Any(t => t.CleansPollution());
 		}
 
 		public bool canExplore() {
@@ -880,6 +887,9 @@ namespace C7GameData {
 			}
 			if (canAutomate()) {
 				result.Add(UnitAction.Automate);
+			}
+			if (CanAutomatePollutionCleanup()) {
+				result.Add(UnitAction.AutomatePollution);
 			}
 
 			if (CanBoardTransportOnTile(this.location) && this.loadedOnUnitId == null) {

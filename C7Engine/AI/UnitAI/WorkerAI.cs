@@ -15,7 +15,16 @@ namespace C7Engine {
 			data = d;
 		}
 
-		public static WorkerAIData MakeAiData(MapUnit unit, Player player) {
+		public bool PollutionOnly => data?.pollutionOnly ?? false;
+
+		public static WorkerAIData MakeAiData(MapUnit unit, Player player, bool pollutionOnly = false) {
+			if (pollutionOnly) {
+				List<Tile> polluted = EngineStorage.gameData.map.tiles
+					.Where(t => t.HasPollution() && t.OwningPlayer() == player)
+					.ToList();
+				return GetPlanToImproveNearestUnimproved(unit, player, polluted, pollutionOnly: true);
+			}
+
 			// First, check if there are any tiles our civ works that we can
 			// improve.
 			List<Tile> highPriorityTiles = new();
@@ -73,7 +82,7 @@ namespace C7Engine {
 			//
 			// This also functions as a way to build a road network, since we
 			// will eventually road between all worked tiles of all cities.
-			Terraform? improvement = GetTileImprovement(unit.location, unit);
+			Terraform? improvement = GetTileImprovement(unit.location, unit, data.pollutionOnly);
 			if (improvement != null) {
 				return PerformWorkerMove(unit, improvement);
 			}
@@ -81,9 +90,13 @@ namespace C7Engine {
 			return this.TryToMoveAlongPath(unit, ref data.pathToDestination);
 		}
 
-		private static Terraform? GetTileImprovement(Tile t, MapUnit unit) {
+		private static Terraform? GetTileImprovement(Tile t, MapUnit unit, bool pollutionOnly = false) {
 			if (!t.IsLand()) {
 				return null;
+			}
+			if (pollutionOnly) {
+				return EngineStorage.gameData.Terraforms
+					.FirstOrDefault(tf => tf.CleansPollution() && unit.CanPerformTerraformAction(tf, t));
 			}
 
 			HashSet<Terraform> accessibleTerraforms = EngineStorage.gameData.Terraforms
@@ -125,17 +138,19 @@ namespace C7Engine {
 
 		// Given a list of tile candidates, return a plan to improve the nearest
 		// unimproved tile.
-		private static WorkerAIData? GetPlanToImproveNearestUnimproved(MapUnit unit, Player player, List<Tile> tiles) {
+		private static WorkerAIData? GetPlanToImproveNearestUnimproved(MapUnit unit, Player player, List<Tile> tiles,
+				bool pollutionOnly = false) {
 			List<Tile> nearestTiles =
 				tiles.OrderBy(x => x.DistanceTo(unit.location))
 					.ThenByDescending(x => CityTileAssignmentAI.CalculateTileYieldScore(x, 2, player))
 					.ToList();
 			foreach (Tile t in nearestTiles) {
-				Terraform? improvement = GetTileImprovement(t, unit);
+				Terraform? improvement = GetTileImprovement(t, unit, pollutionOnly);
 				if (improvement != null) {
 					WorkerAIData result = new () {
 						workerMove = improvement,
 						destination = t,
+						pollutionOnly = pollutionOnly,
 					};
 					log.Information($"Set AI for unit at {unit.location} to {improvement} with destination of " + result.destination);
 
