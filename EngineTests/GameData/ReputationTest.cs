@@ -38,6 +38,16 @@ public class ReputationTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void TheNextMarkFadesFiftyTurnsAfterTheLast() {
+		Assert.Equal(0, Reputation.TurnsUntilAMarkFades(other, gameData.turn));
+		Treaties.Sign(gameData, ai, other, new TradeOffer { rightOfPassage = true });
+		other.DeclareWarOn(ai, gameData.turn);
+
+		Assert.Equal(Reputation.MarkFadesAfterTurns, Reputation.TurnsUntilAMarkFades(other, gameData.turn));
+		Assert.Equal(10, Reputation.TurnsUntilAMarkFades(other, gameData.turn + Reputation.MarkFadesAfterTurns - 10));
+	}
+
+	[Fact]
 	public void AWarWithNothingSignedKeepsOnesWord() {
 		other.DeclareWarOn(ai, gameData.turn);
 
