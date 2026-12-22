@@ -40,6 +40,8 @@ public partial class ForeignAdvisor : Control {
 	private Theme _smallTextTheme = new();
 	private Button _espionageButton = new();
 	private EspionagePanel _espionage = new();
+	private Button _dealsButton = new();
+	private DealsPanel _deals = new();
 
 	private enum Tab { Treaties, Trades, Details }
 	private Tab _tab = Tab.Treaties;
@@ -100,6 +102,7 @@ public partial class ForeignAdvisor : Control {
 		_espionageButton.Theme = buttonTheme;
 		_espionageButton.Pressed += () => {
 			if (_selected != null) {
+				_deals.Hide();
 				_espionage.Open(_selected);
 			}
 		};
@@ -113,6 +116,22 @@ public partial class ForeignAdvisor : Control {
 			RefreshTab(gd);
 		});
 		background.AddChild(_espionage);
+
+		// Every deal in force, with everyone.
+		_dealsButton.Text = Localization.Tr("All deals");
+		_dealsButton.Position = tabsPosition + new Vector2(10, 276);
+		_dealsButton.Size = new Vector2(205, 30);
+		_dealsButton.FocusMode = FocusModeEnum.None;
+		_dealsButton.Theme = buttonTheme;
+		_dealsButton.Pressed += () => {
+			_espionage.Hide();
+			EngineStorage.ReadGameData(_deals.Open);
+		};
+		background.AddChild(_dealsButton);
+
+		_deals.Position = new Vector2(250, 170);
+		_deals.Hide();
+		background.AddChild(_deals);
 	}
 
 	private void CreateTabs(Vector2 tabsPosition) {
@@ -180,7 +199,9 @@ public partial class ForeignAdvisor : Control {
 			BuildLeaders(gameData, player, known);
 			RefreshTab(gameData);
 			_espionage.Hide();
+			_deals.Hide();
 			_espionageButton.Visible = EspionageAvailable(gameData, player);
+			_dealsButton.Visible = known.Count > 0;
 
 			List<Player> enemies = known.Where(p => PlayerRelationship.AtWar(player, p)).ToList();
 			_dialogBoxLabel.Text = known.Count == 0
@@ -205,6 +226,7 @@ public partial class ForeignAdvisor : Control {
 	// status box.
 	public void OpenEspionage() {
 		if (_espionageButton.Visible && _selected != null) {
+			_deals.Hide();
 			_espionage.Open(_selected);
 		}
 	}
@@ -348,7 +370,7 @@ public partial class ForeignAdvisor : Control {
 		_tabText.Text = string.Join("\n", lines);
 	}
 
-	private static string ResourceName(GameData gameData, string key) {
+	public static string ResourceName(GameData gameData, string key) {
 		Resource r = gameData.Resources.Find(x => x.Key == key);
 		return r != null ? TrName(r.Name) : key;
 	}
@@ -366,6 +388,14 @@ public partial class ForeignAdvisor : Control {
 			yield return Localization.Tr("They have an embassy with us.");
 		}
 
+		foreach (string line in DealLines(gameData, viewer, civ)) {
+			yield return line;
+		}
+	}
+
+	// The agreements and the deals over turns in force between the two,
+	// with the turns each has left.
+	public static IEnumerable<string> DealLines(GameData gameData, Player viewer, Player civ) {
 		foreach (MultiTurnDeal agreement in Treaties.AgreementsBetween(viewer, civ)) {
 			string label = Diplomacy.AgreementLabel(Treaties.OfferFor(agreement, gameData));
 			int turns = agreement.TurnsRemaining(gameData.turn);
