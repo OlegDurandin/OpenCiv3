@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using C7Engine;
 using Serilog;
@@ -29,6 +30,11 @@ public static class Reputation {
 	}
 
 	public static bool TrustedWithCredit(Player p) => p.dealsBroken == 0;
+
+	// The turns until the player's next mark fades, or 0 if it has none.
+	public static int TurnsUntilAMarkFades(Player p, int turn) {
+		return p.dealsBroken == 0 ? 0 : Math.Max(1, p.lastWordBrokenTurn + MarkFadesAfterTurns - turn);
+	}
 
 	// Each turn, a civ that has kept its word long enough loses a mark.
 	public static void DoTurn(GameData gameData) {

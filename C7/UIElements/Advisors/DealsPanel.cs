@@ -60,6 +60,16 @@ public partial class DealsPanel : Panel {
 		AddChild(close);
 	}
 
+	// How far our word is trusted (see Reputation).
+	public static string ReputationLine(GameData gameData, Player viewer) {
+		if (Reputation.TrustedWithCredit(viewer)) {
+			return Localization.Tr("Our word is good: others trust us to pay over time.");
+		}
+		return TrPlural("We have broken our word {0} time: no one will take our payments over time. The next mark fades on turn {1}.",
+			"We have broken our word {0} times: no one will take our payments over time. The next mark fades on turn {1}.",
+			viewer.dealsBroken, gameData.turn + Reputation.TurnsUntilAMarkFades(viewer, gameData.turn));
+	}
+
 	public void Open(GameData gameData) {
 		Player viewer = gameData.GetFirstHumanPlayer();
 		List<string> lines = new();
@@ -87,6 +97,8 @@ public partial class DealsPanel : Panel {
 			lines.Add("");
 			lines.Add(TrFormat("Each turn we get {0} gold and pay {1}.", income, payments));
 		}
+		lines.Add("");
+		lines.Add(ReputationLine(gameData, viewer));
 		_text.Text = string.Join("\n", lines);
 		Show();
 	}
