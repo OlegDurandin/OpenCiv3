@@ -3159,3 +3159,27 @@ msgstr "Ваша культура:"
 #. C7Engine/C7GameData/Victory/CulturalVictory.cs
 msgid "...and twice the culture of any other civilization"
 msgstr "...и вдвое больше любого соперника"
+
+#. C7/UIElements/NewGame/PlayerSetup.cs
+msgid "Allow Wonder Victory"
+msgstr "Победа по чудесам"
+
+#. A kind of victory: the game ends when the last great wonder is built.
+msgid "Wonder"
+msgstr "По чудесам"
+
+#. C7Engine/C7GameData/Victory/WonderVictory.cs
+msgid "Great wonders in all:"
+msgstr "Всего великих чудес:"
+
+#. C7Engine/C7GameData/Victory/WonderVictory.cs
+msgid "Wonders built:"
+msgstr "Построено чудес:"
+
+#. C7Engine/C7GameData/Victory/WonderVictory.cs
+msgid "Your wonders:"
+msgstr "Ваших чудес:"
+
+#. C7Engine/C7GameData/Victory/WonderVictory.cs
+msgid "The game ends when the last is built; the best score wins."
+msgstr "Игра закончится с последним чудом; победит лучший счёт."
