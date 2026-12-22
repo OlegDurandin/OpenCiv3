@@ -130,6 +130,22 @@ namespace C7GameData {
 			return !this.IsBusy() && this.movementPoints.canMove && !this.IsInArmy();
 		}
 
+		// Hands the unit to another player, keeping its nationality.
+		public void ChangeOwner(Player newOwner) {
+			Player previousOwner = owner;
+			// Detach the unit from its previous owner's AI and unit list.
+			if (currentAI != null) {
+				currentAI.UpdateOnDeath();
+				currentAI = null;
+			}
+			previousOwner.units.Remove(this);
+			owner = newOwner;
+			newOwner.AddUnit(this);
+
+			previousOwner.tileKnowledge.RecomputeActiveTiles();
+			newOwner.tileKnowledge.RecomputeActiveTiles();
+		}
+
 		public bool IsCaptive() {
 			return !string.Equals(this.nationality.name, this.owner.civilization.name, StringComparison.CurrentCultureIgnoreCase);
 		}

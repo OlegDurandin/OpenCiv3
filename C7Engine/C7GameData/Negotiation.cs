@@ -23,6 +23,7 @@ public static class Negotiation {
 			items.Add(new TradeOffer { territoryMap = true });
 		}
 		items.AddRange(Trade.ContactsFor(gameData, giver, receiver).Select(p => new TradeOffer { contacts = { p } }));
+		items.AddRange(Trade.WorkersFor(giver).Select(w => new TradeOffer { workers = { w } }));
 		return items;
 	}
 
@@ -32,6 +33,7 @@ public static class Negotiation {
 		to.worldMap |= item.worldMap;
 		to.territoryMap |= item.territoryMap;
 		to.contacts.AddRange(item.contacts);
+		to.workers.AddRange(item.workers);
 	}
 
 	private static TradeOffer AgreementsOf(TradeOffer offer) {

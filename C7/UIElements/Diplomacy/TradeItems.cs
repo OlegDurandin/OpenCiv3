@@ -26,6 +26,7 @@ public class TradeItems {
 	public readonly bool territoryMap;
 	public readonly List<Player> contacts;
 	public readonly List<City> cities;
+	public readonly List<MapUnit> workers;
 	public readonly Treaties.Options agreements;
 
 	public TradeItems(GameData gameData, Player giver, Player receiver, List<Tech> techs) {
@@ -39,6 +40,7 @@ public class TradeItems {
 		territoryMap = Trade.CanGiveTerritoryMap(giver, receiver);
 		contacts = Trade.ContactsFor(gameData, giver, receiver);
 		cities = Trade.CitiesFor(giver);
+		workers = Trade.WorkersFor(giver);
 		agreements = Treaties.Available(gameData, giver, receiver);
 	}
 
@@ -74,6 +76,7 @@ public class TradeItems {
 	public static string Key(Resource r) => "res:" + r.Key;
 	public static string Key(Player p) => "contact:" + p.id;
 	public static string Key(City c) => "city:" + c.id;
+	public static string Key(MapUnit u) => "worker:" + u.id;
 
 	// Every item but the gold, which the player types in.
 	public IEnumerable<string> ItemKeys() {
@@ -84,6 +87,7 @@ public class TradeItems {
 			.Concat(territoryMap ? new[] { TerritoryMapKey } : Array.Empty<string>())
 			.Concat(contacts.Select(Key))
 			.Concat(cities.Select(Key))
+			.Concat(workers.Select(Key))
 			.Concat(AgreementKeys());
 	}
 
@@ -98,7 +102,8 @@ public class TradeItems {
 			_ when offer.allianceAgainst != null && key == AllianceKey(offer.allianceAgainst) => true,
 			_ when offer.embargoAgainst != null && key == EmbargoKey(offer.embargoAgainst) => true,
 			_ => offer.techs.Any(t => Key(t) == key) || offer.resources.Any(r => Key(r) == key)
-				|| offer.contacts.Any(p => Key(p) == key) || offer.cities.Any(c => Key(c) == key),
+				|| offer.contacts.Any(p => Key(p) == key) || offer.cities.Any(c => Key(c) == key)
+				|| offer.workers.Any(w => Key(w) == key),
 		};
 	}
 
@@ -146,6 +151,10 @@ public class TradeItems {
 		if (city != null) {
 			offer.cities.Add(city);
 		}
+		MapUnit worker = workers.Find(w => Key(w) == key);
+		if (worker != null) {
+			offer.workers.Add(worker);
+		}
 	}
 
 	public void RemoveFrom(TradeOffer offer, string key) {
@@ -179,6 +188,7 @@ public class TradeItems {
 		offer.resources.RemoveAll(r => Key(r) == key);
 		offer.contacts.RemoveAll(p => Key(p) == key);
 		offer.cities.RemoveAll(c => Key(c) == key);
+		offer.workers.RemoveAll(w => Key(w) == key);
 	}
 
 	// The name of an item in the list of what could be offered.
@@ -216,6 +226,11 @@ public class TradeItems {
 		City city = cities.Find(c => Key(c) == key);
 		if (city != null) {
 			return TrFormat("{0} (size {1})", city.name, city.residents.Count);
+		}
+		int workerIndex = workers.FindIndex(w => Key(w) == key);
+		if (workerIndex >= 0) {
+			// Numbered, as there may be several alike.
+			return $"{workers[workerIndex].GetDisplayName()} {workerIndex + 1}";
 		}
 		Player contact = contacts.Find(p => Key(p) == key);
 		return contact != null ? TrName(contact.civilization.name) : key;

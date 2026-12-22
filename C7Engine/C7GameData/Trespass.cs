@@ -128,6 +128,9 @@ public static class Trespass {
 		return unit.IsWaterUnit() ? tile.IsWater() || ownCity : tile.IsLand();
 	}
 
+	// Puts the unit, with whatever it carries, on the square.
+	public static void MoveTo(MapUnit unit, Tile destination) => Relocate(unit, destination);
+
 	private static void Relocate(MapUnit unit, Tile destination) {
 		Tile origin = unit.location;
 		List<MapUnit> group = new() { unit };

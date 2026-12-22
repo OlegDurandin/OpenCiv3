@@ -27,6 +27,9 @@ namespace C7GameData {
 		// Cities the giver hands over, never its capital (see Trade.CitiesFor).
 		public List<City> cities = new();
 
+		// Workers in the giver's capital (see Trade.WorkersFor).
+		public List<MapUnit> workers = new();
+
 		// Agreements, which bind both sides: the deal screen puts them in
 		// both offers (see Treaties).
 		public bool rightOfPassage = false;
@@ -61,6 +64,9 @@ namespace C7GameData {
 			foreach (City c in cities) {
 				result += Trade.CityValue(c, p);
 			}
+			foreach (MapUnit w in workers) {
+				result += Trade.WorkerValue(w);
+			}
 
 			return result;
 		}
@@ -68,7 +74,7 @@ namespace C7GameData {
 		// Whether nothing is offered, not counting a peace treaty.
 		public bool IsEmpty() {
 			return (gold ?? 0) == 0 && techs.Count == 0 && (goldPerTurn ?? 0) == 0 && resources.Count == 0
-				&& !worldMap && !territoryMap && contacts.Count == 0 && cities.Count == 0;
+				&& !worldMap && !territoryMap && contacts.Count == 0 && cities.Count == 0 && workers.Count == 0;
 		}
 
 		public bool HasAgreements() {
@@ -89,6 +95,7 @@ namespace C7GameData {
 			territoryMap = false;
 			contacts.Clear();
 			cities.Clear();
+			workers.Clear();
 		}
 
 		// Makes this offer the same as the other, keeping this object (the
@@ -108,6 +115,7 @@ namespace C7GameData {
 			territoryMap = other.territoryMap;
 			contacts.AddRange(other.contacts);
 			cities.AddRange(other.cities);
+			workers.AddRange(other.workers);
 		}
 
 		public override string ToString() {
@@ -133,6 +141,7 @@ namespace C7GameData {
 			}
 			pieces.AddRange(contacts.Select(c => $"contact with {c}"));
 			pieces.AddRange(cities.Select(c => $"city of {c.name}"));
+			pieces.AddRange(workers.Select(w => $"worker {w.id}"));
 			if (rightOfPassage) {
 				pieces.Add("right of passage");
 			}

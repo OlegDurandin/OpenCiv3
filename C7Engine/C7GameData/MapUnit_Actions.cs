@@ -571,19 +571,7 @@ public partial class MapUnit {
 				!mu.unitType.isLeader && !mu.IsArmy() &&
 				attacker.owner.HasRequiredTechnology(mu.unitType) &&
 				mu.unitType.producibleBy.Contains(attacker.owner.civilization)) {
-				Player previousOwner = mu.owner;
-
-				// Detach the unit from its previous owner's AI and unit list, and hand it to the attacker.
-				if (mu.currentAI != null) {
-					mu.currentAI.UpdateOnDeath();
-					mu.currentAI = null;
-				}
-				previousOwner.units.Remove(mu);
-				mu.owner = attacker.owner;
-				attacker.owner.AddUnit(mu);
-
-				previousOwner.tileKnowledge.RecomputeActiveTiles();
-				attacker.owner.tileKnowledge.RecomputeActiveTiles();
+				mu.ChangeOwner(attacker.owner);
 			}
 			// Otherwise, destroy the unit
 			else mu.RemoveFromPlay();
