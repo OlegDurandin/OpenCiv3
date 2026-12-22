@@ -31,6 +31,7 @@ namespace C7GameData.Save {
 			TacticalMissile,
 			ICBM,
 			Immobile,
+			Draftable,
 		}
 
 		public string name { get; set; }

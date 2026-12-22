@@ -3001,3 +3001,27 @@ msgstr "Наши войска сгорели в потоке лавы!"
 #. {0} is a city name.
 msgid "{0} is torched by the volcanic eruption!"
 msgstr "Город {0} уничтожен извержением вулкана!"
+
+#. The draft, C7Engine/C7GameData/Draft.cs
+msgid "We do not know how to draft citizens yet."
+msgstr "Мы ещё не умеем призывать граждан на военную службу."
+
+msgid "Our government does not allow the draft."
+msgstr "Наша форма правления не допускает призыва."
+
+msgid "This city has drafted all it may this turn."
+msgstr "Этот город уже провёл весь допустимый призыв в этот ход."
+
+#. {0} is a city size.
+msgid "Only a city of size {0} or more may draft."
+msgstr "Призыв возможен только в городе с населением от {0}."
+
+msgid "Only our own people may be drafted."
+msgstr "Призвать можно только своих граждан."
+
+msgid "There is no unit to draft."
+msgstr "Некого призывать: нет подходящего юнита."
+
+#. C7/UIElements/CityScreen/CityScreen.cs, tooltip of the draft button. {0} is a unit, {1} a number of turns.
+msgid "Draft a citizen into the army as a {0}. Costs one citizen and leaves one unhappy for {1} turns."
+msgstr "Призвать жителя в армию: {0}. Город теряет жителя, а один житель будет недоволен {1} ходов."

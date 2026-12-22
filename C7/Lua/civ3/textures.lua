@@ -420,6 +420,20 @@ textures.icons = {
 textures.city_screen = {
   background = "Art/city screen/background.pcx",
   buttons = {
+    draft = {
+      normal = {
+        path = "Art/city screen/draftButton.pcx",
+        crop_region = { 1, 1, 19, 19 },
+      },
+      hover = {
+        path = "Art/city screen/draftButton.pcx",
+        crop_region = { 21, 1, 19, 19 },
+      },
+      pressed = {
+        path = "Art/city screen/draftButton.pcx",
+        crop_region = { 41, 1, 19, 19 },
+      },
+    },
     close = {
       normal = {
         path = CITY_BUTTONS,
