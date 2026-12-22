@@ -52,12 +52,21 @@ public class TradeItems {
 		if (agreements.mutualProtection) {
 			keys.Add(MutualProtectionKey);
 		}
-		keys.AddRange(agreements.allianceTargets.Select(AllianceKey));
-		keys.AddRange(agreements.embargoTargets.Select(EmbargoKey));
+		keys.AddRange(AllianceKeys());
+		keys.AddRange(EmbargoKeys());
 		return keys;
 	}
 
+	public IEnumerable<string> AllianceKeys() => agreements.allianceTargets.Select(AllianceKey);
+	public IEnumerable<string> EmbargoKeys() => agreements.embargoTargets.Select(EmbargoKey);
+
 	public bool IsAgreement(string key) => AgreementKeys().Contains(key);
+
+	// The civ an alliance or an embargo is against, or null.
+	public Player AgreementTarget(string key) {
+		return agreements.allianceTargets.Find(p => AllianceKey(p) == key)
+			?? agreements.embargoTargets.Find(p => EmbargoKey(p) == key);
+	}
 
 	public static string Key(Tech t) => "tech:" + t.Name;
 	public static string Key(Resource r) => "res:" + r.Key;

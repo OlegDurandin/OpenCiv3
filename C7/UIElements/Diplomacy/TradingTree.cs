@@ -13,6 +13,9 @@ public partial class TradingTree : Tree {
 	Dictionary<TreeItem, string> itemKeys = new();
 	TreeItem diplomacyHeader;
 	TreeItem peaceTreaty;
+	// Alliances and embargoes, one per civ, go under a header of their own
+	// with only the civ's name: in full their labels don't fit the tree.
+	List<TreeItem> agreementGroups = new();
 
 	TradeItems items;
 	TradeOffer currentOffer;
@@ -41,9 +44,11 @@ public partial class TradingTree : Tree {
 			peaceTreaty = this.CreateItem(diplomacyHeader);
 			peaceTreaty.SetText(0, Tr("Peace Treaty"));
 		} else {
-			foreach (string key in agreementKeys) {
+			foreach (string key in agreementKeys.Where(k => items.AgreementTarget(k) == null)) {
 				AddItem(diplomacyHeader, key);
 			}
+			AddAgreementGroup("alliances", Tr("Alliance against"), items.AllianceKeys());
+			AddAgreementGroup("embargoes", Tr("Embargo against"), items.EmbargoKeys());
 		}
 
 		TreeItem goldHeader = AddHeader(root, "gold", TrFormat("Gold ({0} in treasury)", items.gold));
@@ -76,10 +81,26 @@ public partial class TradingTree : Tree {
 		return header;
 	}
 
-	private void AddItem(TreeItem header, string key) {
+	private void AddItem(TreeItem header, string key, string text = null) {
 		TreeItem item = this.CreateItem(header);
-		item.SetText(0, items.Label(key));
+		item.SetText(0, text ?? items.Label(key));
+		item.SetTooltipText(0, items.Label(key));
 		itemKeys[item] = key;
+	}
+
+	private void AddAgreementGroup(string name, string text, IEnumerable<string> keys) {
+		List<string> list = keys.ToList();
+		if (list.Count == 0) {
+			return;
+		}
+		TreeItem group = this.CreateItem(diplomacyHeader);
+		group.SetText(0, text);
+		group.Collapsed = true;
+		headers[name] = group;
+		agreementGroups.Add(group);
+		foreach (string key in list) {
+			AddItem(group, key, TrName(items.AgreementTarget(key).civilization.name));
+		}
 	}
 
 	// A header with its items, if there are any.
@@ -153,6 +174,9 @@ public partial class TradingTree : Tree {
 		}
 		foreach ((TreeItem item, string key) in itemKeys) {
 			item.Visible = !items.IsIn(currentOffer, key);
+		}
+		foreach (TreeItem group in agreementGroups) {
+			group.Visible = !needsPeaceTreaty && group.GetChildren().Any(c => c.Visible);
 		}
 	}
 
