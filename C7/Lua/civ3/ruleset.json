@@ -12559,6 +12559,8 @@
     "sinkingChanceForSeafaringCivs": 0.25,
     "allowCulturalConversions": true,
     "cultureFlipDivisor": 2000,
+    "eruptionPeriod": 5000,
+    "meltdownChancePercent": 50,
     "culturalOpinions": [
       {
         "name": "In Awe Of",

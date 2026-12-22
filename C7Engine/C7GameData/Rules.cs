@@ -122,6 +122,15 @@ namespace C7GameData {
 		// nuclear missile aimed at one of its cities: the Civilopedia's 75%.
 		public int MissileInterceptChance = 75;
 
+		// Each volcano erupts at least once in this many years (the editor's
+		// Disasters page; 5000 in Conquests).
+		public int EruptionPeriod = 5000;
+
+		// The chance a turn that a nuclear plant melts down in a city kept in
+		// civil disorder through a whole turn (the manual's 50%, per the
+		// CivFanatics power plant article).
+		public int MeltdownChancePercent = 50;
+
 		public int MinimumPopulationForWeLoveTheKing = 6; // smallest city that can celebrate "We Love the King Day"
 	}
 }

@@ -99,6 +99,8 @@ namespace C7Engine {
 				Trade.ExpireDeals(gameData);
 				Espionage.DoTurn(gameData);
 				Reputation.DoTurn(gameData);
+				NuclearMeltdown.DoTurn(gameData, GameData.rng);
+				Volcanoes.DoTurn(gameData, GameData.rng);
 				CityPollution.DoTurn(gameData, GameData.rng);
 				GlobalWarming.DoTurn(gameData, GameData.rng);
 				await UnitedNations.DoTurn(gameData);

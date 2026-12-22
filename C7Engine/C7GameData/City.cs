@@ -89,6 +89,9 @@ namespace C7GameData {
 		public int confusedCitizens = 0;
 
 		public bool isInCivilDisorder = false;
+
+		// How many turns in a row the city has started in civil disorder.
+		public int turnsInCivilDisorder = 0;
 		public bool hasFreshwaterAccess => location.BordersRiver() || location.NeighborsFreshWater();
 		public int goldOnDestruction => (int)((float)owner.gold * residents.Count / owner.cities.Sum(c => c.residents.Count()));
 
@@ -799,6 +802,14 @@ namespace C7GameData {
 		private void RemoveCitizenAt(int index) {
 			residents[index].tileWorked.personWorkingTile = null;
 			residents.RemoveAt(index);
+		}
+
+		// A citizen dies, for example working a square the lava runs over.
+		public void RemoveCitizen(CityResident resident) {
+			int index = residents.IndexOf(resident);
+			if (index >= 0 && residents.Count > 1) {
+				RemoveCitizenAt(index);
+			}
 		}
 
 		public void AddCitizen(CityResident cr) {

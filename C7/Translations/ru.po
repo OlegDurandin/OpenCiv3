@@ -2983,3 +2983,21 @@ msgstr "Близ города {0} появилось загрязнение!"
 #. C7/UIElements/CityScreen/CityScreen.cs, tooltip of the pollution triangles
 msgid "Pollution: {0}% chance a turn"
 msgstr "Загрязнение: {0}% вероятности за ход"
+
+#. {0} is a city name. C7Engine/C7GameData/NuclearMeltdown.cs
+msgid "The nuclear plant in {0} has melted down! Half of the people are dead."
+msgstr "Авария на АЭС в городе {0}! Погибла половина жителей."
+
+#. C7Engine/C7GameData/Volcanoes.cs
+msgid "A volcano is now active!"
+msgstr "Вулкан проснулся!"
+
+msgid "The volcano has erupted!"
+msgstr "Началось извержение вулкана!"
+
+msgid "Our units were burned to a crisp by a lava flow!"
+msgstr "Наши войска сгорели в потоке лавы!"
+
+#. {0} is a city name.
+msgid "{0} is torched by the volcanic eruption!"
+msgstr "Город {0} уничтожен извержением вулкана!"

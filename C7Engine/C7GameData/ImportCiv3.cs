@@ -2317,6 +2317,9 @@ namespace C7GameData {
 			save.Rules.ForestValueInShields = rule.ForestValueInShields;
 			save.Rules.CitizenValueInShields = rule.CitizenValueInShields;
 			save.Rules.TurnPenaltyForEachHurrySacrifice = rule.TurnPenaltyForEachHurrySacrifice;
+			if ((biq.Game ?? defaultBiq.Game) is { Length: > 0 } games && games[0].EruptionPeriod > 0) {
+				save.Rules.EruptionPeriod = games[0].EruptionPeriod;
+			}
 			save.GameDifficulty = save.Difficulties[rule.DefaultDifficultyLevel];
 			if (rule.StartUnitType1 >= 0) {
 				save.Rules.StartUnitType1 = theBiq.Prto[rule.StartUnitType1].Name;
