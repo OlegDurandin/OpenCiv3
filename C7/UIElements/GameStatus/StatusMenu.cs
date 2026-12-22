@@ -10,6 +10,7 @@ public partial class StatusMenu : Control {
 	[Export] ConsoleButton openDiplomacy;
 	[Export] ConsoleButton openEspionage;
 	[Export] ConsoleButton openPalaceScreen;
+	[Export] ConsoleButton openVictoryStatus;
 	[Export] Advisors advisors;
 
 	[Export] PopupOverlay popupOverlay;
@@ -22,6 +23,9 @@ public partial class StatusMenu : Control {
 		};
 		openPalaceScreen.Pressed += () => {
 			EmitSignal(SignalName.ShowGameView, C7Action.ShowPalaceView);
+		};
+		openVictoryStatus.Pressed += () => {
+			EmitSignal(SignalName.ShowGameView, C7Action.ShowVictoryStatusView);
 		};
 	}
 
@@ -52,6 +56,7 @@ public partial class StatusMenu : Control {
 
 			// TODO: Don't show the palace button if the player can't start building the palace
 			openPalaceScreen.ShowButton();
+			openVictoryStatus.ShowButton();
 		});
 	}
 
