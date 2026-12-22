@@ -507,6 +507,7 @@ namespace C7GameData {
 				ReverseCaptureTheFlag = game.ReverseCaptureTheFlag,
 				// "Coalition" rather than "Individual" on the Locked Alliances page.
 				CoalitionVictory = game.AllianceVictoryType == 1,
+				RespawnAI = game.RespawnAiPlayers,
 			};
 		}
 
@@ -535,6 +536,7 @@ namespace C7GameData {
 				CaptureTheFlag = game.CaptureTheFlag, // 'Capture the Unit', 'Capture the Princess'
 				ReverseCaptureTheFlag = game.ReverseCaptureTheFlag,
 				CoalitionVictory = biq.Game[0].AllianceVictoryType == 1,
+				RespawnAI = game.RespawnAiPlayers,
 			};
 
 			if (game.Winner > -1) {
@@ -792,6 +794,7 @@ namespace C7GameData {
 				player.taxRate = leader.TaxRate;
 				player.governmentId = save.Governments[leader.Government].id;
 				player.hasVictoriousArmy = leader.HasVictoriousArmy;
+				player.hasRespawned = leader.HasRespawned;
 				player.inAnarchyUntilTurn = save.TurnNumber + leader.AnarchyTurnsLeft;
 				player.goldenAgeEnds = leader.GoldenAgeEndTurn;
 				player.primaryColorIndex = leader.Color;
@@ -1309,6 +1312,65 @@ namespace C7GameData {
 					save.Units.Add(createUnitAtLocation(player, theBiq.Prto[type].Name, type, regular.key, regular.baseHitPoints, starting_location.X, starting_location.Y));
 				}
 			}
+
+			PlaceKings(theBiq, createUnitAtLocation);
+		}
+
+		// "Auto Place King Units (Scenario Properties): When selected, this
+		// option allows the placement of King Units on the scenario map." A
+		// regicide scenario such as Sengoku places none of its own, so each
+		// civilization gets its king, or kings under mass regicide, in its
+		// capital, or else on its starting location. Without regicide we
+		// place none (our choice: kings only matter in those modes), nor for
+		// a civilization the scenario already gave one.
+		private void PlaceKings(BiqData theBiq, Func<SavePlayer, string, int, string, int, int, int, SaveUnit> createUnitAtLocation) {
+			if (biq.Game == null || biq.Game.Length == 0 || biq.Game[0].AutoPlaceKings != 1) {
+				return;
+			}
+			GAME game = biq.Game[0];
+			int kings = Regicide.StartingKings(new VictoryConditions { Regicide = game.Regicide, MassRegicide = game.MassRegicide }, save.Rules);
+			RACE[] races = (biq.Race ?? defaultBiq.Race);
+			ExperienceLevel regular = save.ExperienceLevels.Find(l => l.key == save.DefaultExperienceLevel);
+			for (int civ = 1; kings > 0 && civ < save.Players.Count && civ < races.Length; civ++) {
+				int kingType = races[civ].UnitTypeForKing;
+				if (kingType < 0 || kingType >= theBiq.Prto.Length) {
+					continue;
+				}
+				SavePlayer player = save.Players[civ];
+				string king = theBiq.Prto[kingType].Name;
+				if (save.Units.Any(u => u.owner == player.id && u.prototype == king)) {
+					continue;
+				}
+				(int x, int y)? home = KingsHome(civ);
+				if (home is not (int x, int y)) {
+					continue;
+				}
+				for (int i = 0; i < kings; i++) {
+					save.Units.Add(createUnitAtLocation(player, king, kingType, regular.key, regular.baseHitPoints, x, y));
+				}
+			}
+		}
+
+		// Where a civilization's kings go: its capital, any city of its, its
+		// starting location or any unit of its, in that order.
+		private (int, int)? KingsHome(int civ) {
+			if (biq.City != null) {
+				QueryCiv3.Biq.CITY[] own = biq.City.Where(c => c.OwnerType > 1 && c.Owner == civ).ToArray();
+				foreach (QueryCiv3.Biq.CITY city in own.OrderByDescending(c => c.HasPalace)) {
+					return (city.X, city.Y);
+				}
+			}
+			if (biq.Sloc != null) {
+				foreach (SLOC sloc in biq.Sloc.Where(s => s.OwnerType > 1 && s.Owner == civ)) {
+					return (sloc.X, sloc.Y);
+				}
+			}
+			if (biq.Unit != null) {
+				foreach (UNIT unit in biq.Unit.Where(u => u.OwnerType > 1 && u.Owner == civ)) {
+					return (unit.X, unit.Y);
+				}
+			}
+			return null;
 		}
 
 		// The units a civilization starts with on its starting location. The
@@ -2458,6 +2520,7 @@ namespace C7GameData {
 			save.Rules.AllowLesserUnitProduction = false;
 			save.Rules.RadarTileVisibility = 2;
 			save.Rules.CitiesNeededToSupportAnArmy = rule.CitiesNeededToSupportAnArmy;
+			save.Rules.StartingTreasury = rule.StartingTreasury;
 			if (rule.BattleCreatedUnit >= 0) {
 				save.Rules.BattleCreatedUnit = theBiq.Prto[rule.BattleCreatedUnit].Name;
 			}

@@ -75,6 +75,7 @@ namespace C7GameData.Save {
 		// Whether one of this player's armies has won a battle, and how many
 		// military great leaders this player has had.
 		public bool hasVictoriousArmy;
+		public bool hasRespawned;
 		public int greatLeadersCreated;
 		public int scientificLeadersCreated;
 		public int dealsBroken;
@@ -116,6 +117,7 @@ namespace C7GameData.Save {
 				inAnarchyUntilTurn = inAnarchyUntilTurn,
 				goldenAgeEnds = goldenAgeEnds,
 				hasVictoriousArmy = hasVictoriousArmy,
+				hasRespawned = hasRespawned,
 				greatLeadersCreated = greatLeadersCreated,
 				scientificLeadersCreated = scientificLeadersCreated,
 				dealsBroken = dealsBroken,
@@ -199,6 +201,7 @@ namespace C7GameData.Save {
 			inAnarchyUntilTurn = player.inAnarchyUntilTurn;
 			goldenAgeEnds = player.goldenAgeEnds;
 			hasVictoriousArmy = player.hasVictoriousArmy;
+			hasRespawned = player.hasRespawned;
 			greatLeadersCreated = player.greatLeadersCreated;
 			scientificLeadersCreated = player.scientificLeadersCreated;
 			dealsBroken = player.dealsBroken;

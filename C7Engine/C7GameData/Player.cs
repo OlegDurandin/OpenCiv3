@@ -147,6 +147,10 @@ namespace C7GameData {
 		// (the Military Academy, the Heroic Epic) need it.
 		public bool hasVictoriousArmy;
 
+		// Whether this computer player has already been reborn once (see
+		// Respawn).
+		public bool hasRespawned;
+
 		// How many military great leaders this player has had, which picks the
 		// name of the next one.
 		public int greatLeadersCreated;
@@ -1286,33 +1290,29 @@ namespace C7GameData {
 				return;
 			}
 
+			SpawnBonusUnits(gD, cities[0]);
+		}
+
+		// The difficulty level's extra units for a computer player, in the
+		// given city.
+		public static void SpawnBonusUnits(GameData gD, City city) {
 			for (int i = 0; i < gD.gameDifficulty.ExtraStartUnit1; ++i) {
-				cities[0].AddUnit(gD.unitPrototypes.Find(x => x.name == gD.rules.StartUnitType1), gD);
+				city.AddUnit(gD.unitPrototypes.Find(x => x.name == gD.rules.StartUnitType1), gD);
 			}
 			for (int i = 0; i < gD.gameDifficulty.ExtraStartUnit2; ++i) {
-				cities[0].AddUnit(gD.unitPrototypes.Find(x => x.name == gD.rules.StartUnitType2), gD);
+				city.AddUnit(gD.unitPrototypes.Find(x => x.name == gD.rules.StartUnitType2), gD);
 			}
-			for (int i = 0; i < gD.gameDifficulty.NumberOfAIDefensiveStartingUnits; ++i) {
-				UnitPrototype unit = (UnitPrototype)cities[0].ListProductionOptions(gD).MaxBy(
-					x => {
-						if (x is UnitPrototype u) {
-							return u.defense;
-						}
-						return -1;
-					}
+			SpawnBest(gD, city, u => u.defense, gD.gameDifficulty.NumberOfAIDefensiveStartingUnits);
+			SpawnBest(gD, city, u => u.attack, gD.gameDifficulty.NumberOfAIOffensiveStartingUnits);
+		}
+
+		// Adds to the city some of the units it can build that score best.
+		public static void SpawnBest(GameData gD, City city, Func<UnitPrototype, int> score, int count) {
+			for (int i = 0; i < count; ++i) {
+				UnitPrototype unit = (UnitPrototype)city.ListProductionOptions(gD).MaxBy(
+					x => x is UnitPrototype u ? score(u) : -1
 				);
-				cities[0].AddUnit(unit, gD);
-			}
-			for (int i = 0; i < gD.gameDifficulty.NumberOfAIOffensiveStartingUnits; ++i) {
-				UnitPrototype unit = (UnitPrototype)cities[0].ListProductionOptions(gD).MaxBy(
-					x => {
-						if (x is UnitPrototype u) {
-							return u.attack;
-						}
-						return -1;
-					}
-				);
-				cities[0].AddUnit(unit, gD);
+				city.AddUnit(unit, gD);
 			}
 		}
 

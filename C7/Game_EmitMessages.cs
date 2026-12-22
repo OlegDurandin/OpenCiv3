@@ -363,6 +363,19 @@ public partial class Game {
 		));
 	}
 
+	public void EmitCivilizationRebornSignal(MsgCivilizationReborn msg) {
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new InformationPopup(
+				controller.id,
+				Tr("Military Advisor"),
+				TrFormat("The {0} have been reborn.", TrNoun(msg.civilization)),
+				Advisor.Military,
+				Mood.Sad,
+				350
+			)
+		));
+	}
+
 	private void EmitDefeatSignal(ID playerId) {
 		var options = new List<ButtonAction>() {
 			new ButtonAction() {

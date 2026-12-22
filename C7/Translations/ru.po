@@ -3223,3 +3223,14 @@ msgstr "Ваши очки:"
 #: res://UIElements/GameViews/VictoryStatusView.cs
 msgid "...or the most at the end of the game"
 msgstr "...или больше всех к концу игры"
+
+msgid "not enough cities"
+msgstr "мало городов"
+
+#: res://UIElements/NewGame/PlayerSetup.cs
+msgid "Respawn AI Players"
+msgstr "Возрождение компьютерных игроков"
+
+#: res://Game_EmitMessages.cs
+msgid "The {0} have been reborn."
+msgstr "{0} возродились."

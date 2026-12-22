@@ -387,4 +387,58 @@ public class LeadersAndArmiesTest : IClassFixture<SaveGameFixture>, IDisposable 
 		city.SetStoredShields(us.ShieldCost(armyType));
 		Assert.Equal(armyType, city.ComputeTurnProduction());
 	}
+
+	// The AI doesn't start an army whose shields would only wait.
+	[Fact]
+	public void TheAIBuildsNoArmyItCannotSupport() {
+		GiveCities(us, 1);
+		City city = us.cities[0];
+		city.AddBuilding(gameData.Buildings.Find(b => b.HasWonderFlag(SaveBuilding.WonderFlag.AllowsBuildArmy)));
+		UnitPrototype armyType = Unit("Army");
+		// A city without a guard builds one first.
+		Spawn(us, "Spearman", city.location);
+
+		Assert.Equal(int.MinValue, C7Engine.ChooseProducible.Score(city, us, armyType));
+
+		GiveCities(us, 4);
+		Assert.True(C7Engine.ChooseProducible.Score(city, us, armyType) > int.MinValue);
+	}
+
+	// "Increased Army Value": the Military Academy gives every army of its
+	// owner +25% attack and defense.
+	[Fact]
+	public void TheMilitaryAcademyMakesArmiesStronger() {
+		GiveCities(us, 1);
+		City city = us.cities[0];
+		MapUnit army = ArmyWith(city, "Swordsman");
+		MapUnit member = army.ArmyMembers()[0];
+		MapUnit alone = Spawn(us, "Swordsman", city.location);
+		MapUnit enemy = Spawn(them, "Warrior", city.location.neighbors.Values.First(t => t.IsLand()));
+
+		Assert.DoesNotContain(MapUnit.ArmyValueBonus, member.ListStrengthBonusesVersus(enemy, CombatRole.Attack, null));
+
+		Building academy = gameData.Buildings.Find(b => b.HasWonderFlag(SaveBuilding.WonderFlag.IncreasedArmyValue));
+		Assert.Equal("Military Academy", academy.name);
+		city.AddBuilding(academy);
+
+		Assert.Contains(MapUnit.ArmyValueBonus, member.ListStrengthBonusesVersus(enemy, CombatRole.Attack, null));
+		Assert.Contains(MapUnit.ArmyValueBonus, member.ListStrengthBonusesVersus(enemy, CombatRole.Defense, null));
+		Assert.DoesNotContain(MapUnit.ArmyValueBonus, alone.ListStrengthBonusesVersus(enemy, CombatRole.Attack, null));
+		// The rivals' armies don't share it.
+		Assert.DoesNotContain(MapUnit.ArmyValueBonus, enemy.ListStrengthBonusesVersus(member, CombatRole.Defense, null));
+	}
+
+	// An army has a zone of control and exerts it with its strongest unit.
+	[Fact]
+	public void AnArmyHasAZoneOfControl() {
+		GiveCities(us, 1);
+		City city = us.cities[0];
+		MapUnit army = ArmyWith(city, "Spearman", "Swordsman");
+		MapUnit enemy = Spawn(them, "Warrior", city.location.neighbors.Values.First(t => t.IsLand()));
+
+		Assert.Equal(Unit("Swordsman").attack, army.ZoneOfControlStrength());
+		Assert.True(army.ExertsZoneOfControlAgainst(enemy));
+		Assert.All(army.ArmyMembers(), m => Assert.False(m.ExertsZoneOfControlAgainst(enemy)));
+		Assert.Equal(0, Spawn(us, "Army", city.location).ZoneOfControlStrength());
+	}
 }

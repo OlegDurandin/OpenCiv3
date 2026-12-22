@@ -21,7 +21,12 @@ namespace C7GameData {
 	public partial class MapUnit {
 		public const int ZONE_OF_CONTROL_DEFENSE_FACTOR = 16;
 
+		// An army, which has the zone of control ability in Conquests but no
+		// strength of its own, makes the attack with its strongest member.
 		public double ZoneOfControlStrength() {
+			if (IsArmy()) {
+				return ArmyMembers().Select(m => m.ZoneOfControlStrength()).DefaultIfEmpty(0).Max();
+			}
 			return Math.Max(unitType.attack, unitType.bombard);
 		}
 

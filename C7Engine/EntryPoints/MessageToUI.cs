@@ -229,6 +229,19 @@ namespace C7Engine {
 		}
 	}
 
+	// A computer player came back (see Respawn).
+	public class MsgCivilizationReborn : MessageToUI {
+		public ID controllerId;
+		public Civilization civilization;
+		public Tile location;
+
+		public MsgCivilizationReborn(ID controllerId, Civilization civ, Tile location) {
+			this.controllerId = controllerId;
+			this.civilization = civ;
+			this.location = location;
+		}
+	}
+
 	public class MsgPlayerDefeated : MessageToUI {
 		public ID playerId;
 

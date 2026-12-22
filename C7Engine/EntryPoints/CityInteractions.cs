@@ -167,7 +167,7 @@ namespace C7Engine {
 			// Change production to something the new owner would be able to build
 			city.SetItemBeingProduced(ChooseProducible.Choose(city, newOwner));
 
-			gameData.CheckForCivDestructionAndNotifyUi(previousOwner);
+			gameData.CheckForCivDestructionAndNotifyUi(previousOwner, city.location);
 			RelocateCapitalIfLost(previousOwner, palace);
 
 			previousOwner.DoCorruptionCalculations(gameData);
@@ -254,7 +254,7 @@ namespace C7Engine {
 
 			new MsgCityDestroyed(tile.cityAtTile).send();
 
-			gameData.CheckForCivDestructionAndNotifyUi(owner);
+			gameData.CheckForCivDestructionAndNotifyUi(owner, tile);
 
 			tile.cityAtTile = null;
 

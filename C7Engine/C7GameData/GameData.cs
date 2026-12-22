@@ -287,8 +287,10 @@ namespace C7GameData {
 			UpdateTileOwners();
 		}
 
-		public void CheckForCivDestructionAndNotifyUi(Player player) {
-			if (this.CheckForCivDestruction(player)) {
+		// `where` is where the civilization lost its last city or settler: a
+		// computer player may be reborn near it (see Respawn).
+		public void CheckForCivDestructionAndNotifyUi(Player player, Tile where = null) {
+			if (this.CheckForCivDestruction(player) && !Respawn.TryRespawn(this, player, where)) {
 				DestroyCivilization(player);
 			}
 		}
@@ -425,7 +427,7 @@ namespace C7GameData {
 				return;
 			}
 			if (!owner.defeated)
-				CheckForCivDestructionAndNotifyUi(unit.owner);
+				CheckForCivDestructionAndNotifyUi(unit.owner, unit.location);
 		}
 
 		internal MapUnit SpawnUnit(Player player, UnitPrototype proto, Tile tile) {

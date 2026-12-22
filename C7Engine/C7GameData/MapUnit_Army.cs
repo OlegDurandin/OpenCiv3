@@ -19,6 +19,8 @@ namespace C7GameData;
 //   the battle wears them down. The army dies, with everything in it, once all
 //   of its members are out of hit points.
 public partial class MapUnit {
+	public static readonly StrengthBonus ArmyValueBonus = new("Increased army value", 0.25);
+
 	public bool IsArmy() {
 		return unitType.isArmy;
 	}

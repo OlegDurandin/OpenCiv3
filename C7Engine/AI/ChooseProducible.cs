@@ -41,6 +41,12 @@ namespace C7Engine {
 			return best;
 		}
 
+		// The score of one option, without the random adjustment.
+		internal static float Score(City city, Player player, IProducible option) {
+			List<IProducible> options = city.ListProductionOptions(EngineStorage.gameData).ToList();
+			return ScoreProducible(CalculateStats(city, options), city, player, option);
+		}
+
 		private static float ScoreProducible(ProducibleStats stats, City city, Player player, IProducible option) {
 			if (option is UnitPrototype unit) {
 				return ScoreUnit(stats, city, player, unit);
@@ -159,6 +165,12 @@ namespace C7Engine {
 
 			// Penalize units that consume population.
 			score -= populationCostPenalty;
+
+			// An army the civilization can't support would only wait in the
+			// city with its shields.
+			if (unit.isArmy && !MapUnit.CanSupportAnotherArmy(player)) {
+				return int.MinValue;
+			}
 
 			////////////////////////////////////////////////////////////////////
 			///

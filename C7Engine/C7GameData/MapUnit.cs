@@ -325,6 +325,14 @@ namespace C7GameData {
 		public IEnumerable<StrengthBonus> ListStrengthBonusesVersus(MapUnit opponent, CombatRole role, TileDirection? attackDirection) {
 			GameData gD = EngineStorage.gameData;
 
+			// "Increased Army Value: Each army owned by a civilization that has
+			// built a structure with this attribute has its overall attack and
+			// defense values increased by 25%" (the editor's wonder flags; the
+			// Military Academy in Conquests). Army members fight for the army.
+			if (IsInArmy() && owner != null && owner.OwnsBuilding(b => b.HasWonderFlag(Save.SaveBuilding.WonderFlag.IncreasedArmyValue))) {
+				yield return ArmyValueBonus;
+			}
+
 			if (role.Defending()) {
 				// Units in an army are fortified when the army is.
 				if (IsInArmy() ? Carrier().isFortified : isFortified)

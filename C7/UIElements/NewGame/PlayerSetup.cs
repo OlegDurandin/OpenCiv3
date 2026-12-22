@@ -179,6 +179,11 @@ public partial class PlayerSetup : Control {
 		victoryPoints.SetPressed(victoryConditions.VictoryLocations);
 		victoryPoints.Toggled += (state) => { victoryConditions.VictoryLocations = state; };
 		rulesContainer.AddChild(victoryPoints);
+
+		var respawn = new Civ3Checkbox() { Text = Tr("Respawn AI Players") };
+		respawn.SetPressed(victoryConditions.RespawnAI);
+		respawn.Toggled += (state) => { victoryConditions.RespawnAI = state; };
+		rulesContainer.AddChild(respawn);
 	}
 
 	private void BackToMainMenu() {
@@ -407,6 +412,7 @@ public partial class PlayerSetup : Control {
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.MassRegicide, vcs.MassRegicide.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.CityElimination, vcs.CityElimination.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.VictoryPointScoring, vcs.VictoryLocations.ToString());
+		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.RespawnAIPlayers, vcs.RespawnAI.ToString());
 	}
 
 	private void StartGame() {
