@@ -2955,7 +2955,8 @@
       "unproducible": false,
       "flags": [
         "lethalLandBombardment",
-        "lethalSeaBombardment"
+        "lethalSeaBombardment",
+        "cruiseMissile"
       ],
       "categories": [
         "Land"
@@ -3033,6 +3034,10 @@
         "Maya"
       ],
       "unproducible": false,
+      "flags": [
+        "nuclearWeapon",
+        "tacticalMissile"
+      ],
       "categories": [
         "Land"
       ],
@@ -3111,6 +3116,11 @@
         "Maya"
       ],
       "unproducible": false,
+      "flags": [
+        "nuclearWeapon",
+        "icbm",
+        "immobile"
+      ],
       "categories": [
         "Land"
       ],

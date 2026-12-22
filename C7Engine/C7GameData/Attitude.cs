@@ -93,6 +93,14 @@ public static class Attitude {
 			points += Math.Min(relationship.warDeclarationsWitnessed, 2);
 		}
 
+		// A nuclear strike is never forgiven: its victim adds 32, every other
+		// civ 16, met or not (Bamspeedy, PTW 1.01 debug mode).
+		if (relationship?.nukedUs == true) {
+			points += 32;
+		} else if (other.usedNuclearWeapons) {
+			points += 16;
+		}
+
 		return points;
 	}
 

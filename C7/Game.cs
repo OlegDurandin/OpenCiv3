@@ -69,14 +69,15 @@ public class BombardInfo {
 
 	// How far the unit reaches for this mission.
 	public int Range => mission switch {
+		_ when bombardingUnit.unitType.icbm => 0,
 		UnitAction.Bombard => bombardingUnit.IsAirUnit() ? bombardingUnit.unitType.operationalRange : bombardingUnit.unitType.bombardRange,
 		UnitAction.Rebase => MapUnit.RebaseRangeFactor * bombardingUnit.unitType.operationalRange,
 		_ => bombardingUnit.unitType.operationalRange,
 	};
 
-	// Rebasing reaches too far to outline every square in range; only the
-	// bases are marked.
-	public bool OutlinesRange => mission != UnitAction.Rebase;
+	// Rebasing and ICBMs reach too far to outline every square in range;
+	// only the bases, or the square under the mouse, are marked.
+	public bool OutlinesRange => mission != UnitAction.Rebase && !bombardingUnit.unitType.icbm;
 
 	public bool CanTarget(Tile tile) => mission switch {
 		UnitAction.Bombard or UnitAction.Bombing => bombardingUnit.CanBombardTile(tile),
@@ -88,6 +89,9 @@ public class BombardInfo {
 
 	// The squares worth checking as targets.
 	public IEnumerable<Tile> Candidates(IEnumerable<Tile> inRange) {
+		if (bombardingUnit.unitType.icbm) {
+			return mouseTile == null ? [] : [mouseTile];
+		}
 		if (mission != UnitAction.Rebase) {
 			return inRange;
 		}
@@ -118,6 +122,13 @@ public class BombardInfo {
 		if (bombardTarget == MapUnit.BombardTarget.Improvement) {
 			player = tile.OwningPlayer();
 			return player != null && player != bombarder && bombarder.IsAtPeaceWith(player);
+		}
+
+		// A nuclear strike is war on everyone it hits; the engine declares
+		// it on the others once the first is agreed to.
+		if (bombardTarget == MapUnit.BombardTarget.Nuclear) {
+			player = NuclearStrike.Victims(bombarder, tile).FirstOrDefault(bombarder.IsAtPeaceWith);
+			return player != null;
 		}
 
 		throw new NotImplementedException($"A case is missing here. {tile} | {player} | {bombardTarget}");

@@ -35,6 +35,8 @@ namespace C7GameData.Save {
 		// How many free tech advances the player still has to spend.
 		public int freeTechsRemaining;
 
+		public bool usedNuclearWeapons;
+
 		// The civilopedia name of the era this player is in.
 		//
 		// The civilopedia name is what is used for art lookups, not the actual
@@ -148,6 +150,7 @@ namespace C7GameData.Save {
 			}
 
 			player.freeTechsRemaining = freeTechsRemaining;
+			player.usedNuclearWeapons = usedNuclearWeapons;
 
 			if (player.civilization.isBarbarian) {
 				player.canBePicked = false;
@@ -177,6 +180,7 @@ namespace C7GameData.Save {
 			currentlyResearchedTech = player.currentlyResearchedTech;
 			researchQueue = new List<ID>(player.ResearchQueue.Select(t => t.id));
 			freeTechsRemaining = player.freeTechsRemaining;
+			usedNuclearWeapons = player.usedNuclearWeapons;
 			eraCivilopediaName = player.eraCivilopediaName;
 			luxuryRate = player.luxuryRate;
 			scienceRate = player.scienceRate;

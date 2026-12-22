@@ -87,7 +87,8 @@ public partial class AnimationManager {
 
 		Flic flic = Util.LoadFlic(filepath);
 
-		byte[] rawFrame = flic.Images[flicAnimationDirectionToRow(thumbnailDirection), thumbnailFrame];
+		int row = Math.Min(flicAnimationDirectionToRow(thumbnailDirection), flic.Images.GetLength(0) - 1);
+		byte[] rawFrame = flic.Images[row, thumbnailFrame];
 		// This actually doesn't return the tint frame with the civ color applied. The shader still needs to be applied.
 		(ImageTexture baseFrame, ImageTexture tintFrame) = Util.LoadTextureFromFlicData(rawFrame, flic.Palette, flic.Width, flic.Height);
 		AnimationThumbnails[key] = baseFrame;
@@ -114,7 +115,16 @@ public partial class AnimationManager {
 	}
 
 	public string GetFlicFilePath(string rootPath, IniData iniData, MapUnit.AnimatedAction action) {
-		return rootPath + "/" + getFlicFileName(iniData, action);
+		return InRoot(rootPath, getFlicFileName(iniData, action));
+	}
+
+	// Some INI files name their files from the Civ3 folder, as in
+	// ".\Art\Animations\Bombs\Bomb.flc", the others from their own.
+	private static string InRoot(string rootPath, string fileName) {
+		if (fileName.StartsWith(".\\") || fileName.StartsWith("./")) {
+			return fileName.Substring(2).Replace('\\', '/');
+		}
+		return rootPath + "/" + fileName;
 	}
 
 	public string getUnitFlicFilepath(MapUnit unit, MapUnit.AnimatedAction action) {
@@ -158,18 +168,24 @@ public partial class AnimationManager {
 
 	public static void loadFlicAnimation(string path, string name, ref SpriteFrames frames, ref SpriteFrames tint) {
 		Flic flic = Util.LoadFlic(path);
+		int rows = flic.Images.GetLength(0);
 
-		for (int row = 0; row < flic.Images.GetLength(0); row++) {
-			string direction = flicRowToAnimationDirection(row).ToString();
-			string animationName = name + "_" + direction;
-			frames.AddAnimation(animationName);
-			tint.AddAnimation(animationName);
+		for (int row = 0; row < rows; row++) {
+			// Some flics, like the missiles', face one way only: that row
+			// serves every direction.
+			IEnumerable<int> directionRows = rows == 1 ? System.Linq.Enumerable.Range(0, 8) : [row];
+			foreach (int directionRow in directionRows) {
+				string direction = flicRowToAnimationDirection(directionRow).ToString();
+				string animationName = name + "_" + direction;
+				frames.AddAnimation(animationName);
+				tint.AddAnimation(animationName);
 
-			for (int col = 0; col < flic.Images.GetLength(1); col++) {
-				byte[] frame = flic.Images[row,col];
-				(ImageTexture bl, ImageTexture tl) = Util.LoadTextureFromFlicData(frame, flic.Palette, flic.Width, flic.Height);
-				frames.AddFrame(animationName, bl, 0.5f); // TODO: frame duration is controlled by .ini
-				tint.AddFrame(animationName, tl, 0.5f);   // TODO: frame duration is controlled by .ini
+				for (int col = 0; col < flic.Images.GetLength(1); col++) {
+					byte[] frame = flic.Images[row,col];
+					(ImageTexture bl, ImageTexture tl) = Util.LoadTextureFromFlicData(frame, flic.Palette, flic.Width, flic.Height);
+					frames.AddFrame(animationName, bl, 0.5f); // TODO: frame duration is controlled by .ini
+					tint.AddFrame(animationName, tl, 0.5f);   // TODO: frame duration is controlled by .ini
+				}
 			}
 		}
 	}
@@ -226,7 +242,7 @@ public partial class AnimationManager {
 	public void playSound(string rootPath, IniData iniData, MapUnit.AnimatedAction action) {
 		string fileName = iniData["Sound Effects"][action.ToString()];
 		if (fileName.EndsWith(".WAV", StringComparison.CurrentCultureIgnoreCase)) {
-			string pathKey = rootPath + "/" + fileName;
+			string pathKey = InRoot(rootPath, fileName);
 			GlobalAudio.manager.PlaySfxAudioByPath(pathKey);
 		}
 	}
@@ -268,7 +284,9 @@ public partial class C7Animation {
 		{ AnimatedEffect.Hit3     , "Trajectory" },
 		{ AnimatedEffect.Hit5     , "Trajectory" },
 		{ AnimatedEffect.Miss     , "Trajectory" },
-		{ AnimatedEffect.WaterMiss, "Trajectory" }
+		{ AnimatedEffect.WaterMiss, "Trajectory" },
+		{ AnimatedEffect.Nuclear  , "Bombs" },
+		{ AnimatedEffect.MissileDefense, "SDI" },
 	};
 
 	public static readonly Dictionary<AnimatedEffect, string> effectINIFileNames = new Dictionary<AnimatedEffect, string>
@@ -278,14 +296,22 @@ public partial class C7Animation {
 		{ AnimatedEffect.Hit3     , "hit3.ini" },
 		{ AnimatedEffect.Hit5     , "hit5.ini" },
 		{ AnimatedEffect.Miss     , "miss.ini" },
-		{ AnimatedEffect.WaterMiss, "water miss.ini" }
+		{ AnimatedEffect.WaterMiss, "water miss.ini" },
+		{ AnimatedEffect.Nuclear  , "Bombs.INI" },
+		{ AnimatedEffect.MissileDefense, "SDI.INI" },
+	};
+
+	// The effects whose INI files keep them under another action than DEATH:
+	// the mushroom cloud is the "victory" of Bombs.INI.
+	private static readonly Dictionary<AnimatedEffect, MapUnit.AnimatedAction> effectActions = new() {
+		{ AnimatedEffect.Nuclear, MapUnit.AnimatedAction.VICTORY },
 	};
 
 	public C7Animation(AnimationManager civ3AnimData, AnimatedEffect effect) {
 		this.animationManager = civ3AnimData;
 		this.folderPath = "Art/Animations/" + effectCategories[effect];
 		this.iniFileName = effectINIFileNames[effect];
-		this.action = MapUnit.AnimatedAction.DEATH;
+		this.action = effectActions.GetValueOrDefault(effect, MapUnit.AnimatedAction.DEATH);
 		this.effect = effect;
 	}
 

@@ -11,7 +11,9 @@ namespace C7GameData {
 		Hit3,
 		Hit5,
 		Miss,
-		WaterMiss
+		WaterMiss,
+		Nuclear,        // the mushroom cloud of a nuclear strike
+		MissileDefense, // Strategic Missile Defense shooting a missile down
 	}
 
 	// Controls what happens to an animation once its time is up

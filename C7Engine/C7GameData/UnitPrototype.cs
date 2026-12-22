@@ -205,6 +205,41 @@ namespace C7GameData {
 			set => SetFlag(SaveUnitPrototype.Flag.Stealth, value);
 		}
 
+		// Missiles are spent in their one strike (manual p.104).
+		public bool cruiseMissile {
+			get => flags.Contains(SaveUnitPrototype.Flag.CruiseMissile);
+			set => SetFlag(SaveUnitPrototype.Flag.CruiseMissile, value);
+		}
+
+		// Nuclear weapons need the Manhattan Project, see NuclearStrike.
+		public bool nuclearWeapon {
+			get => flags.Contains(SaveUnitPrototype.Flag.NuclearWeapon);
+			set => SetFlag(SaveUnitPrototype.Flag.NuclearWeapon, value);
+		}
+
+		// Tactical missiles ride the transports that carry tactical missiles.
+		public bool tacticalMissile {
+			get => flags.Contains(SaveUnitPrototype.Flag.TacticalMissile);
+			set => SetFlag(SaveUnitPrototype.Flag.TacticalMissile, value);
+		}
+
+		public bool canCarryTacticalMissiles {
+			get => flags.Contains(SaveUnitPrototype.Flag.CanCarryTacticalMissiles);
+			set => SetFlag(SaveUnitPrototype.Flag.CanCarryTacticalMissiles, value);
+		}
+
+		// An ICBM strikes anywhere in the world.
+		public bool icbm {
+			get => flags.Contains(SaveUnitPrototype.Flag.ICBM);
+			set => SetFlag(SaveUnitPrototype.Flag.ICBM, value);
+		}
+
+		// An immobile unit never leaves the square it was built on.
+		public bool immobile {
+			get => flags.Contains(SaveUnitPrototype.Flag.Immobile);
+			set => SetFlag(SaveUnitPrototype.Flag.Immobile, value);
+		}
+
 		public bool canCarryFootUnitsOnly {
 			get => flags.Contains(SaveUnitPrototype.Flag.CanCarryFootUnitsOnly);
 			set => SetFlag(SaveUnitPrototype.Flag.CanCarryFootUnitsOnly, value);
@@ -407,6 +442,12 @@ namespace C7GameData {
 			}
 
 			if (!this.requiredResources.All(accessibleResources.Contains)) {
+				return false;
+			}
+
+			// Nobody builds nuclear weapons until someone completes the
+			// Manhattan Project (Civilopedia).
+			if (this.nuclearWeapon && !NuclearStrike.NuclearWeaponsAllowed(EngineStorage.gameData)) {
 				return false;
 			}
 

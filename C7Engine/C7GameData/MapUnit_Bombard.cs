@@ -12,7 +12,8 @@ namespace C7GameData {
 			None,
 			City,
 			Unit,
-			Improvement
+			Improvement,
+			Nuclear, // any square in a nuclear weapon's reach
 		}
 
 		public bool HasBombardAbility() {
@@ -33,6 +34,13 @@ namespace C7GameData {
 		/// <returns></returns>
 		public bool CanBombardTile(Tile tile, out BombardTarget bombardTarget) {
 			bombardTarget = BombardTarget.None;
+
+			if (unitType.nuclearWeapon) {
+				if (!CanNukeTile(tile))
+					return false;
+				bombardTarget = BombardTarget.Nuclear;
+				return true;
+			}
 
 			// Bombardment counts as the unit's attack for the turn.
 			if (!CanAttackThisTurn())
@@ -104,6 +112,13 @@ namespace C7GameData {
 		public async Task Bombard(Tile tile, bool precision = false) {
 			// Could check canBombardTile(..) again, but no need really
 
+			if (unitType.nuclearWeapon) {
+				if (!CanNukeTile(tile))
+					return;
+				await NuclearStrike.Launch(EngineStorage.gameData, this, tile, GameData.rng);
+				return;
+			}
+
 			MapUnit target = tile.FindTopDefenderForBombard(this);
 
 			var hasTargetUnit = target != NONE && target.owner != owner;
@@ -145,6 +160,10 @@ namespace C7GameData {
 
 			if (IsAirUnit())
 				movementPoints.onConsumeAll();
+
+			// A missile is spent in its strike (manual p.104).
+			if (unitType.cruiseMissile)
+				EngineStorage.gameData.RemoveUnit(this);
 		}
 
 		private async Task BombardCityWalls(Tile tile) {

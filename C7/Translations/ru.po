@@ -2953,3 +2953,21 @@ msgstr "Наш юнит «{0}» отогнан ПВО города {1}."
 
 msgid "Our {0} shot down an enemy {1}."
 msgstr "Наш юнит «{0}» сбил вражеский «{1}»."
+
+#. Missiles and nuclear weapons, C7Engine/C7GameData/NuclearStrike.cs
+msgid "Our {0} was shot down by the missile defense of {1}."
+msgstr "Наш юнит «{0}» сбит противоракетной обороной города {1}."
+
+msgid "Our missile defense shot down an enemy {0} over {1}."
+msgstr "Наша противоракетная оборона сбила вражеский «{0}» над городом {1}."
+
+msgid "Our nuclear strike has hit its target."
+msgstr "Наш ядерный удар достиг цели."
+
+#. {0} is the civilization (plural noun).
+msgid "The {0} have struck us with nuclear weapons!"
+msgstr "{0} нанесли по нам ядерный удар!"
+
+#. {0} is the civilization (plural noun).
+msgid "The {0} have used nuclear weapons!"
+msgstr "{0} применили ядерное оружие!"
