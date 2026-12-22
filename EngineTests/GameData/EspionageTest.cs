@@ -180,6 +180,21 @@ public class EspionageTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(actor, town.owner);
 	}
 
+	// The manual: a celebration "significantly increases the chance of
+	// failure" of enemy propaganda. Halved here.
+	[Fact]
+	public void PropagandaIsHalvedInACelebratingCity() {
+		actor.government = GovernmentNamed("Democracy");
+		target.government = GovernmentNamed("Despotism");
+		town.residents[0].nationality = actor.civilization;
+		int normal = Espionage.PropagandaChance(gameData, actor, town, town.residents[0]);
+		Assert.True(normal > 1);
+
+		town.celebratingWeLoveTheKingDay = true;
+
+		Assert.Equal(normal / 2, Espionage.PropagandaChance(gameData, actor, town, town.residents[0]));
+	}
+
 	[Fact]
 	public void FailedPropagandaLeavesTheSwayedConfusedForATime() {
 		BuildIntelligenceAgency();

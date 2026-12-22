@@ -10,6 +10,7 @@ using static C7GameData.EraUtils;
 using static C7GameData.MultiTurnDeal;
 using static C7GameData.PlayerRelationship;
 using static C7GameData.Tile;
+using static C7Engine.Translation;
 
 namespace C7GameData {
 
@@ -1231,7 +1232,15 @@ namespace C7GameData {
 				c.isInCivilDisorder = cityMood == City.Mood.Unhappy && goIntoDisorderIfUnhappy;
 				if (goIntoDisorderIfUnhappy) {
 					c.turnsInCivilDisorder = c.isInCivilDisorder ? c.turnsInCivilDisorder + 1 : 0;
+					bool wasCelebrating = c.celebratingWeLoveTheKingDay;
 					c.celebratingWeLoveTheKingDay = c.QualifiesForWeLoveTheKingDay();
+					if (isHuman && wasCelebrating != c.celebratingWeLoveTheKingDay) {
+						// Civ3's WELOVEKING and WELOVEKINGOVER.
+						string message = c.celebratingWeLoveTheKingDay
+							? TrFormat("The people of {0} love you! We Love the King Day has begun!", c.name)
+							: TrFormat("We Love the King Day in {0} is over.", c.name);
+						new MsgShowTemporaryPopup(id, message, c.location).send();
+					}
 				}
 			}
 		}

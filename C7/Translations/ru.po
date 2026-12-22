@@ -3025,3 +3025,19 @@ msgstr "Некого призывать: нет подходящего юнит�
 #. C7/UIElements/CityScreen/CityScreen.cs, tooltip of the draft button. {0} is a unit, {1} a number of turns.
 msgid "Draft a citizen into the army as a {0}. Costs one citizen and leaves one unhappy for {1} turns."
 msgstr "Призвать жителя в армию: {0}. Город теряет жителя, а один житель будет недоволен {1} ходов."
+
+#. C7Engine/C7GameData/Player.cs, popup when a city starts celebrating (Civ3's WELOVEKING). {0} is a city.
+msgid "The people of {0} love you! We Love the King Day has begun!"
+msgstr "Жители города {0} любят вас! Начался День любви к правителю!"
+
+#. C7Engine/C7GameData/Player.cs, popup when a city stops celebrating (Civ3's WELOVEKINGOVER). {0} is a city.
+msgid "We Love the King Day in {0} is over."
+msgstr "День любви к правителю в городе {0} закончился."
+
+#. C7/UIElements/CityScreen/CityScreen.cs, under the city's name.
+msgid "We Love the King Day"
+msgstr "День любви к правителю"
+
+#. C7/UIElements/CityScreen/CityScreen.cs, under the city's name.
+msgid "Civil Disorder!"
+msgstr "Беспорядки!"
