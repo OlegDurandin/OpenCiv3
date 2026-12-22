@@ -2336,6 +2336,11 @@ namespace C7GameData {
 				save.Rules.OneCityCultureWin = cultureGames[0].OneCityCultureWin;
 				save.Rules.AllCitiesCultureWin = cultureGames[0].AllCitiesCultureWin;
 			}
+			if ((biq.Game ?? defaultBiq.Game) is { Length: > 0 } dominationGames
+				&& dominationGames[0].DominationTerrain > 0 && dominationGames[0].DominationPopulation > 0) {
+				save.Rules.DominationTerrainPercent = dominationGames[0].DominationTerrain;
+				save.Rules.DominationPopulationPercent = dominationGames[0].DominationPopulation;
+			}
 			save.GameDifficulty = save.Difficulties[rule.DefaultDifficultyLevel];
 			if (rule.StartUnitType1 >= 0) {
 				save.Rules.StartUnitType1 = theBiq.Prto[rule.StartUnitType1].Name;
