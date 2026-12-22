@@ -1289,7 +1289,6 @@ namespace C7GameData {
 				save.Units.Add(createUnitAtLocation(player, unit.Name, unit.UnitType, experience.key, experience.baseHitPoints, unit.X, unit.Y));
 			}
 
-			RULE rule = theBiq.Rule[0];
 			foreach (SLOC starting_location in theBiq.Sloc) {
 				// Skip barbarians
 				if (starting_location.OwnerType <= 1) {
@@ -1302,13 +1301,36 @@ namespace C7GameData {
 				// The start units are regulars: the default level, by its key,
 				// since the name is in the language of the edition.
 				ExperienceLevel regular = save.ExperienceLevels.Find(l => l.key == save.DefaultExperienceLevel);
-				if (rule.StartUnitType1 >= 0) {
-					save.Units.Add(createUnitAtLocation(player, theBiq.Prto[rule.StartUnitType1].Name, rule.StartUnitType1, regular.key, regular.baseHitPoints, starting_location.X, starting_location.Y));
-				}
-				if (rule.StartUnitType2 >= 0) {
-					save.Units.Add(createUnitAtLocation(player, theBiq.Prto[rule.StartUnitType2].Name, rule.StartUnitType2, regular.key, regular.baseHitPoints, starting_location.X, starting_location.Y));
+				foreach (int type in StartUnitTypes(theBiq, starting_location.Owner)) {
+					save.Units.Add(createUnitAtLocation(player, theBiq.Prto[type].Name, type, regular.key, regular.baseHitPoints, starting_location.X, starting_location.Y));
 				}
 			}
+		}
+
+		// The units a civilization starts with on its starting location. The
+		// editor help (Starting Units, Player Properties): with Custom Player
+		// Data the player's own list "overrides the units specified in the
+		// Default Start Unit 1 and Default Start Unit 2 settings", even when
+		// it is empty (Napoleonic Europe, whose civs start with cities).
+		private static List<int> StartUnitTypes(BiqData theBiq, int civ) {
+			List<int> types = new();
+			int leadIndex = theBiq.Lead == null ? -1 : Array.FindIndex(theBiq.Lead, l => l.Civ == civ);
+			if (leadIndex >= 0 && theBiq.Lead[leadIndex].CustomCivData == 1 && theBiq.LeadPrto?[leadIndex] != null) {
+				foreach (LEAD_Unit units in theBiq.LeadPrto[leadIndex]) {
+					if (units.UnitType >= 0 && units.UnitType < theBiq.Prto.Length) {
+						types.AddRange(Enumerable.Repeat(units.UnitType, units.NumberOfStartUnits));
+					}
+				}
+				return types;
+			}
+			RULE rule = theBiq.Rule[0];
+			if (rule.StartUnitType1 >= 0) {
+				types.Add(rule.StartUnitType1);
+			}
+			if (rule.StartUnitType2 >= 0) {
+				types.Add(rule.StartUnitType2);
+			}
+			return types;
 		}
 
 		private void ImportSavCities() {
