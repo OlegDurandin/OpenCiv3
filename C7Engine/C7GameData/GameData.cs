@@ -35,6 +35,7 @@ namespace C7GameData {
 		// The fallout of the nuclear blasts so far, which warms the world;
 		// see GlobalWarming.
 		public int nuclearFallout = 0;
+		public List<Volcanoes.ActiveVolcano> activeVolcanoes = new();
 
 		public List<City> cities = new List<City>();
 

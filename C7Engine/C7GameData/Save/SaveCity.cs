@@ -52,6 +52,7 @@ namespace C7GameData.Save {
 		public int turnsOfUnhappinessDueToPopRushing;
 		public int confusedCitizens;
 		public bool celebratingWeLoveTheKingDay;
+		public int turnsInCivilDisorder;
 		public List<SaveCityResident> residents = new List<SaveCityResident>();
 		public List<SaveCityBuilding> buildings = [];
 
@@ -74,6 +75,7 @@ namespace C7GameData.Save {
 			turnsOfUnhappinessDueToPopRushing = city.turnsOfUnhappinessDueToPopRushing;
 			confusedCitizens = city.confusedCitizens;
 			celebratingWeLoveTheKingDay = city.celebratingWeLoveTheKingDay;
+			turnsInCivilDisorder = city.turnsInCivilDisorder;
 			residents = city.residents.ConvertAll(resident => {
 				return new SaveCityResident {
 					nationality = resident.nationality?.name,
@@ -111,6 +113,7 @@ namespace C7GameData.Save {
 				turnsOfUnhappinessDueToPopRushing = turnsOfUnhappinessDueToPopRushing,
 				confusedCitizens = confusedCitizens,
 				celebratingWeLoveTheKingDay = celebratingWeLoveTheKingDay,
+				turnsInCivilDisorder = turnsInCivilDisorder,
 				capital = capital,
 				constructed_buildings = this.buildings.ConvertAll(building => building.ToCityBuilding(buildings, players)),
 			};

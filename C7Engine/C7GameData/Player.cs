@@ -1229,6 +1229,7 @@ namespace C7GameData {
 				City.Mood cityMood = c.RecalculateCitizenMoods(gameData);
 				c.isInCivilDisorder = cityMood == City.Mood.Unhappy && goIntoDisorderIfUnhappy;
 				if (goIntoDisorderIfUnhappy) {
+					c.turnsInCivilDisorder = c.isInCivilDisorder ? c.turnsInCivilDisorder + 1 : 0;
 					c.celebratingWeLoveTheKingDay = c.QualifiesForWeLoveTheKingDay();
 				}
 			}
