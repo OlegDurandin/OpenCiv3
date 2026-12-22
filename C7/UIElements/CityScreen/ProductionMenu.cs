@@ -55,6 +55,14 @@ public partial class ProductionMenu : Civ3TextureRect {
 			}
 			child.SetText(0, text);
 			child.SetText(1, TrPlural("{0} turn", "{0} turns", buildTime));
+			// An army nobody can support yet waits in the city once built.
+			if (option is UnitPrototype { isArmy: true } && !MapUnit.CanSupportAnotherArmy(city.owner)) {
+				string why = Tr("We do not have enough cities to support another army.");
+				child.SetTooltipText(0, why);
+				child.SetTooltipText(1, why);
+				child.SetCustomColor(0, new Color(0.55f, 0.55f, 0.55f));
+				child.SetCustomColor(1, new Color(0.55f, 0.55f, 0.55f));
+			}
 			child.SetIcon(0, RightClickChooseProductionMenu.GetProducibleIcon(option, city.owner));
 			child.SetCustomMinimumHeight(40);
 			child.SetAutowrapMode(0, TextServer.AutowrapMode.WordSmart);

@@ -808,7 +808,9 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			"1 Mesopotamia.biq" => 55 + 7 * 2,
 			// The Romans a Citizen and a Worker, one civ a Settler and two Workers.
 			"2 Rise of Rome.biq" => 234 + 2 + 6 * 2 + 3,
-			"7 Sengoku - Sword of the Shogun.biq" => 18 * 2,
+			// Two start units and a king for each clan: a regicide scenario
+			// whose kings are placed automatically.
+			"7 Sengoku - Sword of the Shogun.biq" => 18 * 2 + 18,
 			"8 Napoleonic Europe.biq" => 269,
 			"9 WWII in the Pacific.biq" => 455 + 5,
 			_ => null,
@@ -821,6 +823,18 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			// Romans, who start with a Citizen instead.
 			string settler = game.UnitPrototypes.Find(p => p.civilopediaEntry == "PRTO_Settler").name;
 			Assert.Equal(13 + 7, game.Units.Count(u => u.prototype == settler));
+		}
+		if (name == "7 Sengoku - Sword of the Shogun.biq") {
+			Assert.True(game.VictoryConditions.Regicide);
+			foreach (SavePlayer player in game.Players.Where(p => p.civilization != null)) {
+				Civilization civ = game.Civilizations.Find(c => c.name == player.civilization);
+				if (civ.isBarbarian) {
+					continue;
+				}
+				SaveUnit king = Assert.Single(game.Units, u => u.owner == player.id && u.prototype == civ.kingUnit);
+				Assert.Contains(game.Units, u => u.owner == player.id && u != king
+					&& (u.currentLocation.X, u.currentLocation.Y) == (king.currentLocation.X, king.currentLocation.Y));
+			}
 		}
 	}
 

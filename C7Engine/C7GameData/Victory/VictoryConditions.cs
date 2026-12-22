@@ -19,6 +19,8 @@ public class VictoryConditions {
 	public bool ReverseCaptureTheFlag { get; set; }
 	// A scenario's locked alliances win together (see Coalition).
 	public bool CoalitionVictory { get; set; }
+	// Computer players knocked out early come back once (see Respawn).
+	public bool RespawnAI { get; set; }
 
 	// Every victory is on unless switched off: "By default, all Civ III
 	// victory conditions are enabled" (the editor's help on Victory
@@ -35,6 +37,7 @@ public class VictoryConditions {
 		string massRegicideRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.MassRegicide, "");
 		string eliminationRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.CityElimination, "");
 		string victoryPointsRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.VictoryPointScoring, "");
+		string respawnRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.RespawnAIPlayers, "");
 
 		VictoryConditions vc = new() {
 			AllowConquestVictory = !bool.TryParse(allowConquestRaw, out bool allowConquest) || allowConquest,
@@ -47,6 +50,7 @@ public class VictoryConditions {
 			MassRegicide = bool.TryParse(massRegicideRaw, out bool massRegicide) && massRegicide,
 			CityElimination = bool.TryParse(eliminationRaw, out bool elimination) && elimination,
 			VictoryLocations = bool.TryParse(victoryPointsRaw, out bool victoryPoints) && victoryPoints,
+			RespawnAI = bool.TryParse(respawnRaw, out bool respawn) && respawn,
 		};
 
 		return vc;

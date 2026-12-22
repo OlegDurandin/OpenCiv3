@@ -460,6 +460,10 @@ public partial class Game : Node {
 				this.EmitCivilizationDestroyedSignal(mCivD);
 				InterestingEvent();
 				break;
+			case MsgCivilizationReborn mCivR:
+				this.EmitCivilizationRebornSignal(mCivR);
+				InterestingEvent();
+				break;
 			case MsgBarbarianCampDispersed mBCD:
 				if (mBCD.controllerId == controller.id)
 					this.EmitBarbarianCampDispersedSignal(mBCD);

@@ -404,7 +404,12 @@ public partial class RightClickChooseProductionMenu : RightClickMenu {
 		EngineStorage.ReadGameData((GameData gameData) => {
 			foreach (IProducible option in city.ListProductionOptions(gameData)) {
 				int buildTime = city.TurnsToProduce(option);
-				AddItem(TrPlural("{1} ({0} turn)", "{1} ({0} turns)", buildTime, TrName(option.name)), () => ChooseProduction(option.name), GetProducibleIcon(option, city.owner));
+				string label = TrPlural("{1} ({0} turn)", "{1} ({0} turns)", buildTime, TrName(option.name));
+				// An army nobody can support yet waits in the city once built.
+				if (option is UnitPrototype { isArmy: true } && !MapUnit.CanSupportAnotherArmy(city.owner)) {
+					label += " - " + Tr("not enough cities");
+				}
+				AddItem(label, () => ChooseProduction(option.name), GetProducibleIcon(option, city.owner));
 			}
 		});
 	}

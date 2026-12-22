@@ -13021,6 +13021,7 @@
     "dominationPopulationPercent": 66,
     "cityEliminationCount": 1,
     "massRegicideKings": 7,
+    "startingTreasury": 10,
     "victoryPointLimit": 50000,
     "wonderVictoryPoints": 10,
     "unitKillVictoryPoints": 5,

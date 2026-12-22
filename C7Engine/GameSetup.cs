@@ -162,8 +162,7 @@ public class GameSetup {
 			knownTechs = civ.startingTechs,
 			// TODO: stop hardcoding this
 			eraCivilopediaName = "ERAS_Ancient_Times",
-			// TODO: load this from the rules
-			gold = 10,
+			gold = save.Rules.StartingTreasury,
 			governmentId = generatorData.defaultGovernment.id,
 		};
 		save.Players.Add(player);

@@ -129,6 +129,10 @@ namespace C7GameData {
 		// Not in the BIQ: players report seven.
 		public int MassRegicideKings = 7;
 
+		// The gold each civilization starts with (the editor's "starting
+		// treasury"). A reborn civilization gets ten times as much.
+		public int StartingTreasury = 10;
+
 		// Victory points (the editor's "Victory Point Limits", Conquests'
 		// values; see VictoryPoints): the points that win, and what a great
 		// wonder (per tenth of its shields), a unit defeated in battle (per
