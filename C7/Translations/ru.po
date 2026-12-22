@@ -2815,3 +2815,7 @@ msgstr "«Говорите быстрее. Наше терпение на исх
 #: res://UIElements/Diplomacy/TalkScreen.cs
 msgid "\"You dare show your face here? Speak, and be gone!\""
 msgstr "«Вы смеете являться сюда? Говорите — и убирайтесь!»"
+
+#: res://UIElements/Advisors/ForeignAdvisor.cs
+msgid "Click again to talk."
+msgstr "Щёлкните ещё раз, чтобы начать переговоры."

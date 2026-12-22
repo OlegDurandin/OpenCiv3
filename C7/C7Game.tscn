@@ -207,7 +207,7 @@ metadata/_edit_use_anchors_ = true
 layout_mode = 2
 script = ExtResource("6_24l34")
 
-[node name="StatusMenu" type="VBoxContainer" parent="CanvasLayer/Control/GameStatus" node_paths=PackedStringArray("openDiplomacy", "openPalaceScreen", "popupOverlay")]
+[node name="StatusMenu" type="VBoxContainer" parent="CanvasLayer/Control/GameStatus" node_paths=PackedStringArray("openDiplomacy", "openEspionage", "openPalaceScreen", "advisors", "popupOverlay")]
 layout_mode = 2
 offset_left = 272.0
 offset_top = 31.0
@@ -217,7 +217,9 @@ size_flags_horizontal = 8
 theme_override_constants/separation = 1
 script = ExtResource("7_yn4xe")
 openDiplomacy = NodePath("Diplomacy")
+openEspionage = NodePath("Espionage")
 openPalaceScreen = NodePath("Palace")
+advisors = NodePath("../../../Advisor")
 popupOverlay = NodePath("../../../PopupOverlay")
 
 [node name="Diplomacy" type="Control" parent="CanvasLayer/Control/GameStatus/StatusMenu"]
@@ -388,6 +390,8 @@ visible = false
 [connection signal="BlinkyEndTurnButtonPressed" from="CanvasLayer/Control/GameStatus/LowerRightInfoBox" to="." method="OnPlayerEndTurn"]
 [connection signal="ShowGameView" from="CanvasLayer/Control/GameStatus/StatusMenu" to="CanvasLayer/Advisor" method="OnShowGameView"]
 [connection signal="ShowGameView" from="CanvasLayer/Control/GameStatus/StatusMenu" to="CanvasLayer/GameViews" method="OnShowGameView"]
+[connection signal="ShowSpecificAdvisor" from="CanvasLayer/Control/GameStatus/StatusMenu" to="CanvasLayer/Advisor" method="OnShowSpecificAdvisor"]
+[connection signal="ShowSpecificAdvisor" from="CanvasLayer/Control/GameStatus/StatusMenu" to="CanvasLayer/GameViews" method="OnShowSpecificAdvisor"]
 [connection signal="BuildCity" from="CanvasLayer/PopupOverlay" to="." method="OnBuildCity"]
 [connection signal="DiplomacySelection" from="CanvasLayer/PopupOverlay" to="." method="OnDiplomacySelected"]
 [connection signal="HidePopup" from="CanvasLayer/PopupOverlay" to="CanvasLayer/PopupOverlay" method="OnHidePopup"]

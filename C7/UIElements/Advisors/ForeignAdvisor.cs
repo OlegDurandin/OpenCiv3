@@ -11,8 +11,9 @@ using Resource = C7GameData.Resource;
 // feels about us and who is at war (red lines) or allied (green lines) with
 // whom. Clicking a leader shows, in the tabs on the right, the treaties and
 // deals we have with that civ, what it could trade, and, if we have an
-// embassy or a spy in its capital, its details. The Espionage button opens
-// the missions against it (see EspionagePanel).
+// embassy or a spy in its capital, its details; clicking the chosen leader
+// again opens talks with it, as a click on a leader does in Civ3. The
+// Espionage button opens the missions against it (see EspionagePanel).
 [GlobalClass]
 [Tool]
 public partial class ForeignAdvisor : Control {
@@ -179,8 +180,7 @@ public partial class ForeignAdvisor : Control {
 			BuildLeaders(gameData, player, known);
 			RefreshTab(gameData);
 			_espionage.Hide();
-			// The Espionage screen opens once diplomats are known (Writing).
-			_espionageButton.Visible = known.Count > 0 && gameData.techs.Any(t => t.EnablesDiplomats && player.knownTechs.Contains(t.id));
+			_espionageButton.Visible = EspionageAvailable(gameData, player);
 
 			List<Player> enemies = known.Where(p => PlayerRelationship.AtWar(player, p)).ToList();
 			_dialogBoxLabel.Text = known.Count == 0
@@ -192,6 +192,31 @@ public partial class ForeignAdvisor : Control {
 			AdvisorHead.Mood mood = enemies.Count == 0 ? AdvisorHead.Mood.Happy : AdvisorHead.Mood.Sad;
 			_advisorHead.Texture = AdvisorHead.GetPopupImage(AdvisorHead.Advisor.Foreign, mood, player.EraIndex());
 		});
+	}
+
+	// The Espionage screen opens once diplomats are known (Writing) and there
+	// is someone to spy on.
+	public static bool EspionageAvailable(GameData gameData, Player player) {
+		return ForeignRelations.KnownCivs(player, gameData).Count > 0
+			&& gameData.techs.Any(t => t.EnablesDiplomats && player.knownTechs.Contains(t.id));
+	}
+
+	// Shows the Espionage screen for the chosen civ, for the E button of the
+	// status box.
+	public void OpenEspionage() {
+		if (_espionageButton.Visible && _selected != null) {
+			_espionage.Open(_selected);
+		}
+	}
+
+	// Closes the advisor and opens talks with the civ.
+	private void TalkTo(ID civ) {
+		this.GetParent<Advisors>().Hide();
+		Node node = this;
+		while (node != null && node is not Game) {
+			node = node.GetParent();
+		}
+		(node as Game)?.OnDiplomacySelected(new ParameterWrapper<ID>(civ));
 	}
 
 	// Lays the leaders out in a grid, with lines for the wars and alliances
@@ -264,9 +289,15 @@ public partial class ForeignAdvisor : Control {
 			head.StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered;
 			head.Position = headTopLeft;
 			head.Size = new Vector2(headSize, headSize);
-			head.TooltipText = TrName(civ.civilization.leader);
+			head.TooltipText = civ.id == _selected
+				? TrName(civ.civilization.leader) + "\n" + Localization.Tr("Click again to talk.")
+				: TrName(civ.civilization.leader);
 			ID id = civ.id;
 			head.Pressed += () => {
+				if (_selected == id) {
+					TalkTo(id);
+					return;
+				}
 				_selected = id;
 				EngineStorage.ReadGameData((GameData gd) => {
 					Player human = gd.GetFirstHumanPlayer();
