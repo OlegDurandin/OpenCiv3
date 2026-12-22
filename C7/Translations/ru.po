@@ -3041,3 +3041,7 @@ msgstr "День любви к правителю"
 #. C7/UIElements/CityScreen/CityScreen.cs, under the city's name.
 msgid "Civil Disorder!"
 msgstr "Беспорядки!"
+
+#. C7Engine/Actions.cs, tooltip of Civ3's Shift-D order.
+msgid "Automate Worker (Pollution Only)"
+msgstr "Устранить все загрязнение"

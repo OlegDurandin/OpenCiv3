@@ -126,6 +126,24 @@ public partial class MapUnit {
 		PlayAutomatedTurn();
 	}
 
+	// Civ3's "Automate Worker (Pollution Only)": goes from one polluted
+	// square of ours to the next, cleaning each.
+	public void AutomatePollutionCleanup() {
+		if (!CanAutomatePollutionCleanup()) {
+			return;
+		}
+		Wake();
+		isAutomated = true;
+		WorkerAIData? maybeAiData = WorkerAI.MakeAiData(this, owner, pollutionOnly: true);
+		if (maybeAiData == null) {
+			log.Information($"No pollution for {this} owned by {owner} to clean up");
+			isAutomated = false;
+			return;
+		}
+		currentAI = new WorkerAI(maybeAiData);
+		PlayAutomatedTurn();
+	}
+
 	public void Explore() {
 		Wake();
 		isAutomated = true;
@@ -172,7 +190,9 @@ public partial class MapUnit {
 		}
 		UnitAI.Result result = await currentAI.PlayTurn(owner, this);
 		if (result == UnitAI.Result.Done) {
-			if (currentAI is WorkerAI) {
+			if (currentAI is WorkerAI { PollutionOnly: true }) {
+				AutomatePollutionCleanup();
+			} else if (currentAI is WorkerAI) {
 				Automate();
 			} else if (currentAI is ExplorerAI) {
 				Explore();

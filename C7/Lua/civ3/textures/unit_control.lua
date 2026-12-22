@@ -60,6 +60,9 @@ local unit_control = {
   unit_air_superiority = make_entry(7, 4),
   unit_rebase = make_entry(0, 5),
   unit_precision_bombing = make_entry(1, 5),
+  -- Conquests' "Automate Worker (Pollution Only)": Clear Damage's sign
+  -- with the dots of automation.
+  unit_automate_pollution = make_entry(3, 6),
 
   movement_indicators = {
     path = INTERFACE .. "MovementLED.PCX",

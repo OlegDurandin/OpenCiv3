@@ -29,6 +29,9 @@ namespace C7GameData {
 		AirSuperiority,
 		Rebase,
 		PrecisionBombing,
+		// Civ3's "Automate Worker (Pollution Only)", Shift-D: not in the BIQ,
+		// open to any automatable worker that can clear damage.
+		AutomatePollution,
 	}
 
 	public struct ItemContext(UnitPrototype proto, Player player) {

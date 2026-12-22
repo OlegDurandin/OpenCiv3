@@ -78,6 +78,7 @@ public partial class UnitButtons : VBoxContainer {
 		SetUpTerraformButtons();
 
 		AddNewButton(specializedControls, C7Action.UnitAutomate);
+		AddNewButton(specializedControls, C7Action.UnitAutomatePollution);
 
 		// Row index 4 and later not yet added
 	}

@@ -3,6 +3,8 @@ namespace C7GameData.AIData {
 		public Terraform workerMove;
 		public Tile destination;
 		public TilePath pathToDestination;
+		// Cleaning up pollution and nothing else (Civ3's Shift-D).
+		public bool pollutionOnly;
 
 		public override string ToString() {
 			return workerMove.UIAction + " at " + destination;
