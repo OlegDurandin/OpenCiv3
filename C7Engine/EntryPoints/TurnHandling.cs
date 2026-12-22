@@ -187,15 +187,14 @@ namespace C7Engine {
 			if (winners.Count == 1) {
 				DeclareVictory(winners[0].Item1, winners[0].Item2, gameData);
 			} else if (winners.Count > 1) {
-				var topScoring = winners.OrderByDescending(pv => {
-					var player = pv.Item1;
-					HistTurnRecord lastTurn = gameData.history[player.id.ToString()].LastOrDefault();
-					return lastTurn?.Score ?? 0;
-				}).First();
+				// The best score wins, a coalition's summed.
+				var topScoring = winners.OrderByDescending(pv => Coalition.Score(gameData, pv.Item1)).First();
 				DeclareVictory(topScoring.Item1, topScoring.Item2, gameData);
 			}
 		}
 
+		// In a coalition game the winner's whole locked alliance wins with it
+		// (see GameData.Winners).
 		private static void DeclareVictory(Player winner, IVictory victory, GameData gameData) {
 			Log.Information("Player {Winner} has wone a {Victory} victory!",
 				winner, victory.Header());
@@ -203,7 +202,7 @@ namespace C7Engine {
 			gameData.winner = winner;
 			gameData.gameOver = true;
 
-			new MsgVictory(winner, victory).send();
+			new MsgVictory(winner, victory, gameData.Winners()).send();
 		}
 	}
 }

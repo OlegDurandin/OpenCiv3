@@ -557,10 +557,13 @@ namespace C7Engine {
 	public class MsgVictory : MessageToUI {
 		public Player winner;
 		public IVictory victory;
+		// The winner and, in a coalition game, its allies.
+		public List<Player> winners;
 
-		public MsgVictory(Player winner, IVictory victory) {
+		public MsgVictory(Player winner, IVictory victory, List<Player> winners = null) {
 			this.winner = winner;
 			this.victory = victory;
+			this.winners = winners ?? [winner];
 		}
 	}
 }

@@ -1054,8 +1054,12 @@ public partial class Game {
 	}
 
 	private void EmitVictorySignal(MsgVictory msg) {
-		var endMsg = TrFormat("The {0} have won a {1} victory!\nThis game is over: No further score will be entered.",
-			TrNoun(msg.winner.civilization), Tr(msg.victory.Header())) + "\n\n";
+		bool coalition = msg.winners.Count > 1 && msg.winner.alliance != null;
+		var endMsg = (coalition
+			? TrFormat("The {0} coalition ({1}) has won a {2} victory!\nThis game is over: No further score will be entered.",
+				msg.winner.alliance.name, string.Join(", ", msg.winners.Select(w => TrNoun(w.civilization))), Tr(msg.victory.Header()))
+			: TrFormat("The {0} have won a {1} victory!\nThis game is over: No further score will be entered.",
+				TrNoun(msg.winner.civilization), Tr(msg.victory.Header()))) + "\n\n";
 
 		var continueMessage = controller.defeated
 			? Tr("Wait, lemme just see how it plays out for a couple of more turns...")
@@ -1074,7 +1078,7 @@ public partial class Game {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new OptionsPopUp(
 				controller.id,
-				msg.winner.id == controller.id ? Tr("You Win!") : Tr("Game Over"),
+				msg.winners.Any(w => w.id == controller.id) ? Tr("You Win!") : Tr("Game Over"),
 				endMsg,
 				options,
 				Advisor.None,

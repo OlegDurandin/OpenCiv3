@@ -16,6 +16,8 @@ public class VictoryConditions {
 	public bool VictoryLocations { get; set; }
 	public bool CaptureTheFlag { get; set; }
 	public bool ReverseCaptureTheFlag { get; set; }
+	// A scenario's locked alliances win together (see Coalition).
+	public bool CoalitionVictory { get; set; }
 
 	// Every victory is on unless switched off: "By default, all Civ III
 	// victory conditions are enabled" (the editor's help on Victory

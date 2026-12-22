@@ -9,16 +9,11 @@ public class ScoreVictory : IVictory {
 	public string Header() => "Score";
 
 	public VictoryStatus Evaluate(Player player, GameData gameData) {
-		float turnScore =  ComputeTurnScore(player, gameData);
-
-		var history = gameData.history[player.id.ToString()];
-		var lastTurn = history.LastOrDefault();
-		var totalAccumulatedScore = lastTurn?.Score ?? 0;
-
+		// A coalition's score is summed.
 		return new VictoryStatus {
 			Player = player,
-			Score = totalAccumulatedScore,
-			TurnScore = turnScore
+			Score = Coalition.Score(gameData, player),
+			TurnScore = Coalition.LivingMembers(gameData, player).Sum(p => ComputeTurnScore(p, gameData)),
 		};
 	}
 

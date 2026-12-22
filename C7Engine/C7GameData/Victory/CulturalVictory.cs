@@ -26,18 +26,17 @@ public class CulturalVictory : IVictory {
 		return width > 0 ? (int)((long)needed * width / StandardMapWidth) : needed;
 	}
 
-	private static IEnumerable<Player> Civs(GameData gameData) {
-		return gameData.players.Where(p => !p.isBarbarians && !p.defeated);
-	}
-
+	// A coalition's culture is summed, and compared with that of each other
+	// coalition or lone civilization.
 	public VictoryStatus Evaluate(Player player, GameData gameData) {
+		List<Player> side = Coalition.LivingMembers(gameData, player);
 		return new VictoryStatus {
 			Player = player,
-			CityCulture = player.cities.Select(c => c.GetCulture()).DefaultIfEmpty(0).Max(),
+			CityCulture = side.SelectMany(p => p.cities).Select(c => c.GetCulture()).DefaultIfEmpty(0).Max(),
 			CityCultureNeeded = gameData.rules.OneCityCultureWin,
-			CivCulture = CultureFlip.TotalCulture(player),
+			CivCulture = side.Sum(CultureFlip.TotalCulture),
 			CivCultureNeeded = CivCultureNeeded(gameData),
-			StrongestRivalCulture = Civs(gameData).Where(p => p != player).Select(CultureFlip.TotalCulture).DefaultIfEmpty(0).Max(),
+			StrongestRivalCulture = Coalition.OtherSides(gameData, player).Select(s => s.Sum(CultureFlip.TotalCulture)).DefaultIfEmpty(0).Max(),
 		};
 	}
 

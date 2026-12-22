@@ -827,6 +827,11 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 
 			Assert.True(france.playerRelationships[britain.id].AtWar());
 			Assert.True(denmark.playerRelationships[naples.id].AtWar());
+
+			// Each nation plays for itself ("Individual" victory type).
+			Assert.False(gd.victoryConditions.CoalitionVictory);
+			Assert.False(Coalition.SameSide(gd, france, denmark));
+			Assert.Contains(gd.victories, v => v is DominationVictory);
 		}
 
 		if (name.Equals("9 WWII in the Pacific.biq")) {
@@ -853,6 +858,14 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 
 			Assert.True(usa.playerRelationships[japan.id].AtWar());
 			Assert.True(china.playerRelationships[japan.id].AtWar());
+
+			// The Allies win or lose together ("Coalition" victory type).
+			Assert.True(gd.victoryConditions.CoalitionVictory);
+			Assert.True(Coalition.SameSide(gd, usa, china));
+			Assert.False(Coalition.SameSide(gd, usa, japan));
+			Assert.Equal(4, Coalition.Members(gd, netherlands).Count);
+			Assert.Contains(gd.victories, v => v is DominationVictory);
+			Assert.DoesNotContain(gd.victories, v => v is ConquestVictory);
 		}
 	}
 }
