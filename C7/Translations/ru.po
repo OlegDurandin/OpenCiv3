@@ -2704,6 +2704,10 @@ msgid "Our propaganda swayed {0} of {1} citizens: too few to win the city over."
 msgstr "Наша пропаганда склонила {0} из {1} жителей — слишком мало, чтобы город перешёл к нам."
 
 #: res://UIElements/Advisors/EspionagePanel.cs
+msgid "The swayed citizens are confused and unhappy for a while."
+msgstr "Склонённые жители в замешательстве и какое-то время будут недовольны."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
 msgid "We found no spy of theirs."
 msgstr "Мы не нашли у себя их шпиона."
 

@@ -311,6 +311,9 @@ public partial class EspionagePanel : Panel {
 			});
 		} else if (r.mission == Mission.Propaganda) {
 			lines.Add(TrFormat("Our propaganda swayed {0} of {1} citizens: too few to win the city over.", r.citizensSwayed, r.city.residents.Count));
+			if (r.citizensSwayed > 0) {
+				lines.Add(Localization.Tr("The swayed citizens are confused and unhappy for a while."));
+			}
 		} else if (r.noSpyFound) {
 			lines.Add(Localization.Tr("We found no spy of theirs."));
 		} else {
