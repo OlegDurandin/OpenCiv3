@@ -21,6 +21,14 @@ public static class Civ3TestData {
 		return DefaultRequiredFiles.Any(relativePath => !File.Exists(GetCiv3Path(relativePath)));
 	}
 
+	// Whether the Civ3 install is the English edition, which tests that read
+	// its text by name need: other editions name everything in their own
+	// language.
+	public static bool IsEnglishEdition() {
+		C7GameData.Codex codex = new(GetCiv3Path("Conquests/Text/Civilopedia.txt"));
+		return codex.GetEntry("GCON_Enslavement")?.DisplayName == "Enslavement";
+	}
+
 	private static string GetCiv3Path(string relativePath) {
 		string normalizedPath = relativePath
 			.Replace('\\', Path.DirectorySeparatorChar)

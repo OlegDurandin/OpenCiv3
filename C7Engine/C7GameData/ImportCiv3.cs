@@ -99,6 +99,7 @@ namespace C7GameData {
 			pediaIcons = new(getPediaIconsPath(biq.Game[0].ScenarioSearchFolders));
 			save.pediaIcons = pediaIcons;
 			save.Codex = new Codex(getCivilopediaTextPath(biq.Game[0].ScenarioSearchFolders));
+			UseEditionEncoding();
 			save.TurnNumber = savData.Game.TurnNumber;
 			save.Seed = savData.Wrld.WorldSeed;
 
@@ -285,6 +286,7 @@ namespace C7GameData {
 			pediaIcons = new(getPediaIconsPath(biq.Game[0].ScenarioSearchFolders));
 			save.pediaIcons = pediaIcons;
 			save.Codex = new Codex(getCivilopediaTextPath(biq.Game[0].ScenarioSearchFolders));
+			UseEditionEncoding();
 			save.Seed = biq.Wmap[0].MapSeed;
 
 			ImportSharedBiqData();
@@ -502,6 +504,12 @@ namespace C7GameData {
 				// "Coalition" rather than "Individual" on the Locked Alliances page.
 				CoalitionVictory = game.AllianceVictoryType == 1,
 			};
+		}
+
+		// The BIQ and SAV text is in the code page of the Civ3 edition, as is
+		// its Civilopedia: Russian text read as Western would be gibberish.
+		private void UseEditionEncoding() {
+			Util.Civ3Encoding = save.Codex.Encoding ?? Util.Windows1252;
 		}
 
 		private void ImportSavVictory() {
@@ -1287,12 +1295,14 @@ namespace C7GameData {
 				// The owner index is into the list of civs, and we have a 1:1
 				// mapping of players and civs.
 				SavePlayer player = save.Players[starting_location.Owner];
-				int baseHitPoints = 3;
+				// The start units are regulars: the default level, by its key,
+				// since the name is in the language of the edition.
+				ExperienceLevel regular = save.ExperienceLevels.Find(l => l.key == save.DefaultExperienceLevel);
 				if (rule.StartUnitType1 >= 0) {
-					save.Units.Add(createUnitAtLocation(player, theBiq.Prto[rule.StartUnitType1].Name, rule.StartUnitType1, "Regular", baseHitPoints, starting_location.X, starting_location.Y));
+					save.Units.Add(createUnitAtLocation(player, theBiq.Prto[rule.StartUnitType1].Name, rule.StartUnitType1, regular.key, regular.baseHitPoints, starting_location.X, starting_location.Y));
 				}
 				if (rule.StartUnitType2 >= 0) {
-					save.Units.Add(createUnitAtLocation(player, theBiq.Prto[rule.StartUnitType2].Name, rule.StartUnitType2, "Regular", baseHitPoints, starting_location.X, starting_location.Y));
+					save.Units.Add(createUnitAtLocation(player, theBiq.Prto[rule.StartUnitType2].Name, rule.StartUnitType2, regular.key, regular.baseHitPoints, starting_location.X, starting_location.Y));
 				}
 			}
 		}
@@ -1426,6 +1436,13 @@ namespace C7GameData {
 			};
 		}
 
+		// What a scenario's city starts building: a worker, known by what it
+		// can do since its name is in the language of the edition.
+		private string DefaultProduction() {
+			return save.UnitPrototypes.FirstOrDefault(p => p.terraformActions.Count > 0
+				&& p.actions.Contains(UnitAction.Automate) && !p.actions.Contains(UnitAction.BuildCity))?.name ?? "Worker";
+		}
+
 		private void ImportBicCities() {
 			BiqData theBiq = biq.City is null ? defaultBiq : biq;
 
@@ -1441,8 +1458,7 @@ namespace C7GameData {
 					owner = player.id,
 					location = new TileLocation(city.X, city.Y),
 					capital = city.HasPalace != 0,
-					// TODO: try and get this from the unit prototype
-					producible = "Worker",
+					producible = DefaultProduction(),
 					producibleType = ProducibleType.UNIT,
 					name = city.Name,
 					size = city.Size,
@@ -1731,7 +1747,8 @@ namespace C7GameData {
 			PRTO[] Prto = biq.Prto ?? defaultBiq.Prto;
 
 			foreach (BLDG bldg in Bldg) {
-				if (bldg.Name == "Wealth") {
+				// By its key: the name is in the language of the edition.
+				if (bldg.CivilopediaEntry == "BLDG_Wealth") {
 					SaveInflow inflow = new () {
 						name = bldg.Name,
 						iconRowIndex = pediaIcons.GetBuildingRowNumber(bldg.CivilopediaEntry),
@@ -2183,7 +2200,7 @@ namespace C7GameData {
 			for (int i = 0; i < theBiq.Tfrm.Length; ++i) {
 				TFRM t = theBiq.Tfrm[i];
 
-				TerraformKey tfKey = ConvertCiv3Order(t.Order);
+				TerraformKey tfKey = ConvertCiv3Order(t.Order, i);
 
 				SaveTerraform tf = new() {
 					Id = ids.CreateID("Terraform"),
@@ -2233,7 +2250,18 @@ namespace C7GameData {
 			}
 		}
 
-		private static TerraformKey ConvertCiv3Order(string order) {
+		// Civ3's worker jobs, in the order every BIQ lists them: the editor
+		// can change a job but not add or remove one.
+		private static readonly TerraformKey[] Civ3Orders = [
+			TerraformKey.BuildMine, TerraformKey.Irrigate, TerraformKey.BuildFortress, TerraformKey.BuildRoad,
+			TerraformKey.BuildRailroad, TerraformKey.PlantForest, TerraformKey.ClearForest, TerraformKey.ClearWetlands,
+			TerraformKey.ClearDamage, TerraformKey.BuildAirfield, TerraformKey.BuildRadarTower, TerraformKey.BuildOutpost,
+			TerraformKey.BuildBarricade,
+		];
+
+		// The job is named in the language of the Civ3 edition, so a name we
+		// don't know (a translated one) is taken by its place in the list.
+		private static TerraformKey ConvertCiv3Order(string order, int index) {
 			return order switch {
 				"Build Mine" => TerraformKey.BuildMine,
 				"Irrigate" => TerraformKey.Irrigate,
@@ -2248,6 +2276,7 @@ namespace C7GameData {
 				"Build Radar Tower" => TerraformKey.BuildRadarTower,
 				"Build Outpost" => TerraformKey.BuildOutpost,
 				"Build Barricade" or "Build Barricades" => TerraformKey.BuildBarricade,
+				_ when index < Civ3Orders.Length => Civ3Orders[index],
 				_ => throw new NotSupportedException($"Unknown order: {order}"),
 			};
 		}

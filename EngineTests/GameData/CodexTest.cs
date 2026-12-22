@@ -400,6 +400,7 @@ public class CodexTest {
 	[SkippableFact]
 	public void TestParseRealCivilopediaFile() {
 		Skip.If(Civ3TestData.ShouldSkipCiv3DependentTests(), "No Civ3 install found.");
+		Skip.If(!Civ3TestData.IsEnglishEdition(), "Checks the English Civilopedia.");
 
 		string path = Path.Combine(Civ3Location.GetCiv3Path(), "Conquests", "Text", "Civilopedia.txt");
 		Codex codex = new Codex(path);

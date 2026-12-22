@@ -719,9 +719,10 @@ namespace C7Engine {
 			} else if (unit.IsArmy() && !unit.IsCombatUnit()) {
 				// An empty army waits to be filled.
 				return new DefenderAI(DefenderAI.MakeAiDataForDefendInPlace(unit, player));
-			} else if (unit.unitType.name == "Settler") {
+			} else if (unit.unitType.isSettler) {
+				// By ability: the names are in the language of the edition.
 				return new SettlerAI(SettlerAI.MakeAiData(unit, player));
-			} else if (unit.unitType.name == "Worker") {
+			} else if (unit.unitType.isWorker) {
 				return new WorkerAI(WorkerAI.MakeAiData(unit, player));
 			} else if (unit.location.cityAtTile != null && unit.CanDefendOnLand() && unit.location.unitsOnTile.Count(u => u.CanDefendOnLand() && u != unit) == 0) {
 				return new DefenderAI(DefenderAI.MakeAiDataForDefendInPlace(unit, player));
