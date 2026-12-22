@@ -67,6 +67,22 @@ public class UnitedNationsTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void TheVictoryStatusShowsTheExpectedVotes() {
+		EveryoneLovesTheOwner();
+		List<Player> candidates = UnitedNations.Candidates(gameData);
+		int humans = civs.Count(c => c.isHuman && !candidates.Contains(c));
+
+		VictoryStatus status = new DiplomaticVictory().Evaluate(owner, gameData);
+
+		Assert.Equal(owner, status.UNOwner);
+		Assert.Equal(civs.Count / 2 + 1, status.VotesNeeded);
+		Assert.Equal(candidates, status.UNCandidates.Select(c => c.candidate).ToList());
+		// Every AI that isn't a candidate votes for the owner; a human's vote isn't counted.
+		Assert.Equal(civs.Count - (candidates.Count - 1) - humans, status.UNCandidates[0].votes);
+		Assert.Contains(status.UNCandidates.Skip(1), c => c.votes == 1);
+	}
+
+	[Fact]
 	public void TheAINeverVotesForAnEnemy() {
 		List<Player> candidates = UnitedNations.Candidates(gameData);
 		Player voter = civs.First(c => !candidates.Contains(c) && !c.isHuman);

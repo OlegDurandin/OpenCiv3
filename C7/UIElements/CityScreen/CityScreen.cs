@@ -326,6 +326,7 @@ public partial class CityScreen : Control {
 
 			TextureRect resourceRect = new() {
 				Texture = texture,
+				TooltipText = Localization.TrName(resource.Name),
 			};
 
 			Label resourceLabel = new() {
@@ -358,6 +359,7 @@ public partial class CityScreen : Control {
 
 			TextureRect resourceRect = new() {
 				Texture = texture,
+				TooltipText = Localization.TrName(resource.Name),
 			};
 
 			resourceContainer.AddChild(resourceCount);

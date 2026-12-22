@@ -108,6 +108,20 @@ public static class UnitedNations {
 		return favorite;
 	}
 
+	// The votes each candidate would get if the election were held now:
+	// candidates vote for themselves, the AIs as AIVote says; a human who
+	// isn't a candidate is left out, as no one knows how they will vote.
+	public static Dictionary<Player, int> ExpectedVotes(GameData gameData, List<Player> candidates) {
+		Dictionary<Player, int> votes = candidates.ToDictionary(c => c, c => 0);
+		foreach (Player voter in Voters(gameData)) {
+			Player choice = candidates.Contains(voter) ? voter : voter.isHuman ? null : AIVote(gameData, voter, candidates);
+			if (choice != null) {
+				votes[choice]++;
+			}
+		}
+		return votes;
+	}
+
 	public static bool Wins(Election election, Player candidate) => election.VotesFor(candidate) * 2 > election.voters;
 
 	// Counts the votes, asking each human that isn't a candidate through
