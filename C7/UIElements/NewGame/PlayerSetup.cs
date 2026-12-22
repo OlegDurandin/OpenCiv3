@@ -137,6 +137,11 @@ public partial class PlayerSetup : Control {
 		spaceRaceVictory.SetPressed(victoryConditions.AllowSpaceRaceVictory);
 		spaceRaceVictory.Toggled += (state) => { victoryConditions.AllowSpaceRaceVictory = state; };
 		rulesContainer.AddChild(spaceRaceVictory);
+
+		var culturalVictory = new Civ3Checkbox() { Text = Tr("Allow Cultural Victory") };
+		culturalVictory.SetPressed(victoryConditions.AllowCulturalVictory);
+		culturalVictory.Toggled += (state) => { victoryConditions.AllowCulturalVictory = state; };
+		rulesContainer.AddChild(culturalVictory);
 	}
 
 	private void BackToMainMenu() {
@@ -359,6 +364,7 @@ public partial class PlayerSetup : Control {
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.AllowConquestVictory, vcs.AllowConquestVictory.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.AllowDiplomaticVictory, vcs.AllowDiplomaticVictory.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.AllowSpaceRaceVictory, vcs.AllowSpaceRaceVictory.ToString());
+		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.AllowCulturalVictory, vcs.AllowCulturalVictory.ToString());
 	}
 
 	private void StartGame() {

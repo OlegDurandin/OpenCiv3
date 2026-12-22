@@ -107,6 +107,12 @@ namespace C7GameData {
 		public bool AllowCulturalConversions = true;
 		public float CultureFlipDivisor = 2000;
 
+		// The culture of one city, and of all of a civ's cities on a standard
+		// map, that wins a cultural victory (the editor's scenario
+		// properties; see CulturalVictory).
+		public int OneCityCultureWin = 20000;
+		public int AllCitiesCultureWin = 100000;
+
 		// Cultural opinions, from the most to the least impressed. These are
 		// Civ3's values, also the default for rulesets without them.
 		public List<CulturalOpinion> CulturalOpinions = [

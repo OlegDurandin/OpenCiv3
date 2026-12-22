@@ -12871,6 +12871,8 @@
     "sinkingChanceForSeafaringCivs": 0.25,
     "allowCulturalConversions": true,
     "cultureFlipDivisor": 2000,
+    "oneCityCultureWin": 20000,
+    "allCitiesCultureWin": 100000,
     "eruptionPeriod": 5000,
     "meltdownChancePercent": 50,
     "upgradeCost": 3,
