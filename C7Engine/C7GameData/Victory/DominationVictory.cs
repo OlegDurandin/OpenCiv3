@@ -16,15 +16,17 @@ public class DominationVictory : IVictory {
 
 	public VictoryStatus Evaluate(Player player, GameData gameData) {
 		float worldPopulation = gameData.cities.Sum(c => c.residents.Count) * 1.0f;
-		float population = player.cities.Sum(c => c.residents.Count) * 1.0f;
+		// A coalition's land and people are summed.
+		List<Player> side = Coalition.LivingMembers(gameData, player);
+		float population = side.Sum(p => p.cities.Sum(c => c.residents.Count)) * 1.0f;
 
 		List<Tile> allMapTiles = gameData.map.tiles;
-		List<Tile> dominatedTiles = player.tileKnowledge.DominationTiles();
+		int dominatedTiles = side.Sum(p => p.tileKnowledge.DominationTiles().Count);
 		List<Tile> allDominationTiles = allMapTiles.Where(t => t.IsCountedForDomination()).ToList();
 
 		return new VictoryStatus {
 			Player = player,
-			DominationArea = float.Floor(dominatedTiles.Count * 100f / allDominationTiles.Count),
+			DominationArea = float.Floor(dominatedTiles * 100f / allDominationTiles.Count),
 			DominationPopulation = float.Floor(population * 100f / worldPopulation)
 		};
 	}

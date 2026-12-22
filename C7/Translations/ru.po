@@ -500,6 +500,14 @@ msgstr ""
 "Игра окончена: очки больше не начисляются."
 
 #: res://Game_EmitMessages.cs
+msgid ""
+"The {0} coalition ({1}) has won a {2} victory!\n"
+"This game is over: No further score will be entered."
+msgstr ""
+"Коалиция «{0}» ({1}) одержала победу! Тип победы: {2}.\n"
+"Игра окончена: очки больше не начисляются."
+
+#: res://Game_EmitMessages.cs
 msgid "Wait, lemme just see how it plays out for a couple of more turns..."
 msgstr "Погодите, посмотрю, что будет дальше, еще пару ходов..."
 

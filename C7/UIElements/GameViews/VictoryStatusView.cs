@@ -70,11 +70,14 @@ public partial class VictoryStatusView : Control {
 		ClearGrid();
 
 		Player player = gameData.GetFirstHumanPlayer();
-		List<Player> rivals = gameData.GetKnownRivals(player);
+		// In a coalition game we play for our locked alliance, whose members
+		// are no rivals.
+		List<Player> rivals = gameData.GetKnownRivals(player).Where(r => !Coalition.SameSide(gameData, player, r)).ToList();
+		string us = Coalition.Members(gameData, player).Count > 1 ? player.alliance.name : Localization.TrName(player.civilization.name);
 
 		// Render
 
-		AddTitleRow(Tr("To Win"), Localization.TrName(player.civilization.name), Tr("Top Rival"));
+		AddTitleRow(Tr("To Win"), us, Tr("Top Rival"));
 
 		foreach (IVictory vc in gameData.victories) {
 			ProcessVictoryCondition(vc, gameData, player, rivals);

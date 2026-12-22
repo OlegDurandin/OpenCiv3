@@ -293,6 +293,7 @@ namespace C7GameData {
 			ImportBicCities();
 			ImportEmbassies();
 			ImportAlliances();
+			ImportBiqVictory();
 
 			SetMapDimensions(biq, save);
 			SetWorldWrap(biq, save);
@@ -480,6 +481,29 @@ namespace C7GameData {
 
 		}
 
+		// A scenario's victory conditions, from its scenario properties. They
+		// are the scenario's own: Civ3 gives no choice of them when one starts.
+		private void ImportBiqVictory() {
+			QueryCiv3.Biq.GAME game = biq.Game[0];
+
+			save.VictoryConditions = new VictoryConditions {
+				AllowDominationVictory = game.DominationVictory,
+				AllowSpaceRaceVictory = game.SpaceRaceVictory,
+				AllowDiplomaticVictory = game.DiplomaticVictory,
+				AllowConquestVictory = game.ConquestVictory,
+				AllowCulturalVictory = game.CulturalVictory,
+				AllowWonderVictory = game.WonderVictory,
+				CityElimination = game.CityElimination,
+				Regicide = game.Regicide,
+				MassRegicide = game.MassRegicide,
+				VictoryLocations = game.VictoryLocations,
+				CaptureTheFlag = game.CaptureTheFlag,
+				ReverseCaptureTheFlag = game.ReverseCaptureTheFlag,
+				// "Coalition" rather than "Individual" on the Locked Alliances page.
+				CoalitionVictory = game.AllianceVictoryType == 1,
+			};
+		}
+
 		private void ImportSavVictory() {
 			var game = savData.Game;
 
@@ -498,6 +522,7 @@ namespace C7GameData {
 				VictoryLocations = game.VictoryLocations,
 				CaptureTheFlag = game.CaptureTheFlag, // 'Capture the Unit', 'Capture the Princess'
 				ReverseCaptureTheFlag = game.ReverseCaptureTheFlag,
+				CoalitionVictory = biq.Game[0].AllianceVictoryType == 1,
 			};
 
 			if (game.Winner > -1) {

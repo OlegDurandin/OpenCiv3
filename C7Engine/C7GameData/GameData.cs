@@ -64,6 +64,12 @@ namespace C7GameData {
 		public List<IVictory> victories = new();
 		public bool gameOver;
 		public Player winner;
+
+		// Everyone who won: the winner and, in a coalition game, its locked
+		// alliance.
+		public List<Player> Winners() {
+			return winner == null ? [] : Coalition.Members(this, winner);
+		}
 		// TODO: Victory type serialization
 
 		// Read-only access to the civilizations in the ruleset, for UI that

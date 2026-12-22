@@ -14,7 +14,8 @@ public class ConquestVictory : IVictory {
 	public string Header() => "Conquest";
 
 	public VictoryStatus Evaluate(Player player, GameData gameData) {
-		int rivalsAlive = gameData.GetRivals(player).Count(p => !p.defeated);
+		// In a coalition game the last alliance standing wins.
+		int rivalsAlive = gameData.GetRivals(player).Count(p => !p.defeated && !Coalition.SameSide(gameData, player, p));
 
 		return new VictoryStatus {
 			Player = player,
