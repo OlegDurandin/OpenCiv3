@@ -16,6 +16,7 @@ namespace C7GameData {
 			Craters,
 			BarbarianCamp,
 			GoodyHut,
+			VictoryLocation,
 		}
 
 		public readonly string key;

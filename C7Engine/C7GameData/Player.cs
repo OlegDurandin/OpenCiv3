@@ -221,6 +221,9 @@ namespace C7GameData {
 		// The cities this civ has lost to others, which ends it under
 		// elimination (see Regicide).
 		public int citiesLost = 0;
+
+		// The victory points scored so far (see VictoryPoints).
+		public int victoryPoints = 0;
 		public int lastWordBrokenTurn = 0;
 
 		// The rules of this game.
@@ -1021,6 +1024,7 @@ namespace C7GameData {
 			}
 
 			knownTechs.Add(tech.id);
+			VictoryPoints.OnAdvance(gameData, this, tech);
 			// trigger callback for techs that enable improvements to redraw map
 			TechImprovementCallback(this, tech);
 

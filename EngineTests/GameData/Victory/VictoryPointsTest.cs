@@ -1,0 +1,239 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using C7Engine;
+using C7Engine.Lua;
+using C7GameData;
+using C7GameData.Save;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData.Victory;
+
+// Civ3's victory point scoring in a real generated game (see VictoryPoints).
+public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposable {
+	private readonly SaveGameFixture fixture;
+	private C7GameData.GameData gameData;
+	private Player us;
+	private Player rival;
+
+	public VictoryPointsTest(SaveGameFixture fixture) {
+		this.fixture = fixture;
+		Start(on: true);
+	}
+
+	public void Dispose() {
+		EngineStorage.messagesToUI.Clear();
+	}
+
+	private void Start(bool on) {
+		SaveGame save = fixture.saveGame.Clone();
+		save.VictoryConditions = new VictoryConditions { VictoryLocations = on };
+		gameData = save.ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(gameData);
+		EngineStorage.messagesToUI.Clear();
+		us = gameData.players.First(p => p.isHuman);
+		rival = gameData.players.First(p => !p.isHuman && !p.isBarbarians);
+	}
+
+	private City Found(Player owner, string name) {
+		Tile site = gameData.map.tiles
+			.Where(t => t.IsLand() && t.IsAllowCities() && t.cityAtTile == null && t.unitsOnTile.Count == 0)
+			.First(t => gameData.cities.All(c => c.location.DistanceTo(t) >= 4));
+		return CityInteractions.BuildCity(site, owner, name);
+	}
+
+	private Tile EmptyLand() {
+		return gameData.map.tiles.First(t => t.IsLand() && t.cityAtTile == null && t.unitsOnTile.Count == 0
+			&& gameData.cities.All(c => c.location.DistanceTo(t) >= 4));
+	}
+
+	private void MakeVictoryLocation(Tile tile) {
+		tile.overlays.Add(gameData.terrainImprovements.Find(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
+	}
+
+	private UnitPrototype Unit(string name) => gameData.unitPrototypes.Find(p => p.name == name);
+
+	[Fact]
+	public void TheConquestsValuesComeFromTheRuleset() {
+		Rules rules = fixture.ruleset.Rules;
+		Assert.Equal(50000, rules.VictoryPointLimit);
+		Assert.Equal(10, rules.WonderVictoryPoints);
+		Assert.Equal(5, rules.UnitKillVictoryPoints);
+		Assert.Equal(5, rules.AdvanceVictoryPoints);
+		Assert.Equal(100, rules.CityConquestVictoryPoints);
+		Assert.Equal(25, rules.VictoryLocationPoints);
+		Assert.Contains(fixture.ruleset.TerrainImprovements, i => i.key == Tile.TileOverlays.VICTORY_LOCATION);
+		Assert.Contains(gameData.victories, v => v is VictoryPointsVictory);
+	}
+
+	[Fact]
+	public void AnAdvanceIsWorthItsCost() {
+		Tech tech = gameData.techs.First(t => !us.knownTechs.Contains(t.id) && t.Cost > 0);
+
+		us.AcquireTechs(gameData, [tech]);
+
+		Assert.Equal(5 * tech.Cost, us.victoryPoints);
+	}
+
+	[Fact]
+	public void ACapturedCityIsWorthItsPeople() {
+		City town = Found(rival, "Troy");
+		int citizens = town.residents.Count;
+		Assert.True(citizens > 0);
+
+		CityInteractions.CaptureCity(us, town);
+
+		Assert.Equal(100 * citizens, us.victoryPoints);
+	}
+
+	[Fact]
+	public void AGreatWonderIsWorthATenthOfItsShieldsTimesTen() {
+		City city = Found(us, "Babylon");
+		Building wonder = WonderVictory.GreatWonders(gameData).First(w => w.name == "The Pyramids");
+		city.itemBeingProduced = wonder;
+		city.SetStoredShields(us.ShieldCost(wonder));
+
+		city.HandleCityProduction(gameData);
+
+		Assert.Contains(wonder.name, gameData.GreatWondersBuilt);
+		Assert.Equal(10 * wonder.shieldCost / 10, us.victoryPoints);
+	}
+
+	[Fact]
+	public async Task AUnitDefeatedInBattleIsWorthATenthOfItsShields() {
+		EngineStorage.animationsEnabled = false;
+		us.DeclareWarOn(rival, 0);
+		Tile there = EmptyLand();
+		Tile next = there.neighbors.Values.First(t => t.IsLand() && t.cityAtTile == null && t.unitsOnTile.Count == 0);
+		MapUnit spearman = gameData.SpawnUnit(rival, Unit("Spearman"), there);
+		MapUnit attacker = gameData.SpawnUnit(us, Unit("Swordsman"), next);
+		attacker.hitPointsRemaining = 1000;
+
+		CombatResult result = await attacker.Fight(spearman);
+
+		Assert.Equal(CombatResult.DefenderKilled, result);
+		Assert.Equal(5 * spearman.unitType.shieldCost / 10, us.victoryPoints);
+		Assert.Equal(0, rival.victoryPoints);
+	}
+
+	[Fact]
+	public void AVictoryLocationScoresEachTurnItIsHeld() {
+		Tile location = EmptyLand();
+		MakeVictoryLocation(location);
+		Assert.Contains(location, VictoryPoints.Locations(gameData));
+
+		VictoryPoints.DoTurn(gameData);
+		Assert.Equal(0, us.victoryPoints);
+
+		// A worker can't hold it; a unit able to defend can.
+		gameData.SpawnUnit(us, Unit("Worker"), location);
+		VictoryPoints.DoTurn(gameData);
+		Assert.Equal(0, us.victoryPoints);
+
+		gameData.SpawnUnit(us, Unit("Spearman"), location);
+		VictoryPoints.DoTurn(gameData);
+		VictoryPoints.DoTurn(gameData);
+		Assert.Equal(50, us.victoryPoints);
+	}
+
+	[Fact]
+	public void ACityMayStandOnAVictoryLocation() {
+		Tile location = EmptyLand();
+		MakeVictoryLocation(location);
+
+		City city = CityInteractions.BuildCity(location, us, "Delphi");
+		Assert.Contains(location, VictoryPoints.Locations(gameData));
+
+		CityInteractions.DestroyCity(city);
+		Assert.Contains(location, VictoryPoints.Locations(gameData));
+	}
+
+	[Fact]
+	public void ReachingTheLimitWins() {
+		gameData.rules.VictoryPointLimit = 1000;
+		us.victoryPoints = 950;
+		Tile location = EmptyLand();
+		MakeVictoryLocation(location);
+		gameData.SpawnUnit(us, Unit("Spearman"), location);
+
+		VictoryPoints.DoTurn(gameData);
+		Assert.False(gameData.gameOver);
+		VictoryPoints.DoTurn(gameData);
+
+		Assert.True(gameData.gameOver);
+		Assert.Equal(us, gameData.winner);
+		Assert.Contains(EngineStorage.messagesToUI, m => m is MsgVictory v && v.victory is VictoryPointsVictory);
+	}
+
+	[Fact]
+	public void AtTheEndTheMostPointsWinRatherThanTheBestScore() {
+		gameData.history[us.id.ToString()] = [new HistTurnRecord { Score = 1000 }];
+		gameData.history[rival.id.ToString()] = [new HistTurnRecord { Score = 10 }];
+		us.victoryPoints = 100;
+		rival.victoryPoints = 200;
+		gameData.turn = gameData.timeOptions.turnLimit;
+
+		TurnHandling.CheckVictory(gameData);
+
+		Assert.True(gameData.gameOver);
+		Assert.Equal(rival, gameData.winner);
+	}
+
+	[Fact]
+	public void WithoutVictoryPointScoringNothingScores() {
+		Start(on: false);
+		Tech tech = gameData.techs.First(t => !us.knownTechs.Contains(t.id) && t.Cost > 0);
+		us.AcquireTechs(gameData, [tech]);
+		City town = Found(rival, "Troy");
+		CityInteractions.CaptureCity(us, town);
+
+		Assert.Equal(0, us.victoryPoints);
+		Assert.DoesNotContain(gameData.victories, v => v is VictoryPointsVictory);
+	}
+
+	[Fact]
+	public void PointsAndLocationsAreSaved() {
+		us.victoryPoints = 1234;
+		Tile location = EmptyLand();
+		MakeVictoryLocation(location);
+
+		C7GameData.GameData reloaded = SaveGame.FromGameData(gameData).ToGameData(fixture.behaviors);
+
+		Assert.Equal(1234, reloaded.players.First(p => p.id == us.id).victoryPoints);
+		Assert.Contains(VictoryPoints.Locations(reloaded), t => t.XCoordinate == location.XCoordinate && t.YCoordinate == location.YCoordinate);
+	}
+
+	// A new random game: each civilization's starting square is a victory
+	// location (manual p. 177).
+	[Fact]
+	public void ANewGameMarksTheStartingSquares() {
+		GameMode gameMode = GameMode.Load(PathUtils.GameModesDir, new GameMode.Config("civ3"));
+		SaveGame save = gameMode.GetSave();
+		save.Seed = 4242;
+		WorldSize size = new() { width = 60, height = 60, numberOfCivs = 3, distanceBetweenCivs = 10, techRate = 160, optimalNumberOfCities = 14 };
+		GameSetup setup = new() {
+			playerCivilization = save.Civilizations.Find(c => c.name == "Rome"),
+			difficulty = save.Difficulties.First(),
+			worldCharacteristics = new WorldCharacteristics {
+				landform = WorldCharacteristics.Landform.Pangaea,
+				oceanCoverage = WorldCharacteristics.OceanCoverage.Percent_70,
+				age = WorldCharacteristics.Age.Billion_4,
+				climate = WorldCharacteristics.Climate.Normal,
+				temperature = WorldCharacteristics.Temperature.Temperate,
+				worldSize = size,
+			},
+			opponents = Enumerable.Repeat(new SelectedOpponent() { isRandom = true }, size.numberOfCivs - 1).ToList(),
+			victoryConditions = new VictoryConditions { VictoryLocations = true },
+		};
+		EngineStorage.behaviors = gameMode.behaviors;
+		setup.Populate(save);
+
+		List<SaveTile> locations = save.Map.tiles.Where(t => t.overlays.Contains(Tile.TileOverlays.VICTORY_LOCATION)).ToList();
+		Assert.Equal(size.numberOfCivs, locations.Count);
+		foreach (SavePlayer player in save.Players.Where(p => !save.Civilizations.Find(c => c.name == p.civilization).isBarbarian)) {
+			SaveUnit settler = save.Units.First(u => u.owner == player.id && u.prototype == save.Rules.StartUnitType1);
+			Assert.Contains(locations, t => t.X == settler.currentLocation.X && t.Y == settler.currentLocation.Y);
+		}
+	}
+}

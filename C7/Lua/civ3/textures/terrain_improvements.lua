@@ -49,5 +49,7 @@ terrain_improvements.road = TERRAIN .. "roads.pcx"
 terrain_improvements.ruins = CITIES .. "DESTROY.PCX"
 terrain_improvements.pollution = TERRAIN .. "pollution.pcx"
 terrain_improvements.craters = TERRAIN .. "craters.pcx"
+-- The obelisk of a victory location (Conquests).
+terrain_improvements.victoryLocation = TERRAIN .. "x_victory.pcx"
 
 return terrain_improvements

@@ -393,6 +393,7 @@ namespace C7GameData {
 				// this situation?
 				if (building.greatWonderProperties != null) {
 					gameData.GreatWondersBuilt.Add(building.name);
+					VictoryPoints.OnWonderBuilt(gameData, owner, building);
 
 					// Check if we meet the Wonder trait criteria to trigger a golden age
 					// Don't use the GetActiveWonders method because it excludes obsolete wonders

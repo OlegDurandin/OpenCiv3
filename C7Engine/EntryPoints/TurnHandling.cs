@@ -105,6 +105,7 @@ namespace C7Engine {
 				CityPollution.DoTurn(gameData, GameData.rng);
 				GlobalWarming.DoTurn(gameData, GameData.rng);
 				await UnitedNations.DoTurn(gameData);
+				VictoryPoints.DoTurn(gameData);
 
 				CheckVictory(gameData);
 
@@ -187,8 +188,10 @@ namespace C7Engine {
 			if (winners.Count == 1) {
 				DeclareVictory(winners[0].Item1, winners[0].Item2, gameData);
 			} else if (winners.Count > 1) {
-				// The best score wins, a coalition's summed.
-				var topScoring = winners.OrderByDescending(pv => Coalition.Score(gameData, pv.Item1)).First();
+				// The best score wins, a coalition's summed; with victory
+				// point scoring, the most victory points.
+				var topScoring = winners.OrderByDescending(pv => VictoryPoints.On(gameData)
+					? VictoryPoints.OfSide(gameData, pv.Item1) : Coalition.Score(gameData, pv.Item1)).First();
 				DeclareVictory(topScoring.Item1, topScoring.Item2, gameData);
 			}
 		}

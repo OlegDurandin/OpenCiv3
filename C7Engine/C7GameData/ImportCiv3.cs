@@ -356,6 +356,10 @@ namespace C7GameData {
 					tile.overlays.Add(CRATERS);
 					knownImprovements.Add(CRATERS);
 				}
+				if (civ3Tile.VictoryPointLocation == 0) {
+					tile.overlays.Add(VICTORY_LOCATION);
+					knownImprovements.Add(VICTORY_LOCATION);
+				}
 				if (civ3Tile.BonusGrassland) {
 					tile.features.Add("bonusShield");
 				}
@@ -2399,6 +2403,15 @@ namespace C7GameData {
 			}
 			if ((biq.Game ?? defaultBiq.Game) is { Length: > 0 } eliminationGames && eliminationGames[0].CityEliminationCount > 0) {
 				save.Rules.CityEliminationCount = eliminationGames[0].CityEliminationCount;
+			}
+			if ((biq.Game ?? defaultBiq.Game) is { Length: > 0 } pointGames && pointGames[0].VictoryPointLimit > 0) {
+				QueryCiv3.Biq.GAME points = pointGames[0];
+				save.Rules.VictoryPointLimit = points.VictoryPointLimit;
+				save.Rules.WonderVictoryPoints = points.WonderCost;
+				save.Rules.UnitKillVictoryPoints = points.DefeatingOpposingUnitCost;
+				save.Rules.AdvanceVictoryPoints = points.AdvancementCost;
+				save.Rules.CityConquestVictoryPoints = points.CityConquestPopulation;
+				save.Rules.VictoryLocationPoints = points.VictoryPointScoring;
 			}
 			save.GameDifficulty = save.Difficulties[rule.DefaultDifficultyLevel];
 			if (rule.StartUnitType1 >= 0) {

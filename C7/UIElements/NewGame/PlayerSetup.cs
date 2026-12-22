@@ -174,6 +174,11 @@ public partial class PlayerSetup : Control {
 		elimination.SetPressed(victoryConditions.CityElimination);
 		elimination.Toggled += (state) => { victoryConditions.CityElimination = state; };
 		rulesContainer.AddChild(elimination);
+
+		var victoryPoints = new Civ3Checkbox() { Text = Tr("Victory Point Scoring") };
+		victoryPoints.SetPressed(victoryConditions.VictoryLocations);
+		victoryPoints.Toggled += (state) => { victoryConditions.VictoryLocations = state; };
+		rulesContainer.AddChild(victoryPoints);
 	}
 
 	private void BackToMainMenu() {
@@ -401,6 +406,7 @@ public partial class PlayerSetup : Control {
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.Regicide, vcs.Regicide.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.MassRegicide, vcs.MassRegicide.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.CityElimination, vcs.CityElimination.ToString());
+		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.VictoryPointScoring, vcs.VictoryLocations.ToString());
 	}
 
 	private void StartGame() {

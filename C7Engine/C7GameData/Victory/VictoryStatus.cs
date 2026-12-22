@@ -28,6 +28,9 @@ public class VictoryStatus {
 	public int GreatWondersBuilt { get; set; }
 	public int GreatWondersOwned { get; set; }
 	public bool AllGreatWondersDone { get; set; }
+	// Victory points: of this civ's side, and how many win.
+	public int VictoryPoints { get; set; }
+	public int VictoryPointsNeeded { get; set; }
 	// The United Nations: who has it, when an election may next be called,
 	// how many votes win it, and the candidates with the votes each would
 	// get today.

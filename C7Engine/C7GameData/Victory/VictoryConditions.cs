@@ -13,6 +13,7 @@ public class VictoryConditions {
 	public bool CityElimination { get; set; }
 	public bool Regicide { get; set; }
 	public bool MassRegicide { get; set; }
+	// Victory point scoring, a game mode (see VictoryPoints).
 	public bool VictoryLocations { get; set; }
 	public bool CaptureTheFlag { get; set; }
 	public bool ReverseCaptureTheFlag { get; set; }
@@ -33,6 +34,7 @@ public class VictoryConditions {
 		string regicideRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.Regicide, "");
 		string massRegicideRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.MassRegicide, "");
 		string eliminationRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.CityElimination, "");
+		string victoryPointsRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.VictoryPointScoring, "");
 
 		VictoryConditions vc = new() {
 			AllowConquestVictory = !bool.TryParse(allowConquestRaw, out bool allowConquest) || allowConquest,
@@ -44,6 +46,7 @@ public class VictoryConditions {
 			Regicide = bool.TryParse(regicideRaw, out bool regicide) && regicide,
 			MassRegicide = bool.TryParse(massRegicideRaw, out bool massRegicide) && massRegicide,
 			CityElimination = bool.TryParse(eliminationRaw, out bool elimination) && elimination,
+			VictoryLocations = bool.TryParse(victoryPointsRaw, out bool victoryPoints) && victoryPoints,
 		};
 
 		return vc;

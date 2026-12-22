@@ -7,8 +7,9 @@ namespace C7GameData;
 // Conquests' wonder victory. Its readme: "The 'Wonder Victory' is actually a
 // Time Limit type of victory condition; i.e., when the Wonder Victory is in
 // effect, the game ends immediately upon completion of the last Great
-// Wonder." As at the time limit, the civilization with the best score wins
-// (see TurnHandling.CheckVictory).
+// Wonder." As at the time limit, the civilization with the best score wins,
+// or with victory point scoring the most victory points (see
+// TurnHandling.CheckVictory).
 //
 // A great wonder that every civilization still in the game has made obsolete
 // can never be built; we count it as done, or the game could never end this
