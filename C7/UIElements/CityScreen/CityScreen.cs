@@ -66,6 +66,7 @@ public partial class CityScreen : Control {
 	private Label commerceScienceDetails;
 	private Label commerceHappinessDetails;
 	private Control pollutionRow;
+	private TextureButton draftButton;
 	private Texture2D pollutionTexture;
 
 	private ImageTexture shieldTexture;
@@ -160,6 +161,12 @@ public partial class CityScreen : Control {
 		};
 		background.AddChild(pollutionRow);
 		pollutionTexture = TextureLoader.Load("icons.pollution");
+
+		// Civ3's draft button, where its art says it goes.
+		draftButton = new TextureButton() { Position = new Vector2(843, 524) };
+		TextureLoader.SetButtonTextures(draftButton, "city_screen.buttons.draft");
+		draftButton.Pressed += OnDraftPressed;
+		background.AddChild(draftButton);
 
 		TextureLoader.SetButtonTextures(productionButton, "city_screen.buttons.production");
 		productionButton.Pressed += () => { this.productionMenu.Visible = !this.productionMenu.Visible; };
@@ -695,8 +702,32 @@ public partial class CityScreen : Control {
 		}
 	}
 
+	private void RenderDraftButton(GameData gameData, City city) {
+		string whyNot = Draft.WhyNot(gameData, city);
+		draftButton.Disabled = whyNot != null;
+		draftButton.Modulate = whyNot == null ? Colors.White : new Color(1, 1, 1, 0.5f);
+		draftButton.TooltipText = whyNot
+			?? TrFormat("Draft a citizen into the army as a {0}. Costs one citizen and leaves one unhappy for {1} turns.",
+				TrName(Draft.UnitFor(gameData, city).name), gameData.rules.TurnPenaltyForEachDraftedCitizen);
+	}
+
+	private void OnDraftPressed() {
+		City city = tileAssignmentLayer.city;
+		if (city == null) {
+			return;
+		}
+		EngineStorage.ReadGameData((GameData gameData) => {
+			Draft.DraftUnit(gameData, city);
+			RenderPopHeads(city);
+			RenderFoodDetails(city);
+			RenderCommerceDetails(city);
+			RenderProductionDetails(gameData, city);
+		});
+	}
+
 	private void RenderProductionDetails(GameData gameData, City city) {
 		RenderPollution(gameData, city);
+		RenderDraftButton(gameData, city);
 		CorruptableValue shields = city.CurrentProductionYield();
 		RenderShieldBox(city.owner.ShieldCost(city.itemBeingProduced), city.shieldsStored);
 		RenderShieldRow(shields.useful, shields.corrupt);

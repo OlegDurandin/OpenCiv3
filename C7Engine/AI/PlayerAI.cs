@@ -49,6 +49,7 @@ namespace C7Engine {
 				await MaybeProposeToHumans(player, gameData);
 			}
 			await MaybeAskTrespassersToLeave(player, gameData);
+			MaybeDraft(player, gameData);
 			await MaybeOfferRenewals(player, gameData);
 			if (GameData.rng.Next(100) < 20) {
 				MaybeRecruitAllies(player, gameData);
@@ -420,6 +421,28 @@ namespace C7Engine {
 				}
 			}
 			return null;
+		}
+
+		// At war, drafts a defender in big cities with fewer than two, no more
+		// than once in the unhappiness a draft leaves (our model; no source
+		// says how Civ3's AI drafts).
+		public static int MaybeDraft(Player us, GameData gameData) {
+			if (!IsInAnyWar(us, gameData.players)) {
+				return 0;
+			}
+			int drafted = 0;
+			foreach (City city in us.cities.ToList()) {
+				if (city.turnsOfUnhappinessDueToDrafting > 0
+					|| city.residents.Count <= gameData.rules.DraftMinimumCitySize
+					|| city.location.unitsOnTile.Count(u => u.owner == us && u.CanDefendOnLand()) >= 2) {
+					continue;
+				}
+				if (Draft.DraftUnit(gameData, city) is MapUnit unit) {
+					log.Information($"{us} drafts {unit} in {city}");
+					drafted++;
+				}
+			}
+			return drafted;
 		}
 
 		// At war, looks for another AI to ally with against the enemy, paying

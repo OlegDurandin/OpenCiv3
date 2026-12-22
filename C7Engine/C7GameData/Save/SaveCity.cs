@@ -50,6 +50,8 @@ namespace C7GameData.Save {
 		public int shieldsStored;
 		public int foodStored;
 		public int turnsOfUnhappinessDueToPopRushing;
+		public int turnsOfUnhappinessDueToDrafting;
+		public int unitsDraftedThisTurn;
 		public int confusedCitizens;
 		public bool celebratingWeLoveTheKingDay;
 		public int turnsInCivilDisorder;
@@ -73,6 +75,8 @@ namespace C7GameData.Save {
 			shieldsStored = city.shieldsStored;
 			foodStored = city.foodStored;
 			turnsOfUnhappinessDueToPopRushing = city.turnsOfUnhappinessDueToPopRushing;
+			turnsOfUnhappinessDueToDrafting = city.turnsOfUnhappinessDueToDrafting;
+			unitsDraftedThisTurn = city.unitsDraftedThisTurn;
 			confusedCitizens = city.confusedCitizens;
 			celebratingWeLoveTheKingDay = city.celebratingWeLoveTheKingDay;
 			turnsInCivilDisorder = city.turnsInCivilDisorder;
@@ -111,6 +115,8 @@ namespace C7GameData.Save {
 				},
 				foodStored = foodStored,
 				turnsOfUnhappinessDueToPopRushing = turnsOfUnhappinessDueToPopRushing,
+				turnsOfUnhappinessDueToDrafting = turnsOfUnhappinessDueToDrafting,
+				unitsDraftedThisTurn = unitsDraftedThisTurn,
 				confusedCitizens = confusedCitizens,
 				celebratingWeLoveTheKingDay = celebratingWeLoveTheKingDay,
 				turnsInCivilDisorder = turnsInCivilDisorder,

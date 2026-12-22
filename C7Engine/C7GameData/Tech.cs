@@ -22,6 +22,8 @@ namespace C7GameData {
 		public bool EnablesMutualProtection;
 		public bool EnablesMilitaryAlliances;
 		public bool EnablesTradeEmbargoes;
+		// Lets the civ draft citizens into the army (Nationalism).
+		public bool EnablesConscription;
 
 		// Which waters harbors trade across (see TradeNetwork): the coast
 		// always, the sea and the ocean with these.

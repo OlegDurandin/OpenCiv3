@@ -83,6 +83,9 @@ namespace C7GameData {
 		// pop rushing. Larger values result in larger numbers of citizens being
 		// unhappy as well, in addition to the time penalty.
 		public int turnsOfUnhappinessDueToPopRushing = 0;
+		// Like pop rushing, each drafted citizen adds its turns of unhappiness.
+		public int turnsOfUnhappinessDueToDrafting = 0;
+		public int unitsDraftedThisTurn = 0;
 
 		// Citizens a failed propaganda left confused: an unhappy face each,
 		// one fewer every turn (see Espionage).
@@ -1197,7 +1200,10 @@ namespace C7GameData {
 				contentToHappyMoves -= (turnsOfUnhappinessDueToPopRushing - 1) / gameData.rules.TurnPenaltyForEachHurrySacrifice + 1;
 			}
 
-			// TODO: add penalty for drafting
+			// Each drafted citizen likewise leaves one unhappy for its turns.
+			if (turnsOfUnhappinessDueToDrafting > 0) {
+				contentToHappyMoves -= (turnsOfUnhappinessDueToDrafting - 1) / Math.Max(1, gameData.rules.TurnPenaltyForEachDraftedCitizen) + 1;
+			}
 			contentToHappyMoves -= WarWeariness.UnhappyCitizens(this);
 			contentToHappyMoves -= confusedCitizens;
 			// TODO: add penalty for aggression against home country

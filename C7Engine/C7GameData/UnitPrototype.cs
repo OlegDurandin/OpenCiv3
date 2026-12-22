@@ -217,6 +217,12 @@ namespace C7GameData {
 			set => SetFlag(SaveUnitPrototype.Flag.NuclearWeapon, value);
 		}
 
+		// The unit a city may draft its citizens into (the editor's Draft flag).
+		public bool draftable {
+			get => flags.Contains(SaveUnitPrototype.Flag.Draftable);
+			set => SetFlag(SaveUnitPrototype.Flag.Draftable, value);
+		}
+
 		// Tactical missiles ride the transports that carry tactical missiles.
 		public bool tacticalMissile {
 			get => flags.Contains(SaveUnitPrototype.Flag.TacticalMissile);

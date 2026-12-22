@@ -19,6 +19,7 @@ namespace C7GameData.Save {
 			EnablesTradeEmbargoes,
 			EnablesTradeOverSea,
 			EnablesTradeOverOcean,
+			EnablesConscription,
 		}
 
 		public ID id;
@@ -64,6 +65,7 @@ namespace C7GameData.Save {
 				EnablesTradeEmbargoes = this.flags.Contains(Flag.EnablesTradeEmbargoes),
 				EnablesTradeOverSea = this.flags.Contains(Flag.EnablesTradeOverSea),
 				EnablesTradeOverOcean = this.flags.Contains(Flag.EnablesTradeOverOcean),
+				EnablesConscription = this.flags.Contains(Flag.EnablesConscription),
 				EraCivilopediaName = this.EraCivilopediaName,
 				SmallIconPath = this.SmallIconPath,
 				X = this.X,

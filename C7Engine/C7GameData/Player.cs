@@ -1190,8 +1190,9 @@ namespace C7GameData {
 		// Call once at turn advance, decrement penalty turns of unhappiness for drafting / whipping
 		public void DecrementCityUnhappinessPenalties(GameData gameData) {
 			foreach (City c in cities) {
-				// TODO: Add drafting unhappiness decrement when implemented
 				c.turnsOfUnhappinessDueToPopRushing -= (c.turnsOfUnhappinessDueToPopRushing > 0) ? 1 : 0;
+				c.turnsOfUnhappinessDueToDrafting -= (c.turnsOfUnhappinessDueToDrafting > 0) ? 1 : 0;
+				c.unitsDraftedThisTurn = 0;
 			}
 		}
 

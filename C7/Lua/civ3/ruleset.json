@@ -1515,7 +1515,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "draftable"
       ],
       "categories": [
         "Land"
@@ -1837,7 +1838,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "draftable"
       ],
       "categories": [
         "Land"
@@ -1997,7 +1999,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "draftable"
       ],
       "categories": [
         "Land"
@@ -2156,7 +2159,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "draftable"
       ],
       "categories": [
         "Land"
@@ -2313,7 +2317,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "draftable"
       ],
       "categories": [
         "Land"
@@ -2475,7 +2480,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "zoneOfControl"
+        "zoneOfControl",
+        "draftable"
       ],
       "categories": [
         "Land"
@@ -6039,7 +6045,8 @@
       "unproducible": false,
       "flags": [
         "footSoldier",
-        "startsGoldenAge"
+        "startsGoldenAge",
+        "draftable"
       ],
       "categories": [
         "Land"
@@ -6173,7 +6180,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "draftable"
       ],
       "categories": [
         "Land"
@@ -6255,7 +6263,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "draftable"
       ],
       "categories": [
         "Land"
@@ -7518,7 +7527,8 @@
       "unproducible": false,
       "flags": [
         "footSoldier",
-        "startsGoldenAge"
+        "startsGoldenAge",
+        "draftable"
       ],
       "categories": [
         "Land"
@@ -8313,7 +8323,8 @@
       ],
       "unproducible": false,
       "flags": [
-        "footSoldier"
+        "footSoldier",
+        "draftable"
       ],
       "categories": [
         "Land"
@@ -13266,7 +13277,8 @@
       "y": 116,
       "flags": [
         "enablesMutualProtection",
-        "enablesTradeEmbargoes"
+        "enablesTradeEmbargoes",
+        "enablesConscription"
       ]
     },
     {

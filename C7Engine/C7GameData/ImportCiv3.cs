@@ -1291,6 +1291,8 @@ namespace C7GameData {
 					foodStored = city.TotalFood,
 					buildings = ImportCityBuildingsFromSav(i),
 					turnsOfUnhappinessDueToPopRushing = city.TurnsOfUnhappinessDueToPopRushing,
+					turnsOfUnhappinessDueToDrafting = city.TurnsOfUnhappinessDueToDrafting,
+					unitsDraftedThisTurn = city.NumUnitsDraftedThisTurn,
 					celebratingWeLoveTheKingDay = city.WeLoveTheKingDay,
 				};
 
@@ -1523,6 +1525,7 @@ namespace C7GameData {
 				if (prto.CruiseMissile) prototype.flags.Add(SaveUnitPrototype.Flag.CruiseMissile);
 				if (prto.NuclearWeapon) prototype.flags.Add(SaveUnitPrototype.Flag.NuclearWeapon);
 				if (prto.TacticalMissile) prototype.flags.Add(SaveUnitPrototype.Flag.TacticalMissile);
+				if (prto.Draft) prototype.flags.Add(SaveUnitPrototype.Flag.Draftable);
 				if (prto.ICBM) prototype.flags.Add(SaveUnitPrototype.Flag.ICBM);
 				if (prto.Immobile) prototype.flags.Add(SaveUnitPrototype.Flag.Immobile);
 				if (prto.LethalLandBombardment) prototype.flags.Add(SaveUnitPrototype.Flag.LethalLandBombardment);
@@ -2106,6 +2109,7 @@ namespace C7GameData {
 				(t.EnablesTradeEmbargoes, SaveTech.Flag.EnablesTradeEmbargoes),
 				(t.EnablesTradeOverSea, SaveTech.Flag.EnablesTradeOverSea),
 				(t.EnablesTradeOverOcean, SaveTech.Flag.EnablesTradeOverOcean),
+				(t.EnablesConscription, SaveTech.Flag.EnablesConscription),
 			}
 			.Where(t => t.Item1)
 			.Select(t => t.Item2);
@@ -2317,6 +2321,7 @@ namespace C7GameData {
 			save.Rules.ForestValueInShields = rule.ForestValueInShields;
 			save.Rules.CitizenValueInShields = rule.CitizenValueInShields;
 			save.Rules.TurnPenaltyForEachHurrySacrifice = rule.TurnPenaltyForEachHurrySacrifice;
+			save.Rules.TurnPenaltyForEachDraftedCitizen = rule.TurnPenaltyForEachDraftedCitizen;
 			if ((biq.Game ?? defaultBiq.Game) is { Length: > 0 } games && games[0].EruptionPeriod > 0) {
 				save.Rules.EruptionPeriod = games[0].EruptionPeriod;
 			}
