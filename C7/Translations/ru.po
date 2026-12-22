@@ -2971,3 +2971,7 @@ msgstr "{0} нанесли по нам ядерный удар!"
 #. {0} is the civilization (plural noun).
 msgid "The {0} have used nuclear weapons!"
 msgstr "{0} применили ядерное оружие!"
+
+#. C7Engine/C7GameData/GlobalWarming.cs
+msgid "Global warming is changing the face of the land!"
+msgstr "Глобальное потепление меняет облик земли!"

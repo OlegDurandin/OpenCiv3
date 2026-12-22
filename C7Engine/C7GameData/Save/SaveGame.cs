@@ -65,6 +65,7 @@ namespace C7GameData.Save {
 				Inflows = data.Inflows.ConvertAll(inflow => new SaveInflow(inflow)),
 				GreatWondersBuilt = data.GreatWondersBuilt,
 				UnitedNations = data.unitedNations,
+				NuclearFallout = data.nuclearFallout,
 				BarbarianInfo = data.barbarianInfo,
 				Units = data.mapUnits.ConvertAll(unit => new SaveUnit(unit)),
 				UnitPrototypes = data.unitPrototypes.ConvertAll(proto => new SaveUnitPrototype(proto)),
@@ -263,6 +264,7 @@ namespace C7GameData.Save {
 				history = History,
 				GreatWondersBuilt = GreatWondersBuilt,
 				unitedNations = UnitedNations ?? new(),
+				nuclearFallout = NuclearFallout,
 				Codex = Codex,
 				pediaIcons = pediaIcons,
 			};
@@ -526,6 +528,7 @@ namespace C7GameData.Save {
 		public List<SaveInflow> Inflows = [];
 		public HashSet<string> GreatWondersBuilt = new();
 		public UnitedNations.State UnitedNations = new();
+		public int NuclearFallout = 0;
 		public List<SavePlayer> Players = new List<SavePlayer>();
 		public List<SaveCity> Cities = new List<SaveCity>();
 		public BarbarianInfo BarbarianInfo = new BarbarianInfo();

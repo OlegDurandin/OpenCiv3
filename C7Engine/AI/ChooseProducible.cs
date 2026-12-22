@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Serilog;
 using C7GameData;
+using C7Engine.AI.UnitAI;
 using static C7GameData.PlayerRelationship;
 
 namespace C7Engine {
@@ -64,6 +65,41 @@ namespace C7Engine {
 			return -1000f;
 		}
 
+		// How many nuclear weapons the AI keeps at most.
+		public const int MaxNuclearWeapons = 2;
+
+		// Whether the AI wants another missile of this kind: only at war, a
+		// nuclear weapon or two, and a cruise missile for each city.
+		internal static bool WantsMissile(Player player, City city, UnitPrototype unit, bool atWar) {
+			if (!atWar) {
+				return false;
+			}
+			if (unit.nuclearWeapon) {
+				return CountOwnedOrInProduction(player, city, u => u.nuclearWeapon) < MaxNuclearWeapons;
+			}
+			return unit.cruiseMissile && CountOwnedOrInProduction(player, city, u => u.cruiseMissile) < player.cities.Count;
+		}
+
+		// Whether the AI wants a submarine for a tactical nuke that has none.
+		internal static bool WantsNukeCarrier(Player player, City city, bool atWar) {
+			if (!atWar || !city.location.NeighborsOcean()) {
+				return false;
+			}
+			int nukesToCarry = player.units.Count(u => u.unitType.tacticalMissile && u.loadedOnUnitId == null)
+				+ CountInProduction(player, city, u => u.tacticalMissile);
+			int emptySubs = player.units.Count(u => u.unitType.canCarryTacticalMissiles && NukeSubAI.Nukes(u).Count == 0)
+				+ CountInProduction(player, city, u => u.canCarryTacticalMissiles);
+			return nukesToCarry > emptySubs;
+		}
+
+		private static int CountInProduction(Player player, City city, Func<UnitPrototype, bool> kind) {
+			return player.cities.Count(c => c != city && c.itemBeingProduced is UnitPrototype p && kind(p));
+		}
+
+		private static int CountOwnedOrInProduction(Player player, City city, Func<UnitPrototype, bool> kind) {
+			return player.units.Count(u => kind(u.unitType)) + CountInProduction(player, city, kind);
+		}
+
 		private static float ScoreUnit(ProducibleStats stats, City city, Player player, UnitPrototype unit) {
 			bool isSettler = unit.actions.Contains(UnitAction.BuildCity);
 			bool isWorker = unit.isWorker;
@@ -78,6 +114,9 @@ namespace C7Engine {
 			float populationCostPenalty = populationWeight * unit.populationCost;
 			float noTradeAccessBoost = 10;
 			float unitSupportCapPenalty = 10;
+			float nuclearWeaponBoost = 25;
+			float cruiseMissileBoost = 12;
+			float nukeCarrierBoost = 10;
 
 			float score = 0;
 
@@ -103,10 +142,28 @@ namespace C7Engine {
 
 			////////////////////////////////////////////////////////////////////
 			///
+			/// Missiles (our own weights; the AI of Civ3 builds a nuke or two
+			/// once it may).
+			///
+
+			if (unit.nuclearWeapon || unit.cruiseMissile) {
+				if (!WantsMissile(player, city, unit, atWar)) {
+					return int.MinValue;
+				}
+				score += unit.nuclearWeapon ? nuclearWeaponBoost : cruiseMissileBoost;
+			}
+
+			////////////////////////////////////////////////////////////////////
+			///
 			/// Naval units
 			///
 
-			if (unit.categories.Contains("Sea")) {
+			if (unit.canCarryTacticalMissiles) {
+				if (!WantsNukeCarrier(player, city, atWar)) {
+					return int.MinValue;
+				}
+				score += nukeCarrierBoost;
+			} else if (unit.categories.Contains("Sea")) {
 				// Don't bother building naval units unless we border the ocean.
 				// This does mean that inland seas are excluded.
 				if (!city.location.NeighborsOcean()) {

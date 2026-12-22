@@ -43,7 +43,8 @@
         "Sugar"
       ],
       "height": 0,
-      "allowedFoliageAction": "plantForest"
+      "allowedFoliageAction": "plantForest",
+      "pollutionEffect": "desert"
     },
     {
       "key": "grassland",
@@ -65,7 +66,8 @@
         "Tobacco"
       ],
       "height": 0,
-      "allowedFoliageAction": "plantForest"
+      "allowedFoliageAction": "plantForest",
+      "pollutionEffect": "plains"
     },
     {
       "key": "tundra",
@@ -186,6 +188,7 @@
       ],
       "height": 1,
       "allowedFoliageAction": "clearForest",
+      "pollutionEffect": "base",
       "allowedInTerrain": [
         "plains",
         "grassland",
@@ -221,6 +224,7 @@
       ],
       "height": 1,
       "allowedFoliageAction": "clearWetlands",
+      "pollutionEffect": "base",
       "allowedInTerrain": [
         "grassland"
       ]
@@ -251,6 +255,7 @@
       ],
       "height": -2,
       "allowedFoliageAction": "clearWetlands",
+      "pollutionEffect": "coast",
       "allowedInTerrain": [
         "grassland"
       ]
@@ -998,6 +1003,7 @@
         "Terraform-2",
         "Terraform-8",
         "Terraform-7",
+        "Terraform-9",
         "Terraform-13",
         "Terraform-3"
       ]
@@ -14000,7 +14006,13 @@
       "name": "Clear Damage",
       "civilopediaEntry": "TFRM_Clear_Damage",
       "turnsToComplete": 24,
-      "aiScore": "terraforms.ai_score.default",
+      "validators": [
+        "terraforms.validators.clear_damage"
+      ],
+      "effects": [
+        "terraforms.effects.clear_damage"
+      ],
+      "aiScore": "terraforms.ai_score.clear_damage",
       "uiAction": "unit_clear_damage",
       "buttonTexture": "ui.unit_control.unit_clear_damage"
     },

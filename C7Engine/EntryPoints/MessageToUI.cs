@@ -379,6 +379,16 @@ namespace C7Engine {
 		}
 	}
 
+	// Squares whose terrain changed, as global warming changes them: their
+	// pictures must be drawn again.
+	public class MsgTerrainChanged : MessageToUI {
+		public List<Tile> tiles;
+
+		public MsgTerrainChanged(List<Tile> tiles) {
+			this.tiles = tiles;
+		}
+	}
+
 	public class MsgShowTemporaryPopup : MessageToUI {
 		public ID controllerId;
 		public string message;

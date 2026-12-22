@@ -32,6 +32,10 @@ namespace C7GameData {
 		public HashSet<string> GreatWondersBuilt = new();
 		public UnitedNations.State unitedNations = new();
 
+		// The fallout of the nuclear blasts so far, which warms the world;
+		// see GlobalWarming.
+		public int nuclearFallout = 0;
+
 		public List<City> cities = new List<City>();
 
 		internal List<Civilization> civilizations = new List<Civilization>();
