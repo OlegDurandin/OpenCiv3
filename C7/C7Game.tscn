@@ -207,7 +207,7 @@ metadata/_edit_use_anchors_ = true
 layout_mode = 2
 script = ExtResource("6_24l34")
 
-[node name="StatusMenu" type="VBoxContainer" parent="CanvasLayer/Control/GameStatus" node_paths=PackedStringArray("openDiplomacy", "openEspionage", "openPalaceScreen", "advisors", "popupOverlay")]
+[node name="StatusMenu" type="VBoxContainer" parent="CanvasLayer/Control/GameStatus" node_paths=PackedStringArray("openDiplomacy", "openEspionage", "openPalaceScreen", "openVictoryStatus", "advisors", "popupOverlay")]
 layout_mode = 2
 offset_left = 272.0
 offset_top = 31.0
@@ -219,6 +219,7 @@ script = ExtResource("7_yn4xe")
 openDiplomacy = NodePath("Diplomacy")
 openEspionage = NodePath("Espionage")
 openPalaceScreen = NodePath("Palace")
+openVictoryStatus = NodePath("Victory")
 advisors = NodePath("../../../Advisor")
 popupOverlay = NodePath("../../../PopupOverlay")
 
