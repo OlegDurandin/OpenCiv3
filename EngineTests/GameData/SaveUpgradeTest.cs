@@ -81,6 +81,33 @@ public class SaveUpgradeTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(100000, upgraded.Rules.AllCitiesCultureWin);
 	}
 
+	// Nor the wonder victory before revision 8; options that could be
+	// chosen before stay as they were.
+	[Fact]
+	public void SwitchesOnTheWonderVictoryInAnOldSave() {
+		SaveGame old = OldSave();
+		old.RulesetRevision = 7;
+		old.VictoryConditions = new VictoryConditions { AllowWonderVictory = false, AllowDominationVictory = false, AllowConquestVictory = false };
+
+		SaveGame upgraded = SaveUpgrade.FromRuleset(old, fixture.ruleset);
+
+		Assert.True(upgraded.VictoryConditions.AllowWonderVictory);
+		Assert.False(upgraded.VictoryConditions.AllowDominationVictory);
+		Assert.False(upgraded.VictoryConditions.AllowConquestVictory);
+	}
+
+	// As in Civ3, the ruleset allows every victory.
+	[Fact]
+	public void TheRulesetAllowsEveryVictory() {
+		VictoryConditions conditions = fixture.ruleset.VictoryConditions;
+		Assert.True(conditions.AllowDominationVictory);
+		Assert.True(conditions.AllowSpaceRaceVictory);
+		Assert.True(conditions.AllowDiplomaticVictory);
+		Assert.True(conditions.AllowConquestVictory);
+		Assert.True(conditions.AllowCulturalVictory);
+		Assert.True(conditions.AllowWonderVictory);
+	}
+
 	[Fact]
 	public void KeepsTheSpaceRaceOffInARecentSave() {
 		SaveGame recent = OldSave();

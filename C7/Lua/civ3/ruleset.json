@@ -14881,12 +14881,12 @@
     }
   ],
   "victoryConditions": {
-    "allowDominationVictory": false,
-    "allowSpaceRaceVictory": false,
-    "allowDiplomaticVictory": false,
-    "allowConquestVictory": false,
-    "allowCulturalVictory": false,
-    "allowWonderVictory": false,
+    "allowDominationVictory": true,
+    "allowSpaceRaceVictory": true,
+    "allowDiplomaticVictory": true,
+    "allowConquestVictory": true,
+    "allowCulturalVictory": true,
+    "allowWonderVictory": true,
     "cityElimination": false,
     "regicide": false,
     "massRegicide": false,

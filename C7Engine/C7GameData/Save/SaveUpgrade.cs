@@ -18,20 +18,21 @@ namespace C7GameData.Save;
 // which are code rather than scenario data. Terrain improvements the save
 // doesn't have at all (the airfield) are added, since terraforms refer to
 // them by key. Games started before new games could allow the space race
-// or the cultural victory get them allowed.
+// or the cultural and wonder victories get them allowed.
 public static class SaveUpgrade {
 	private static readonly ILogger log = Log.ForContext(typeof(SaveUpgrade));
 
 	// Saves written from this revision on already have everything the
 	// ruleset has. Increase it when the ruleset gains something older saves
 	// should pick up.
-	public const int CurrentRevision = 7;
+	public const int CurrentRevision = 8;
 
-	// The revisions that brought the space race and the cultural victory.
-	// New games could not allow them before, so older saves get them
-	// switched on, as Civ3 does by default.
+	// The revisions that brought the space race, the cultural victory and
+	// the wonder victory. New games could not allow them before, so older
+	// saves get them switched on, as Civ3 does by default.
 	private const int SpaceRaceRevision = 5;
 	private const int CulturalVictoryRevision = 6;
+	private const int WonderVictoryRevision = 8;
 
 	// Lists of rule definitions. Civilizations are left out on purpose: their
 	// name lists are used up during play.
@@ -87,6 +88,10 @@ public static class SaveUpgrade {
 			}
 			if (save.RulesetRevision < CulturalVictoryRevision) {
 				conditions["allowCulturalVictory"] = true;
+				++changes;
+			}
+			if (save.RulesetRevision < WonderVictoryRevision) {
+				conditions["allowWonderVictory"] = true;
 				++changes;
 			}
 		}
