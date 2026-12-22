@@ -2739,6 +2739,30 @@ msgstr "Дипломатическая"
 msgid "Be elected Secretary-General of the UN"
 msgstr "Стать Генеральным секретарём ООН"
 
+#: res://UIElements/GameViews/VictoryStatusView.cs
+msgid "The United Nations has not been built yet."
+msgstr "ООН ещё не построена."
+
+#: res://UIElements/GameViews/VictoryStatusView.cs
+msgid "Home of the United Nations:"
+msgstr "Штаб-квартира ООН:"
+
+#: res://UIElements/GameViews/VictoryStatusView.cs
+msgid "An election may be called on turn:"
+msgstr "Выборы можно созвать на ходу:"
+
+#: res://UIElements/GameViews/VictoryStatusView.cs
+msgid "Votes needed:"
+msgstr "Нужно голосов:"
+
+#: res://UIElements/GameViews/VictoryStatusView.cs
+msgid "No one stands against the owner: no election can be held."
+msgstr "Соперников у владельца ООН нет, выборы провести нельзя."
+
+#: res://UIElements/GameViews/VictoryStatusView.cs
+msgid "Candidates, with the votes they would get today:"
+msgstr "Кандидаты и их голоса, если бы выборы были сегодня:"
+
 #. {0} is a list of civilizations.
 #: res://Game_EmitMessages.cs
 msgid "As the home of the United Nations, we may call an election for Secretary-General. Whoever wins the votes of most civilizations wins the game. Candidates: {0}. Shall we call it?"

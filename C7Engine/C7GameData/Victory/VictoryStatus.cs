@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace C7GameData;
 
 /// Shared status class for easy abstractions
@@ -10,4 +12,11 @@ public class VictoryStatus {
 	public float DominationPopulation { get; set; }
 	public float Score { get; set; }
 	public bool SecretaryGeneral { get; set; }
+	// The United Nations: who has it, when an election may next be called,
+	// how many votes win it, and the candidates with the votes each would
+	// get today.
+	public Player UNOwner { get; set; }
+	public int NextElectionTurn { get; set; }
+	public int VotesNeeded { get; set; }
+	public List<(Player candidate, int votes)> UNCandidates { get; set; } = new();
 }
