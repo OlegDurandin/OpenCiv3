@@ -522,8 +522,7 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			"4 Middle Ages.biq",
 			"5 Mesoamerica.biq",
 			"6 Age of Discovery.biq",
-			// skip for now because BIQ parsing fails
-			// "7 Sengoku - Sword of the Shogun.biq",
+			"7 Sengoku - Sword of the Shogun.biq",
 			"8 Napoleonic Europe.biq",
 			"9 WWII in the Pacific.biq",
 		};
@@ -534,8 +533,7 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			"4 MP Middle Ages.biq",
 			"5 MP Mesoamerica.biq",
 			"6 MP Age of Discovery.biq",
-			// skip for now because BIQ parsing fails
-			// "7 MP Sengoku - Sword of the Shogun.biq",
+			"7 MP Sengoku - Sword of the Shogun.biq",
 			"8 MP Napoleonic Europe.biq",
 			"9 MP WWII in the Pacific.biq",
 		};
@@ -616,6 +614,7 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 
 			CheckPlayableCivs(name, game);
 			CheckAlliances(name, gd);
+			CheckStartingUnits(name, game);
 
 			// Check that the human player has at least one settler or city in
 			// each scenario, when looking at the SaveGame.
@@ -797,6 +796,31 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 	// language of the Civ3 edition.
 	private static string CivName(SaveGame game, string key) {
 		return game.Civilizations.First(c => c.civilopediaEntry == key).name;
+	}
+
+	// The units placed in the scenario plus those on the starting locations:
+	// a player's own starting units when the scenario has custom player data
+	// (none at all in Napoleonic Europe, a Citizen for the Romans in Rise of
+	// Rome), otherwise the two default ones.
+	private void CheckStartingUnits(string name, SaveGame game) {
+		int? expected = name switch {
+			"1 Mesopotamia.biq" => 55 + 7 * 2,
+			// The Romans a Citizen and a Worker, one civ a Settler and two Workers.
+			"2 Rise of Rome.biq" => 234 + 2 + 6 * 2 + 3,
+			"7 Sengoku - Sword of the Shogun.biq" => 18 * 2,
+			"8 Napoleonic Europe.biq" => 269,
+			"9 WWII in the Pacific.biq" => 455 + 5,
+			_ => null,
+		};
+		if (expected != null) {
+			Assert.Equal(expected, game.Units.Count);
+		}
+		if (name == "2 Rise of Rome.biq") {
+			// The 13 placed in the scenario and one for each civ but the
+			// Romans, who start with a Citizen instead.
+			string settler = game.UnitPrototypes.Find(p => p.civilopediaEntry == "PRTO_Settler").name;
+			Assert.Equal(13 + 7, game.Units.Count(u => u.prototype == settler));
+		}
 	}
 
 	private void CheckAlliances(string name, C7GameData.GameData gd) {
