@@ -135,18 +135,40 @@ namespace C7Engine {
 			}
 
 			int? price = PeaceTalks.Price(us, human, gameData);
-			if (!price.HasValue || (price.Value > 0 && human.gold < price.Value)) {
+			if (!price.HasValue) {
 				return null;
 			}
 
 			TradeOffer aiWants = new() { partOfPeaceTreaty = true };
 			TradeOffer aiGives = new() { partOfPeaceTreaty = true };
-			if (price.Value > 0) {
+			if (price.Value > 0 && human.gold >= price.Value) {
 				aiWants.gold = price.Value;
+			} else if (price.Value > 0) {
+				// Short of gold, the human pays with the city nearest to us
+				// that makes up the difference (our model of Civ3's AI asking
+				// for cities to end a war it is winning).
+				City city = CityToDemand(us, human, price.Value - human.gold);
+				if (city == null) {
+					return null;
+				}
+				aiWants.cities.Add(city);
+				int rest = price.Value - Trade.CityValue(city, us);
+				if (rest > 0) {
+					aiWants.gold = rest;
+				}
 			} else if (price.Value < 0 && us.gold > 0) {
 				aiGives.gold = Math.Min(-price.Value, us.gold);
 			}
 			return (aiWants, aiGives);
+		}
+
+		// The victim's city nearest to our cities worth at least the given
+		// value, or null.
+		public static City CityToDemand(Player us, Player victim, int value) {
+			return Trade.CitiesFor(victim)
+				.Where(c => Trade.CityValue(c, us) >= value)
+				.OrderBy(c => us.cities.Count == 0 ? 0 : us.cities.Min(o => o.location.DistanceTo(c.location)))
+				.FirstOrDefault();
 		}
 
 		private static async Task MaybeOfferPeaceToHumans(Player us, GameData gameData) {

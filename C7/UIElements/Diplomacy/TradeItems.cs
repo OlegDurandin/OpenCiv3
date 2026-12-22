@@ -25,6 +25,7 @@ public class TradeItems {
 	public readonly bool worldMap;
 	public readonly bool territoryMap;
 	public readonly List<Player> contacts;
+	public readonly List<City> cities;
 	public readonly Treaties.Options agreements;
 
 	public TradeItems(GameData gameData, Player giver, Player receiver, List<Tech> techs) {
@@ -37,6 +38,7 @@ public class TradeItems {
 		worldMap = Trade.CanGiveWorldMap(giver, receiver);
 		territoryMap = Trade.CanGiveTerritoryMap(giver, receiver);
 		contacts = Trade.ContactsFor(gameData, giver, receiver);
+		cities = Trade.CitiesFor(giver);
 		agreements = Treaties.Available(gameData, giver, receiver);
 	}
 
@@ -71,6 +73,7 @@ public class TradeItems {
 	public static string Key(Tech t) => "tech:" + t.Name;
 	public static string Key(Resource r) => "res:" + r.Key;
 	public static string Key(Player p) => "contact:" + p.id;
+	public static string Key(City c) => "city:" + c.id;
 
 	// Every item but the gold, which the player types in.
 	public IEnumerable<string> ItemKeys() {
@@ -80,6 +83,7 @@ public class TradeItems {
 			.Concat(worldMap ? new[] { WorldMapKey } : Array.Empty<string>())
 			.Concat(territoryMap ? new[] { TerritoryMapKey } : Array.Empty<string>())
 			.Concat(contacts.Select(Key))
+			.Concat(cities.Select(Key))
 			.Concat(AgreementKeys());
 	}
 
@@ -94,7 +98,7 @@ public class TradeItems {
 			_ when offer.allianceAgainst != null && key == AllianceKey(offer.allianceAgainst) => true,
 			_ when offer.embargoAgainst != null && key == EmbargoKey(offer.embargoAgainst) => true,
 			_ => offer.techs.Any(t => Key(t) == key) || offer.resources.Any(r => Key(r) == key)
-				|| offer.contacts.Any(p => Key(p) == key),
+				|| offer.contacts.Any(p => Key(p) == key) || offer.cities.Any(c => Key(c) == key),
 		};
 	}
 
@@ -138,6 +142,10 @@ public class TradeItems {
 		if (contact != null) {
 			offer.contacts.Add(contact);
 		}
+		City city = cities.Find(c => Key(c) == key);
+		if (city != null) {
+			offer.cities.Add(city);
+		}
 	}
 
 	public void RemoveFrom(TradeOffer offer, string key) {
@@ -170,6 +178,7 @@ public class TradeItems {
 		offer.techs.RemoveAll(t => Key(t) == key);
 		offer.resources.RemoveAll(r => Key(r) == key);
 		offer.contacts.RemoveAll(p => Key(p) == key);
+		offer.cities.RemoveAll(c => Key(c) == key);
 	}
 
 	// The name of an item in the list of what could be offered.
@@ -204,6 +213,10 @@ public class TradeItems {
 		if (resource != null) {
 			return TrName(resource.Name);
 		}
+		City city = cities.Find(c => Key(c) == key);
+		if (city != null) {
+			return TrFormat("{0} (size {1})", city.name, city.residents.Count);
+		}
 		Player contact = contacts.Find(p => Key(p) == key);
 		return contact != null ? TrName(contact.civilization.name) : key;
 	}
@@ -214,6 +227,7 @@ public class TradeItems {
 			GoldKey => TrFormat("{0} gold", offer.gold ?? 0),
 			GoldPerTurnKey => TrFormat("{0} gold per turn", offer.goldPerTurn ?? 0),
 			_ when contacts.Any(p => Key(p) == key) => TrFormat("Contact with {0}", Label(key)),
+			_ when cities.Any(c => Key(c) == key) => TrFormat("City: {0}", Label(key)),
 			_ => Label(key),
 		};
 	}

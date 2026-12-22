@@ -60,6 +60,7 @@ public partial class TradingTree : Tree {
 		AddSection(root, "techs", Tr("Technology"), items.techs.Select(TradeItems.Key));
 		AddSection(root, "luxuries", Tr("Luxuries"), items.luxuries.Select(TradeItems.Key));
 		AddSection(root, "strategics", Tr("Strategic Resources"), items.strategics.Select(TradeItems.Key));
+		AddSection(root, "cities", Tr("Cities"), items.cities.Select(TradeItems.Key));
 		List<string> maps = new();
 		if (items.worldMap) {
 			maps.Add(TradeItems.WorldMapKey);
