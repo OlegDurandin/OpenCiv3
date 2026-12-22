@@ -94,10 +94,14 @@ public static class Localization {
 	/// <summary>The civilization's adjective, as in "the {0} people".</summary>
 	public static string TrAdjective(Civilization civ) => TrContext(civ?.adjective, AdjectiveContext);
 
+	/// <summary>The civilization's adjective for its people, as in "the {0} merchants".</summary>
+	public static string TrPeople(Civilization civ) => TrContext(civ?.adjective, PeopleContext);
+
 	// A civilization's noun and adjective are often the same English word
 	// ("Chinese"), so they are told apart by their context.
 	private const string NounContext = C7Engine.Translation.NounContext;
 	private const string AdjectiveContext = C7Engine.Translation.AdjectiveContext;
+	private const string PeopleContext = C7Engine.Translation.PeopleContext;
 
 	private static string TrContext(string message, string context) {
 		return string.IsNullOrEmpty(message) ? message ?? "" : TranslationServer.Translate(message, context);

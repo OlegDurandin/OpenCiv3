@@ -601,6 +601,8 @@ public partial class Game {
 	}
 
 	private void EmitLeaveTerritoryDemand(MsgLeaveTerritoryDemand msg) {
+		GameData gameData = EngineStorage.gameData;
+		Player human = gameData.players.Find(p => p.id == controller.id);
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(
 				controller.id,
@@ -609,8 +611,8 @@ public partial class Game {
 					TrName(msg.aiPlayer.civilization.leader), TrNoun(msg.aiPlayer.civilization)),
 				Advisor.Foreign,
 				Mood.Sad,
-				Tr("We will withdraw them."),
-				Tr("Then it is war!"),
+				LeaderLines.Reply("USERWILLRETREAT", msg.aiPlayer, human, gameData, Tr("We will withdraw them.")),
+				LeaderLines.Reply("USERWAR", msg.aiPlayer, human, gameData, Tr("Then it is war!")),
 				yesAction: () => new MsgLeaveTerritoryAnswer(true).send(),
 				noAction: () => new MsgLeaveTerritoryAnswer(false).send(),
 				hasCancel: false
@@ -625,6 +627,8 @@ public partial class Game {
 		}
 		items.AddRange(msg.demand.techs.Select(t => TrName(t.Name)));
 
+		GameData gameData = EngineStorage.gameData;
+		Player human = gameData.players.Find(p => p.id == controller.id);
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(
 				controller.id,
@@ -633,8 +637,8 @@ public partial class Game {
 					TrName(msg.aiPlayer.civilization.leader), TrNoun(msg.aiPlayer.civilization), string.Join(", ", items)),
 				Advisor.Foreign,
 				Mood.Sad,
-				Tr("Very well, take it."),
-				Tr("Never!"),
+				LeaderLines.Reply("USERWILLGIVETRIBUTE", msg.aiPlayer, human, gameData, Tr("Very well, take it.")),
+				LeaderLines.Reply("USERWILLNOTGIVETRIBUTE", msg.aiPlayer, human, gameData, Tr("Never!")),
 				yesAction: () => new MsgTributeAnswer(true).send(),
 				noAction: () => new MsgTributeAnswer(false).send(),
 				hasCancel: false

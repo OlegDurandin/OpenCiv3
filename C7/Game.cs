@@ -515,7 +515,8 @@ public partial class Game : Node {
 					mSTO.humanPlayer.id, mSTO.aiPlayer.id,
 					humanGives: mSTO.aiWant,
 					humanWants: mSTO.aiGive,
-					greeting: mSTO.greeting);
+					greeting: mSTO.greeting,
+					aiProposes: true);
 				break;
 			case MsgDisplayHurryProductionPopup mDHPP:
 				EmitHurryProductionSignal(mDHPP);

@@ -996,6 +996,10 @@ msgstr "«Неважно...»"
 msgid "\"Let's get down to business...\""
 msgstr "«Перейдем к делу...»"
 
+#: res://UIElements/Diplomacy/LeaderLines.cs
+msgid "\"{0}\""
+msgstr "«{0}»"
+
 #: res://UIElements/Diplomacy/DealScreen.cs
 msgid "\"This deal is acceptable.\""
 msgstr "«Эта сделка нас устраивает.»"

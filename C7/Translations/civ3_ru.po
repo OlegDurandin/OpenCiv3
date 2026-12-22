@@ -1111,6 +1111,10 @@ msgctxt "Civilization adjective"
 msgid "Barbarian"
 msgstr "варварский"
 
+msgctxt "Civilization people"
+msgid "Barbarian"
+msgstr "варварские"
+
 msgid "Rome"
 msgstr "Рим"
 
@@ -1121,6 +1125,10 @@ msgstr "Римляне"
 msgctxt "Civilization adjective"
 msgid "Roman"
 msgstr "римский"
+
+msgctxt "Civilization people"
+msgid "Roman"
+msgstr "римские"
 
 msgid "Egypt"
 msgstr "Египет"
@@ -1133,6 +1141,10 @@ msgctxt "Civilization adjective"
 msgid "Egyptian"
 msgstr "египетский"
 
+msgctxt "Civilization people"
+msgid "Egyptian"
+msgstr "египетские"
+
 msgid "Greece"
 msgstr "Греция"
 
@@ -1143,6 +1155,10 @@ msgstr "Греки"
 msgctxt "Civilization adjective"
 msgid "Greek"
 msgstr "греческий"
+
+msgctxt "Civilization people"
+msgid "Greek"
+msgstr "греческие"
 
 msgid "Babylon"
 msgstr "Вавилон"
@@ -1155,6 +1171,10 @@ msgctxt "Civilization adjective"
 msgid "Babylonian"
 msgstr "вавилонский"
 
+msgctxt "Civilization people"
+msgid "Babylonian"
+msgstr "вавилонские"
+
 msgid "Germany"
 msgstr "Германия"
 
@@ -1165,6 +1185,10 @@ msgstr "Немцы"
 msgctxt "Civilization adjective"
 msgid "German"
 msgstr "немецкий"
+
+msgctxt "Civilization people"
+msgid "German"
+msgstr "немецкие"
 
 msgid "Russia"
 msgstr "Россия"
@@ -1177,6 +1201,10 @@ msgctxt "Civilization adjective"
 msgid "Russian"
 msgstr "русский"
 
+msgctxt "Civilization people"
+msgid "Russian"
+msgstr "русские"
+
 msgid "China"
 msgstr "Китай"
 
@@ -1187,6 +1215,10 @@ msgstr "Китайцы"
 msgctxt "Civilization adjective"
 msgid "Chinese"
 msgstr "китайский"
+
+msgctxt "Civilization people"
+msgid "Chinese"
+msgstr "китайские"
 
 msgid "America"
 msgstr "Америка"
@@ -1199,6 +1231,10 @@ msgctxt "Civilization adjective"
 msgid "American"
 msgstr "американский"
 
+msgctxt "Civilization people"
+msgid "American"
+msgstr "американские"
+
 msgid "Japan"
 msgstr "Япония"
 
@@ -1209,6 +1245,10 @@ msgstr "Японцы"
 msgctxt "Civilization adjective"
 msgid "Japanese"
 msgstr "японский"
+
+msgctxt "Civilization people"
+msgid "Japanese"
+msgstr "японские"
 
 msgid "France"
 msgstr "Франция"
@@ -1221,6 +1261,10 @@ msgctxt "Civilization adjective"
 msgid "French"
 msgstr "французский"
 
+msgctxt "Civilization people"
+msgid "French"
+msgstr "французские"
+
 msgid "India"
 msgstr "Индия"
 
@@ -1231,6 +1275,10 @@ msgstr "Индийцы"
 msgctxt "Civilization adjective"
 msgid "Indian"
 msgstr "индийский"
+
+msgctxt "Civilization people"
+msgid "Indian"
+msgstr "индийские"
 
 msgid "Persia"
 msgstr "Персия"
@@ -1243,6 +1291,10 @@ msgctxt "Civilization adjective"
 msgid "Persian"
 msgstr "персидский"
 
+msgctxt "Civilization people"
+msgid "Persian"
+msgstr "персидские"
+
 msgid "Aztecs"
 msgstr "Ацтеки"
 
@@ -1253,6 +1305,10 @@ msgstr "Ацтеки"
 msgctxt "Civilization adjective"
 msgid "Aztec"
 msgstr "ацтекский"
+
+msgctxt "Civilization people"
+msgid "Aztec"
+msgstr "ацтекские"
 
 msgid "Zululand"
 msgstr "Зулуленд"
@@ -1265,6 +1321,10 @@ msgctxt "Civilization adjective"
 msgid "Zulu"
 msgstr "зулусский"
 
+msgctxt "Civilization people"
+msgid "Zulu"
+msgstr "зулусские"
+
 msgid "Iroquois"
 msgstr "Ирокезы"
 
@@ -1275,6 +1335,10 @@ msgstr "Ирокезы"
 msgctxt "Civilization adjective"
 msgid "Iroquois"
 msgstr "ирокезский"
+
+msgctxt "Civilization people"
+msgid "Iroquois"
+msgstr "ирокезские"
 
 msgid "England"
 msgstr "Англия"
@@ -1287,6 +1351,10 @@ msgctxt "Civilization adjective"
 msgid "English"
 msgstr "английский"
 
+msgctxt "Civilization people"
+msgid "English"
+msgstr "английские"
+
 msgid "Mongols"
 msgstr "Монголия"
 
@@ -1297,6 +1365,10 @@ msgstr "Монголы"
 msgctxt "Civilization adjective"
 msgid "Mongol"
 msgstr "монгольский"
+
+msgctxt "Civilization people"
+msgid "Mongol"
+msgstr "монгольские"
 
 msgid "Spain"
 msgstr "Испания"
@@ -1309,6 +1381,10 @@ msgctxt "Civilization adjective"
 msgid "Spanish"
 msgstr "испанский"
 
+msgctxt "Civilization people"
+msgid "Spanish"
+msgstr "испанские"
+
 msgid "Scandinavia"
 msgstr "Скандинавия"
 
@@ -1319,6 +1395,10 @@ msgstr "Викинги"
 msgctxt "Civilization adjective"
 msgid "Viking"
 msgstr "скандинавский"
+
+msgctxt "Civilization people"
+msgid "Viking"
+msgstr "скандинавские"
 
 msgid "Ottomans"
 msgstr "Османская империя"
@@ -1331,6 +1411,10 @@ msgctxt "Civilization adjective"
 msgid "Ottoman"
 msgstr "османский"
 
+msgctxt "Civilization people"
+msgid "Ottoman"
+msgstr "османские"
+
 msgid "Celts"
 msgstr "Кельты"
 
@@ -1341,6 +1425,10 @@ msgstr "Кельты"
 msgctxt "Civilization adjective"
 msgid "Celtic"
 msgstr "кельтский"
+
+msgctxt "Civilization people"
+msgid "Celtic"
+msgstr "кельтские"
 
 msgid "Arabia"
 msgstr "Аравия"
@@ -1353,6 +1441,10 @@ msgctxt "Civilization adjective"
 msgid "Arabic"
 msgstr "арабский"
 
+msgctxt "Civilization people"
+msgid "Arabic"
+msgstr "арабские"
+
 msgid "Carthage"
 msgstr "Карфаген"
 
@@ -1363,6 +1455,10 @@ msgstr "Карфагеняне"
 msgctxt "Civilization adjective"
 msgid "Carthaginian"
 msgstr "карфагенский"
+
+msgctxt "Civilization people"
+msgid "Carthaginian"
+msgstr "карфагенские"
 
 msgid "Korea"
 msgstr "Корея"
@@ -1375,6 +1471,10 @@ msgctxt "Civilization adjective"
 msgid "Korean"
 msgstr "корейский"
 
+msgctxt "Civilization people"
+msgid "Korean"
+msgstr "корейские"
+
 msgid "Sumeria"
 msgstr "Царство шумеров"
 
@@ -1385,6 +1485,10 @@ msgstr "Шумеры"
 msgctxt "Civilization adjective"
 msgid "Sumerian"
 msgstr "шумерский"
+
+msgctxt "Civilization people"
+msgid "Sumerian"
+msgstr "шумерские"
 
 msgid "Hittites"
 msgstr "Царство хеттов"
@@ -1397,6 +1501,10 @@ msgctxt "Civilization adjective"
 msgid "Hittite"
 msgstr "хеттский"
 
+msgctxt "Civilization people"
+msgid "Hittite"
+msgstr "хеттские"
+
 msgid "Netherlands"
 msgstr "Нидерланды"
 
@@ -1407,6 +1515,10 @@ msgstr "Голландцы"
 msgctxt "Civilization adjective"
 msgid "Dutch"
 msgstr "голландский"
+
+msgctxt "Civilization people"
+msgid "Dutch"
+msgstr "голландские"
 
 msgid "Portugal"
 msgstr "Португалия"
@@ -1419,6 +1531,10 @@ msgctxt "Civilization adjective"
 msgid "Portuguese"
 msgstr "португальский"
 
+msgctxt "Civilization people"
+msgid "Portuguese"
+msgstr "португальские"
+
 msgid "Byzantines"
 msgstr "Византия"
 
@@ -1429,6 +1545,10 @@ msgstr "Византийцы"
 msgctxt "Civilization adjective"
 msgid "Byzantine"
 msgstr "византийский"
+
+msgctxt "Civilization people"
+msgid "Byzantine"
+msgstr "византийские"
 
 msgid "Inca"
 msgstr "Инки"
@@ -1441,6 +1561,10 @@ msgctxt "Civilization adjective"
 msgid "Incan"
 msgstr "инкский"
 
+msgctxt "Civilization people"
+msgid "Incan"
+msgstr "инкские"
+
 msgid "Maya"
 msgstr "Майя"
 
@@ -1451,6 +1575,10 @@ msgstr "Майя"
 msgctxt "Civilization adjective"
 msgid "Mayan"
 msgstr "майяский"
+
+msgctxt "Civilization people"
+msgid "Mayan"
+msgstr "майяские"
 
 # Leaders
 
