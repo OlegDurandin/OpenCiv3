@@ -477,6 +477,28 @@ public partial class Game {
 
 	// An AI demands tribute; the popup has no cancel button, as the AI waits
 	// for the answer.
+	private void EmitDealsEnded(MsgDealsEnded msg) {
+		List<string> items = new();
+		EngineStorage.ReadGameData(gameData => {
+			foreach (MultiTurnDeal deal in msg.deals) {
+				string what = deal.dealSubType == DealSubType.GoldPerTurn
+					? TrFormat("{0} gold per turn", deal.goldPerTurn)
+					: ForeignAdvisor.ResourceName(gameData, deal.resourcePerTurn);
+				items.Add(deal.dealDetails == DealDetails.Outbound ? TrFormat("we gave {0}", what) : TrFormat("they gave {0}", what));
+			}
+		});
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new InformationPopup(
+				controller.id,
+				Tr("Foreign Advisor"),
+				TrFormat("Our deals with {0} have run their course: {1}.", TrName(msg.partner.civilization.name), string.Join("; ", items)),
+				Advisor.Foreign,
+				Mood.Happy,
+				400
+			)
+		));
+	}
+
 	private void EmitAgreementCancelled(MsgAgreementCancelled msg) {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(

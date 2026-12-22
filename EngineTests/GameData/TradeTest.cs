@@ -190,6 +190,18 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void TheHumanIsToldWhenADealRunsOut() {
+		ADealWithAHumanRunsOut();
+
+		MsgDealsEnded notice = EngineStorage.messagesToUI.OfType<MsgDealsEnded>().Single();
+		Assert.Equal(buyer, notice.humanPlayer);
+		Assert.Equal(seller, notice.partner);
+		MultiTurnDeal deal = Assert.Single(notice.deals);
+		Assert.Equal(wine.Key, deal.resourcePerTurn);
+		Assert.Equal(DealDetails.Inbound, deal.dealDetails);
+	}
+
+	[Fact]
 	public void TheAIOffersToRenewADealThatRanOut() {
 		ADealWithAHumanRunsOut();
 		Assert.False(Has(buyerCapital, wine));

@@ -392,6 +392,14 @@ namespace C7Engine {
 	}
 
 	// An AI cancelled an agreement with a human whose term was up.
+	// Deals over turns between the human and another civ have run their
+	// course (see Trade.ExpireDeals); the deals are the human's side of them.
+	public class MsgDealsEnded(Player humanPlayer, Player partner, List<MultiTurnDeal> deals) : MessageToUI {
+		public Player humanPlayer = humanPlayer;
+		public Player partner = partner;
+		public List<MultiTurnDeal> deals = deals;
+	}
+
 	public class MsgAgreementCancelled : MessageToUI {
 		public Player aiPlayer;
 		public Player humanPlayer;
