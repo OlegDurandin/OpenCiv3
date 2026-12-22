@@ -649,6 +649,12 @@ public partial class Game : Node {
 			case MsgReplaceTerrainImprovementConfirmation mRTIC:
 				EmitTerrainImprovementReplacementConfirmationSignal(mRTIC);
 				break;
+			case MsgSpaceshipPartBuilt mSPB:
+				EmitSpaceshipPartBuilt(mSPB);
+				break;
+			case MsgSpaceshipDestroyed mSD:
+				EmitSpaceshipDestroyed(mSD);
+				break;
 			case MsgVictory mV:
 				EmitVictorySignal(mV);
 				InterestingEvent();

@@ -12,6 +12,9 @@ public class VictoryStatus {
 	public float DominationPopulation { get; set; }
 	public float Score { get; set; }
 	public bool SecretaryGeneral { get; set; }
+	// The spaceship parts on the launch pad, and how many make a ship.
+	public int SpaceshipParts { get; set; }
+	public int SpaceshipPartsNeeded { get; set; }
 	// The United Nations: who has it, when an election may next be called,
 	// how many votes win it, and the candidates with the votes each would
 	// get today.

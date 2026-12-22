@@ -54,6 +54,7 @@ namespace C7Engine {
 			public const string AllowDominationVictory = nameof(AllowDominationVictory);
 			public const string AllowConquestVictory = nameof(AllowConquestVictory);
 			public const string AllowDiplomaticVictory = nameof(AllowDiplomaticVictory);
+			public const string AllowSpaceRaceVictory = nameof(AllowSpaceRaceVictory);
 		}
 
 		public static void LoadSettings() {

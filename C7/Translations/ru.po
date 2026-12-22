@@ -3075,3 +3075,59 @@ msgstr "Перебросить по воздуху"
 
 msgid "Airdrop"
 msgstr "Воздушный десант"
+
+#. C7/UIElements/NewGame/PlayerSetup.cs
+msgid "Allow Space Race Victory"
+msgstr "Победа (выход в космос)"
+
+#. A kind of victory: launching a spaceship to Alpha Centauri.
+msgid "Space Race"
+msgstr "Космическая гонка"
+
+#. C7Engine/C7GameData/Victory/SpaceRaceVictory.cs
+msgid "Spaceship parts:"
+msgstr "Частей корабля:"
+
+#. C7Engine/C7GameData/Victory/SpaceRaceVictory.cs
+msgid "Your parts:"
+msgstr "Ваших частей:"
+
+#. C7/Game_EmitMessages.cs. {0} is a city, {1} a spaceship part.
+msgid "{0} completed a spaceship part: {1}."
+msgstr "{0}: готова часть космического корабля «{1}»."
+
+#. C7/Game_EmitMessages.cs, Civ3's SUMMARY_THEIR_SPACESHIP_PART. {0} is a civilization (plural noun), {1} a spaceship part.
+msgid "The {0} have built a new spaceship part: {1}."
+msgstr "{0} создали новую часть космического корабля: «{1}»."
+
+#. C7/Game_EmitMessages.cs, Civ3's LOSTSPACESHIP. {0} is a civilization (plural noun).
+msgid "The {0} have destroyed our spaceship!"
+msgstr "{0} уничтожили наш космический корабль!"
+
+#. C7/Game_EmitMessages.cs, Civ3's DESTROYEDSPACESHIP. {0} is a civilization (plural noun).
+msgid "We have destroyed the spaceship the {0} were building!"
+msgstr "Мы уничтожили космический корабль, который строили {0}!"
+
+#. C7/UIElements/GameViews/SpaceRaceView.cs
+msgid "Spaceship Parts"
+msgstr "Детали космического корабля"
+
+#. C7/UIElements/GameViews/SpaceRaceView.cs
+msgid "{0} of {1} built"
+msgstr "Построено {0} из {1}"
+
+#. C7/UIElements/GameViews/SpaceRaceView.cs
+msgid "This game does not allow a space race victory."
+msgstr "В этой игре нет победы выходом в космос."
+
+#. C7/UIElements/GameViews/SpaceRaceView.cs
+msgid "Our spaceship has been launched!"
+msgstr "Наш космический корабль стартовал!"
+
+#. C7/UIElements/GameViews/SpaceRaceView.cs
+msgid "Rival Spaceships"
+msgstr "Корабли соперников"
+
+#. C7/UIElements/GameViews/SpaceRaceView.cs. {0} is a civilization, {1} and {2} numbers of parts.
+msgid "{0}: {1} of {2}"
+msgstr "{0}: {1} из {2}"

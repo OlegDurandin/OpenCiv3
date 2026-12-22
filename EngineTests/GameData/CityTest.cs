@@ -146,8 +146,12 @@ public class CityTest : MapBase {
 		return MakeBuilding(new SaveBuilding { name = $"Test Spaceship Part {index}", spaceshipPart = index });
 	}
 
-	// Adds a building to the city that allows its player to build spaceship parts.
+	// Adds a building to the city that allows its player to build spaceship
+	// parts, in a game that allows the space race.
 	private static void AddSpaceshipPartEnabler(City city) {
+		C7Engine.EngineStorage.InitializeGameDataForTests(new C7GameData.GameData {
+			victoryConditions = new VictoryConditions { AllowSpaceRaceVictory = true },
+		});
 		Building enabler = MakeBuilding(new SaveBuilding {
 			name = "Test Spaceship Part Enabler",
 			isSmallWonder = true,

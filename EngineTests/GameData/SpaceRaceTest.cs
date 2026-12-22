@@ -1,0 +1,181 @@
+using System.Collections.Generic;
+using System.Linq;
+using C7Engine;
+using C7Engine.AI;
+using C7GameData;
+using C7GameData.Save;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+// The space race in a real generated game with the Civ3 ruleset.
+public class SpaceRaceTest : IClassFixture<SaveGameFixture>, System.IDisposable {
+	private readonly SaveGameFixture fixture;
+	private readonly C7GameData.GameData gameData;
+	private readonly Player racer;
+	private readonly Player rival;
+	private readonly City capital;
+	private readonly City factory;
+
+	public SpaceRaceTest(SaveGameFixture fixture) {
+		this.fixture = fixture;
+		SaveGame save = fixture.saveGame.Clone();
+		save.VictoryConditions = new VictoryConditions { AllowSpaceRaceVictory = true };
+		gameData = save.ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(gameData);
+		EngineStorage.messagesToUI.Clear();
+
+		racer = gameData.players.First(p => p.isHuman);
+		rival = gameData.players.First(p => !p.isHuman && !p.isBarbarians);
+		capital = Found(racer, "Launch Pad");
+		factory = Found(racer, "Factory Town");
+		Found(rival, "Rival Town");
+		factory.AddBuilding(Apollo);
+		// Every civ knows every tech, so only the space race rules matter.
+		foreach (Player player in new[] { racer, rival }) {
+			foreach (Tech tech in gameData.techs) {
+				player.knownTechs.Add(tech.id);
+			}
+		}
+	}
+
+	public void Dispose() {
+		EngineStorage.messagesToUI.Clear();
+	}
+
+	private City Found(Player owner, string name) {
+		Tile site = gameData.map.tiles
+			.Where(t => t.IsLand() && t.IsAllowCities() && t.cityAtTile == null && t.unitsOnTile.Count == 0)
+			.First(t => gameData.cities.All(c => c.location.DistanceTo(t) >= 4));
+		return CityInteractions.BuildCity(site, owner, name);
+	}
+
+	private Building Apollo => gameData.Buildings.Find(b => b.HasWonderFlag(SaveBuilding.WonderFlag.BuildSpaceshipParts));
+	private List<Building> Parts => SpaceRace.Parts(gameData);
+
+	private bool CanBuild(City city, Building part) => part.CanProduce(city, gameData.Resources.ToHashSet());
+
+	private void Produce(City city, Building building) {
+		city.itemBeingProduced = building;
+		city.SetStoredShields(city.owner.ShieldCost(building));
+		city.HandleCityProduction(gameData);
+	}
+
+	[Fact]
+	public void TheCiv3ShipHasTenParts() {
+		Assert.Equal(10, Parts.Count);
+		Assert.Equal(Enumerable.Range(0, 10), Parts.Select(p => p.spaceshipPart.Value));
+		Assert.NotNull(Apollo);
+		Assert.Contains(gameData.victories, v => v is SpaceRaceVictory);
+	}
+
+	[Fact]
+	public void PartsNeedTheApolloProgramAndTheSpaceRace() {
+		Building thrusters = Parts[0];
+		Assert.True(CanBuild(factory, thrusters));
+
+		gameData.victoryConditions.AllowSpaceRaceVictory = false;
+		Assert.False(CanBuild(factory, thrusters));
+
+		gameData.victoryConditions.AllowSpaceRaceVictory = true;
+		City rivalTown = rival.cities[0];
+		Assert.False(CanBuild(rivalTown, thrusters));
+	}
+
+	[Fact]
+	public void AFinishedPartGoesToTheLaunchPad() {
+		Building thrusters = Parts[0];
+
+		Produce(factory, thrusters);
+
+		Assert.Contains(thrusters.name, racer.spaceshipParts);
+		Assert.DoesNotContain(factory.constructed_buildings, cb => cb.building == thrusters);
+		Assert.False(CanBuild(factory, thrusters));
+		Assert.False(CanBuild(capital, thrusters));
+		Assert.True(CanBuild(factory, Parts[1]));
+		Assert.Contains(EngineStorage.messagesToUI, m => m is MsgSpaceshipPartBuilt b && b.builder == racer && b.part == thrusters);
+	}
+
+	[Fact]
+	public void TheLastPartLaunchesTheShipAndWinsTheGame() {
+		foreach (Building part in Parts.Skip(1)) {
+			racer.spaceshipParts.Add(part.name);
+		}
+		Assert.False(gameData.gameOver);
+
+		Produce(factory, Parts[0]);
+
+		Assert.True(gameData.gameOver);
+		Assert.Equal(racer, gameData.winner);
+		Assert.Contains(EngineStorage.messagesToUI, m => m is MsgVictory v && v.victory is SpaceRaceVictory);
+	}
+
+	[Fact]
+	public void CapturingTheCapitalDestroysTheShip() {
+		racer.spaceshipParts.AddRange(Parts.Take(4).Select(p => p.name));
+
+		CityInteractions.CaptureCity(rival, capital);
+
+		Assert.Empty(racer.spaceshipParts);
+		Assert.Contains(EngineStorage.messagesToUI, m => m is MsgSpaceshipDestroyed d && d.victim == racer && d.conqueror == rival);
+		// A new ship can be started.
+		Assert.True(CanBuild(factory, Parts[0]));
+	}
+
+	[Fact]
+	public void LosingAnotherCityKeepsTheShip() {
+		racer.spaceshipParts.AddRange(Parts.Take(4).Select(p => p.name));
+
+		CityInteractions.CaptureCity(rival, factory);
+
+		Assert.Equal(4, racer.spaceshipParts.Count);
+		Assert.DoesNotContain(EngineStorage.messagesToUI, m => m is MsgSpaceshipDestroyed);
+	}
+
+	[Fact]
+	public void RazingTheCapitalDestroysTheShip() {
+		racer.spaceshipParts.Add(Parts[0].name);
+
+		CityInteractions.RazeCity(rival, capital);
+
+		Assert.Empty(racer.spaceshipParts);
+	}
+
+	[Fact]
+	public void TheVictoryStatusCountsTheParts() {
+		racer.spaceshipParts.AddRange(Parts.Take(3).Select(p => p.name));
+		rival.spaceshipParts.Add(Parts[0].name);
+		SpaceRaceVictory victory = new();
+
+		VictoryStatus status = victory.Evaluate(racer, gameData);
+		List<string[]> rows = victory.GenerateStatusRows(status, [victory.Evaluate(rival, gameData)]).ToList();
+
+		Assert.Equal(3, status.SpaceshipParts);
+		Assert.Equal(10, status.SpaceshipPartsNeeded);
+		Assert.False(victory.HasVictory(status));
+		Assert.Equal(["Spaceship parts:", "10", "Your parts:", "3", rival.civilization.name, "1"], rows.Single());
+	}
+
+	[Fact]
+	public void TheShipIsSaved() {
+		racer.spaceshipParts.AddRange(Parts.Take(2).Select(p => p.name));
+
+		Player loaded = new SavePlayer(racer).ToPlayer(gameData.map, gameData.players.Select(p => p.civilization).ToList(),
+			gameData.governments, gameData.techs, gameData.rules, new HashSet<Alliance>());
+
+		Assert.Equal(racer.spaceshipParts, loaded.spaceshipParts);
+	}
+
+	[Fact]
+	public void TheAIWantsTheApolloProgramAndThePartsOnlyInASpaceRace() {
+		Assert.True(ChooseProducible.SpaceRaceScore(racer, Apollo) > 0);
+		float first = ChooseProducible.SpaceRaceScore(racer, Parts[0]);
+		racer.spaceshipParts.Add(Parts[1].name);
+		Assert.True(ChooseProducible.SpaceRaceScore(racer, Parts[0]) > first);
+
+		gameData.victoryConditions.AllowSpaceRaceVictory = false;
+		Assert.Equal(0, ChooseProducible.SpaceRaceScore(racer, Parts[0]));
+		Assert.Equal(0, ChooseProducible.SpaceRaceScore(racer, Apollo));
+	}
+}

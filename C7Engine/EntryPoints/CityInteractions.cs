@@ -81,7 +81,11 @@ namespace C7Engine {
 			Resistance.OnCityCaptured(city, warmonger, gameData);
 			Attitude.OnCityCaptured(previousOwner, warmonger);
 
+			bool wasCapital = city.IsCapital();
 			TransferCity(city, warmonger);
+			if (wasCapital) {
+				SpaceRace.OnCapitalLost(gameData, previousOwner, warmonger);
+			}
 
 			victimNotice?.send();
 		}
@@ -211,7 +215,11 @@ namespace C7Engine {
 				Attitude.OnCityRazed(previousOwner, attacker, EngineStorage.gameData.players);
 			}
 
+			bool wasCapital = city.IsCapital();
 			DestroyCity(city);
+			if (wasCapital) {
+				SpaceRace.OnCapitalLost(EngineStorage.gameData, previousOwner, attacker);
+			}
 
 			victimNotice?.send();
 			attackerNotice?.send();
