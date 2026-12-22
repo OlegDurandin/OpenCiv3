@@ -16,12 +16,36 @@ namespace QueryCiv3 {
 	}
 
 	public class Util {
-		// Encoding code page ID; 1252 is Civ3 encoding for US language version
+		public static readonly Encoding Windows1252;
+		public static readonly Encoding Windows1251;
+
+		// The code page the BIQ and SAV text is read in: that of the Civ3
+		// edition, 1252 for the English and Western European ones, 1251 for
+		// the Russian one. The files don't say which; the importer sets it
+		// from the edition's text files (see DetectEncoding).
 		public static Encoding Civ3Encoding;
 
 		static Util() {
 			Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-			Civ3Encoding = Encoding.GetEncoding(1252);
+			Windows1252 = Encoding.GetEncoding(1252);
+			Windows1251 = Encoding.GetEncoding(1251);
+			Civ3Encoding = Windows1252;
+		}
+
+		// The code page of a Civ3 text file. Russian text is mostly letters
+		// in the 0xC0-0xFF range, where the Western code page has only the odd
+		// accented letter.
+		public static Encoding DetectEncoding(byte[] bytes) {
+			int upper = 0;
+			int latin = 0;
+			foreach (byte b in bytes) {
+				if (b >= 0xC0) {
+					++upper;
+				} else if ((b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z')) {
+					++latin;
+				}
+			}
+			return upper > latin ? Windows1251 : Windows1252;
 		}
 
 		public static byte[] ReadFile(string pathName) {

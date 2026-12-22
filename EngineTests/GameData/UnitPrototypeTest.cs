@@ -19,6 +19,8 @@ public class UnitPrototypeConquestsTest : RemoteSaveLoader {
 		// This tests a Conquests game with Conquests rules from a .SAV file
 
 		Skip.If(Civ3TestData.ShouldSkipCiv3DependentTests(), "No Civ3 install found.");
+		// Its civs, techs and units are found by their English names.
+		Skip.If(!Civ3TestData.IsEnglishEdition(), "Needs the English Civ3 edition.");
 
 		string saveName = "Conquests 16 Players.SAV";
 		string uri = "https://www.dropbox.com/scl/fi/gmxbx1mtrammzfc6vly1g/Conquests-16-Players.SAV?rlkey=2z1es5aetqva4ymv59qduq1at&st=d0udmb3w&dl=1";

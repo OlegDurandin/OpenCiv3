@@ -11,6 +11,12 @@ namespace EngineTests.GameData;
 public class MultiTurnDealTest : RemoteSaveLoader {
 	private const string SAVES_FOLDER = "saves/multi-turn-deals";
 
+	// A resource by its Civilopedia key: its name is in the language of the
+	// Civ3 edition.
+	private static string Good(SaveGame game, string key) {
+		return game.Resources.Find(r => r.CivilopediaEntry == key).Key;
+	}
+
 	[SkippableFact]
 	public async void TestMultiTurnDeal_Save_A() {
 		Skip.If(Civ3TestData.ShouldSkipCiv3DependentTests(), "No Civ3 install found.");
@@ -175,7 +181,7 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 				   && d.TurnsRemaining(game.TurnNumber) == 19
 				   && d.turnStartDeal == 97
 				   && d.turnEndDeal == 117
-				   && d.resourcePerTurn == "Spices"
+				   && d.resourcePerTurn == Good(game, "GOOD_Spice")
 				   && d.dealDetails == DealDetails.Outbound;
 		});
 		// Active luxury deal, player-3 receives from player-2 spices
@@ -185,7 +191,7 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 				   && d.TurnsRemaining(game.TurnNumber) == 19
 				   && d.turnStartDeal == 97
 				   && d.turnEndDeal == 117
-				   && d.resourcePerTurn == "Spices"
+				   && d.resourcePerTurn == Good(game, "GOOD_Spice")
 				   && d.dealDetails == DealDetails.Inbound;
 		});
 	}
@@ -305,7 +311,7 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 				   && d.TurnsRemaining(game.TurnNumber) == 19
 				   && d.turnStartDeal == 98
 				   && d.turnEndDeal == 118
-				   && d.resourcePerTurn == "Spices"
+				   && d.resourcePerTurn == Good(game, "GOOD_Spice")
 				   && d.dealDetails == DealDetails.Outbound;
 		});
 		// Active luxury deal, player-3 receives from player-2 spices
@@ -315,7 +321,7 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 				   && d.TurnsRemaining(game.TurnNumber) == 19
 				   && d.turnStartDeal == 98
 				   && d.turnEndDeal == 118
-				   && d.resourcePerTurn == "Spices"
+				   && d.resourcePerTurn == Good(game, "GOOD_Spice")
 				   && d.dealDetails == DealDetails.Inbound;
 		});
 
@@ -494,7 +500,7 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 				   && d.TurnsRemaining(game.TurnNumber) == 20
 				   && d.turnStartDeal == 0
 				   && d.turnEndDeal == 20
-				   && d.resourcePerTurn == "Wines"
+				   && d.resourcePerTurn == Good(game, "GOOD_Wine")
 				   && d.dealDetails == DealDetails.Outbound;
 		});
 		// Active luxury deal, player-10 receives Wines from player-2
@@ -504,7 +510,7 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 				   && d.TurnsRemaining(game.TurnNumber) == 20
 				   && d.turnStartDeal == 0
 				   && d.turnEndDeal == 20
-				   && d.resourcePerTurn == "Wines"
+				   && d.resourcePerTurn == Good(game, "GOOD_Wine")
 				   && d.dealDetails == DealDetails.Inbound;
 		});
 
@@ -515,7 +521,7 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 				   && d.TurnsRemaining(game.TurnNumber) == 20
 				   && d.turnStartDeal == 0
 				   && d.turnEndDeal == 20
-				   && d.resourcePerTurn == "Dyes"
+				   && d.resourcePerTurn == Good(game, "GOOD_Dye")
 				   && d.dealDetails == DealDetails.Outbound;
 		});
 		// Active luxury deal, player-10 receives Dyes from player-2
@@ -525,7 +531,7 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 				   && d.TurnsRemaining(game.TurnNumber) == 20
 				   && d.turnStartDeal == 0
 				   && d.turnEndDeal == 20
-				   && d.resourcePerTurn == "Dyes"
+				   && d.resourcePerTurn == Good(game, "GOOD_Dye")
 				   && d.dealDetails == DealDetails.Inbound;
 		});
 
@@ -536,7 +542,7 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 				   && d.TurnsRemaining(game.TurnNumber) == 20
 				   && d.turnStartDeal == 0
 				   && d.turnEndDeal == 20
-				   && d.resourcePerTurn == "Incense"
+				   && d.resourcePerTurn == Good(game, "GOOD_Incense")
 				   && d.dealDetails == DealDetails.Outbound;
 		});
 		// Active luxury deal, player-10 receives Incense from player-2
@@ -546,7 +552,7 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 				   && d.TurnsRemaining(game.TurnNumber) == 20
 				   && d.turnStartDeal == 0
 				   && d.turnEndDeal == 20
-				   && d.resourcePerTurn == "Incense"
+				   && d.resourcePerTurn == Good(game, "GOOD_Incense")
 				   && d.dealDetails == DealDetails.Inbound;
 		});
 

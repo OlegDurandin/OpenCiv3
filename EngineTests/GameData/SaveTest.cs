@@ -584,7 +584,7 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			};
 
 			Func<string, string> getCivilopediaTextPath = (relativeModPath) => {
-				return Path.Combine(Civ3Location.GetCiv3Path(), subfolder, "Conquests", "Text", "Civilopedia.txt");
+				return Path.Combine(Civ3Location.GetCiv3Path(), "Conquests", "Text", "Civilopedia.txt");
 			};
 
 			EngineStorage.animationsEnabled = false;
@@ -625,7 +625,7 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 				foreach (SaveUnit su in game.Units) {
 					if (su.owner == player.id) {
 						++totalUnitCount;
-						if (su.prototype == "Settler") {
+						if (game.UnitPrototypes.Any(u => u.name == su.prototype && u.actions.Contains(UnitAction.BuildCity))) {
 							++settlerCount;
 						}
 					}
@@ -651,7 +651,7 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 				int totalUnitCount = 0;
 				foreach (MapUnit mu in player.units) {
 					++totalUnitCount;
-					if (mu.unitType.name == "Settler") {
+					if (mu.unitType.isSettler) {
 						++settlerCount;
 					}
 				}
@@ -691,14 +691,14 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			Assert.True(game.Players.Count == 19);
 			Assert.True(game.Civilizations.Count == 20);
 
-			Assert.DoesNotContain(game.Players, p => p.civilization == "Mongols");
+			Assert.DoesNotContain(game.Players, p => p.civilization == CivName(game, "RACE_Mongols"));
 
-			Assert.Contains(game.Civilizations, c => c.name == "Mongols");
-			Assert.Contains(game.Civilizations, c => c.name == "Bulgars");
-			Assert.Contains(game.Civilizations, c => c.name == "Poland");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_Mongols");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_BULGARS");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_POLES");
 
 			foreach (var gamePlayer in game.Players) {
-				if (gamePlayer.civilization == "Turks") {
+				if (gamePlayer.civilization == CivName(game, "RACE_Turks")) {
 					Assert.True(gamePlayer.primaryColorIndex == 14);
 				}
 			}
@@ -708,7 +708,7 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 				// there is a horseman barb + barb camp unit in this location
 				if (gameUnit.currentLocation is { X: 7, Y: 103 }) {
 					Assert.Contains("barbarianCamp", game.Map.tiles.Find(t => t.X == 7 && t.Y == 103).overlays);
-					Assert.True(game.Players.Find(p => p.id == gameUnit.owner).civilization == "A Barbarian Chiefdom");
+					Assert.True(game.Players.Find(p => p.id == gameUnit.owner).civilization == CivName(game, "RACE_BARBARIANS"));
 				}
 			}
 		}
@@ -719,13 +719,13 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			Assert.True(game.Players.Count == 9);
 			Assert.True(game.Civilizations.Count == 20);
 
-			Assert.DoesNotContain(game.Players, p => p.civilization == "Mongols");
-			Assert.DoesNotContain(game.Players, p => p.civilization == "Bulgars");
-			Assert.DoesNotContain(game.Players, p => p.civilization == "Poland");
+			Assert.DoesNotContain(game.Players, p => p.civilization == CivName(game, "RACE_Mongols"));
+			Assert.DoesNotContain(game.Players, p => p.civilization == CivName(game, "RACE_BULGARS"));
+			Assert.DoesNotContain(game.Players, p => p.civilization == CivName(game, "RACE_POLES"));
 
-			Assert.Contains(game.Civilizations, c => c.name == "Mongols");
-			Assert.Contains(game.Civilizations, c => c.name == "Bulgars");
-			Assert.Contains(game.Civilizations, c => c.name == "Poland");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_Mongols");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_BULGARS");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_POLES");
 		}
 		// 6 Age of Discovery.biq
 		if (name.Equals("6 Age of Discovery.biq")) {
@@ -734,13 +734,13 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			Assert.True(game.Players.Count == 10);
 			Assert.True(game.Civilizations.Count == 10);
 
-			Assert.Contains(game.Players, p => p.civilization == "Iroquois");
-			Assert.Contains(game.Players, p => p.civilization == "France");
-			Assert.Contains(game.Players, p => p.civilization == "Maya");
+			Assert.Contains(game.Players, p => p.civilization == CivName(game, "RACE_IROQUOIS"));
+			Assert.Contains(game.Players, p => p.civilization == CivName(game, "RACE_FRENCH"));
+			Assert.Contains(game.Players, p => p.civilization == CivName(game, "RACE_Mayans"));
 
-			Assert.Contains(game.Civilizations, c => c.name == "Iroquois");
-			Assert.Contains(game.Civilizations, c => c.name == "France");
-			Assert.Contains(game.Civilizations, c => c.name == "Maya");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_IROQUOIS");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_FRENCH");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_Mayans");
 		}
 		// 6 MP Age of Discovery.biq
 		if (name.Equals("6 MP Age of Discovery.biq")) {
@@ -749,13 +749,13 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			Assert.True(game.Players.Count == 9);
 			Assert.True(game.Civilizations.Count == 10);
 
-			Assert.DoesNotContain(game.Players, p => p.civilization == "Iroquois");
-			Assert.Contains(game.Players, p => p.civilization == "France");
-			Assert.Contains(game.Players, p => p.civilization == "Maya");
+			Assert.DoesNotContain(game.Players, p => p.civilization == CivName(game, "RACE_IROQUOIS"));
+			Assert.Contains(game.Players, p => p.civilization == CivName(game, "RACE_FRENCH"));
+			Assert.Contains(game.Players, p => p.civilization == CivName(game, "RACE_Mayans"));
 
-			Assert.Contains(game.Civilizations, c => c.name == "Iroquois");
-			Assert.Contains(game.Civilizations, c => c.name == "France");
-			Assert.Contains(game.Civilizations, c => c.name == "Maya");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_IROQUOIS");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_FRENCH");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_Mayans");
 		}
 		// 8 Napoleonic Europe.biq
 		if (name.Equals("8 Napoleonic Europe.biq")) {
@@ -764,15 +764,15 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			Assert.True(game.Players.Count == 13);
 			Assert.True(game.Civilizations.Count == 13);
 
-			Assert.Contains(game.Players, p => p.civilization == "Denmark");
-			Assert.Contains(game.Players, p => p.civilization == "Portugal");
-			Assert.Contains(game.Players, p => p.civilization == "Netherlands");
-			Assert.Contains(game.Players, p => p.civilization == "Kingdom of Naples");
+			Assert.Contains(game.Players, p => p.civilization == CivName(game, "RACE_Celts"));
+			Assert.Contains(game.Players, p => p.civilization == CivName(game, "RACE_PORTUGAL"));
+			Assert.Contains(game.Players, p => p.civilization == CivName(game, "RACE_NETHERLANDS"));
+			Assert.Contains(game.Players, p => p.civilization == CivName(game, "RACE_ROMANS"));
 
-			Assert.Contains(game.Civilizations, c => c.name == "Denmark");
-			Assert.Contains(game.Civilizations, c => c.name == "Portugal");
-			Assert.Contains(game.Civilizations, c => c.name == "Netherlands");
-			Assert.Contains(game.Civilizations, c => c.name == "Kingdom of Naples");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_Celts");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_PORTUGAL");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_NETHERLANDS");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_ROMANS");
 		}
 		// 8 MP Napoleonic Europe.biq
 		if (name.Equals("8 MP Napoleonic Europe.biq")) {
@@ -781,30 +781,36 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			Assert.True(game.Players.Count == 9);
 			Assert.True(game.Civilizations.Count == 13);
 
-			Assert.DoesNotContain(game.Players, p => p.civilization == "Denmark");
-			Assert.DoesNotContain(game.Players, p => p.civilization == "Portugal");
-			Assert.DoesNotContain(game.Players, p => p.civilization == "Netherlands");
-			Assert.DoesNotContain(game.Players, p => p.civilization == "Kingdom of Naples");
+			Assert.DoesNotContain(game.Players, p => p.civilization == CivName(game, "RACE_Celts"));
+			Assert.DoesNotContain(game.Players, p => p.civilization == CivName(game, "RACE_PORTUGAL"));
+			Assert.DoesNotContain(game.Players, p => p.civilization == CivName(game, "RACE_NETHERLANDS"));
+			Assert.DoesNotContain(game.Players, p => p.civilization == CivName(game, "RACE_ROMANS"));
 
-			Assert.Contains(game.Civilizations, c => c.name == "Denmark");
-			Assert.Contains(game.Civilizations, c => c.name == "Portugal");
-			Assert.Contains(game.Civilizations, c => c.name == "Netherlands");
-			Assert.Contains(game.Civilizations, c => c.name == "Kingdom of Naples");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_Celts");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_PORTUGAL");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_NETHERLANDS");
+			Assert.Contains(game.Civilizations, c => c.civilopediaEntry == "RACE_ROMANS");
 		}
+	}
+
+	// Civs are found by their Civilopedia key: their names are in the
+	// language of the Civ3 edition.
+	private static string CivName(SaveGame game, string key) {
+		return game.Civilizations.First(c => c.civilopediaEntry == key).name;
 	}
 
 	private void CheckAlliances(string name, C7GameData.GameData gd) {
 		var players = gd.players;
 
 		if (name.Equals("8 Napoleonic Europe.biq")) {
-			var france = players.First(p => p.civilization.name == "France");
-			var denmark = players.First(p => p.civilization.name == "Denmark");
-			var britain = players.First(p => p.civilization.name == "Britain");
-			var netherlands = players.First(p => p.civilization.name == "Netherlands");
-			var portugal = players.First(p => p.civilization.name == "Portugal");
-			var naples = players.First(p => p.civilization.name == "Kingdom of Naples");
-			var austria = players.First(p => p.civilization.name == "Austria");
-			var spain = players.First(p => p.civilization.name == "Spain");
+			var france = players.First(p => p.civilization.civilopediaEntry == "RACE_FRENCH");
+			var denmark = players.First(p => p.civilization.civilopediaEntry == "RACE_Celts");
+			var britain = players.First(p => p.civilization.civilopediaEntry == "RACE_ENGLISH");
+			var netherlands = players.First(p => p.civilization.civilopediaEntry == "RACE_NETHERLANDS");
+			var portugal = players.First(p => p.civilization.civilopediaEntry == "RACE_PORTUGAL");
+			var naples = players.First(p => p.civilization.civilopediaEntry == "RACE_ROMANS");
+			var austria = players.First(p => p.civilization.civilopediaEntry == "RACE_AUSTRIA");
+			var spain = players.First(p => p.civilization.civilopediaEntry == "RACE_Spanish");
 
 			Assert.True(france.alliance.name == "French Coalition");
 			Assert.True(denmark.alliance.name == "French Coalition");
@@ -835,11 +841,11 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 		}
 
 		if (name.Equals("9 WWII in the Pacific.biq")) {
-			var usa = players.First(p => p.civilization.name == "United States");
-			var china = players.First(p => p.civilization.name == "China");
-			var commonwealth = players.First(p => p.civilization.name == "Commonwealth");
-			var netherlands = players.First(p => p.civilization.name == "Netherlands");
-			var japan = players.First(p => p.civilization.name == "Japan");
+			var usa = players.First(p => p.civilization.civilopediaEntry == "RACE_AMERICAN");
+			var china = players.First(p => p.civilization.civilopediaEntry == "RACE_CHINESE");
+			var commonwealth = players.First(p => p.civilization.civilopediaEntry == "RACE_ENGLISH");
+			var netherlands = players.First(p => p.civilization.civilopediaEntry == "RACE_NETHERLANDS");
+			var japan = players.First(p => p.civilization.civilopediaEntry == "RACE_JAPANESE");
 
 			Assert.True(usa.alliance.name == "Allies");
 			Assert.True(china.alliance.name == "Allies");

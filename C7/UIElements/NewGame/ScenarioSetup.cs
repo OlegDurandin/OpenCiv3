@@ -68,7 +68,9 @@ public partial class ScenarioSetup : Control {
 
 		// Set up the difficulty buttons
 		difficultyContainer.Columns = save.Difficulties.Count;
-		string initiallySelectedDifficulty = save.Difficulties.Any(x => x.Name == "Regent") ? "Regent" : save.Difficulties[0].Name;
+		// Regent, the third level; by name only in the English edition.
+		string initiallySelectedDifficulty = save.Difficulties.Any(x => x.Name == "Regent") ? "Regent"
+			: save.Difficulties[Math.Min(2, save.Difficulties.Count - 1)].Name;
 		foreach (Difficulty difficulty in save.Difficulties) {
 			CenterContainer container = new();
 			difficultyContainer.AddChild(container);
