@@ -17,23 +17,24 @@ public class VictoryConditions {
 	public bool CaptureTheFlag { get; set; }
 	public bool ReverseCaptureTheFlag { get; set; }
 
+	// Every victory is on unless switched off: "By default, all Civ III
+	// victory conditions are enabled" (the editor's help on Victory
+	// Conditions).
 	public static VictoryConditions FromSettings() {
 		string allowConquestRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AllowConquestVictory, "");
 		string allowDominationRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AllowDominationVictory, "");
-		// On unless switched off, as in Civ3.
 		string allowDiplomaticRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AllowDiplomaticVictory, "");
 		string allowSpaceRaceRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AllowSpaceRaceVictory, "");
 		string allowCulturalRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AllowCulturalVictory, "");
-		// Off unless switched on: it ends the game when the wonders run out.
 		string allowWonderRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AllowWonderVictory, "");
 
 		VictoryConditions vc = new() {
-			AllowConquestVictory = bool.TryParse(allowConquestRaw, out bool allowConquest) && allowConquest,
-			AllowDominationVictory = bool.TryParse(allowDominationRaw, out bool allowDomination) && allowDomination,
+			AllowConquestVictory = !bool.TryParse(allowConquestRaw, out bool allowConquest) || allowConquest,
+			AllowDominationVictory = !bool.TryParse(allowDominationRaw, out bool allowDomination) || allowDomination,
 			AllowDiplomaticVictory = !bool.TryParse(allowDiplomaticRaw, out bool allowDiplomatic) || allowDiplomatic,
 			AllowSpaceRaceVictory = !bool.TryParse(allowSpaceRaceRaw, out bool allowSpaceRace) || allowSpaceRace,
 			AllowCulturalVictory = !bool.TryParse(allowCulturalRaw, out bool allowCultural) || allowCultural,
-			AllowWonderVictory = bool.TryParse(allowWonderRaw, out bool allowWonder) && allowWonder,
+			AllowWonderVictory = !bool.TryParse(allowWonderRaw, out bool allowWonder) || allowWonder,
 		};
 
 		return vc;
