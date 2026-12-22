@@ -653,6 +653,8 @@ namespace C7Engine {
 			//TODO: Use strategies, not names
 			if (unit.IsAirUnit()) {
 				return new AirAI();
+			} else if (unit.IsMissile()) {
+				return new MissileAI();
 			} else if (unit.unitType.isLeader) {
 				return new LeaderAI(unit, player);
 			} else if (unit.IsArmy() && !unit.IsCombatUnit()) {

@@ -55,6 +55,9 @@ public class PlayerRelationship {
 	// Points that are never forgotten, like being declared war on.
 	public int attitudeMemory = 0;
 
+	// Whether p2 has set off a nuclear weapon on p1's cities, units or land.
+	public bool nukedUs = false;
+
 	// Points for the harm done in a war, forgotten one a turn in peace.
 	public int warGrievance = 0;
 

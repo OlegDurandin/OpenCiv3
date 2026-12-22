@@ -26,6 +26,11 @@ namespace C7GameData.Save {
 			SinkInSea,
 			SinkInOcean,
 			Stealth,
+			CruiseMissile,
+			NuclearWeapon,
+			TacticalMissile,
+			ICBM,
+			Immobile,
 		}
 
 		public string name { get; set; }

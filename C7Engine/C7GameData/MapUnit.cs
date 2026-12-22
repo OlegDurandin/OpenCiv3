@@ -519,6 +519,10 @@ namespace C7GameData {
 			if (this.IsAirUnit())
 				return Intent.Disabled;
 
+			// An ICBM stays in the city that built it.
+			if (this.unitType.immobile)
+				return Intent.Disabled;
+
 			if (unitOwner.isHuman && !unitOwner.HasExploredTile(tile))
 				return Intent.MoveFreely;
 
@@ -713,9 +717,11 @@ namespace C7GameData {
 			if (IsArmy())
 				return hasRoom && mapUnit.CanJoinArmy() && !mapUnit.IsLoaded();
 
-			// TODO: type restrictions: only subs can carry nukes, etc.
-			// Carriers take planes, and other transports land units.
-			var suitableUnit = unitType.canCarryAircraft ? mapUnit.IsAirUnit() : mapUnit.IsLandUnit();
+			// Carriers take planes, submarines that carry tactical missiles
+			// take only those (manual p.102), and other transports land units.
+			var suitableUnit = unitType.canCarryAircraft ? mapUnit.IsAirUnit()
+				: unitType.canCarryTacticalMissiles ? mapUnit.unitType.tacticalMissile
+				: mapUnit.IsLandUnit();
 			if (unitType.canCarryFootUnitsOnly && !mapUnit.unitType.footSoldier)
 				suitableUnit = false;
 			return hasRoom && suitableUnit;

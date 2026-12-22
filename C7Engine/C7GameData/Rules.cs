@@ -118,6 +118,10 @@ namespace C7GameData {
 		public int InterceptChance = 50;
 		public int StealthInterceptChance = 5;
 
+		// The chance a civ with Strategic Missile Defense shoots down a
+		// nuclear missile aimed at one of its cities: the Civilopedia's 75%.
+		public int MissileInterceptChance = 75;
+
 		public int MinimumPopulationForWeLoveTheKing = 6; // smallest city that can celebrate "We Love the King Day"
 	}
 }

@@ -254,19 +254,21 @@ public partial class UnitLayer : LooseLayer {
 			return;
 		}
 
-		if (!UnitsVisible(gameData, looseView.mapView.game.controller, tile)) {
-			return;
-		}
-
 		if (looseView.IsTileCoveredByTileInfo(tile)) {
 			return;
 		}
 
 		// First draw animated effects. These will always appear over top of units regardless of draw order due to z-index.
+		// The animation controller only starts those the player may see, which
+		// for a nuclear blast includes squares where units can't be seen.
 		C7Animation tileEffect = looseView.mapView.game.animationController.animTracker.getTileEffect(tile);
 		if (tileEffect != null) {
 			(_, float progress, _) = looseView.mapView.game.animationController.animTracker.getCurrentActionAndProgress(tile);
 			drawEffectAnimFrame(looseView, tileEffect, progress, tileCenter);
+		}
+
+		if (!UnitsVisible(gameData, looseView.mapView.game.controller, tile)) {
+			return;
 		}
 
 		// Invisible units (submarines) are only drawn when the player can see them.

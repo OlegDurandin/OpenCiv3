@@ -228,6 +228,10 @@ namespace C7GameData {
 		// completing a wonder (like Theory of Evolution).
 		public int freeTechsRemaining = 0;
 
+		// Whether this civ has ever set off a nuclear weapon, which every
+		// civ holds against it for good (see Attitude).
+		public bool usedNuclearWeapons = false;
+
 		public Alliance alliance;
 
 		public int EraIndex() {

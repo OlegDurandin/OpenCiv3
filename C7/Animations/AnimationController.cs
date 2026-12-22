@@ -41,7 +41,11 @@ public partial class AnimationController : Node {
 				int X, Y;
 				gameData.map.tileIndexToCoords(mSEA.tileIndex, out X, out Y);
 				Tile tile = gameData.map.tileAt(X, Y);
-				if (tile != Tile.NONE && game.controller.tileKnowledge.isActiveTile(tile)) {
+				// A nuclear blast, or its missile shot down, shows on any square
+				// on the player's map, seen or not.
+				bool farReaching = mSEA.effect is AnimatedEffect.Nuclear or AnimatedEffect.MissileDefense;
+				if (tile != Tile.NONE && (game.controller.tileKnowledge.isActiveTile(tile)
+					|| farReaching && game.controller.tileKnowledge.isTileKnown(tile))) {
 					animTracker.startAnimation(tile, mSEA.effect, mSEA.markCompleted, mSEA.ending);
 				} else {
 					mSEA.markCompleted();
