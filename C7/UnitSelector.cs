@@ -108,8 +108,9 @@ public partial class UnitSelector : Node {
 		bool shouldSkipForMovement = outOfMovesOrDead && notAttentionWorthy;
 		bool shouldSkipFortified = unit.isFortified && !KeepCSUWhenFortified;
 		bool shouldSkipAutomated = unit.isAutomated;
+		bool shouldSkipSentry = unit.IsOnSentry;
 
-		return shouldSkipForMovement || shouldSkipFortified || shouldSkipAutomated;
+		return shouldSkipForMovement || shouldSkipFortified || shouldSkipAutomated || shouldSkipSentry;
 	}
 
 	// Delays automatic selection of the next unit, keeping any longer hold
@@ -141,6 +142,11 @@ public partial class UnitSelector : Node {
 			var turnsToFinish = unit.TurnsToCompleteTerraform(unit.WorkerJob);
 			new MsgDisplayStopWorkerActionPopup(unit, unit.WorkerJob, turnsToFinish).send();
 			return unit.WorkerJob == null && unit.movementPoints.remaining >= 1.0f;
+		}
+
+		// Clicking a sentry activates it, as in Civ3.
+		if (unit.IsOnSentry) {
+			unit.Wake();
 		}
 
 		// Allow cancellation automation via clicking on the unit.

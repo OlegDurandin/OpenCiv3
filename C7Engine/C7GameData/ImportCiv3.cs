@@ -1436,6 +1436,7 @@ namespace C7GameData {
 			if (prto.SkipTurn) yield return UnitAction.Hold;
 			if (prto.Wait) yield return UnitAction.Wait;
 			if (prto.Fortify) yield return UnitAction.Fortify;
+			if (prto.Sentry) yield return UnitAction.Sentry;
 			if (prto.Disband) yield return UnitAction.Disband;
 			if (prto.GoTo) yield return UnitAction.Goto;
 			if (prto.Explore) yield return UnitAction.Explore;

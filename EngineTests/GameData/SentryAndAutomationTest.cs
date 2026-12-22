@@ -1,0 +1,175 @@
+using System.Linq;
+using System.Threading.Tasks;
+using C7Engine;
+using C7GameData;
+using C7GameData.Save;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+// Civ3's Sentry ("remain in place until a barbarian unit or a unit of an
+// other nationality moves adjacent to the unit", the manual) and its enemy
+// only variant; and automated units keeping their automation across a save.
+public class SentryAndAutomationTest : IClassFixture<SaveGameFixture> {
+	private readonly SaveGameFixture fixture;
+	private readonly C7GameData.GameData gameData;
+	private readonly Player human;
+	private readonly Player other;
+	private readonly Tile post;
+	private readonly TileDirection towards;
+	private readonly Tile far;
+
+	public SentryAndAutomationTest(SaveGameFixture fixture) {
+		this.fixture = fixture;
+		EngineStorage.animationsEnabled = false;
+		EngineStorage.messagesToUI.Clear();
+		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(gameData);
+		human = gameData.players.First(p => p.isHuman);
+		other = gameData.players.First(p => !p.isHuman && !p.isBarbarians);
+		human.EnsureRelationshipExists(other);
+		other.EnsureRelationshipExists(human);
+
+		// A sentry post, and a square two steps away from which a unit
+		// walks up next to it.
+		post = gameData.map.tiles.First(t => t.IsLand() && !t.HasCity() && t.unitsOnTile.Count == 0 && t.OwningPlayer() == null
+			&& t.GetTilesWithinRankDistance(3).All(n => Tile.IsTileValid(n) && n.IsLand() && !n.HasCity() && n.unitsOnTile.Count == 0));
+		towards = TileDirection.EAST;
+		far = post.neighbors[towards].neighbors[towards];
+	}
+
+	private MapUnit Spawn(Player owner, string unitName, Tile tile) {
+		gameData.SpawnUnit(owner, gameData.unitPrototypes.Find(u => u.name == unitName), tile);
+		MapUnit unit = owner.units.Last();
+		unit.OnBeginTurn();
+		return unit;
+	}
+
+	private async Task WalkUp(MapUnit unit) {
+		Assert.True(await unit.Move(towards.Reversed()));
+		Assert.Equal(1, unit.location.DistanceTo(post));
+	}
+
+	[Fact]
+	public void EveryUnitCanStandSentry() {
+		Assert.All(gameData.unitPrototypes, p => Assert.Contains(UnitAction.Sentry, p.actions));
+		MapUnit warrior = Spawn(human, "Warrior", post);
+		Assert.Contains(UnitAction.Sentry, warrior.GetAvailableActions());
+		Assert.Contains(UnitAction.SentryEnemyOnly, warrior.GetAvailableActions());
+	}
+
+	[Fact]
+	public async Task AForeignUnitComingNearWakesASentry() {
+		MapUnit sentry = Spawn(human, "Warrior", post);
+		sentry.Sentry();
+		Assert.True(sentry.IsOnSentry);
+
+		await WalkUp(Spawn(other, "Warrior", far));
+
+		Assert.False(sentry.IsOnSentry);
+	}
+
+	[Fact]
+	public async Task OurOwnUnitsLetItSleep() {
+		MapUnit sentry = Spawn(human, "Warrior", post);
+		sentry.Sentry();
+
+		await WalkUp(Spawn(human, "Warrior", far));
+
+		Assert.True(sentry.IsOnSentry);
+	}
+
+	[Fact]
+	public async Task EnemyOnlyWaitsForAnEnemy() {
+		MapUnit sentry = Spawn(human, "Warrior", post);
+		sentry.Sentry(enemyOnly: true);
+
+		await WalkUp(Spawn(other, "Warrior", far));
+		Assert.True(sentry.IsOnSentry);
+
+		human.DeclareWarOn(other, gameData.turn);
+		await WalkUp(Spawn(other, "Warrior", far));
+
+		Assert.False(sentry.IsOnSentry);
+	}
+
+	[Fact]
+	public void OrdersEndTheSentry() {
+		MapUnit sentry = Spawn(human, "Warrior", post);
+		sentry.Sentry();
+
+		sentry.Fortify();
+
+		Assert.False(sentry.IsOnSentry);
+		Assert.True(sentry.isFortified);
+	}
+
+	[Fact]
+	public void SentriesAreNotAskedForOrders() {
+		MapUnit sentry = Spawn(human, "Warrior", post);
+		sentry.Sentry();
+		foreach (MapUnit u in human.units.Where(u => u != sentry)) {
+			u.Fortify();
+		}
+
+		Assert.NotEqual(sentry, UnitInteractions.getNextSelectedUnit());
+	}
+
+	private MapUnit Reloaded(MapUnit unit) {
+		C7Engine.EngineStorage.InitializeGameDataForTests(SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors));
+		return EngineStorage.gameData.GetUnit(unit.id);
+	}
+
+	[Fact]
+	public void TheSentryIsSaved() {
+		MapUnit sentry = Spawn(human, "Warrior", post);
+		sentry.Sentry(enemyOnly: true);
+
+		Assert.Equal(MapUnit.SentryMode.EnemyOnly, Reloaded(sentry).sentry);
+	}
+
+	[Fact]
+	public void AWorkerCleaningPollutionGoesOnAfterLoading() {
+		CityInteractions.BuildCity(post.neighbors[TileDirection.WEST], human, "Smogville");
+		post.Pollute();
+		MapUnit worker = Spawn(human, "Worker", post);
+		worker.AutomatePollutionCleanup();
+		Assert.True(worker.isAutomated);
+
+		MapUnit loaded = Reloaded(worker);
+		Assert.True(loaded.isAutomated);
+		Assert.Equal(MapUnit.AutomationMode.PollutionCleanup, loaded.automation);
+		Assert.Null(loaded.currentAI);
+
+		loaded.PlayAutomatedTurn();
+
+		Assert.True(loaded.isAutomated);
+		Assert.True(loaded.currentAI is WorkerAI { PollutionOnly: true });
+	}
+
+	[Fact]
+	public void AnOlderSaveOnlySaysAutomatedSoAWorkerWorks() {
+		CityInteractions.BuildCity(post, human, "Oldtown");
+		MapUnit worker = Spawn(human, "Worker", post.neighbors[towards]);
+		worker.isAutomated = true;
+		Assert.Equal(MapUnit.AutomationMode.None, worker.automation);
+
+		worker.PlayAutomatedTurn();
+
+		Assert.True(worker.isAutomated);
+		Assert.Equal(MapUnit.AutomationMode.Worker, worker.automation);
+		Assert.True(worker.currentAI is WorkerAI { PollutionOnly: false });
+	}
+
+	[Fact]
+	public void AnAutomatedUnitWithNothingToDoIsHandedBack() {
+		MapUnit warrior = Spawn(human, "Warrior", post);
+		warrior.isAutomated = true;
+		warrior.unitType = gameData.unitPrototypes.First(p => !p.isWorker && !p.actions.Contains(UnitAction.Explore));
+
+		warrior.PlayAutomatedTurn();
+
+		Assert.False(warrior.isAutomated);
+	}
+}

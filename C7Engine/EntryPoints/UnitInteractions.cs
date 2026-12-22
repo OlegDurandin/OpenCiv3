@@ -16,7 +16,7 @@ namespace C7Engine {
 				//This current limits us to one human player, although it's better
 				//than the old limit of one non-barbarian player.
 				foreach (MapUnit unit in player.units.Where(u => u.movementPoints.canMove)) {
-					if (unit.isFortified) {
+					if (unit.isFortified || unit.IsOnSentry) {
 						continue;
 					}
 

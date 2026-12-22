@@ -888,6 +888,10 @@ namespace C7GameData {
 			if (canAutomate()) {
 				result.Add(UnitAction.Automate);
 			}
+			if (CanSentry()) {
+				result.Add(UnitAction.Sentry);
+				result.Add(UnitAction.SentryEnemyOnly);
+			}
 			if (CanAutomatePollutionCleanup()) {
 				result.Add(UnitAction.AutomatePollution);
 			}

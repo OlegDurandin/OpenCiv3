@@ -95,6 +95,8 @@ public static class C7Action {
 		[UnitAutomate] = UnitAction.Automate,
 		[UnitAutomatePollution] = UnitAction.AutomatePollution,
 		[UnitPillage] = UnitAction.Pillage,
+		[UnitSentry] = UnitAction.Sentry,
+		[UnitSentryEnemyOnly] = UnitAction.SentryEnemyOnly,
 		[UnitUpgrade] = UnitAction.Upgrade,
 		[UnitBuildArmy] = UnitAction.BuildArmy,
 		[UnitHurryBuilding] = UnitAction.HurryBuilding,

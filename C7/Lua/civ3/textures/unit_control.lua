@@ -29,7 +29,7 @@ local unit_control = {
   unit_disband = make_entry(3, 0),
   unit_goto = make_entry(4, 0),
   unit_explore = make_entry(5, 0),
-  -- unit_sentry = make_entry(6, 0),  
+  unit_sentry = make_entry(6, 0),  
   unit_load = make_entry(7, 0),
   
   unit_unload = make_entry(0, 1),
@@ -63,6 +63,8 @@ local unit_control = {
   unit_air_superiority = make_entry(7, 4),
   unit_rebase = make_entry(0, 5),
   unit_precision_bombing = make_entry(1, 5),
+  -- Sentry's sword with arrows closing in on it.
+  unit_sentry_enemy_only = make_entry(2, 5),
   -- Conquests' "Automate Worker (Pollution Only)": Clear Damage's sign
   -- with the dots of automation.
   unit_automate_pollution = make_entry(3, 6),
