@@ -27,6 +27,10 @@ public class VictoryConditions {
 		string allowSpaceRaceRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AllowSpaceRaceVictory, "");
 		string allowCulturalRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AllowCulturalVictory, "");
 		string allowWonderRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AllowWonderVictory, "");
+		// Game modes rather than victories: off unless switched on.
+		string regicideRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.Regicide, "");
+		string massRegicideRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.MassRegicide, "");
+		string eliminationRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.CityElimination, "");
 
 		VictoryConditions vc = new() {
 			AllowConquestVictory = !bool.TryParse(allowConquestRaw, out bool allowConquest) || allowConquest,
@@ -35,6 +39,9 @@ public class VictoryConditions {
 			AllowSpaceRaceVictory = !bool.TryParse(allowSpaceRaceRaw, out bool allowSpaceRace) || allowSpaceRace,
 			AllowCulturalVictory = !bool.TryParse(allowCulturalRaw, out bool allowCultural) || allowCultural,
 			AllowWonderVictory = !bool.TryParse(allowWonderRaw, out bool allowWonder) || allowWonder,
+			Regicide = bool.TryParse(regicideRaw, out bool regicide) && regicide,
+			MassRegicide = bool.TryParse(massRegicideRaw, out bool massRegicide) && massRegicide,
+			CityElimination = bool.TryParse(eliminationRaw, out bool elimination) && elimination,
 		};
 
 		return vc;

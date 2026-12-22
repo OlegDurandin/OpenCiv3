@@ -90,6 +90,10 @@ namespace C7GameData {
 		public string favoriteGovernment;
 		public string shunnedGovernment;
 
+		// The name of the unit that is this civilization's king under
+		// regicide (the BIQ's king unit of the civ, e.g. Caesar for Rome).
+		public string kingUnit;
+
 		public class SettlerTileAdjustments {
 			public int DistancePenaltyRadius = 4;
 

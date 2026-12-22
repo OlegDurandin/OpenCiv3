@@ -86,6 +86,7 @@ namespace C7Engine {
 			if (wasCapital) {
 				SpaceRace.OnCapitalLost(gameData, previousOwner, warmonger);
 			}
+			Regicide.OnCityLost(gameData, previousOwner);
 
 			victimNotice?.send();
 		}
@@ -110,6 +111,7 @@ namespace C7Engine {
 			string cityName = city.name;
 			Tile location = city.location;
 			TransferCity(city, newOwner);
+			Regicide.OnCityLost(gameData, previousOwner);
 
 			if (previousOwner.isHuman) {
 				new MsgCityFlipped(previousOwner.id, cityName, newOwner.civilization.name, location, gained: false).send();
@@ -220,6 +222,7 @@ namespace C7Engine {
 			if (wasCapital) {
 				SpaceRace.OnCapitalLost(EngineStorage.gameData, previousOwner, attacker);
 			}
+			Regicide.OnCityLost(EngineStorage.gameData, previousOwner);
 
 			victimNotice?.send();
 			attackerNotice?.send();

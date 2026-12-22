@@ -283,21 +283,30 @@ namespace C7GameData {
 
 		public void CheckForCivDestructionAndNotifyUi(Player player) {
 			if (this.CheckForCivDestruction(player)) {
-				this.CivDestructionCallback(player);
+				DestroyCivilization(player);
+			}
+		}
 
-				// Let the UI know about the civ destruction.
-				if (player.id == EngineStorage.uiControllerID) {
-					new MsgPlayerDefeated(EngineStorage.uiControllerID).send();
-				} else {
-					new MsgCivilizationDestroyed(EngineStorage.uiControllerID, player.civilization).send();
-				}
+		// Takes a civilization out of the game: its units are removed and
+		// everyone is told.
+		public void DestroyCivilization(Player player) {
+			if (player.defeated) {
+				return;
+			}
+			this.CivDestructionCallback(player);
 
-				// "If at any time you are the only civilization left
-				// standing, you're proclaimed ruler of the world" (manual
-				// p. 175): no need to wait for the end of the turn.
-				if (victories.Any(v => v is ConquestVictory)) {
-					TurnHandling.CheckVictory(this);
-				}
+			// Let the UI know about the civ destruction.
+			if (player.id == EngineStorage.uiControllerID) {
+				new MsgPlayerDefeated(EngineStorage.uiControllerID).send();
+			} else {
+				new MsgCivilizationDestroyed(EngineStorage.uiControllerID, player.civilization).send();
+			}
+
+			// "If at any time you are the only civilization left standing,
+			// you're proclaimed ruler of the world" (manual p. 175): no need
+			// to wait for the end of the turn.
+			if (victories.Any(v => v is ConquestVictory)) {
+				TurnHandling.CheckVictory(this);
 			}
 		}
 
@@ -405,6 +414,10 @@ namespace C7GameData {
 			// If it ends up being a problem, we could certainly look into this more.
 			owner.tileKnowledge.RecomputeActiveTiles();
 
+			if (!owner.defeated && unit.unitType.isKing && Regicide.LostLastKing(this, owner)) {
+				Regicide.Eliminate(this, owner);
+				return;
+			}
 			if (!owner.defeated)
 				CheckForCivDestructionAndNotifyUi(unit.owner);
 		}

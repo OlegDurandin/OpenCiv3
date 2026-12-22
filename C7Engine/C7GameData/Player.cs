@@ -217,6 +217,10 @@ namespace C7GameData {
 
 		// How many times this player broke its word (see Reputation).
 		public int dealsBroken = 0;
+
+		// The cities this civ has lost to others, which ends it under
+		// elimination (see Regicide).
+		public int citiesLost = 0;
 		public int lastWordBrokenTurn = 0;
 
 		// The rules of this game.

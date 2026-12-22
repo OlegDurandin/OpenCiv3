@@ -147,6 +147,33 @@ public partial class PlayerSetup : Control {
 		wonderVictory.SetPressed(victoryConditions.AllowWonderVictory);
 		wonderVictory.Toggled += (state) => { victoryConditions.AllowWonderVictory = state; };
 		rulesContainer.AddChild(wonderVictory);
+
+		// Regicide and mass regicide exclude each other.
+		var regicide = new Civ3Checkbox() { Text = Tr("Regicide") };
+		var massRegicide = new Civ3Checkbox() { Text = Tr("Mass Regicide") };
+		regicide.SetPressed(victoryConditions.Regicide);
+		massRegicide.SetPressed(victoryConditions.MassRegicide);
+		regicide.Toggled += (state) => {
+			victoryConditions.Regicide = state;
+			if (state && victoryConditions.MassRegicide) {
+				victoryConditions.MassRegicide = false;
+				massRegicide.SetPressed(false);
+			}
+		};
+		massRegicide.Toggled += (state) => {
+			victoryConditions.MassRegicide = state;
+			if (state && victoryConditions.Regicide) {
+				victoryConditions.Regicide = false;
+				regicide.SetPressed(false);
+			}
+		};
+		rulesContainer.AddChild(regicide);
+		rulesContainer.AddChild(massRegicide);
+
+		var elimination = new Civ3Checkbox() { Text = Tr("Elimination") };
+		elimination.SetPressed(victoryConditions.CityElimination);
+		elimination.Toggled += (state) => { victoryConditions.CityElimination = state; };
+		rulesContainer.AddChild(elimination);
 	}
 
 	private void BackToMainMenu() {
@@ -371,6 +398,9 @@ public partial class PlayerSetup : Control {
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.AllowSpaceRaceVictory, vcs.AllowSpaceRaceVictory.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.AllowCulturalVictory, vcs.AllowCulturalVictory.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.AllowWonderVictory, vcs.AllowWonderVictory.ToString());
+		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.Regicide, vcs.Regicide.ToString());
+		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.MassRegicide, vcs.MassRegicide.ToString());
+		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.CityElimination, vcs.CityElimination.ToString());
 	}
 
 	private void StartGame() {

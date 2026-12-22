@@ -3183,3 +3183,15 @@ msgstr "Ваших чудес:"
 #. C7Engine/C7GameData/Victory/WonderVictory.cs
 msgid "The game ends when the last is built; the best score wins."
 msgstr "Игра закончится с последним чудом; победит лучший счёт."
+
+#. C7/UIElements/NewGame/PlayerSetup.cs. Civ3's game mode: each civ's king must survive.
+msgid "Regicide"
+msgstr "Цареубийство"
+
+#. C7/UIElements/NewGame/PlayerSetup.cs. Civ3's game mode: each civ has several kings.
+msgid "Mass Regicide"
+msgstr "Массовое цареубийство"
+
+#. C7/UIElements/NewGame/PlayerSetup.cs. Civ3's game mode: losing a city ends a civ.
+msgid "Elimination"
+msgstr "Уничтожение"

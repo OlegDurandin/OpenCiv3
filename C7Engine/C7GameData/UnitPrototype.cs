@@ -236,6 +236,13 @@ namespace C7GameData {
 			set => SetFlag(SaveUnitPrototype.Flag.Draftable, value);
 		}
 
+		// A civilization's king, whose death ends it under regicide (the
+		// editor's King flag; see Regicide).
+		public bool isKing {
+			get => flags.Contains(SaveUnitPrototype.Flag.King);
+			set => SetFlag(SaveUnitPrototype.Flag.King, value);
+		}
+
 		// Tactical missiles ride the transports that carry tactical missiles.
 		public bool tacticalMissile {
 			get => flags.Contains(SaveUnitPrototype.Flag.TacticalMissile);
