@@ -446,6 +446,10 @@ namespace C7GameData {
 		// - Ships only heal in cities.
 		public int HealRateAt(Tile location) {
 			GameData gD = EngineStorage.gameData;
+			// An airfield is to planes what a city with an airport is (ours).
+			if (IsAirUnit() && location.IsAirfieldOf(owner)) {
+				return maxHitPoints;
+			}
 			City city = location.cityAtTile;
 			bool inFriendlyCity = (city != null) && (city != City.NONE) && owner.IsAtPeaceWith(city.owner);
 			if (inFriendlyCity) {
@@ -900,6 +904,12 @@ namespace C7GameData {
 			}
 			if (UnitUpgrade.Target(EngineStorage.gameData, this) != null) {
 				result.Add(UnitAction.Upgrade);
+			}
+			if (AirliftDestinations().Any()) {
+				result.Add(UnitAction.Airlift);
+			}
+			if (!IsAirUnit() && CanAirdrop()) {
+				result.Add(UnitAction.Airdrop);
 			}
 
 			if (CanBoardTransportOnTile(this.location) && this.loadedOnUnitId == null) {

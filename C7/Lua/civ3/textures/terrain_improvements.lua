@@ -27,6 +27,14 @@ terrain_improvements = {
   barricade = make_entry(3, 0),
 }
 
+-- Conquests' airfields, radar towers and outposts, 128x64 cells; the
+-- airfield is the first one.
+terrain_improvements.airfield = {
+  path = TERRAIN .. "x_airfields and detect.PCX",
+  crop_region = { 0, 0, 128, 64 },
+  shadows = false,
+}
+
 terrain_improvements.irrigation = {
   grass = TERRAIN .. "irrigation.pcx",
   desert = TERRAIN .. "irrigation DESETT.pcx",

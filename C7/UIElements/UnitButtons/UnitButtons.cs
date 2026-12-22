@@ -43,6 +43,7 @@ public partial class UnitButtons : VBoxContainer {
 		C7Action.UnitBuildBarricade,
 		C7Action.UnitPlantForest,
 		C7Action.UnitClearDamage,
+		C7Action.UnitBuildAirfield,
 	];
 
 	private void SetUpControlButtons() {
@@ -66,8 +67,9 @@ public partial class UnitButtons : VBoxContainer {
 		AddNewButton(specializedControls, C7Action.UnitRecon);
 		AddNewButton(specializedControls, C7Action.UnitAirSuperiority);
 		AddNewButton(specializedControls, C7Action.UnitRebase);
+		AddNewButton(specializedControls, C7Action.UnitAirlift);
+		AddNewButton(specializedControls, C7Action.UnitAirdrop);
 		// AddNewButton(specializedControls, "autobombard");
-		// AddNewButton(specializedControls, "paradrop");
 		//superfortify?
 		AddNewButton(specializedControls, C7Action.UnitUpgrade);
 		AddNewButton(specializedControls, C7Action.UnitBuildArmy);

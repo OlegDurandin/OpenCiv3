@@ -72,7 +72,15 @@ public class SaveTerrainImprovement {
 			zIndex: 8
 		);
 
-		// TODO: Add colony, outpost, airfield, radar tower
+		// A base for planes (see Airfields), one of the holdings like
+		// fortresses: a square has only one.
+		yield return new(
+			AIRFIELD,
+			Layer.Holdings,
+			zIndex: 6
+		);
+
+		// TODO: Add colony, outpost, radar tower
 	}
 
 	public readonly string key;

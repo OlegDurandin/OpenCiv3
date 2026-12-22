@@ -40,6 +40,9 @@ namespace C7GameData.Save {
 			}
 
 			overlays.AddRange(tile.overlays.GetImprovements().Select(i => i.key));
+			if (tile.HasAirfield) {
+				airfieldOwner = tile.airfieldOwner;
+			}
 		}
 
 		// TODO: if this is slow, features can be read from JSON and then hashed so the Contains check is faster
@@ -66,6 +69,7 @@ namespace C7GameData.Save {
 				isBonusShield = features.Contains("bonusShield"),
 				isSnowCapped = features.Contains("snowCapped"),
 				isPineForest = features.Contains("pineForest"),
+				airfieldOwner = airfieldOwner,
 			};
 
 			tile.Resource = tile.ResourceKey == Resource.NONE.Key ? Resource.NONE : resources.Find(r => r.Key == tile.ResourceKey);
@@ -86,6 +90,7 @@ namespace C7GameData.Save {
 		public string resource;
 		public List<string> features = new List<string>();
 		public List<string> overlays = new List<string>();
+		public ID airfieldOwner;
 	}
 
 }

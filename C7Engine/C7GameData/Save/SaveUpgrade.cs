@@ -15,14 +15,16 @@ namespace C7GameData.Save;
 // definition is matched with the ruleset's one of the same id and name, and
 // receives the fields it lacks and the flags and actions it doesn't have yet.
 // Values the save already has are kept, except the Lua hooks of terraforms,
-// which are code rather than scenario data.
+// which are code rather than scenario data. Terrain improvements the save
+// doesn't have at all (the airfield) are added, since terraforms refer to
+// them by key.
 public static class SaveUpgrade {
 	private static readonly ILogger log = Log.ForContext(typeof(SaveUpgrade));
 
 	// Saves written from this revision on already have everything the
 	// ruleset has. Increase it when the ruleset gains something older saves
 	// should pick up.
-	public const int CurrentRevision = 3;
+	public const int CurrentRevision = 4;
 
 	// Lists of rule definitions. Civilizations are left out on purpose: their
 	// name lists are used up during play.
@@ -33,6 +35,13 @@ public static class SaveUpgrade {
 	];
 
 	private static readonly string[] TerraformHooks = ["validators", "effects", "aiScore"];
+
+	// Lists whose definitions missing from the save are added.
+	private static readonly string[] AddedWhenMissing = ["terrainImprovements"];
+
+	// Fields older saves wrote as 0 before the ruleset gave them a value: a
+	// paratrooper's operational range is its airdrop range.
+	private static readonly string[] ZeroMeansUnset = ["operationalRange"];
 
 	public static bool IsOutdated(SaveGame save) => save.RulesetRevision < CurrentRevision;
 
@@ -55,6 +64,9 @@ public static class SaveUpgrade {
 			foreach (JsonObject definition in defined.OfType<JsonObject>()) {
 				if (FindMatch(saved, definition) is JsonObject match) {
 					changes += Merge(match, definition, overwritten);
+				} else if (AddedWhenMissing.Contains(list)) {
+					saved.Add(definition.DeepClone());
+					++changes;
 				}
 			}
 		}
@@ -103,6 +115,10 @@ public static class SaveUpgrade {
 				}
 			} else if (!saved.ContainsKey(field) || current is null) {
 				saved[field] = value?.DeepClone();
+				++changes;
+			} else if (ZeroMeansUnset.Contains(field) && current is JsonValue zero && zero.TryGetValue(out int z) && z == 0
+				  && value is JsonValue set && set.TryGetValue(out int v) && v != 0) {
+				saved[field] = v;
 				++changes;
 			} else if (current is JsonArray currentList && value is JsonArray definedList
 				  && IsStringList(currentList) && IsStringList(definedList)) {

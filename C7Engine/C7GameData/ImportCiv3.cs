@@ -1447,6 +1447,8 @@ namespace C7GameData {
 			if (prto.FinishImprovements) yield return UnitAction.HurryBuilding;
 			if (prto.Pillage) yield return UnitAction.Pillage;
 			if (prto.UpgradeUnit) yield return UnitAction.Upgrade;
+			if (prto.Airlift) yield return UnitAction.Airlift;
+			if (prto.Airdrop) yield return UnitAction.Airdrop;
 			if (prto.Type == PRTO.TYPE_AIR) {
 				if (prto.Bombing) yield return UnitAction.Bombing;
 				if (prto.Recon) yield return UnitAction.Recon;
@@ -1466,6 +1468,7 @@ namespace C7GameData {
 			if (prto.ClearPollution) yield return TerraformKey.ClearDamage;
 			if (prto.BuildBarricade) yield return TerraformKey.BuildBarricade;
 			if (prto.BuildFortress) yield return TerraformKey.BuildFortress;
+			if (prto.BuildAirfield) yield return TerraformKey.BuildAirfield;
 		}
 
 		private static bool IsUnproducible(PRTO prto) {

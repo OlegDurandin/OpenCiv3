@@ -80,6 +80,9 @@ public class Terraform {
 		);
 
 		bool canAddImprovement = Improvement == null || tile.overlays.CanAdd(tile, Improvement);
+		if (this.BuildsAirfield() && !Airfields.CanBuildOn(player, tile)) {
+			return false;
+		}
 
 		return hasTech && hasResources
 				&& canAddImprovement && ActionValidators.All(func => func(new(player, tile, this)));

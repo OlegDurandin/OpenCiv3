@@ -80,6 +80,8 @@ public static class C7Action {
 	public const string UnitRecon = "unit_recon";
 	public const string UnitAirSuperiority = "unit_air_superiority";
 	public const string UnitRebase = "unit_rebase";
+	public const string UnitAirlift = "unit_airlift";
+	public const string UnitAirdrop = "unit_airdrop";
 
 	private static readonly Dictionary<string, UnitAction> toUnitAction = new() {
 		[UnitBuildCity] = UnitAction.BuildCity,
@@ -106,6 +108,8 @@ public static class C7Action {
 		[UnitRecon] = UnitAction.Recon,
 		[UnitAirSuperiority] = UnitAction.AirSuperiority,
 		[UnitRebase] = UnitAction.Rebase,
+		[UnitAirlift] = UnitAction.Airlift,
+		[UnitAirdrop] = UnitAction.Airdrop,
 	};
 
 	private static readonly Dictionary<string, string> toTooltip = new() {
@@ -146,6 +150,8 @@ public static class C7Action {
 		[UnitRecon] = "Recon Mission",
 		[UnitAirSuperiority] = "Air Superiority Mission",
 		[UnitRebase] = "Re-base",
+		[UnitAirlift] = "Airlift",
+		[UnitAirdrop] = "Airdrop",
 	};
 
 	public static UnitAction? ToUnitAction(string action) {
