@@ -17,14 +17,19 @@ namespace C7GameData.Save;
 // Values the save already has are kept, except the Lua hooks of terraforms,
 // which are code rather than scenario data. Terrain improvements the save
 // doesn't have at all (the airfield) are added, since terraforms refer to
-// them by key.
+// them by key. Games started before new games could allow the space race
+// get it allowed.
 public static class SaveUpgrade {
 	private static readonly ILogger log = Log.ForContext(typeof(SaveUpgrade));
 
 	// Saves written from this revision on already have everything the
 	// ruleset has. Increase it when the ruleset gains something older saves
 	// should pick up.
-	public const int CurrentRevision = 4;
+	public const int CurrentRevision = 5;
+
+	// The revision that brought the space race. New games could not allow
+	// it before, so older saves get it switched on, as Civ3 does by default.
+	private const int SpaceRaceRevision = 5;
 
 	// Lists of rule definitions. Civilizations are left out on purpose: their
 	// name lists are used up during play.
@@ -72,6 +77,10 @@ public static class SaveUpgrade {
 		}
 		if (saveJson["rules"] is JsonObject rules && rulesetJson["rules"] is JsonObject definedRules) {
 			changes += Merge(rules, definedRules, []);
+		}
+		if (save.RulesetRevision < SpaceRaceRevision && saveJson["victoryConditions"] is JsonObject conditions) {
+			conditions["allowSpaceRaceVictory"] = true;
+			++changes;
 		}
 
 		SaveGame upgraded = SaveGame.FromJson(saveJson);

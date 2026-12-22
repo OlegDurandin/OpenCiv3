@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Serilog;
 using C7GameData;
+using C7GameData.Save;
 using C7Engine.AI.UnitAI;
 using static C7GameData.PlayerRelationship;
 
@@ -376,6 +377,8 @@ namespace C7Engine {
 				score += (city.residents.Count / 5) * (atWar ? 3 : 1);
 			}
 
+			score += SpaceRaceScore(player, building);
+
 			// Penalize more expensive buildings.
 			score -= city.TurnsToProduce(building) / (stats.inExpansionPhase ? 1 : 2);
 
@@ -393,6 +396,24 @@ namespace C7Engine {
 			}
 
 			return score;
+		}
+
+		// The space race (our weights): the Apollo Program opens it, and each
+		// part brings the launch closer, the more so the more parts are
+		// already on the launch pad. The penalty for slow production steers
+		// the parts to the most productive cities.
+		internal static float SpaceRaceScore(Player player, Building building) {
+			GameData gameData = EngineStorage.gameData;
+			if (!SpaceRace.Enabled(gameData)) {
+				return 0;
+			}
+			if (building.HasWonderFlag(SaveBuilding.WonderFlag.BuildSpaceshipParts)) {
+				return 40;
+			}
+			if (building.spaceshipPart != null) {
+				return 40 + 6 * SpaceRace.PartsBuilt(player, gameData);
+			}
+			return 0;
 		}
 
 		private static ProducibleStats CalculateStats(City city, List<IProducible> options) {

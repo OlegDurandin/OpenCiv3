@@ -37,6 +37,8 @@ namespace C7GameData.Save {
 
 		public bool usedNuclearWeapons;
 
+		public List<string> spaceshipParts = new();
+
 		// The civilopedia name of the era this player is in.
 		//
 		// The civilopedia name is what is used for art lookups, not the actual
@@ -151,6 +153,7 @@ namespace C7GameData.Save {
 
 			player.freeTechsRemaining = freeTechsRemaining;
 			player.usedNuclearWeapons = usedNuclearWeapons;
+			player.spaceshipParts = new List<string>(spaceshipParts ?? []);
 
 			if (player.civilization.isBarbarian) {
 				player.canBePicked = false;
@@ -181,6 +184,7 @@ namespace C7GameData.Save {
 			researchQueue = new List<ID>(player.ResearchQueue.Select(t => t.id));
 			freeTechsRemaining = player.freeTechsRemaining;
 			usedNuclearWeapons = player.usedNuclearWeapons;
+			spaceshipParts = new List<string>(player.spaceshipParts);
 			eraCivilopediaName = player.eraCivilopediaName;
 			luxuryRate = player.luxuryRate;
 			scienceRate = player.scienceRate;

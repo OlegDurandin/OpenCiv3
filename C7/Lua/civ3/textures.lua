@@ -166,6 +166,29 @@ textures.screens = {
   },
   space_race = {
     background = SPACE_RACE .. "SHIPbackground.pcx",
+    -- Pictures of the ship's parts, each as large as the background and
+    -- drawn over it. Their palettes use the colors Civ3 keeps for shadows,
+    -- so those aren't turned into shadows.
+    layers = {
+      cap_bottom = { path = SPACE_RACE .. "cap_bottom.pcx", shadows = false },
+      cap_top = { path = SPACE_RACE .. "cap_top.pcx", shadows = false },
+      casing_back_bottom = { path = SPACE_RACE .. "casing_back_bottom.pcx", shadows = false },
+      casing_back_top = { path = SPACE_RACE .. "casing_back_top.pcx", shadows = false },
+      cockpit = { path = SPACE_RACE .. "cockpit.pcx", shadows = false },
+      dockingbay = { path = SPACE_RACE .. "dockingbay.pcx", shadows = false },
+      engine = { path = SPACE_RACE .. "engine.pcx", shadows = false },
+      fuelcells_bottom = { path = SPACE_RACE .. "fuelcells_bottom.pcx", shadows = false },
+      fuelcells_top = { path = SPACE_RACE .. "fuelcells_top.pcx", shadows = false },
+      lifesupport = { path = SPACE_RACE .. "lifesupport.pcx", shadows = false },
+      partylounge = { path = SPACE_RACE .. "partylounge.pcx", shadows = false },
+      ship_all = { path = SPACE_RACE .. "ship_all.pcx", shadows = false },
+      stasis = { path = SPACE_RACE .. "stasis.pcx", shadows = false },
+      storage = { path = SPACE_RACE .. "storage.pcx", shadows = false },
+      thruster_top = { path = SPACE_RACE .. "thruster_top.pcx", shadows = false },
+      thrusters_and_cells_bottom = { path = SPACE_RACE .. "thrusters_and_cells_bottom.pcx", shadows = false },
+      thrusters_and_cells_top = { path = SPACE_RACE .. "thrusters_and_cells_top.pcx", shadows = false },
+      thrusters_bottom = { path = SPACE_RACE .. "thrusters_bottom.pcx", shadows = false },
+    },
   },
   palace = {
     background = PALACE .. "bkgr.pcx",

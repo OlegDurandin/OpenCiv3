@@ -313,10 +313,16 @@ namespace C7GameData {
 				}
 			}
 
-			// Spaceship parts can only be built once we have built the small
-			// wonder that allows building them.
-			if (spaceshipPart != null && !city.owner.OwnsBuilding(b => b.HasWonderFlag(SaveBuilding.WonderFlag.BuildSpaceshipParts))) {
-				return false;
+			// Spaceship parts can only be built in a game that allows a space
+			// race victory, once we have built the small wonder that allows
+			// building them, and only one ship at a time (see SpaceRace).
+			if (spaceshipPart != null) {
+				if (!SpaceRace.Enabled(EngineStorage.gameData) || SpaceRace.HasPart(city.owner, this)) {
+					return false;
+				}
+				if (!city.owner.OwnsBuilding(b => b.HasWonderFlag(SaveBuilding.WonderFlag.BuildSpaceshipParts))) {
+					return false;
+				}
 			}
 
 			if (goodsMustBeInCityRadius) {

@@ -22,11 +22,13 @@ public class VictoryConditions {
 		string allowDominationRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AllowDominationVictory, "");
 		// On unless switched off, as in Civ3.
 		string allowDiplomaticRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AllowDiplomaticVictory, "");
+		string allowSpaceRaceRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AllowSpaceRaceVictory, "");
 
 		VictoryConditions vc = new() {
 			AllowConquestVictory = bool.TryParse(allowConquestRaw, out bool allowConquest) && allowConquest,
 			AllowDominationVictory = bool.TryParse(allowDominationRaw, out bool allowDomination) && allowDomination,
 			AllowDiplomaticVictory = !bool.TryParse(allowDiplomaticRaw, out bool allowDiplomatic) || allowDiplomatic,
+			AllowSpaceRaceVictory = !bool.TryParse(allowSpaceRaceRaw, out bool allowSpaceRace) || allowSpaceRace,
 		};
 
 		return vc;

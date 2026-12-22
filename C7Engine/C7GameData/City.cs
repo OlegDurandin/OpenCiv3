@@ -378,6 +378,8 @@ namespace C7GameData {
 			if (producedItem is UnitPrototype prototype) {
 				AddUnit(prototype, gameData);
 				new MsgShowTemporaryPopup(this.owner.id, Translation.TrFormat("{0} built {1}.", this.name, Translation.Tr(prototype.name)), this.location).send();
+			} else if (producedItem is Building part && part.spaceshipPart != null) {
+				SpaceRace.OnPartBuilt(gameData, this, part);
 			} else if (producedItem is Building building) {
 				AddBuilding(building);
 

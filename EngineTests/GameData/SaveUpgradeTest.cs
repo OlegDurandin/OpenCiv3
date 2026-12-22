@@ -55,6 +55,29 @@ public class SaveUpgradeTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(SaveUpgrade.CurrentRevision, upgraded.RulesetRevision);
 	}
 
+	// New games could not allow the space race before revision 5.
+	[Fact]
+	public void SwitchesOnTheSpaceRaceInAnOldSave() {
+		SaveGame old = OldSave();
+		old.VictoryConditions = new VictoryConditions { AllowSpaceRaceVictory = false, AllowDiplomaticVictory = true };
+
+		SaveGame upgraded = SaveUpgrade.FromRuleset(old, fixture.ruleset);
+
+		Assert.True(upgraded.VictoryConditions.AllowSpaceRaceVictory);
+		Assert.True(upgraded.VictoryConditions.AllowDiplomaticVictory);
+	}
+
+	[Fact]
+	public void KeepsTheSpaceRaceOffInARecentSave() {
+		SaveGame recent = OldSave();
+		recent.RulesetRevision = 5;
+		recent.VictoryConditions = new VictoryConditions { AllowSpaceRaceVictory = false };
+
+		SaveGame upgraded = SaveUpgrade.FromRuleset(recent, fixture.ruleset);
+
+		Assert.False(upgraded.VictoryConditions.AllowSpaceRaceVictory);
+	}
+
 	[Fact]
 	public void KeepsWhatTheSaveAlreadyHas() {
 		SaveGame old = OldSave();

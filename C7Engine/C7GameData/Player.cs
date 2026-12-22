@@ -233,6 +233,10 @@ namespace C7GameData {
 		// civ holds against it for good (see Attitude).
 		public bool usedNuclearWeapons = false;
 
+		// The names of the spaceship parts on this civ's launch pad (see
+		// SpaceRace).
+		public List<string> spaceshipParts = new();
+
 		public Alliance alliance;
 
 		public int EraIndex() {

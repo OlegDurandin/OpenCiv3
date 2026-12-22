@@ -541,6 +541,19 @@ namespace C7Engine {
 		}
 	}
 
+	// A civ finished a spaceship part (see SpaceRace).
+	public class MsgSpaceshipPartBuilt(Player builder, City city, Building part) : MessageToUI {
+		public readonly Player builder = builder;
+		public readonly City city = city;
+		public readonly Building part = part;
+	}
+
+	// The conqueror of a capital destroyed the spaceship on its launch pad.
+	public class MsgSpaceshipDestroyed(Player victim, Player conqueror) : MessageToUI {
+		public readonly Player victim = victim;
+		public readonly Player conqueror = conqueror;
+	}
+
 	public class MsgVictory : MessageToUI {
 		public Player winner;
 		public IVictory victory;

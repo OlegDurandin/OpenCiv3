@@ -586,6 +586,53 @@ public partial class Game {
 		));
 	}
 
+	// As each part is completed, the spaceship display appears (manual
+	// p. 174). Rivals the human knows are reported by the science advisor,
+	// as in Civ3's SUMMARY_THEIR_SPACESHIP_PART.
+	private void EmitSpaceshipPartBuilt(MsgSpaceshipPartBuilt msg) {
+		if (EngineStorage.gameData.observerMode) {
+			return;
+		}
+		if (msg.builder.id == controller.id) {
+			TemporaryPopup.Show(mapView, this, TrFormat("{0} completed a spaceship part: {1}.", msg.city.name, Tr(msg.part.name)), msg.city.location);
+			EmitSignal(SignalName.ShowGameView, C7Action.ShowSpaceRaceView);
+			InterestingEvent();
+			return;
+		}
+		if (!controller.playerRelationships.ContainsKey(msg.builder.id)) {
+			return;
+		}
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new InformationPopup(
+				controller.id,
+				Tr("Science Advisor"),
+				TrFormat("The {0} have built a new spaceship part: {1}.", TrNoun(msg.builder.civilization), Tr(msg.part.name)),
+				Advisor.Science,
+				Mood.Surprised,
+				400
+			)
+		));
+	}
+
+	// Civ3's LOSTSPACESHIP and DESTROYEDSPACESHIP.
+	private void EmitSpaceshipDestroyed(MsgSpaceshipDestroyed msg) {
+		string text;
+		Mood mood;
+		if (msg.victim.id == controller.id) {
+			text = TrFormat("The {0} have destroyed our spaceship!", TrNoun(msg.conqueror.civilization));
+			mood = Mood.Angry;
+		} else if (msg.conqueror.id == controller.id) {
+			text = TrFormat("We have destroyed the spaceship the {0} were building!", TrNoun(msg.victim.civilization));
+			mood = Mood.Happy;
+		} else {
+			return;
+		}
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new InformationPopup(controller.id, Tr("Science Advisor"), text, Advisor.Science, mood, 400)
+		));
+		InterestingEvent();
+	}
+
 	private void EmitEspionageIncident(MsgEspionageIncident msg) {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(
