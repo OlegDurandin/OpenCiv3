@@ -33,7 +33,9 @@ namespace C7GameData;
 //   veteran spies, the bribery modifier of our government against theirs,
 //   what their opinion of our culture is worth, -5 for each unit in the
 //   city, -20 for a courthouse, -40 for the capital and +20 for a citizen of
-//   our nationality. The city joins us when at least 3 in 4 citizens are
+//   our nationality, halved in a city celebrating We Love the King Day
+//   ("significantly increases the chance of failure", the manual). The
+//   city joins us when at least 3 in 4 citizens are
 //   swayed. Cities of a Democracy are immune; propaganda is never caught.
 //   When the city holds, the swayed citizens are confused: "Each will give
 //   1 unhappy face", one fewer each turn, and new propaganda raises their
@@ -44,8 +46,8 @@ namespace C7GameData;
 //   war" (the manual), unless the two are good friends.
 //
 // What the rival does about an incident and when the AI spies are our own
-// model, as is the veteran spies' +10 to propaganda (the sources disagree
-// on its sign).
+// model, as are the veteran spies' +10 to propaganda (the sources disagree
+// on its sign) and the halving for a celebration.
 public static class Espionage {
 	private static ILogger log = Log.ForContext(typeof(Espionage));
 
@@ -239,6 +241,9 @@ public static class Espionage {
 		}
 		if (citizen.nationality == actor.civilization) {
 			chance += 20;
+		}
+		if (city.celebratingWeLoveTheKingDay && chance > 0) {
+			chance /= 2;
 		}
 		return Math.Clamp(chance, 0, 100);
 	}

@@ -66,6 +66,7 @@ public partial class CityScreen : Control {
 	private Label commerceScienceDetails;
 	private Label commerceHappinessDetails;
 	private Control pollutionRow;
+	private Label cityStatus;
 	private TextureButton draftButton;
 	private Texture2D pollutionTexture;
 
@@ -149,6 +150,20 @@ public partial class CityScreen : Control {
 			Theme = yieldDetailsFontTheme,
 		};
 		background.AddChild(commerceHappinessDetails);
+
+		// Under the city's name: a celebration or a riot.
+		cityStatus = new Label() {
+			OffsetLeft = 400,
+			OffsetTop = 60,
+			OffsetRight = 630,
+			HorizontalAlignment = HorizontalAlignment.Center,
+			LabelSettings = new LabelSettings() {
+				Font = cityName.LabelSettings.Font,
+				FontSize = 16,
+				FontColor = Colors.Black,
+			},
+		};
+		background.AddChild(cityStatus);
 
 		// Civ3's pollution triangles: each is a 1% chance a turn of a polluted
 		// square around the city.
@@ -313,6 +328,7 @@ public partial class CityScreen : Control {
 		mapView.centerCameraOnTile(city.Value.location.neighbors[TileDirection.SOUTH], MapView.CameraPosition.Absolute);
 		tileAssignmentLayer.city = city.Value;
 		cityName.Text = city.Value.name;
+		RenderCityStatus(city.Value);
 		RenderPopHeads(city.Value);
 		RenderCulture(city.Value);
 		RenderFoodDetails(city.Value);
@@ -465,6 +481,12 @@ public partial class CityScreen : Control {
 		}
 
 		return group;
+	}
+
+	private void RenderCityStatus(City city) {
+		cityStatus.Text = city.isInCivilDisorder ? Tr("Civil Disorder!")
+			: city.celebratingWeLoveTheKingDay ? Tr("We Love the King Day")
+			: "";
 	}
 
 	private void RenderFoodDetails(City city) {

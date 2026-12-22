@@ -18,6 +18,7 @@ public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
 
 	public WeLoveTheKingDayTest(SaveGameFixture fixture) {
 		EngineStorage.animationsEnabled = false;
+		EngineStorage.messagesToUI.Clear();
 		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
 		EngineStorage.InitializeGameDataForTests(gameData);
 		human = gameData.players.First(p => p.isHuman);
@@ -124,5 +125,44 @@ public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
 		city.celebratingWeLoveTheKingDay = true;
 
 		Assert.True(new SaveCity(city).celebratingWeLoveTheKingDay);
+	}
+
+	private static string[] Popups() => EngineStorage.messagesToUI.OfType<MsgShowTemporaryPopup>()
+		.Select(m => m.message).Where(m => m.Contains("King Day")).ToArray();
+
+	// Civ3's WELOVEKINGOVER: the end of a celebration is announced.
+	[Fact]
+	public void TheEndOfACelebrationIsAnnounced() {
+		City city = BuildCityAtDistance(0, "Partytown");
+		city.celebratingWeLoveTheKingDay = true;
+
+		human.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
+
+		Assert.False(city.celebratingWeLoveTheKingDay);
+		Assert.Contains("We Love the King Day in Partytown is over.", Popups());
+	}
+
+	[Fact]
+	public void NothingIsAnnouncedWhileNothingChanges() {
+		BuildCityAtDistance(0, "Partytown");
+
+		human.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
+		human.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
+
+		Assert.Empty(Popups());
+	}
+
+	[Fact]
+	public void OnlyTheHumanIsTold() {
+		Player ai = gameData.players.First(p => !p.isHuman && !p.isBarbarians);
+		Tile start = ai.units[0].location;
+		Tile tile = start.GetTilesWithinRankDistance(6).Where(IsFree).OrderBy(t => t.DistanceTo(start)).First();
+		City city = CityInteractions.BuildCity(tile, ai, "Elsewhere");
+		city.celebratingWeLoveTheKingDay = true;
+
+		ai.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
+
+		Assert.False(city.celebratingWeLoveTheKingDay);
+		Assert.Empty(Popups());
 	}
 }
