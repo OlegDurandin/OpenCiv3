@@ -36,8 +36,9 @@ public partial class ConsoleButton : Control {
 		};
 
 		Label label = new() {
-			// One-letter abbreviations need a context: alone they are ambiguous.
-			Text = Tr(text, "Status button"),
+			// The letters stay Latin: translated, Diplomacy and Palace would both read "Д".
+			Text = text,
+			AutoTranslateMode = AutoTranslateModeEnum.Disabled,
 			OffsetLeft = 3,
 			OffsetTop = -3,
 			MouseFilter = MouseFilterEnum.Ignore

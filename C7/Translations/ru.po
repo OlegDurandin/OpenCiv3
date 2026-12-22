@@ -54,36 +54,16 @@ msgid "End Turn"
 msgstr "Конец хода"
 
 #: res://C7Game.tscn
-msgctxt "Status button"
-msgid "D"
-msgstr "Д"
-
-#: res://C7Game.tscn
 msgid "Start Diplomacy"
 msgstr "Дипломатия"
-
-#: res://C7Game.tscn
-msgctxt "Status button"
-msgid "E"
-msgstr "Ш"
 
 #: res://C7Game.tscn
 msgid "Espionage"
 msgstr "Шпионаж"
 
 #: res://C7Game.tscn
-msgctxt "Status button"
-msgid "P"
-msgstr "Д"
-
-#: res://C7Game.tscn
 msgid "Palace View"
 msgstr "Дворец"
-
-#: res://C7Game.tscn
-msgctxt "Status button"
-msgid "V"
-msgstr "П"
 
 #: res://C7Game.tscn
 msgid "Victory Status Screen"
