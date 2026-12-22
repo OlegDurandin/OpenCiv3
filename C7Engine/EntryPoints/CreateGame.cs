@@ -10,6 +10,9 @@ namespace C7Engine;
 public class GameParams {
 	public string DefaultBicPath;
 	public Func<GameMode.Config, BehaviorEngine> GameModeLoader;
+	// The ruleset of a game mode, used to bring older saves up to date.
+	// Called after GameModeLoader has loaded that mode.
+	public Func<GameMode.Config, SaveGame> RulesetLoader;
 
 	public Func<string, string> GetPediaIconsPath = s => s;
 	public Func<string, string> GetCivilopediaTextPath = s => s;
@@ -29,11 +32,15 @@ public class CreateGame {
 	public static async Task<Player> createGame(string loadFilePath, GameParams options) {
 		SaveGame save = SaveManager.LoadSave(loadFilePath, options.DefaultBicPath, options.GetPediaIconsPath, options.GetCivilopediaTextPath);
 
-		return await createGame(save, options.GameModeLoader);
+		return await createGame(save, options.GameModeLoader, options.RulesetLoader);
 	}
 
-	public static async Task<Player> createGame(SaveGame save, Func<GameMode.Config, BehaviorEngine> gameModeLoader) {
+	public static async Task<Player> createGame(SaveGame save, Func<GameMode.Config, BehaviorEngine> gameModeLoader,
+			Func<GameMode.Config, SaveGame> rulesetLoader = null) {
 		BehaviorEngine behaviors = gameModeLoader(save.GameModeConfig);
+		if (rulesetLoader is not null && SaveUpgrade.IsOutdated(save)) {
+			save = SaveUpgrade.FromRuleset(save, rulesetLoader(save.GameModeConfig));
+		}
 
 		GameData gameData = save.ToGameData(behaviors);
 

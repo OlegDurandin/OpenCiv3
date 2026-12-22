@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using C7Engine;
@@ -52,6 +53,7 @@ namespace C7GameData.Save {
 
 		public static SaveGame FromGameData(GameData data) {
 			SaveGame save = new SaveGame {
+				RulesetRevision = SaveUpgrade.CurrentRevision,
 				Seed = data.seed,
 				WorldCharacteristics = data.worldCharacteristics,
 				TurnNumber = data.turn,
@@ -517,6 +519,9 @@ namespace C7GameData.Save {
 		}
 
 		public string Version = "0.0.0";
+		// Which revision of the ruleset the save's rules are up to date
+		// with; see SaveUpgrade. Missing in saves older than the upgrade.
+		public int RulesetRevision;
 		public int Seed = -1;
 		public WorldCharacteristics WorldCharacteristics;
 		public int TurnNumber = 0;
@@ -599,6 +604,14 @@ namespace C7GameData.Save {
 
 		internal static SaveGame LoadFromJSON(string json) {
 			return JsonSerializer.Deserialize<SaveGame>(json, JsonOptions);
+		}
+
+		internal JsonObject ToJson() {
+			return JsonSerializer.SerializeToNode(this, JsonOptions).AsObject();
+		}
+
+		internal static SaveGame FromJson(JsonNode json) {
+			return json.Deserialize<SaveGame>(JsonOptions);
 		}
 	}
 }

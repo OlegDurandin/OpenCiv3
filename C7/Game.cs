@@ -325,13 +325,14 @@ public partial class Game : Node {
 				Global.ActivateGameMode(config);
 				return Global.GameMode.behaviors;
 			},
+			RulesetLoader = (_) => Global.GameMode.Ruleset,
 		};
 	}
 
 	private async Task CreateGameAndAssignPlayerController(GameParams options) {
 		// Initializes the game data and returns the "human" player
 		if (Global.SaveGame != null) {
-			controller = await CreateGame.createGame(Global.SaveGame, options.GameModeLoader);
+			controller = await CreateGame.createGame(Global.SaveGame, options.GameModeLoader, options.RulesetLoader);
 		} else if (Global.LoadGamePath != null) {
 			controller = await CreateGame.createGame(Global.LoadGamePath, options);
 		} else {
