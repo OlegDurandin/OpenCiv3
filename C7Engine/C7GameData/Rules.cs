@@ -129,6 +129,19 @@ namespace C7GameData {
 		// Not in the BIQ: players report seven.
 		public int MassRegicideKings = 7;
 
+		// Victory points (the editor's "Victory Point Limits", Conquests'
+		// values; see VictoryPoints): the points that win, and what a great
+		// wonder (per tenth of its shields), a unit defeated in battle (per
+		// tenth of its shields), an advance (per unit of its cost), a captured
+		// city (per citizen) and a victory location held for a turn are
+		// worth.
+		public int VictoryPointLimit = 50000;
+		public int WonderVictoryPoints = 10;
+		public int UnitKillVictoryPoints = 5;
+		public int AdvanceVictoryPoints = 5;
+		public int CityConquestVictoryPoints = 100;
+		public int VictoryLocationPoints = 25;
+
 		// Cultural opinions, from the most to the least impressed. These are
 		// Civ3's values, also the default for rulesets without them.
 		public List<CulturalOpinion> CulturalOpinions = [

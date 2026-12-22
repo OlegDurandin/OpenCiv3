@@ -872,6 +872,14 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			Assert.Equal(4, Coalition.Members(gd, netherlands).Count);
 			Assert.Contains(gd.victories, v => v is DominationVictory);
 			Assert.DoesNotContain(gd.victories, v => v is ConquestVictory);
+
+			// Victory points: the scenario's limit and values, and its 31
+			// victory locations.
+			Assert.Contains(gd.victories, v => v is VictoryPointsVictory);
+			Assert.Equal(40000, gd.rules.VictoryPointLimit);
+			Assert.Equal(30, gd.rules.VictoryLocationPoints);
+			Assert.Equal(0, gd.rules.WonderVictoryPoints);
+			Assert.Equal(31, VictoryPoints.Locations(gd).Count());
 		}
 	}
 }

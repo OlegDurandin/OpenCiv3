@@ -136,7 +136,7 @@ namespace C7GameData {
 			if (this.overlayTerrainType.allowedFoliageAction != TerrainType.Civ3FoliageAction.None)
 				ClearTerrainOverlay();
 
-			overlays.Clear();
+			ClearOverlaysButVictoryLocation();
 
 			// Auto connect cities to adjacent road/railroad network
 			TryAddRoad(this, hasRoad, hasRailroad);
@@ -149,8 +149,16 @@ namespace C7GameData {
 
 		private void DestroyCityCallback() {
 			ClearTerrainOverlay();
-			overlays.Clear();
+			ClearOverlaysButVictoryLocation();
 			TryAddRuins(this);
+		}
+
+		// A victory location stays: a city may be built on it, and razed
+		// (Civilopedia: anything, cities too, can be built on it).
+		private void ClearOverlaysButVictoryLocation() {
+			TerrainImprovement victoryLocation = overlays.ImprovementAtLayer(TerrainImprovement.Layer.VictoryLocation);
+			overlays.Clear();
+			overlays.Add(victoryLocation);
 		}
 
 		public bool HasPollution() {

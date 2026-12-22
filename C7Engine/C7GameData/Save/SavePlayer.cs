@@ -79,6 +79,7 @@ namespace C7GameData.Save {
 		public int scientificLeadersCreated;
 		public int dealsBroken;
 		public int citiesLost;
+		public int victoryPoints;
 		public int lastWordBrokenTurn;
 		public int scienceAgeEnds = -1;
 
@@ -119,6 +120,7 @@ namespace C7GameData.Save {
 				scientificLeadersCreated = scientificLeadersCreated,
 				dealsBroken = dealsBroken,
 				citiesLost = citiesLost,
+				victoryPoints = victoryPoints,
 				lastWordBrokenTurn = lastWordBrokenTurn,
 				scienceAgeEnds = scienceAgeEnds,
 				government =governments.Find(x => x.id == governmentId),
@@ -201,6 +203,7 @@ namespace C7GameData.Save {
 			scientificLeadersCreated = player.scientificLeadersCreated;
 			dealsBroken = player.dealsBroken;
 			citiesLost = player.citiesLost;
+			victoryPoints = player.victoryPoints;
 			lastWordBrokenTurn = player.lastWordBrokenTurn;
 			scienceAgeEnds = player.scienceAgeEnds;
 			governmentId = player.government.id;

@@ -515,6 +515,12 @@
       "layer": "goodyHut",
       "zIndex": 8,
       "movementCost": -1
+    },
+    {
+      "key": "victoryLocation",
+      "layer": "victoryLocation",
+      "zIndex": 7,
+      "movementCost": -1
     }
   ],
   "resources": [
@@ -13001,6 +13007,12 @@
     "dominationPopulationPercent": 66,
     "cityEliminationCount": 1,
     "massRegicideKings": 7,
+    "victoryPointLimit": 50000,
+    "wonderVictoryPoints": 10,
+    "unitKillVictoryPoints": 5,
+    "advanceVictoryPoints": 5,
+    "cityConquestVictoryPoints": 100,
+    "victoryLocationPoints": 25,
     "eruptionPeriod": 5000,
     "meltdownChancePercent": 50,
     "upgradeCost": 3,

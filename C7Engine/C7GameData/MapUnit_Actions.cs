@@ -565,6 +565,7 @@ public partial class MapUnit {
 			var (dead, alive) = (result == CombatResult.AttackerKilled) ? (attacker, defender) : (defender, attacker);
 			var aliveFighters = (result == CombatResult.AttackerKilled) ? defenderFighters : attackerFighters;
 			Attitude.OnUnitKilled(dead.owner, alive.owner);
+			VictoryPoints.OnUnitDefeated(EngineStorage.gameData, alive.owner, dead);
 			if (alive.IsArmy()) {
 				// Every member that fought may be promoted, and the civilization
 				// now has a victorious army.

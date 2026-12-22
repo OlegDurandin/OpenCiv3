@@ -80,6 +80,7 @@ namespace C7Engine {
 			// previous owner.
 			Resistance.OnCityCaptured(city, warmonger, gameData);
 			Attitude.OnCityCaptured(previousOwner, warmonger);
+			VictoryPoints.OnCityCaptured(gameData, warmonger, city);
 
 			bool wasCapital = city.IsCapital();
 			TransferCity(city, warmonger);

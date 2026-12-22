@@ -176,6 +176,14 @@ public class GameSetup {
 		SaveTile startingTile = save.Map.startingLocations[save.Players.Count - 2];
 		TileLocation startingLocation = new TileLocation(startingTile.X, startingTile.Y);
 
+		// With victory point scoring, each civilization's starting square is
+		// a victory location (manual p. 177).
+		if (save.VictoryConditions?.VictoryLocations == true
+			&& save.Map.tiles.Find(t => t.X == startingTile.X && t.Y == startingTile.Y) is SaveTile startTile
+			&& !startTile.overlays.Contains(Tile.TileOverlays.VICTORY_LOCATION)) {
+			startTile.overlays.Add(Tile.TileOverlays.VICTORY_LOCATION);
+		}
+
 		AddUnit(save, player, save.Rules.StartUnitType1, startingLocation);
 		AddUnit(save, player, save.Rules.StartUnitType2, startingLocation);
 		if (civ.traits.Contains(Civilization.Trait.Expansionist)) {

@@ -80,6 +80,14 @@ public class SaveTerrainImprovement {
 			zIndex: 6
 		);
 
+		// A square held for victory points (see VictoryPoints). Anything,
+		// a city too, can be built on it.
+		yield return new(
+			VICTORY_LOCATION,
+			Layer.VictoryLocation,
+			zIndex: 7
+		);
+
 		// TODO: Add colony, outpost, radar tower
 	}
 
