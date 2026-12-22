@@ -10,6 +10,9 @@ namespace C7Engine {
 		// English word as its noun ("Chinese").
 		public const string AdjectiveContext = "Civilization adjective";
 		public const string NounContext = "Civilization noun";
+		// The people as an adjective in the plural, as in "the {0} merchants",
+		// for languages where that differs from the adjective.
+		public const string PeopleContext = "Civilization people";
 
 		// Translates a message, given the message and an optional context.
 		public static Func<string, string, string> Translator = (message, context) => message;

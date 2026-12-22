@@ -38,15 +38,16 @@ public partial class Diplomacy : CenterContainer {
 		ShowDealScreenForPlayer(humanPlayer, opponentPlayer, new TradeOffer(), new TradeOffer());
 	}
 
-	public void ShowDealScreenForPlayer(ID humanPlayer, ID opponentPlayer, TradeOffer humanGives, TradeOffer humanWants, string greeting = null) {
+	public void ShowDealScreenForPlayer(ID humanPlayer, ID opponentPlayer, TradeOffer humanGives, TradeOffer humanWants, string greeting = null,
+			bool aiProposes = false) {
 		RemoveOtherScreens();
 
-		dealScreen = new DealScreen(humanPlayer, opponentPlayer, humanGives, humanWants, greeting);
+		dealScreen = new DealScreen(humanPlayer, opponentPlayer, humanGives, humanWants, greeting, aiProposes);
 		AddChild(dealScreen);
 		this.Show();
 	}
 
-	public void ShowTalkScreenForPlayer(ID humanPlayer, ID opponentPlayer) {
+	public void ShowTalkScreenForPlayer(ID humanPlayer, ID opponentPlayer, bool afterDeal = false) {
 		RemoveOtherScreens();
 
 		GameData gd = EngineStorage.gameData;
@@ -58,7 +59,7 @@ public partial class Diplomacy : CenterContainer {
 			return;
 		}
 
-		talkScreen = new TalkScreen(humanPlayer, opponentPlayer);
+		talkScreen = new TalkScreen(humanPlayer, opponentPlayer, afterDeal);
 		AddChild(talkScreen);
 		this.Show();
 	}

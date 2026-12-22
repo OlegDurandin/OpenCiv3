@@ -10,18 +10,37 @@ public partial class TalkScreen : TextureRect {
 	Theme fontTheme = new();
 	FontFile font = new();
 
-	public TalkScreen(ID humanPlayer, ID opponentPlayer) {
+	// Whether we come back here after making a deal.
+	private bool afterDeal;
+
+	public TalkScreen(ID humanPlayer, ID opponentPlayer, bool afterDeal = false) {
 		this.humanPlayerId = humanPlayer;
 		this.opponentPlayerId = opponentPlayer;
+		this.afterDeal = afterDeal;
 	}
 
 	public override void _Ready() {
 		this.CreateUI();
 	}
 
-	// What the leader says on meeting us, by how it feels about us (our
-	// wording; Civ3's leaders speak through their animations).
-	private static string Greeting(Player leader, Player human, GameData gameData) {
+	// What the leader says on meeting us: Civ3's line for war, alliance or
+	// peace when there is one, else ours by how it feels about us.
+	private static string Greeting(Player leader, Player human, GameData gameData, bool afterDeal) {
+		string ours = OurGreeting(leader, human, gameData);
+		if (afterDeal) {
+			return LeaderLines.Say("AIUNDERSTANDRESPONSE", leader, human, gameData, ours);
+		}
+		if (PlayerRelationship.AtWar(leader, human)) {
+			return LeaderLines.Say("AIWARGREETINGS", leader, human, gameData, ours);
+		}
+		Player enemy = LeaderLines.AllianceEnemy(gameData, leader, human);
+		if (enemy != null) {
+			return LeaderLines.Say("AIALLIANCEGREETINGS", leader, human, gameData, ours, enemy: enemy);
+		}
+		return LeaderLines.Say("AIPEACEGREETINGS", leader, human, gameData, ours);
+	}
+
+	private static string OurGreeting(Player leader, Player human, GameData gameData) {
 		if (PlayerRelationship.AtWar(leader, human)) {
 			return Localization.Tr("\"We have nothing to say to you, unless you have come to talk of peace.\"");
 		}
@@ -48,13 +67,19 @@ public partial class TalkScreen : TextureRect {
 		string civNameText = "";
 		string leaderName = "";
 		string greeting = "";
+		string proposeText = "";
+		string goodbyeText = "";
 		EngineStorage.ReadGameData((GameData gD) => {
 			Player opponentPlayer = gD.players.Find(x => x.id == opponentPlayerId);
 			Player humanPlayer = gD.players.Find(x => x.id == humanPlayerId);
 			GetParent<Diplomacy>().AddLeaderHeadAndLabel(this, opponentPlayer, humanPlayer, gD, fontTheme);
 			civNameText = Diplomacy.CivNameWithAttitude(opponentPlayer, humanPlayer, gD);
 			leaderName = TrName(opponentPlayer.civilization.leader);
-			greeting = Greeting(opponentPlayer, humanPlayer, gD);
+			greeting = Greeting(opponentPlayer, humanPlayer, gD, afterDeal);
+			proposeText = LeaderLines.Reply("USERPROPOSAL", opponentPlayer, humanPlayer, gD,
+				Tr("We would like to propose a deal..."), word => word == "LEADER" ? leaderName : null);
+			goodbyeText = LeaderLines.Reply("USEREXIT", opponentPlayer, humanPlayer, gD,
+				TrFormat("That's it. Goodbye, {0}", leaderName), word => word == "LEADER" ? leaderName : null);
 		});
 
 		Label greetingLabel = new();
@@ -72,7 +97,7 @@ public partial class TalkScreen : TextureRect {
 
 		Button proposeDeal = new();
 		proposeDeal.FocusMode = Control.FocusModeEnum.None;
-		proposeDeal.Text = Tr("We would like to propose a deal...");
+		proposeDeal.Text = proposeText;
 		proposeDeal.SetPosition(new Vector2(512 - 205, offset));
 		proposeDeal.Theme = fontTheme;
 		proposeDeal.Pressed += () => {
@@ -160,7 +185,7 @@ public partial class TalkScreen : TextureRect {
 			if (!gD.AreInLockedPeace(human, opponent) && !PlayerRelationship.AtWar(human, opponent)) {
 				Button declareWar = new();
 				declareWar.FocusMode = Control.FocusModeEnum.None;
-				declareWar.Text = Tr("That's it! Prepare for WAR!");
+				declareWar.Text = LeaderLines.Reply("USERWAR", opponent, human, gD, Tr("That's it! Prepare for WAR!"));
 				declareWar.SetPosition(new Vector2(512 - 205, offset));
 				declareWar.Theme = fontTheme;
 				declareWar.Pressed += DeclareWar;
@@ -168,7 +193,7 @@ public partial class TalkScreen : TextureRect {
 			} else {
 				Button tradeWorldMaps = new();
 				tradeWorldMaps.FocusMode = Control.FocusModeEnum.None;
-				tradeWorldMaps.Text = Tr("Care to trade World Maps?");
+				tradeWorldMaps.Text = LeaderLines.Reply("USERMAPTRADE", opponent, human, gD, Tr("Care to trade World Maps?"));
 				tradeWorldMaps.SetPosition(new Vector2(512 - 205, offset));
 				tradeWorldMaps.Theme = fontTheme;
 				tradeWorldMaps.Pressed += TradeWorldMaps;
@@ -179,7 +204,7 @@ public partial class TalkScreen : TextureRect {
 
 		Button goodbye = new();
 		goodbye.FocusMode = Control.FocusModeEnum.None;
-		goodbye.Text = TrFormat("That's it. Goodbye, {0}", leaderName);
+		goodbye.Text = goodbyeText;
 		goodbye.SetPosition(new Vector2(512 - 205, offset));
 		goodbye.Theme = fontTheme;
 		goodbye.Pressed += () => { GetParent<Diplomacy>().Hide(); };

@@ -18,8 +18,8 @@ using static Localization;
 // TradeOffer object, and then we refresh the UIs of the trading tree and the
 // trade offer ui to swap the visibility.
 //
-// Things that aren't yet implemented:
-//  - Interesting messages from the opponent player
+// What the opponent says comes from Civ3's diplomacy.txt when it is there
+// (see LeaderLines).
 public partial class DealScreen : TextureRect {
 	private ID humanPlayerId;
 	private ID opponentPlayerId;
@@ -46,8 +46,13 @@ public partial class DealScreen : TextureRect {
 	// What the opponent says first, untranslated, or null.
 	private string greeting;
 
-	public DealScreen(ID humanPlayer, ID opponentPlayer, TradeOffer humanGives, TradeOffer humanWants, string greeting = null) {
+	// Whether the opponent brought us this deal.
+	private bool aiProposes;
+
+	public DealScreen(ID humanPlayer, ID opponentPlayer, TradeOffer humanGives, TradeOffer humanWants, string greeting = null,
+			bool aiProposes = false) {
 		this.greeting = greeting;
+		this.aiProposes = aiProposes;
 		this.humanPlayerId = humanPlayer;
 		this.opponentPlayerId = opponentPlayer;
 		this.humanOffer = humanGives;
@@ -147,7 +152,7 @@ public partial class DealScreen : TextureRect {
 
 			// Add the buttons at the bottom.
 			acceptDeal = new();
-			acceptDeal.Text = Tr("\"Will you accept this deal?\"");
+			acceptDeal.Text = LeaderLines.Reply("USEROFFER", opponentPlayer, humanPlayer, gD, Tr("\"Will you accept this deal?\""));
 			acceptDeal.SetPosition(new Vector2(512 - 205, 650));
 			acceptDeal.Theme = fontTheme;
 			acceptDeal.Pressed += AttemptDeal;
@@ -155,7 +160,7 @@ public partial class DealScreen : TextureRect {
 
 			// Asking for something while offering nothing can be a demand.
 			demandTribute = new();
-			demandTribute.Text = Tr("\"Give us this, or else!\"");
+			demandTribute.Text = LeaderLines.Reply("USERTHREAT", opponentPlayer, humanPlayer, gD, Tr("\"Give us this, or else!\""));
 			demandTribute.SetPosition(new Vector2(512 + 25, 650));
 			demandTribute.Theme = fontTheme;
 			demandTribute.Pressed += DemandTribute;
@@ -180,7 +185,7 @@ public partial class DealScreen : TextureRect {
 			AddChild(whatDoYouWant);
 
 			Button goodbye = new();
-			goodbye.Text = Tr("\"Never mind...\"");
+			goodbye.Text = LeaderLines.Reply("USERNEVERMIND", opponentPlayer, humanPlayer, gD, Tr("\"Never mind...\""));
 			goodbye.SetPosition(new Vector2(512 - 205, 670));
 			goodbye.Theme = fontTheme;
 			goodbye.Pressed += () => { GetParent<Diplomacy>().Hide(); };
@@ -188,8 +193,12 @@ public partial class DealScreen : TextureRect {
 
 			// And the text from the opponent, if they reject a deal.
 			opponentResponse = new();
-			opponentResponse.Text = Tr(greeting ?? "\"Let's get down to business...\"");
+			opponentResponse.Text = greeting != null ? Tr(greeting)
+				: aiProposes ? LeaderLines.Proposal(gD, opponentPlayer, humanPlayer, aiGives: opponentOffer, aiWants: humanOffer)
+				: LeaderLines.Say("AIPROPOSALRESPONSE", opponentPlayer, humanPlayer, gD, Tr("\"Let's get down to business...\""));
 			opponentResponse.SetPosition(new Vector2(512 - 205, 345));
+			opponentResponse.CustomMinimumSize = new Vector2(410, 0);
+			opponentResponse.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 			opponentResponse.Theme = fontTheme;
 			AddChild(opponentResponse);
 		});
@@ -207,7 +216,7 @@ public partial class DealScreen : TextureRect {
 			if (opponentPlayer.WouldAcceptDealFrom(gD, humanPlayer, humanOffer, opponentOffer)) {
 				opponentPlayer.ExecuteDeal(gD, humanPlayer, humanOffer, opponentOffer);
 
-				GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId);
+				GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId, afterDeal: true);
 			} else {
 				opponentResponse.Text = Response(gD, opponentPlayer, humanPlayer);
 			}
@@ -219,11 +228,12 @@ public partial class DealScreen : TextureRect {
 			Player opponentPlayer = gD.players.Find(x => x.id == opponentPlayerId);
 			Player humanPlayer = gD.players.Find(x => x.id == humanPlayerId);
 			if (Tribute.DemandFromAI(gD, humanPlayer, opponentPlayer, opponentOffer)) {
-				GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId);
+				GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId, afterDeal: true);
 			} else if (AtWar(humanPlayer, opponentPlayer)) {
 				GetParent<Diplomacy>().Hide();
 			} else {
-				opponentResponse.Text = Tr("\"We will not be intimidated!\"");
+				opponentResponse.Text = LeaderLines.Say("AIREJECTTHREAT", opponentPlayer, humanPlayer, gD,
+					Tr("\"We will not be intimidated!\""));
 				demandTribute.Visible = false;
 			}
 		});
@@ -239,9 +249,10 @@ public partial class DealScreen : TextureRect {
 				? Negotiation.WhatWillYouGive(gD, opponentPlayer, humanPlayer, humanOffer)
 				: Negotiation.WhatDoYouWant(gD, opponentPlayer, humanPlayer, opponentOffer);
 			if (counter == null) {
-				opponentResponse.Text = opponentFillsTheirSide
-					? Tr("\"We have nothing to offer for that.\"")
-					: Tr("\"You have nothing that would be enough.\"");
+				opponentResponse.Text = LeaderLines.Say("AINOCOUNTERPEACE", opponentPlayer, humanPlayer, gD,
+					opponentFillsTheirSide
+						? Tr("\"We have nothing to offer for that.\"")
+						: Tr("\"You have nothing that would be enough.\""));
 				return;
 			}
 			(opponentFillsTheirSide ? opponentOffer : humanOffer).ReplaceWith(counter);
@@ -254,15 +265,43 @@ public partial class DealScreen : TextureRect {
 	private string Response(GameData gD, Player opponentPlayer, Player humanPlayer) {
 		bool peace = humanOffer.partOfPeaceTreaty || opponentOffer.partOfPeaceTreaty;
 		if (peace && AtWar(opponentPlayer, humanPlayer) && PeaceTalks.Price(opponentPlayer, humanPlayer, gD) == null) {
-			return Tr("\"We are not ready to make peace.\"");
+			return LeaderLines.Say("AINOPEACETREATY", opponentPlayer, humanPlayer, gD, Tr("\"We are not ready to make peace.\""));
+		}
+		if (!peace && humanOffer.IsEmpty() && !humanOffer.HasAgreements() && opponentOffer.IsEmpty() && !opponentOffer.HasAgreements()) {
+			return LeaderLines.Say("AIPROPOSALRESPONSE", opponentPlayer, humanPlayer, gD, Tr("\"Let's get down to business...\""));
 		}
 		if (opponentPlayer.WouldAcceptDealFrom(gD, humanPlayer, humanOffer, opponentOffer)) {
-			return Tr("\"This deal is acceptable.\"");
+			return LeaderLines.Say("AIWILLACCEPT", opponentPlayer, humanPlayer, gD, Tr("\"This deal is acceptable.\""));
 		}
 		if (Reputation.RefusesCredit(humanPlayer, humanOffer)) {
-			return Tr("\"You have broken your word before. We want payment now, not promises.\"");
+			return LeaderLines.Say("AIREJECTBROKENDEAL", opponentPlayer, humanPlayer, gD,
+				Tr("\"You have broken your word before. We want payment now, not promises.\""));
 		}
-		return Tr("\"We will not accept this deal.\"");
+		return LeaderLines.Say(RejectionSection(gD, opponentPlayer, humanPlayer, peace), opponentPlayer, humanPlayer, gD,
+			Tr("\"We will not accept this deal.\""));
+	}
+
+	// Civ3's leaders turn a deal down more or less firmly by how far it falls
+	// short: a little, about half, or by far; and flatly what they won't do
+	// at any price.
+	private string RejectionSection(GameData gD, Player opponentPlayer, Player humanPlayer, bool peace) {
+		int offered = humanOffer.GoldEquivalentFor(gD, opponentPlayer);
+		int needed = opponentOffer.GoldEquivalentFor(gD, opponentPlayer);
+		if (!peace) {
+			if (opponentOffer.cities.Count > 0) {
+				return "AITOTALREJECT";
+			}
+			TradeOffer agreements = humanOffer.HasAgreements() ? humanOffer : opponentOffer;
+			if (agreements.HasAgreements()) {
+				int? price = Treaties.Price(opponentPlayer, humanPlayer, agreements, gD);
+				if (price == null) {
+					return "AITOTALREJECT";
+				}
+				needed += price.Value;
+			}
+		}
+		double share = needed <= 0 ? 1 : (double)offered / needed;
+		return share >= 0.75 ? "AIWEAKREJECT" : share >= 0.4 ? "AINEUTRALREJECT" : "AISTRONGREJECT";
 	}
 
 	private void UpdateText() {
