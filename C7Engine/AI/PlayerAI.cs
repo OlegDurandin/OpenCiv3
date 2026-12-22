@@ -726,6 +726,10 @@ namespace C7Engine {
 				return new WorkerAI(WorkerAI.MakeAiData(unit, player));
 			} else if (unit.location.cityAtTile != null && unit.CanDefendOnLand() && unit.location.unitsOnTile.Count(u => u.CanDefendOnLand() && u != unit) == 0) {
 				return new DefenderAI(DefenderAI.MakeAiDataForDefendInPlace(unit, player));
+			} else if (VictoryLocationAI.ShouldHold(unit, player)) {
+				return VictoryLocationAI.Hold(unit);
+			} else if (VictoryLocationAI.MaybeTake(unit, player) is VictoryLocationAI takeLocation) {
+				return takeLocation;
 			} else if (GetCombatAIIfUnitCanAttackNearbyBarbCamp(unit, player) is UnitAI unitAI && unitAI != null) {
 				return unitAI;
 			} else if (unit.unitType.name == "Catapult") {
