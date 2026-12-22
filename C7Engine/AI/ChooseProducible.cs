@@ -254,6 +254,7 @@ namespace C7Engine {
 
 		private static float ScoreBuilding(ProducibleStats stats, City city, Player player, Building building) {
 			bool atWar = IsInAnyWar(player, EngineStorage.gameData.players);
+			float pollutionPointWeight = 10;
 
 			float score = 0;
 
@@ -275,6 +276,14 @@ namespace C7Engine {
 			if (building.allowsCitySize3 &&
 				city.residents.Count == player.rules.MaximumLevel2CitySize && city.FoodGrowthPerTurn() > 0) {
 				score += 70;
+			}
+
+			// Mass Transit and Recycling Centers are worth it where the city
+			// pollutes (our weight).
+			if (building.removesPopulationPollution || building.reducesBuildingPollution) {
+				List<Building> now = city.GetBuildings().Select(b => b.building).ToList();
+				int saved = CityPollution.Points(city, player.rules, now) - CityPollution.Points(city, player.rules, now.Append(building));
+				score += saved * pollutionPointWeight;
 			}
 
 			// A town that is at war might consider building walls, otherwise it

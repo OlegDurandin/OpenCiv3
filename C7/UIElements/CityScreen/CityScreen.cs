@@ -65,6 +65,8 @@ public partial class CityScreen : Control {
 	private Label commerceTaxesDetails;
 	private Label commerceScienceDetails;
 	private Label commerceHappinessDetails;
+	private Control pollutionRow;
+	private Texture2D pollutionTexture;
 
 	private ImageTexture shieldTexture;
 	private ImageTexture emptyShieldTexture;
@@ -146,6 +148,18 @@ public partial class CityScreen : Control {
 			Theme = yieldDetailsFontTheme,
 		};
 		background.AddChild(commerceHappinessDetails);
+
+		// Civ3's pollution triangles: each is a 1% chance a turn of a polluted
+		// square around the city.
+		pollutionRow = new Control() {
+			OffsetLeft = PollutionRowLeft,
+			OffsetTop = PollutionRowTop,
+			OffsetRight = PollutionRowLeft + PollutionRowWidth,
+			OffsetBottom = PollutionRowTop + PollutionIconSize,
+			MouseFilter = Control.MouseFilterEnum.Pass,
+		};
+		background.AddChild(pollutionRow);
+		pollutionTexture = TextureLoader.Load("icons.pollution");
 
 		TextureLoader.SetButtonTextures(productionButton, "city_screen.buttons.production");
 		productionButton.Pressed += () => { this.productionMenu.Visible = !this.productionMenu.Visible; };
@@ -652,7 +666,37 @@ public partial class CityScreen : Control {
 		commerceHappinessDetails.Text = TrFormat("{0} gold/turn to happiness", breakdown.happiness);
 	}
 
+	private const int PollutionRowLeft = 288;
+	private const int PollutionRowTop = 549;
+	private const int PollutionIconSize = 18;
+	private const int PollutionRowWidth = 479;
+
+	private void RenderPollution(GameData gameData, City city) {
+		foreach (Node child in pollutionRow.GetChildren()) {
+			pollutionRow.RemoveChild(child);
+			child.QueueFree();
+		}
+		int points = CityPollution.Points(city, gameData.rules);
+		pollutionRow.TooltipText = points == 0 ? ""
+			: TrFormat("Pollution: {0}% chance a turn", CityPollution.Chance(city, gameData.rules));
+		int width = (int)pollutionRow.Size.X;
+		int step = points == 0 ? 0 : Math.Min(PollutionIconSize + 2, width / points);
+		for (int i = 0; i < points; ++i) {
+			TextureRect icon = new() {
+				Texture = pollutionTexture,
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspect,
+				Size = new Vector2(PollutionIconSize, PollutionIconSize),
+				MouseFilter = Control.MouseFilterEnum.Pass,
+			};
+			pollutionRow.AddChild(icon);
+			// From the right, clear of the food label below the shields.
+			icon.SetPosition(new Vector2(width - PollutionIconSize - i * step, 0));
+		}
+	}
+
 	private void RenderProductionDetails(GameData gameData, City city) {
+		RenderPollution(gameData, city);
 		CorruptableValue shields = city.CurrentProductionYield();
 		RenderShieldBox(city.owner.ShieldCost(city.itemBeingProduced), city.shieldsStored);
 		RenderShieldRow(shields.useful, shields.corrupt);

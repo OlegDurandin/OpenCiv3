@@ -2975,3 +2975,11 @@ msgstr "{0} применили ядерное оружие!"
 #. C7Engine/C7GameData/GlobalWarming.cs
 msgid "Global warming is changing the face of the land!"
 msgstr "Глобальное потепление меняет облик земли!"
+
+#. {0} is a city name. C7Engine/C7GameData/CityPollution.cs
+msgid "Pollution has appeared near {0}!"
+msgstr "Близ города {0} появилось загрязнение!"
+
+#. C7/UIElements/CityScreen/CityScreen.cs, tooltip of the pollution triangles
+msgid "Pollution: {0}% chance a turn"
+msgstr "Загрязнение: {0}% вероятности за ход"

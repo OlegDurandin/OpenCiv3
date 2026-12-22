@@ -8,9 +8,10 @@ namespace C7GameData;
 
 // Global warming. What Civ3 does:
 //
-// - Pollution in cities and nuclear blasts warm the world (Civilopedia).
-//   Polluted squares on the ground do not count (warpstorm, CivFanatics
-//   2003). City pollution is not modelled here yet, so only the blasts do.
+// - Pollution in cities and nuclear blasts warm the world (Civilopedia):
+//   the triangles of all cities count, polluted squares on the ground do not
+//   (warpstorm, CivFanatics 2003; alt.games.civ3 "Civ 3 Pollution
+//   Reduction"). See CityPollution.
 // - Warming strikes random squares across the map (Civinator, CivFanatics
 //   2019). Each terrain turns into what the editor's "pollution effect" says:
 //   forest and jungle die off first, then grassland becomes plains and plains
@@ -19,19 +20,17 @@ namespace C7GameData;
 //   no land turns into water here either.
 // - It is never undone (tR1cKy, 2012).
 //
-// The rate is ours, as nobody measured Civ3's: each turn every blast's
+// The rates are ours, as nobody measured Civ3's: each turn every blast's
 // fallout warms a square one time in five, and wears off one time in fifty.
 // That gives the five squares a turn, falling to three, that Redstar saw
-// after some 26 cities were nuked (Apolyton 2005).
+// after some 26 cities were nuked (Apolyton 2005). Each city triangle warms a
+// square one time in a hundred, as often as it pollutes one.
 public static class GlobalWarming {
 	public const int WarmingChancePercent = 20;
 	public const int FalloutDecayPercent = 2;
+	public const int CityPollutionWarmingPercent = 1;
 
 	public static void DoTurn(GameData gameData, Random random) {
-		if (gameData.nuclearFallout <= 0) {
-			return;
-		}
-
 		int strikes = 0;
 		int decayed = 0;
 		for (int i = 0; i < gameData.nuclearFallout; i++) {
@@ -43,6 +42,16 @@ public static class GlobalWarming {
 			}
 		}
 		gameData.nuclearFallout -= decayed;
+
+		int cityPoints = CityPollution.WorldPoints(gameData);
+		for (int i = 0; i < cityPoints; i++) {
+			if (random.Next(100) < CityPollutionWarmingPercent) {
+				strikes++;
+			}
+		}
+		if (strikes == 0) {
+			return;
+		}
 
 		List<Tile> candidates = gameData.map.tiles.Where(t => WarmedTerrain(gameData, t) != null).ToList();
 		List<Tile> warmed = [];
