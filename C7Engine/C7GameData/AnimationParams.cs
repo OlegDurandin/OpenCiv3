@@ -14,6 +14,8 @@ namespace C7GameData {
 		WaterMiss,
 		Nuclear,        // the mushroom cloud of a nuclear strike
 		MissileDefense, // Strategic Missile Defense shooting a missile down
+		Eruption,       // a volcano erupting
+		VolcanoSmoke,   // the smoke over an active volcano, drawn until it erupts
 	}
 
 	// Controls what happens to an animation once its time is up

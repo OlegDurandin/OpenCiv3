@@ -119,4 +119,38 @@ public class InvisibilityTest : IClassFixture<SaveGameFixture> {
 
 		Assert.Equal(MapUnit.NONE, subTile.FindTopDefenderForBombard(frigate));
 	}
+
+	// "Submarines are invisible to the enemy until they attack a surface
+	// ship, after which they disappear again" (Civilopedia).
+	[Fact]
+	public void AnAttackingSubmarineShowsItselfForTheFightOnly() {
+		(Tile subTile, Tile adjacent, _) = FindOpenWater();
+		MapUnit sub = Spawn(barbarians, "Submarine", subTile);
+		MapUnit frigate = Spawn(ai, "Frigate", adjacent);
+		Assert.False(sub.IsVisibleTo(ai));
+
+		sub.RevealTo(ai);
+		Assert.True(sub.IsVisibleTo(ai));
+		Assert.Contains(sub, subTile.UnitsVisibleTo(ai));
+		sub.HideFrom(ai);
+		Assert.False(sub.IsVisibleTo(ai));
+
+		sub.Fight(frigate).Wait();
+
+		if (gameData.mapUnits.Contains(sub)) {
+			Assert.False(sub.IsVisibleTo(ai));
+		}
+	}
+
+	[Fact]
+	public void TheFightShowsTheSubmarineToTheSideAttackedOnly() {
+		(Tile subTile, Tile adjacent, _) = FindOpenWater();
+		MapUnit sub = Spawn(barbarians, "Submarine", subTile);
+		Spawn(ai, "Frigate", adjacent);
+		Player other = gameData.players.First(p => p != ai && !p.isBarbarians);
+
+		sub.RevealTo(ai);
+
+		Assert.False(sub.IsVisibleTo(other));
+	}
 }

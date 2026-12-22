@@ -385,7 +385,24 @@ public partial class MapUnit {
 		return true;
 	}
 
+	// An invisible unit shows itself to the side it attacks for the fight,
+	// and hides again after it (see MapUnit_Invisibility).
 	public async Task<CombatResult> Fight(MapUnit defender) {
+		Player victim = defender.owner;
+		bool reveals = unitType.invisible && !IsVisibleTo(victim);
+		if (reveals) {
+			RevealTo(victim);
+		}
+		try {
+			return await FightInTheOpen(defender);
+		} finally {
+			if (reveals) {
+				HideFrom(victim);
+			}
+		}
+	}
+
+	private async Task<CombatResult> FightInTheOpen(MapUnit defender) {
 		var attacker = this;
 
 		// Set combat animation facing. We'll restore the defender's original facing direction at the end of the battle.
