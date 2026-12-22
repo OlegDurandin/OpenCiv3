@@ -786,6 +786,10 @@ msgstr "Контакт: {0}"
 msgid "City: {0}"
 msgstr "Город: {0}"
 
+#: res://UIElements/Diplomacy/TradingTree.cs
+msgid "Workers"
+msgstr "Рабочие"
+
 #: res://UIElements/Diplomacy/TradeItems.cs
 msgid "{0} (size {1})"
 msgstr "{0} (размер {1})"

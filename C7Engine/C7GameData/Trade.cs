@@ -99,6 +99,22 @@ public static class Trade {
 		return 50 * city.residents.Count * EraFactor(p) + 2 * buildings;
 	}
 
+	// The workers the giver could hand over: the Civ3 manual, "Any Worker
+	// currently in your capital city can be offered for trade ... A traded
+	// Worker retains its nationality, just like a captured one."
+	public static List<MapUnit> WorkersFor(Player giver) {
+		City capital = giver.cities.Find(c => c.IsCapital());
+		if (capital == null) {
+			return new();
+		}
+		return capital.location.unitsOnTile
+			.Where(u => u.owner == giver && u.unitType.isWorker && !u.IsLoaded() && !u.IsInArmy())
+			.ToList();
+	}
+
+	// Our value of a worker: 3 gold a shield it costs.
+	public static int WorkerValue(MapUnit worker) => 3 * worker.unitType.shieldCost;
+
 	// Carries out what the giver promised the receiver, besides gold and techs.
 	public static void Give(GameData gameData, Player giver, Player receiver, TradeOffer offer) {
 		int duration = DealDuration(gameData);
@@ -130,6 +146,15 @@ public static class Trade {
 
 		foreach (City city in offer.cities.Where(c => c.owner == giver && !c.IsCapital()).ToList()) {
 			CityInteractions.TradeCity(city, receiver);
+		}
+
+		// A worker goes to the receiver's capital (our choice).
+		City receiverCapital = receiver.cities.Find(c => c.IsCapital()) ?? receiver.cities.FirstOrDefault();
+		foreach (MapUnit worker in offer.workers.Where(w => w.owner == giver && gameData.mapUnits.Contains(w)).ToList()) {
+			worker.ChangeOwner(receiver);
+			if (receiverCapital != null) {
+				Trespass.MoveTo(worker, receiverCapital.location);
+			}
 		}
 
 		if (!offer.IsEmpty()) {

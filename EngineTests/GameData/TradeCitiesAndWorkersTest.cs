@@ -7,13 +7,13 @@ using Xunit;
 
 namespace EngineTests.GameData;
 
-// Cities as an item of trade (see Trade.CitiesFor).
-public class TradeCitiesTest : IClassFixture<SaveGameFixture> {
+// Cities and workers as items of trade (see Trade.CitiesFor, Trade.WorkersFor).
+public class TradeCitiesAndWorkersTest : IClassFixture<SaveGameFixture> {
 	private readonly C7GameData.GameData gameData;
 	private readonly Player human;
 	private readonly Player ai;
 
-	public TradeCitiesTest(SaveGameFixture fixture) {
+	public TradeCitiesAndWorkersTest(SaveGameFixture fixture) {
 		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
 		EngineStorage.InitializeGameDataForTests(gameData);
 		EngineStorage.messagesToUI.Clear();
@@ -91,6 +91,32 @@ public class TradeCitiesTest : IClassFixture<SaveGameFixture> {
 
 		Assert.False(paid);
 		Assert.Equal(ai, city.owner);
+	}
+
+	[Fact]
+	public void OnlyWorkersInTheCapitalAreTraded() {
+		UnitPrototype workerType = gameData.unitPrototypes.First(u => u.isWorker);
+		MapUnit home = gameData.SpawnUnit(human, workerType, human.cities[0].location);
+		MapUnit away = gameData.SpawnUnit(human, workerType, SecondCity(human).location);
+
+		List<MapUnit> workers = Trade.WorkersFor(human);
+
+		Assert.Contains(home, workers);
+		Assert.DoesNotContain(away, workers);
+	}
+
+	[Fact]
+	public void ATradedWorkerKeepsItsNationalityAndGoesToTheNewCapital() {
+		UnitPrototype workerType = gameData.unitPrototypes.First(u => u.isWorker);
+		MapUnit worker = gameData.SpawnUnit(human, workerType, human.cities[0].location);
+
+		human.ExecuteDeal(gameData, ai, new TradeOffer(), new TradeOffer { workers = { worker } });
+
+		Assert.Equal(ai, worker.owner);
+		Assert.Contains(worker, ai.units);
+		Assert.DoesNotContain(worker, human.units);
+		Assert.Equal(human.civilization, worker.nationality);
+		Assert.Equal(ai.cities[0].location, worker.location);
 	}
 
 	[Fact]
