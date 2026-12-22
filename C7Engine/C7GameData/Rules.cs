@@ -113,6 +113,13 @@ namespace C7GameData {
 		public int OneCityCultureWin = 20000;
 		public int AllCitiesCultureWin = 100000;
 
+		// The share of the world's land inside a civ's borders, and of the
+		// world's population in its cities, that wins a domination victory
+		// (the editor's scenario properties: 66% each in Conquests, though
+		// the Civilopedia says 70%).
+		public int DominationTerrainPercent = 66;
+		public int DominationPopulationPercent = 66;
+
 		// Cultural opinions, from the most to the least impressed. These are
 		// Civ3's values, also the default for rulesets without them.
 		public List<CulturalOpinion> CulturalOpinions = [

@@ -194,9 +194,7 @@ namespace C7GameData.Save {
 			// NOTE: Order matters
 
 			if (conditions.AllowDominationVictory) {
-				var dominationAreaLimit = 66f; // TODO: ruleset, dom area victory condition
-				var dominationPopulationLimit = 66f; // TODO: ruleset, dom pop victory condition
-				data.victories.Add(new DominationVictory(dominationAreaLimit, dominationPopulationLimit));
+				data.victories.Add(new DominationVictory(data.rules.DominationTerrainPercent, data.rules.DominationPopulationPercent));
 			}
 
 			if (conditions.AllowConquestVictory) { // TODO: implement conquest victory
