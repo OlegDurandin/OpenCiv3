@@ -16,7 +16,7 @@ namespace C7GameData {
 		}
 
 		public bool HasBombardAbility() {
-			return this.unitType.actions.Contains(UnitAction.Bombard);
+			return this.unitType.actions.Contains(UnitAction.Bombard) || HasAirMission(UnitAction.Bombing);
 		}
 
 		public bool CanBombardTile(Tile tile) {
@@ -38,7 +38,12 @@ namespace C7GameData {
 			if (!CanAttackThisTurn())
 				return false;
 
-			if (this.location.DistanceTo(tile) > this.unitType.bombardRange)
+			// Planes bomb anything within their operational range, but only
+			// with their whole turn.
+			if (IsAirUnit() && !CanFlyMission())
+				return false;
+			int range = IsAirUnit() ? this.unitType.operationalRange : this.unitType.bombardRange;
+			if (this.location.DistanceTo(tile) > range)
 				return false;
 
 			if (this.unitType.bombard == 0)
@@ -96,7 +101,7 @@ namespace C7GameData {
 			return true;
 		}
 
-		public async Task Bombard(Tile tile) {
+		public async Task Bombard(Tile tile, bool precision = false) {
 			// Could check canBombardTile(..) again, but no need really
 
 			MapUnit target = tile.FindTopDefenderForBombard(this);
@@ -114,9 +119,22 @@ namespace C7GameData {
 				return;
 			hasAttackedThisTurn = true;
 
+			// A plane flies to the target and may be met on the way (see
+			// AirDefense); either way the mission takes its turn.
+			if (IsAirUnit()) {
+				Wake();
+				AirDefense.Outcome outcome = AirDefense.Defend(EngineStorage.gameData, this, tile, GameData.rng);
+				if (outcome != AirDefense.Outcome.Through) {
+					movementPoints.onConsumeAll();
+					return;
+				}
+			}
+
 			facingDirection = location.DirectionTo(tile);
 
-			if (hasCityWalls)
+			if (precision && hasForeignCity)
+				await BombardCity(tile, precision: true);
+			else if (hasCityWalls)
 				await BombardCityWalls(tile);
 			else if (hasTargetUnit)
 				await BombardUnits(tile, target);
@@ -124,6 +142,9 @@ namespace C7GameData {
 				await BombardCity(tile);
 			else
 				await BombardTileImprovements(tile);
+
+			if (IsAirUnit())
+				movementPoints.onConsumeAll();
 		}
 
 		private async Task BombardCityWalls(Tile tile) {
@@ -200,10 +221,10 @@ namespace C7GameData {
 				// Target destroyed, skip remaining fire -- TODO: Re-target?
 			}
 
-			TriggerPopUp(hitCount, tile, Translation.Tr("Artillery bombardment successful! Enemy units injured."));
+			TriggerPopUp(hitCount, tile, Translation.Tr(IsAirUnit() ? "Bombing run successful! Enemy units injured." : "Artillery bombardment successful! Enemy units injured."));
 		}
 
-		private async Task BombardCity(Tile tile) {
+		private async Task BombardCity(Tile tile, bool precision = false) {
 			// Anecdotal: If there are no units left to hit, then citizens or buildings are hit, apparently with same probability.
 			// Anecdotal: "buildings (if I remember correctly) have a defense value of 16"
 			// Anecdotal: It seems population is killed off more quickly than buildings.
@@ -216,7 +237,8 @@ namespace C7GameData {
 			// TODO: probably not canon to exclude palace
 			List<CityBuilding> eligibleBuildingsForBombardment = tile.cityAtTile.GetBuildings().Where(b => !b.building.isCenterOfEmpire).ToList();
 
-			var targetBuildings = GameData.rng.NextDouble() <= buildingOrPopulationOdds && eligibleBuildingsForBombardment.Count > 0;
+			// Precision bombing goes for the buildings while there are any.
+			var targetBuildings = (precision || GameData.rng.NextDouble() <= buildingOrPopulationOdds) && eligibleBuildingsForBombardment.Count > 0;
 			var defence = targetBuildings ? buildingDefence : populationDefence;
 			var destroyMsg = string.Empty;
 			Action remover = targetBuildings
@@ -277,7 +299,7 @@ namespace C7GameData {
 				// TODO: Re-target?
 			});
 
-			TriggerPopUp(hitCount, tile, Translation.TrFormat("Artillery bombardment successful! Destroyed {0}.", Translation.Tr(improvement?.key)));
+			TriggerPopUp(hitCount, tile, Translation.TrFormat(IsAirUnit() ? "Bombing run successful! Destroyed {0}." : "Artillery bombardment successful! Destroyed {0}.", Translation.Tr(improvement?.key)));
 		}
 
 		private async Task RunAnimatedBombard(Tile tile, double attackerOdds, Action callback) {
@@ -294,7 +316,7 @@ namespace C7GameData {
 			if (hitCount > 0)
 				new MsgShowTemporaryPopup(owner.id, successMessage, tile).send();
 			else
-				new MsgShowTemporaryPopup(owner.id, Translation.Tr("Artillery bombardment failed."), tile).send();
+				new MsgShowTemporaryPopup(owner.id, Translation.Tr(IsAirUnit() ? "Bombing run failed." : "Artillery bombardment failed."), tile).send();
 		}
 
 	}

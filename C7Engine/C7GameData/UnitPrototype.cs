@@ -23,6 +23,12 @@ namespace C7GameData {
 		BuildArmy,
 		HurryBuilding,
 		ScienceAge,
+		// The missions of air units.
+		Bombing,
+		Recon,
+		AirSuperiority,
+		Rebase,
+		PrecisionBombing,
 	}
 
 	public struct ItemContext(UnitPrototype proto, Player player) {
@@ -72,6 +78,11 @@ namespace C7GameData {
 		public int movement { get; set; }
 		public int capacity { get; set; }
 		public int hpBonus { get; set; }
+		// How far an air unit flies from its base on a mission.
+		public int operationalRange { get; set; }
+		// How well a unit shoots down planes bombing its square; Civ3 counts
+		// a tenth of this figure.
+		public int airDefense { get; set; }
 		public HashSet<Civilization> producibleBy { get; set; } = [];
 		public List<UnitPrototype> upgradesTo = [];
 		public bool unproducible;
@@ -183,6 +194,17 @@ namespace C7GameData {
 			get => flags.Contains(SaveUnitPrototype.Flag.FootSoldier);
 			set => SetFlag(SaveUnitPrototype.Flag.FootSoldier, value);
 		}
+		public bool canCarryAircraft {
+			get => flags.Contains(SaveUnitPrototype.Flag.CanCarryAircraft);
+			set => SetFlag(SaveUnitPrototype.Flag.CanCarryAircraft, value);
+		}
+
+		// Stealth planes are rarely intercepted.
+		public bool stealth {
+			get => flags.Contains(SaveUnitPrototype.Flag.Stealth);
+			set => SetFlag(SaveUnitPrototype.Flag.Stealth, value);
+		}
+
 		public bool canCarryFootUnitsOnly {
 			get => flags.Contains(SaveUnitPrototype.Flag.CanCarryFootUnitsOnly);
 			set => SetFlag(SaveUnitPrototype.Flag.CanCarryFootUnitsOnly, value);
@@ -272,6 +294,7 @@ namespace C7GameData {
 
 			(movement, capacity, hpBonus, unproducible) =
 				(proto.movement, proto.capacity, proto.hpBonus, proto.unproducible);
+			(operationalRange, airDefense) = (proto.operationalRange, proto.airDefense);
 
 			categories = new HashSet<string>(proto.categories);
 			actions = proto.actions;

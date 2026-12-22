@@ -1442,6 +1442,13 @@ namespace C7GameData {
 			if (prto.Unload) yield return UnitAction.Unload;
 			if (prto.BuildArmy) yield return UnitAction.BuildArmy;
 			if (prto.FinishImprovements) yield return UnitAction.HurryBuilding;
+			if (prto.Type == PRTO.TYPE_AIR) {
+				if (prto.Bombing) yield return UnitAction.Bombing;
+				if (prto.Recon) yield return UnitAction.Recon;
+				if (prto.Intercept) yield return UnitAction.AirSuperiority;
+				if (prto.Rebase) yield return UnitAction.Rebase;
+				if (prto.PrecisionBombing) yield return UnitAction.PrecisionBombing;
+			}
 		}
 
 		private static IEnumerable<TerraformKey> GetUnitTerraforms(PRTO prto) {
@@ -1504,6 +1511,8 @@ namespace C7GameData {
 				prototype.bombard = prto.BombardStrength;
 				prototype.bombardRange = prto.BombardRange;
 				prototype.rateOfFire = prto.RateOfFire;
+				prototype.operationalRange = prto.OperationalRange;
+				prototype.airDefense = prto.AirDefense;
 
 				if (prto.TurnToAttack) prototype.flags.Add(SaveUnitPrototype.Flag.RotateBeforeAttack);
 
@@ -1527,6 +1536,7 @@ namespace C7GameData {
 				if (prto.Army) prototype.flags.Add(SaveUnitPrototype.Flag.Army);
 				if (prto.SinkInSea) prototype.flags.Add(SaveUnitPrototype.Flag.SinkInSea);
 				if (prto.SinkInOcean) prototype.flags.Add(SaveUnitPrototype.Flag.SinkInOcean);
+				if (prto.Stealth) prototype.flags.Add(SaveUnitPrototype.Flag.Stealth);
 
 				prototype.actions.UnionWith(GetUnitActions(prto));
 				prototype.terraformActions.UnionWith(GetUnitTerraforms(prto).Select(tfKey => terraformIdByCiv3Key[tfKey]));
@@ -2290,6 +2300,8 @@ namespace C7GameData {
 			RULE rule = theBiq.Rule[0];
 
 			save.Rules.GoldenAgeDuration = rule.GoldenAgeDuration;
+			save.Rules.InterceptChance = rule.ChanceToInterceptEnemyAirMissions;
+			save.Rules.StealthInterceptChance = rule.ChanceToInterceptEnemyStealthMissions;
 			save.Rules.GoldenAgeBonuses = new GoldenAgeBonus { Shields = 1, Commerce = 1 }; // not in the BIQ
 			save.Rules.MaximumResearchTime = rule.MaximumResearchTime;
 			save.Rules.MinimumResearchTime = rule.MinimumResearchTime;

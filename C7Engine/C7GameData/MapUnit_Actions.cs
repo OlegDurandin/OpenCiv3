@@ -26,6 +26,7 @@ public partial class MapUnit {
 
 		defensiveBombardsRemaining = 1;
 		hasAttackedThisTurn = false;
+		hasInterceptedThisTurn = false;
 	}
 
 	public void OnEnterTile(Tile tile) {
@@ -109,6 +110,7 @@ public partial class MapUnit {
 
 	public void Wake() {
 		isFortified = false;
+		onAirSuperiority = false;
 	}
 
 	public void Automate() {

@@ -79,7 +79,7 @@ namespace C7GameData {
 		}
 
 		public bool IsBusy() {
-			return isFortified || (path != null && path.PathLength() > 0) || WorkerJob != null || isAutomated;
+			return isFortified || onAirSuperiority || (path != null && path.PathLength() > 0) || WorkerJob != null || isAutomated;
 		}
 
 		public bool IsLandUnit() {
@@ -150,9 +150,11 @@ namespace C7GameData {
 			return !string.Equals(this.nationality.name, this.owner.civilization.name, StringComparison.CurrentCultureIgnoreCase);
 		}
 
-		// Armies carry units too, even though their units can't unload.
+		// Armies carry units too, even though their units can't unload, and
+		// carriers carry planes.
 		public bool CanTransport() {
-			return this.unitType.capacity > 0 && (this.unitType.actions.Contains(UnitAction.Unload) || this.IsArmy());
+			return this.unitType.capacity > 0
+				&& (this.unitType.actions.Contains(UnitAction.Unload) || this.IsArmy() || this.unitType.canCarryAircraft);
 		}
 
 		public bool IsLoadable() {
@@ -711,8 +713,9 @@ namespace C7GameData {
 			if (IsArmy())
 				return hasRoom && mapUnit.CanJoinArmy() && !mapUnit.IsLoaded();
 
-			// TODO: type restrictions: only subs can carry nukes, carriers take aircraft, etc.
-			var suitableUnit = mapUnit.IsLandUnit();  // only land units in transports for now
+			// TODO: type restrictions: only subs can carry nukes, etc.
+			// Carriers take planes, and other transports land units.
+			var suitableUnit = unitType.canCarryAircraft ? mapUnit.IsAirUnit() : mapUnit.IsLandUnit();
 			if (unitType.canCarryFootUnitsOnly && !mapUnit.unitType.footSoldier)
 				suitableUnit = false;
 			return hasRoom && suitableUnit;
@@ -888,6 +891,7 @@ namespace C7GameData {
 			if (CanStartScienceAge()) {
 				result.Add(UnitAction.ScienceAge);
 			}
+			result.AddRange(AvailableAirMissions());
 
 			// Eventually we will have advanced actions too, whose availability will rely on their base actions' availability.
 			// unit.availableActions.Add("rename");

@@ -1,0 +1,89 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using C7GameData;
+using Serilog;
+
+namespace C7Engine.AI.UnitAI {
+	// Planes of an AI (our own simple plan; Civ3's AI is unknown): fighters
+	// fly air superiority over their base; bombers bomb the enemy units
+	// nearest our cities, else enemy cities, in range; a plane with nothing
+	// to do in reach rebases to the city of ours nearest the enemy.
+	class AirAI : C7GameData.UnitAI {
+		private static ILogger log = Log.ForContext<AirAI>();
+
+		public string SummarizePlan() => "Fly missions";
+
+		public void UpdateOnDeath() { }
+
+		C7GameData.UnitAI.MoveResult C7GameData.UnitAI.PlayTurnImpl(Player player, MapUnit unit) {
+			GameData gameData = EngineStorage.gameData;
+			List<Player> enemies = gameData.players.Where(p => p != player && PlayerRelationship.AtWar(player, p)).ToList();
+
+			if (unit.HasAirMission(UnitAction.AirSuperiority)) {
+				if (!unit.onAirSuperiority) {
+					unit.StartAirSuperiority();
+				} else {
+					unit.movementPoints.onConsumeAll();
+				}
+				return C7GameData.UnitAI.Result.InProgress;
+			}
+
+			if (enemies.Count == 0 || !unit.CanFlyMission()) {
+				unit.SkipTurn();
+				return C7GameData.UnitAI.Result.InProgress;
+			}
+
+			Tile target = BombingTarget(gameData, player, unit, enemies);
+			if (target != null) {
+				log.Information($"{player}'s {unit} bombs {target}");
+				return C7GameData.UnitAI.MoveResult.MoveRequested(Bomb(unit, target));
+			}
+
+			Tile forward = ForwardBase(gameData, player, unit, enemies);
+			if (forward != null) {
+				log.Information($"{player}'s {unit} rebases to {forward}");
+				unit.Rebase(forward);
+				return C7GameData.UnitAI.Result.InProgress;
+			}
+
+			unit.SkipTurn();
+			return C7GameData.UnitAI.Result.InProgress;
+		}
+
+		private static async Task<bool> Bomb(MapUnit unit, Tile target) {
+			await unit.Bombard(target);
+			return unit.hitPointsRemaining > 0;
+		}
+
+		public static Tile BombingTarget(GameData gameData, Player player, MapUnit unit, List<Player> enemies) {
+			if (!unit.HasAirMission(UnitAction.Bombing)) {
+				return null;
+			}
+			IEnumerable<Tile> unitTiles = gameData.mapUnits
+				.Where(u => enemies.Contains(u.owner) && u.IsCombatUnit() && Tile.IsTileValid(u.location) && u.IsVisibleTo(player))
+				.Select(u => u.location);
+			IEnumerable<Tile> cityTiles = enemies.SelectMany(e => e.cities).Select(c => c.location);
+			return unitTiles.Concat(cityTiles).Distinct()
+				.Where(t => unit.CanBombTile(t))
+				.OrderBy(t => t.HasCity() ? 1 : 0)
+				.ThenBy(t => player.cities.Count == 0 ? 0 : player.cities.Min(c => c.location.DistanceTo(t)))
+				.FirstOrDefault();
+		}
+
+		// Our city nearest an enemy city that the plane can rebase to, if it
+		// is nearer the enemy than where the plane is.
+		public static Tile ForwardBase(GameData gameData, Player player, MapUnit unit, List<Player> enemies) {
+			List<Tile> enemyCities = enemies.SelectMany(e => e.cities).Select(c => c.location).ToList();
+			if (enemyCities.Count == 0 || !unit.HasAirMission(UnitAction.Rebase)) {
+				return null;
+			}
+			int Front(Tile t) => enemyCities.Min(e => e.DistanceTo(t));
+			int here = Front(unit.location);
+			return player.cities.Select(c => c.location)
+				.Where(t => unit.CanRebaseTo(t) && Front(t) < here)
+				.OrderBy(Front)
+				.FirstOrDefault();
+		}
+	}
+}

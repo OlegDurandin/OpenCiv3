@@ -651,7 +651,9 @@ namespace C7Engine {
 		public static UnitAI GetAIForUnit(MapUnit unit, Player player) {
 			//figure out an AI behavior
 			//TODO: Use strategies, not names
-			if (unit.unitType.isLeader) {
+			if (unit.IsAirUnit()) {
+				return new AirAI();
+			} else if (unit.unitType.isLeader) {
 				return new LeaderAI(unit, player);
 			} else if (unit.IsArmy() && !unit.IsCombatUnit()) {
 				// An empty army waits to be filled.

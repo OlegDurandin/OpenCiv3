@@ -53,13 +53,48 @@ public class TileInfo {
 	public bool HasCityLabelToCover(Tile tile) => cityLabelsToHide.Contains(tile);
 };
 
+// Picking the target of a bombardment, or of a plane's mission.
 public class BombardInfo {
 	public MapUnit bombardingUnit;
 	public Tile mouseTile;
 	public MapUnit.BombardTarget bombardTarget = MapUnit.BombardTarget.None;
+	public UnitAction mission;
 
-	public BombardInfo(MapUnit bombardingUnit) {
+	public BombardInfo(MapUnit bombardingUnit, UnitAction mission = UnitAction.Bombard) {
 		this.bombardingUnit = bombardingUnit;
+		this.mission = mission;
+	}
+
+	public bool IsBombing => mission == UnitAction.Bombard || mission == UnitAction.Bombing;
+
+	// How far the unit reaches for this mission.
+	public int Range => mission switch {
+		UnitAction.Bombard => bombardingUnit.IsAirUnit() ? bombardingUnit.unitType.operationalRange : bombardingUnit.unitType.bombardRange,
+		UnitAction.Rebase => MapUnit.RebaseRangeFactor * bombardingUnit.unitType.operationalRange,
+		_ => bombardingUnit.unitType.operationalRange,
+	};
+
+	// Rebasing reaches too far to outline every square in range; only the
+	// bases are marked.
+	public bool OutlinesRange => mission != UnitAction.Rebase;
+
+	public bool CanTarget(Tile tile) => mission switch {
+		UnitAction.Bombard or UnitAction.Bombing => bombardingUnit.CanBombardTile(tile),
+		UnitAction.PrecisionBombing => bombardingUnit.CanPrecisionBombTile(tile),
+		UnitAction.Recon => bombardingUnit.CanReconTile(tile),
+		UnitAction.Rebase => bombardingUnit.CanRebaseTo(tile),
+		_ => false,
+	};
+
+	// The squares worth checking as targets.
+	public IEnumerable<Tile> Candidates(IEnumerable<Tile> inRange) {
+		if (mission != UnitAction.Rebase) {
+			return inRange;
+		}
+		Player owner = bombardingUnit.owner;
+		return owner.cities.Select(c => c.location)
+			.Concat(owner.units.Where(u => u.unitType.canCarryAircraft).Select(u => u.location))
+			.Distinct();
 	}
 
 	public bool RequiresWarDeclaration(Tile tile, out Player player) {
@@ -874,9 +909,13 @@ public partial class Game : Node {
 			this.SetGotoMode(false);
 		} else if (bombardInfo != null) {
 			Tile tile = PositionToTile(eventMouseButton.Position);
-			if (bombardInfo.bombardingUnit.CanBombardTile(tile, out var bombardTarget)) {
-				bombardInfo.bombardTarget = bombardTarget;
-				HandleBombardClick(bombardInfo, tile);
+			if (bombardInfo.IsBombing) {
+				if (bombardInfo.bombardingUnit.CanBombardTile(tile, out var bombardTarget)) {
+					bombardInfo.bombardTarget = bombardTarget;
+					HandleBombardClick(bombardInfo, tile);
+				}
+			} else if (tile != null && bombardInfo.CanTarget(tile)) {
+				HandleAirMissionClick(bombardInfo, tile);
 			}
 			setBombard(null);
 		} else {
@@ -1434,6 +1473,20 @@ public partial class Game : Node {
 			}
 		}
 
+		// The planes' missions on a square: pick the square first.
+		UnitAction? airMission = C7Action.ToUnitAction(currentAction);
+		if (airMission is UnitAction.Bombing or UnitAction.PrecisionBombing or UnitAction.Recon or UnitAction.Rebase
+			&& CurrentlySelectedUnit.GetAvailableActions().Contains(airMission.Value)) {
+			EngineStorage.ReadGameData((GameData gameData) => {
+				MapUnit currentUnit = gameData.GetUnit(CurrentlySelectedUnit.id);
+				setBombard(currentUnit, airMission.Value);
+			});
+		}
+		if (currentAction == C7Action.UnitAirSuperiority && CurrentlySelectedUnit.CanStartAirSuperiority()) {
+			MapUnit fighter = CurrentlySelectedUnit;
+			new ActionToEngineMsg(() => fighter.StartAirSuperiority()).send();
+		}
+
 
 		if (currentAction == C7Action.UnitLoad) {
 			new MsgSelectTransport(CurrentlySelectedUnit).send();
@@ -1484,8 +1537,8 @@ public partial class Game : Node {
 		}
 	}
 
-	private void setBombard(MapUnit bombardingUnit) {
-		bombardInfo = bombardingUnit == null ? null : new BombardInfo(bombardingUnit);
+	private void setBombard(MapUnit bombardingUnit, UnitAction mission = UnitAction.Bombard) {
+		bombardInfo = bombardingUnit == null ? null : new BombardInfo(bombardingUnit, mission);
 		if (bombardingUnit == null)
 			Input.SetCustomMouseCursor(null);
 	}
@@ -1625,6 +1678,20 @@ public partial class Game : Node {
 				bombard.Invoke();
 			}
 		});
+	}
+
+	private void HandleAirMissionClick(BombardInfo info, Tile tile) {
+		ID unitId = info.bombardingUnit.id;
+		UnitAction mission = info.mission;
+		Action fly = () => { new MsgAirMission(unitId, tile, mission).send(); };
+
+		// Precision bombing a city of a civ we are at peace with is an act of war.
+		if (mission == UnitAction.PrecisionBombing && tile.cityAtTile?.owner is Player target
+			&& info.bombardingUnit.owner.IsAtPeaceWith(target)) {
+			MaybeDeclareWar(target, fly);
+		} else {
+			fly();
+		}
 	}
 
 	/**

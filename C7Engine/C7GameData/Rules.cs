@@ -112,6 +112,12 @@ namespace C7GameData {
 			new() { name = "Disdainful Of", ratioNumerator = 1, ratioDenominator = 3, initialResistanceChance = 90, continuedResistanceChance = 80, propagandaChance = 3 },
 		];
 
+		// The chance, in percent, that a fighter on air superiority or a SAM
+		// battery takes on a plane bombing nearby; stealth planes have their
+		// own, smaller one.
+		public int InterceptChance = 50;
+		public int StealthInterceptChance = 5;
+
 		public int MinimumPopulationForWeLoveTheKing = 6; // smallest city that can celebrate "We Love the King Day"
 	}
 }
