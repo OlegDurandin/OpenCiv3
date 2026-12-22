@@ -73,7 +73,13 @@ public static class Trespass {
 	// Moves the guest's trespassing units, with whatever they carry, out of
 	// the host's territory.
 	public static void Withdraw(GameData gameData, Player host, Player guest) {
-		List<MapUnit> leaders = Trespassers(host, guest)
+		MoveOut(gameData, host, Trespassers(host, guest));
+	}
+
+	// Moves the units, with whatever they carry, to the nearest squares
+	// outside the host's territory they may stand on.
+	public static void MoveOut(GameData gameData, Player host, List<MapUnit> units) {
+		List<MapUnit> leaders = units
 			.Select(TopCarrier)
 			.Distinct()
 			.ToList();

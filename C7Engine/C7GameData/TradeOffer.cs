@@ -24,6 +24,9 @@ namespace C7GameData {
 		// Civilizations the giver introduces the receiver to.
 		public List<Player> contacts = new();
 
+		// Cities the giver hands over, never its capital (see Trade.CitiesFor).
+		public List<City> cities = new();
+
 		// Agreements, which bind both sides: the deal screen puts them in
 		// both offers (see Treaties).
 		public bool rightOfPassage = false;
@@ -55,6 +58,9 @@ namespace C7GameData {
 				result += Trade.TerritoryMapValue(p);
 			}
 			result += contacts.Count * Trade.ContactValue(p);
+			foreach (City c in cities) {
+				result += Trade.CityValue(c, p);
+			}
 
 			return result;
 		}
@@ -62,7 +68,7 @@ namespace C7GameData {
 		// Whether nothing is offered, not counting a peace treaty.
 		public bool IsEmpty() {
 			return (gold ?? 0) == 0 && techs.Count == 0 && (goldPerTurn ?? 0) == 0 && resources.Count == 0
-				&& !worldMap && !territoryMap && contacts.Count == 0;
+				&& !worldMap && !territoryMap && contacts.Count == 0 && cities.Count == 0;
 		}
 
 		public bool HasAgreements() {
@@ -82,6 +88,7 @@ namespace C7GameData {
 			worldMap = false;
 			territoryMap = false;
 			contacts.Clear();
+			cities.Clear();
 		}
 
 		// Makes this offer the same as the other, keeping this object (the
@@ -100,6 +107,7 @@ namespace C7GameData {
 			worldMap = other.worldMap;
 			territoryMap = other.territoryMap;
 			contacts.AddRange(other.contacts);
+			cities.AddRange(other.cities);
 		}
 
 		public override string ToString() {
@@ -124,6 +132,7 @@ namespace C7GameData {
 				pieces.Add("territory map");
 			}
 			pieces.AddRange(contacts.Select(c => $"contact with {c}"));
+			pieces.AddRange(cities.Select(c => $"city of {c.name}"));
 			if (rightOfPassage) {
 				pieces.Add("right of passage");
 			}

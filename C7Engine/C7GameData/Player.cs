@@ -536,6 +536,10 @@ namespace C7GameData {
 			if ((theirOffer.partOfPeaceTreaty || ourOffer.partOfPeaceTreaty) && AtWar(this, other)) {
 				return PeaceTalks.Accepts(this, other, gameData, theirGoldValue, ourGoldValue);
 			}
+			// Only to make peace does an AI give up a city (see Trade.CitiesFor).
+			if (ourOffer.cities.Count > 0) {
+				return false;
+			}
 			if (Reputation.RefusesCredit(other, theirOffer)) {
 				return false;
 			}

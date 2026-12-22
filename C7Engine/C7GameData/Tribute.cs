@@ -114,7 +114,8 @@ public static class Tribute {
 		if (PlayerRelationship.TryGetRelationship(ai, demander, out PlayerRelationship relationship)) {
 			relationship.attitudeMemory += DemandResentment;
 		}
-		if (GivesIn(ai, demander, gameData)) {
+		// No threat makes an AI give up a city (see Trade.CitiesFor).
+		if (demand.cities.Count == 0 && GivesIn(ai, demander, gameData)) {
 			demander.ExecuteDeal(gameData, ai, demand, new TradeOffer());
 			log.Information($"{ai} gave in to {demander}'s demand: {demand}");
 			return true;

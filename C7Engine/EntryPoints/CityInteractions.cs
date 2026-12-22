@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using C7Engine.AI;
 using Serilog;
@@ -112,6 +113,21 @@ namespace C7Engine {
 			if (newOwner.isHuman) {
 				new MsgCityFlipped(newOwner.id, cityName, previousOwner.civilization.name, location, gained: true).send();
 			}
+		}
+
+		// A city handed over in a deal. Its citizens, buildings and stores go
+		// with it; the previous owner's units in it move to the nearest square
+		// they may stand on (our choice: the manual doesn't say).
+		public static void TradeCity(City city, Player newOwner) {
+			GameData gameData = EngineStorage.gameData;
+			Player previousOwner = city.owner;
+			if (previousOwner == newOwner || city.IsCapital()) {
+				return;
+			}
+			List<MapUnit> units = city.location.unitsOnTile.Where(u => u.owner == previousOwner).ToList();
+			TransferCity(city, newOwner);
+			Trespass.MoveOut(gameData, newOwner, units);
+			log.Information($"{previousOwner} handed {city.name} over to {newOwner}");
 		}
 
 		// Hands the city to its new owner: borders, production, the palace,

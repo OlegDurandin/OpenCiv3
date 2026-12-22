@@ -84,6 +84,21 @@ public static class Trade {
 			.ToList();
 	}
 
+	// The cities the giver could hand over: any but its capital. The Civ3
+	// manual: "under normal circumstances a leader would rather go to war
+	// than trade one away", so an AI gives one up only to make peace (see
+	// Player.WouldAcceptDealFrom).
+	public static List<City> CitiesFor(Player giver) {
+		return giver.cities.Where(c => !c.IsCapital()).ToList();
+	}
+
+	// Our value of a city: 50 gold a citizen in the ancient times, 100 in
+	// the middle ages and so on, and 2 gold a shield its buildings cost.
+	public static int CityValue(City city, Player p) {
+		int buildings = city.constructed_buildings.Sum(b => b.building.shieldCost);
+		return 50 * city.residents.Count * EraFactor(p) + 2 * buildings;
+	}
+
 	// Carries out what the giver promised the receiver, besides gold and techs.
 	public static void Give(GameData gameData, Player giver, Player receiver, TradeOffer offer) {
 		int duration = DealDuration(gameData);
@@ -111,6 +126,10 @@ public static class Trade {
 
 		foreach (Player contact in offer.contacts) {
 			receiver.EnsureRelationshipExists(contact);
+		}
+
+		foreach (City city in offer.cities.Where(c => c.owner == giver && !c.IsCapital()).ToList()) {
+			CityInteractions.TradeCity(city, receiver);
 		}
 
 		if (!offer.IsEmpty()) {
