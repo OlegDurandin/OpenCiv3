@@ -706,6 +706,8 @@ namespace C7Engine {
 			//TODO: Use strategies, not names
 			if (unit.IsAirUnit()) {
 				return new AirAI();
+			} else if (unit.unitType.canCarryAircraft) {
+				return new CarrierAI();
 			} else if (NukeSubAI.Wanted(player, unit)) {
 				return new NukeSubAI();
 			} else if (unit.IsMissile()) {

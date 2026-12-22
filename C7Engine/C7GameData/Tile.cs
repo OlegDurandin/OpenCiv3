@@ -102,6 +102,14 @@ namespace C7GameData {
 		// a nearby city.
 		public bool hasHadForestCleared = false;
 
+		// Whose airfield the square has, if it has one: only its owner's
+		// planes may use it (see Airfields).
+		public ID airfieldOwner;
+
+		public bool HasAirfield => HasImprovementWithKey(TileOverlays.AIRFIELD);
+
+		public bool IsAirfieldOf(Player player) => HasAirfield && player != null && airfieldOwner == player.id;
+
 		public TileOverlays overlays;
 
 		public Tile(ID id) {
@@ -585,14 +593,19 @@ namespace C7GameData {
 		public void FinishWorkerJob(Terraform currentWorkerJob) {
 			// Reset All Workers working on the finished Job
 			Player player = null;
+			List<MapUnit> builders = [];
 			foreach (MapUnit unit in unitsOnTile) {
 				player = unit.owner;
 				if (currentWorkerJob == unit.WorkerJob) {
 					unit.resetWorkerJob();
+					builders.Add(unit);
 				}
 			}
 
 			currentWorkerJob.OnComplete(player, this);
+			if (currentWorkerJob.BuildsAirfield()) {
+				Airfields.OnBuilt(player, this, builders);
+			}
 		}
 
 		public float GetCurrentUnaccountedJobProgress(Terraform currentWorkerJob) {

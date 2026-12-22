@@ -37,6 +37,11 @@ namespace C7GameData {
 		Sentry,
 		// Not a BIQ order: any unit that can stand sentry can do it.
 		SentryEnemyOnly,
+		// Flying a land unit between two of our cities with airports.
+		Airlift,
+		// A paratrooper's jump, or a helicopter carrying its troops, to a
+		// square within its operational range.
+		Airdrop,
 	}
 
 	public struct ItemContext(UnitPrototype proto, Player player) {

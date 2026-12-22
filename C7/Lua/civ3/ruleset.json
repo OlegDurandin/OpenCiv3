@@ -481,6 +481,12 @@
       "upgradesFrom": "fortress"
     },
     {
+      "key": "airfield",
+      "layer": "holdings",
+      "zIndex": 6,
+      "movementCost": -1
+    },
+    {
       "key": "ruins",
       "layer": "ruins",
       "zIndex": 2,
@@ -996,7 +1002,8 @@
         "explore",
         "automate",
         "load",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "terraformActions": [
         "Terraform-4",
@@ -1007,7 +1014,8 @@
         "Terraform-7",
         "Terraform-9",
         "Terraform-13",
-        "Terraform-3"
+        "Terraform-3",
+        "Terraform-10"
       ]
     },
     {
@@ -1217,7 +1225,8 @@
         "explore",
         "load",
         "pillage",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Rubber"
@@ -1299,12 +1308,15 @@
         "explore",
         "load",
         "pillage",
-        "sentry"
+        "sentry",
+        "airlift",
+        "airdrop"
       ],
       "requiredResources": [
         "Oil",
         "Rubber"
-      ]
+      ],
+      "operationalRange": 8
     },
     {
       "name": "Warrior",
@@ -1387,7 +1399,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -1468,7 +1481,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -1548,7 +1562,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -1627,7 +1642,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Iron"
@@ -1711,7 +1727,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Horses"
@@ -1799,7 +1816,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Horses"
@@ -1883,7 +1901,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Iron"
@@ -1967,7 +1986,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -2050,7 +2070,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Saltpeter"
@@ -2129,7 +2150,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Horses",
@@ -2216,7 +2238,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -2293,7 +2316,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Horses",
@@ -2380,7 +2404,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Rubber"
@@ -2465,7 +2490,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Oil",
@@ -2548,7 +2574,8 @@
         "explore",
         "load",
         "pillage",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Oil",
@@ -2631,7 +2658,8 @@
         "explore",
         "load",
         "pillage",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Oil",
@@ -4435,7 +4463,8 @@
         "unload",
         "recon",
         "rebase",
-        "sentry"
+        "sentry",
+        "airdrop"
       ],
       "requiredResources": [
         "Oil",
@@ -4929,7 +4958,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -4982,7 +5012,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -5035,7 +5066,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -5088,7 +5120,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -5141,7 +5174,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Iron"
@@ -5197,7 +5231,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Iron"
@@ -5253,7 +5288,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Horses"
@@ -5305,7 +5341,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Horses",
@@ -5361,7 +5398,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Horses"
@@ -5420,7 +5458,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Saltpeter"
@@ -5476,7 +5515,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Iron"
@@ -5528,7 +5568,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "flags": [
         "startsGoldenAge"
@@ -5581,7 +5622,8 @@
         "explore",
         "load",
         "pillage",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Horses",
@@ -5639,7 +5681,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Oil",
@@ -5886,7 +5929,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Horses"
@@ -5940,7 +5984,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Horses"
@@ -5997,7 +6042,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -6047,7 +6093,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Horses",
@@ -6104,7 +6151,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Iron"
@@ -6156,7 +6204,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Horses",
@@ -6217,7 +6266,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -6357,7 +6407,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Iron"
@@ -6443,7 +6494,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -7467,7 +7519,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -7520,7 +7573,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Horses"
@@ -7746,7 +7800,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "requiredResources": [
         "Iron"
@@ -8039,7 +8094,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -8092,7 +8148,8 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -8276,7 +8333,8 @@
         "explore",
         "load",
         "pillage",
-        "sentry"
+        "sentry",
+        "airlift"
       ],
       "terraformActions": [
         "Terraform-3"
@@ -8320,7 +8378,8 @@
         "explore",
         "load",
         "pillage",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -8486,12 +8545,15 @@
         "load",
         "pillage",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift",
+        "airdrop"
       ],
       "requiredResources": [
         "Oil",
         "Rubber"
-      ]
+      ],
+      "operationalRange": 6
     },
     {
       "name": "TOW Infantry",
@@ -8569,7 +8631,8 @@
         "explore",
         "load",
         "pillage",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -8648,7 +8711,8 @@
         "explore",
         "load",
         "upgrade",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     },
     {
@@ -8723,7 +8787,8 @@
         "goto",
         "explore",
         "load",
-        "sentry"
+        "sentry",
+        "airlift"
       ]
     }
   ],
@@ -14273,6 +14338,7 @@
       "civilopediaEntry": "TFRM_Airfield",
       "turnsToComplete": 1,
       "requiredTech": "tech-59",
+      "improvement": "airfield",
       "aiScore": "terraforms.ai_score.default",
       "uiAction": "unit_build_airfield",
       "buttonTexture": "ui.unit_control.unit_build_airfield"

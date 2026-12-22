@@ -80,6 +80,7 @@ public class SaveTerraform {
 			TerraformKey.BuildBarricade => BARRICADE,
 			TerraformKey.BuildRoad => ROAD,
 			TerraformKey.BuildRailroad => RAILROAD,
+			TerraformKey.BuildAirfield => AIRFIELD,
 			_ => null,
 		};
 	}

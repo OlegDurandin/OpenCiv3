@@ -92,6 +92,24 @@ namespace C7Engine {
 			return nukesToCarry > emptySubs;
 		}
 
+		// Whether the AI wants a carrier: at war, with bombers to put on it,
+		// none yet, and an enemy city out of their reach from our cities (our
+		// own rule).
+		internal static bool WantsCarrier(Player player, City city, bool atWar) {
+			if (!atWar || !city.location.NeighborsOcean()) {
+				return false;
+			}
+			List<MapUnit> bombers = player.units.Where(u => u.IsAirUnit() && u.HasAirMission(UnitAction.Bombing)).ToList();
+			if (bombers.Count < 2 || CountOwnedOrInProduction(player, city, u => u.canCarryAircraft) > 0) {
+				return false;
+			}
+			int reach = bombers.Max(b => b.unitType.operationalRange);
+			return EngineStorage.gameData.players
+				.Where(p => p != player && AtWar(player, p))
+				.SelectMany(p => p.cities)
+				.Any(e => player.cities.All(c => c.location.DistanceTo(e.location) > reach));
+		}
+
 		private static int CountInProduction(Player player, City city, Func<UnitPrototype, bool> kind) {
 			return player.cities.Count(c => c != city && c.itemBeingProduced is UnitPrototype p && kind(p));
 		}
@@ -117,6 +135,7 @@ namespace C7Engine {
 			float nuclearWeaponBoost = 25;
 			float cruiseMissileBoost = 12;
 			float nukeCarrierBoost = 10;
+			float carrierBoost = 10;
 
 			float score = 0;
 
@@ -163,6 +182,11 @@ namespace C7Engine {
 					return int.MinValue;
 				}
 				score += nukeCarrierBoost;
+			} else if (unit.canCarryAircraft) {
+				if (!WantsCarrier(player, city, atWar)) {
+					return int.MinValue;
+				}
+				score += carrierBoost;
 			} else if (unit.categories.Contains("Sea")) {
 				// Don't bother building naval units unless we border the ocean.
 				// This does mean that inland seas are excluded.

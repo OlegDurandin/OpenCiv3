@@ -72,18 +72,21 @@ public class BombardInfo {
 		_ when bombardingUnit.unitType.icbm => 0,
 		UnitAction.Bombard => bombardingUnit.IsAirUnit() ? bombardingUnit.unitType.operationalRange : bombardingUnit.unitType.bombardRange,
 		UnitAction.Rebase => MapUnit.RebaseRangeFactor * bombardingUnit.unitType.operationalRange,
+		UnitAction.Airlift => 0,
 		_ => bombardingUnit.unitType.operationalRange,
 	};
 
-	// Rebasing and ICBMs reach too far to outline every square in range;
-	// only the bases, or the square under the mouse, are marked.
-	public bool OutlinesRange => mission != UnitAction.Rebase && !bombardingUnit.unitType.icbm;
+	// Rebasing, airlifts and ICBMs reach too far to outline every square in
+	// range; only the bases, or the square under the mouse, are marked.
+	public bool OutlinesRange => mission is not (UnitAction.Rebase or UnitAction.Airlift) && !bombardingUnit.unitType.icbm;
 
 	public bool CanTarget(Tile tile) => mission switch {
 		UnitAction.Bombard or UnitAction.Bombing => bombardingUnit.CanBombardTile(tile),
 		UnitAction.PrecisionBombing => bombardingUnit.CanPrecisionBombTile(tile),
 		UnitAction.Recon => bombardingUnit.CanReconTile(tile),
 		UnitAction.Rebase => bombardingUnit.CanRebaseTo(tile),
+		UnitAction.Airlift => bombardingUnit.CanAirliftTo(tile),
+		UnitAction.Airdrop => bombardingUnit.CanAirdropTo(tile),
 		_ => false,
 	};
 
@@ -92,13 +95,13 @@ public class BombardInfo {
 		if (bombardingUnit.unitType.icbm) {
 			return mouseTile == null ? [] : [mouseTile];
 		}
+		if (mission == UnitAction.Airlift) {
+			return bombardingUnit.owner.cities.Select(c => c.location);
+		}
 		if (mission != UnitAction.Rebase) {
 			return inRange;
 		}
-		Player owner = bombardingUnit.owner;
-		return owner.cities.Select(c => c.location)
-			.Concat(owner.units.Where(u => u.unitType.canCarryAircraft).Select(u => u.location))
-			.Distinct();
+		return MapUnit.AirBases(bombardingUnit.owner);
 	}
 
 	public bool RequiresWarDeclaration(Tile tile, out Player player) {
@@ -1517,6 +1520,7 @@ public partial class Game : Node {
 		// The planes' missions on a square: pick the square first.
 		UnitAction? airMission = C7Action.ToUnitAction(currentAction);
 		if (airMission is UnitAction.Bombing or UnitAction.PrecisionBombing or UnitAction.Recon or UnitAction.Rebase
+				or UnitAction.Airlift or UnitAction.Airdrop
 			&& CurrentlySelectedUnit.GetAvailableActions().Contains(airMission.Value)) {
 			EngineStorage.ReadGameData((GameData gameData) => {
 				MapUnit currentUnit = gameData.GetUnit(CurrentlySelectedUnit.id);

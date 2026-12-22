@@ -133,6 +133,12 @@ namespace C7Engine {
 				case UnitAction.Rebase:
 					unit.Rebase(tile);
 					break;
+				case UnitAction.Airlift:
+					unit.Airlift(tile);
+					break;
+				case UnitAction.Airdrop:
+					unit.Airdrop(tile);
+					break;
 			}
 		}
 	}

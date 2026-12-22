@@ -3069,3 +3069,9 @@ msgstr "Модернизация в «{0}» стоит {1} зол., а у нас
 #. C7Engine/C7GameData/UnitUpgrade.cs, after Shift-U. {0} is a unit, {1} how many were upgraded.
 msgid "{0} upgraded: {1}."
 msgstr "Модернизировано «{0}»: {1}."
+
+msgid "Airlift"
+msgstr "Перебросить по воздуху"
+
+msgid "Airdrop"
+msgstr "Воздушный десант"

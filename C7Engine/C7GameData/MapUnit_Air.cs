@@ -9,7 +9,9 @@ namespace C7GameData;
 // missions", whose target "must be inside the unit's operational range";
 // "Assigned missions take one turn to complete." The Civilopedia
 // (GCON_Air_Missions) gives the rebase range: six times the operational
-// range. How the missions are met in the air is in AirDefense.
+// range. How the missions are met in the air is in AirDefense. Airfields
+// (see Airfields) are bases too, and a plane in a port can go aboard a
+// carrier there, or leave it, by re-basing to its own square.
 public partial class MapUnit {
 	// A fighter on air superiority stays on it, like a fortified unit, until
 	// it is given other orders, and intercepts enemy planes bombing nearby.
@@ -77,13 +79,29 @@ public partial class MapUnit {
 	// A plane can be based in one of its owner's cities, or on one of its
 	// carriers with room for it.
 	public bool CanRebaseTo(Tile tile) {
-		if (!HasAirMission(UnitAction.Rebase) || !CanFlyMission() || !Tile.IsTileValid(tile) || tile == location) {
+		if (!HasAirMission(UnitAction.Rebase) || !CanFlyMission() || !Tile.IsTileValid(tile)) {
 			return false;
+		}
+		if (tile == location) {
+			return IsLoaded() ? IsOurBase(tile) : CarrierWithRoomOn(tile) != null;
 		}
 		if (location.DistanceTo(tile) > RebaseRangeFactor * unitType.operationalRange) {
 			return false;
 		}
-		return (tile.HasCity() && tile.cityAtTile.owner == owner) || CarrierWithRoomOn(tile) != null;
+		return IsOurBase(tile) || CarrierWithRoomOn(tile) != null;
+	}
+
+	// Our city, or our airfield.
+	private bool IsOurBase(Tile tile) {
+		return (tile.HasCity() && tile.cityAtTile.owner == owner) || tile.IsAirfieldOf(owner);
+	}
+
+	// The squares a plane of the player can be based on.
+	public static IEnumerable<Tile> AirBases(Player player) {
+		return player.cities.Select(c => c.location)
+			.Concat(player.units.Where(u => u.unitType.canCarryAircraft && Tile.IsTileValid(u.location)).Select(u => u.location))
+			.Concat(EngineStorage.gameData.map.tiles.Where(t => t.IsAirfieldOf(player)))
+			.Distinct();
 	}
 
 	private MapUnit CarrierWithRoomOn(Tile tile) {
@@ -95,7 +113,9 @@ public partial class MapUnit {
 			return;
 		}
 		Wake();
-		MapUnit carrier = tile.HasCity() && tile.cityAtTile.owner == owner ? null : CarrierWithRoomOn(tile);
+		MapUnit carrier = tile == location ? (IsLoaded() ? null : CarrierWithRoomOn(tile))
+			: IsOurBase(tile) ? null : CarrierWithRoomOn(tile);
+		LeaveParatroops();
 		location.unitsOnTile.Remove(this);
 		previousLocation = location;
 		location = tile;
@@ -146,6 +166,9 @@ public partial class MapUnit {
 		}
 		if (CanStartAirSuperiority()) {
 			yield return UnitAction.AirSuperiority;
+		}
+		if (CanAirdrop()) {
+			yield return UnitAction.Airdrop;
 		}
 		if (HasAirMission(UnitAction.Rebase) && CanFlyMission()) {
 			yield return UnitAction.Rebase;

@@ -85,6 +85,7 @@ public partial class Tile {
 		public const string RUINS = "ruins";
 		public const string POLLUTION = "pollution";
 		public const string CRATERS = "craters";
+		public const string AIRFIELD = "airfield";
 
 		private readonly Tile tile;
 		public Dictionary<Layer, TerrainImprovement> terrainImprovementByLayer { get; private set; } = [];

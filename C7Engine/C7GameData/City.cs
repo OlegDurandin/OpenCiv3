@@ -87,6 +87,11 @@ namespace C7GameData {
 		public int turnsOfUnhappinessDueToDrafting = 0;
 		public int unitsDraftedThisTurn = 0;
 
+		// The last turns a unit was airlifted out of and into the city: one
+		// each way a turn (manual p.208). -1 for never.
+		public int lastAirliftOutTurn = -1;
+		public int lastAirliftInTurn = -1;
+
 		// Citizens a failed propaganda left confused: an unhappy face each,
 		// one fewer every turn (see Espionage).
 		public int confusedCitizens = 0;
