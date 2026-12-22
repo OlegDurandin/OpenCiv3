@@ -27,6 +27,8 @@ public class GameMode {
 	}
 
 	internal SaveGame ruleset;
+	// The ruleset as loaded, for reading only.
+	public SaveGame Ruleset => ruleset;
 	public BehaviorEngine behaviors;
 	public (Script, Table) textures;
 	public (Script, Table) audio;
@@ -39,6 +41,7 @@ public class GameMode {
 	// other games
 	public SaveGame GetSave() {
 		SaveGame save = ruleset.Clone();
+		save.RulesetRevision = SaveUpgrade.CurrentRevision;
 
 		// Golden age settings come from Lua for new games only. Loaded saves and imported BIQs/SAVs keep their own.
 		save.Rules.GoldenAgeDuration = behaviors.ImportFunc<Func<int>>("gameplay.golden_age.duration")();

@@ -49,7 +49,7 @@ namespace C7GameData {
 		private static ILogger log = Log.ForContext<ImportCiv3>();
 
 		private ImportCiv3() {
-			save = new SaveGame();
+			save = new SaveGame { RulesetRevision = SaveUpgrade.CurrentRevision };
 			ids = new ID.Factory();
 		}
 

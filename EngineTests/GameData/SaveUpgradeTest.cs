@@ -1,0 +1,125 @@
+using System.IO;
+using System.Linq;
+using C7Engine;
+using C7GameData;
+using C7GameData.Save;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+public class SaveUpgradeTest : IClassFixture<SaveGameFixture> {
+	private readonly SaveGameFixture fixture;
+
+	public SaveUpgradeTest(SaveGameFixture fixture) {
+		this.fixture = fixture;
+		EngineStorage.animationsEnabled = false;
+	}
+
+	private static SaveTerraform ClearDamage(SaveGame save) => save.TerraForms.Find(t => t.Name == "Clear Damage");
+	private static SaveUnitPrototype Unit(SaveGame save, string name) => save.UnitPrototypes.Find(u => u.name == name);
+	private static SaveTech Tech(SaveGame save, string name) => save.Techs.Find(t => t.Name == name);
+	private static TerrainType Terrain(SaveGame save, string key) => save.TerrainTypes.Find(t => t.Key == key);
+
+	// A game written before pollution, the draft and nukes were in the ruleset.
+	private SaveGame OldSave() {
+		SaveGame save = fixture.saveGame.Clone();
+		save.RulesetRevision = 0;
+
+		SaveTerraform clearDamage = ClearDamage(save);
+		clearDamage.Validators.Clear();
+		clearDamage.Effects.Clear();
+		clearDamage.AIScore = "terraforms.ai_score.default";
+		Unit(save, "Worker").terraformActions.Remove(clearDamage.Id);
+		Unit(save, "Spearman").flags.Remove(SaveUnitPrototype.Flag.Draftable);
+		Unit(save, "ICBM").flags.Clear();
+		Tech(save, "Nationalism").flags.Remove(SaveTech.Flag.EnablesConscription);
+		Terrain(save, "grassland").pollutionEffect = null;
+		return save;
+	}
+
+	[Fact]
+	public void FillsInRulesMissingFromAnOldSave() {
+		SaveGame upgraded = SaveUpgrade.FromRuleset(OldSave(), fixture.ruleset);
+
+		SaveTerraform clearDamage = ClearDamage(upgraded);
+		Assert.Equal(["terraforms.validators.clear_damage"], clearDamage.Validators);
+		Assert.Equal(["terraforms.effects.clear_damage"], clearDamage.Effects);
+		Assert.Equal("terraforms.ai_score.clear_damage", clearDamage.AIScore);
+		Assert.Contains(clearDamage.Id, Unit(upgraded, "Worker").terraformActions);
+		Assert.Contains(SaveUnitPrototype.Flag.Draftable, Unit(upgraded, "Spearman").flags);
+		Assert.Contains(SaveUnitPrototype.Flag.FootSoldier, Unit(upgraded, "Spearman").flags);
+		Assert.Equal(Unit(fixture.ruleset, "ICBM").flags, Unit(upgraded, "ICBM").flags);
+		Assert.Contains(SaveTech.Flag.EnablesConscription, Tech(upgraded, "Nationalism").flags);
+		Assert.Equal("plains", Terrain(upgraded, "grassland").pollutionEffect);
+		Assert.Equal(SaveUpgrade.CurrentRevision, upgraded.RulesetRevision);
+	}
+
+	[Fact]
+	public void KeepsWhatTheSaveAlreadyHas() {
+		SaveGame old = OldSave();
+		Unit(old, "Spearman").attack = 7;
+		Tech(old, "Nationalism").Cost = 1;
+		old.Rules.CultureFlipDivisor = 1234;
+		int turn = old.TurnNumber;
+		int cities = old.Cities.Count;
+
+		SaveGame upgraded = SaveUpgrade.FromRuleset(old, fixture.ruleset);
+
+		Assert.Equal(7, Unit(upgraded, "Spearman").attack);
+		Assert.Equal(1, Tech(upgraded, "Nationalism").Cost);
+		Assert.Equal(1234, upgraded.Rules.CultureFlipDivisor);
+		Assert.Equal(turn, upgraded.TurnNumber);
+		Assert.Equal(cities, upgraded.Cities.Count);
+		Assert.Equal(old.Units.Count, upgraded.Units.Count);
+	}
+
+	[Fact]
+	public void LeavesDefinitionsOfAnotherNameAlone() {
+		SaveGame old = OldSave();
+		SaveUnitPrototype spearman = Unit(old, "Spearman");
+		spearman.name = "Hoplite";
+
+		SaveGame upgraded = SaveUpgrade.FromRuleset(old, fixture.ruleset);
+
+		Assert.DoesNotContain(SaveUnitPrototype.Flag.Draftable, Unit(upgraded, "Hoplite").flags);
+	}
+
+	[Fact]
+	public void LeavesCurrentSavesAlone() {
+		SaveGame current = fixture.saveGame.Clone();
+		current.RulesetRevision = SaveUpgrade.CurrentRevision;
+		ClearDamage(current).Validators.Clear();
+
+		Assert.Same(current, SaveUpgrade.FromRuleset(current, fixture.ruleset));
+		Assert.Empty(ClearDamage(current).Validators);
+	}
+
+	[Fact]
+	public void SavedGamesAreMarkedCurrent() {
+		C7GameData.GameData gameData = OldSave().ToGameData(fixture.behaviors);
+
+		Assert.Equal(SaveUpgrade.CurrentRevision, SaveGame.FromGameData(gameData).RulesetRevision);
+	}
+
+	[Fact]
+	public void LoadingAnOldSaveFileUpgradesIt() {
+		string path = Path.Combine(Path.GetTempPath(), $"old-save-{System.Guid.NewGuid()}.json");
+		OldSave().Save(path);
+		try {
+			GameParams options = new(null) {
+				GameModeLoader = (_) => fixture.behaviors,
+				RulesetLoader = (_) => fixture.ruleset,
+			};
+			CreateGame.createGame(path, options).Wait();
+
+			C7GameData.GameData gameData = EngineStorage.gameData;
+			Assert.Contains(gameData.unitPrototypes.Find(u => u.name == "Worker").terraformActions,
+				t => t.Name == "Clear Damage");
+			Assert.True(gameData.techs.Find(t => t.Name == "Nationalism").EnablesConscription);
+			Assert.Equal("plains", gameData.terrainTypes.Find(t => t.Key == "grassland").pollutionEffect);
+		} finally {
+			File.Delete(path);
+		}
+	}
+}

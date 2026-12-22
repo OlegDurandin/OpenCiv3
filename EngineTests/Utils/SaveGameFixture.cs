@@ -12,6 +12,7 @@ public class SaveGameFixture : IDisposable {
 	internal SaveGame saveGame;
 	internal SaveGame standaloneSaveGame;
 	internal BehaviorEngine behaviors;
+	internal SaveGame ruleset;
 
 	const int TestSeed = 123456;
 
@@ -23,7 +24,9 @@ public class SaveGameFixture : IDisposable {
 		standaloneSaveGame = LoadSave(standalone);
 
 		// Standalone and basic modes should use the same set of behaviors
-		behaviors = LoadGameMode(basic).behaviors;
+		GameMode basicMode = LoadGameMode(basic);
+		behaviors = basicMode.behaviors;
+		ruleset = basicMode.Ruleset;
 	}
 
 	private static GameMode LoadGameMode(GameMode.Config gameModeConfig) {

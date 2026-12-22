@@ -1,0 +1,126 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Serilog;
+
+namespace C7GameData.Save;
+
+// Brings a C7 save written by an older build up to date with the ruleset of
+// its game mode.
+//
+// A save carries its own copy of the rules (terrain, techs, units, buildings,
+// terraforms...), so rules added to the ruleset after the save was written
+// never reach it: workers that can't clean pollution, Nationalism without the
+// draft, nukes that are ordinary units. When such a save is loaded, each
+// definition is matched with the ruleset's one of the same id and name, and
+// receives the fields it lacks and the flags and actions it doesn't have yet.
+// Values the save already has are kept, except the Lua hooks of terraforms,
+// which are code rather than scenario data.
+public static class SaveUpgrade {
+	private static readonly ILogger log = Log.ForContext(typeof(SaveUpgrade));
+
+	// Saves written from this revision on already have everything the
+	// ruleset has. Increase it when the ruleset gains something older saves
+	// should pick up.
+	public const int CurrentRevision = 1;
+
+	// Lists of rule definitions. Civilizations are left out on purpose: their
+	// name lists are used up during play.
+	private static readonly string[] DefinitionLists = [
+		"terrainTypes", "terrainImprovements", "resources", "unitPrototypes",
+		"buildings", "experienceLevels", "techs", "citizenTypes", "terraForms",
+		"governments", "difficulties", "worldSizes",
+	];
+
+	private static readonly string[] TerraformHooks = ["validators", "effects", "aiScore"];
+
+	public static bool IsOutdated(SaveGame save) => save.RulesetRevision < CurrentRevision;
+
+	// Returns the save with the ruleset's missing parts filled in, or the save
+	// itself when it's already up to date.
+	public static SaveGame FromRuleset(SaveGame save, SaveGame ruleset) {
+		if (ruleset is null || !IsOutdated(save)) {
+			return save;
+		}
+
+		JsonObject saveJson = save.ToJson();
+		JsonObject rulesetJson = ruleset.ToJson();
+		int changes = 0;
+
+		foreach (string list in DefinitionLists) {
+			if (saveJson[list] is not JsonArray saved || rulesetJson[list] is not JsonArray defined) {
+				continue;
+			}
+			string[] overwritten = list == "terraForms" ? TerraformHooks : [];
+			foreach (JsonObject definition in defined.OfType<JsonObject>()) {
+				if (FindMatch(saved, definition) is JsonObject match) {
+					changes += Merge(match, definition, overwritten);
+				}
+			}
+		}
+		if (saveJson["rules"] is JsonObject rules && rulesetJson["rules"] is JsonObject definedRules) {
+			changes += Merge(rules, definedRules, []);
+		}
+
+		SaveGame upgraded = SaveGame.FromJson(saveJson);
+		upgraded.Codex = save.Codex;
+		upgraded.pediaIcons = save.pediaIcons;
+		upgraded.RulesetRevision = CurrentRevision;
+		log.Information("Upgraded a save from ruleset revision {From} to {To}: {Changes} rule fields updated",
+			save.RulesetRevision, CurrentRevision, changes);
+		return upgraded;
+	}
+
+	private static string Key(JsonObject definition) {
+		foreach (string field in new[] { "id", "key", "name" }) {
+			if (definition[field] is JsonValue value && value.TryGetValue(out string key)) {
+				return key;
+			}
+		}
+		return null;
+	}
+
+	private static JsonObject FindMatch(JsonArray saved, JsonObject definition) {
+		string key = Key(definition);
+		if (key is null) {
+			return null;
+		}
+		string name = definition["name"]?.ToString();
+		return saved.OfType<JsonObject>().FirstOrDefault(candidate =>
+			Key(candidate) == key && (name is null || candidate["name"]?.ToString() == name));
+	}
+
+	// Copies into `saved` what `defined` has and it lacks. Returns the number
+	// of fields changed.
+	private static int Merge(JsonObject saved, JsonObject defined, string[] overwritten) {
+		int changes = 0;
+		foreach ((string field, JsonNode value) in defined.ToList()) {
+			JsonNode current = saved[field];
+			if (overwritten.Contains(field)) {
+				if (!JsonNode.DeepEquals(current, value)) {
+					saved[field] = value?.DeepClone();
+					++changes;
+				}
+			} else if (!saved.ContainsKey(field) || current is null) {
+				saved[field] = value?.DeepClone();
+				++changes;
+			} else if (current is JsonArray currentList && value is JsonArray definedList
+				  && IsStringList(currentList) && IsStringList(definedList)) {
+				HashSet<string> have = currentList.Select(v => v.ToString()).ToHashSet();
+				foreach (JsonNode item in definedList) {
+					if (have.Add(item.ToString())) {
+						currentList.Add(item.DeepClone());
+						++changes;
+					}
+				}
+			} else if (current is JsonObject currentObject && value is JsonObject definedObject) {
+				changes += Merge(currentObject, definedObject, []);
+			}
+		}
+		return changes;
+	}
+
+	private static bool IsStringList(JsonArray list) {
+		return list.All(item => item is JsonValue value && value.TryGetValue(out string _));
+	}
+}
