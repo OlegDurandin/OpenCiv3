@@ -59,6 +59,7 @@ public partial class UnitButtons : VBoxContainer {
 		AddNewButton(specializedControls, C7Action.UnitLoad);
 		AddNewButton(specializedControls, C7Action.UnitUnload);
 		// AddNewButton(specializedControls, "pillage");
+		AddNewButton(specializedControls, C7Action.UnitPillage);
 		AddNewButton(specializedControls, C7Action.UnitBombard);
 		AddNewButton(specializedControls, C7Action.UnitBombing);
 		AddNewButton(specializedControls, C7Action.UnitPrecisionBombing);
@@ -68,6 +69,7 @@ public partial class UnitButtons : VBoxContainer {
 		// AddNewButton(specializedControls, "autobombard");
 		// AddNewButton(specializedControls, "paradrop");
 		//superfortify?
+		AddNewButton(specializedControls, C7Action.UnitUpgrade);
 		AddNewButton(specializedControls, C7Action.UnitBuildArmy);
 		AddNewButton(specializedControls, C7Action.UnitHurryBuilding);
 		AddNewButton(specializedControls, C7Action.UnitScienceAge);
@@ -151,6 +153,15 @@ public partial class UnitButtons : VBoxContainer {
 				value.button.Visible = true;
 			} else {
 				log.Warning("Could not find button " + actionKey);
+			}
+		}
+
+		// The upgrade button says into what and for how much.
+		if (buttonMap.TryGetValue(C7Action.UnitUpgrade, out ButtonAndTooltip upgradeButton) && upgradeButton.button.Visible) {
+			UnitPrototype target = UnitUpgrade.Target(EngineStorage.gameData, unit);
+			if (target != null) {
+				int cost = UnitUpgrade.Cost(unit.owner, unit.unitType, target);
+				upgradeButton.button.TooltipText = TrFormat("Upgrade to {0} ({1} gold)", Tr(target.name), cost);
 			}
 		}
 

@@ -35,6 +35,7 @@ namespace C7Engine {
 				await strategy.PlayUnitTurn(player, unit);
 				player.tileKnowledge.AddTileToKnown(unit.location, recomputeActiveTiles: true);
 			}
+			PlayerAI.PillageEnemySquares(player);
 		}
 
 		private static IBarbarianStrategy SelectStrategy(BarbarianActivity barbarianActivity) {

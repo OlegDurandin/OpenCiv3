@@ -59,6 +59,9 @@ public static class C7Action {
 	public const string UnitBuildBarricade = "unit_build_barricade";
 	public const string UnitAutomate = "unit_automate";
 	public const string UnitAutomatePollution = "unit_automate_pollution";
+	public const string UnitPillage = "unit_pillage";
+	public const string UnitUpgrade = "unit_upgrade";
+	public const string UnitUpgradeAll = "unit_upgrade_all";
 	public const string UnitDisband = "unit_disband";
 	public const string UnitExplore = "unit_explore";
 	public const string UnitFortify = "unit_fortify";
@@ -91,6 +94,8 @@ public static class C7Action {
 		[UnitExplore] = UnitAction.Explore,
 		[UnitAutomate] = UnitAction.Automate,
 		[UnitAutomatePollution] = UnitAction.AutomatePollution,
+		[UnitPillage] = UnitAction.Pillage,
+		[UnitUpgrade] = UnitAction.Upgrade,
 		[UnitBuildArmy] = UnitAction.BuildArmy,
 		[UnitHurryBuilding] = UnitAction.HurryBuilding,
 		[UnitScienceAge] = UnitAction.ScienceAge,
@@ -119,6 +124,8 @@ public static class C7Action {
 		[UnitBuildBarricade] = "Build Barricade",
 		[UnitAutomate] = "Automate",
 		[UnitAutomatePollution] = "Automate Worker (Pollution Only)",
+		[UnitPillage] = "Pillage",
+		[UnitUpgrade] = "Upgrade",
 		[UnitDisband] = "Disband",
 		[UnitExplore] = "Explore",
 		[UnitFortify] = "Fortify",

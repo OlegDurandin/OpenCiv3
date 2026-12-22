@@ -38,6 +38,8 @@ namespace C7GameData {
 		public int TurnPenaltyForEachHurrySacrifice;
 		// How long each drafted citizen keeps one citizen unhappy (BIQ RULE).
 		public int TurnPenaltyForEachDraftedCitizen = 20;
+		// Gold per shield of difference when upgrading a unit (BIQ RULE).
+		public int UpgradeCost = 3;
 		// The smallest city that may draft (Civilopedia: "not less than 7").
 		public int DraftMinimumCitySize = 7;
 		public int MaximumLevel1CitySize;
