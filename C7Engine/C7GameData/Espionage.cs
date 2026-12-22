@@ -35,6 +35,10 @@ namespace C7GameData;
 //   city, -20 for a courthouse, -40 for the capital and +20 for a citizen of
 //   our nationality. The city joins us when at least 3 in 4 citizens are
 //   swayed. Cities of a Democracy are immune; propaganda is never caught.
+//   When the city holds, the swayed citizens are confused: "Each will give
+//   1 unhappy face", one fewer each turn, and new propaganda raises their
+//   number to the newly swayed rather than adding to it (Oystein, same
+//   study).
 // - A mission that is caught is an international incident: the planted spy
 //   is lost, and the rival "is likely to treat your treachery as an act of
 //   war" (the manual), unless the two are good friends.
@@ -314,7 +318,10 @@ public static class Espionage {
 				result.cityJoined = result.citizensSwayed * 4 >= city.residents.Count * 3;
 				result.succeeded = result.cityJoined;
 				if (result.cityJoined) {
+					city.confusedCitizens = 0;
 					CityInteractions.FlipCity(city, actor);
+				} else {
+					city.confusedCitizens = Math.Max(city.confusedCitizens, result.citizensSwayed);
 				}
 				break;
 			case Mission.ExposeSpy:
@@ -370,6 +377,9 @@ public static class Espionage {
 					r.plantSpyFailed = false;
 				}
 			}
+		}
+		foreach (City city in gameData.cities.Where(c => c.confusedCitizens > 0)) {
+			city.confusedCitizens--;
 		}
 	}
 }

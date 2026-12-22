@@ -181,6 +181,36 @@ public class EspionageTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void FailedPropagandaLeavesTheSwayedConfusedForATime() {
+		BuildIntelligenceAgency();
+		GiveSpy();
+		actor.government = GovernmentNamed("Despotism");
+		target.government = GovernmentNamed("Despotism");
+		while (town.residents.Count < 4) {
+			town.residents.Add(new CityResident { nationality = target.civilization, city = town, citizenType = town.residents[0].citizenType });
+		}
+		// Our own nationals are easier to sway: only this one is.
+		town.residents[0].nationality = actor.civilization;
+		int others = Espionage.PropagandaChance(gameData, actor, town, town.residents[1]);
+		Random oneSwayed = new FixedRandom((others + 10) / 100.0);
+
+		Espionage.Result result = Espionage.Execute(gameData, actor, target, Mission.Propaganda, town, Risk.Immediate, oneSwayed);
+
+		Assert.False(result.cityJoined);
+		Assert.Equal(1, result.citizensSwayed);
+		Assert.Equal(target, town.owner);
+		Assert.Equal(1, town.confusedCitizens);
+
+		// Not added to: raised to the newly swayed, or kept.
+		town.confusedCitizens = 3;
+		Espionage.Execute(gameData, actor, target, Mission.Propaganda, town, Risk.Immediate, oneSwayed);
+		Assert.Equal(3, town.confusedCitizens);
+
+		Espionage.DoTurn(gameData, Unlucky);
+		Assert.Equal(2, town.confusedCitizens);
+	}
+
+	[Fact]
 	public void ExposingASpyNeedsOneToExpose() {
 		BuildIntelligenceAgency();
 		GiveSpy();

@@ -84,6 +84,10 @@ namespace C7GameData {
 		// unhappy as well, in addition to the time penalty.
 		public int turnsOfUnhappinessDueToPopRushing = 0;
 
+		// Citizens a failed propaganda left confused: an unhappy face each,
+		// one fewer every turn (see Espionage).
+		public int confusedCitizens = 0;
+
 		public bool isInCivilDisorder = false;
 		public bool hasFreshwaterAccess => location.BordersRiver() || location.NeighborsFreshWater();
 		public int goldOnDestruction => (int)((float)owner.gold * residents.Count / owner.cities.Sum(c => c.residents.Count()));
@@ -1184,6 +1188,7 @@ namespace C7GameData {
 
 			// TODO: add penalty for drafting
 			contentToHappyMoves -= WarWeariness.UnhappyCitizens(this);
+			contentToHappyMoves -= confusedCitizens;
 			// TODO: add penalty for aggression against home country
 
 			// Building happiness/unhappiness, which only affects the unhappy to
