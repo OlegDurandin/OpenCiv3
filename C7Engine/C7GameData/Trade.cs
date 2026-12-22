@@ -198,6 +198,9 @@ public static class Trade {
 				List<MultiTurnDeal> ended = relationship.multiTurnDeals
 					.Where(d => d.dealSubType != DealSubType.Peace && !Treaties.IsAgreement(d) && d.TurnsRemaining(gameData.turn) <= 0)
 					.ToList();
+				if (player.isHuman && ended.Count > 0) {
+					new MsgDealsEnded(player, other, ended).send();
+				}
 				foreach (MultiTurnDeal deal in ended) {
 					relationship.multiTurnDeals.Remove(deal);
 					if (!player.isHuman && other.isHuman) {

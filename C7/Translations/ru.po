@@ -883,6 +883,18 @@ msgstr "Досрочно расторгнуть: {0}."
 msgid "The {0} have cancelled an agreement with us: {1}."
 msgstr "{0} расторгли соглашение с нами: {1}."
 
+#: res://Game_EmitMessages.cs
+msgid "Our deals with {0} have run their course: {1}."
+msgstr "Истёк срок сделок с цивилизацией {0}: {1}."
+
+#: res://Game_EmitMessages.cs
+msgid "we gave {0}"
+msgstr "мы давали {0}"
+
+#: res://Game_EmitMessages.cs
+msgid "they gave {0}"
+msgstr "они давали {0}"
+
 #. {0} is the leader, {1} the civilization (plural noun).
 #: res://Game_EmitMessages.cs
 msgid "{0} of the {1} demands that we withdraw our troops from their territory, or declare war!"
