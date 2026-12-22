@@ -613,6 +613,10 @@ namespace C7GameData {
 					favoriteGovernment = GovernmentName(race.FavoriteGovernment),
 					kingUnit = race.UnitTypeForKing >= 0 && race.UnitTypeForKing < theBiq.Prto.Length ? theBiq.Prto[race.UnitTypeForKing].Name : null,
 					shunnedGovernment = GovernmentName(race.ShunnedGovernment),
+					cultureOften = race.CultureOften,
+					cultureNever = race.CultureNever,
+					noWonders = race.NoWonders,
+					noSmallWonders = race.NoSmallWonders,
 				};
 				foreach (RACE_City city in theBiq.RaceCityName[i]) {
 					civ.cityNames.Add(city.Name);
