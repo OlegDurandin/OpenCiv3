@@ -165,6 +165,25 @@ public partial class UnitLayer : LooseLayer {
 		return tileCenter + animOffset + flicOffsetWithAlignedFrame - (flicOriginalSize / 2);
 	}
 
+	private C7Animation volcanoSmokeAnim;
+
+	// The volcano's art rises above its square, with the crater some 40
+	// pixels over the square's centre; the smoke rises from there.
+	private static readonly Vector2 VolcanoSmokeRise = new(0, -72);
+
+	private C7Animation VolcanoSmoke(LooseView looseView) {
+		return volcanoSmokeAnim ??= new C7Animation(looseView.mapView.game.animationController.civ3AnimData, AnimatedEffect.VolcanoSmoke);
+	}
+
+	// The smoke loops on the wall clock.
+	private static float SmokeProgress(C7Animation smoke) {
+		double durationMs = smoke.getDuration();
+		if (durationMs <= 0) {
+			return 0;
+		}
+		return (float)(Time.GetTicksMsec() % durationMs / durationMs);
+	}
+
 	public void drawEffectAnimFrame(LooseView looseView, C7Animation anim, float progress, Vector2 tileCenter) {
 		AnimationInstance inst = getBlankAnimationInstance(looseView);
 		inst.sprite.ZIndex = effectAnimZIndex;
@@ -265,6 +284,11 @@ public partial class UnitLayer : LooseLayer {
 		if (tileEffect != null) {
 			(_, float progress, _) = looseView.mapView.game.animationController.animTracker.getCurrentActionAndProgress(tile);
 			drawEffectAnimFrame(looseView, tileEffect, progress, tileCenter);
+		} else if (Volcanoes.IsActive(gameData, tile) && looseView.mapView.game.controller.tileKnowledge.isTileKnown(tile)) {
+			// An active volcano smokes until it erupts (Civilopedia: a black
+			// cloud of smoke may show some turns before).
+			C7Animation smoke = VolcanoSmoke(looseView);
+			drawEffectAnimFrame(looseView, smoke, SmokeProgress(smoke), tileCenter + VolcanoSmokeRise);
 		}
 
 		if (!UnitsVisible(gameData, looseView.mapView.game.controller, tile)) {

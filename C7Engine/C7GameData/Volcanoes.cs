@@ -87,6 +87,7 @@ public static class Volcanoes {
 			hit.Add(slopes[random.Next(slopes.Count)]);
 		}
 
+		volcano.Animate(AnimatedEffect.Eruption);
 		TellThoseWhoKnow(gameData, volcano, Tr("The volcano has erupted!"));
 
 		HashSet<Player> burned = [];

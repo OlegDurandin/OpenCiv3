@@ -287,6 +287,8 @@ public partial class C7Animation {
 		{ AnimatedEffect.WaterMiss, "Trajectory" },
 		{ AnimatedEffect.Nuclear  , "Bombs" },
 		{ AnimatedEffect.MissileDefense, "SDI" },
+		{ AnimatedEffect.Eruption, "Eruption" },
+		{ AnimatedEffect.VolcanoSmoke, "Smolder" },
 	};
 
 	public static readonly Dictionary<AnimatedEffect, string> effectINIFileNames = new Dictionary<AnimatedEffect, string>
@@ -299,12 +301,17 @@ public partial class C7Animation {
 		{ AnimatedEffect.WaterMiss, "water miss.ini" },
 		{ AnimatedEffect.Nuclear  , "Bombs.INI" },
 		{ AnimatedEffect.MissileDefense, "SDI.INI" },
+		{ AnimatedEffect.Eruption, "Eruption.ini" },
+		{ AnimatedEffect.VolcanoSmoke, "Smolder.INI" },
 	};
 
 	// The effects whose INI files keep them under another action than DEATH:
-	// the mushroom cloud is the "victory" of Bombs.INI.
+	// the mushroom cloud is the "victory" of Bombs.INI; Conquests' eruption
+	// and volcano smoke are the default of theirs.
 	private static readonly Dictionary<AnimatedEffect, MapUnit.AnimatedAction> effectActions = new() {
 		{ AnimatedEffect.Nuclear, MapUnit.AnimatedAction.VICTORY },
+		{ AnimatedEffect.Eruption, MapUnit.AnimatedAction.DEFAULT },
+		{ AnimatedEffect.VolcanoSmoke, MapUnit.AnimatedAction.DEFAULT },
 	};
 
 	public C7Animation(AnimationManager civ3AnimData, AnimatedEffect effect) {
