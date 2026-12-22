@@ -347,6 +347,10 @@ textures.icons = {
 	  path = CITY_SCREEN_ICONS,
 	  crop_region = { 284, 7, 20, 20 },
   },
+  pollution = {
+    path = CITY_SCREEN_ICONS,
+    crop_region = { 342, 1, 30, 30 },
+  },
   no_food = {
 	  path = CITY_SCREEN_ICONS,
 	  crop_region = { 315, 7, 20, 20 },

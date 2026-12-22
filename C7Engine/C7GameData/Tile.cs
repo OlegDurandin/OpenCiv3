@@ -628,6 +628,21 @@ namespace C7GameData {
 			}
 		}
 
+		// Pollution falls on the square: it yields nothing until cleaned.
+		public void Pollute() {
+			if (HasPollution()) {
+				return;
+			}
+			TerrainImprovement pollution = EngineStorage.gameData.terrainImprovements.Find(i => i.key == POLLUTION);
+			if (pollution == null) {
+				return;
+			}
+			overlays.Add(pollution);
+			foreach (Player player in EngineStorage.gameData.players.Where(p => p.tileKnowledge.isActiveTile(this))) {
+				player.tileKnowledge.TileSeen(this);
+			}
+		}
+
 		public bool HasImprovements => overlays.HasBeenImproved();
 
 		public bool IsOwnedByPlayer(Player player) {
