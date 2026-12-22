@@ -10906,7 +10906,8 @@
         "religious",
         "industrious"
       ],
-      "isBarbarian": false
+      "isBarbarian": false,
+      "cultureOften": true
     },
     {
       "name": "Greece",
@@ -10979,7 +10980,8 @@
         "commercial",
         "scientific"
       ],
-      "isBarbarian": false
+      "isBarbarian": false,
+      "cultureOften": true
     },
     {
       "name": "Babylon",
@@ -11110,7 +11112,8 @@
         "militaristic",
         "scientific"
       ],
-      "isBarbarian": false
+      "isBarbarian": false,
+      "cultureOften": true
     },
     {
       "name": "Russia",
@@ -11337,7 +11340,8 @@
         "expansionist",
         "industrious"
       ],
-      "isBarbarian": false
+      "isBarbarian": false,
+      "cultureOften": true
     },
     {
       "name": "Japan",
@@ -11460,7 +11464,8 @@
         "commercial",
         "industrious"
       ],
-      "isBarbarian": false
+      "isBarbarian": false,
+      "cultureOften": true
     },
     {
       "name": "India",
@@ -11522,7 +11527,8 @@
         "commercial",
         "religious"
       ],
-      "isBarbarian": false
+      "isBarbarian": false,
+      "cultureOften": true
     },
     {
       "name": "Persia",
@@ -11865,7 +11871,8 @@
         "commercial",
         "seafaring"
       ],
-      "isBarbarian": false
+      "isBarbarian": false,
+      "cultureOften": true
     },
     {
       "name": "Mongols",
@@ -12006,7 +12013,8 @@
         "religious",
         "seafaring"
       ],
-      "isBarbarian": false
+      "isBarbarian": false,
+      "cultureOften": true
     },
     {
       "name": "Scandinavia",
@@ -12224,7 +12232,8 @@
         "religious",
         "agricultural"
       ],
-      "isBarbarian": false
+      "isBarbarian": false,
+      "cultureOften": true
     },
     {
       "name": "Arabia",
@@ -12291,7 +12300,8 @@
         "expansionist",
         "religious"
       ],
-      "isBarbarian": false
+      "isBarbarian": false,
+      "cultureOften": true
     },
     {
       "name": "Carthage",
@@ -12497,7 +12507,8 @@
         "scientific",
         "agricultural"
       ],
-      "isBarbarian": false
+      "isBarbarian": false,
+      "cultureOften": true
     },
     {
       "name": "Hittites",
@@ -12771,7 +12782,8 @@
         "scientific",
         "seafaring"
       ],
-      "isBarbarian": false
+      "isBarbarian": false,
+      "cultureOften": true
     },
     {
       "name": "Inca",
@@ -12838,7 +12850,8 @@
         "expansionist",
         "agricultural"
       ],
-      "isBarbarian": false
+      "isBarbarian": false,
+      "cultureOften": true
     },
     {
       "name": "Maya",
@@ -12901,7 +12914,8 @@
         "industrious",
         "agricultural"
       ],
-      "isBarbarian": false
+      "isBarbarian": false,
+      "cultureOften": true
     }
   ],
   "cultureGroups": [

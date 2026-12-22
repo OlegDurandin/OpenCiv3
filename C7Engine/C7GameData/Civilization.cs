@@ -90,6 +90,14 @@ namespace C7GameData {
 		public string favoriteGovernment;
 		public string shunnedGovernment;
 
+		// The editor's civilization governor: whether the AI leading this
+		// civilization builds culture often or never, and whether it never
+		// builds great or small wonders.
+		public bool cultureOften;
+		public bool cultureNever;
+		public bool noWonders;
+		public bool noSmallWonders;
+
 		// The name of the unit that is this civilization's king under
 		// regicide (the BIQ's king unit of the civ, e.g. Caesar for Rome).
 		public string kingUnit;

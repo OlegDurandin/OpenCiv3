@@ -615,6 +615,7 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			CheckPlayableCivs(name, game);
 			CheckAlliances(name, gd);
 			CheckStartingUnits(name, game);
+			CheckGovernors(name, game);
 
 			// Check that the human player has at least one settler or city in
 			// each scenario, when looking at the SaveGame.
@@ -820,6 +821,22 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			// Romans, who start with a Citizen instead.
 			string settler = game.UnitPrototypes.Find(p => p.civilopediaEntry == "PRTO_Settler").name;
 			Assert.Equal(13 + 7, game.Units.Count(u => u.prototype == settler));
+		}
+	}
+
+	// The editor's civilization governor: the barbarian peoples of Rise of
+	// Rome build no wonders, the colonial powers of the Age of Discovery no
+	// culture.
+	private void CheckGovernors(string name, SaveGame game) {
+		Civilization Civ(string entry) => game.Civilizations.First(c => c.civilopediaEntry == entry);
+		if (name == "2 Rise of Rome.biq") {
+			Assert.True(Civ("RACE_Vikings").noWonders);
+			Assert.True(Civ("RACE_Vikings").noSmallWonders);
+			Assert.False(Civ("RACE_ROMANS").noWonders);
+		}
+		if (name == "6 Age of Discovery.biq") {
+			Assert.True(Civ("RACE_ENGLISH").cultureNever);
+			Assert.False(Civ("RACE_ENGLISH").cultureOften);
 		}
 	}
 

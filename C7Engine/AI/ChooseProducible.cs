@@ -278,6 +278,9 @@ namespace C7Engine {
 		}
 
 		private static float ScoreBuilding(ProducibleStats stats, City city, Player player, Building building) {
+			if (Forbidden(player, building)) {
+				return int.MinValue;
+			}
 			bool atWar = IsInAnyWar(player, EngineStorage.gameData.players);
 			float pollutionPointWeight = 10;
 
@@ -377,6 +380,7 @@ namespace C7Engine {
 				score += (city.residents.Count / 5) * (atWar ? 3 : 1);
 			}
 
+			score += CultureScore(city, player, building);
 			score += SpaceRaceScore(player, building);
 
 			// Penalize more expensive buildings.
@@ -396,6 +400,51 @@ namespace C7Engine {
 			}
 
 			return score;
+		}
+
+		// The civilization governor of the editor: "No Wonders: The AI will
+		// never build Wonders in any of its cities", and the same for Small
+		// Wonders.
+		internal static bool Forbidden(Player player, Building building) {
+			Civilization civ = player.civilization;
+			if (civ == null) {
+				return false;
+			}
+			return (civ.noWonders && building.greatWonderProperties != null)
+				|| (civ.noSmallWonders && building.isSmallWonder);
+		}
+
+		// Culture for its own sake, besides the borders it pushes out (our
+		// weights): it guards against culture flips and leads to the cultural
+		// victory. A civilization the editor tells to build culture often
+		// values it twice as much, one told never to build it not at all.
+		// With the cultural victory in play, a side leading in culture or
+		// halfway to the goal wants more of it, and its most cultured city
+		// even more once it is a quarter of the way to the one-city win.
+		public const float CulturePointWeight = 2;
+
+		internal static float CultureScore(City city, Player player, Building building) {
+			if (building.culturePerTurn <= 0 || player.civilization?.cultureNever == true) {
+				return 0;
+			}
+			float weight = CulturePointWeight * (player.civilization?.cultureOften == true ? 2 : 1);
+
+			GameData gameData = EngineStorage.gameData;
+			CulturalVictory cultural = gameData.victories?.OfType<CulturalVictory>().FirstOrDefault();
+			if (cultural != null) {
+				VictoryStatus status = cultural.Evaluate(player, gameData);
+				if (status.CivCulture > 0 && status.CivCulture >= status.StrongestRivalCulture) {
+					weight *= 1.5f;
+				}
+				if (status.CivCultureNeeded > 0 && status.CivCulture * 2L >= status.CivCultureNeeded) {
+					weight *= 1.5f;
+				}
+				bool mostCultured = player.cities.All(c => c.GetCulture() <= city.GetCulture());
+				if (mostCultured && status.CityCultureNeeded > 0 && city.GetCulture() * 4L >= status.CityCultureNeeded) {
+					weight *= 1.5f;
+				}
+			}
+			return building.culturePerTurn * weight;
 		}
 
 		// The space race (our weights): the Apollo Program opens it, and each
