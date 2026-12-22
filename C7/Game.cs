@@ -1488,11 +1488,13 @@ public partial class Game : Node {
 		}
 
 		if (currentAction == C7Action.UnitSentry) {
-			// unimplemented
+			MapUnit sentry = CurrentlySelectedUnit;
+			new ActionToEngineMsg(() => sentry.Sentry()).send();
 		}
 
 		if (currentAction == C7Action.UnitSentryEnemyOnly) {
-			// unimplemented
+			MapUnit sentry = CurrentlySelectedUnit;
+			new ActionToEngineMsg(() => sentry.Sentry(enemyOnly: true)).send();
 		}
 
 		if (currentAction == C7Action.UnitBuildCity && CurrentlySelectedUnit.canBuildCity()) {

@@ -14,7 +14,7 @@ namespace C7GameData.Save {
 		public List<TileLocation> path;
 		public int hitPointsRemaining;
 		public float movePointsRemaining;
-		public string action; // "fortified" or "airSuperiority"
+		public string action; // "fortified", "airSuperiority", "sentry" or "sentryEnemyOnly"
 		public TileDirection facingDirection = TileDirection.SOUTHEAST;
 		public string experience;
 		public float WorkerProgressTowardsJob;
@@ -24,6 +24,8 @@ namespace C7GameData.Save {
 		// True for multiple types of automation, including worker automation
 		// and automated exploring.
 		public bool isAutomated;
+		// Which automation, to restart it after loading.
+		public MapUnit.AutomationMode automation;
 
 		// Civ3 allows one attack per turn for units without Blitz.
 		public bool hasAttackedThisTurn;
@@ -54,9 +56,12 @@ namespace C7GameData.Save {
 				path = unit.path.path.ToList().ConvertAll(tile => new TileLocation(tile));
 			}
 			hitPointsRemaining = unit.hitPointsRemaining;
-			action = unit.isFortified ? "fortified" : unit.onAirSuperiority ? "airSuperiority" : "";
+			action = unit.isFortified ? "fortified" : unit.onAirSuperiority ? "airSuperiority"
+				: unit.sentry == MapUnit.SentryMode.Any ? "sentry"
+				: unit.sentry == MapUnit.SentryMode.EnemyOnly ? "sentryEnemyOnly" : "";
 			hasInterceptedThisTurn = unit.hasInterceptedThisTurn;
 			isAutomated = unit.isAutomated;
+			automation = unit.automation;
 			hasAttackedThisTurn = unit.hasAttackedThisTurn;
 			hasProducedLeader = unit.hasProducedLeader;
 			isScientificLeader = unit.isScientificLeader;
@@ -82,8 +87,11 @@ namespace C7GameData.Save {
 				movementPoints = new MovementPoints(),
 				isFortified = action == "fortified",
 				onAirSuperiority = action == "airSuperiority",
+				sentry = action == "sentry" ? MapUnit.SentryMode.Any
+					: action == "sentryEnemyOnly" ? MapUnit.SentryMode.EnemyOnly : MapUnit.SentryMode.None,
 				hasInterceptedThisTurn = hasInterceptedThisTurn,
 				isAutomated = isAutomated,
+				automation = automation,
 				hasAttackedThisTurn = hasAttackedThisTurn,
 				hasProducedLeader = hasProducedLeader,
 				isScientificLeader = isScientificLeader,

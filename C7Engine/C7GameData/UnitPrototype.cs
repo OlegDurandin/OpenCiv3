@@ -34,6 +34,9 @@ namespace C7GameData {
 		AutomatePollution,
 		Pillage,
 		Upgrade,
+		Sentry,
+		// Not a BIQ order: any unit that can stand sentry can do it.
+		SentryEnemyOnly,
 	}
 
 	public struct ItemContext(UnitPrototype proto, Player player) {

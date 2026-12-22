@@ -30,6 +30,8 @@ public partial class MapUnit {
 	}
 
 	public void OnEnterTile(Tile tile) {
+		WakeSentriesAround(tile);
+
 		//Add to player knowledge of tiles
 		owner.tileKnowledge.AddTileToKnown(tile, recomputeActiveTiles: true);
 
@@ -104,6 +106,7 @@ public partial class MapUnit {
 
 	public void Fortify() {
 		ResetFacingDirection();
+		sentry = SentryMode.None;
 		isFortified = true;
 		animate(MapUnit.AnimatedAction.FORTIFY);
 	}
@@ -111,11 +114,24 @@ public partial class MapUnit {
 	public void Wake() {
 		isFortified = false;
 		onAirSuperiority = false;
+		sentry = SentryMode.None;
 	}
+
+	// Which automation the unit is under, so that a loaded game can give it
+	// its unit AI back (the AI itself isn't saved).
+	public enum AutomationMode {
+		None,
+		Worker,
+		PollutionCleanup,
+		Explore,
+	}
+
+	public AutomationMode automation = AutomationMode.None;
 
 	public void Automate() {
 		Wake();
 		isAutomated = true;
+		automation = AutomationMode.Worker;
 		WorkerAIData? maybeAiData = WorkerAI.MakeAiData(this, owner);
 		if (maybeAiData == null) {
 			log.Information($"Could not find anything to automate for {this} owned by {owner}");
@@ -134,6 +150,7 @@ public partial class MapUnit {
 		}
 		Wake();
 		isAutomated = true;
+		automation = AutomationMode.PollutionCleanup;
 		WorkerAIData? maybeAiData = WorkerAI.MakeAiData(this, owner, pollutionOnly: true);
 		if (maybeAiData == null) {
 			log.Information($"No pollution for {this} owned by {owner} to clean up");
@@ -147,6 +164,7 @@ public partial class MapUnit {
 	public void Explore() {
 		Wake();
 		isAutomated = true;
+		automation = AutomationMode.Explore;
 		ExplorerAIData? maybeAiData = ExplorerAI.MaybeMakeAiData(this, owner);
 		if (maybeAiData == null) {
 			log.Information($"Could not find anything to explore for {this} owned by {owner}");
@@ -183,9 +201,8 @@ public partial class MapUnit {
 
 	public async void PlayAutomatedTurn() {
 		if (currentAI == null) {
-			// TODO: handle giving automated workers from loaded saves the
-			// proper unit ai.
-			isAutomated = false;
+			// A unit automated in a loaded game: start its automation again.
+			ResumeAutomation();
 			return;
 		}
 		UnitAI.Result result = await currentAI.PlayTurn(owner, this);
@@ -202,6 +219,21 @@ public partial class MapUnit {
 		// Do nothing after an error so control returns to the player, and
 		// nothing after an progress result, so that next turn continues the
 		// AI action.
+	}
+
+	// Saves from before the mode was saved, and Civ3 saves, only say the
+	// unit is automated: a worker works, anything else explores.
+	private void ResumeAutomation() {
+		AutomationMode mode = automation != AutomationMode.None ? automation
+			: unitType.isWorker ? AutomationMode.Worker
+			: canExplore() ? AutomationMode.Explore
+			: AutomationMode.None;
+		switch (mode) {
+			case AutomationMode.Worker: Automate(); break;
+			case AutomationMode.PollutionCleanup: AutomatePollutionCleanup(); break;
+			case AutomationMode.Explore: Explore(); break;
+			default: isAutomated = false; break;
+		}
 	}
 
 	public async Task PerformBusyAction() {
