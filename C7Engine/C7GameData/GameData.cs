@@ -291,6 +291,13 @@ namespace C7GameData {
 				} else {
 					new MsgCivilizationDestroyed(EngineStorage.uiControllerID, player.civilization).send();
 				}
+
+				// "If at any time you are the only civilization left
+				// standing, you're proclaimed ruler of the world" (manual
+				// p. 175): no need to wait for the end of the turn.
+				if (victories.Any(v => v is ConquestVictory)) {
+					TurnHandling.CheckVictory(this);
+				}
 			}
 		}
 
