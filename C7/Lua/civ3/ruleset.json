@@ -6563,6 +6563,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -6601,6 +6604,9 @@
       "unproducible": true,
       "categories": [
         "Land"
+      ],
+      "flags": [
+        "king"
       ],
       "actions": [
         "hold",
@@ -6641,6 +6647,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -6679,6 +6688,9 @@
       "unproducible": true,
       "categories": [
         "Land"
+      ],
+      "flags": [
+        "king"
       ],
       "actions": [
         "hold",
@@ -6719,6 +6731,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -6757,6 +6772,9 @@
       "unproducible": true,
       "categories": [
         "Land"
+      ],
+      "flags": [
+        "king"
       ],
       "actions": [
         "hold",
@@ -6797,6 +6815,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -6835,6 +6856,9 @@
       "unproducible": true,
       "categories": [
         "Land"
+      ],
+      "flags": [
+        "king"
       ],
       "actions": [
         "hold",
@@ -6875,6 +6899,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -6913,6 +6940,9 @@
       "unproducible": true,
       "categories": [
         "Land"
+      ],
+      "flags": [
+        "king"
       ],
       "actions": [
         "hold",
@@ -6953,6 +6983,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -6991,6 +7024,9 @@
       "unproducible": true,
       "categories": [
         "Land"
+      ],
+      "flags": [
+        "king"
       ],
       "actions": [
         "hold",
@@ -7031,6 +7067,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -7069,6 +7108,9 @@
       "unproducible": true,
       "categories": [
         "Land"
+      ],
+      "flags": [
+        "king"
       ],
       "actions": [
         "hold",
@@ -7109,6 +7151,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -7147,6 +7192,9 @@
       "unproducible": true,
       "categories": [
         "Land"
+      ],
+      "flags": [
+        "king"
       ],
       "actions": [
         "hold",
@@ -7187,6 +7235,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -7225,6 +7276,9 @@
       "unproducible": true,
       "categories": [
         "Land"
+      ],
+      "flags": [
+        "king"
       ],
       "actions": [
         "hold",
@@ -7265,6 +7319,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -7303,6 +7360,9 @@
       "unproducible": true,
       "categories": [
         "Land"
+      ],
+      "flags": [
+        "king"
       ],
       "actions": [
         "hold",
@@ -7343,6 +7403,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -7381,6 +7444,9 @@
       "unproducible": true,
       "categories": [
         "Land"
+      ],
+      "flags": [
+        "king"
       ],
       "actions": [
         "hold",
@@ -7421,6 +7487,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -7459,6 +7528,9 @@
       "unproducible": true,
       "categories": [
         "Land"
+      ],
+      "flags": [
+        "king"
       ],
       "actions": [
         "hold",
@@ -7609,6 +7681,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -7648,6 +7723,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -7686,6 +7764,9 @@
       "unproducible": true,
       "categories": [
         "Land"
+      ],
+      "flags": [
+        "king"
       ],
       "actions": [
         "hold",
@@ -7836,6 +7917,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -7957,6 +8041,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -7996,6 +8083,9 @@
       "categories": [
         "Land"
       ],
+      "flags": [
+        "king"
+      ],
       "actions": [
         "hold",
         "wait",
@@ -8034,6 +8124,9 @@
       "unproducible": true,
       "categories": [
         "Land"
+      ],
+      "flags": [
+        "king"
       ],
       "actions": [
         "hold",
@@ -10663,6 +10756,7 @@
       "aggression": 1,
       "favoriteGovernment": "Republic",
       "shunnedGovernment": "Communism",
+      "kingUnit": "Caesar",
       "leaderArtFile": "art\\advisors\\CE_all.pcx",
       "cityNames": [
         "Rome",
@@ -10750,6 +10844,7 @@
       "aggression": 0,
       "favoriteGovernment": "Despotism",
       "shunnedGovernment": "Republic",
+      "kingUnit": "Cleopatra",
       "leaderArtFile": "art\\advisors\\CL_all.pcx",
       "cityNames": [
         "Thebes",
@@ -10820,6 +10915,7 @@
       "aggression": 0,
       "favoriteGovernment": "Democracy",
       "shunnedGovernment": "Despotism",
+      "kingUnit": "Alexander",
       "leaderArtFile": "art\\advisors\\AL_all.pcx",
       "cityNames": [
         "Athens",
@@ -10892,6 +10988,7 @@
       "aggression": 0,
       "favoriteGovernment": "Monarchy",
       "shunnedGovernment": "Despotism",
+      "kingUnit": "Hammurabi",
       "leaderArtFile": "art\\advisors\\HA_all.pcx",
       "cityNames": [
         "Babylon",
@@ -10960,6 +11057,7 @@
       "aggression": 2,
       "favoriteGovernment": "Republic",
       "shunnedGovernment": "Communism",
+      "kingUnit": "Bismarck",
       "leaderArtFile": "art\\advisors\\BS_all.pcx",
       "cityNames": [
         "Berlin",
@@ -11021,6 +11119,7 @@
       "aggression": 1,
       "favoriteGovernment": "Communism",
       "shunnedGovernment": "Democracy",
+      "kingUnit": "Catherine",
       "leaderArtFile": "art\\advisors\\CA_all.pcx",
       "cityNames": [
         "Moscow",
@@ -11101,6 +11200,7 @@
       "aggression": -1,
       "favoriteGovernment": "Communism",
       "shunnedGovernment": "Feudalism",
+      "kingUnit": "Mao",
       "leaderArtFile": "art\\advisors\\MO_all.pcx",
       "cityNames": [
         "Beijing",
@@ -11161,6 +11261,7 @@
       "aggression": 0,
       "favoriteGovernment": "Democracy",
       "shunnedGovernment": "Communism",
+      "kingUnit": "Lincoln",
       "leaderArtFile": "art\\advisors\\AB_all.pcx",
       "cityNames": [
         "Washington",
@@ -11245,6 +11346,7 @@
       "aggression": 1,
       "favoriteGovernment": "Feudalism",
       "shunnedGovernment": "Republic",
+      "kingUnit": "Tokugawa",
       "leaderArtFile": "art\\advisors\\TO_all.pcx",
       "cityNames": [
         "Kyoto",
@@ -11307,6 +11409,7 @@
       "aggression": -2,
       "favoriteGovernment": "Republic",
       "shunnedGovernment": "Fascism",
+      "kingUnit": "Joan d'Arc",
       "leaderArtFile": "art\\advisors\\JO_all.pcx",
       "cityNames": [
         "Paris",
@@ -11366,6 +11469,7 @@
       "aggression": -2,
       "favoriteGovernment": "Democracy",
       "shunnedGovernment": "Despotism",
+      "kingUnit": "Gandhi",
       "leaderArtFile": "art\\advisors\\GH_all.pcx",
       "cityNames": [
         "Delhi",
@@ -11427,6 +11531,7 @@
       "aggression": 1,
       "favoriteGovernment": "Monarchy",
       "shunnedGovernment": "Republic",
+      "kingUnit": "Xerxes",
       "leaderArtFile": "art\\advisors\\XE_all.pcx",
       "cityNames": [
         "Persepolis",
@@ -11495,6 +11600,7 @@
       "aggression": 1,
       "favoriteGovernment": "Despotism",
       "shunnedGovernment": "Monarchy",
+      "kingUnit": "Montezuma",
       "leaderArtFile": "art\\advisors\\MN_all.pcx",
       "cityNames": [
         "Tenochtitlan",
@@ -11574,6 +11680,7 @@
       "aggression": 2,
       "favoriteGovernment": "Despotism",
       "shunnedGovernment": "Republic",
+      "kingUnit": "Shaka",
       "leaderArtFile": "art\\advisors\\ZU_all.pcx",
       "cityNames": [
         "Zimbabwe",
@@ -11627,6 +11734,7 @@
       "aggression": -1,
       "favoriteGovernment": "Communism",
       "shunnedGovernment": "Monarchy",
+      "kingUnit": "Hiawatha",
       "leaderArtFile": "art\\advisors\\HI_all.pcx",
       "cityNames": [
         "Salamanca",
@@ -11694,6 +11802,7 @@
       "aggression": 0,
       "favoriteGovernment": "Democracy",
       "shunnedGovernment": "Fascism",
+      "kingUnit": "Elizabeth",
       "leaderArtFile": "art\\advisors\\LZ_all.pcx",
       "cityNames": [
         "London",
@@ -11765,6 +11874,7 @@
       "aggression": 2,
       "favoriteGovernment": "Despotism",
       "shunnedGovernment": "Democracy",
+      "kingUnit": "Temujin",
       "leaderArtFile": "art\\advisors\\x_temujin advisor.pcx",
       "cityNames": [
         "Karakorum",
@@ -11834,6 +11944,7 @@
       "aggression": 0,
       "favoriteGovernment": "Monarchy",
       "shunnedGovernment": "Despotism",
+      "kingUnit": "Isabella",
       "leaderArtFile": "art\\advisors\\x_isabell advisor.pcx",
       "cityNames": [
         "Madrid",
@@ -11904,6 +12015,7 @@
       "aggression": 1,
       "favoriteGovernment": "Monarchy",
       "shunnedGovernment": "Republic",
+      "kingUnit": "Ragnar",
       "leaderArtFile": "art\\advisors\\x_ragnar advisor.pcx",
       "cityNames": [
         "Trondheim",
@@ -11978,6 +12090,7 @@
       "aggression": 0,
       "favoriteGovernment": "Republic",
       "shunnedGovernment": "Despotism",
+      "kingUnit": "Osman",
       "leaderArtFile": "art\\advisors\\x_osman advisor.pcx",
       "cityNames": [
         "Istanbul",
@@ -12049,6 +12162,7 @@
       "aggression": 1,
       "favoriteGovernment": "Despotism",
       "shunnedGovernment": "Feudalism",
+      "kingUnit": "Brennus",
       "leaderArtFile": "art\\advisors\\x_brennus advisor.pcx",
       "cityNames": [
         "Entremont",
@@ -12119,6 +12233,7 @@
       "aggression": 1,
       "favoriteGovernment": "Republic",
       "shunnedGovernment": "Despotism",
+      "kingUnit": "Abu",
       "leaderArtFile": "art\\advisors\\x_abu bakr advisor.pcx",
       "cityNames": [
         "Mecca",
@@ -12185,6 +12300,7 @@
       "aggression": -1,
       "favoriteGovernment": "Republic",
       "shunnedGovernment": "Communism",
+      "kingUnit": "Hannibal",
       "leaderArtFile": "art\\advisors\\x_Hannibal advisor.pcx",
       "cityNames": [
         "Carthage",
@@ -12254,6 +12370,7 @@
       "aggression": -1,
       "favoriteGovernment": "Monarchy",
       "shunnedGovernment": "Republic",
+      "kingUnit": "Wang Kon",
       "leaderArtFile": "art\\advisors\\x_Wang Kon advisor.pcx",
       "cityNames": [
         "Seoul",
@@ -12323,6 +12440,7 @@
       "aggression": -1,
       "favoriteGovernment": "Monarchy",
       "shunnedGovernment": "Republic",
+      "kingUnit": "Gilgamesh",
       "leaderArtFile": "art\\advisors\\x2_Gilgamesh advisor.pcx",
       "cityNames": [
         "Ur",
@@ -12388,6 +12506,7 @@
       "aggression": 1,
       "favoriteGovernment": "Fascism",
       "shunnedGovernment": "Republic",
+      "kingUnit": "Mursilis",
       "leaderArtFile": "art\\advisors\\x2_Mursilis advisor.pcx",
       "cityNames": [
         "Hattusas",
@@ -12452,6 +12571,7 @@
       "aggression": 0,
       "favoriteGovernment": "Monarchy",
       "shunnedGovernment": "Despotism",
+      "kingUnit": "William of Orange",
       "leaderArtFile": "art\\advisors\\x2_William advisor.pcx",
       "cityNames": [
         "Amsterdam",
@@ -12516,6 +12636,7 @@
       "aggression": 0,
       "favoriteGovernment": "Democracy",
       "shunnedGovernment": "Fascism",
+      "kingUnit": "Henry",
       "leaderArtFile": "art\\advisors\\x2_Henry advisor.pcx",
       "cityNames": [
         "Lisbon",
@@ -12593,6 +12714,7 @@
       "aggression": 0,
       "favoriteGovernment": "Republic",
       "shunnedGovernment": "Feudalism",
+      "kingUnit": "Theodora",
       "leaderArtFile": "art\\advisors\\x2_Theodora advisor.pcx",
       "cityNames": [
         "Constantinople",
@@ -12658,6 +12780,7 @@
       "aggression": 0,
       "favoriteGovernment": "Communism",
       "shunnedGovernment": "Republic",
+      "kingUnit": "Pachacuti",
       "leaderArtFile": "art\\advisors\\x2_Pachacuti advisor.pcx",
       "cityNames": [
         "Cuzco",
@@ -12724,6 +12847,7 @@
       "aggression": 0,
       "favoriteGovernment": "Feudalism",
       "shunnedGovernment": "Democracy",
+      "kingUnit": "Smoke-Jaguar",
       "leaderArtFile": "art\\advisors\\x2_Smoke-Jaguar_advisor.pcx",
       "cityNames": [
         "Chichén Itza",
@@ -12875,6 +12999,8 @@
     "allCitiesCultureWin": 100000,
     "dominationTerrainPercent": 66,
     "dominationPopulationPercent": 66,
+    "cityEliminationCount": 1,
+    "massRegicideKings": 7,
     "eruptionPeriod": 5000,
     "meltdownChancePercent": 50,
     "upgradeCost": 3,

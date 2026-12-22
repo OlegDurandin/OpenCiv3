@@ -714,6 +714,8 @@ namespace C7Engine {
 				return new MissileAI();
 			} else if (unit.unitType.isLeader) {
 				return new LeaderAI(unit, player);
+			} else if (unit.unitType.isKing) {
+				return new KingAI(unit, player);
 			} else if (unit.IsArmy() && !unit.IsCombatUnit()) {
 				// An empty army waits to be filled.
 				return new DefenderAI(DefenderAI.MakeAiDataForDefendInPlace(unit, player));

@@ -574,6 +574,7 @@ namespace C7GameData {
 					isBarbarian = i == 0 ? true : false,
 					aggression = Math.Clamp(race.AggressionLevel, -2, 2),
 					favoriteGovernment = GovernmentName(race.FavoriteGovernment),
+					kingUnit = race.UnitTypeForKing >= 0 && race.UnitTypeForKing < theBiq.Prto.Length ? theBiq.Prto[race.UnitTypeForKing].Name : null,
 					shunnedGovernment = GovernmentName(race.ShunnedGovernment),
 				};
 				foreach (RACE_City city in theBiq.RaceCityName[i]) {
@@ -1532,6 +1533,7 @@ namespace C7GameData {
 				if (prto.NuclearWeapon) prototype.flags.Add(SaveUnitPrototype.Flag.NuclearWeapon);
 				if (prto.TacticalMissile) prototype.flags.Add(SaveUnitPrototype.Flag.TacticalMissile);
 				if (prto.Draft) prototype.flags.Add(SaveUnitPrototype.Flag.Draftable);
+				if (prto.King) prototype.flags.Add(SaveUnitPrototype.Flag.King);
 				if (prto.ICBM) prototype.flags.Add(SaveUnitPrototype.Flag.ICBM);
 				if (prto.Immobile) prototype.flags.Add(SaveUnitPrototype.Flag.Immobile);
 				if (prto.LethalLandBombardment) prototype.flags.Add(SaveUnitPrototype.Flag.LethalLandBombardment);
@@ -2340,6 +2342,9 @@ namespace C7GameData {
 				&& dominationGames[0].DominationTerrain > 0 && dominationGames[0].DominationPopulation > 0) {
 				save.Rules.DominationTerrainPercent = dominationGames[0].DominationTerrain;
 				save.Rules.DominationPopulationPercent = dominationGames[0].DominationPopulation;
+			}
+			if ((biq.Game ?? defaultBiq.Game) is { Length: > 0 } eliminationGames && eliminationGames[0].CityEliminationCount > 0) {
+				save.Rules.CityEliminationCount = eliminationGames[0].CityEliminationCount;
 			}
 			save.GameDifficulty = save.Difficulties[rule.DefaultDifficultyLevel];
 			if (rule.StartUnitType1 >= 0) {

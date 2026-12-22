@@ -120,6 +120,15 @@ namespace C7GameData {
 		public int DominationTerrainPercent = 66;
 		public int DominationPopulationPercent = 66;
 
+		// Under elimination, a civilization is out of the game once it has
+		// lost this many cities (the editor's "maximum cities lost", 1 in
+		// Conquests). See Regicide.
+		public int CityEliminationCount = 1;
+
+		// How many kings each civilization starts with under mass regicide.
+		// Not in the BIQ: players report seven.
+		public int MassRegicideKings = 7;
+
 		// Cultural opinions, from the most to the least impressed. These are
 		// Civ3's values, also the default for rulesets without them.
 		public List<CulturalOpinion> CulturalOpinions = [

@@ -32,6 +32,7 @@ namespace C7GameData.Save {
 			ICBM,
 			Immobile,
 			Draftable,
+			King,
 		}
 
 		public string name { get; set; }

@@ -57,6 +57,9 @@ namespace C7Engine {
 			public const string AllowSpaceRaceVictory = nameof(AllowSpaceRaceVictory);
 			public const string AllowCulturalVictory = nameof(AllowCulturalVictory);
 			public const string AllowWonderVictory = nameof(AllowWonderVictory);
+			public const string Regicide = nameof(Regicide);
+			public const string MassRegicide = nameof(MassRegicide);
+			public const string CityElimination = nameof(CityElimination);
 		}
 
 		public static void LoadSettings() {

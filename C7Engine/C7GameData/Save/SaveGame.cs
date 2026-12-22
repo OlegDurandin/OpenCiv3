@@ -197,8 +197,9 @@ namespace C7GameData.Save {
 				data.victories.Add(new DominationVictory(data.rules.DominationTerrainPercent, data.rules.DominationPopulationPercent));
 			}
 
-			if (conditions.AllowConquestVictory) { // TODO: implement conquest victory
-												   // TODO: ruleset, Conquest victory condition
+			// Regicide and elimination are also won by the last civilization
+			// standing.
+			if (Regicide.LastCivStandingWins(conditions)) {
 				data.victories.Add(new ConquestVictory(rivalsAliveLimit: 0));
 			}
 

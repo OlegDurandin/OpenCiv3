@@ -181,6 +181,14 @@ public class GameSetup {
 		if (civ.traits.Contains(Civilization.Trait.Expansionist)) {
 			AddUnit(save, player, save.Rules.ScoutUnitType, startingLocation);
 		}
+
+		// Under regicide every civilization starts with its king, under
+		// mass regicide with several (see Regicide).
+		if (civ.kingUnit != null && save.UnitPrototypes.Any(p => p.name == civ.kingUnit)) {
+			for (int i = 0; i < Regicide.StartingKings(save.VictoryConditions, save.Rules); i++) {
+				AddUnit(save, player, civ.kingUnit, startingLocation);
+			}
+		}
 	}
 
 	private void AddUnit(SaveGame save, SavePlayer player, string unitType, TileLocation location) {
