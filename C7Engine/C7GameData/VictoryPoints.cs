@@ -62,7 +62,11 @@ public static class VictoryPoints {
 	}
 
 	public static IEnumerable<Tile> Locations(GameData gameData) {
-		return gameData.map.tiles.Where(t => t.overlays.GetImprovements().Any(i => i.key == VICTORY_LOCATION));
+		return gameData.map.tiles.Where(IsLocation);
+	}
+
+	public static bool IsLocation(Tile tile) {
+		return tile.overlays.GetImprovements().Any(i => i.key == VICTORY_LOCATION);
 	}
 
 	// Whose unit able to defend holds the victory location, if anyone's.
