@@ -10,7 +10,9 @@ namespace C7GameData;
 //
 // Ours: only units their owner can see wake a sentry (an invisible
 // submarine slips by), and a unit already next to the sentry when the order
-// is given doesn't wake it until it moves again.
+// is given doesn't wake it until it moves again. Units that can't fight
+// (workers, settlers, explorers, leaders) don't stand sentry, though the
+// BIQ gives every unit the order.
 public partial class MapUnit {
 	public enum SentryMode {
 		None,
@@ -22,7 +24,8 @@ public partial class MapUnit {
 
 	public bool IsOnSentry => sentry != SentryMode.None;
 
-	public bool CanSentry() => unitType.actions.Contains(UnitAction.Sentry);
+	public bool CanSentry() => unitType.actions.Contains(UnitAction.Sentry)
+		&& (IsCombatUnit() || unitType.bombard > 0);
 
 	public void Sentry(bool enemyOnly = false) {
 		if (!CanSentry()) {
