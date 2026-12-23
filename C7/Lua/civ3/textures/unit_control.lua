@@ -43,6 +43,7 @@ local unit_control = {
   unit_upgrade = make_entry(7, 1),
   unit_science_age = make_entry(3, 2),
 
+  unit_build_colony = make_entry(4, 2),
   unit_build_city = make_entry(5, 2),
   unit_build_road = make_entry(6, 2),
   unit_build_railroad = make_entry(7, 2),
@@ -55,6 +56,7 @@ local unit_control = {
   unit_plant_forest = make_entry(5, 3),
   unit_clear_damage = make_entry(6, 3),
   unit_automate = make_entry(7, 3),
+  unit_join_city = make_entry(0, 4),
   unit_build_airfield = make_entry(1, 4),
   unit_build_radar_tower = make_entry(2, 4),
   unit_build_outpost = make_entry(3, 4),

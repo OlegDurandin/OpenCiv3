@@ -494,9 +494,14 @@ namespace C7GameData {
 			}
 		}
 
-		private bool CanGrowPopulationByOne(GameData gD) {
+		private bool CanGrowPopulationByOne(GameData gD) => CanGrowPopulationBy(1, gD);
+
+		// Whether the city may grow by `count` citizens, as its water and its
+		// aqueduct or hospital allow.
+		public bool CanGrowPopulationBy(int count, GameData gD) {
+			int size = residents.Count + count;
 			// We can always grow up to size 6.
-			if (residents.Count + 1 <= gD.rules.MaximumLevel1CitySize) {
+			if (size <= gD.rules.MaximumLevel1CitySize) {
 				return true;
 			}
 
@@ -513,7 +518,7 @@ namespace C7GameData {
 			}
 
 			// With fresh water or an aqueduct we can grow to size 2.
-			if (residents.Count + 1 <= gD.rules.MaximumLevel2CitySize) {
+			if (size <= gD.rules.MaximumLevel2CitySize) {
 				return true;
 			}
 
@@ -873,9 +878,9 @@ namespace C7GameData {
 
 		// Adds one citizen of the owner's nationality and the default citizen
 		// type, and puts them to work on a tile.
-		public void AddDefaultCitizen(GameData gameData) {
+		public void AddDefaultCitizen(GameData gameData, Civilization nationality = null) {
 			CityResident newResident = new CityResident();
-			newResident.nationality = owner.civilization;
+			newResident.nationality = nationality ?? owner.civilization;
 			newResident.city = this;
 			newResident.citizenType = gameData.citizenTypes.Find(x => x.IsDefaultCitizen);
 			AddCitizen(newResident);

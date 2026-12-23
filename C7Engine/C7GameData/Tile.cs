@@ -110,6 +110,13 @@ namespace C7GameData {
 
 		public bool IsAirfieldOf(Player player) => HasAirfield && player != null && airfieldOwner == player.id;
 
+		// Whose colony the square has, if it has one (see Colonies).
+		public ID colonyOwner;
+
+		public bool HasColony => HasImprovementWithKey(TileOverlays.COLONY);
+
+		public bool IsColonyOf(Player player) => HasColony && player != null && colonyOwner == player.id;
+
 		public TileOverlays overlays;
 
 		public Tile(ID id) {

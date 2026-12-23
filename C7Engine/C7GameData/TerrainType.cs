@@ -16,6 +16,9 @@ namespace C7GameData {
 		public int baseCommerceProduction { get; set; }
 		public int movementCost { get; set; }
 		public bool allowCities { get; set; } = true;
+		// Whether a worker may found a colony on it (the editor's "Allows
+		// Colonies"; see Colonies).
+		public bool allowColonies { get; set; }
 		public bool impassable { get; set; }
 
 		// Terrain that is impassable to some unit types but not others, keyed by
@@ -117,6 +120,7 @@ namespace C7GameData {
 				baseCommerceProduction = civ3Terrain.Commerce,
 				movementCost = civ3Terrain.MovementCost,
 				allowCities = civ3Terrain.AllowCities != 0,
+				allowColonies = civ3Terrain.AllowColonies != 0,
 				impassable = civ3Terrain.Impassable != 0,
 				defenseBonus = new StrengthBonus {
 					description = civ3Terrain.Name,

@@ -55,6 +55,13 @@ namespace C7Engine {
 				return result;
 			}
 
+			// A trade resource outside everyone's borders that we can't get
+			// yet is worth a colony.
+			result = GetPlanToFoundColony(unit, player);
+			if (result != null) {
+				return result;
+			}
+
 			// If all our high priority tiles are improved, improve the lower
 			// priority tiles.
 			return GetPlanToImproveNearestUnimproved(unit, player, lowPriorityTiles);
@@ -69,6 +76,12 @@ namespace C7Engine {
 		UnitAI.MoveResult UnitAI.PlayTurnImpl(Player player, MapUnit unit) {
 			if (data == null) {
 				return UnitAI.Result.Error;
+			}
+
+			// A colony needs a road to carry its resource home.
+			if (unit.location.IsRoaded() && IsWorthAColony(unit, player, unit.location)
+				&& Colonies.BuildColony(unit)) {
+				return UnitAI.Result.Done;
 			}
 
 			// If we're at the destination, do our planned move.
@@ -134,6 +147,51 @@ namespace C7Engine {
 			}
 
 			return UnitAI.Result.Done;
+		}
+
+		// How far from our cities a worker goes to found a colony.
+		internal const int ColonyRange = 6;
+
+		// A square for a colony: one we can have, near one of our cities, with
+		// a resource none of our cities gets yet, and the worker not our last.
+		internal static bool IsWorthAColony(MapUnit unit, Player player, Tile tile) {
+			if (!unit.unitType.actions.Contains(UnitAction.BuildColony) || !Colonies.CanHaveColony(player, tile)) {
+				return false;
+			}
+			if (player.units.Count(u => u.unitType.actions.Contains(UnitAction.BuildColony)) < 2) {
+				return false;
+			}
+			City home = player.cities
+				.OrderBy(c => c.location.DistanceTo(tile))
+				.FirstOrDefault();
+			if (home == null || home.location.DistanceTo(tile) > ColonyRange) {
+				return false;
+			}
+			return !player.cities.Any(c => c.GetAccessibleResources(EngineStorage.gameData).Contains(tile.Resource));
+		}
+
+		internal static WorkerAIData? GetPlanToFoundColony(MapUnit unit, Player player) {
+			Terraform? road = EngineStorage.gameData.Terraforms.FirstOrDefault(tf => tf.ProvidesRoad());
+			if (road == null) {
+				return null;
+			}
+			IEnumerable<Tile> sites = EngineStorage.gameData.map.tiles
+				.Where(t => t.continent == unit.location.continent && IsWorthAColony(unit, player, t))
+				.OrderBy(t => t.DistanceTo(unit.location));
+			foreach (Tile site in sites) {
+				PathingAlgorithm algorithm = PathingAlgorithmChooser.GetAlgorithm(unit);
+				TilePath path = site == unit.location ? TilePath.EmptyPath(site) : algorithm.PathFrom(unit.location, site, unit);
+				if (site != unit.location && path.PathLength() <= 0) {
+					continue;
+				}
+				log.Information($"Set AI for unit at {unit.location} to found a colony at {site}");
+				return new WorkerAIData() {
+					workerMove = road,
+					destination = site,
+					pathToDestination = path,
+				};
+			}
+			return null;
 		}
 
 		// Given a list of tile candidates, return a plan to improve the nearest

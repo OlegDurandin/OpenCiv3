@@ -25,6 +25,12 @@ terrain_improvements = {
   mine = make_entry(2, 1),
   fortress = make_entry(0, 0),
   barricade = make_entry(3, 0),
+  -- A colony looks like its owner's era: ancient, medieval, industrial,
+  -- modern.
+  colony_0 = make_entry(1, 0),
+  colony_1 = make_entry(1, 1),
+  colony_2 = make_entry(1, 2),
+  colony_3 = make_entry(1, 3),
 }
 
 -- Conquests' airfields, radar towers and outposts, 128x64 cells; the

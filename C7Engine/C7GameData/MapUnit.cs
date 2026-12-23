@@ -898,6 +898,12 @@ namespace C7GameData {
 			if (canBuildCity()) {
 				result.Add(UnitAction.BuildCity);
 			}
+			if (Colonies.CanBuildColony(this)) {
+				result.Add(UnitAction.BuildColony);
+			}
+			if (Colonies.CanJoinCity(this)) {
+				result.Add(UnitAction.JoinCity);
+			}
 			if (canExplore()) {
 				result.Add(UnitAction.Explore);
 			}

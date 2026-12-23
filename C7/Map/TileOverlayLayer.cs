@@ -95,6 +95,9 @@ public class TileOverlayLayer : LooseLayer {
 				case GOODY_HUT:
 					DrawGoodyHut(looseView, tile, tileCenter);
 					break;
+				case COLONY:
+					DrawColony(looseView, gameData, tile, screenTarget);
+					break;
 				default:
 					looseView.DrawTexture(TextureLoader.Load($"terrain_improvements.{ti.key}"), screenTarget.Position);
 					break;
@@ -254,6 +257,13 @@ public class TileOverlayLayer : LooseLayer {
 		ImageTexture goodyHut = TextureLoader.Load("terrain.goody_hut", tile, useCache: true);
 		Rect2 screenRect = new(tileCenter - 0.5f * goodyHut.GetSize(), goodyHut.GetSize());
 		looseView.DrawTextureRect(goodyHut, screenRect, tile: false);
+	}
+
+	// In the art of its owner's era.
+	private static void DrawColony(LooseView looseView, GameData gameData, Tile tile, Rect2 screenTarget) {
+		Player owner = gameData.players.FirstOrDefault(p => p.id == tile.colonyOwner);
+		int era = Math.Clamp(owner?.EraIndex() ?? 0, 0, 3);
+		looseView.DrawTexture(TextureLoader.Load($"terrain_improvements.colony_{era}"), screenTarget.Position);
 	}
 
 	private void DrawBarbarianCamp(LooseView looseView, Tile tile, Vector2 tileCenter) {

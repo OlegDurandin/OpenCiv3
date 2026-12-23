@@ -302,6 +302,7 @@ namespace C7GameData {
 				return;
 			}
 			this.CivDestructionCallback(player);
+			Colonies.RemoveAllOf(this, player);
 
 			// Let the UI know about the civ destruction.
 			if (player.id == EngineStorage.uiControllerID) {

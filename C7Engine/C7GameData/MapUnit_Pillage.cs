@@ -34,6 +34,13 @@ public partial class MapUnit {
 		if (location == null || location == Tile.NONE || location.HasCity() || PillageTarget(location) == null) {
 			return false;
 		}
+		// Someone else's colony only an enemy may ruin.
+		if (location.HasColony && location.colonyOwner != owner.id) {
+			Player colonist = EngineStorage.gameData.players.FirstOrDefault(p => p.id == location.colonyOwner);
+			if (colonist != null && !PlayerRelationship.AtWar(owner, colonist)) {
+				return false;
+			}
+		}
 		Player tileOwner = location.OwningPlayer();
 		return tileOwner == null || tileOwner == owner || PlayerRelationship.AtWar(owner, tileOwner);
 	}
@@ -46,6 +53,9 @@ public partial class MapUnit {
 		TerrainImprovement destroyed = PillageTarget(tile);
 		tile.overlays.Remove(destroyed);
 		tile.overlays.Add(destroyed.upgradesFrom);
+		if (destroyed.key == Tile.TileOverlays.COLONY) {
+			tile.colonyOwner = null;
+		}
 		movementPoints.skipTurn();
 		Log.ForContext<MapUnit>().Information($"{this} pillages the {destroyed.key} at {tile}");
 

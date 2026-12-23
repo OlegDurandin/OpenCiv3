@@ -1510,6 +1510,18 @@ public partial class Game : Node {
 			new ActionToEngineMsg(() => sentry.Sentry(enemyOnly: true)).send();
 		}
 
+		// B builds a city, joins one or founds a colony, whichever the unit
+		// can do where it stands, as in Civ3.
+		if (currentAction == C7Action.UnitJoinCity
+			|| (currentAction == C7Action.UnitBuildCity && !CurrentlySelectedUnit.canBuildCity() && Colonies.CanJoinCity(CurrentlySelectedUnit))) {
+			MapUnit joining = CurrentlySelectedUnit;
+			new ActionToEngineMsg(() => Colonies.JoinCity(joining)).send();
+		} else if (currentAction == C7Action.UnitBuildColony
+			|| (currentAction == C7Action.UnitBuildCity && !CurrentlySelectedUnit.canBuildCity() && Colonies.CanBuildColony(CurrentlySelectedUnit))) {
+			MapUnit founder = CurrentlySelectedUnit;
+			new ActionToEngineMsg(() => Colonies.BuildColony(founder)).send();
+		}
+
 		if (currentAction == C7Action.UnitBuildCity && CurrentlySelectedUnit.canBuildCity()) {
 			EngineStorage.ReadGameData((GameData gameData) => {
 				MapUnit currentUnit = gameData.GetUnit(CurrentlySelectedUnit.id);
