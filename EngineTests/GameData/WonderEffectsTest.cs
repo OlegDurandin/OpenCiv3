@@ -1,0 +1,256 @@
+using System.Collections.Generic;
+using System.Linq;
+using C7Engine;
+using C7GameData;
+using C7GameData.Save;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+// The great wonders' flags (WonderEffects) and the Conquests specialists,
+// the policeman and the civil engineer.
+public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposable {
+	private readonly C7GameData.GameData gameData;
+	private readonly Player human;
+	private readonly List<Player> rivals;
+
+	public WonderEffectsTest(SaveGameFixture fixture) {
+		EngineStorage.animationsEnabled = false;
+		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(gameData);
+		EngineStorage.messagesToUI.Clear();
+		human = gameData.players.First(p => p.isHuman);
+		rivals = gameData.players.Where(p => !p.isHuman && !p.isBarbarians).ToList();
+	}
+
+	public void Dispose() {
+		EngineStorage.messagesToUI.Clear();
+	}
+
+	private Building Named(string name) => gameData.Buildings.Find(b => b.name == name);
+	private Tech TechNamed(string name) => gameData.techs.Find(t => t.Name == name);
+	private CitizenType Specialist(string name) => gameData.citizenTypes.Find(c => c.SingularName == name);
+
+	private City Found(Player owner, string name, int size = 1) {
+		Tile tile = gameData.map.tiles.Where(t => t.IsLand() && t.IsAllowCities() && !t.HasCity() && t.unitsOnTile.Count == 0
+			&& t.GetTilesWithinRankDistance(2).All(n => Tile.IsTileValid(n) && n.IsLand() && !n.HasCity() && n.unitsOnTile.Count == 0))
+			.First(t => gameData.cities.All(c => c.location.DistanceTo(t) >= 6));
+		City city = CityInteractions.BuildCity(tile, owner, name);
+		while (city.residents.Count < size) {
+			city.residents.Add(new CityResident { nationality = owner.civilization, city = city, citizenType = city.residents[0].citizenType });
+		}
+		return city;
+	}
+
+	[Fact]
+	public void TheRulesComeFromTheEditor() {
+		Assert.Equal(Named("Temple"), Named("The Oracle").greatWonderProperties.buildingWithDoubledHappiness);
+		Assert.Equal("Ancient Cavalry", Named("The Statue of Zeus").unitProduced.name);
+		Assert.Equal(5, Named("The Statue of Zeus").unitFrequency);
+		Assert.Equal("Crusader", Named("Knights Templar").unitProduced.name);
+		Assert.Equal(1, Specialist("Policeman").Corruption);
+		Assert.Equal(2, Specialist("Civil Engineer").Construction);
+	}
+
+	[Fact]
+	public void TheOracleDoublesTemples() {
+		City city = Found(human, "Templeton", size: 10);
+		city.AddBuilding(Named("Temple"));
+		int Unhappy() {
+			city.RecalculateCitizenMoods(gameData);
+			return city.residents.Count(r => r.mood == CityResident.Mood.Unhappy);
+		}
+		int withTemple = Unhappy();
+		Assert.True(withTemple >= 1);
+
+		Found(human, "Delphi").AddBuilding(Named("The Oracle"));
+
+		Assert.Equal(withTemple - 1, Unhappy());
+	}
+
+	[Fact]
+	public void TheGreatWallDoublesStrengthAgainstBarbarians() {
+		City city = Found(human, "Wallburg");
+		Player barbarians = gameData.players.First(p => p.isBarbarians);
+		UnitPrototype warrior = gameData.unitPrototypes.Find(u => u.name == "Warrior");
+		MapUnit ours = gameData.SpawnUnit(human, warrior, city.location);
+		Tile next = city.location.neighbors.Values.First(t => t.IsLand());
+		MapUnit barbarian = gameData.SpawnUnit(barbarians, warrior, next);
+		MapUnit rival = gameData.SpawnUnit(rivals[0], warrior, next);
+
+		Assert.DoesNotContain(WonderEffects.VersusBarbariansBonus, ours.ListStrengthBonusesVersus(barbarian, CombatRole.Attack, null));
+
+		Building wall = Named("The Great Wall");
+		city.AddBuilding(wall);
+		Assert.Contains(WonderEffects.VersusBarbariansBonus, ours.ListStrengthBonusesVersus(barbarian, CombatRole.Attack, null));
+		Assert.Contains(WonderEffects.VersusBarbariansBonus, ours.ListStrengthBonusesVersus(barbarian, CombatRole.Defense, null));
+		Assert.DoesNotContain(WonderEffects.VersusBarbariansBonus, ours.ListStrengthBonusesVersus(rival, CombatRole.Attack, null));
+		Assert.DoesNotContain(WonderEffects.VersusBarbariansBonus, barbarian.ListStrengthBonusesVersus(ours, CombatRole.Defense, null));
+
+		// Not once the wall is obsolete.
+		human.knownTechs.Add(wall.renderedObsoleteBy.id);
+		Assert.DoesNotContain(WonderEffects.VersusBarbariansBonus, ours.ListStrengthBonusesVersus(barbarian, CombatRole.Attack, null));
+	}
+
+	[Fact]
+	public void TheColossusAddsTradeToSquaresThatHaveSome() {
+		City city = Found(human, "Rhodes");
+		Tile poor = city.GetWorkableTiles().FirstOrDefault(t => t.CommerceYield(city).yield == 0);
+		int center = city.location.CommerceYield(city).yield;
+		Assert.True(center >= 1);
+
+		city.AddBuilding(Named("The Colossus"));
+
+		Assert.Equal(center + 1, city.location.CommerceYield(city).yield);
+		if (poor != null) {
+			Assert.Equal(0, poor.CommerceYield(city).yield);
+		}
+		// Only in the wonder's city.
+		Assert.False(WonderEffects.IncreasesTileTrade(Found(human, "Elsewhere")));
+	}
+
+	[Fact]
+	public void SmithsTradingCompanyPaysForTradeInstallations() {
+		City city = Found(human, "Glasgow");
+		Building market = Named("Marketplace");
+		Building temple = Named("Temple");
+		city.AddBuilding(market);
+		city.AddBuilding(temple);
+		Assert.Equal(market.maintenanceCost + temple.maintenanceCost, city.MaintenanceCostsRaw());
+
+		Found(human, "Kirkcaldy").AddBuilding(Named("Smith's Trading Company"));
+
+		Assert.Equal(0, city.MaintenanceOf(market));
+		Assert.Equal(temple.maintenanceCost, city.MaintenanceCostsRaw());
+		Assert.Equal(0, city.MaintenanceOf(Named("Harbor")));
+		Assert.Equal(0, city.MaintenanceOf(Named("Bank")));
+	}
+
+	[Fact]
+	public void LongevityGrowsCitiesByTwo() {
+		City city = Found(human, "Methuselah");
+		void Grow() {
+			city.foodStored = city.FoodNeededToGrow() + 100;
+			city.HandleCityGrowth(gameData);
+		}
+		Grow();
+		Assert.Equal(2, city.residents.Count);
+
+		Found(human, "Elixir").AddBuilding(Named("Longevity"));
+		Grow();
+		Assert.Equal(4, city.residents.Count);
+	}
+
+	[Fact]
+	public void TheTheoryOfEvolutionGivesTwoAdvances() {
+		City city = Found(human, "Galapagos");
+		int known = human.knownTechs.Count;
+		Building evolution = Named("Theory of Evolution");
+
+		city.AddBuilding(evolution);
+		WonderEffects.OnWonderBuilt(gameData, city, evolution);
+
+		Assert.Equal(known + 2, human.knownTechs.Count);
+	}
+
+	[Fact]
+	public void TheGreatLibraryGivesAdvancesTwoKnownCivsHave() {
+		City city = Found(human, "Alexandria");
+		city.AddBuilding(Named("The Great Library"));
+		Tech tech = human.GetAvailableTechsToResearch(gameData.techs).First();
+		rivals[0].knownTechs.Add(tech.id);
+		rivals[1].knownTechs.Add(tech.id);
+
+		// Civs we haven't met don't count.
+		WonderEffects.GreatLibrary(gameData, human);
+		Assert.DoesNotContain(tech.id, human.knownTechs);
+
+		human.EnsureRelationshipExists(rivals[0]);
+		WonderEffects.GreatLibrary(gameData, human);
+		Assert.DoesNotContain(tech.id, human.knownTechs);
+
+		human.EnsureRelationshipExists(rivals[1]);
+		WonderEffects.GreatLibrary(gameData, human);
+		Assert.Contains(tech.id, human.knownTechs);
+	}
+
+	[Fact]
+	public void OldWondersDrawTourists() {
+		Assert.Equal(0, WonderEffects.TouristCommerceForAge(999));
+		Assert.Equal(2, WonderEffects.TouristCommerceForAge(1000));
+		Assert.Equal(4, WonderEffects.TouristCommerceForAge(1501));
+		Assert.Equal(8, WonderEffects.TouristCommerceForAge(2000));
+		Assert.Equal(14, WonderEffects.TouristCommerceForAge(3000));
+
+		City city = Found(human, "Giza");
+		city.AddBuilding(Named("The Pyramids"));
+		CityBuilding pyramids = city.constructed_buildings.Last();
+		// A building remembers the year it was built.
+		Assert.Equal(City.CurrentYear(), pyramids.year);
+		Assert.Equal(0, WonderEffects.TouristCommerce(city));
+
+		pyramids.year = City.CurrentYear() - 1200;
+		Assert.Equal(2, WonderEffects.TouristCommerce(city));
+		// A temple is no attraction.
+		city.AddBuilding(Named("Temple"));
+		city.constructed_buildings.Last().year = City.CurrentYear() - 3000;
+		Assert.Equal(2, WonderEffects.TouristCommerce(city));
+	}
+
+	[Fact]
+	public void TheStatueOfZeusMakesAnAncientCavalryEveryFiveTurns() {
+		City city = Found(human, "Olympia");
+		Building zeus = Named("The Statue of Zeus");
+		city.AddBuilding(zeus);
+		HashSet<Resource> withIvory = zeus.requiredResources.ToHashSet();
+		int Cavalry() => human.units.Count(u => u.unitType.name == "Ancient Cavalry");
+
+		gameData.turn = 10;
+		WonderEffects.ProduceUnits(gameData, city, withIvory);
+		Assert.Equal(1, Cavalry());
+
+		gameData.turn = 11;
+		WonderEffects.ProduceUnits(gameData, city, withIvory);
+		Assert.Equal(1, Cavalry());
+
+		// Without the ivory the statue needs, nothing.
+		gameData.turn = 15;
+		Assert.NotEmpty(zeus.requiredResources);
+		WonderEffects.ProduceUnits(gameData, city, []);
+		Assert.Equal(1, Cavalry());
+	}
+
+	[Fact]
+	public void PolicemenMakeCorruptShieldsAndCommerceUseful() {
+		City city = Found(human, "Precinct", size: 1);
+		city.waste = 0.9f;
+		city.corruption = 0.9f;
+		CorruptableValue shields = city.CurrentProductionYield();
+		int commerce = city.CurrentCommerceYield().corrupted;
+		Assert.True(shields.corrupt >= 1);
+		Assert.True(commerce >= 1);
+
+		city.residents.Add(new CityResident { nationality = human.civilization, city = city, citizenType = Specialist("Policeman") });
+
+		Assert.Equal(shields.corrupt - 1, city.CurrentProductionYield().corrupt);
+		Assert.Equal(commerce - 1, city.CurrentCommerceYield().corrupted);
+		Assert.Equal(new CorruptableValue { useful = 3, corrupt = 0 }, new CorruptableValue { useful = 1, corrupt = 2 }.LessCorruptBy(5));
+	}
+
+	[Fact]
+	public void CivilEngineersBuildBuildingsButNotUnits() {
+		City city = Found(human, "Works");
+		city.SetItemBeingProduced(gameData.unitPrototypes.Find(u => u.name == "Warrior"));
+		int forUnits = city.CurrentProductionYield().useful;
+		city.SetItemBeingProduced(Named("Temple"));
+		int forBuildings = city.CurrentProductionYield().useful;
+		Assert.Equal(forUnits, forBuildings);
+
+		city.residents.Add(new CityResident { nationality = human.civilization, city = city, citizenType = Specialist("Civil Engineer") });
+
+		Assert.Equal(forBuildings + 2, city.CurrentProductionYield().useful);
+		city.SetItemBeingProduced(gameData.unitPrototypes.Find(u => u.name == "Warrior"));
+		Assert.Equal(forUnits, city.CurrentProductionYield().useful);
+	}
+}

@@ -16,8 +16,7 @@ namespace C7GameData {
 			public Building buildingGainedInEveryCityOnContinent;
 
 			// The building whose happiness effect this wonder doubles (like the
-			// Temple for the Oracle), if any.
-			// TODO: Wire up to happiness calculation
+			// Temple for the Oracle), if any. See WonderEffects.DoublesHappinessOf.
 			public Building buildingWithDoubledHappiness;
 		}
 
@@ -58,8 +57,8 @@ namespace C7GameData {
 
 		// The unit this building produces, if any, and the frequency of that
 		// production. The frequency is only meaningful if there is a unit
-		// produced. Filled in in SaveGame::ConvertUnits.
-		// TODO: Wire up so the building produces its unit.
+		// produced. Filled in in SaveGame::ConvertUnits. See
+		// WonderEffects.ProduceUnits.
 		public UnitPrototype? unitProduced;
 		public int unitFrequency;
 
@@ -154,6 +153,11 @@ namespace C7GameData {
 		// - AllowsBuildArmy: UnitPrototype.CanProduce.
 		// - AllowsLargerArmies: MapUnit.Capacity.
 		// - RequiresVictoriousArmy: CanProduce.
+		// - IncreasedArmyValue: MapUnit.ListStrengthBonusesVersus.
+		// - GainAnyTechKnownByTwoCivs, DoubleCombatVsBarbarians,
+		//   IncreasedTradeInTilesProducingCommerce, PaysTradeMaintenance,
+		//   CityGrowthPlusTwoCitizens, TwoFreeAdvances, TouristAttraction:
+		//   WonderEffects.
 		//
 		// DoublesResearchOutput is purely for matching the BIQ format. The actual
 		// science bonus is captured in researchBonus.
@@ -162,8 +166,8 @@ namespace C7GameData {
 		// refuses to build anything with it. Update that check when elite ships
 		// are tracked on the player.
 		//
-		// TODO: Wire up the remaining flags to actual in-game logic and bonuses.
-		// They are inert for now.
+		// TODO: DoubleCityDefenses (no Conquests building has it) is still
+		// inert.
 		public HashSet<SaveBuilding.WonderFlag> wonderFlags;
 
 		public int culturePerTurn = 0;

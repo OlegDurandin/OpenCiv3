@@ -909,6 +909,7 @@ namespace C7GameData {
 
 				c.HandleCityGrowth(gameData);
 				c.HandleCityProduction(gameData);
+				WonderEffects.ProduceUnits(gameData, c, c.GetAccessibleResources(gameData));
 			}
 		}
 
