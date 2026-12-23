@@ -139,6 +139,9 @@ public partial class Civ3MenuButton : BaseButton {
 		}
 		boxContainer.SetAnchorsPreset(LayoutPreset.FullRect);
 		boxContainer.MouseFilter = MouseFilterEnum.Pass;
+		// A button isn't a container, so it must be told when its contents
+		// change size, as with a new font size or text.
+		boxContainer.MinimumSizeChanged += UpdateMinimumSize;
 		AddChild(boxContainer);
 
 		if (textPosition == TextPosition.TextAboveIcon || textPosition == TextPosition.TextLeftOfIcon) {
