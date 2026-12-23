@@ -77,7 +77,9 @@ public partial class UnitButtons : VBoxContainer {
 		AddNewButton(specializedControls, C7Action.UnitScienceAge);
 		// AddNewButton(specializedControls, "upgrade");
 		// AddNewButton(specializedControls, "sacrifice");
+		AddNewButton(specializedControls, C7Action.UnitBuildColony);
 		AddNewButton(specializedControls, C7Action.UnitBuildCity);
+		AddNewButton(specializedControls, C7Action.UnitJoinCity);
 
 		SetUpTerraformButtons();
 

@@ -43,6 +43,9 @@ namespace C7GameData.Save {
 			if (tile.HasAirfield) {
 				airfieldOwner = tile.airfieldOwner;
 			}
+			if (tile.HasColony) {
+				colonyOwner = tile.colonyOwner;
+			}
 		}
 
 		// TODO: if this is slow, features can be read from JSON and then hashed so the Contains check is faster
@@ -70,6 +73,7 @@ namespace C7GameData.Save {
 				isSnowCapped = features.Contains("snowCapped"),
 				isPineForest = features.Contains("pineForest"),
 				airfieldOwner = airfieldOwner,
+				colonyOwner = colonyOwner,
 			};
 
 			tile.Resource = tile.ResourceKey == Resource.NONE.Key ? Resource.NONE : resources.Find(r => r.Key == tile.ResourceKey);
@@ -91,6 +95,7 @@ namespace C7GameData.Save {
 		public List<string> features = new List<string>();
 		public List<string> overlays = new List<string>();
 		public ID airfieldOwner;
+		public ID colonyOwner;
 	}
 
 }

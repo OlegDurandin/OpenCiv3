@@ -88,7 +88,15 @@ public class SaveTerrainImprovement {
 			zIndex: 7
 		);
 
-		// TODO: Add colony, outpost, radar tower
+		// A worker's colony on a resource outside our borders (see
+		// Colonies), one of the holdings.
+		yield return new(
+			COLONY,
+			Layer.Holdings,
+			zIndex: 6
+		);
+
+		// TODO: Add outpost, radar tower
 	}
 
 	public readonly string key;

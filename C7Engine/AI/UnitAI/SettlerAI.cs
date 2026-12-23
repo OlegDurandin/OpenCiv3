@@ -1,3 +1,4 @@
+using System.Linq;
 using C7Engine.Pathing;
 using C7GameData;
 using C7GameData.AIData;
@@ -73,19 +74,55 @@ namespace C7Engine {
 					}
 					break;
 				case SettlerAIData.SettlerGoal.JOIN_CITY:
-					if (unit.location.cityAtTile != null) {
-						//TODO: Actually join the city.  Haven't added that action.
-						//For now, just get rid of the unit.  Sorry, bro.
-						unit.RemoveFromPlay();
-					} else {
-						//TODO: Eventually, go to the city we're supposed to join
-						//For now, just disband
-						unit.RemoveFromPlay();
-					}
-					break;
+					return JoinACity(player, unit);
 			}
 
 			return C7GameData.UnitAI.Result.Done;
+		}
+
+		// With nowhere left to settle, the settler adds itself to the
+		// nearest of our cities that has room for it; with none it reaches,
+		// it is disbanded.
+		private C7GameData.UnitAI.MoveResult JoinACity(Player player, MapUnit unit) {
+			City here = unit.location.cityAtTile;
+			if (here != null && here.owner == player) {
+				if (!unit.movementPoints.canMove && here.CanGrowPopulationBy(unit.unitType.populationCost, EngineStorage.gameData)) {
+					return C7GameData.UnitAI.Result.InProgress;
+				}
+				if (!Colonies.JoinCity(unit)) {
+					unit.RemoveFromPlay();
+				}
+				return C7GameData.UnitAI.Result.Done;
+			}
+
+			City target = data.destination?.cityAtTile;
+			if (target == null || target.owner != player || data.pathToDestination == null
+				|| !target.CanGrowPopulationBy(unit.unitType.populationCost, EngineStorage.gameData)) {
+				PathingAlgorithm algorithm = PathingAlgorithmChooser.GetAlgorithm(unit);
+				data.pathToDestination = null;
+				foreach (City city in player.cities
+					.Where(c => c.CanGrowPopulationBy(unit.unitType.populationCost, EngineStorage.gameData))
+					.OrderBy(c => c.location.DistanceTo(unit.location))) {
+					TilePath path = algorithm.PathFrom(unit.location, city.location, unit);
+					if (path != null && path.PathLength() > 0) {
+						data.destination = city.location;
+						data.pathToDestination = path;
+						break;
+					}
+				}
+				if (data.pathToDestination == null) {
+					log.Information($"Settler {unit.id} has no city to join, disbanding");
+					unit.RemoveFromPlay();
+					return C7GameData.UnitAI.Result.Done;
+				}
+			}
+			C7GameData.UnitAI.MoveResult moveResult = this.TryToMoveAlongPath(unit, ref data.pathToDestination);
+			if (moveResult.Result == C7GameData.UnitAI.Result.Error) {
+				data.pathToDestination = null;
+				unit.movementPoints.onConsumeAll();
+				return C7GameData.UnitAI.Result.InProgress;
+			}
+			return moveResult;
 		}
 
 		private static bool IsInvalidCityLocation(Tile tile) {

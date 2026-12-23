@@ -49,6 +49,7 @@ public static class Respawn {
 		}
 
 		player.hasRespawned = true;
+		Colonies.RemoveAllOf(gameData, player);
 		City city = CityInteractions.BuildCity(site, player, player.GetNextCityName());
 
 		// The old units are gone. The new city keeps the civilization in

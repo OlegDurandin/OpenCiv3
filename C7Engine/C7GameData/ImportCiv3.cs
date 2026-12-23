@@ -1583,6 +1583,8 @@ namespace C7GameData {
 			if (prto.UpgradeUnit) yield return UnitAction.Upgrade;
 			if (prto.Airlift) yield return UnitAction.Airlift;
 			if (prto.Airdrop) yield return UnitAction.Airdrop;
+			if (prto.BuildColony) yield return UnitAction.BuildColony;
+			if (prto.JoinCity) yield return UnitAction.JoinCity;
 			if (prto.Type == PRTO.TYPE_AIR) {
 				if (prto.Bombing) yield return UnitAction.Bombing;
 				if (prto.Recon) yield return UnitAction.Recon;

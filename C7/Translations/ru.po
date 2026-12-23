@@ -1930,6 +1930,12 @@ msgstr "Бомбардировать"
 msgid "Build City"
 msgstr "Построить город"
 
+msgid "Build Colony"
+msgstr "Основать лагерь"
+
+msgid "Join City"
+msgstr "Присоединиться к городу"
+
 msgid "Build Road"
 msgstr "Построить дорогу"
 

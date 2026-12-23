@@ -44,6 +44,8 @@ public static class C7Action {
 
 	public const string UnitBombard = "unit_bombard";
 	public const string UnitBuildCity = "unit_build_city";
+	public const string UnitBuildColony = "unit_build_colony";
+	public const string UnitJoinCity = "unit_join_city";
 	public const string UnitBuildRoad = "unit_build_road";
 	public const string UnitBuildMine = "unit_build_mine";
 	public const string UnitIrrigate = "unit_irrigate";
@@ -85,6 +87,8 @@ public static class C7Action {
 
 	private static readonly Dictionary<string, UnitAction> toUnitAction = new() {
 		[UnitBuildCity] = UnitAction.BuildCity,
+		[UnitBuildColony] = UnitAction.BuildColony,
+		[UnitJoinCity] = UnitAction.JoinCity,
 		[UnitBombard] = UnitAction.Bombard,
 		[UnitHold] = UnitAction.Hold,
 		[UnitLoad] = UnitAction.Load,
@@ -115,6 +119,8 @@ public static class C7Action {
 	private static readonly Dictionary<string, string> toTooltip = new() {
 		[UnitBombard] = "Bombard",
 		[UnitBuildCity] = "Build City",
+		[UnitBuildColony] = "Build Colony",
+		[UnitJoinCity] = "Join City",
 		[UnitBuildRoad] = "Build Road",
 		[UnitBuildMine] = "Build Mine",
 		[UnitIrrigate] = "Irrigate",

@@ -42,6 +42,10 @@ namespace C7GameData {
 		// A paratrooper's jump, or a helicopter carrying its troops, to a
 		// square within its operational range.
 		Airdrop,
+		// A worker's colony on a resource outside our borders, and a
+		// worker or settler adding itself to a city (see Colonies).
+		BuildColony,
+		JoinCity,
 	}
 
 	public struct ItemContext(UnitPrototype proto, Player player) {
