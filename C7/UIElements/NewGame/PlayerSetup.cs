@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using C7GameData;
 using C7Engine;
 using C7Engine.Lua;
@@ -322,25 +323,44 @@ public partial class PlayerSetup : Control {
 	private const float PlayerListWidth = 314;
 
 	// Long names, as in the Russian edition ("Османская империя"), would push
-	// the columns under the portrait: the font gets smaller until the laid
+	// the columns under the portrait. Names of several words then go on two
+	// lines, and if that isn't enough the font gets smaller, until the laid
 	// out list fits. The list stays hidden while it is being fitted.
 	private async void FitPlayerList() {
 		List<Civ3MenuButton> buttons = playerListContainer.GetChildren().OfType<Civ3MenuButton>().ToList();
 		playerListContainer.Modulate = Colors.Transparent;
-		for (int fontSize = 12; fontSize >= 8; --fontSize) {
+		async Task<bool> Fits(int fontSize) {
 			foreach (Civ3MenuButton button in buttons) {
 				button.FontSize = fontSize;
 			}
 			await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-			if (playerListContainer.GetCombinedMinimumSize().X <= PlayerListWidth) {
-				break;
+			return playerListContainer.GetCombinedMinimumSize().X <= PlayerListWidth;
+		}
+		bool fits = await Fits(12);
+		if (!fits) {
+			foreach (Civ3MenuButton button in buttons) {
+				button.Text = OnTwoLines(button.Text);
+			}
+			for (int fontSize = 12; !fits && fontSize >= 9; --fontSize) {
+				fits = await Fits(fontSize);
 			}
 		}
-		if (playerListContainer.GetCombinedMinimumSize().X > PlayerListWidth) {
+		if (!fits) {
 			playerListContainer.AddThemeConstantOverride("h_separation", 2);
 		}
 		log.Information($"Civilization list fitted to {playerListContainer.GetCombinedMinimumSize().X} at font size {buttons.FirstOrDefault()?.FontSize}");
 		playerListContainer.Modulate = Colors.White;
+	}
+
+	// Breaks a name of several words at the space nearest its middle.
+	private static string OnTwoLines(string name) {
+		int middle = name.Length / 2;
+		int space = Enumerable.Range(0, name.Length)
+			.Where(i => name[i] == ' ')
+			.OrderBy(i => Math.Abs(i - middle))
+			.DefaultIfEmpty(-1)
+			.First();
+		return space < 0 ? name : name[..space] + "\n" + name[(space + 1)..];
 	}
 
 	private void DisplaySelectedLeader() {
