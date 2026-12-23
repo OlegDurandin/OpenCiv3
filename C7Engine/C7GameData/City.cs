@@ -38,6 +38,12 @@ namespace C7GameData {
 
 		public int useful;
 		public int corrupt;
+
+		// The value with up to `amount` of its corrupt part made useful.
+		public readonly CorruptableValue LessCorruptBy(int amount) {
+			int restored = Math.Clamp(amount, 0, corrupt);
+			return this with { useful = useful + restored, corrupt = corrupt - restored };
+		}
 	}
 
 	public class City {
@@ -199,7 +205,7 @@ namespace C7GameData {
 		// Commerce is negative when the building costs gold (maintenance).
 		public IEnumerable<(Building building, int commerce, int culture)> GetPerBuildingYields() {
 			foreach (CityBuilding cb in GetBuildings()) {
-				yield return (cb.building, -cb.building.maintenanceCost, cb.building.culturePerTurn);
+				yield return (cb.building, -MaintenanceOf(cb.building), cb.building.culturePerTurn);
 			}
 		}
 
@@ -213,7 +219,7 @@ namespace C7GameData {
 			return producibles.Where(p => p.CanProduce(this, accessibleResources));
 		}
 
-		private HashSet<Resource> GetAccessibleResources(GameData gameData) {
+		internal HashSet<Resource> GetAccessibleResources(GameData gameData) {
 			return gameData.GetTradeNetwork().GetResourcesAvailableToCity(owner, this).Keys.ToHashSet();
 		}
 
@@ -394,6 +400,7 @@ namespace C7GameData {
 				if (building.greatWonderProperties != null) {
 					gameData.GreatWondersBuilt.Add(building.name);
 					VictoryPoints.OnWonderBuilt(gameData, owner, building);
+					WonderEffects.OnWonderBuilt(gameData, this, building);
 
 					// Check if we meet the Wonder trait criteria to trigger a golden age
 					// Don't use the GetActiveWonders method because it excludes obsolete wonders
@@ -474,6 +481,10 @@ namespace C7GameData {
 
 			if (CanGrowPopulationByOne(gameData)) {
 				AddDefaultCitizen(gameData);
+				// Longevity: two citizens rather than one, size limits allowing.
+				for (int i = 1; i < WonderEffects.CitizensPerGrowth(owner) && CanGrowPopulationByOne(gameData); i++) {
+					AddDefaultCitizen(gameData);
+				}
 
 				if (hasGranary) {
 					foodStored /= 2;
@@ -642,15 +653,32 @@ namespace C7GameData {
 				result.useful = 0;
 				result.corrupt = yield;
 			} else {
+				// Policemen make some wasted shields useful again.
+				result = result.LessCorruptBy(PoliceReduction());
 				// Like the commerce bonuses, production bonuses apply to the
 				// shields left after waste.
 				result.useful = (int)Math.Floor(result.useful * ProductionMultiplier());
+				// Civil engineers add their shields to buildings and wonders,
+				// never to units (editor help on the Construction Bonus).
+				if (itemBeingProduced is Building) {
+					result.useful += residents.Sum(r => r.citizenType?.Construction ?? 0);
+				}
 			}
 
-			// TODO: add specialist shields here. Do specialists still work in
-			// civil disorder?
-
 			return result;
+		}
+
+		// "For each point set here, this citizen makes 1 corrupted commerce
+		// and 1 corrupted shield become uncorrupted" (editor help on the
+		// Corruption Bonus): the policemen.
+		public int PoliceReduction() {
+			return residents.Sum(r => r.citizenType?.Corruption ?? 0);
+		}
+
+		// The game's current year, by its calendar.
+		public static int CurrentYear() {
+			GameData gameData = EngineStorage.gameData;
+			return gameData?.timeOptions?.GetRawNumber(gameData.turn) ?? 1;
 		}
 
 		public CommerceBreakdown CurrentCommerceYieldRaw(bool respectCivilDisorder = true) {
@@ -658,6 +686,8 @@ namespace C7GameData {
 			foreach (CityResident r in residents) {
 				uncorruptedCommerce += r.tileWorked.CommerceYield(this).yield;
 			}
+			// Tourists come to see the city's old wonders.
+			uncorruptedCommerce += WonderEffects.TouristCommerce(this);
 
 			// Using our value of corruption, figure out how much useful
 			// commerce we have to work with. Special case anarchy, where no
@@ -673,6 +703,8 @@ namespace C7GameData {
 			if (owner.government.transitionType || (isInCivilDisorder && respectCivilDisorder)) {
 				commerce.useful = 0;
 				commerce.corrupt = uncorruptedCommerce;
+			} else {
+				commerce = commerce.LessCorruptBy(PoliceReduction());
 			}
 
 			// We use constructed_buildings rather than GetBuildings because the
@@ -750,11 +782,17 @@ namespace C7GameData {
 			return result;
 		}
 
+		// A building's upkeep in this city: none for trade installations
+		// under Smith's Trading Company.
+		public int MaintenanceOf(Building building) {
+			return WonderEffects.PaysMaintenanceOf(owner, building) ? 0 : building.maintenanceCost;
+		}
+
 		public int MaintenanceCostsRaw() {
 			int result = 0;
 			// TODO: Skip obsolete buildings (see Building.IsObsolete).
 			foreach (CityBuilding cb in constructed_buildings) {
-				result += cb.building.maintenanceCost;
+				result += MaintenanceOf(cb.building);
 			}
 			return result;
 		}
@@ -921,7 +959,7 @@ namespace C7GameData {
 			constructed_buildings.Add(new CityBuilding {
 				building = building,
 				builtByPlayer = owner,
-				year = 1, // TODO: Implement in-game year tracking
+				year = CurrentYear(),
 				totalCulture = 0
 			});
 			InvalidateTradeRoutesFor(building);
@@ -1230,6 +1268,10 @@ namespace C7GameData {
 				}
 				unhappyToContentMoves -= cb.building.unhappyFacesInCity;
 				unhappyToContentMoves += cb.building.contentFacesInCity;
+				// The Oracle doubles what temples do.
+				if (cb.building.contentFacesInCity > 0 && WonderEffects.DoublesHappinessOf(owner, cb.building)) {
+					unhappyToContentMoves += cb.building.contentFacesInCity;
+				}
 			}
 
 			// Buildings in our other cities with an empire-wide effect.

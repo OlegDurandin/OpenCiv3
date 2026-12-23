@@ -215,6 +215,11 @@ public partial class Tile {
 	public Yield CommerceYield(City city) {
 		int yield = BaseCommerceYield(city.owner);
 
-		return Yield.CalculateForCity(this, yield, YieldType.Commerce, city);
+		Yield result = Yield.CalculateForCity(this, yield, YieldType.Commerce, city);
+		// The Colossus: one more on each square that already makes some.
+		if (result.yield >= 1 && WonderEffects.IncreasesTileTrade(city)) {
+			result.bonus += 1;
+		}
+		return result;
 	}
 }

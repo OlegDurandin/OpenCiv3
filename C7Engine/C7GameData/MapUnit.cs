@@ -333,6 +333,10 @@ namespace C7GameData {
 				yield return ArmyValueBonus;
 			}
 
+			if (opponent?.owner?.civilization is { isBarbarian: true } && WonderEffects.DoublesCombatVersusBarbarians(owner)) {
+				yield return WonderEffects.VersusBarbariansBonus;
+			}
+
 			if (role.Defending()) {
 				// Units in an army are fortified when the army is.
 				if (IsInArmy() ? Carrier().isFortified : isFortified)

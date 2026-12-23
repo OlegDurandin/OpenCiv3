@@ -34,12 +34,12 @@ namespace C7GameData {
 		// the treasury.
 		public int Taxes;
 
-		// TODO: Figure out the details of how corruption is reduced by
-		// policemen.
+		// How many corrupt shields and how many corrupt commerce this citizen
+		// makes useful again (the policeman; City.PoliceReduction).
 		public int Corruption;
 
-		// The contribution, in shields per turn, that this citizen makes
-		// towards production.
+		// The shields per turn this citizen adds to buildings and wonders,
+		// never to units (the civil engineer; City.CurrentProductionYield).
 		public int Construction;
 	}
 }
