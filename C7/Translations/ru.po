@@ -658,8 +658,8 @@ msgid "UNITS"
 msgstr "ЮНИТЫ"
 
 #: res://UIElements/preferences.tscn
-msgid "No unit options available yet."
-msgstr "Настроек для юнитов пока нет."
+msgid "Advanced unit action buttons"
+msgstr "Расширенные кнопки приказов"
 
 #: res://UIElements/preferences.tscn
 msgid "AUDIO"

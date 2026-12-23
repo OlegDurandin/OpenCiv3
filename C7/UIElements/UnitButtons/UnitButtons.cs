@@ -23,6 +23,13 @@ public partial class UnitButtons : VBoxContainer {
 
 	private Dictionary<string, ButtonAndTooltip> buttonMap = new();
 
+	// Orders Civ3 gives a button only with "Advanced Unit Action Buttons" on
+	// in the preferences; their keys work either way.
+	private static readonly HashSet<string> advancedActions = [
+		C7Action.UnitSentryEnemyOnly,
+		C7Action.UnitAutomatePollution,
+	];
+
 	[Export]
 	HBoxContainer primaryControls;
 
@@ -148,7 +155,9 @@ public partial class UnitButtons : VBoxContainer {
 			btt.button.TooltipText = btt.baseTooltip;
 		}
 
-		var unitActions = unit.GetAvailableActions().Select(C7Action.ToActionString);
+		bool advanced = C7.UIElements.PreferencesSettings.GetAdvancedUnitButtons();
+		var unitActions = unit.GetAvailableActions().Select(C7Action.ToActionString)
+			.Where(a => advanced || !advancedActions.Contains(a));
 
 		// Mark all the buttons corresponding to the unit's available actions
 		// as visible. We do this rather than using the unit prototype's actions
