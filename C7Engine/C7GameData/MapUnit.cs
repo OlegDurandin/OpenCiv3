@@ -337,6 +337,11 @@ namespace C7GameData {
 				yield return WonderEffects.VersusBarbariansBonus;
 			}
 
+			// Near one of our radar towers, once however many there are.
+			if (Installations.UnderRadar(owner, location)) {
+				yield return Installations.RadarTowerBonus;
+			}
+
 			if (role.Defending()) {
 				// Units in an army are fortified when the army is.
 				if (IsInArmy() ? Carrier().isFortified : isFortified)

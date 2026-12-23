@@ -83,6 +83,9 @@ public class Terraform {
 		if (this.BuildsAirfield() && !Airfields.CanBuildOn(player, tile)) {
 			return false;
 		}
+		if (this.BuildsInstallation() && !Installations.CanBuildOn(this, player, tile)) {
+			return false;
+		}
 
 		return hasTech && hasResources
 				&& canAddImprovement && ActionValidators.All(func => func(new(player, tile, this)));

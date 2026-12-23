@@ -46,6 +46,12 @@ namespace C7GameData.Save {
 			if (tile.HasColony) {
 				colonyOwner = tile.colonyOwner;
 			}
+			if (tile.HasOutpost) {
+				outpostOwner = tile.outpostOwner;
+			}
+			if (tile.HasRadarTower) {
+				radarTowerOwner = tile.radarTowerOwner;
+			}
 		}
 
 		// TODO: if this is slow, features can be read from JSON and then hashed so the Contains check is faster
@@ -74,6 +80,8 @@ namespace C7GameData.Save {
 				isPineForest = features.Contains("pineForest"),
 				airfieldOwner = airfieldOwner,
 				colonyOwner = colonyOwner,
+				outpostOwner = outpostOwner,
+				radarTowerOwner = radarTowerOwner,
 			};
 
 			tile.Resource = tile.ResourceKey == Resource.NONE.Key ? Resource.NONE : resources.Find(r => r.Key == tile.ResourceKey);
@@ -96,6 +104,8 @@ namespace C7GameData.Save {
 		public List<string> overlays = new List<string>();
 		public ID airfieldOwner;
 		public ID colonyOwner;
+		public ID outpostOwner;
+		public ID radarTowerOwner;
 	}
 
 }

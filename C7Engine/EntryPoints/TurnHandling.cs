@@ -99,6 +99,7 @@ namespace C7Engine {
 				CultureFlip.CheckAllCities(gameData);
 				Airfields.DoTurn(gameData);
 				Colonies.DoTurn(gameData);
+				Installations.DoTurn(gameData);
 				Trade.ExpireDeals(gameData);
 				Espionage.DoTurn(gameData);
 				Reputation.DoTurn(gameData);
