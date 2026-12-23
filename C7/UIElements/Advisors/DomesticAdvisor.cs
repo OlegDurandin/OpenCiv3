@@ -340,7 +340,7 @@ public partial class DomesticAdvisor : Control {
 
 		Label maintenanceLabel = new();
 		maintenanceLabel.CustomMinimumSize = new Vector2(40, 0);
-		maintenanceLabel.Text = "0";  // TODO: track maintenance
+		maintenanceLabel.Text = city.MaintenanceCosts().ToString();
 		maintenanceLabel.HorizontalAlignment = HorizontalAlignment.Center;
 		maintenanceLabel.VerticalAlignment = VerticalAlignment.Center;
 		maintenanceLabel.ClipText = true;

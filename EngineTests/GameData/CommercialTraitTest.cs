@@ -34,6 +34,36 @@ public class CommercialTraitTest : IClassFixture<SaveGameFixture> {
 	private float BaseOptimalCities() => 16 * gameData.gameDifficulty.PercentageOfOptimalCities / 100f;
 
 	[Fact]
+	public void FractionalOptimalCityCountSurvivesDifficultyAndTraitModifiers() {
+		gameData.gameDifficulty.PercentageOfOptimalCities = 85;
+		gameData.map.optimalNumberOfCities = 14;
+		SetCommercial(true);
+		Assert.Equal(14.875f, player.GetAdjustedOptimalCityNumber(gameData), 4);
+	}
+
+	[Theory]
+	[InlineData(20, 0, 25)]
+	[InlineData(20, 1, 30)]
+	[InlineData(20, 2, 35)]
+	[InlineData(12, 1, 18)]
+	public void EachLocalImprovementAddsAQuarterOfTheMapsOptimalCityCount(int ocn, int improvements, int optimal) {
+		SetCommercial(true);
+		gameData.gameDifficulty.PercentageOfOptimalCities = 100;
+		gameData.map.optimalNumberOfCities = ocn;
+		Tile tile = gameData.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any());
+		City capital = CityInteractions.BuildCity(tile, player, "Capital");
+		foreach (var building in gameData.Buildings.Where(b => b.reducesCorruption).Take(improvements)) {
+			capital.AddBuilding(building);
+		}
+		// Isolate the rank component with zero distance to the palace.
+		capital.rankIndex = 10;
+		capital.celebratingWeLoveTheKingDay = true;
+		capital.CalculateCorruption(gameData);
+		Assert.Equal(10f / (2 * optimal), capital.corruption, 5);
+		Assert.Equal(10f / (2 * (optimal + ocn / 4f)), capital.waste, 5);
+	}
+
+	[Fact]
 	public void CommercialCivsHaveAQuarterMoreOptimalCities() {
 		SetCommercial(true);
 

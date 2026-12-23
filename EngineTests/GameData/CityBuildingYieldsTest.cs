@@ -30,6 +30,42 @@ public class CityBuildingYieldsTest {
 		return new Building(save, EngineStorage.gameData);
 	}
 
+	[Theory]
+	[InlineData(999, 2)]
+	[InlineData(1000, 4)]
+	[InlineData(2000, 4)]
+	[InlineData(5000, 4)]
+	public void CultureDoublesOnlyOnceAndAgreesWithTheCityScreen(int years, int expected) {
+		City city = MakeCity();
+		EngineStorage.gameData.timeOptions = new TimeOptions { startYear = 1000 };
+		city.AddBuilding(MakeBuilding("Temple", 2, 1));
+		CityBuilding temple = city.constructed_buildings.Single();
+		temple.year = City.CurrentYear() - years;
+		Assert.Equal(expected, city.GetCulturePerTurn());
+		Assert.Equal(expected, city.GetPerBuildingYields().Single().culture);
+		Assert.Equal(0, temple.totalCulture);
+		city.UpdateCultureAndCheckForExpansion();
+		Assert.Equal(expected, city.GetCulture());
+		Assert.Equal(expected, temple.totalCulture);
+	}
+
+	[Theory]
+	[InlineData(TimeUnit.Months, 12)]
+	[InlineData(TimeUnit.Weeks, 52)]
+	[InlineData(TimeUnit.Days, 365)]
+	[InlineData(TimeUnit.Hours, 8760)]
+	public void ShortCalendarUnitsAreNotYears(TimeUnit unit, int unitsPerYear) {
+		City city = MakeCity();
+		EngineStorage.gameData.timeOptions = new TimeOptions {
+			baseUnit = unit, timeScale = new int[,] { { 2000 }, { unitsPerYear } },
+		};
+		city.AddBuilding(MakeBuilding("Temple", 2, 1));
+		EngineStorage.gameData.turn = 999;
+		Assert.Equal(2, city.GetCulturePerTurn());
+		EngineStorage.gameData.turn++;
+		Assert.Equal(4, city.GetCulturePerTurn());
+	}
+
 	[Fact]
 	public void PerBuildingYields_NegativeGoldWhenBuildingCostsMaintenance() {
 		City city = MakeCity();

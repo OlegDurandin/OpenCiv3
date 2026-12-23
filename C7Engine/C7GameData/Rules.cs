@@ -93,6 +93,9 @@ namespace C7GameData {
 		// as many turns as a golden age lasts.
 		public float ScienceAgeMultiplier = 1.25f;
 
+		// Estimated chance of losing each ordinary non-cultural improvement on conquest.
+		public float CaptureBuildingLossChance = .25f;
+
 		// The chance that a ship that can sink (a Galley on a sea or an ocean
 		// square, a Caravel on an ocean square) is lost when it ends its turn
 		// there. The manual gives 50%. Seafaring ships sink less often, but no

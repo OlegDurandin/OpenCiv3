@@ -54,6 +54,27 @@ public sealed class TimeOptions {
 	private Dictionary<int, string> DisplayTime = [];
 
 
+	internal int UnitsPerYear => baseUnit switch {
+		TimeUnit.Years => 1,
+		TimeUnit.Months => 12,
+		TimeUnit.Weeks => 52,
+		TimeUnit.Days => 365,
+		TimeUnit.Hours => 365 * 24,
+		_ => throw new InvalidEnumArgumentException($"{baseUnit} is not a valid TimeUnit")
+	};
+
+	// How many years the turn spans (a fraction for months or weeks).
+	public double YearsInTurn(int turn) {
+		int first = 0;
+		for (int i = 0; i < timeScale.GetLength(1); i++) {
+			first += timeScale[0, i];
+			if (turn <= first) {
+				return (double)timeScale[1, i] / UnitsPerYear;
+			}
+		}
+		return 1;
+	}
+
 	/// <summary>
 	/// Get the corresponding NON-normalized time unit number based on the turn number,
 	/// taking into account the various time intervals from the timeSpan array.<br/><br/>
@@ -64,25 +85,6 @@ public sealed class TimeOptions {
 	/// <param name="current"></param>
 	/// <returns></returns>
 	/// <exception cref="Exception"></exception>
-	// How many years the turn spans (a fraction for months or weeks).
-	public double YearsInTurn(int turn) {
-		int first = 0;
-		for (int i = 0; i < timeScale.GetLength(1); i++) {
-			first += timeScale[0, i];
-			if (turn <= first) {
-				int units = timeScale[1, i];
-				return baseUnit switch {
-					TimeUnit.Years => units,
-					TimeUnit.Months => units / 12.0,
-					TimeUnit.Weeks => units / 52.0,
-					TimeUnit.Days => units / 365.0,
-					_ => units / (365.0 * 24),
-				};
-			}
-		}
-		return 1;
-	}
-
 	public int GetRawNumber(int current) {
 		int i = 0;
 		int acc = timeScale[0, i];

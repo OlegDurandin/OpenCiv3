@@ -15,7 +15,7 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 	private readonly Player victim;
 
 	public CaptureCityTest(SaveGameFixture fixture) {
-		gameData = fixture.saveGame.ToGameData(fixture.behaviors);
+		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
 		EngineStorage.InitializeGameDataForTests(gameData);
 		// Engine message queue is static; parallelization is disabled repo-wide (XunitSettings.cs)
 		EngineStorage.messagesToUI.Clear();
@@ -66,6 +66,63 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 		GrowTo(other, otherSize);
 		Assert.True(capital.IsCapital());
 		return (capital, other);
+	}
+
+	[Fact]
+	public void ConquestDestroysCulturalImprovementsAndSmallWondersButKeepsGreatWonderEffects() {
+		Found(attacker, "Home");
+		var (_, town) = VictimWithTwoCities();
+		foreach (string name in new[] { "Temple", "Heroic Epic", "The Pyramids" }) {
+			town.AddBuilding(gameData.Buildings.Single(b => b.name == name));
+		}
+		town.perPlayerCulture[victim] = 15;
+		CityInteractions.CaptureCity(attacker, town);
+
+		CityBuilding pyramids = Assert.Single(town.constructed_buildings);
+		Assert.Equal("The Pyramids", pyramids.building.name);
+		var granary = town.GetPerBuildingYields().Single(y => y.building.name == "Granary");
+		Assert.Equal(0, granary.commerce);
+		Assert.Equal(0, town.GetPerBuildingYields().Sum(y => y.culture));
+		town.UpdateCultureAndCheckForExpansion();
+		Assert.Equal(0, town.GetCulture());
+		Assert.Equal(0, pyramids.totalCulture);
+
+		CityInteractions.CaptureCity(victim, town);
+		town.UpdateCultureAndCheckForExpansion();
+		Assert.Equal(15 + pyramids.building.culturePerTurn, town.GetCulture());
+		Assert.Equal(pyramids.building.culturePerTurn, pyramids.totalCulture);
+	}
+
+	[Theory]
+	[InlineData(0f, true)]
+	[InlineData(1f, false)]
+	public void OrdinaryBuildingsUseTheScenarioLossChanceOnConquest(float chance, bool survives) {
+		Found(attacker, "Home");
+		var (_, town) = VictimWithTwoCities();
+		gameData.rules.CaptureBuildingLossChance = chance;
+		Building granary = gameData.Buildings.Single(b => b.name == "Granary");
+		town.AddBuilding(granary);
+		town.AddBuilding(gameData.Buildings.Single(b => b.name == "Temple"));
+		CityInteractions.CaptureCity(attacker, town);
+		Assert.Equal(survives, town.constructed_buildings.Any(cb => cb.building == granary));
+		Assert.DoesNotContain(town.constructed_buildings, cb => cb.building.name == "Temple");
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void PeacefulTransfersKeepImprovementsButDoNotTransferTheirCulture(bool trade) {
+		Found(attacker, "Home");
+		var (_, town) = VictimWithTwoCities();
+		town.AddBuilding(gameData.Buildings.Single(b => b.name == "Temple"));
+		town.AddBuilding(gameData.Buildings.Single(b => b.name == "Heroic Epic"));
+		if (trade) {
+			CityInteractions.TradeCity(town, attacker);
+		} else {
+			CityInteractions.FlipCity(town, attacker);
+		}
+		Assert.Equal("Temple", Assert.Single(town.constructed_buildings).building.name);
+		Assert.Equal(0, town.GetCulturePerTurn());
 	}
 
 	[Fact]

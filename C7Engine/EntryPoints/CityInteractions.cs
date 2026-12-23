@@ -83,7 +83,7 @@ namespace C7Engine {
 			VictoryPoints.OnCityCaptured(gameData, warmonger, city);
 
 			bool wasCapital = city.IsCapital();
-			TransferCity(city, warmonger);
+			TransferCity(city, warmonger, conquest: true);
 			if (wasCapital) {
 				SpaceRace.OnCapitalLost(gameData, previousOwner, warmonger);
 			}
@@ -94,7 +94,7 @@ namespace C7Engine {
 
 		// A city defects to the civilization whose culture swayed it (see
 		// CultureFlip). Like in Civ3, the units in it are lost; its buildings,
-		// citizens and stores are kept, except the palace.
+		// citizens and stores are kept, except the palace and small wonders.
 		public static void FlipCity(City city, Player newOwner) {
 			GameData gameData = EngineStorage.gameData;
 			Player previousOwner = city.owner;
@@ -122,7 +122,7 @@ namespace C7Engine {
 			}
 		}
 
-		// A city handed over in a deal. Its citizens, buildings and stores go
+		// A city handed over in a deal. Its citizens, ordinary buildings and stores go
 		// with it; the previous owner's units in it move to the nearest square
 		// they may stand on (our choice: the manual doesn't say).
 		public static void TradeCity(City city, Player newOwner) {
@@ -137,9 +137,19 @@ namespace C7Engine {
 			log.Information($"{previousOwner} handed {city.name} over to {newOwner}");
 		}
 
+		private static bool LostOnTransfer(Building building, bool conquest, Rules rules) {
+			if (building.isCenterOfEmpire || building.isSmallWonder) {
+				return true;
+			}
+			if (!conquest || building.IsGreatWonder()) {
+				return false;
+			}
+			return building.culturePerTurn > 0 || GameData.rng.NextDouble() < rules.CaptureBuildingLossChance;
+		}
+
 		// Hands the city to its new owner: borders, production, the palace,
 		// the previous owner's capital and corruption follow.
-		private static void TransferCity(City city, Player newOwner) {
+		private static void TransferCity(City city, Player newOwner, bool conquest = false) {
 			GameData gameData = EngineStorage.gameData;
 			Player previousOwner = city.owner;
 
@@ -148,11 +158,11 @@ namespace C7Engine {
 			city.owner = newOwner;
 			city.perPlayerCulture.TryAdd(newOwner, 0);
 
-			// The palace is destroyed when its city is taken.
+			// Only physical buildings can be lost. Wonder grants follow the new owner.
 			Building palace = gameData.Buildings.Find(x => x.isCenterOfEmpire);
 			city.capital = false;
 			city.constructed_buildings
-				.Where(b => b.building == palace)
+				.Where(b => LostOnTransfer(b.building, conquest, gameData.rules))
 				.ToList()
 				.ForEach(city.RemoveBuilding);
 

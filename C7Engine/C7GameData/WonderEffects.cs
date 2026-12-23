@@ -64,14 +64,10 @@ public static class WonderEffects {
 	// after 200...). We follow the Civilopedia, which is what Civ3 shows the
 	// player. An obsolete wonder still draws tourists (our reading).
 	public static int TouristCommerce(City city) {
-		if (!city.constructed_buildings.Any(cb => cb.building.HasWonderFlag(SaveBuilding.WonderFlag.TouristAttraction))) {
-			return 0;
-		}
-		int gameYear = City.CurrentYear();
 		int result = 0;
 		foreach (CityBuilding cb in city.constructed_buildings) {
 			if (cb.building.HasWonderFlag(SaveBuilding.WonderFlag.TouristAttraction)) {
-				result += TouristCommerceForAge(gameYear - cb.year);
+				result += TouristCommerceForAge(cb.AgeInYears());
 			}
 		}
 		return result;

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Serilog;
 using C7Engine;
-using C7GameData.Save;
 using MoonSharp.Interpreter;
 
 namespace C7GameData {
@@ -13,6 +12,11 @@ namespace C7GameData {
 		public int year;
 		public int totalCulture; // This represents the total culture produced by the building.
 								 // In Civ3, this value is displayed in the cultural advisor tab
+
+		internal int AgeInYears() {
+			int unitsPerYear = EngineStorage.gameData?.timeOptions?.UnitsPerYear ?? 1;
+			return Math.Max(0, City.CurrentYear() - year) / unitsPerYear;
+		}
 	}
 
 	public struct CommerceBreakdown {
@@ -75,12 +79,18 @@ namespace C7GameData {
 		// scan of the list, which would cause an O(n^2) overall calcuation.
 		public int rankIndex = -1;
 
-		// The amount of corruption, between 0 and 1.
-		public float corruption = 0;
-
-		// The amount of waste (lost shields), between 0 and 1. Waste follows
-		// the corruption rules except during We Love the King Day.
-		public float waste = 0;
+		// Keep the full rates so that police can reduce losses before the city cap.
+		private float rawCorruption;
+		private float rawWaste;
+		private float maxCorruption = 1;
+		public float corruption {
+			get => Math.Min(rawCorruption, maxCorruption);
+			set => rawCorruption = value;
+		}
+		public float waste {
+			get => Math.Min(rawWaste, maxCorruption);
+			set => rawWaste = value;
+		}
 
 		// Whether the city is celebrating "We Love the King Day".
 		public bool celebratingWeLoveTheKingDay = false;
@@ -178,20 +188,20 @@ namespace C7GameData {
 				Building b = cb.building;
 
 				if (b.greatWonderProperties.buildingGainedInEveryCity != null
-					&& !buildingsSeen.Contains(b.greatWonderProperties.buildingGainedInEveryCity)) {
+					&& buildingsSeen.Add(b.greatWonderProperties.buildingGainedInEveryCity)) {
 					result.Add(new CityBuilding() {
 						building = b.greatWonderProperties.buildingGainedInEveryCity,
-						builtByPlayer = cb.builtByPlayer,
+						builtByPlayer = owner,
 						year = cb.year,
 						totalCulture = 0, // TODO: calculate this
 					});
 				}
 				if (b.greatWonderProperties.buildingGainedInEveryCityOnContinent != null
 					&& c.IsOnSameContinentAs(this)
-					&& !buildingsSeen.Contains(b.greatWonderProperties.buildingGainedInEveryCityOnContinent)) {
+					&& buildingsSeen.Add(b.greatWonderProperties.buildingGainedInEveryCityOnContinent)) {
 					result.Add(new CityBuilding() {
 						building = b.greatWonderProperties.buildingGainedInEveryCityOnContinent,
-						builtByPlayer = cb.builtByPlayer,
+						builtByPlayer = owner,
 						year = cb.year,
 						totalCulture = 0, // TODO: calculate this
 					});
@@ -205,7 +215,9 @@ namespace C7GameData {
 		// Commerce is negative when the building costs gold (maintenance).
 		public IEnumerable<(Building building, int commerce, int culture)> GetPerBuildingYields() {
 			foreach (CityBuilding cb in GetBuildings()) {
-				yield return (cb.building, -MaintenanceOf(cb.building), cb.building.culturePerTurn);
+				// Free buildings from wonders do not appear in the maintenance bill.
+				int upkeep = constructed_buildings.Contains(cb) ? MaintenanceOf(cb.building) : 0;
+				yield return (cb.building, -upkeep, CultureFrom(cb));
 			}
 		}
 
@@ -645,7 +657,7 @@ namespace C7GameData {
 			foreach (CityResident r in residents) {
 				yield += r.tileWorked.ProductionYield(this).yield;
 			}
-			CorruptableValue result = new(yield, waste);
+			CorruptableValue result = ApplyCorruption(yield, rawWaste);
 
 			// Using our value of waste, figure out how much useful
 			// production we have to work with. Special case anarchy, where no
@@ -658,8 +670,6 @@ namespace C7GameData {
 				result.useful = 0;
 				result.corrupt = yield;
 			} else {
-				// Policemen make some wasted shields useful again.
-				result = result.LessCorruptBy(PoliceReduction());
 				// Like the commerce bonuses, production bonuses apply to the
 				// shields left after waste.
 				result.useful = (int)Math.Floor(result.useful * ProductionMultiplier());
@@ -678,6 +688,17 @@ namespace C7GameData {
 		// Corruption Bonus): the policemen.
 		public int PoliceReduction() {
 			return residents.Sum(r => r.citizenType?.Corruption ?? 0);
+		}
+
+		private CorruptableValue ApplyCorruption(int value, float rate) {
+			CorruptableValue result = new(value, Math.Min(rate, maxCorruption));
+			int police = PoliceReduction();
+			if (police > 0 && rate > maxCorruption) {
+				// The first points restored may already be covered by the cap.
+				int beforeCap = (int)Math.Round(value * (1 - rate));
+				police -= result.useful - beforeCap;
+			}
+			return result.LessCorruptBy(police);
 		}
 
 		// The game's current year, by its calendar.
@@ -704,12 +725,10 @@ namespace C7GameData {
 			// disorder for the purpose of calculating whether a city would be
 			// happy at a certain luxury slider value even while the city is in
 			// civil disorder.
-			CorruptableValue commerce = new CorruptableValue(uncorruptedCommerce, corruption);
+			CorruptableValue commerce = ApplyCorruption(uncorruptedCommerce, rawCorruption);
 			if (owner.government.transitionType || (isInCivilDisorder && respectCivilDisorder)) {
 				commerce.useful = 0;
 				commerce.corrupt = uncorruptedCommerce;
-			} else {
-				commerce = commerce.LessCorruptBy(PoliceReduction());
 			}
 
 			// We use constructed_buildings rather than GetBuildings because the
@@ -916,36 +935,25 @@ namespace C7GameData {
 			return perPlayerCulture.GetValueOrDefault(player, 0);
 		}
 
-		public int GetCulturePerTurnRaw() {
-			int result = 0;
-			// TODO: Skip obsolete buildings (see Building.IsObsolete).
-			foreach (CityBuilding cb in GetBuildings()) {
-				var multiplier = AgeMultiplier(cb);
-				result += cb.building.culturePerTurn * multiplier;
+		private int CultureFrom(CityBuilding cb) {
+			// Captured wonders retain their effects but only produce culture for their builder.
+			if (cb.builtByPlayer != null && cb.builtByPlayer != owner) {
+				return 0;
 			}
-			return result;
+			int culture = cb.building.culturePerTurn;
+			return culture != 0 && cb.AgeInYears() >= 1000 ? 2 * culture : culture;
 		}
 
-		private int AgeMultiplier(CityBuilding cb) {
-			int gameYear = EngineStorage.gameData.timeOptions.GetRawNumber(EngineStorage.gameData.turn);
-			int ageInMillennia = (int) Math.Floor((gameYear - cb.year) / 1000f);
-
-			if (ageInMillennia < 0) // Workaround hack , TODO: record build year correctly
-				ageInMillennia = 0;
-
-			return 1 << ageInMillennia;
-		}
+		public int GetCulturePerTurnRaw() => GetBuildings().Sum(CultureFrom);
 
 		[MoonSharpHidden]
-		public int GetCulturePerTurn() {
-			int result = GetCulturePerTurnRaw();
-			// culture lua infow
-			if (this.itemBeingProduced is Inflow inflow && inflow.TryGetInflowYieldFunc(InflowYield.culture, out var cultureYieldFunc)) {
-				int extraCulture = cultureYieldFunc.Invoke(new ScriptContext(this.owner, this));
-				result += extraCulture;
-			}
+		public int GetCulturePerTurn() => GetCulturePerTurnRaw() + InflowCulture();
 
-			return result;
+		private int InflowCulture() {
+			if (itemBeingProduced is Inflow inflow && inflow.TryGetInflowYieldFunc(InflowYield.culture, out var cultureYieldFunc)) {
+				return cultureYieldFunc.Invoke(new ScriptContext(owner, this));
+			}
+			return 0;
 		}
 
 		public int GetBorderExpansionLevel() {
@@ -1041,7 +1049,7 @@ namespace C7GameData {
 
 		// See https://forums.civfanatics.com/threads/everything-about-corruption-c3c-edition.76619/
 		private float CalculateDistanceCorruption(int numAntiCorruptionBuildings) {
-			float maxD = (location.map.numTilesWide + location.map.numTilesTall) / 4;
+			float maxD = (location.map.numTilesWide + location.map.numTilesTall) / 4f;
 
 			float distanceToPalace = owner.citiesWithCorruptionWonders.Min(x => location.RankDistanceTo(x.location));
 			if (owner.government.corruptionType == Government.CorruptionType.Communal) {
@@ -1069,15 +1077,11 @@ namespace C7GameData {
 		}
 
 		// See https://forums.civfanatics.com/threads/everything-about-corruption-c3c-edition.76619/
-		private float CalculateRankCorruption(GameData gameData, int numAntiCorruptionBuildings, float extraOptimalCities = 0) {
-			int rank = rankIndex;
+		private float CalculateRankCorruption(float nOpt) {
+			int rank = Math.Max(0, rankIndex);
 			if (owner.government.corruptionType == Government.CorruptionType.Communal) {
 				rank = owner.cities.Count / 2;
 			}
-
-			float nOpt = Math.Max(
-				1,
-				owner.GetAdjustedOptimalCityNumber(gameData) + .25f * numAntiCorruptionBuildings + extraOptimalCities);
 
 			if (rank < nOpt) {
 				return rank / (2 * nOpt);
@@ -1087,33 +1091,31 @@ namespace C7GameData {
 		}
 
 		public void CalculateCorruption(GameData gameData) {
-			// TODO: Skip obsolete buildings (see Building.IsObsolete).
-			List<CityBuilding> buildings = GetBuildings();
-			int numAntiCorruptionBuildings = buildings.Count(x => x.building.reducesCorruption);
+			CalculateCorruption(gameData, owner.GetAdjustedOptimalCityNumber(gameData));
+		}
 
-			// TODO: Handle the SPHQ.
-			int numCorruptionReducingSmallWondersInCity = buildings.Count(x => x.building.HasWonderFlag(SaveBuilding.WonderFlag.ReducesCorruption));
-
-			float distanceCorruption = CalculateDistanceCorruption(numAntiCorruptionBuildings);
-			corruption = distanceCorruption + CalculateRankCorruption(gameData, numAntiCorruptionBuildings);
-			// TODO: apply policeman modifiers, before applying the max
-
-			// Waste is governed by the same rules, except that a city celebrating
-			// We Love the King Day halves its distance waste and adds a quarter
-			// of the optimal city number to its rank calculation.
-			waste = corruption;
-			if (celebratingWeLoveTheKingDay) {
-				waste = distanceCorruption / 2
-					+ CalculateRankCorruption(gameData, numAntiCorruptionBuildings, gameData.map.optimalNumberOfCities / 4f);
+		internal void CalculateCorruption(GameData gameData, float empireOptimalCities) {
+			if (owner.government.corruptionType == Government.CorruptionType.Off) {
+				rawCorruption = rawWaste = 0;
+				return;
 			}
 
-			// Corruption maxes out at 90%, and this max can be reduced further
-			// via courthouses/police stations, and the forbidden palace/SPHQ.
-			float maxCorruption = Math.Max(
-				0,
-				.9f - (.1f * numAntiCorruptionBuildings + .7f * numCorruptionReducingSmallWondersInCity));
-			corruption = Math.Clamp(corruption, 0, maxCorruption);
-			waste = Math.Clamp(waste, 0, maxCorruption);
+			List<CityBuilding> buildings = GetBuildings();
+			int improvements = buildings.Count(cb => cb.building.reducesCorruption && cb.building.IsActiveFor(owner));
+			int wonders = buildings.Count(cb => cb.building.IsActiveCorruptionWonder(owner));
+			float quarterOCN = gameData.map.optimalNumberOfCities / 4f;
+			float optimalCities = Math.Max(1, empireOptimalCities + quarterOCN * improvements);
+
+			float distance = CalculateDistanceCorruption(improvements);
+			rawCorruption = distance + CalculateRankCorruption(optimalCities);
+
+			// We Love the King Day halves distance waste and adds a quarter
+			// of the map's optimal city count for rank waste only.
+			rawWaste = celebratingWeLoveTheKingDay
+				? distance / 2 + CalculateRankCorruption(optimalCities + quarterOCN)
+				: rawCorruption;
+
+			maxCorruption = Math.Max(0, .9f - (.1f * improvements + .7f * wonders));
 		}
 
 		// Civilopedia: a city celebrates We Love the King Day when it is not
@@ -1142,12 +1144,13 @@ namespace C7GameData {
 		// the borders need to be updated.
 		public bool UpdateCultureAndCheckForExpansion() {
 			int start = GetBorderExpansionLevel();
-			// TODO: Skip obsolete buildings (see Building.IsObsolete).
+			int culture = 0;
 			foreach (CityBuilding cb in GetBuildings()) {
-				cb.totalCulture += cb.building.culturePerTurn;
+				int produced = CultureFrom(cb);
+				cb.totalCulture += produced;
+				culture += produced;
 			}
-
-			perPlayerCulture[owner] += GetCulturePerTurn();
+			perPlayerCulture[owner] += culture + InflowCulture();
 
 			return start != GetBorderExpansionLevel();
 		}

@@ -756,7 +756,7 @@ namespace C7GameData {
 		//
 		// This is the empire-wide information factored out of the rank corruption
 		// calculations so it can be reused for anarchy calculations.
-		public int GetAdjustedOptimalCityNumber(GameData gameData) {
+		public float GetAdjustedOptimalCityNumber(GameData gameData) {
 			int mapOptimalCityNumber = gameData.map.optimalNumberOfCities;
 			int percentOptimalCitiesForDifficultyLevel = gameData.gameDifficulty.PercentageOfOptimalCities;
 
@@ -764,19 +764,7 @@ namespace C7GameData {
 			// number of cities is 25% higher.
 			float commercialCivFactor = IsCommercial() ? .25f : 0;
 
-			// TODO: Handle the SPHQ.
-			int numCorruptionReducingSmallWondersInEmpire = 0;
-			foreach (City c in cities) {
-				// We use constructed_buildings here because great wonders can't
-				// supply small wonders like forbidden palaces, so we can avoid
-				// doing extra work for each city.
-				foreach (CityBuilding cb in c.constructed_buildings) {
-					// TODO: Skip obsolete buildings (see Building.IsObsolete).
-					if (cb.building.HasWonderFlag(SaveBuilding.WonderFlag.ReducesCorruption)) {
-						++numCorruptionReducingSmallWondersInEmpire;
-					}
-				}
-			}
+			int activeWonders = cities.Sum(c => c.constructed_buildings.Count(cb => cb.building.IsActiveCorruptionWonder(this)));
 
 			float govtFactor = government.corruptionType switch {
 				Government.CorruptionType.Minimal => .1f,
@@ -791,9 +779,8 @@ namespace C7GameData {
 			float communalCorruptionFactor =
 				government.corruptionType == Government.CorruptionType.Communal ? 3.0f : 3.0f/8.0f;
 
-			float result = mapOptimalCityNumber * percentOptimalCitiesForDifficultyLevel / 100.0f
-				  * (1 + commercialCivFactor + govtFactor + communalCorruptionFactor * numCorruptionReducingSmallWondersInEmpire);
-			return (int)result;
+			return mapOptimalCityNumber * percentOptimalCitiesForDifficultyLevel / 100.0f
+				  * (1 + commercialCivFactor + govtFactor + communalCorruptionFactor * activeWonders);
 		}
 
 		// Notes:
@@ -821,7 +808,7 @@ namespace C7GameData {
 			// 0 and 3. This means that sprawling empires will have longer
 			// anarchy, but this will scale with map size.
 			float numCities = cities.Count;
-			int cityPortion = (int)Math.Min(3f, 3f * numCities / GetAdjustedOptimalCityNumber(gameData));
+			int cityPortion = (int)Math.Min(3f, 3f * numCities / Math.Max(1, (int)GetAdjustedOptimalCityNumber(gameData)));
 
 			// The result is the sume of the random portion and the city portion,
 			// with the AI cap applied if relevant for this difficulty.
@@ -1172,12 +1159,7 @@ namespace C7GameData {
 				if (c.IsCapital()) {
 					citiesWithCorruptionWonders.Add(c);
 					foundCapital = true;
-				}
-				// We use constructed_buildings here because great wonders can't
-				// supply small wonders like forbidden palaces, so we can avoid
-				// doing extra work for each city.
-				// TODO: Skip obsolete buildings (see Building.IsObsolete).
-				if (c.constructed_buildings.Any(x => x.building.HasWonderFlag(SaveBuilding.WonderFlag.ReducesCorruption))) {
+				} else if (c.constructed_buildings.Any(cb => cb.building.IsActiveCorruptionWonder(this))) {
 					citiesWithCorruptionWonders.Add(c);
 				}
 			}
@@ -1198,13 +1180,14 @@ namespace C7GameData {
 			if (capital == null) {
 				capital = cities[0];
 			}
+			float empireOptimalCities = GetAdjustedOptimalCityNumber(gameData);
 			List<City> citiesInRankOrdering = cities.OrderBy(x => x.location.RankDistanceTo(capital.location)).ToList();
 			for (int i = 0; i < citiesInRankOrdering.Count; ++i) {
 				citiesInRankOrdering[i].rankIndex = i;
 
 				// For each city, calculate its corruption level so this
 				// calculation doesn't have to be done on the fly.
-				citiesInRankOrdering[i].CalculateCorruption(gameData);
+				citiesInRankOrdering[i].CalculateCorruption(gameData, empireOptimalCities);
 			}
 		}
 

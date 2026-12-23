@@ -1501,7 +1501,7 @@ namespace C7GameData {
 				res.Add(new SaveCityBuilding {
 					building = building.Name,
 					builtByPlayer = player,
-					year = 0,
+					year = save.TimeOptions.GetRawNumber(0),
 					totalCulture = 0,
 				});
 

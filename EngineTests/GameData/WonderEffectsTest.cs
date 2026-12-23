@@ -222,6 +222,52 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void SecretPoliceHQOnlyReducesCorruptionWhileActive() {
+		Found(human, "Capital");
+		City city = Found(human, "HQ");
+		Building hq = Named("Secret Police HQ");
+		human.government = gameData.governments.First(g => g.corruptionType == Government.CorruptionType.Rampant);
+		float baseline = human.GetAdjustedOptimalCityNumber(gameData);
+		city.AddBuilding(hq);
+		human.DoCorruptionCalculations(gameData);
+		Assert.Equal(baseline, human.GetAdjustedOptimalCityNumber(gameData));
+		Assert.DoesNotContain(city, human.citiesWithCorruptionWonders);
+
+		human.government = hq.requiredGovernment;
+		human.DoCorruptionCalculations(gameData);
+		Assert.Contains(city, human.citiesWithCorruptionWonders);
+		Assert.True(city.corruption <= .2f);
+		float withHQ = human.GetAdjustedOptimalCityNumber(gameData);
+
+		hq.renderedObsoleteBy = gameData.techs.First();
+		human.knownTechs.Add(hq.renderedObsoleteBy.id);
+		human.DoCorruptionCalculations(gameData);
+		Assert.DoesNotContain(city, human.citiesWithCorruptionWonders);
+		Assert.True(city.corruption > .2f);
+		float bonus = 3f * gameData.map.optimalNumberOfCities * gameData.gameDifficulty.PercentageOfOptimalCities / 100;
+		Assert.Equal(bonus, withHQ - human.GetAdjustedOptimalCityNumber(gameData), 4);
+	}
+
+	[Fact]
+	public void PoliceReduceLossesBeforeTheCapAndOffDisablesRankLosses() {
+		City city = Found(human, "Outpost");
+		human.government = gameData.governments.First(g => g.corruptionType == Government.CorruptionType.Rampant);
+		city.rankIndex = 1000;
+		city.CalculateCorruption(gameData);
+		Assert.Equal(.9f, city.corruption);
+		int shields = city.CurrentProductionYield().corrupt;
+		int commerce = city.CurrentCommerceYield().corrupted;
+		city.residents.Add(new CityResident { nationality = human.civilization, city = city, citizenType = Specialist("Policeman") });
+		Assert.Equal(shields, city.CurrentProductionYield().corrupt);
+		Assert.Equal(commerce, city.CurrentCommerceYield().corrupted);
+
+		human.government.corruptionType = Government.CorruptionType.Off;
+		city.CalculateCorruption(gameData);
+		Assert.Equal(0, city.corruption);
+		Assert.Equal(0, city.waste);
+	}
+
+	[Fact]
 	public void PolicemenMakeCorruptShieldsAndCommerceUseful() {
 		City city = Found(human, "Precinct", size: 1);
 		city.waste = 0.9f;
