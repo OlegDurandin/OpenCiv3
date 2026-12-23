@@ -493,13 +493,17 @@ public partial class MapUnit {
 			defender.location.unitsOnTile.Any(u => !u.IsCombatUnit()) &&
 			defender.location.unitsOnTile.Count(u => u.IsCombatUnit() && u.IsLandUnit() && !u.IsInArmy()) <= 1;
 
-		// Armies don't retreat.
+		// Armies don't retreat, nor units that start the battle with one hit
+		// point (players' tests, confirmed by Flintlock), nor a defender in a
+		// city or on water (C3X's notes on the base game).
 		bool defenderEligibleToRetreat =
 			defender.IsCombatUnit() &&
 			!defender.IsArmy() &&
 			defender.hitPointsRemaining > 1 &&
 			!defender.location.HasCity() &&
+			!defender.location.IsWater() &&
 			!wouldLeaveNonCombatUnitsUnprotected;
+		bool attackerEligibleToRetreat = !attacker.IsArmy() && attacker.hitPointsRemaining > 1;
 
 		// Do combat rounds
 		while (true) {
@@ -516,14 +520,15 @@ public partial class MapUnit {
 			defender.animate(MapUnit.AnimatedAction.ATTACK1);
 			await attacker.animateAsync(MapUnit.AnimatedAction.ATTACK1);
 			if (GameData.rng.NextDouble() < attackerOdds) {
+				// Nobody gets away from an opponent that is down to its last
+				// hit point (players' tests).
 				if (defenderEligibleToRetreat &&
 					defender.hitPointsRemaining == 1 &&
+					attackerFighter.hitPointsRemaining > 1 &&
 					GameData.rng.NextDouble() < defender.RetreatChance(attacker, false)) {
-					// TODO: Defender retreat behavior requires some more work. There's an issue for it here:
-					// https://github.com/C7-Game/Prototype/issues/274
-					Tile retreatDestination = defender.location.neighbors[attackerAttackDirection];
-					if ((retreatDestination != Tile.NONE) && defender.CanEnter(retreatDestination)) {
-						await defender.Move(attackerAttackDirection, true);
+					TileDirection? away = defender.RetreatDirection(attackerAttackDirection);
+					if (away is TileDirection direction) {
+						await defender.Move(direction, true);
 						result = CombatResult.DefenderRetreated;
 						break;
 					}
@@ -534,8 +539,9 @@ public partial class MapUnit {
 					break;
 				}
 			} else {
-				if (!attacker.IsArmy() &&
+				if (attackerEligibleToRetreat &&
 					attacker.hitPointsRemaining == 1 &&
+					defenderFighter.hitPointsRemaining > 1 &&
 					GameData.rng.NextDouble() < attacker.RetreatChance(defender, true)) {
 					result = CombatResult.AttackerRetreated;
 					break;
@@ -589,6 +595,31 @@ public partial class MapUnit {
 			await attacker.CaptureOrDestroyNonCombatUnits(defender.location);
 
 		return result;
+	}
+
+	// Where a defender that gets away from a battle goes: the square right
+	// behind it or one of the two beside that one, the attacker coming from
+	// the other side (Flintlock, C7 issue #274). It must be able to go there
+	// without a fight, so not onto water, enemies or a foreign city. Ours:
+	// the square straight back first, then the side square with fewer
+	// enemies around it, so as not to retreat into another enemy's reach.
+	internal TileDirection? RetreatDirection(TileDirection attackDirection) {
+		TileDirection[] directions = [
+			attackDirection,
+			attackDirection.RotatedClockwise45Degrees(),
+			attackDirection.RotatedCounterClockwise45Degrees(),
+		];
+		return directions
+			.Select((d, i) => (direction: d, order: i, tile: location.neighbors[d]))
+			.Where(c => Tile.IsTileValid(c.tile) && !c.tile.IsWater() && CanEnterPeacefully(c.tile)
+				// Checked here too, as a human may move freely into squares
+				// it hasn't explored.
+				&& c.tile.unitsOnTile.All(u => u.owner == owner)
+				&& (!c.tile.HasCity() || c.tile.cityAtTile.owner == owner))
+			.OrderBy(c => c.order == 0 ? 0 : 1)
+			.ThenBy(c => c.tile.neighbors.Values.Count(n => n.unitsOnTile.Any(u => u.IsCombatUnit() && u.owner != owner && !u.owner.IsAtPeaceWith(owner))))
+			.Select(c => (TileDirection?)c.direction)
+			.FirstOrDefault();
 	}
 
 	// A unit that starts golden ages starts one for its owner by killing another civ's combat unit.
