@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using C7GameData;
@@ -58,7 +59,7 @@ public class ScoreVictory : IVictory {
 		];
 	}
 
-	public static float ComputeTurnScore(Player player, GameData gameData) {
+	public static int ComputeTurnScore(Player player, GameData gameData) {
 		List<Tile> scoredTiles = player.tileKnowledge.ScoreTiles();
 
 		List<CityResident> citizens = player.cities.SelectMany(c => c.residents.Where(r => r.citizenType.IsDefaultCitizen)).ToList();
@@ -69,19 +70,8 @@ public class ScoreVictory : IVictory {
 
 		int futureTechs = 0; // TODO: future techs
 
-		// TODO: gameData.gameDifficulty.ScoreMultiplier
-		float difficultyFactor = GetDifficultyScoreFactor(gameData);
-
-		float turnScore = (scoredTiles.Count + (2 * happyCitizens) + contentCitizens + specialists + futureTechs);
-		turnScore *= difficultyFactor;
-
-		return turnScore;
-	}
-
-	// 1 for Chieftain, 2 for Warlord, 3 for Regent, etc.
-	private static float GetDifficultyScoreFactor(GameData gameData) {
-		var diffs = gameData.difficulties.Select((diff, idx) => new { Diff = diff, Idx = idx});
-		var idx = diffs.FirstOrDefault(d => d.Diff == gameData.gameDifficulty)?.Idx ?? 0;
-		return idx + 1;
+		// 1 for Chieftain, 2 for Warlord, 3 for Regent, etc.
+		int difficultyFactor = Math.Max(1, gameData.DifficultyIndex + 1);
+		return (scoredTiles.Count + 2 * happyCitizens + contentCitizens + specialists + futureTechs) * difficultyFactor;
 	}
 }

@@ -62,6 +62,7 @@ namespace C7Engine {
 			public const string CityElimination = nameof(CityElimination);
 			public const string VictoryPointScoring = nameof(VictoryPointScoring);
 			public const string RespawnAIPlayers = nameof(RespawnAIPlayers);
+			public const string PreserveRandomSeed = nameof(PreserveRandomSeed);
 		}
 
 		public static void LoadSettings() {

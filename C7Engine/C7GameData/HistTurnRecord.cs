@@ -4,6 +4,7 @@ public class HistTurnRecord {
 	public int Date { get; set; }
 	public int Power { get; set; }
 	public int Score { get; set; }
+	public long? CumulativeScore { get; set; }
 	public int Culture { get; set; }
 	public int VP { get; set; }
 }

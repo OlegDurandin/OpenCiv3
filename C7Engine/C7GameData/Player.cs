@@ -190,8 +190,6 @@ namespace C7GameData {
 			return true;
 		}
 
-		private int lastGoldPerTurn = 0;
-
 		/// <summary>
 		/// Sets the current gold amount of the player. If the add parameter is true, the gold gets appended.<br/>
 		/// </summary>
@@ -365,7 +363,7 @@ namespace C7GameData {
 			// elapsed. The exact civ3 mechanism here is unknown, so we just
 			// pick some reasonable random number. To penalize sneak attacks we
 			// use a higher upper bound.
-			int refuseContactUntilTurn = currentTurn + new Random().Next(5, isSneakAttack ? 16 : 12);
+			int refuseContactUntilTurn = currentTurn + GameData.rng.Next(5, isSneakAttack ? 16 : 12);
 
 			int treatiesBroken = honoringTreaty ? 0 : Treaties.AgreementsBrokenByWar(this, other, currentTurn, isSneakAttack);
 			if (!honoringTreaty && Reputation.WarBreaksDeals(this, other, treatiesBroken)) {
@@ -844,53 +842,58 @@ namespace C7GameData {
 				return;
 			}
 
-			// Process per-city contributions.
-			//
-			// TODO: consider making this return a tuple too. Or maybe return all
-			// the gold accounting stuff in a struct, for one pass over the cities.
-			foreach (City city in cities) {
-				beakers += city.CurrentCommerceYield().beakers;
-			}
-
-			// A civ that can't pay what it promised stops paying first.
-			if (gold + CalculateGoldPerTurn() < 0) {
+			PlayerCommerceBreakdown budget = AggregateFlows();
+			if (budget.toOtherCivs > 0 && gold + budget.Netflows() < 0) {
 				Trade.CancelGoldPerTurnDealsOf(this, gameData);
+				budget = AggregateFlows();
 			}
 
-			// Ensure we never go below 0 gold.
-			while (gold + CalculateGoldPerTurn() < 0) {
-				// Start by disbanding units to get things under control.
-				var (_, _, unitSupportCost) = TotalUnitsAllowedUnitsAndSupportCost();
-				if (unitSupportCost > 0) {
-					for (int i = 0; i < unitSupportCost / government.unitCost; ++i) {
-						MapUnit unitToRemove = units[GameData.rng.Next(units.Count)];
-						log.Information($"{this} is out of gold, disbanding {unitToRemove} at {unitToRemove.location} to being unit support costs under control");
-						gameData.RemoveUnit(unitToRemove);
+			// Settle this turn at the rates the player chose. A loss affects
+			// upkeep next turn, not the income already earned this turn.
+			beakers += budget.beakers;
+			int balance = gold + budget.Netflows();
+			gold = Math.Max(0, balance);
+			if (balance < 0 && gameData.DifficultyIndex != 0) {
+				ApplyDeficitPenalty(gameData, budget);
+			}
+		}
+
+		// Chieftain forgives deficits. On higher levels we take at most one
+		// loss per turn, preferring a unit if we're paying for unit support.
+		// The exact selection order in Civ3 is uncertain.
+		private void ApplyDeficitPenalty(GameData gameData, PlayerCommerceBreakdown budget) {
+			if (budget.unitSupport > 0) {
+				// Don't sink cargo with a transport or end a regicide game.
+				var candidates = units.Where(u => !u.IsCaptive() && !u.unitType.isKing
+					&& !u.IsLoaded() && !u.location.unitsOnTile.Any(cargo => cargo.IsLoadedIn(u))).ToList();
+				if (candidates.Count > 0) {
+					MapUnit unit = candidates[GameData.rng.Next(candidates.Count)];
+					log.Information("{Player} cannot pay for {Unit}, disbanding it", this, unit);
+					if (isHuman) {
+						new MsgShowTemporaryPopup(id, TrFormat("Our treasury is empty. We had to disband {0}.", Tr(unit.name)), unit.location).send();
 					}
-					continue;
+					gameData.RemoveUnit(unit);
+					return;
 				}
-
-				// If we're under the unit support cap, try lowering our science
-				// budget.
-				if (scienceRate > 0) {
-					--scienceRate;
-					++taxRate;
-					continue;
-				}
-
-				// If that wasn't sufficient, go after luxuries.
-				if (luxuryRate > 0) {
-					--luxuryRate;
-					++taxRate;
-					continue;
-				}
-
-				// If the budget still isn't under control, something is wrong.
-				throw new Exception($"{this} was unable to get the budget under control despite being under the unit support cap and zeroing out the sliders (gold={gold}, gpt={CalculateGoldPerTurn()})");
 			}
 
-			lastGoldPerTurn = CalculateGoldPerTurn();
-			gold += lastGoldPerTurn;
+			if (budget.maintenance <= 0) {
+				return;
+			}
+			var improvements = (from city in cities
+								from cb in city.constructed_buildings
+								let b = cb.building
+								where !b.isCenterOfEmpire && !b.IsGreatWonder() && !b.isSmallWonder
+									&& b.spaceshipPart == null && city.MaintenanceOf(b) > 0
+								select (city, cb)).ToList();
+			if (improvements.Count > 0) {
+				var (city, cb) = improvements[GameData.rng.Next(improvements.Count)];
+				city.RemoveBuilding(cb);
+				log.Information("{Player} lost {Building} in {City} to a deficit", this, cb.building.name, city);
+				if (isHuman) {
+					new MsgShowTemporaryPopup(id, TrFormat("Our treasury is empty. We lost {0} in {1}.", Tr(cb.building.name), city.name), city.location).send();
+				}
+			}
 		}
 
 		public void HandleCityUpdates(GameData gameData) {
@@ -1419,11 +1422,10 @@ namespace C7GameData {
 			// TODO: Figure out power formula
 			int power = (lastTurn?.Power ?? 100);
 
-			// Score is the _average_ of "turn scores".
-			// Here we calculate the cumulative moving average: S[n+1] = S[n] + (x[n+1] - S[N])/(n+1)
-			int lastScore = (lastTurn?.Score ?? 0);
-			float turnScore = ScoreVictory.ComputeTurnScore(this, gameData);
-			int score = (int) Math.Floor(lastScore + (turnScore - lastScore) / (1f * (n+1)));
+			// Older saves and imported games have only the displayed average.
+			// Keep the full sum going forward so rounding never compounds.
+			long total = lastTurn?.CumulativeScore ?? (long)(lastTurn?.Score ?? 0) * n;
+			total += ScoreVictory.ComputeTurnScore(this, gameData);
 
 			// Culture is "the sum of the cultural value of all your cities"
 			int totalCulture = cities.Sum(c => c.GetCulture());
@@ -1431,7 +1433,8 @@ namespace C7GameData {
 			gameData.history[id.ToString()].Add(new HistTurnRecord {
 				Date = gameData.timeOptions.GetRawNumber(gameData.turn),
 				Power = power,
-				Score = score,
+				Score = (int)(total / (n + 1)),
+				CumulativeScore = total,
 				Culture = totalCulture,
 				VP = 0 // TODO: victory points
 			});

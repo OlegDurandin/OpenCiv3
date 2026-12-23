@@ -55,6 +55,7 @@ namespace C7GameData.Save {
 			SaveGame save = new SaveGame {
 				RulesetRevision = SaveUpgrade.CurrentRevision,
 				Seed = data.seed,
+				RandomState = data.victoryConditions.PreserveRandomSeed ? data.RandomState : null,
 				WorldCharacteristics = data.worldCharacteristics,
 				TurnNumber = data.turn,
 				Civilizations = data.civilizations,
@@ -260,7 +261,9 @@ namespace C7GameData.Save {
 
 		private GameData InitializeGameData() {
 			// copy data without references
-			var data = new GameData(Seed) {
+			// Reroll gameplay events without changing the map's seed.
+			ulong? state = VictoryConditions.PreserveRandomSeed ? RandomState : (ulong)Random.Shared.NextInt64();
+			var data = new GameData(Seed, state) {
 				turn = TurnNumber,
 				worldCharacteristics = WorldCharacteristics,
 				terrainTypes = TerrainTypes,
@@ -538,6 +541,8 @@ namespace C7GameData.Save {
 		// with; see SaveUpgrade. Missing in saves older than the upgrade.
 		public int RulesetRevision;
 		public int Seed = -1;
+		// New games and saves predating this field start from the map seed.
+		public ulong? RandomState;
 		public WorldCharacteristics WorldCharacteristics;
 		public int TurnNumber = 0;
 		public SaveMap Map = new SaveMap();

@@ -21,6 +21,33 @@ public class SaveUpgradeTest : IClassFixture<SaveGameFixture> {
 	private static SaveTech Tech(SaveGame save, string name) => save.Techs.Find(t => t.Name == name);
 	private static TerrainType Terrain(SaveGame save, string key) => save.TerrainTypes.Find(t => t.Key == key);
 
+	[Fact]
+	public void StandaloneRetainsEveryAvailableUpgradeAndRestoresOldChains() {
+		SaveGame current = fixture.standaloneSaveGame;
+		var available = current.UnitPrototypes.Select(u => u.name).ToHashSet();
+		SaveGame old = current.Clone();
+		old.RulesetRevision = 12;
+		foreach (var unit in old.UnitPrototypes) {
+			unit.upgradesTo = null;
+		}
+		var upgraded = SaveUpgrade.FromRuleset(old, current);
+		var game = upgraded.ToGameData(fixture.behaviors);
+		foreach (var unit in game.unitPrototypes) {
+			var expected = (Unit(fixture.saveGame, unit.name).upgradesTo ?? []).Where(available.Contains);
+			Assert.Equal(expected, unit.upgradesTo.Select(u => u.name));
+		}
+		Assert.Equal(["Longbowman"], Unit(current, "Archer").upgradesTo);
+		Assert.Equal(["Musketman", "Pikeman"], Unit(current, "Spearman").upgradesTo);
+		Assert.Null(Unit(current, "Longbowman").upgradesTo);
+	}
+
+	[Fact]
+	public void StandaloneFixLeavesOtherRevisionTwelveGamesAlone() {
+		SaveGame scenario = fixture.saveGame.Clone();
+		scenario.RulesetRevision = 12;
+		Assert.Same(scenario, SaveUpgrade.FromRuleset(scenario, fixture.ruleset));
+	}
+
 	// A game written before pollution, the draft and nukes were in the ruleset.
 	private SaveGame OldSave() {
 		SaveGame save = fixture.saveGame.Clone();

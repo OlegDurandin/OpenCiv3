@@ -56,11 +56,14 @@ return function(civ3_game_mode)
       unit_prototype.art.pediaArt.large = "art\\civilopedia\\icons\\units\\unit_large.png"
       unit_prototype.art.pediaArt.small = "art\\civilopedia\\icons\\units\\unit_small.png"
 
-      -- Remove the unit upgrade if we don't have a sprite for it
-      local upgrade = unit_prototype.upgradesTo
-      if not unit_replacement_art_map[upgrade] then
-        unit_prototype.upgradesTo = nil
+      -- A unit can upgrade to different targets for different civilizations.
+      local upgrades = {}
+      for _, target in ipairs(unit_prototype.upgradesTo or {}) do
+        if unit_replacement_art_map[target] then
+          table.insert(upgrades, target)
+        end
       end
+      unit_prototype.upgradesTo = #upgrades > 0 and upgrades or nil
 
       table.insert(updated_unit_prototypes, unit_prototype)
     end

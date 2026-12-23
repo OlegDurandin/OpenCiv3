@@ -21,6 +21,7 @@ public class VictoryConditions {
 	public bool CoalitionVictory { get; set; }
 	// Computer players knocked out early come back once (see Respawn).
 	public bool RespawnAI { get; set; }
+	public bool PreserveRandomSeed { get; set; } = true;
 
 	// Every victory is on unless switched off: "By default, all Civ III
 	// victory conditions are enabled" (the editor's help on Victory
@@ -38,6 +39,7 @@ public class VictoryConditions {
 		string eliminationRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.CityElimination, "");
 		string victoryPointsRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.VictoryPointScoring, "");
 		string respawnRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.RespawnAIPlayers, "");
+		string preserveSeedRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.PreserveRandomSeed, "");
 
 		VictoryConditions vc = new() {
 			AllowConquestVictory = !bool.TryParse(allowConquestRaw, out bool allowConquest) || allowConquest,
@@ -51,6 +53,7 @@ public class VictoryConditions {
 			CityElimination = bool.TryParse(eliminationRaw, out bool elimination) && elimination,
 			VictoryLocations = bool.TryParse(victoryPointsRaw, out bool victoryPoints) && victoryPoints,
 			RespawnAI = bool.TryParse(respawnRaw, out bool respawn) && respawn,
+			PreserveRandomSeed = !bool.TryParse(preserveSeedRaw, out bool preserveSeed) || preserveSeed,
 		};
 
 		return vc;

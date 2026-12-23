@@ -508,6 +508,7 @@ namespace C7GameData {
 				// "Coalition" rather than "Individual" on the Locked Alliances page.
 				CoalitionVictory = game.AllianceVictoryType == 1,
 				RespawnAI = game.RespawnAiPlayers,
+				PreserveRandomSeed = game.PreserveRandomSeed,
 			};
 		}
 
@@ -537,6 +538,7 @@ namespace C7GameData {
 				ReverseCaptureTheFlag = game.ReverseCaptureTheFlag,
 				CoalitionVictory = biq.Game[0].AllianceVictoryType == 1,
 				RespawnAI = game.RespawnAiPlayers,
+				PreserveRandomSeed = game.PreserveRandomSeed,
 			};
 
 			if (game.Winner > -1) {

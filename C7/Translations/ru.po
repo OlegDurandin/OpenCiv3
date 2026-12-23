@@ -3246,3 +3246,12 @@ msgstr "Великая библиотека дала нам технологию
 
 msgid "{0} gives us {1}."
 msgstr "{0}: получена технология «{1}»."
+
+msgid "Our treasury is empty. We had to disband {0}."
+msgstr "Казна пуста. Пришлось распустить отряд «{0}»."
+
+msgid "Our treasury is empty. We lost {0} in {1}."
+msgstr "Казна пуста. Город {1} потерял постройку «{0}»."
+
+msgid "Preserve Random Seed"
+msgstr "Сохранять случайные числа"

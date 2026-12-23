@@ -1,0 +1,194 @@
+using System;
+using System.IO;
+using System.Linq;
+using C7Engine;
+using C7GameData;
+using C7GameData.Save;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
+	private readonly SaveGameFixture fixture;
+	private readonly C7GameData.GameData game;
+	private readonly Player player;
+	private readonly City city;
+
+	public TurnStabilityTest(SaveGameFixture fixture) {
+		this.fixture = fixture;
+		game = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(game);
+		player = game.players.Single(p => p.isHuman);
+		Tile tile = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any());
+		city = CityInteractions.BuildCity(tile, player, "Rome");
+		EngineStorage.messagesToUI.Clear();
+	}
+
+	public void Dispose() => EngineStorage.messagesToUI.Clear();
+
+	private C7GameData.GameData Reload() {
+		string path = Path.GetTempFileName();
+		try {
+			SaveGame.FromGameData(game).Save(path);
+			return SaveGame.Load(path, s => s, s => s).ToGameData(fixture.behaviors);
+		} finally {
+			File.Delete(path);
+		}
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void EmptyTreasuryAndMaintenanceDuringDisorderDoNotStopTheTurn(bool human) {
+		game.gameDifficulty = game.difficulties[2];
+		player.isHuman = human;
+		player.gold = 0;
+		city.isInCivilDisorder = true;
+		city.AddBuilding(game.Buildings.Single(b => b.name == "Temple"));
+		Assert.Equal(-1, player.CalculateGoldPerTurn());
+
+		player.DoPerTurnFinanceUpdates(game);
+
+		Assert.Equal(0, player.gold);
+		Assert.True(city.IsCapital());
+		Assert.Equal(0, city.MaintenanceCosts());
+	}
+
+	[Fact]
+	public void PenaltyNeverDestroysThePalaceOrWondersWhenThereIsNothingElse() {
+		game.gameDifficulty = game.difficulties[2];
+		player.gold = 0;
+		city.isInCivilDisorder = true;
+		city.AddBuilding(game.Buildings.Single(b => b.name == "Heroic Epic"));
+		city.AddBuilding(game.Buildings.Single(b => b.name == "The Pyramids"));
+		foreach (var cb in city.constructed_buildings) {
+			cb.building.maintenanceCost = 1;
+		}
+		Assert.True(player.CalculateGoldPerTurn() < 0);
+		player.DoPerTurnFinanceUpdates(game);
+		Assert.Equal(0, player.gold);
+		Assert.Equal(3, city.constructed_buildings.Count);
+	}
+
+	[Fact]
+	public void FirstDifficultyAllowsDeficitWithoutLosingImprovements() {
+		game.gameDifficulty = game.difficulties[0];
+		player.gold = 0;
+		city.isInCivilDisorder = true;
+		city.AddBuilding(game.Buildings.Single(b => b.name == "Temple"));
+		player.DoPerTurnFinanceUpdates(game);
+		Assert.Equal(0, player.gold);
+		Assert.Equal(1, city.MaintenanceCosts());
+	}
+
+	[Fact]
+	public void DeficitDoesNotDisbandAnEntireArmyOrRewriteTheBudget() {
+		game.gameDifficulty = game.difficulties[2];
+		player.gold = 0;
+		player.scienceRate = 10;
+		player.taxRate = 0;
+		var warrior = game.unitPrototypes.Single(u => u.name == "Warrior");
+		for (int i = 0; i < 10; i++) {
+			city.AddUnit(warrior, game);
+		}
+		int count = player.units.Count;
+		var budget = player.AggregateFlows();
+		Assert.True(budget.Netflows() < -1);
+		Assert.True(budget.beakers > 0);
+		player.DoPerTurnFinanceUpdates(game);
+		Assert.Equal(count - 1, player.units.Count);
+		Assert.Equal(0, player.gold);
+		Assert.Equal(10, player.scienceRate);
+		Assert.Equal(budget.beakers, player.beakers);
+	}
+
+	[Fact]
+	public void TreasuryCanCoverAnExactShortfall() {
+		game.gameDifficulty = game.difficulties[2];
+		player.gold = 1;
+		city.isInCivilDisorder = true;
+		city.AddBuilding(game.Buildings.Single(b => b.name == "Temple"));
+		player.DoPerTurnFinanceUpdates(game);
+		Assert.Equal(0, player.gold);
+		Assert.Equal(1, city.MaintenanceCosts());
+	}
+
+	[Fact]
+	public void EveryDifficultyKeepsItsScoreMultiplierAcrossJson() {
+		city.residents.Single().mood = CityResident.Mood.Happy;
+		for (int i = 0; i < game.difficulties.Count; ++i) {
+			game.gameDifficulty = game.difficulties[i];
+			var loaded = Reload();
+			Player human = loaded.players.Single(p => p.isHuman);
+			human.cities.Single().residents.Single().mood = CityResident.Mood.Happy;
+			Assert.Equal(ScoreVictory.ComputeTurnScore(player, game), ScoreVictory.ComputeTurnScore(human, loaded));
+		}
+	}
+
+	[Fact]
+	public void AverageKeepsFractionalProgressAcrossJson() {
+		game.gameDifficulty = game.difficulties[0];
+		city.residents.Single().mood = CityResident.Mood.Unhappy;
+		player.UpdateHistory(game);
+		int first = game.history[player.id.ToString()].Single().Score;
+		city.residents.Single().mood = CityResident.Mood.Content;
+		player.UpdateHistory(game);
+
+		var loaded = Reload();
+		Player human = loaded.players.Single(p => p.isHuman);
+		human.cities.Single().residents.Single().mood = CityResident.Mood.Happy;
+		human.UpdateHistory(loaded);
+		Assert.Equal(first + 1, loaded.history[player.id.ToString()].Last().Score);
+	}
+
+	[Fact]
+	public void LegacyHistoryContinuesFromItsRecordedAverage() {
+		game.gameDifficulty = game.difficulties[0];
+		int current = (int)ScoreVictory.ComputeTurnScore(player, game);
+		var history = game.history[player.id.ToString()];
+		history.Add(new HistTurnRecord { Score = current + 3 });
+		history.Add(new HistTurnRecord { Score = current + 3 });
+		player.UpdateHistory(game);
+		Assert.Equal(current + 2, history.Last().Score);
+	}
+
+	[Fact]
+	public void DisabledPreservationKeepsMapSeedButOmitsGameplayState() {
+		game.victoryConditions.PreserveRandomSeed = false;
+		C7GameData.GameData.rng.Next();
+		Assert.Null(SaveGame.FromGameData(game).RandomState);
+		var loaded = Reload();
+		Assert.False(loaded.victoryConditions.PreserveRandomSeed);
+		Assert.Equal(game.seed, loaded.seed);
+		Assert.NotEqual(game.RandomState, loaded.RandomState);
+	}
+
+	[Fact]
+	public void OldSavesWithoutRandomStateStartFromTheMapSeed() {
+		SaveGame old = fixture.saveGame.Clone();
+		Assert.Null(old.RandomState);
+		Assert.True(old.VictoryConditions.PreserveRandomSeed);
+		var loaded = old.ToGameData(fixture.behaviors);
+		Assert.Equal(new GameRandom((ulong)loaded.seed).Next(), C7GameData.GameData.rng.Next());
+	}
+
+	[Fact]
+	public void ReloadContinuesTheRandomStream() {
+		Random random = C7GameData.GameData.rng;
+		for (int i = 0; i < 17; i++) {
+			random.Next(100);
+		}
+		Reload();
+		Random resumed = C7GameData.GameData.rng;
+		Assert.NotSame(random, resumed);
+		Assert.Equal(random.NextDouble(), resumed.NextDouble());
+		Assert.Equal(random.Next(90, 110), resumed.Next(90, 110));
+		Assert.Equal(random.Next(), resumed.Next());
+		int[] a = Enumerable.Range(0, 20).ToArray();
+		int[] b = a.ToArray();
+		random.Shuffle(a);
+		resumed.Shuffle(b);
+		Assert.Equal(a, b);
+	}
+}

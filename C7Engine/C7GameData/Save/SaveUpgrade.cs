@@ -25,7 +25,7 @@ public static class SaveUpgrade {
 	// Saves written from this revision on already have everything the
 	// ruleset has. Increase it when the ruleset gains something older saves
 	// should pick up.
-	public const int CurrentRevision = 12;
+	public const int CurrentRevision = 13;
 
 	// The revisions that brought the space race, the cultural victory and
 	// the wonder victory. New games could not allow them before, so older
@@ -51,7 +51,14 @@ public static class SaveUpgrade {
 	// paratrooper's operational range is its airdrop range.
 	private static readonly string[] ZeroMeansUnset = ["operationalRange"];
 
-	public static bool IsOutdated(SaveGame save) => save.RulesetRevision < CurrentRevision;
+	public static bool IsOutdated(SaveGame save) {
+		// Revision 13 only restores upgrade paths lost by the standalone addon.
+		// Don't merge base-game definitions into otherwise current scenarios.
+		if (save.RulesetRevision == 12 && save.GameModeConfig?.addonPaths?.Contains("standalone") != true) {
+			return false;
+		}
+		return save.RulesetRevision < CurrentRevision;
+	}
 
 	// Returns the save with the ruleset's missing parts filled in, or the save
 	// itself when it's already up to date.

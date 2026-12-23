@@ -186,6 +186,11 @@ public partial class PlayerSetup : Control {
 		respawn.SetPressed(victoryConditions.RespawnAI);
 		respawn.Toggled += (state) => { victoryConditions.RespawnAI = state; };
 		rulesContainer.AddChild(respawn);
+
+		var preserveSeed = new Civ3Checkbox() { Text = Tr("Preserve Random Seed") };
+		preserveSeed.SetPressed(victoryConditions.PreserveRandomSeed);
+		preserveSeed.Toggled += state => victoryConditions.PreserveRandomSeed = state;
+		rulesContainer.AddChild(preserveSeed);
 	}
 
 	private void BackToMainMenu() {
@@ -460,6 +465,7 @@ public partial class PlayerSetup : Control {
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.CityElimination, vcs.CityElimination.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.VictoryPointScoring, vcs.VictoryLocations.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.RespawnAIPlayers, vcs.RespawnAI.ToString());
+		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.PreserveRandomSeed, vcs.PreserveRandomSeed.ToString());
 	}
 
 	private void StartGame() {

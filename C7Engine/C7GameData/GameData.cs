@@ -17,6 +17,8 @@ namespace C7GameData {
 		public WorldCharacteristics worldCharacteristics;
 		public int turn { get; set; }
 		public static Random rng; // TODO: Is GameData really the place for this?
+		private readonly GameRandom gameRandom;
+		internal ulong? RandomState => gameRandom.State == unchecked((ulong)seed) ? null : gameRandom.State;
 		public ID.Factory ids = new();
 		public GameMap map { get; set; }
 		public List<Player> players = new List<Player>();
@@ -52,6 +54,10 @@ namespace C7GameData {
 		public List<WorldSize> worldSizes = new();
 		public List<Difficulty> difficulties = new();
 		public Difficulty gameDifficulty = new();
+
+		// JSON restores the selected difficulty separately from the list.
+		public int DifficultyIndex => difficulties.FindIndex(d => d == gameDifficulty
+			|| (d.id != null && d.id == gameDifficulty?.id));
 		public string defaultExperienceLevelKey;
 		public ExperienceLevel defaultExperienceLevel;
 		public Rules rules;
@@ -105,16 +111,11 @@ namespace C7GameData {
 		// An action called after initialization of EngineStorage
 		internal Action onGameCreation;
 
-		public GameData(int customSeed = -1) {
+		public GameData(int customSeed = -1, ulong? randomState = null) {
 			map = new GameMap();
-			seed = customSeed;
-			// this will probably never happen, leaving it as a fallback
-			if (seed == -1) {
-				log.Information("Random seed was not set, generating...");
-				rng = new Random();
-				seed = rng.Next(int.MaxValue);
-			}
-			rng = new Random(seed);
+			seed = customSeed == -1 ? Random.Shared.Next() : customSeed;
+			gameRandom = new GameRandom(randomState ?? unchecked((ulong)seed));
+			rng = gameRandom;
 			log.Information($"Seed is {seed}");
 		}
 

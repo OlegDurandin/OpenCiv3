@@ -50,7 +50,8 @@ public class TileOverlayLayer : LooseLayer {
 		cratersTexture = TextureLoader.Load("terrain_improvements.craters");
 		barbarianCampTexture = TextureLoader.Load("terrain.barbarian_camp");
 
-		rng = GameData.rng.Next(0, 5000) * 2 + 1;
+		// Rebuilding the map after a load must not advance the gameplay stream.
+		rng = new Random(EngineStorage.gameData.seed).Next(0, 5000) * 2 + 1;
 
 		terrainImprovements = EngineStorage.gameData.terrainImprovements.ToList();
 
