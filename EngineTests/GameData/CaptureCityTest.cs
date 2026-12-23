@@ -249,4 +249,39 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 		Assert.Equal(100 - expected, victim.gold);
 		Assert.Equal(10 + expected, attacker.gold);
 	}
+
+	// The workers and artillery in a city surrender to whoever takes it, as
+	// they do in the open; what can't defend it on land and can't be taken,
+	// the ships and planes in port, is lost with it.
+	[Fact]
+	public async System.Threading.Tasks.Task TheUnitsInATakenCityAreCapturedOrLost() {
+		EngineStorage.animationsEnabled = false;
+		var (_, other) = VictimWithTwoCities();
+		Tile location = other.location;
+		location.unitsOnTile.Where(u => u.owner == victim).ToList().ForEach(u => gameData.RemoveUnit(u));
+		UnitPrototype Proto(string name) => gameData.unitPrototypes.Find(p => p.name == name);
+		MapUnit guard = gameData.SpawnUnit(victim, Proto("Warrior"), location);
+		guard.hitPointsRemaining = 1;
+		MapUnit worker = gameData.SpawnUnit(victim, Proto("Worker"), location);
+		MapUnit catapult = gameData.SpawnUnit(victim, Proto("Catapult"), location);
+		MapUnit plane = gameData.SpawnUnit(victim, Proto("Fighter"), location);
+		attacker.knownTechs.Add(Proto("Catapult").requiredTech.id);
+		attacker.DeclareWarOn(victim, 0);
+		Tile next = location.neighbors.Values.First(t => t.IsLand() && t.cityAtTile == null);
+		MapUnit warrior = gameData.SpawnUnit(attacker, Proto("Warrior"), next);
+		warrior.hitPointsRemaining = 1000;
+		warrior.OnBeginTurn();
+
+		await warrior.Move(next.DirectionTo(location));
+		Assert.Equal(location, warrior.location);
+		CityInteractions.CaptureCity(attacker, other);
+
+		Assert.Equal(attacker, other.owner);
+		Assert.DoesNotContain(guard, gameData.mapUnits);
+		Assert.Equal(attacker, worker.owner);
+		Assert.Contains(worker, location.unitsOnTile);
+		Assert.Equal(attacker, catapult.owner);
+		Assert.DoesNotContain(plane, gameData.mapUnits);
+		Assert.All(location.unitsOnTile, u => Assert.Equal(attacker, u.owner));
+	}
 }

@@ -286,6 +286,15 @@ public static class TileDirectionExtensions {
 		}
 	}
 
+	// The neighboring compass directions, one eighth of a turn away.
+	public static TileDirection RotatedClockwise45Degrees(this TileDirection dir) {
+		return dir == TileDirection.INVALID ? dir : (TileDirection)(((int)dir + 1) % 8);
+	}
+
+	public static TileDirection RotatedCounterClockwise45Degrees(this TileDirection dir) {
+		return dir == TileDirection.INVALID ? dir : (TileDirection)(((int)dir + 7) % 8);
+	}
+
 	public static TileDirection RotatedCounterClockwise90Degrees(this TileDirection dir) {
 		switch (dir) {
 			case TileDirection.NORTH: return TileDirection.WEST;

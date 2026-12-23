@@ -441,8 +441,20 @@ namespace C7GameData {
 			return false;
 		}
 
+		// Civ3's retreat: a fast unit (more than one move) fighting a slow one
+		// gets away when it would lose its last hit point; fast against fast
+		// nobody does (the manual, "Retreat"). The chance is its experience
+		// level's retreat bonus over 50 plus the opponent's (Flintlock, from
+		// the game's code: C7 issue #274 and the C3X thread on CivFanatics;
+		// it matches the players' measurements): 50% between two regulars,
+		// 79% for an elite against a conscript.
 		public double RetreatChance(MapUnit opponent, bool isAttacking) {
-			return ((unitType.movement > 1) && (opponent.unitType.movement <= 1)) ? experienceLevel.retreatChance : 0.0;
+			if (unitType.movement <= 1 || opponent.unitType.movement > 1) {
+				return 0.0;
+			}
+			double own = experienceLevel.retreatChance;
+			double theirs = opponent.experienceLevel?.retreatChance ?? 0;
+			return Math.Min(1.0, own / (0.5 + theirs));
 		}
 
 		internal TileDirection GetAttackAnimationDirection(TileDirection attackDirection) {
