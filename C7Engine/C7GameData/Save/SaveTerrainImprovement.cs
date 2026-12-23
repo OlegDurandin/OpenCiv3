@@ -96,7 +96,18 @@ public class SaveTerrainImprovement {
 			zIndex: 6
 		);
 
-		// TODO: Add outpost, radar tower
+		// A worker's lookout and its radar tower (see Installations), the
+		// last of the holdings.
+		yield return new(
+			OUTPOST,
+			Layer.Holdings,
+			zIndex: 6
+		);
+		yield return new(
+			RADAR_TOWER,
+			Layer.Holdings,
+			zIndex: 6
+		);
 	}
 
 	public readonly string key;

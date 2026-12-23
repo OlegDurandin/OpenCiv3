@@ -41,6 +41,22 @@ terrain_improvements.airfield = {
   shadows = false,
 }
 
+-- Below the airfields the file has tall 128x128 cells standing on the
+-- lower half: the outposts of the ancient, medieval and industrial eras,
+-- then the radar tower.
+local function detect_entry(x, y)
+  return {
+    path = TERRAIN .. "x_airfields and detect.PCX",
+    crop_region = { 128 * x, 64 + 128 * y, 128, 128 },
+    shadows = false,
+  }
+end
+
+terrain_improvements.outpost_0 = detect_entry(0, 0)
+terrain_improvements.outpost_1 = detect_entry(1, 0)
+terrain_improvements.outpost_2 = detect_entry(2, 0)
+terrain_improvements.radarTower = detect_entry(0, 1)
+
 terrain_improvements.irrigation = {
   grass = TERRAIN .. "irrigation.pcx",
   desert = TERRAIN .. "irrigation DESETT.pcx",

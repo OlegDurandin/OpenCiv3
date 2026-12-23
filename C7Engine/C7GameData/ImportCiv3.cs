@@ -1605,6 +1605,8 @@ namespace C7GameData {
 			if (prto.BuildBarricade) yield return TerraformKey.BuildBarricade;
 			if (prto.BuildFortress) yield return TerraformKey.BuildFortress;
 			if (prto.BuildAirfield) yield return TerraformKey.BuildAirfield;
+			if (prto.BuildRadarTower) yield return TerraformKey.BuildRadarTower;
+			if (prto.BuildOutpost) yield return TerraformKey.BuildOutpost;
 		}
 
 		private static bool IsUnproducible(PRTO prto) {

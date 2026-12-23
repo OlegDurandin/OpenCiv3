@@ -117,6 +117,34 @@ namespace C7GameData {
 
 		public bool IsColonyOf(Player player) => HasColony && player != null && colonyOwner == player.id;
 
+		// Whose outpost or radar tower the square has, if it has one: only
+		// its owner sees from it or fights better near it (see Installations).
+		public ID outpostOwner;
+		public ID radarTowerOwner;
+
+		public bool HasOutpost => HasImprovementWithKey(TileOverlays.OUTPOST);
+		public bool HasRadarTower => HasImprovementWithKey(TileOverlays.RADAR_TOWER);
+
+		public bool IsOutpostOf(Player player) => HasOutpost && player != null && outpostOwner == player.id;
+		public bool IsRadarTowerOf(Player player) => HasRadarTower && player != null && radarTowerOwner == player.id;
+
+		// Whose airfield, colony, outpost or radar tower the square has: a
+		// square has one of these holdings at most.
+		public ID HoldingsOwner() {
+			if (HasAirfield) return airfieldOwner;
+			if (HasColony) return colonyOwner;
+			if (HasOutpost) return outpostOwner;
+			if (HasRadarTower) return radarTowerOwner;
+			return null;
+		}
+
+		public void ClearHoldingsOwner() {
+			airfieldOwner = null;
+			colonyOwner = null;
+			outpostOwner = null;
+			radarTowerOwner = null;
+		}
+
 		public TileOverlays overlays;
 
 		public Tile(ID id) {
@@ -620,6 +648,9 @@ namespace C7GameData {
 			currentWorkerJob.OnComplete(player, this);
 			if (currentWorkerJob.BuildsAirfield()) {
 				Airfields.OnBuilt(player, this, builders);
+			}
+			if (currentWorkerJob.BuildsInstallation()) {
+				Installations.OnBuilt(currentWorkerJob, player, this, builders);
 			}
 		}
 

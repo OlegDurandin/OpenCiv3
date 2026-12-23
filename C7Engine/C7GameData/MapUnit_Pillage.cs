@@ -34,10 +34,12 @@ public partial class MapUnit {
 		if (location == null || location == Tile.NONE || location.HasCity() || PillageTarget(location) == null) {
 			return false;
 		}
-		// Someone else's colony only an enemy may ruin.
-		if (location.HasColony && location.colonyOwner != owner.id) {
-			Player colonist = EngineStorage.gameData.players.FirstOrDefault(p => p.id == location.colonyOwner);
-			if (colonist != null && !PlayerRelationship.AtWar(owner, colonist)) {
+		// Someone else's colony, outpost, radar tower or airfield only an
+		// enemy may ruin.
+		ID holder = location.HoldingsOwner();
+		if (holder != null && holder != owner.id) {
+			Player other = EngineStorage.gameData.players.FirstOrDefault(p => p.id == holder);
+			if (other != null && !PlayerRelationship.AtWar(owner, other)) {
 				return false;
 			}
 		}
@@ -53,8 +55,10 @@ public partial class MapUnit {
 		TerrainImprovement destroyed = PillageTarget(tile);
 		tile.overlays.Remove(destroyed);
 		tile.overlays.Add(destroyed.upgradesFrom);
-		if (destroyed.key == Tile.TileOverlays.COLONY) {
-			tile.colonyOwner = null;
+		if (destroyed.key is Tile.TileOverlays.OUTPOST or Tile.TileOverlays.RADAR_TOWER) {
+			Installations.Removed(EngineStorage.gameData, tile, destroyed);
+		} else if (destroyed.layer == Layer.Holdings) {
+			tile.ClearHoldingsOwner();
 		}
 		movementPoints.skipTurn();
 		Log.ForContext<MapUnit>().Information($"{this} pillages the {destroyed.key} at {tile}");

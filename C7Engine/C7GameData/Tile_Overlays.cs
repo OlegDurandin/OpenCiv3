@@ -87,6 +87,8 @@ public partial class Tile {
 		public const string CRATERS = "craters";
 		public const string AIRFIELD = "airfield";
 		public const string COLONY = "colony";
+		public const string OUTPOST = "outpost";
+		public const string RADAR_TOWER = "radarTower";
 		public const string VICTORY_LOCATION = "victoryLocation";
 
 		private readonly Tile tile;

@@ -95,6 +95,15 @@ namespace C7GameData {
 		}
 
 		public List<Tile> GetTilesVisibleFrom(Tile location) {
+			List<Tile> tiles = GetTilesVisibleFromUnitsOrBorders(location);
+			// An outpost of ours sees farther than anything (see Installations).
+			if (location.IsOutpostOf(_player)) {
+				tiles = tiles.Union(Installations.SeenFromOutpost(_player, location)).ToList();
+			}
+			return tiles;
+		}
+
+		private List<Tile> GetTilesVisibleFromUnitsOrBorders(Tile location) {
 			if (_player.HasUnitsOnTile(location)) {
 				return GetTilesVisibleToUnit(location);
 			}

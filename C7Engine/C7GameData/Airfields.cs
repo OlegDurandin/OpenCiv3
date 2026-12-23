@@ -26,7 +26,7 @@ public static class Airfields {
 	// Where a worker of the player may build one, besides the terraform's
 	// own requirements (tech, holdings).
 	public static bool CanBuildOn(Player player, Tile tile) {
-		if (!tile.IsLand() || tile.HasCity()) {
+		if (!tile.IsLand() || tile.HasCity() || !tile.overlayTerrainType.allowAirfields) {
 			return false;
 		}
 		Player territory = tile.OwningPlayer();

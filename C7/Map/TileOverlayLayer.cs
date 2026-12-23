@@ -98,6 +98,12 @@ public class TileOverlayLayer : LooseLayer {
 				case COLONY:
 					DrawColony(looseView, gameData, tile, screenTarget);
 					break;
+				case OUTPOST:
+					DrawTall(looseView, $"terrain_improvements.outpost_{OutpostArt(gameData, tile)}", screenTarget);
+					break;
+				case RADAR_TOWER:
+					DrawTall(looseView, "terrain_improvements.radarTower", screenTarget);
+					break;
 				default:
 					looseView.DrawTexture(TextureLoader.Load($"terrain_improvements.{ti.key}"), screenTarget.Position);
 					break;
@@ -260,6 +266,18 @@ public class TileOverlayLayer : LooseLayer {
 	}
 
 	// In the art of its owner's era.
+	// The outpost of the modern era is the industrial one.
+	private static int OutpostArt(GameData gameData, Tile tile) {
+		Player owner = gameData.players.FirstOrDefault(p => p.id == tile.outpostOwner);
+		return Math.Clamp(owner?.EraIndex() ?? 0, 0, 2);
+	}
+
+	// A 128x128 picture whose lower half is the square.
+	private static void DrawTall(LooseView looseView, string texture, Rect2 screenTarget) {
+		Texture2D tall = TextureLoader.Load(texture);
+		looseView.DrawTexture(tall, screenTarget.Position + new Vector2(0, screenTarget.Size.Y - tall.GetHeight()));
+	}
+
 	private static void DrawColony(LooseView looseView, GameData gameData, Tile tile, Rect2 screenTarget) {
 		Player owner = gameData.players.FirstOrDefault(p => p.id == tile.colonyOwner);
 		int era = Math.Clamp(owner?.EraIndex() ?? 0, 0, 3);
