@@ -57,6 +57,17 @@ public class SentryAndAutomationTest : IClassFixture<SaveGameFixture> {
 		MapUnit warrior = Spawn(human, "Warrior", post);
 		Assert.Contains(UnitAction.Sentry, warrior.GetAvailableActions());
 		Assert.Contains(UnitAction.SentryEnemyOnly, warrior.GetAvailableActions());
+		Assert.Contains(UnitAction.Sentry, Spawn(human, "Catapult", post).GetAvailableActions());
+	}
+
+	[Fact]
+	public void UnitsThatCantFightDontStandSentry() {
+		foreach (string name in new[] { "Worker", "Settler", "Explorer" }) {
+			MapUnit unit = Spawn(human, name, post);
+			Assert.False(unit.CanSentry());
+			Assert.DoesNotContain(UnitAction.Sentry, unit.GetAvailableActions());
+			Assert.DoesNotContain(UnitAction.SentryEnemyOnly, unit.GetAvailableActions());
+		}
 	}
 
 	[Fact]
