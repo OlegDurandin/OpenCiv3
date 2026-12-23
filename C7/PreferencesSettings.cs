@@ -18,6 +18,11 @@ public static class PreferencesSettings {
 	public const int DefaultAutosaveTurns = 5;
 	public const int MinAutosaveTurns = 0;
 	public const int MaxAutosaveTurns = 99;
+	// Civ3's "Advanced Unit Action Buttons": buttons for the orders that
+	// otherwise only have a key, such as Shift-D and Shift-Y. Off by default,
+	// as in Civ3.
+	public const string AdvancedUnitButtons = nameof(AdvancedUnitButtons);
+	public const bool DefaultAdvancedUnitButtons = false;
 	public const string Language = nameof(Language);
 	public const string DefaultLanguage = Localization.SystemLanguage;
 
@@ -27,6 +32,15 @@ public static class PreferencesSettings {
 
 	public static void SetPromptForResearch(bool value) {
 		C7Settings.SetBool(SectionName, PromptForResearch, value);
+		C7Settings.SaveSettings();
+	}
+
+	public static bool GetAdvancedUnitButtons() {
+		return C7Settings.GetBoolOrDefault(SectionName, AdvancedUnitButtons, DefaultAdvancedUnitButtons);
+	}
+
+	public static void SetAdvancedUnitButtons(bool value) {
+		C7Settings.SetBool(SectionName, AdvancedUnitButtons, value);
 		C7Settings.SaveSettings();
 	}
 

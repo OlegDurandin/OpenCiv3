@@ -74,6 +74,7 @@ public partial class PlayerSetup : Control {
 				selectedCivilization = civ;
 			}
 		}
+		FitPlayerList();
 		background.AddChild(leaderHead);
 		DisplaySelectedLeader();
 
@@ -313,6 +314,40 @@ public partial class PlayerSetup : Control {
 			for (int i = 0; i < ob.GetPopup().ItemCount; ++i) {
 				ob.SetItemDisabled(i, civsTaken.Contains(ob.GetItemText(i)));
 			}
+		}
+	}
+
+	// The width of the panel the civilizations are listed in, left of the
+	// leader's portrait.
+	private const float PlayerListWidth = 314;
+
+	// Long names, as in the Russian edition ("Османская империя"), would push
+	// the columns under the portrait: the font gets smaller until they fit.
+	private void FitPlayerList() {
+		List<Civ3MenuButton> buttons = playerListContainer.GetChildren().OfType<Civ3MenuButton>().ToList();
+		int columns = Math.Max(1, playerListContainer.Columns);
+		Font font = GetThemeDefaultFont();
+		float icon = TextureLoader.Load("ui.button.inactive").GetWidth();
+		const float spacing = 4;
+		int separation = playerListContainer.GetThemeConstant("h_separation");
+		int fontSize = 12;
+		float Width(int size) {
+			float total = 0;
+			for (int column = 0; column < columns; ++column) {
+				total += buttons.Where((_, i) => i % columns == column)
+					.Select(b => font.GetStringSize(b.Text, HorizontalAlignment.Left, -1, size).X + spacing + icon)
+					.DefaultIfEmpty(0).Max();
+			}
+			return total + separation * (columns - 1);
+		}
+		while (fontSize > 8 && Width(fontSize) > PlayerListWidth) {
+			--fontSize;
+		}
+		if (Width(fontSize) > PlayerListWidth) {
+			playerListContainer.AddThemeConstantOverride("h_separation", 2);
+		}
+		foreach (Civ3MenuButton button in buttons) {
+			button.FontSize = fontSize;
 		}
 	}
 

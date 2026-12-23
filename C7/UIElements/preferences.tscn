@@ -6,7 +6,7 @@
 [ext_resource type="Script" uid="uid://clv4mgavtlrul" path="res://UIElements/Civ3HSlider.cs" id="4_slider"]
 [ext_resource type="Script" uid="uid://dcrdcjop64t6t" path="res://UIElements/Civ3TextureButton.cs" id="5_close"]
 
-[node name="Preferences" type="CenterContainer" node_paths=PackedStringArray("promptForResearch", "masterVolume", "musicVolume", "sfxVolume", "uiVolume", "ambienceVolume", "masterVolumeLabel", "musicVolumeLabel", "sfxVolumeLabel", "uiVolumeLabel", "ambienceVolumeLabel", "masterVolumeRow", "musicVolumeRow", "sfxVolumeRow", "uiVolumeRow", "ambienceVolumeRow", "autosaveToggle", "autosaveCount", "autosaveRow", "languageSelector", "close", "background")]
+[node name="Preferences" type="CenterContainer" node_paths=PackedStringArray("promptForResearch", "advancedUnitButtons", "masterVolume", "musicVolume", "sfxVolume", "uiVolume", "ambienceVolume", "masterVolumeLabel", "musicVolumeLabel", "sfxVolumeLabel", "uiVolumeLabel", "ambienceVolumeLabel", "masterVolumeRow", "musicVolumeRow", "sfxVolumeRow", "uiVolumeRow", "ambienceVolumeRow", "autosaveToggle", "autosaveCount", "autosaveRow", "languageSelector", "close", "background")]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -15,6 +15,7 @@ grow_vertical = 2
 mouse_filter = 0
 script = ExtResource("1_prefs")
 promptForResearch = NodePath("Background/Rows/GameSection/GameGrid/GameFirstCol/PromptForResearch")
+advancedUnitButtons = NodePath("Background/Rows/UnitsSection/UnitsGrid/AdvancedUnitButtons")
 masterVolume = NodePath("Background/Rows/AudioSection/MasterVolumeRow/MasterVolume")
 musicVolume = NodePath("Background/Rows/AudioSection/MusicVolumeRow/MusicVolume")
 sfxVolume = NodePath("Background/Rows/AudioSection/SfxVolumeRow/SfxVolume")
@@ -142,12 +143,13 @@ size_flags_horizontal = 3
 mouse_filter = 0
 columns = 3
 
-[node name="UnitsNote" type="Label" parent="Background/Rows/UnitsSection/UnitsGrid"]
+[node name="AdvancedUnitButtons" type="CheckBox" parent="Background/Rows/UnitsSection/UnitsGrid"]
+custom_minimum_size = Vector2(212, 18)
 layout_mode = 2
-mouse_filter = 0
-theme_override_colors/font_color = Color(0.129412, 0.0980392, 0.054902, 1)
-theme_override_font_sizes/font_size = 13
-text = "No unit options available yet."
+size_flags_horizontal = 0
+script = ExtResource("3_checkbox")
+Text = "Advanced unit action buttons"
+FontSize = 11
 
 [node name="AudioSection" type="VBoxContainer" parent="Background/Rows"]
 layout_mode = 2
