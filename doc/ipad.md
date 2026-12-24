@@ -27,6 +27,16 @@ The Godot 4.4.1 .NET archive tested here contains an x86_64 simulator engine eve
 3. Select the **OpenCiv3** target, then **Signing & Capabilities**. Enable automatic signing and select your **Personal Team**. If the bundle identifier is unavailable, choose your own unique identifier. Keep it the same for subsequent installs.
 4. Choose the iPad as the run destination and press **⌘R**. For a [free personal team](https://developer.apple.com/help/account/basics/about-your-developer-account), repeat the install from the same project after the seven-day provisioning profile expires. Keep the existing app installed to preserve local saves.
 
+## Refresh a personal installation
+
+Save your game and unlock the connected iPad. Run this from the repository root with the same project and signing team as your original installation.
+
+```sh
+bash scripts/renew-ipad.sh YOUR_DEVICE_ID Exports/iPad/project.XXXXXXXX/OpenCiv3.xcodeproj
+```
+
+After the first successful install, use `bash scripts/renew-ipad.sh` without arguments. The last device, project path and bundle ID are stored under the ignored `Exports/iPad` directory. Add `--build-only` to check signing without updating the device. Xcode can reuse a still-valid profile. Check the printed expiry date. The script re-signs an existing export, so run the export step first if you need source changes.
+
 ## Transfer your Civilization III Complete media
 
 Install OpenCiv3 first. Save your game, connect and unlock the iPad, then run these commands on the Mac from the repository root. Replace the example path and device ID. If you changed the bundle identifier in Xcode, add `--bundle YOUR_BUNDLE_ID`.

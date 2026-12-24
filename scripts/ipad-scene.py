@@ -39,4 +39,8 @@ settings["UIApplicationSceneManifest"] = manifest
 # Make the local Saves and Civ3 folders accessible through Files and Finder.
 settings["UIFileSharingEnabled"] = True
 settings["LSSupportsOpeningDocumentsInPlace"] = True
+# The template emits empty purpose strings for features the game doesn't use.
+for key in ("NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSPhotoLibraryUsageDescription"):
+    if settings.get(key) == "":
+        del settings[key]
 info.write_bytes(plistlib.dumps(settings))
