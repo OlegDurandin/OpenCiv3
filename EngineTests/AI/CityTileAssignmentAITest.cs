@@ -159,6 +159,36 @@ public class CityTileAssignmentAITest : MapBase {
 		Assert.Equal(City.Mood.Happy, city.RecalculateCitizenMoods(game));
 	}
 
+	[Theory]
+	[InlineData(0, 0, 0)]
+	[InlineData(3, 0, 1)]
+	[InlineData(3, 1, 0)]
+	public void AScientistCanBeKeepingOrderInAHungryTown(int commerce, int foodStored, int expectedRate) {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 1;
+		var scientist = new CitizenType { Research = 3 };
+		game.citizenTypes.Add(scientist);
+		city.foodStored = foodStored;
+		city.owner.isHuman = false;
+		city.owner.SetCurrentlyResearchedTech(ID.FromString("tech-1"));
+		city.owner.scienceRate = city.owner.luxuryRate = 0;
+		city.owner.taxRate = 10;
+		for (int i = 0; i < 2; i++) {
+			tiles[i].overlayTerrainType.baseFoodProduction = 1;
+			tiles[i].overlayTerrainType.baseCommerceProduction = commerce;
+			AddWorker(city);
+		}
+		city.ReassignCitizens(game, true);
+		Assert.Equal(-1, city.FoodGrowthPerTurn());
+		Assert.Contains(city.residents, r => r.citizenType == scientist);
+		Assert.DoesNotContain(city.residents, r => r.citizenType == entertainer);
+		PlayerAI.RelieveFoodShortages(city.owner, game, 5);
+		Assert.Equal(expectedRate, city.owner.luxuryRate);
+		Assert.Equal(10 - expectedRate, city.owner.taxRate);
+		Assert.Equal(expectedRate == 0 ? -1 : 0, city.FoodGrowthPerTurn());
+		Assert.Equal(City.Mood.Happy, city.RecalculateCitizenMoods(game));
+	}
+
 	[Fact]
 	public void EconomicRolesFollowUsableOutputWithoutChangingHumanOrders() {
 		var (game, city, tiles) = MakeCity();
@@ -261,6 +291,34 @@ public class CityTileAssignmentAITest : MapBase {
 		Assert.Same(reassign ? scientist : laborer, worker.citizenType);
 		Assert.Same(reassign ? Tile.NONE : tiles[0], worker.tileWorked);
 		Assert.Same(reassign ? null : worker, tiles[0].personWorkingTile);
+	}
+
+	[Theory]
+	[InlineData(0, 0, 0, 1, true)]
+	[InlineData(1, 0, 0, 1, false)]
+	[InlineData(0, 1, 0, 1, false)]
+	[InlineData(0, 0, 2, 1, false)]
+	[InlineData(0, 0, 1, 2, false)]
+	public void EmergencyTaxesMustCoverTheShortfall(int treasury, int shields, int commerce, int deficit, bool reassign) {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 2;
+		var player = city.owner;
+		player.isHuman = false;
+		player.gold = treasury;
+		player.scienceRate = player.luxuryRate = 0;
+		var collector = new CitizenType { Taxes = 2 };
+		game.citizenTypes.Add(collector);
+		tiles[0].overlayTerrainType.baseFoodProduction = 1;
+		tiles[0].overlayTerrainType.baseShieldProduction = shields;
+		tiles[0].overlayTerrainType.baseCommerceProduction = commerce;
+		var worker = AddWorker(city, tiles[0]);
+		city.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = commerce + 1 + deficit }, game));
+		Assert.Equal(-deficit, player.CalculateGoldPerTurn());
+		DomesticAI.SetResearchBudget(player, game, 0);
+		Assert.Equal(reassign ? 1 : -deficit, player.CalculateGoldPerTurn());
+		Assert.Same(reassign ? collector : laborer, worker.citizenType);
+		Assert.Same(reassign ? null : worker, tiles[0].personWorkingTile);
+		Assert.True(city.FoodGrowthPerTurn() >= 0);
 	}
 
 	[Fact]

@@ -125,6 +125,21 @@ internal static class DomesticAI {
 		Log.Information("{Player} adopts {Government}", player, next.name);
 	}
 
+	private static int AnarchyExpenses(Player player, Government government) {
+		var flows = player.AggregateFlows();
+		return flows.maintenance + flows.toOtherCivs + player.TotalUnitsAllowedUnitsAndSupportCostRaw(government).Item3;
+	}
+
+	// Protect the transition fund on both sides of AI trades. The government
+	// changes at the start of our turn, before the next round of upkeep.
+	internal static int SpendableGold(Player player, GameData game) {
+		if (player.isHuman || player.government?.transitionType != true || player.inAnarchyUntilTurn <= game.turn)
+			return player.gold;
+		long remaining = player.inAnarchyUntilTurn - game.turn;
+		long reserve = remaining * Math.Max(0, AnarchyExpenses(player, player.government));
+		return (int)Math.Max(0, player.gold - reserve);
+	}
+
 	// Return the treasury target if we need to save up for a revolution.
 	internal static int ConsiderRevolution(Player player, GameData game) {
 		if (player.cities.Count == 0 || player.government.transitionType || player.IsInGA
@@ -144,9 +159,7 @@ internal static class DomesticAI {
 
 		// Ordinary commerce vanishes during anarchy. Cover ongoing obligations
 		// even if the transition lasts the maximum allowed by the difficulty.
-		var flows = player.AggregateFlows();
-		int expenses = flows.maintenance + flows.toOtherCivs + player.TotalUnitsAllowedUnitsAndSupportCostRaw(anarchy).Item3;
-		int reserve = expenses * player.GetTurnsOfAnarchyForTransition(game, longest: true);
+		int reserve = AnarchyExpenses(player, anarchy) * player.GetTurnsOfAnarchyForTransition(game, longest: true);
 		if (player.gold < reserve)
 			return reserve;
 
@@ -211,26 +224,40 @@ internal static class DomesticAI {
 		}
 		player.scienceRate = bestRate;
 		player.taxRate = available - bestRate;
-		if (tech != null && bestRate == 0 && !player.government.transitionType && !player.isHuman)
-			TryFundScientist(player, game);
+		if (bestRate == 0 && !player.government.transitionType && !player.isHuman)
+			AssignEmergencySpecialists(player, game, tech != null);
 		if (player.luxuryRate > 0)
 			foreach (var city in player.cities)
 				city.RecalculateCitizenMoods(game);
 	}
 
-	// When even the first slider step costs too much, a scientist in
-	// a corrupt town can often keep research going at no net cost.
-	private static void TryFundScientist(Player player, GameData game) {
-		var scientist = player.GetKnownSpecialists(game).Where(t => t.Research > 0).MaxBy(t => t.Research);
-		if (scientist == null || player.cities.Any(c => c.CurrentCommerceYield().beakers > 0))
-			return;
+	// At maximum taxes try to avert a forced sale or disbandment. Otherwise
+	// a scientist can keep research going at no net cost.
+	private static void AssignEmergencySpecialists(Player player, GameData game, bool researching) {
+		var flows = player.AggregateFlows();
+		int shortfall = -player.gold - flows.Netflows();
+		var options = player.GetKnownSpecialists(game);
+		if (shortfall > 0) {
+			// A partial payment still triggers the full penalty. Only interrupt
+			// growth if a single reassignment will cover the whole shortfall.
+			var collector = options.Where(t => t.Taxes >= shortfall).MaxBy(t => t.Taxes);
+			if (collector != null && TryAssignSpecialist(player, game, collector, shortfall))
+				return;
+		}
+		if (researching && flows.beakers == 0) {
+			var scientist = options.Where(t => t.Research > 0).MaxBy(t => t.Research);
+			if (scientist != null)
+				TryAssignSpecialist(player, game, scientist, 0);
+		}
+	}
 
+	private static bool TryAssignSpecialist(Player player, GameData game, CitizenType specialist, int requiredGain) {
 		foreach (var city in player.cities.OrderByDescending(c => c.corruption)) {
 			int surplus = city.FoodGrowthPerTurn();
 			if (surplus < 0 || city.isInCivilDisorder)
 				continue;
-			if (city.CanGrowPopulationBy(1, game))
-				surplus = 0; // Preserve growth in towns that can use the food.
+			if (requiredGain == 0 && city.CanGrowPopulationBy(1, game))
+				surplus = 0; // Only spend surplus food to prevent an immediate loss.
 			int taxes = city.CurrentCommerceYieldRaw().taxes;
 			int shields = city.CurrentProductionYield().useful;
 			foreach (var resident in city.residents) {
@@ -240,10 +267,11 @@ internal static class DomesticAI {
 				var original = resident.citizenType;
 				resident.tileWorked = Tile.NONE;
 				tile.personWorkingTile = null;
-				resident.citizenType = scientist;
-				if (city.CurrentCommerceYieldRaw().taxes >= taxes && city.CurrentProductionYield().useful >= shields
+				resident.citizenType = specialist;
+				int gain = city.CurrentCommerceYieldRaw().taxes - taxes;
+				if (gain >= requiredGain && city.CurrentProductionYield().useful >= shields
 						&& city.RecalculateCitizenMoods(game) != City.Mood.Unhappy)
-					return;
+					return true;
 
 				resident.citizenType = original;
 				resident.tileWorked = tile;
@@ -251,5 +279,6 @@ internal static class DomesticAI {
 				city.RecalculateCitizenMoods(game);
 			}
 		}
+		return false;
 	}
 }

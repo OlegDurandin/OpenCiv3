@@ -230,6 +230,52 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.True(ai.government.transitionType);
 	}
 
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async System.Threading.Tasks.Task TechnologyTradesCannotSpendTheTransitionFund(bool buyerInitiates) {
+		var seller = game.players.First(p => p != ai && !p.isHuman && !p.isBarbarians);
+		game.players.RemoveAll(p => p != ai && p != seller);
+		seller.gold = 0;
+		seller.knownTechs.Clear();
+		var tech = game.techs.First(t => t.Cost > 0);
+		seller.knownTechs.Add(tech.id);
+		ai.EnsureRelationshipExists(seller);
+		ai.government = game.governments.Single(g => g.transitionType);
+		ai.inAnarchyUntilTurn = game.turn + 7;
+		capital.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = 40 }, game));
+		ai.gold = 280;
+		var initiator = buyerInitiates ? ai : seller;
+		await PlayerAI.AttemptTrading(initiator);
+		Assert.Equal(280, ai.gold);
+		Assert.DoesNotContain(tech.id, ai.knownTechs);
+
+		// The trading pass can value the same advance differently for each side.
+		ai.gold += System.Math.Max(game.TechCostFor(tech, ai), game.TechCostFor(tech, seller)) + 1;
+		await PlayerAI.AttemptTrading(initiator);
+		Assert.Contains(tech.id, ai.knownTechs);
+		Assert.True(ai.gold >= 280);
+	}
+
+	[Fact]
+	public void RevolutionFundCoversRemainingPaymentsAndReleasesSurplus() {
+		ai.government = game.governments.Single(g => g.transitionType);
+		ai.inAnarchyUntilTurn = game.turn + 7;
+		capital.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = 40 }, game));
+		ai.gold = 335;
+		Assert.Equal(55, DomesticAI.SpendableGold(ai, game));
+		Assert.Equal(335, ai.gold);
+		game.turn++;
+		Assert.Equal(95, DomesticAI.SpendableGold(ai, game));
+		ai.gold = 100;
+		Assert.Equal(0, DomesticAI.SpendableGold(ai, game));
+		ai.isHuman = true;
+		Assert.Equal(100, DomesticAI.SpendableGold(ai, game));
+		ai.isHuman = false;
+		game.turn = ai.inAnarchyUntilTurn;
+		Assert.Equal(100, DomesticAI.SpendableGold(ai, game));
+	}
+
 	[Fact]
 	public void AnExpensiveArmyCanOutweighTradeBonuses() {
 		UnlockGovernments();

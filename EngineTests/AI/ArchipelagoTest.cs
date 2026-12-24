@@ -62,6 +62,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int changes = 0;
 		int cityTurns = 0, hunger = 0, disorder = 0, wealth = 0;
 		int atRisk = 0, insufficientTiles = 0, withEntertainers = 0;
+		int shortOnWorkers = 0, withoutEntertainers = 0;
+		long lostCommerce = 0, lostShields = 0;
 		int towns = 0, connected = 0, sources = 0, linked = 0, irrigated = 0;
 		long population = 0, production = 0, research = 0;
 		int budgets = 0, insolvent = 0, researching = 0, stalled = 0;
@@ -114,17 +116,26 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 					if (city.foodStored + surplus < 0 && city.residents.Count > 1) atRisk++;
 					if (city.residents.Any(r => r.citizenType.Luxuries > 0)) withEntertainers++;
 					// Upper bound ignoring moods, without taking a neighbour's workers.
-					int capacity = city.location.FoodYield(city).yield + city.GetWorkableTiles()
+					var fields = city.GetWorkableTiles()
 						.Where(t => t.personWorkingTile == null || t.personWorkingTile.city == city)
-						.Select(t => t.FoodYield(city).yield).OrderDescending()
-						.Take(city.residents.Count - city.ResisterCount()).Sum();
-					if (capacity < city.FoodConsumedPerTurn()) insufficientTiles++;
+						.Select(t => t.FoodYield(city).yield).OrderDescending().ToArray();
+					int needed = city.FoodConsumedPerTurn() - city.location.FoodYield(city).yield;
+					if (fields.Take(city.residents.Count - city.ResisterCount()).Sum() < needed) {
+						insufficientTiles++;
+					} else if (fields.Take(city.residents.Count(r => r.tileWorked != Tile.NONE)).Sum() < needed) {
+						shortOnWorkers++;
+						if (!city.residents.Any(r => r.citizenType.Luxuries > 0)) withoutEntertainers++;
+					}
 				}
 				if (city.isInCivilDisorder) disorder++;
 				if (city.itemBeingProduced is Inflow) wealth++;
 				population += city.residents.Count;
-				production += city.CurrentProductionYield().useful;
-				research += city.CurrentCommerceYield().beakers;
+				var shields = city.CurrentProductionYield();
+				var commerce = city.CurrentCommerceYield();
+				production += shields.useful;
+				research += commerce.beakers;
+				lostShields += shields.corrupt;
+				lostCommerce += commerce.corrupted;
 				if (seen.TryGetValue(city.id, out Player previous)) {
 					if (previous != city.owner) ++changes;
 				} else {
@@ -154,6 +165,9 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			+ $"{support} support, {maintenance} maintenance, {outputValue} allocated output, {corruption} corrupted (every ten turns)");
 		output.WriteLine($"Shortages: {atRisk} without reserves, {insufficientTiles} without enough farmland, "
 			+ $"{withEntertainers} with entertainers (overlapping groups)");
+		output.WriteLine($"Losses: {lostShields} shields, {lostCommerce} commerce (all city turns, including anarchy and disorder)");
+		output.WriteLine($"Food capacity: {insufficientTiles} short on land, {shortOnWorkers} short on workers "
+			+ $"({withoutEntertainers} without entertainers), {hunger - insufficientTiles - shortOnWorkers} other deficits");
 		output.WriteLine($"Infrastructure: {connected}/{towns} towns linked to capital on same landmass, "
 			+ $"{linked}/{sources} owned sources in trade networks, {irrigated} worked irrigated tiles (every ten turns)");
 		foreach (var p in players)

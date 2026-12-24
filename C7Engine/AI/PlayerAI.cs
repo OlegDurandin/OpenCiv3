@@ -378,7 +378,7 @@ namespace C7Engine {
 				}
 				int shortfall = weWant.GoldEquivalentFor(gameData, them) - weGive.GoldEquivalentFor(gameData, them);
 				if (shortfall > 0) {
-					if (us.gold < shortfall) {
+					if (DomesticAI.SpendableGold(us, gameData) < shortfall) {
 						continue;
 					}
 					weGive.gold = shortfall;
@@ -424,8 +424,9 @@ namespace C7Engine {
 
 		// Sets up the cheapest embassy we can easily afford, one a turn.
 		public static void MaybeEstablishEmbassy(Player us, GameData gameData) {
+			int available = DomesticAI.SpendableGold(us, gameData);
 			Player host = gameData.players
-				.Where(p => Treaties.CanEstablishEmbassy(us, p, gameData) && Treaties.EmbassyCost(us, p) * 3 <= us.gold)
+				.Where(p => Treaties.CanEstablishEmbassy(us, p, gameData) && Treaties.EmbassyCost(us, p) * 3 <= available)
 				.OrderBy(p => Treaties.EmbassyCost(us, p))
 				.FirstOrDefault();
 			if (host != null) {
@@ -450,7 +451,7 @@ namespace C7Engine {
 					}
 					City city = Espionage.TargetCities(rival, mission).FirstOrDefault();
 					int? cost = Espionage.Cost(gameData, us, rival, mission, city, risk);
-					if (cost.HasValue && cost.Value * 3 <= us.gold) {
+					if (cost.HasValue && cost.Value * 3 <= DomesticAI.SpendableGold(us, gameData)) {
 						return Espionage.Execute(gameData, us, rival, mission, city, risk);
 					}
 				}
@@ -464,11 +465,12 @@ namespace C7Engine {
 		// Ours: the AI upgrades whatever it can, defenders first, spending at
 		// most half its treasury on each unit.
 		public static int MaybeUpgradeUnits(Player us, GameData gameData) {
+			int reserve = us.gold - DomesticAI.SpendableGold(us, gameData);
 			int upgraded = 0;
 			foreach (MapUnit unit in us.units.Where(u => u.location?.cityAtTile?.owner == us)
 					.OrderByDescending(u => u.unitType.defense).ToList()) {
 				UnitPrototype target = UnitUpgrade.Target(gameData, unit);
-				if (target != null && UnitUpgrade.Cost(us, unit.unitType, target) <= us.gold / 2
+				if (target != null && UnitUpgrade.Cost(us, unit.unitType, target) <= (us.gold - reserve) / 2
 						&& UnitUpgrade.Upgrade(gameData, unit)) {
 					++upgraded;
 				}
@@ -525,7 +527,7 @@ namespace C7Engine {
 					}
 					TradeOffer theirSide = new() { allianceAgainst = enemy };
 					int? price = Treaties.Price(ally, us, theirSide, gameData);
-					if (!price.HasValue || price.Value > us.gold / 2) {
+					if (!price.HasValue || price.Value > DomesticAI.SpendableGold(us, gameData) / 2) {
 						continue;
 					}
 					TradeOffer ourSide = new() { allianceAgainst = enemy, gold = price.Value > 0 ? price.Value : null };
@@ -571,7 +573,7 @@ namespace C7Engine {
 					if (!ours.HasValue || !theirs.HasValue) {
 						continue;
 					}
-					if (paid ? theirs.Value > us.gold / 2 : ours.Value > 0 || theirs.Value > 0) {
+					if (paid ? theirs.Value > DomesticAI.SpendableGold(us, gameData) / 2 : ours.Value > 0 || theirs.Value > 0) {
 						continue;
 					}
 					// An agreement binds both sides, so it goes in both offers.
@@ -914,7 +916,7 @@ namespace C7Engine {
 				};
 
 				// Figure out the value of what we have available to trade.
-				weGive.gold = us.gold;
+				weGive.gold = DomesticAI.SpendableGold(us, gD);
 				foreach (Tech t in techsWeCanTrade) {
 					weGive.techs.Add(t);
 				}
@@ -932,7 +934,7 @@ namespace C7Engine {
 				}
 
 				// Also ask for any gold we can get.
-				weWant.gold = Math.Min(ourMaxPossibleOffer, them.gold);
+				weWant.gold = Math.Min(ourMaxPossibleOffer, DomesticAI.SpendableGold(them, gD));
 
 				// At this point we are getting as much as we possibly can get
 				// from the opponent. However, we might be overpaying, possibly
@@ -1009,14 +1011,22 @@ namespace C7Engine {
 			log.Information($"{player} slider values: Science: {player.scienceRate}, Luxury: {player.luxuryRate}, Tax: {player.taxRate}");
 		}
 
-		// Entertainers can hide a shortage of luxuries. Try at most two
-		// slider steps and keep the first one that lets a town feed itself.
+		// A scientist or tax collector can be keeping order too: specialists
+		// do not count as unhappy laborers. Try at most two slider steps.
 		internal static void RelieveFoodShortages(Player player, GameData game, int maxLuxury) {
 			int initial = player.luxuryRate;
 			if (initial >= maxLuxury || player.government.transitionType)
 				return;
-			var hungry = player.cities.Where(c => c.residents.Any(r => r.citizenType.Luxuries > 0)
-				&& c.FoodGrowthPerTurn() < 0).ToList();
+			var hungry = player.cities.Where(c => {
+				int surplus = c.FoodGrowthPerTurn();
+				if (surplus >= 0)
+					return false;
+				// Don't sacrifice a productive specialist and raise costs empire-wide
+				// while local food stores can absorb a temporary shortage.
+				bool starving = c.residents.Count > 1 && c.foodStored + surplus < 0;
+				return c.residents.Any(r => !r.isResisting && (r.citizenType.Luxuries > 0
+					|| (starving && !r.citizenType.IsDefaultCitizen)));
+			}).ToList();
 			if (hungry.Count == 0)
 				return;
 
