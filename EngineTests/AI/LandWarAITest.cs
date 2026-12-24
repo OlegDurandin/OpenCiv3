@@ -578,6 +578,65 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		Assert.Contains(reinforcements, u => u.hasAttackedThisTurn);
 	}
 
+	private City OccupiedTown(int population) {
+		var town = CityInteractions.BuildCity(target, enemy, "Border");
+		town.perPlayerCulture[enemy] = 10;
+		while (town.residents.Count < population) {
+			var resident = new CityResident {
+				nationality = enemy.civilization, city = town,
+				citizenType = game.citizenTypes.First(t => t.IsDefaultCitizen)
+			};
+			town.AddCitizen(resident);
+			CityTileAssignmentAI.AssignNewCitizenToTile(game, resident);
+		}
+		return town;
+	}
+
+	[Theory]
+	[InlineData(1, 4)]
+	[InlineData(2, 2)]
+	public async Task OccupationScalesWithResistanceAndReleasesTroopsAfterOrderReturns(int rate, int guards) {
+		War();
+		game.gameDifficulty.MilitaryLaw = rate;
+		var town = OccupiedTown(4);
+		C7GameData.GameData.rng = new FixedRandom(0);
+		var force = Enumerable.Range(0, 6).Select(_ => Spawn(ai, "Swordsman", front)).ToList();
+		await LandWarAI.Execute(ai);
+		Assert.Same(ai, town.owner);
+		Assert.Equal(4, town.ResisterCount());
+		Assert.Equal(guards, force.Count(u => u.location == target));
+		foreach (var troop in force) troop.OnBeginTurn();
+		var holding = await LandWarAI.Execute(ai);
+		Assert.Equal(guards, force.Count(u => holding.Contains(u) && u.location == target));
+		C7GameData.GameData.rng = new FixedRandom(0.999);
+		Resistance.QuellResisters(town, game);
+		Assert.Equal(0, town.ResisterCount());
+		foreach (var troop in force) troop.OnBeginTurn();
+		var released = await LandWarAI.Execute(ai);
+		Assert.Single(force, u => released.Contains(u) && u.location == target);
+	}
+
+	[Fact]
+	public async Task PeaceKeepsReliefMovingUntilResistanceEndsWithoutStrippingRearCity() {
+		War();
+		game.gameDifficulty.MilitaryLaw = 1;
+		var town = OccupiedTown(3);
+		C7GameData.GameData.rng = new FixedRandom(0);
+		CityInteractions.CaptureCity(ai, town);
+		PlayerRelationship.SignPeaceAfterWar(ai, enemy, game);
+		var rear = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities());
+		CityInteractions.BuildCity(rear, ai, "Rear");
+		var last = Spawn(ai, "Spearman", rear);
+		Spawn(ai, "Spearman", target);
+		var reserves = Enumerable.Range(0, 3).Select(_ => Spawn(ai, "Swordsman", front)).ToList();
+		await LandWarAI.Execute(ai);
+		Assert.Equal(2, reserves.Count(u => u.location == target));
+		Assert.Same(rear, last.location);
+		Resistance.QuellResisters(town, game);
+		Assert.Equal(0, town.ResisterCount());
+		Assert.Empty(await LandWarAI.Execute(ai));
+	}
+
 	[Fact]
 	public async Task ReinforcesACapturedTownImmediatelyWithoutMovingTheEntireColumn() {
 		War();

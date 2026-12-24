@@ -6,6 +6,7 @@ using C7Engine.AI.UnitAI;
 using C7Engine.Pathing;
 using C7GameData;
 using static C7GameData.PlayerRelationship;
+using ResistanceRules = C7Engine.Resistance;
 
 namespace C7Engine.AI;
 
@@ -41,12 +42,13 @@ internal sealed partial class LandWarAI {
 	}
 
 	internal static async Task<HashSet<MapUnit>> Execute(Player player) {
-		if (player.isHuman || player.isBarbarians || !IsInAnyWar(player, EngineStorage.gameData.players)) {
-			return new();
-		}
+		if (player.isHuman || player.isBarbarians) return new();
+		bool war = IsInAnyWar(player, EngineStorage.gameData.players);
+		if (!war && !player.cities.Any(c => c.ResisterCount() > 0)) return new();
 		var plan = new LandWarAI(player);
-		await plan.RecoverWounded();
-		await plan.DefendCities();
+		if (war) await plan.RecoverWounded();
+		await plan.DefendCities(war);
+		if (!war) return plan.assigned;
 		plan.Intercept();
 		await plan.Advance();
 		await plan.FireArtillery();
@@ -180,8 +182,15 @@ internal sealed partial class LandWarAI {
 		return new TilePath(fallback, new Queue<Tile>(steps));
 	}
 
-	private async Task DefendCities() {
-		var needs = new List<(Tile city, int missing)>();
+	// The same troops can defend the city and quell resistance. Limit
+	// occupation duty so one large conquest cannot drain the entire front.
+	private static int OccupationDemand(City city) {
+		int rate = ResistanceRules.ResidentsPerUnit(EngineStorage.gameData);
+		return Math.Min(4, (city.ResisterCount() + rate - 1) / rate);
+	}
+
+	private async Task DefendCities(bool war) {
+		var needs = new List<(Tile city, int defenders, int occupation, bool threatened)>();
 		foreach (City city in player.cities) {
 			Tile home = city.location;
 			var nearby = threats.Where(u => u.location.continent == home.continent
@@ -190,32 +199,38 @@ internal sealed partial class LandWarAI {
 				.OrderByDescending(u => u.DefensiveValue(null)).ThenBy(Attack).ToList();
 			double defense = guards.FirstOrDefault()?.DefensiveValue(null) ?? 0;
 			int desired = 1 + Math.Min(4, nearby.Count + (nearby.Sum(Attack) > 2 * defense ? 1 : 0));
-			// Reserve local guards everywhere before drawing on another city's surplus.
-			foreach (var guard in guards.Take(desired)) {
+			int occupation = OccupationDemand(city);
+			// Count units already committed to other jobs in the city, then
+			// reserve the strongest defenders before drawing on other towns.
+			if (occupation > 0) occupation -= ResistanceRules.QuellingUnits(city)
+				- guards.Sum(ResistanceRules.QuellingStrength);
+			foreach (var guard in guards) {
+				if (desired <= 0 && !assigned.Contains(guard)
+					&& (occupation <= 0 || ResistanceRules.QuellingStrength(guard) == 0)) continue;
 				Hold(guard);
+				desired--;
+				if (occupation > 0) occupation -= ResistanceRules.QuellingStrength(guard);
 			}
-			if (desired > guards.Count) {
-				needs.Add((home, desired - guards.Count));
-			}
+			if (occupation > 0 || (war && desired > 0))
+				needs.Add((home, desired, occupation, nearby.Count > 0));
 		}
 
-		foreach (var (city, missing) in needs.OrderByDescending(n => n.missing)) {
-			int sent = 0;
-			foreach (var unit in troops.Where(Available).Where(u => u.location.DistanceTo(city) <= ReinforcementRadius)
+		foreach (var need in needs.OrderByDescending(n => n.threatened).ThenByDescending(n => n.defenders)
+			.ThenByDescending(n => n.occupation)) {
+			var (city, defense, occupation, _) = need;
+			foreach (var unit in troops.Where(Available).Where(u => u.location.continent == city.continent
+					&& u.location.DistanceTo(city) <= ReinforcementRadius)
 				.OrderBy(u => u.location.DistanceTo(city)).ThenByDescending(u => u.DefensiveValue(null)).ThenBy(Attack)) {
+				int relief = occupation > 0 ? ResistanceRules.QuellingStrength(unit) : 0;
+				if (defense <= 0 && relief == 0) continue;
 				TilePath path = PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, city, unit);
-				if (path.PathLength() <= 0) {
-					continue;
-				}
+				if (path.PathLength() <= 0) continue;
 				Tile start = unit.location;
 				await March(unit, path);
-				if (unit.location == start) {
-					continue;
-				}
+				if (unit.location == start) continue;
 				Hold(unit);
-				if (++sent == missing) {
-					break;
-				}
+				occupation -= relief;
+				if (--defense <= 0 && occupation <= 0) break;
 			}
 		}
 	}
@@ -485,11 +500,15 @@ internal sealed partial class LandWarAI {
 				// turn. Only use fresh members of this assault, never escorts.
 				int reinforcements = target.neighbors.Values.Any(t => player.tileKnowledge.isActiveTile(t)
 					&& t.unitsOnTile.Any(u => VisibleThreat(player, u))) ? 2 : 1;
-				foreach (var reserve in ready.OrderByDescending(u => u.DefensiveValue(null))
-					.ThenBy(Attack).Take(reinforcements)) {
+				int occupation = OccupationDemand(target.cityAtTile);
+				foreach (var reserve in ready.OrderByDescending(u => u.DefensiveValue(null)).ThenBy(Attack)) {
+					if (reinforcements <= 0 && ResistanceRules.QuellingUnits(target.cityAtTile) >= occupation) break;
 					if (reserve.CanEnterPeacefully(target)) {
 						await reserve.Move(reserve.location.DirectionTo(target));
-						Fortify(reserve);
+						if (reserve.location == target) {
+							Fortify(reserve);
+							reinforcements--;
+						}
 					}
 				}
 				break;
