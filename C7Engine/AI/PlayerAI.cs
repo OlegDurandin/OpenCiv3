@@ -670,6 +670,10 @@ namespace C7Engine {
 			var assigned = await LandWarAI.Execute(player);
 			await CampaignAI.Muster(player, assigned);
 			await NavalWarAI.Execute(player, assigned);
+			if (player.units.Any(u => ModernizationAI.Bomber(u.unitType) && u.CanFlyMission())) {
+				AirAI.ScoutForStrike(player, assigned, NavalWarAI.KnownTargets(player)
+					.OrderByDescending(t => t.cityAtTile.id == player.campaign?.Objective));
+			}
 			foreach (MapUnit unit in orderedUnits) {
 				// Units in an army move with it, and dead units don't move.
 				if (assigned.Contains(unit) || unit.IsInArmy() || !player.units.Contains(unit)) {

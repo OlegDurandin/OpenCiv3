@@ -17,6 +17,7 @@ namespace C7GameData.Save {
 
 		public string civilization;
 
+		public List<TileLocation> reconTiles = new();
 		public List<TileLocation> tileKnowledge = new List<TileLocation>();
 		public Dictionary<string, List<string>> knownTerrainImprovements = new ();
 
@@ -136,6 +137,7 @@ namespace C7GameData.Save {
 				var tile = map.tileAt(loc.X, loc.Y);
 				player.tileKnowledge.AddTileToKnown(tile, recomputeActiveTiles: false);
 			}
+			player.tileKnowledge.reconTiles.UnionWith(reconTiles.Select(loc => map.tileAt(loc.X, loc.Y)).Where(Tile.IsTileValid));
 			player.tileKnowledge.RecomputeActiveTiles();
 
 			player.tileKnowledge.FromSerializedImprovementsData(knownTerrainImprovements);
@@ -187,6 +189,7 @@ namespace C7GameData.Save {
 			civilization = player.civilization?.name;
 			// TODO: this should be computed by looking at cities defined in the save
 			// so that adding cities in the save structure doesn't require updating this value
+			reconTiles = player.tileKnowledge.reconTiles.Select(t => new TileLocation(t)).ToList();
 			tileKnowledge = player.tileKnowledge.AllKnownTiles().ConvertAll(tile => new TileLocation(tile));
 			campaign = player.campaign;
 			turnsUntilPriorityReevaluation = player.turnsUntilPriorityReevaluation;

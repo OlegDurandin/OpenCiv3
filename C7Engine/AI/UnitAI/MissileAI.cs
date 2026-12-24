@@ -46,7 +46,7 @@ namespace C7Engine.AI.UnitAI {
 				.Select(u => u.location);
 			IEnumerable<Tile> cityTiles = enemies.SelectMany(e => e.cities).Select(c => c.location);
 			return unitTiles.Concat(cityTiles).Distinct()
-				.Where(t => unit.CanBombardTile(t))
+				.Where(t => player.tileKnowledge.isActiveTile(t) && unit.CanBombardTile(t))
 				.OrderBy(t => t.HasCity() ? 1 : 0)
 				.ThenBy(t => player.cities.Count == 0 ? 0 : player.cities.Min(c => c.location.DistanceTo(t)))
 				.FirstOrDefault();

@@ -87,8 +87,12 @@ namespace C7Engine.AI.UnitAI {
 			bool Covered(Tile tile) => others.Any(u => u.location.DistanceTo(tile) <= u.InterceptRange());
 			if (!Covered(unit.location))
 				return null;
+			var threats = EngineStorage.gameData.mapUnits.Where(u => u.HasAirMission(UnitAction.Bombing)
+				&& PlayerRelationship.AtWar(player, u.owner) && player.tileKnowledge.isActiveTile(u.location)
+				&& u.IsVisibleTo(player)).ToList();
 			return player.cities.Where(c => !Covered(c.location) && unit.CanRebaseTo(c.location))
-				.OrderByDescending(c => c.IsCapital())
+				.OrderByDescending(c => threats.Count(u => u.InOperationalRange(c.location)))
+				.ThenByDescending(c => c.IsCapital())
 				.ThenByDescending(c => c.CurrentProductionYield().useful)
 				.Select(c => c.location).FirstOrDefault();
 		}
@@ -98,30 +102,66 @@ namespace C7Engine.AI.UnitAI {
 			return unit.hitPointsRemaining > 0;
 		}
 
-		// Commit short-range bombers first. Recheck each target after every
-		// sortie so spare aircraft can support another front or rebase.
-		internal static async Task SupportAssaults(Player player, HashSet<MapUnit> assigned, IEnumerable<Tile> objectives) {
-			var targets = objectives.Distinct().Where(player.tileKnowledge.isActiveTile)
-				.Where(t => !t.HasCity() || PlayerRelationship.AtWar(player, t.cityAtTile.owner)).ToList();
-			if (targets.Count == 0) {
-				return;
+		// Only visible defenses enter the estimate. Never ask the combat
+		// resolver for a hidden interceptor or inspect buildings under fog.
+		internal static int AirRisk(Player player, Tile target) {
+			int flak = target.unitsOnTile.Where(u => u.unitType.airDefense > 0 && u.IsVisibleTo(player)
+				&& PlayerRelationship.AtWar(player, u.owner)).OrderByDescending(u => u.unitType.airDefense)
+				.Take(AirDefense.MaxAntiAircraftShots).Sum(u => u.unitType.airDefense);
+			if (target.cityAtTile is City city && city.GetBuildings().Any(b => b.building.airPower > 0))
+				flak += 10;
+			return flak;
+		}
+
+		// Keep the last interceptor at each base. A second fighter can
+		// scout an already charted objective for a ready strike aircraft.
+		internal static void ScoutForStrike(Player player, HashSet<MapUnit> assigned, IEnumerable<Tile> objectives) {
+			var scouts = player.units.Where(u => u.HasAirMission(UnitAction.Recon) && u.CanFlyMission()
+				&& !assigned.Contains(u)).OrderBy(u => ModernizationAI.Bomber(u.unitType))
+				.ThenBy(u => u.unitType.operationalRange).ToList();
+			if (scouts.Count == 0) return;
+			foreach (Tile tile in objectives.Distinct()) {
+				if (!player.tileKnowledge.isTileKnown(tile) || player.tileKnowledge.isActiveTile(tile)
+					|| tile.cityAtTile is not City city || !PlayerRelationship.AtWar(player, city.owner)) continue;
+				var scout = scouts.FirstOrDefault(u => u.CanReconTile(tile)
+					&& (!ModernizationAI.Fighter(u.unitType) || HasCover(u, player))
+					&& player.units.Any(b => b != u && !assigned.Contains(b) && ModernizationAI.Bomber(b.unitType)
+						&& b.CanFlyMission() && b.InOperationalRange(tile)));
+				if (scout == null) continue;
+				PlayerAI.AssignForTurn(scout, assigned);
+				scout.Recon(tile);
 			}
-			var bombers = player.units.Where(u => ModernizationAI.Bomber(u.unitType) && u.CanFlyMission()
-				&& !assigned.Contains(u)).OrderBy(u => u.unitType.operationalRange).ToList();
-			foreach (var bomber in bombers) {
-				foreach (Tile tile in targets) {
-					if (!player.tileKnowledge.isActiveTile(tile) || !bomber.CanBombardTile(tile, out var kind)
-						|| kind != MapUnit.BombardTarget.Unit) {
-						continue;
-					}
-					MapUnit defender = tile.FindTopDefenderForBombard(bomber);
-					if (defender.owner.isBarbarians || !PlayerRelationship.AtWar(player, defender.owner)) {
-						continue;
-					}
-					PlayerAI.AssignForTurn(bomber, assigned);
-					await bomber.Bombard(tile);
-					break;
-				}
+		}
+
+		private static bool HasCover(MapUnit scout, Player player) => player.units.Any(u => u != scout
+			&& u.loadedOnUnitId == scout.loadedOnUnitId && u.HasAirMission(UnitAction.AirSuperiority)
+			&& (u.onAirSuperiority || u.CanFlyMission()) && u.location.DistanceTo(scout.location) <= u.InterceptRange());
+
+		// Use conventional missiles against defended positions first, then
+		// short-range aircraft. Recheck defenders after every attack.
+		internal static async Task SupportAssaults(Player player, HashSet<MapUnit> assigned, IEnumerable<Tile> objectives) {
+			var targets = objectives.Distinct().Where(t => !t.HasCity() || PlayerRelationship.AtWar(player, t.cityAtTile.owner)).ToList();
+			if (targets.Count == 0) return;
+			ScoutForStrike(player, assigned, targets);
+			targets.RemoveAll(t => !player.tileKnowledge.isActiveTile(t));
+			if (targets.Count == 0) return;
+			var strikes = player.units.Where(u => !assigned.Contains(u) && u.movementPoints.canMove
+				&& (u.unitType.cruiseMissile && !u.unitType.nuclearWeapon && !u.IsLoaded()
+					|| ModernizationAI.Bomber(u.unitType) && u.CanFlyMission()))
+				.OrderByDescending(u => u.unitType.cruiseMissile).ThenBy(u => u.unitType.operationalRange).ToList();
+			foreach (var strike in strikes) {
+				bool missile = strike.unitType.cruiseMissile;
+				var eligible = targets.Where(t => player.tileKnowledge.isActiveTile(t)
+					&& strike.CanBombardTile(t, out var kind) && kind == MapUnit.BombardTarget.Unit)
+					.Where(t => {
+						var unit = t.FindTopDefenderForBombard(strike);
+						return !unit.owner.isBarbarians && PlayerRelationship.AtWar(player, unit.owner) && unit.IsVisibleTo(player);
+					});
+				var target = missile ? eligible.Where(t => AirRisk(player, t) > 0).MaxBy(t => AirRisk(player, t))
+					: eligible.MinBy(t => AirRisk(player, t));
+				if (target == null) continue;
+				PlayerAI.AssignForTurn(strike, assigned);
+				await strike.Bombard(target);
 			}
 		}
 
@@ -135,7 +175,9 @@ namespace C7Engine.AI.UnitAI {
 			IEnumerable<Tile> cityTiles = enemies.SelectMany(e => e.cities).Select(c => c.location);
 			return unitTiles.Concat(cityTiles).Distinct()
 				.Where(t => player.tileKnowledge.isActiveTile(t) && unit.CanBombTile(t))
-				.OrderBy(t => t.HasCity() ? 1 : 0)
+				.OrderByDescending(t => t.cityAtTile?.id != null && t.cityAtTile.id == player.campaign?.Objective)
+				.ThenBy(t => t.HasCity() ? 1 : 0)
+				.ThenBy(t => AirRisk(player, t))
 				.ThenBy(t => player.cities.Count == 0 ? 0 : player.cities.Min(c => c.location.DistanceTo(t)))
 				.FirstOrDefault();
 		}
@@ -143,7 +185,7 @@ namespace C7Engine.AI.UnitAI {
 		// Our base nearest an enemy city that the plane can rebase to, if it
 		// is nearer the enemy than where the plane is.
 		public static Tile ForwardBase(GameData gameData, Player player, MapUnit unit, List<Player> enemies) {
-			List<Tile> enemyCities = enemies.SelectMany(e => e.cities).Select(c => c.location).ToList();
+			List<Tile> enemyCities = enemies.SelectMany(e => e.cities).Select(c => c.location).Where(player.tileKnowledge.isTileKnown).ToList();
 			if (enemyCities.Count == 0 || !unit.HasAirMission(UnitAction.Rebase)) {
 				return null;
 			}
@@ -171,7 +213,7 @@ namespace C7Engine.AI.UnitAI {
 				return null;
 			}
 			return enemies.SelectMany(e => e.cities).Select(c => c.location)
-				.Where(t => !player.tileKnowledge.isActiveTile(t) && unit.CanReconTile(t))
+				.Where(t => player.tileKnowledge.isTileKnown(t) && !player.tileKnowledge.isActiveTile(t) && unit.CanReconTile(t))
 				.OrderBy(t => t.DistanceTo(unit.location))
 				.FirstOrDefault();
 		}
