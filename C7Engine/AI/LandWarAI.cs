@@ -80,7 +80,7 @@ internal sealed class LandWarAI {
 	private static bool Wounded(MapUnit unit) => unit.CombatHitPoints() * 2 <= unit.CombatMaxHitPoints();
 
 	// Moving the first wave can reveal defenders that were hidden at turn start.
-	private bool Exposed(Tile tile) {
+	private bool Exposed(Tile tile, MapUnit leaving = null) {
 		if (tile.cityAtTile?.owner == player) {
 			return false;
 		}
@@ -98,7 +98,7 @@ internal sealed class LandWarAI {
 					continue;
 				}
 				foreach (var raider in origin.unitsOnTile) {
-					if (VisibleThreat(raider) && CanRaidThrough(raider, via, tile)) {
+					if (VisibleThreat(raider) && CanRaidThrough(raider, via, tile, leaving)) {
 						return true;
 					}
 				}
@@ -107,10 +107,10 @@ internal sealed class LandWarAI {
 		return false;
 	}
 
-	private bool CanRaidThrough(MapUnit raider, Tile via, Tile tile) {
+	private bool CanRaidThrough(MapUnit raider, Tile via, Tile tile, MapUnit leaving) {
 		if (raider.unitType.immobile || via.IsImpassableTo(raider.unitType) || tile.IsImpassableTo(raider.unitType)
 			|| (via.HasCity() && via.cityAtTile.owner != raider.owner)
-			|| (player.tileKnowledge.isActiveTile(via) && via.unitsOnTile.Any(u => u.owner != raider.owner && u.IsVisibleTo(player)))) {
+			|| (player.tileKnowledge.isActiveTile(via) && via.unitsOnTile.Any(u => u != leaving && u.owner != raider.owner && u.IsVisibleTo(player)))) {
 			return false;
 		}
 		MovementPoints moves = new();
@@ -131,36 +131,47 @@ internal sealed class LandWarAI {
 		}
 	}
 
-	// Find the nearest safe place where healing actually works. Prefer a city
-	// to an open tile at the same distance. Never retreat through a fight.
+	// Keep the nearest safe healing tile as a fallback. Continue toward a
+	// friendly city only if we can still reach it this turn.
 	private TilePath RetreatRoute(MapUnit unit) {
-		Dictionary<Tile, Tile> previous = new() { [unit.location] = null };
+		Dictionary<Tile, (Tile from, MovementPoints moves)> previous = new() { [unit.location] = (null, unit.movementPoints) };
 		List<Tile> frontier = [unit.location];
+		Tile fallback = null;
 		for (int depth = 0; depth < ReinforcementRadius && frontier.Count > 0; ++depth) {
 			List<Tile> next = new();
 			foreach (var (from, tile) in frontier.SelectMany(t => t.neighbors.Values, (from, tile) => (from, tile))) {
 				if (!Tile.IsTileValid(tile) || previous.ContainsKey(tile) || !tile.IsLand()
-					|| !player.tileKnowledge.isTileKnown(tile) || Exposed(tile)
+					|| !player.tileKnowledge.isTileKnown(tile) || Exposed(tile, unit)
 					|| (tile.OwningPlayer() is Player owner && Trespass.WouldTrespass(player, owner))
 					|| !unit.CanEnterPeacefully(tile, out var intent)
 					|| (intent != MapUnit.Intent.MoveFreely && tile.cityAtTile?.owner != player)) {
 					continue;
 				}
-				previous[tile] = from;
+				var moves = previous[from].moves;
+				moves.onUnitMove(TilePath.GetMovementCost(unit, from, from.DirectionTo(tile), tile));
+				previous[tile] = (from, moves);
 				next.Add(tile);
 			}
-			Tile safe = next.Where(t => unit.HealRateAt(t) > 0)
-				.OrderByDescending(t => t.cityAtTile?.owner == player).ThenByDescending(unit.HealRateAt).FirstOrDefault();
-			if (safe != null) {
-				Stack<Tile> steps = new();
-				for (Tile t = safe; t != unit.location; t = previous[t]) {
-					steps.Push(t);
-				}
-				return new TilePath(safe, new Queue<Tile>(steps));
+			var city = next.Where(t => t.cityAtTile?.owner == player && unit.HealRateAt(t) > 0)
+				.OrderByDescending(unit.HealRateAt).FirstOrDefault();
+			if (city != null) {
+				fallback = city;
+				break;
 			}
-			frontier = next;
+			fallback ??= next.Where(t => unit.HealRateAt(t) > 0).OrderByDescending(unit.HealRateAt).FirstOrDefault();
+			if (fallback != null) {
+				next.RemoveAll(t => !previous[t].moves.canMove);
+			}
+			frontier = next.OrderByDescending(t => previous[t].moves.remaining).ToList();
 		}
-		return null;
+		if (fallback == null) {
+			return null;
+		}
+		Stack<Tile> steps = new();
+		for (Tile t = fallback; t != unit.location; t = previous[t].from) {
+			steps.Push(t);
+		}
+		return new TilePath(fallback, new Queue<Tile>(steps));
 	}
 
 	private async Task DefendCities() {
@@ -395,7 +406,7 @@ internal sealed class LandWarAI {
 		}
 		var committed = assaults.SelectMany(a => a.group, (a, u) => (unit: u, a.group))
 			.ToDictionary(order => order.unit, order => order.group);
-		foreach (Tile battery in guns.Select(g => g.location).Distinct().Where(Exposed)) {
+		foreach (Tile battery in guns.Select(g => g.location).Distinct().Where(t => Exposed(t))) {
 			var local = battery.unitsOnTile.Where(troops.Contains).ToList();
 			if (local.Any(u => !Wounded(u) && assigned.Contains(u) && !committed.ContainsKey(u))) {
 				continue;

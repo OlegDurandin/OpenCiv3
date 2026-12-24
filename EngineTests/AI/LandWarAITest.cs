@@ -78,6 +78,45 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	}
 
 	[Fact]
+	public async Task WoundedUnitWithdrawsBeyondReachOfVisibleMobileRaider() {
+		War();
+		game.healRateInNeutralField = 1;
+		var wounded = Spawn(ai, "Swordsman", front);
+		wounded.hitPointsRemaining = 1;
+		PlaceRaider(front, 4, true);
+		var raider = enemy.units.Last();
+
+		await LandWarAI.Execute(ai);
+		Assert.True(wounded.location.DistanceTo(raider.location) > 2);
+		Assert.True(wounded.HealRateAt(wounded.location) > 0);
+		Assert.False(wounded.hasAttackedThisTurn);
+	}
+
+	[Theory]
+	[InlineData(4, true)]
+	[InlineData(1, false)]
+	public async Task RetreatPrefersFriendlyCityOnlyWhenReachableThisTurn(int moves, bool reachesCity) {
+		War();
+		var home = target.GetTilesWithinRankDistance(3).First(t => t.DistanceTo(target) == 3
+			&& t.DistanceTo(front) == 2 && t.IsAllowCities());
+		CityInteractions.BuildCity(home, ai, "Hospital");
+		Spawn(ai, "Spearman", home);
+		Spawn(enemy, "Warrior", target);
+		var wounded = Spawn(ai, "Swordsman", front);
+		wounded.unitType.movement = 4;
+		wounded.movementPoints.reset(moves);
+		wounded.hitPointsRemaining = 1;
+		game.healRateInFriendlyField = game.healRateInNeutralField = 1;
+		game.healRateInCity = 2;
+
+		await LandWarAI.Execute(ai);
+		Assert.Equal(reachesCity, wounded.location == home);
+		Assert.Equal(reachesCity ? 2 : 1, wounded.location.DistanceTo(front));
+		Assert.True(wounded.location.DistanceTo(target) > 1);
+		Assert.False(wounded.hasAttackedThisTurn);
+	}
+
+	[Fact]
 	public async Task WoundedUnitLeavesHostileTerritoryEvenWithoutAVisibleDefender() {
 		War();
 		CityInteractions.BuildCity(target, enemy, "Empty");
