@@ -262,6 +262,25 @@ public class DiplomacyTest {
 	}
 
 	[Fact]
+	public void PeaceCounterWaitsForTalksAndQuotesBothSidesWithinTheirTreasuries() {
+		DeclareWar(them, us);
+		TradeOffer peace = new() { partOfPeaceTreaty = true };
+		Assert.Null(Negotiation.CounterOffer(gameData, them, us, peace, peace));
+		gameData.turn = 30;
+		Relationship(us, them).unitsLostThisWar = 10;
+		us.gold = 90;
+		Assert.Null(Negotiation.CounterOffer(gameData, them, us, peace, peace));
+		var concession = Negotiation.CounterOffer(gameData, us, them, peace, peace).Value;
+		Assert.Equal(90, concession.aiGives.gold);
+		us.gold = 200;
+		var price = Negotiation.CounterOffer(gameData, them, us, peace, peace).Value;
+		Assert.Equal(150, price.otherGives.gold);
+		Assert.True(them.WouldAcceptDealFrom(gameData, us, price.otherGives, price.aiGives));
+		Assert.True(PlayerRelationship.AtWar(us, them));
+		Assert.Null(peace.gold);
+	}
+
+	[Fact]
 	public void TheAIWantsPayingForPeaceWhenItIsWinning() {
 		DeclareWar(them, us);
 		gameData.turn = 30;

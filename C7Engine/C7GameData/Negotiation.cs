@@ -10,6 +10,60 @@ namespace C7GameData;
 // Player.WouldAcceptDealFrom). Which items it picks is our own model: the
 // most valuable that still fit, then gold to make up the difference.
 public static class Negotiation {
+	// Minimum net value the AI must receive. A losing side can pay for
+	// peace. A null price means no amount of gold would change its mind.
+	public static int? RequiredMargin(GameData game, Player ai, Player other, TradeOffer otherGives, TradeOffer aiGives) {
+		if (otherGives.partOfPeaceTreaty || aiGives.partOfPeaceTreaty || PlayerRelationship.AtWar(ai, other)) {
+			return otherGives.partOfPeaceTreaty && aiGives.partOfPeaceTreaty && PlayerRelationship.AtWar(ai, other)
+				? PeaceTalks.Price(ai, other, game) : null;
+		}
+		if (aiGives.cities.Count > 0 || Reputation.RefusesCredit(other, otherGives)) {
+			return null;
+		}
+		TradeOffer terms = otherGives.HasAgreements() ? otherGives : aiGives;
+		return terms.HasAgreements() ? Treaties.Price(ai, other, terms, game) : 0;
+	}
+
+	// Quote a price for the exact items on the table. The caller can
+	// preview or discard the quote without changing either original offer.
+	public static (TradeOffer otherGives, TradeOffer aiGives)? CounterOffer(GameData game, Player ai, Player other,
+			TradeOffer otherGives, TradeOffer aiGives) {
+		int? margin = RequiredMargin(game, ai, other, otherGives, aiGives);
+		if (!margin.HasValue || otherGives.goldPerTurn > Trade.MaxGoldPerTurn(other) || aiGives.goldPerTurn > Trade.MaxGoldPerTurn(ai)) {
+			return null;
+		}
+
+		TradeOffer payment = new();
+		TradeOffer goods = new();
+		payment.ReplaceWith(otherGives);
+		goods.ReplaceWith(aiGives);
+		payment.gold = goods.gold = null;
+		int due = goods.GoldEquivalentFor(game, ai) + margin.Value - payment.GoldEquivalentFor(game, ai);
+		if (due > Math.Max(0, other.gold)) {
+			if (PlayerRelationship.AtWar(ai, other) || !Reputation.TrustedWithCredit(other) || goods.goldPerTurn > 0) {
+				return null;
+			}
+			int duration = Trade.DealDuration(game);
+			int extra = (due - Math.Max(0, other.gold) + duration - 1) / duration;
+			int perTurn = (payment.goldPerTurn ?? 0) + extra;
+			if (perTurn > Trade.MaxGoldPerTurn(other)) {
+				return null;
+			}
+			payment.goldPerTurn = perTurn;
+			due = Math.Max(0, due - extra * duration);
+		}
+		if (due > 0) {
+			payment.gold = due;
+		} else if (due < 0 && ai.gold > 0) {
+			goods.gold = Math.Min(-due, ai.gold);
+		}
+		// Never turn a request into an unsolicited gift or an empty deal.
+		if (goods.IsEmpty() && !goods.HasAgreements() && !goods.partOfPeaceTreaty) {
+			return null;
+		}
+		return (payment, goods);
+	}
+
 	// The items the giver could hand the receiver at peace, one offer each.
 	private static List<TradeOffer> ItemsOf(GameData gameData, Player giver, Player receiver) {
 		List<TradeOffer> items = new();
@@ -70,7 +124,7 @@ public static class Negotiation {
 		if (gold > 0) {
 			result.gold = gold;
 		}
-		return result.IsEmpty() ? null : result;
+		return !result.IsEmpty() && ai.WouldAcceptDealFrom(gameData, other, otherGives, result) ? result : null;
 	}
 
 	// What the AI would want from the other for what it asks, or null if the
@@ -121,6 +175,7 @@ public static class Negotiation {
 			}
 			Add(result, cover);
 		}
-		return result.IsEmpty() && !result.HasAgreements() ? null : result;
+		return (!result.IsEmpty() || result.HasAgreements()) && ai.WouldAcceptDealFrom(gameData, other, result, aiGives)
+			? result : null;
 	}
 }

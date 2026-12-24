@@ -848,6 +848,18 @@ msgid "\"What will you give us for this?\""
 msgstr "«Что вы дадите нам за это?»"
 
 #: res://UIElements/Diplomacy/DealScreen.cs
+msgid "Your counteroffer?"
+msgstr "Ваши условия?"
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "Restore my offer"
+msgstr "Вернуть мои условия"
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "We cannot agree on a price for these terms."
+msgstr "На таких условиях мы не сойдёмся в цене."
+
+#: res://UIElements/Diplomacy/DealScreen.cs
 msgid "\"What do you want for this?\""
 msgstr "«Что вы хотите за это?»"
 

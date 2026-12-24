@@ -159,6 +159,38 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void CounterPricesTheExistingItemsWithoutChangingTheDraft() {
+		GiveSources(sellerCapital, wine, 2);
+		buyer.gold = 500;
+		TradeOffer bid = new() { gold = 5 };
+		TradeOffer ask = new() { resources = { wine }, gold = 10 };
+
+		var quote = Negotiation.CounterOffer(gameData, seller, buyer, bid, ask).Value;
+
+		Assert.Equal(ask.GoldEquivalentFor(gameData, seller) - 10, quote.otherGives.gold);
+		Assert.Null(quote.aiGives.gold);
+		Assert.Contains(wine, quote.aiGives.resources);
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, quote.otherGives, quote.aiGives));
+		quote.aiGives.resources.Clear();
+		Assert.Contains(wine, ask.resources);
+		Assert.Equal(10, ask.gold);
+		Assert.Equal(5, bid.gold);
+		Assert.Equal(500, buyer.gold);
+	}
+
+	[Fact]
+	public void CounterCannotPromiseUntrustedCreditOrAnUnaffordablePrice() {
+		buyer.gold = 0;
+		buyer.dealsBroken = 1;
+		seller.gold = 100;
+		TradeOffer credit = new() { goldPerTurn = 5 };
+		TradeOffer goods = new() { resources = { wine } };
+		Assert.Null(Negotiation.WhatWillYouGive(gameData, seller, buyer, credit));
+		Assert.Null(Negotiation.CounterOffer(gameData, seller, buyer, credit, goods));
+		Assert.Null(Negotiation.CounterOffer(gameData, seller, buyer, new(), goods));
+	}
+
+	[Fact]
 	public void AskedWhatItWantsTheAIAsksForEnough() {
 		GiveSources(sellerCapital, wine, 2);
 		GiveSources(buyerCapital, silk, 2);

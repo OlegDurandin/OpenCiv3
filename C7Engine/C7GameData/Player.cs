@@ -554,25 +554,8 @@ namespace C7GameData {
 		}
 
 		public bool WouldAcceptDealFrom(GameData gameData, Player other, TradeOffer theirOffer, TradeOffer ourOffer) {
-			// TODO: consider any factors like trade reputations here and culture groups
-			int theirGoldValue = theirOffer.GoldEquivalentFor(gameData, this);
-			int ourGoldValue = ourOffer.GoldEquivalentFor(gameData, this);
-			if ((theirOffer.partOfPeaceTreaty || ourOffer.partOfPeaceTreaty) && AtWar(this, other)) {
-				return PeaceTalks.Accepts(this, other, gameData, theirGoldValue, ourGoldValue);
-			}
-			// Only to make peace does an AI give up a city (see Trade.CitiesFor).
-			if (ourOffer.cities.Count > 0) {
-				return false;
-			}
-			if (Reputation.RefusesCredit(other, theirOffer)) {
-				return false;
-			}
-			TradeOffer agreements = theirOffer.HasAgreements() ? theirOffer : ourOffer;
-			if (agreements.HasAgreements()) {
-				int? price = Treaties.Price(this, other, agreements, gameData);
-				return price.HasValue && theirGoldValue - ourGoldValue >= price.Value;
-			}
-			return theirGoldValue >= ourGoldValue;
+			int? margin = Negotiation.RequiredMargin(gameData, this, other, theirOffer, ourOffer);
+			return margin.HasValue && theirOffer.GoldEquivalentFor(gameData, this) - ourOffer.GoldEquivalentFor(gameData, this) >= margin.Value;
 		}
 
 		public void ExecuteDeal(GameData gameData, Player other, TradeOffer theirOffer, TradeOffer ourOffer) {
