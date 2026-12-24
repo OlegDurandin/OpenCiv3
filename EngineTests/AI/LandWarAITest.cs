@@ -55,6 +55,37 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		return unit;
 	}
 
+	[Theory]
+	[InlineData(true, true, true)]
+	[InlineData(false, true, false)]
+	[InlineData(true, false, false)]
+	public async Task JoinsOnlyVisibleSiegesByFormalAllies(bool allied, bool visible, bool join) {
+		War();
+		var partner = game.players.First(p => p != ai && !p.isHuman && !p.isBarbarians && !p.defeated);
+		ai.EnsureRelationshipExists(partner);
+		partner.EnsureRelationshipExists(enemy);
+		if (allied) {
+			Treaties.Sign(game, ai, partner, new TradeOffer { allianceAgainst = enemy });
+		} else {
+			partner.DeclareWarOn(enemy, game.turn);
+		}
+		var alternative = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities());
+		CityInteractions.BuildCity(alternative, enemy, "Open");
+		CityInteractions.BuildCity(target, enemy, "Under siege");
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var flank = target.neighbors.Values.First(t => t.DistanceTo(alternative) > 1 && t != front);
+		Spawn(partner, "Swordsman", flank);
+		var soldier = Spawn(ai, "Swordsman", front);
+		if (visible) {
+			ai.tileKnowledge.activeTiles.Add(flank);
+		} else {
+			ai.tileKnowledge.activeTiles.Remove(flank);
+		}
+		C7GameData.GameData.rng = new FixedRandom(0);
+		await LandWarAI.Execute(ai);
+		Assert.Same(join ? target : alternative, soldier.location);
+	}
+
 	[Fact]
 	public async Task WoundedUnitWithdrawsToCityAndRestsWithoutSpendingMoves() {
 		War();

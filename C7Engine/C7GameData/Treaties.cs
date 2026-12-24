@@ -109,6 +109,30 @@ public static class Treaties {
 			r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MilitaryAlliance && d.againstPlayer == enemy.id));
 	}
 
+	// Treat a rival as a military leader only when it clearly outmatches
+	// every power we know, including us. Unmet powers don't affect the vote.
+	internal static bool MilitaryLeader(GameData game, Player observer, Player enemy) {
+		float strength = enemy.CalculateMilitaryStrength();
+		if (!observer.playerRelationships.ContainsKey(enemy.id) || strength < 1.5 * observer.CalculateMilitaryStrength()) {
+			return false;
+		}
+		var others = game.GetKnownRivals(observer).Where(p => p != enemy && p.isIncludedInGame).ToList();
+		return others.Count > 0 && others.All(p => strength >= 1.5 * p.CalculateMilitaryStrength());
+	}
+
+	internal static bool NeedsAlly(GameData game, Player us, Player enemy) {
+		if (!HasAllianceAgainst(us, enemy)) {
+			return true;
+		}
+		if (!MilitaryLeader(game, us, enemy)) {
+			return false;
+		}
+		var allies = game.GetKnownRivals(us).Where(p => p.isIncludedInGame && AlliedAgainst(us, p, enemy)
+			&& PlayerRelationship.AtWar(p, enemy)).ToList();
+		return allies.Count < 2 && us.CalculateMilitaryStrength() + allies.Sum(p => p.CalculateMilitaryStrength())
+			< enemy.CalculateMilitaryStrength();
+	}
+
 	public static bool HasEmbargoAgainst(Player p, Player target) {
 		return p.playerRelationships.Values.Any(r =>
 			r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.TradeEmbargo && d.againstPlayer == target.id));
@@ -381,11 +405,14 @@ public static class Treaties {
 					|| relation.multiTurnDeals.Any(d => d.TurnsRemaining(gameData.turn) > 0)) {
 					return null;
 				}
-				double strength = Math.Log2(ai.CalculateMilitaryStrength() / enemy.CalculateMilitaryStrength());
-				if (strength < -1) {
+				double strength = ai.CalculateMilitaryStrength();
+				double opposition = enemy.CalculateMilitaryStrength();
+				bool counterweight = PlayerRelationship.AtWar(other, enemy) && MilitaryLeader(gameData, ai, enemy)
+					&& strength >= 0.25 * opposition && strength + other.CalculateMilitaryStrength() >= 0.75 * opposition;
+				if (strength < opposition / 2 && !counterweight) {
 					return null;
 				}
-				price += Attitude.Of(ai, enemy, gameData) == Attitude.Band.Furious ? 0 : k;
+				price += Attitude.Of(ai, enemy, gameData) == Attitude.Band.Furious ? 0 : counterweight ? k / 2 : k;
 			}
 		}
 

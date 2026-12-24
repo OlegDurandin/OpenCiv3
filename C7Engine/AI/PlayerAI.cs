@@ -251,7 +251,9 @@ namespace C7Engine {
 			Treaties.Options options = Treaties.Available(gameData, us, them);
 			bool OurEnemy(Player x) => AtWar(us, x) && !AtWar(them, x);
 			List<Func<TradeOffer>> candidates = new();
-			candidates.AddRange(options.allianceTargets.Where(OurEnemy).Select(x => (Func<TradeOffer>)(() => new() { allianceAgainst = x })));
+			candidates.AddRange(options.allianceTargets.Where(OurEnemy).Where(x => Treaties.NeedsAlly(gameData, us, x))
+				.OrderByDescending(x => Treaties.MilitaryLeader(gameData, us, x))
+				.Select(x => (Func<TradeOffer>)(() => new() { allianceAgainst = x })));
 			if (options.mutualProtection) {
 				candidates.Add(() => new() { mutualProtection = true });
 			}
@@ -512,7 +514,7 @@ namespace C7Engine {
 		// can contribute more than a distant army already fighting other wars.
 		public static void MaybeRecruitAllies(Player us, GameData gameData) {
 			var rivals = gameData.GetKnownRivals(us).Where(p => p.isIncludedInGame).ToList();
-			var enemies = rivals.Where(p => AtWar(us, p) && !Treaties.HasAllianceAgainst(us, p)).ToHashSet();
+			var enemies = rivals.Where(p => AtWar(us, p) && Treaties.NeedsAlly(gameData, us, p)).ToHashSet();
 			if (enemies.Count == 0) {
 				return;
 			}

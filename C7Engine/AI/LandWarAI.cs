@@ -288,6 +288,17 @@ internal sealed class LandWarAI {
 		return strength >= defense.strength && (!target.HasCity() || orders >= Math.Min(defense.count, MaxGroupSize));
 	}
 
+	// A nearby joint siege is worth a short detour. The ally chooses its
+	// own orders, so never count its attacks when deciding whether to storm.
+	private bool AlliedSiege(Tile city) {
+		Player enemy = city.cityAtTile.owner;
+		return player.tileKnowledge.isActiveTile(city) && Treaties.HasAllianceAgainst(player, enemy)
+			&& city.neighbors.Values.Any(t => player.tileKnowledge.isActiveTile(t)
+				&& t.unitsOnTile.Any(u => u.owner != player && u.IsLandUnit() && !u.IsLoaded()
+					&& u.CanAttack() && u.IsVisibleTo(player) && AtWar(u.owner, enemy)
+					&& Treaties.AlliedAgainst(player, u.owner, enemy)));
+	}
+
 	private async Task Advance() {
 		var attackers = troops.Where(Available).Where(u => u.CanAttack()
 			&& (u.IsArmy() || u.unitType.attack >= u.unitType.defense)).ToList();
@@ -300,7 +311,7 @@ internal sealed class LandWarAI {
 			.Select(t => (tile: t, distance: attackers.Min(u => u.location.DistanceTo(t))))
 			.Where(t => t.distance <= OffensiveRadius)
 			.OrderByDescending(t => t.tile.cityAtTile.id == player.campaign?.Objective)
-			.ThenBy(t => t.distance + Resistance(player, t.tile, null) / 6)
+			.ThenBy(t => t.distance + Resistance(player, t.tile, null) / 6 - (AlliedSiege(t.tile) ? 2 : 0))
 			.ThenBy(t => t.tile.XCoordinate).ThenBy(t => t.tile.YCoordinate).ToList();
 
 		foreach (var (target, _) in targets) {

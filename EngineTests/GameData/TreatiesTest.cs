@@ -72,6 +72,44 @@ public class TreatiesTest {
 	}
 
 	[Fact]
+	public void SmallerPowersCanFormAThreeWayAllianceAgainstAMilitaryLeader() {
+		Invite(them, bystander);
+		Arm(us, 2);
+		Arm(them, 2);
+		Arm(bystander, 2);
+		Arm(enemy, 6);
+		Assert.True(them.CalculateMilitaryStrength() * 2 < enemy.CalculateMilitaryStrength());
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.Single(new[] { them, bystander }.Where(p => Treaties.AlliedAgainst(us, p, enemy)));
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.All(new[] { them, bystander }, p => {
+			Assert.True(Treaties.AlliedAgainst(us, p, enemy));
+			Assert.True(PlayerRelationship.AtWar(p, enemy));
+		});
+	}
+
+	[Fact]
+	public void BalancedWarDoesNotRecruitASecondAlly() {
+		Invite(them, bystander);
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.Single(new[] { them, bystander }.Where(p => Treaties.AlliedAgainst(us, p, enemy)));
+	}
+
+	[Fact]
+	public void ACoalitionStillNeedsEnoughCombinedStrengthAndAnExistingWar() {
+		Invite(them);
+		Arm(enemy, 6);
+		TradeOffer join = new() { allianceAgainst = enemy };
+		Assert.Null(Treaties.Price(them, us, join, gameData));
+		Arm(us, 2);
+		Arm(them, 2);
+		Assert.Equal(0, Treaties.Price(them, us, join, gameData));
+		PlayerRelationship.SignPeaceAfterWar(us, enemy, gameData);
+		Assert.Null(Treaties.Price(them, us, join, gameData));
+	}
+
+	[Fact]
 	public void RecruitmentPrefersAnEffectivePartnerOverTheFirstWillingOne() {
 		Invite(them, bystander);
 		Arm(bystander, 5);
