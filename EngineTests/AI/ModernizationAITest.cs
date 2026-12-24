@@ -1,0 +1,91 @@
+using System.Linq;
+using C7Engine;
+using C7Engine.AI;
+using C7GameData;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.AI;
+
+public class ModernizationAITest : IClassFixture<SaveGameFixture> {
+	private readonly C7GameData.GameData game;
+	private readonly Player ai;
+	private readonly City capital;
+	private readonly City other;
+
+	public ModernizationAITest(SaveGameFixture fixture) {
+		game = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(game);
+		ai = game.players.First(p => !p.isHuman && !p.isBarbarians);
+		ai.eraCivilopediaName = EraUtils.MODERN_ERA_CVLPD;
+		ai.gold = 500;
+		ai.government.allUnitsFree = true;
+		foreach (var tech in game.techs)
+			ai.knownTechs.Add(tech.id);
+		capital = Found("Capital");
+		other = Found("Port");
+		EngineStorage.messagesToUI.Clear();
+	}
+
+	private City Found(string name) {
+		var tile = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any()
+			&& game.cities.All(c => t.RankDistanceTo(c.location) > 5));
+		return CityInteractions.BuildCity(tile, ai, name);
+	}
+
+	private UnitPrototype Unit(string name) => game.unitPrototypes.Single(u => u.name == name);
+
+	[Fact]
+	public void AirOrdersRequireGroundDefenseAndCountAircraftAlreadyOnOrder() {
+		var fighter = Unit("Fighter");
+		var bomber = Unit("Bomber");
+		other.SetItemBeingProduced(Unit("Infantry"));
+		Assert.True(ChooseProducible.Score(capital, ai, fighter) < -1000);
+		capital.AddUnit(Unit("Infantry"), game);
+		Assert.True(ChooseProducible.Score(capital, ai, fighter) > -1000);
+		Assert.True(ChooseProducible.Score(capital, ai, bomber) < -1000);
+		other.SetItemBeingProduced(fighter);
+		Assert.True(ChooseProducible.Score(capital, ai, fighter) < -1000);
+
+		Player enemy = game.players.Single(p => p.isHuman);
+		ai.EnsureRelationshipExists(enemy);
+		ai.playerRelationships[enemy.id].multiTurnDeals.Clear();
+		enemy.playerRelationships[ai.id].multiTurnDeals.Clear();
+		Assert.True(ChooseProducible.Score(capital, ai, bomber) > -1000);
+	}
+
+	[Fact]
+	public void DuplicateInterceptorsCoverTheCapitalAndKeepTheOriginalBase() {
+		var fighter = Unit("Fighter");
+		fighter.operationalRange = 8;
+		other.AddUnit(fighter, game);
+		var plane = ai.units.Last();
+		plane.OnBeginTurn();
+		Assert.Null(C7Engine.AI.UnitAI.AirAI.PatrolBase(ai, plane));
+		other.AddUnit(fighter, game);
+		Assert.Same(capital.location, C7Engine.AI.UnitAI.AirAI.PatrolBase(ai, plane));
+		plane.Rebase(capital.location);
+		Assert.Null(C7Engine.AI.UnitAI.AirAI.PatrolBase(ai, ai.units.Last()));
+	}
+
+	[Fact]
+	public void MobileReservesMatterWhenWarBreaksOut() {
+		var tank = Unit("Tank");
+		var effects = new TechEffects(game, tank.requiredTech, ai.civilization);
+		effects.Units.Clear();
+		effects.Units.Add(tank);
+		Assert.True(ModernizationAI.Research(ai, effects, true) > ModernizationAI.Research(ai, effects, false));
+		capital.AddUnit(tank, game);
+		Assert.Equal(ModernizationAI.Research(ai, effects, true), ModernizationAI.Research(ai, effects, false));
+	}
+
+	[Fact]
+	public void IndustryRequiresUsefulShieldsAndTimeToPayBack() {
+		var factory = game.Buildings.Single(b => b.name == "Factory");
+		Assert.True(ModernizationAI.Industry(capital, factory, 0, game) < 0);
+		capital.SetStoredShields(ai.ShieldCost(factory) - 5);
+		Assert.True(ModernizationAI.Industry(capital, factory, 4, game) > 0);
+		game.turn = game.timeOptions.turnLimit - 1;
+		Assert.True(ModernizationAI.Industry(capital, factory, 4, game) < 0);
+	}
+}

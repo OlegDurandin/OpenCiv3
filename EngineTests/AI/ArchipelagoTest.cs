@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using C7Engine;
 using C7Engine.Lua;
+using C7Engine.AI;
 using C7GameData;
 using EngineTests.Utils;
 using Xunit;
@@ -79,10 +80,16 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		output.WriteLine($"Seed {save.Seed}, {starts.Values.Distinct().Count()} starting landmasses");
 		TurnHandling.InitTurnData();
 		await TurnHandling.AdvanceTurn();
-		for (int turn = 1; turn <= 500; ++turn) {
+		// Keep the 500-turn economic benchmark comparable. A full game
+		// stops at the actual victory and records the winning condition.
+		bool full = Environment.GetEnvironmentVariable("OC3_FULL_GAME") == "1";
+		int limit = full ? game.timeOptions.turnLimit : 500;
+		for (int turn = 1; turn <= limit; ++turn) {
 			TurnHandling.OnEndTurn(observer);
 			observer.hasPlayedThisTurn = true;
 			await TurnHandling.AdvanceTurn();
+			foreach (var win in EngineStorage.messagesToUI.OfType<MsgVictory>())
+				output.WriteLine($"Victory on turn {game.turn}: {win.winner.civilization.name} ({win.victory.Header()})");
 			EngineStorage.messagesToUI.Clear();
 			Assert.Equal(turn, game.turn);
 			foreach (var p in players) {
@@ -201,7 +208,16 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				output.WriteLine($"Turn {turn}: {players.Count(p => !p.defeated)} surviving, {game.cities.Count} cities, "
 					+ $"{game.mapUnits.Count} units, {settlements} cities after landing, "
 					+ $"{colonies.Values.Sum()} new cities off starting continents, {changes} ownership changes");
+			if (full && game.gameOver)
+				break;
 		}
+		if (full)
+			Assert.NotNull(game.winner);
+		output.WriteLine($"Final turn {game.turn}: {game.cities.Count(c => c.ProductionMultiplier() > 1)} industrial cities, "
+			+ $"{game.mapUnits.Count(u => ModernizationAI.Fighter(u.unitType))} fighters, "
+			+ $"{game.mapUnits.Count(u => ModernizationAI.Bomber(u.unitType))} bombers, "
+			+ $"{game.mapUnits.Count(u => ModernizationAI.MobileAssault(u.unitType))} mobile assault units, "
+			+ $"{players.Max(p => SpaceRace.PartsBuilt(p, game))} parts on leading ship");
 		output.WriteLine($"Economy: {cityTurns} city turns, {hunger} food deficits, {disorder} riots, {wealth} inflows, "
 			+ $"{population} residents, {production} useful shields, {research} beakers (summed across snapshots)");
 		output.WriteLine($"Payments: {deficits}/{payments} deficits, {shortfall} unpaid gold, "

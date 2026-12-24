@@ -74,6 +74,7 @@ internal static class DomesticAI {
 				value += war ? 4 : 8;
 			if (effects.Buildings.Any(b => b.spaceshipPart != null) && SpaceRace.Enabled(game))
 				value += 12;
+			value += ModernizationAI.Research(player, effects, war);
 			if (effects.Governments.Any(g => !g.transitionType && !g.hasTilePenalty))
 				value += player.government?.hasTilePenalty == true ? 14 : 4;
 

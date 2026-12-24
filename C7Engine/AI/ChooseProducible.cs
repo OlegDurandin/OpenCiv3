@@ -49,7 +49,11 @@ namespace C7Engine {
 			foreach (IProducible option in options) {
 				// Get the item score, with a +/- 10% random adjustment to make
 				// things seem appropriately random.
-				float score = ScoreProducible(stats, city, player, option) * (GameData.rng.Next(90, 110) / 100.0f);
+				float score = ScoreProducible(stats, city, player, option);
+				float variation = GameData.rng.Next(90, 110) / 100.0f;
+				if (score == int.MinValue)
+					continue;
+				score *= variation;
 				if (score > bestScore) {
 					bestScore = score;
 					best = option;
@@ -203,8 +207,34 @@ namespace C7Engine {
 
 			// Weight the unit's attack and defense score by comparing it to the
 			// best stat available.
-			score += unit.attack / stats.bestAttack * attackWeight;
-			score += unit.defense / stats.bestDefense * defenseWeight;
+			score += unit.attack / Math.Max(1, stats.bestAttack) * attackWeight;
+			score += unit.defense / Math.Max(1, stats.bestDefense) * defenseWeight;
+
+			if (!player.isHuman && unit.IsAirUnit() && !unit.nuclearWeapon && !unit.cruiseMissile) {
+				// Air defense is a separate job from city defense. Dual-role
+				// fighters fly interception missions, so never count them twice.
+				if (!cityGuarded || hasUnescortedSettler)
+					return int.MinValue;
+				bool mobilizing = atWar || plan != null;
+				if (ModernizationAI.Fighter(unit)) {
+					int target = Math.Max(1, (player.cities.Count + (mobilizing ? 1 : 3)) / (mobilizing ? 2 : 4));
+					if (CountOwnedOrInProduction(player, city, ModernizationAI.Fighter) >= target)
+						return int.MinValue;
+					score += (mobilizing ? 44 : 28) + Math.Min(8, unit.operationalRange);
+				} else if (ModernizationAI.Bomber(unit)) {
+					if (!mobilizing || CountOwnedOrInProduction(player, city, ModernizationAI.Bomber) >= Math.Min(12, player.cities.Count))
+						return int.MinValue;
+					score += 40 + Math.Min(20, unit.bombard + unit.operationalRange);
+				}
+			}
+
+			if (!player.isHuman && player.EraIndex() >= 2 && unit.IsLandUnit() && unit.defense > 0) {
+				if (unit.defense == stats.bestDefense && !cityGuarded)
+					score += 45;
+				if (cityGuarded && (atWar || preparing) && ModernizationAI.MobileAssault(unit)
+						&& CountOwnedOrInProduction(player, city, ModernizationAI.MobileAssault) < 2 * player.cities.Count)
+					score += 18 + Math.Min(6, unit.movement);
+			}
 
 			if (preparing && unit.IsLandUnit() && unit.attack > 0 && unit.attack >= unit.defense
 				&& !unit.isWorker && !unit.isSettler && !unit.isKing && !unit.isLeader
@@ -499,6 +529,10 @@ namespace C7Engine {
 			// rates, after corruption and rounding, less the local upkeep.
 			var (taxes, science, shields) = city.ExtraOutput(building);
 			int upkeep = city.MaintenanceOf(building);
+			score += ModernizationAI.Industry(city, building, shields, EngineStorage.gameData);
+			if (!player.isHuman && building.providesVeteranAirUnits && player.EraIndex() >= 2
+					&& city.CurrentProductionYield().useful >= 6 && !stats.RecruitmentStrainsBudget)
+				score += atWar ? 32 : 18;
 			score += 9 * (taxes + science + shields) - 4 * upkeep;
 			score += 5 * (stats.role switch {
 				CityRole.Production => shields,

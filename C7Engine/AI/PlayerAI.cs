@@ -463,18 +463,19 @@ namespace C7Engine {
 			return null;
 		}
 
-		// At war, drafts a defender in big cities with fewer than two, no more
-		// than once in the unhappiness a draft leaves (our model; no source
-		// says how Civ3's AI drafts).
-		// Ours: the AI upgrades whatever it can, defenders first, spending at
-		// most half its treasury on each unit.
+		// Spend at most half the unreserved treasury per upgrade. In later
+		// eras prioritize the strength gained per gold spent.
 		public static int MaybeUpgradeUnits(Player us, GameData gameData) {
 			int reserve = us.gold - DomesticAI.SpendableGold(us, gameData);
 			int upgraded = 0;
-			foreach (MapUnit unit in us.units.Where(u => u.location?.cityAtTile?.owner == us)
-					.OrderByDescending(u => u.unitType.defense).ToList()) {
-				UnitPrototype target = UnitUpgrade.Target(gameData, unit);
-				if (target != null && UnitUpgrade.Cost(us, unit.unitType, target) <= (us.gold - reserve) / 2
+			var candidates = us.units.Where(u => u.location?.cityAtTile?.owner == us)
+				.Select(u => (unit: u, target: UnitUpgrade.Target(gameData, u)))
+				.Where(pair => pair.target != null);
+			bool modern = us.EraIndex() >= 2 && !us.isHuman;
+			foreach (var (unit, target) in candidates
+					.OrderByDescending(pair => modern ? ModernizationAI.UpgradeValue(pair.unit, pair.target) : pair.unit.unitType.defense)
+					.ToList()) {
+				if (UnitUpgrade.Cost(us, unit.unitType, target) <= (us.gold - reserve) / 2
 						&& UnitUpgrade.Upgrade(gameData, unit)) {
 					++upgraded;
 				}

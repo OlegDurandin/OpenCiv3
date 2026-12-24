@@ -1,0 +1,52 @@
+using System;
+using System.Linq;
+using C7GameData;
+
+namespace C7Engine.AI;
+
+internal static class ModernizationAI {
+	// Estimate whether the extra useful shields will repay construction
+	// before the turn limit. Ignore raw shields lost to waste.
+	internal static int Industry(City city, Building building, int extraShields, GameData game) {
+		if (city.owner.isHuman || building.productionBonus <= 0 || city.owner.EraIndex() < 2)
+			return 0;
+		if (extraShields <= 0)
+			return -40;
+		int turns = city.TurnsToProduce(building);
+		int horizon = (game.timeOptions?.turnLimit ?? 540) - game.turn;
+		int cost = Math.Max(0, city.owner.ShieldCost(building) - city.shieldsStored);
+		if (turns >= horizon || (long)(horizon - turns) * extraShields < cost)
+			return -12 * extraShields - 20;
+		// Prefer clean power when the city has a choice.
+		return Math.Clamp(48 - cost / (2 * extraShields), 0, 40) - 4 * Math.Max(0, building.pollution);
+	}
+
+	internal static bool Fighter(UnitPrototype type) =>
+		type.IsAirUnit() && type.actions.Contains(UnitAction.AirSuperiority);
+	internal static bool Bomber(UnitPrototype type) =>
+		type.IsAirUnit() && !Fighter(type) && type.actions.Contains(UnitAction.Bombing)
+		&& !type.nuclearWeapon && !type.cruiseMissile;
+
+	internal static bool MobileAssault(UnitPrototype type) =>
+		type.IsLandUnit() && type.movement > 1 && type.attack >= 10 && type.attack >= type.defense;
+
+	internal static double UpgradeValue(MapUnit unit, UnitPrototype target) {
+		var current = unit.unitType;
+		int gain = 2 * (target.defense - current.defense) + target.attack - current.attack
+			+ target.bombard - current.bombard + target.movement - current.movement;
+		return (double)gain / Math.Max(1, UnitUpgrade.Cost(unit.owner, current, target));
+	}
+
+	internal static int Research(Player player, TechEffects effects, bool war) {
+		if (player.EraIndex() < 2)
+			return 0;
+		int bonus = 0;
+		if (effects.Buildings.Any(b => b.productionBonus > 0) && player.cities.Any(c => c.CurrentProductionYield().useful >= 5))
+			bonus += 12;
+		if (effects.Units.Any(Fighter) && !player.units.Any(u => Fighter(u.unitType)))
+			bonus += war ? 16 : 7;
+		if (effects.Units.Any(MobileAssault) && !player.units.Any(u => MobileAssault(u.unitType)))
+			bonus += war ? 18 : 6;
+		return bonus;
+	}
+}

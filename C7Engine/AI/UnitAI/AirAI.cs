@@ -24,6 +24,10 @@ namespace C7Engine.AI.UnitAI {
 			List<Player> enemies = gameData.players.Where(p => p != player && PlayerRelationship.AtWar(player, p)).ToList();
 
 			if (unit.HasAirMission(UnitAction.AirSuperiority)) {
+				if (PatrolBase(player, unit) is Tile baseTile) {
+					unit.Rebase(baseTile);
+					return C7GameData.UnitAI.Result.InProgress;
+				}
 				if (!unit.onAirSuperiority) {
 					unit.StartAirSuperiority();
 				} else {
@@ -65,6 +69,22 @@ namespace C7Engine.AI.UnitAI {
 
 			unit.SkipTurn();
 			return C7GameData.UnitAI.Result.InProgress;
+		}
+
+		// Spread out duplicate interceptors, keeping coverage over the
+		// original base. Count planes that just rebased but cannot fly yet.
+		internal static Tile PatrolBase(Player player, MapUnit unit) {
+			if (unit.IsLoaded() || !unit.CanFlyMission() || unit.location.cityAtTile?.owner != player)
+				return null;
+			var others = player.units.Where(u => u != unit && u.HasAirMission(UnitAction.AirSuperiority)
+				&& !u.IsLoaded()).ToList();
+			bool Covered(Tile tile) => others.Any(u => u.location.DistanceTo(tile) <= u.InterceptRange());
+			if (!Covered(unit.location))
+				return null;
+			return player.cities.Where(c => !Covered(c.location) && unit.CanRebaseTo(c.location))
+				.OrderByDescending(c => c.IsCapital())
+				.ThenByDescending(c => c.CurrentProductionYield().useful)
+				.Select(c => c.location).FirstOrDefault();
 		}
 
 		private static async Task<bool> Bomb(MapUnit unit, Tile target) {
