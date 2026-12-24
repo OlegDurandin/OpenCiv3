@@ -230,7 +230,19 @@ internal sealed class LandWarAI {
 			}
 			var candidates = troops.Where(Available).Where(u => u.location.DistanceTo(target) == 1
 				&& u.CanAttack() && u.CanAttackThisTurn() && u.CanEnter(target))
-				.OrderByDescending(Attack).ThenBy(u => target.HasRiverCrossing(target.DirectionTo(u.location)));
+				.OrderByDescending(Attack).ThenBy(u => target.HasRiverCrossing(target.DirectionTo(u.location))).ToList();
+			// Don't divert armor from a city for a lone raider that a
+			// conventional unit can already defeat with a comfortable margin.
+			if (raid.Count() == 1 && candidates.FirstOrDefault() is MapUnit lead
+				&& ModernizationAI.MobileAssault(lead.unitType)
+				&& lead.location.neighbors.Values.Any(t => player.tileKnowledge.isActiveTile(t)
+					&& Enemy(t.cityAtTile?.owner) && lead.CanEnter(t))) {
+				var substitute = candidates.FirstOrDefault(u => !ModernizationAI.MobileAssault(u.unitType)
+					&& Attack(u) >= 1.5 * Resistance(player, target, u));
+				if (substitute != null) {
+					candidates = [substitute];
+				}
+			}
 			var group = new List<MapUnit>();
 			// Leave reserves for other raids once this one is outmatched.
 			foreach (var unit in candidates.Take(MaxGroupSize)) {
@@ -444,6 +456,21 @@ internal sealed class LandWarAI {
 		unit.CombatHitPoints() > 0 && !Wounded(unit) && unit.movementPoints.canMove
 		&& unit.CanAttackThisTurn() && unit.location.DistanceTo(target) == 1 && unit.CanEnter(target);
 
+	private static int AttackOrders(MapUnit unit) {
+		if (!unit.unitType.blitz) {
+			return 1;
+		}
+		// Each fight against a stacked defender costs one movement point.
+		// A fractional point left after an approach by road still allows combat.
+		var moves = unit.movementPoints;
+		int orders = 0;
+		while (moves.canMove && orders < MaxGroupSize) {
+			++orders;
+			moves.onUnitMove(1);
+		}
+		return orders;
+	}
+
 	private async Task Assault(Tile target, List<MapUnit> group) {
 		if (!player.tileKnowledge.isActiveTile(target)) {
 			return;
@@ -451,26 +478,28 @@ internal sealed class LandWarAI {
 		bool siege = target.HasCity();
 		var ready = group.Where(u => ReadyToAttack(u, target))
 			.OrderByDescending(Attack).ThenBy(u => target.HasRiverCrossing(target.DirectionTo(u.location))).ToList();
-		for (int i = 0; i < ready.Count; ++i) {
-			MapUnit unit = ready[i];
+		while (ready.Count > 0) {
+			MapUnit unit = ready[0];
 			if (siege ? !Enemy(target.cityAtTile?.owner) : !target.UnitsVisibleTo(player).Any(u => Enemy(u.owner))) {
 				break;
 			}
 			// A defender can survive, retreat, or promote. Recheck the balance
-			// after every fight instead of sacrificing the rest of the stack.
-			if (!CanPressAttack(player, target, unit, ready.Count - i, ready.Skip(i).Sum(Attack))) {
-				foreach (var reserve in ready.Skip(i)) {
+			// after every fight. Extra attacks do not multiply a tank's HP.
+			if (!CanPressAttack(player, target, unit, ready.Sum(AttackOrders), ready.Sum(Attack))) {
+				foreach (var reserve in ready) {
 					Hold(reserve);
 				}
 				break;
 			}
-			await unit.Move(unit.location.DirectionTo(target));
+			ready.RemoveAt(0);
+			float before = unit.movementPoints.remaining;
+			bool survived = await unit.Move(unit.location.DirectionTo(target));
 			if (siege && target.cityAtTile?.owner == player) {
 				// Don't leave the (often wounded) victor alone until next
 				// turn. Only use fresh members of this assault, never escorts.
 				int reinforcements = target.neighbors.Values.Count(t => player.tileKnowledge.isActiveTile(t)
 					&& t.unitsOnTile.Any(VisibleThreat)) > 0 ? 2 : 1;
-				foreach (var reserve in ready.Skip(i + 1).OrderByDescending(u => u.DefensiveValue(null))
+				foreach (var reserve in ready.OrderByDescending(u => u.DefensiveValue(null))
 					.ThenBy(Attack).Take(reinforcements)) {
 					if (reserve.CanEnterPeacefully(target)) {
 						await reserve.Move(reserve.location.DirectionTo(target));
@@ -478,6 +507,10 @@ internal sealed class LandWarAI {
 					}
 				}
 				break;
+			}
+			// Give fresh troops priority and never retry a blocked order.
+			if (survived && unit.unitType.blitz && unit.movementPoints.remaining < before && ReadyToAttack(unit, target)) {
+				ready.Add(unit);
 			}
 		}
 	}

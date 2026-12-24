@@ -188,6 +188,43 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	}
 
 	[Theory]
+	[InlineData("Tank", 2, 2, true)]
+	[InlineData("Tank", 1, 2, false)]
+	[InlineData("Modern Armor", 3, 3, true)]
+	[InlineData("Cavalry", 3, 2, false)]
+	public async Task BlitzAssaultUsesOnlyRemainingAttacks(string type, int movement, int defenders, bool capture) {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort").perPlayerCulture[enemy] = 10;
+		for (int i = 0; i < defenders; ++i) {
+			Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		}
+		var attacker = Spawn(ai, type, front);
+		attacker.movementPoints.reset(movement);
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		await LandWarAI.Execute(ai);
+		Assert.Equal(capture, attacker.hasAttackedThisTurn);
+		Assert.Same(capture ? target : front, attacker.location);
+		Assert.Same(capture ? ai : enemy, target.cityAtTile.owner);
+	}
+
+	[Fact]
+	public async Task InfantryHandlesWeakRaidWhileTankStormsTheCity() {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort");
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var flank = front.neighbors.Values.First(t => t.DistanceTo(target) == 2);
+		Spawn(enemy, "Warrior", flank).hitPointsRemaining = 1;
+		var tank = Spawn(ai, "Tank", front);
+		var infantry = Spawn(ai, "Swordsman", front);
+		C7GameData.GameData.rng = new FixedRandom(0);
+		await LandWarAI.Execute(ai);
+		Assert.Same(flank, infantry.location);
+		Assert.Same(target, tank.location);
+	}
+
+	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
 	public async Task LoneAttackerCannotClearTwoWeakCityDefenders(bool individualOrder) {
