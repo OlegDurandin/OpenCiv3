@@ -28,21 +28,30 @@ namespace C7Engine {
 			// First, check if there are any tiles our civ works that we can
 			// improve.
 			List<Tile> highPriorityTiles = new();
+			List<Tile> foodShortages = new();
 			foreach (City city in player.cities) {
+				bool hungry = city.FoodGrowthPerTurn() < 0;
 				foreach (CityResident cr in city.residents) {
 					if (cr.tileWorked != Tile.NONE) {
 						highPriorityTiles.Add(cr.tileWorked);
+						if (hungry && cr.tileWorked.DistanceTo(unit.location) <= 4)
+							foodShortages.Add(cr.tileWorked);
 					}
 				}
 			}
+			var urgent = GetPlanToImproveNearestUnimproved(unit, player, foodShortages, relieveShortage: true);
+			if (urgent != null)
+				return urgent;
 
 			// Owned tiles that aren't worked are lower priority, but if they
 			// have a resource they're a higher priority.
 			List<Tile> lowPriorityTiles = new();
 			foreach (City city in player.cities) {
 				foreach (Tile t in city.GetTilesWithinBorders()) {
-					if ((t.Resource.Category == ResourceCategory.LUXURY || t.Resource.Category == ResourceCategory.STRATEGIC)
-						&& player.KnowsAboutResource(t.Resource)) {
+					if (t.OwningPlayer() != player || t.personWorkingTile != null)
+						continue;
+					bool tradeResource = t.Resource.Category == ResourceCategory.LUXURY || t.Resource.Category == ResourceCategory.STRATEGIC;
+					if (t.HasPollution() || (tradeResource && player.KnowsAboutResource(t.Resource))) {
 						highPriorityTiles.Add(t);
 					} else {
 						lowPriorityTiles.Add(t);
@@ -79,58 +88,44 @@ namespace C7Engine {
 			}
 
 			// A colony needs a road to carry its resource home.
-			if (unit.location.IsRoaded() && IsWorthAColony(unit, player, unit.location)
+			if (!data.pollutionOnly && unit.location.IsRoaded() && IsWorthAColony(unit, player, unit.location)
 				&& Colonies.BuildColony(unit)) {
 				return UnitAI.Result.Done;
 			}
 
 			// If we're at the destination, do our planned move.
 			if (unit.location == data.destination) {
+				// Recheck before breaking ground. The city may have lost the
+				// square or recovered while this worker was travelling.
+				if (unit.WorkerJob == null && data.workerMove.Improvement?.layer == TerrainImprovement.Layer.ResourceDevelopment
+					&& (unit.location.OwningPlayer() != player || data.workerMove.CalculateAIScore(player, unit.location) <= 0))
+					return UnitAI.Result.Done;
 				return PerformWorkerMove(unit, data.workerMove);
 			}
 
-			// Otherwise we're moving towards our actual goal. To avoid wasting
-			// worker moves, see if there's anything we can do on this tile
-			// before moving to the next.
-			//
-			// This also functions as a way to build a road network, since we
-			// will eventually road between all worked tiles of all cities.
-			Terraform? improvement = GetTileImprovement(unit.location, unit, data.pollutionOnly);
-			if (improvement != null) {
-				return PerformWorkerMove(unit, improvement);
+			// Connect cities as we travel, but don't spend several turns
+			// mining intermediate squares or delay emergency work.
+			if (!data.pollutionOnly && !data.relieveShortage && !data.workerMove.CleansPollution()
+					&& unit.location.IsLand() && (unit.location.OwningPlayer() == null || unit.location.OwningPlayer() == player)) {
+				var road = unit.unitType.terraformActions.FirstOrDefault(t => t.ProvidesRoad() && unit.CanPerformTerraformAction(t));
+				if (road != null)
+					return PerformWorkerMove(unit, road);
 			}
 
 			return this.TryToMoveAlongPath(unit, ref data.pathToDestination);
 		}
 
-		private static Terraform? GetTileImprovement(Tile t, MapUnit unit, bool pollutionOnly = false) {
-			if (!t.IsLand()) {
-				return null;
-			}
+		private static Terraform? GetTileImprovement(Tile t, MapUnit unit, bool pollutionOnly, bool relieveShortage) {
 			if (pollutionOnly) {
 				return EngineStorage.gameData.Terraforms
 					.FirstOrDefault(tf => tf.CleansPollution() && unit.CanPerformTerraformAction(tf, t));
 			}
 
-			HashSet<Terraform> accessibleTerraforms = EngineStorage.gameData.Terraforms
-													.Where(terr => unit.CanPerformTerraformAction(terr, t))
-													.ToHashSet();
-
-			if (accessibleTerraforms.Count == 0) {
-				return null;
-			}
-
 			Player player = unit.owner;
-
-			// Don't waste worker moves on unowned tiles. We do allow roading
-			// unowned tiles though.
-			if (t.owningCity == null || t.owningCity.owner != player) {
-				var buildRoad = accessibleTerraforms.FirstOrDefault(t => t.ProvidesRoad());
-				return buildRoad;
-			}
-
 			var best = (
-				from at in accessibleTerraforms
+				from at in EngineStorage.gameData.Terraforms
+				where !relieveShortage || at.CleansPollution() || at.Improvement?.GetYieldBonus(t.overlayTerrainType, Tile.YieldType.Food) > 0
+				where unit.CanPerformTerraformAction(at, t)
 				let aiScore = at.CalculateAIScore(player, t)
 				where aiScore > 0
 				orderby aiScore descending, at.TurnsToComplete
@@ -197,23 +192,27 @@ namespace C7Engine {
 		// Given a list of tile candidates, return a plan to improve the nearest
 		// unimproved tile.
 		private static WorkerAIData? GetPlanToImproveNearestUnimproved(MapUnit unit, Player player, List<Tile> tiles,
-				bool pollutionOnly = false) {
+				bool pollutionOnly = false, bool relieveShortage = false) {
 			List<Tile> nearestTiles =
-				tiles.OrderBy(x => x.DistanceTo(unit.location))
+				tiles.Distinct().Where(t => t.IsLand() && t.continent == unit.location.continent && t.OwningPlayer() == player)
+					.OrderBy(x => x.DistanceTo(unit.location))
 					.ThenByDescending(x => CityTileAssignmentAI.CalculateTileYieldScore(x, 2, player))
 					.ToList();
 			foreach (Tile t in nearestTiles) {
-				Terraform? improvement = GetTileImprovement(t, unit, pollutionOnly);
+				Terraform? improvement = GetTileImprovement(t, unit, pollutionOnly, relieveShortage);
 				if (improvement != null) {
+					var path = t == unit.location ? TilePath.EmptyPath(t) :
+						PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, t, unit);
+					if (t != unit.location && path.PathLength() <= 0)
+						continue;
 					WorkerAIData result = new () {
 						workerMove = improvement,
 						destination = t,
 						pollutionOnly = pollutionOnly,
+						relieveShortage = relieveShortage,
+						pathToDestination = path,
 					};
 					log.Information($"Set AI for unit at {unit.location} to {improvement} with destination of " + result.destination);
-
-					PathingAlgorithm algorithm = PathingAlgorithmChooser.GetAlgorithm(unit);
-					result.pathToDestination = algorithm.PathFrom(unit.location, result.destination, unit);
 
 					return result;
 				}

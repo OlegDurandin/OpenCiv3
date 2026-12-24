@@ -1,5 +1,6 @@
 local YieldType = ENUMS.Tile_YieldType
 local ResourceCategory = ENUMS.ResourceCategory
+local GovernorFocus = ENUMS.GovernorFocus
 local Civ3FoliageAction = ENUMS.TerrainType_Civ3FoliageAction
 
 local terraforms = {}
@@ -78,29 +79,27 @@ function terraforms.ai_score.clear_forest(context)
 end
 
 function terraforms.ai_score.yield_improvement(context)
-  local terrain_type = context.tile.overlayTerrainType
-  local improvement = context.terraform.Improvement
-  local player = context.player
-
-  -- Player is in despotism. Apply "mine green, irrigate brown" heuristics
-  if player.government.hasTilePenalty then
-    if terrain_type.Key == "grassland" and improvement.key == "irrigation" then
-      return 0
-    end
-    if terrain_type.Key == "plains" and improvement.key == "mine" then
-      return 0
-    end
+  local shortage = context.worked and context.foodSurplus < 0
+  local food = food_points
+  if shortage then
+    food = 18
+  elseif not context.canGrow or context.foodSurplus >= 2 then
+    food = 1
+  elseif context.focus == GovernorFocus.Growth then
+    food = 8
   end
-
-  local commerce_diff = improvement.GetYieldBonus(terrain_type, YieldType.Commerce)
-  local shield_diff = improvement.GetYieldBonus(terrain_type, YieldType.Production)
-  local food_diff = improvement.GetYieldBonus(terrain_type, YieldType.Food)
-
-  return commerce_diff * commerce_points + shield_diff * shield_points + food_diff * food_points
+  local shields = context.focus == GovernorFocus.Production and 6 or shield_points
+  return context.commerceChange * commerce_points + context.shieldChange * shields + context.foodChange * food
 end
 
 function terraforms.ai_score.road(context)
-  local base_score = terraforms.ai_score.yield_improvement(context)
+  local terrain = context.tile.overlayTerrainType
+  local base_score = context.terraform.Improvement:GetYieldBonus(terrain, YieldType.Commerce) * commerce_points
+  -- A road on a worked square starts paying for research immediately.
+  -- Prefer it to a one-shield mine, but keep irrigation ahead when needed.
+  if context.tile.personWorkingTile then
+    base_score = base_score * 4
+  end
 
   -- Provide an additional bonus for roading resources
   local resource = context.tile.Resource

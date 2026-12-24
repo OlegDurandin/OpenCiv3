@@ -12,6 +12,11 @@ public class Terraform {
 		public Player player = player;
 		public Tile tile = tile;
 		public Terraform terraform = terraform;
+
+		// Net changes for development orders, after government and city effects.
+		public int foodChange, shieldChange, commerceChange, foodSurplus;
+		public bool worked, canGrow;
+		public GovernorFocus focus;
 	}
 
 	public ID Id;
@@ -73,13 +78,13 @@ public class Terraform {
 	}
 
 	public bool MeetsRequirements(Player player, Tile tile) {
-		var hasTech = player.HasTech(RequiredTech);
+		if (!player.HasTech(RequiredTech) || (Improvement != null && !tile.overlays.CanAdd(tile, Improvement)))
+			return false;
 
 		bool hasResources = RequiredResources.All(
 			res => EngineStorage.gameData.GetTradeNetwork().HasTradeAccess(tile, player, res)
 		);
 
-		bool canAddImprovement = Improvement == null || tile.overlays.CanAdd(tile, Improvement);
 		if (this.BuildsAirfield() && !Airfields.CanBuildOn(player, tile)) {
 			return false;
 		}
@@ -87,8 +92,7 @@ public class Terraform {
 			return false;
 		}
 
-		return hasTech && hasResources
-				&& canAddImprovement && ActionValidators.All(func => func(new(player, tile, this)));
+		return hasResources && ActionValidators.All(func => func(new(player, tile, this)));
 	}
 
 	public void OnComplete(Player player, Tile tile) {
@@ -115,7 +119,32 @@ public class Terraform {
 	}
 
 	public int CalculateAIScore(Player player, Tile tile) {
-		return AIScore(new(player, tile, this));
+		ScriptContext context = new(player, tile, this);
+		if (Improvement?.layer == TerrainImprovement.Layer.ResourceDevelopment) {
+			// A neighbouring city can be working this square instead of the
+			// one that owns the land.
+			City city = tile.personWorkingTile?.city ?? tile.owningCity;
+			if (city?.owner != player)
+				return 0;
+			// Don't undo existing improvements, especially the human's
+			// choices. Only allow an AI to recover food on a worked square.
+			bool replacing = tile.overlays.GetReplacementTarget(this) != null;
+			context.worked = tile.personWorkingTile != null;
+			if (replacing && (player.isHuman || !context.worked || Improvement.GetYieldBonus(tile.overlayTerrainType, Tile.YieldType.Food) <= 0))
+				return 0;
+			context.foodSurplus = city.FoodGrowthPerTurn();
+			if (replacing && context.foodSurplus >= 0)
+				return 0;
+			var preview = tile.PreviewImprovement(Improvement);
+			context.foodChange = preview.FoodYield(city).yield - tile.FoodYield(city).yield;
+			if (replacing && context.foodChange <= 0)
+				return 0;
+			context.shieldChange = preview.ProductionYield(city).yield - tile.ProductionYield(city).yield;
+			context.commerceChange = preview.CommerceYield(city).yield - tile.CommerceYield(city).yield;
+			context.canGrow = city.CanGrowPopulationBy(1, EngineStorage.gameData);
+			context.focus = city.Governor;
+		}
+		return AIScore(context);
 	}
 
 	public SaveTerraform ToSaveTerraform() {

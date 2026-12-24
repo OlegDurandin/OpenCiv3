@@ -8,6 +8,17 @@ using static C7GameData.Tile.TileOverlays;
 namespace C7GameData;
 
 public partial class Tile {
+	// A yield preview needs the complete set of layers (a railroad, for
+	// example, modifies a mine). Don't invalidate routes or touch the map.
+	internal Tile PreviewImprovement(TerrainImprovement improvement) {
+		var preview = (Tile)MemberwiseClone();
+		preview.overlays = new TileOverlays(preview);
+		foreach (var entry in overlays.terrainImprovementByLayer)
+			preview.overlays.terrainImprovementByLayer.Add(entry.Key, entry.Value);
+		preview.overlays.terrainImprovementByLayer[improvement.layer] = improvement;
+		return preview;
+	}
+
 	public static void TryAddRoad(Tile tile, bool hasRoad, bool hasRailroad) {
 		var shouldConnectToToNetwork = !hasRailroad && tile.neighbors.Any(p => p.Value.HasRoad());
 		if (shouldConnectToToNetwork || hasRoad) {
