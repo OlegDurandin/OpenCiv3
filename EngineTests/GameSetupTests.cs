@@ -11,6 +11,17 @@ using Xunit;
 namespace EngineTests;
 
 public class GameSetupTests {
+	[Fact]
+	public void StandaloneGameLoadsWithoutConsoleStreams() {
+		GameMode.Config config = new("civ3", ["standalone"]);
+		var mode = new GameModeLoader(PathUtils.GameModesDir, config, enableIO: false).Load();
+
+		Assert.True(mode.textures.Item1.Globals.Get("io").IsNil());
+		Assert.Same(mode.textures.Item1, mode.audio.Item1);
+		Assert.NotEmpty(mode.GetSave().Civilizations);
+		Assert.True(mode.behaviors.ImportFunc<System.Func<int>>("gameplay.golden_age.duration")() > 0);
+	}
+
 	private static (SaveGame save, WorldCharacteristics wc) CreateTestWorld() {
 		GameMode.Config config = new("civ3");
 		SaveGame save = GameMode.Load(PathUtils.GameModesDir, config).GetSave();
