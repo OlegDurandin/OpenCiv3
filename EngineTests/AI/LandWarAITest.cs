@@ -717,6 +717,47 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	}
 
 	[Fact]
+	public async Task OccupyingAFieldDisplacesOnlyItsWorkerUntilTheBlockadeLifts() {
+		City city = CityInteractions.BuildCity(target, enemy, "Farm");
+		var worker = city.residents.Single();
+		var field = worker.tileWorked;
+		Assert.NotSame(Tile.NONE, field);
+		var soldier = Spawn(ai, "Warrior", field.neighbors.Values.First(t => t != target && t.IsLand()));
+		Assert.True(await soldier.Move(soldier.location.DirectionTo(field)));
+		Assert.Contains(field, city.GetWorkableTiles());
+		Assert.Same(worker, field.personWorkingTile);
+
+		War();
+		city.RelocateBlockedWorker(worker, game);
+		Assert.DoesNotContain(field, city.GetWorkableTiles());
+		Assert.Contains(field, city.GetWorkableTiles(includeOccupied: true));
+		Assert.Null(field.personWorkingTile);
+		Assert.NotSame(field, worker.tileWorked);
+		Assert.Same(worker, worker.tileWorked.personWorkingTile);
+		soldier.RemoveFromPlay();
+		Assert.Contains(field, city.GetWorkableTiles());
+	}
+
+	[Fact]
+	public async Task GunBreachesWallsEvenAtOneHitPointThenSparesTheTown() {
+		War();
+		var city = CityInteractions.BuildCity(target, enemy, "Fort");
+		city.AddBuilding(game.Buildings.Single(b => b.civilopediaEntry == "BLDG_Walls"));
+		var guard = Spawn(enemy, "Spearman", target);
+		guard.hitPointsRemaining = 1;
+		var gun = Spawn(ai, "Catapult", front);
+		var spare = Spawn(ai, "Catapult", front);
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		await LandWarAI.Execute(ai);
+
+		Assert.Single(new[] { gun, spare }.Where(g => g.hasAttackedThisTurn));
+		Assert.False(city.HasWalls());
+		Assert.Equal(1, guard.hitPointsRemaining);
+		Assert.Single(city.residents);
+	}
+
+	[Fact]
 	public async Task BombardsDuringASiegeEvenWhileTheAssaultIsTooWeak() {
 		War();
 		CityInteractions.BuildCity(target, enemy, "Fort");

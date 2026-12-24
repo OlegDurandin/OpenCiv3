@@ -1053,11 +1053,20 @@ namespace C7GameData {
 			RallyNewUnit(newUnit);
 		}
 
+		// Keep other assignments (including manual specialists) intact.
+		internal void RelocateBlockedWorker(CityResident worker, GameData game) {
+			Tile tile = worker.tileWorked;
+			if (tile == Tile.NONE || !MapUnit.HasHostileUnits(tile, owner)) return;
+			tile.personWorkingTile = null;
+			worker.tileWorked = Tile.NONE;
+			C7Engine.AI.CityTileAssignmentAI.AssignNewCitizenToTile(game, worker);
+		}
+
 		// The list of tiles that could be worked by this city.
 		// This isn't necessarily a subset of our borders, because we're allowed
 		// to work tiles owned by our civ in our big fat cross, even if our
 		// borders haven't expanded yet.
-		public List<Tile> GetWorkableTiles() {
+		public List<Tile> GetWorkableTiles(bool includeOccupied = false) {
 			List<Tile> result = new();
 			foreach (Tile t in GetTilesOfRank(owner.rules.MaxRankOfWorkableTiles)) {
 				// Skip tiles not owned by this player.
@@ -1065,8 +1074,9 @@ namespace C7GameData {
 					continue;
 				}
 
-				// Skip tiles with cities on them.
-				if (t.HasCity()) {
+				// Occupation blocks labor without moving the border or the
+				// resources that count for building prerequisites.
+				if (t.HasCity() || (!includeOccupied && MapUnit.HasHostileUnits(t, owner))) {
 					continue;
 				}
 

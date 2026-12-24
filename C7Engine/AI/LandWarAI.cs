@@ -356,8 +356,14 @@ internal sealed partial class LandWarAI {
 		if (!player.tileKnowledge.isActiveTile(tile) || (tile.HasCity() && !Enemy(player, tile.cityAtTile.owner))) {
 			return false;
 		}
-		return gun.CanBombardTile(tile, out var kind) && kind == MapUnit.BombardTarget.Unit
-			&& Enemy(player, tile.FindTopDefenderForBombard(gun).owner);
+		if (!gun.CanBombardTile(tile, out var kind)) return false;
+		if (kind == MapUnit.BombardTarget.Unit)
+			return Enemy(player, tile.FindTopDefenderForBombard(gun).owner);
+		// A redlined garrison can still benefit from walls. Stop when
+		// they fall instead of shelling civilians ahead of our assault.
+		return tile.HasCity() && tile.unitsOnTile.Any(u => u.owner == tile.cityAtTile.owner
+			&& u.IsVisibleTo(player) && u.IsCombatUnit() && !u.IsLoaded())
+			&& gun.BombardFortification(tile.cityAtTile) != null;
 	}
 
 	private async Task FireArtillery() {

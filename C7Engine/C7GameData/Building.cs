@@ -334,7 +334,7 @@ namespace C7GameData {
 
 			if (goodsMustBeInCityRadius) {
 				// GetWorkableTiles excludes the city tile itself, but a resource under the city counts.
-				HashSet<Resource> resourcesInRadius = city.GetWorkableTiles()
+				HashSet<Resource> resourcesInRadius = city.GetWorkableTiles(includeOccupied: true)
 					.Append(city.location)
 					.Select(t => t.Resource)
 					.Where(r => r != Resource.NONE)

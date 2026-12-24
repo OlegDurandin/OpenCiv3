@@ -79,6 +79,9 @@ namespace C7Engine {
 					Attitude.DoTurn(player);
 					Resistance.DoTurn(player, gameData);
 					foreach (City city in player.cities) {
+						// A declaration of war can close a tile without a move.
+						foreach (CityResident resident in city.residents)
+							city.RelocateBlockedWorker(resident, gameData);
 						// A blockade or a lost garrison can invalidate the AI's
 						// assignments after it has already finished its moves.
 						if (city.Governor != GovernorFocus.Manual ||

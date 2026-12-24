@@ -789,7 +789,7 @@ namespace C7GameData {
 		public bool IsEmpty() => unitType.capacity > 0 && FreeCapacity() == Capacity();
 		public bool IsFull() => unitType.capacity > 0 && FreeCapacity() <= 0;
 
-		private static bool HasHostileUnits(Tile tile, Player player) {
+		internal static bool HasHostileUnits(Tile tile, Player player) {
 			foreach (MapUnit other in tile.unitsOnTile) {
 				if (player != other.owner && AtWar(player, other.owner) && other.IsVisibleTo(player))
 					return true;

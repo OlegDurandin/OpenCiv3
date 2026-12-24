@@ -38,6 +38,9 @@ public partial class MapUnit {
 
 		// Disperse barb camp
 		EngineStorage.ReadGameData((gameData) => {
+			if (tile.personWorkingTile is CityResident worker)
+				worker.city.RelocateBlockedWorker(worker, gameData);
+
 			if (tile.HasBarbarianCamp() && !owner.isBarbarians) {
 				gameData.map.barbarianCamps.Remove(tile);
 				animate(MapUnit.AnimatedAction.VICTORY);
