@@ -753,6 +753,76 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public async Task LocalDefenderTargetsTheInvasionTransportBeforeAnOrdinaryWarship() {
+		C7GameData.GameData.rng = new AlwaysHit();
+		var destroyer = Spawn(ai, "Destroyer", port);
+		var decoy = Spawn(enemy, "Frigate", port.neighbors[TileDirection.NORTH]);
+		var transport = Spawn(enemy, "Galleon", port.neighbors[TileDirection.EAST]);
+		await Orders();
+		Assert.True(destroyer.hasAttackedThisTurn);
+		Assert.True(transport.hitPointsRemaining < transport.maxHitPoints);
+		Assert.Equal(decoy.maxHitPoints, decoy.hitPointsRemaining);
+		Assert.Same(port, destroyer.location);
+	}
+
+	[Fact]
+	public async Task DetectorScreensTheHomePortAndFiresOnlyAfterFindingTheSubmarine() {
+		C7GameData.GameData.rng = new AlwaysHit();
+		var patrol = Spawn(ai, "Destroyer", port);
+		var station = port.neighbors[TileDirection.EAST];
+		var sub = Spawn(enemy, "Submarine", station.neighbors[TileDirection.EAST]);
+		Assert.False(sub.IsVisibleTo(ai));
+		await Orders();
+		Assert.Same(station, patrol.location);
+		Assert.True(sub.IsVisibleTo(ai));
+		Assert.True(patrol.hasAttackedThisTurn);
+		Assert.True(sub.hitPointsRemaining < sub.maxHitPoints);
+	}
+
+	[Fact]
+	public async Task SubmarinePatrolCanEngageAContactWithoutBombardment() {
+		C7GameData.GameData.rng = new AlwaysHit();
+		var patrol = Spawn(ai, "Submarine", port);
+		var station = port.neighbors[TileDirection.EAST];
+		var contact = Spawn(enemy, "Submarine", station.neighbors[TileDirection.EAST]);
+		Assert.False(contact.IsVisibleTo(ai));
+		await Orders();
+		Assert.True(patrol.hasAttackedThisTurn);
+		Assert.DoesNotContain(contact, enemy.units);
+	}
+
+	[Fact]
+	public async Task OrdinaryShipDoesNotHuntOrPlotADetourAroundAnUndetectedSubmarine() {
+		var ship = Spawn(ai, "Frigate", port);
+		var hidden = Spawn(enemy, "Submarine", port.neighbors[TileDirection.EAST]);
+		ai.tileKnowledge.AddTilesToKnown(target.GetTilesWithinTileSquare(2), true);
+		Assert.True(ai.tileKnowledge.isActiveTile(hidden.location));
+		Assert.False(hidden.IsVisibleTo(ai));
+		await Orders();
+		Assert.False(ship.hasAttackedThisTurn);
+		Assert.Equal(hidden.maxHitPoints, hidden.hitPointsRemaining);
+		// The shortest charted route is blocked only on actual movement.
+		Assert.Same(port, ship.location);
+	}
+
+	[Fact]
+	public async Task ConvoyGetsTheDetectorAndTheSpareWarshipDefendsHomeWaters() {
+		Spawn(ai, "Spearman", port);
+		Spawn(ai, "Swordsman", port);
+		var transport = Spawn(ai, "Galleon", port);
+		var defender = Spawn(ai, "Frigate", port);
+		var escort = Spawn(ai, "Destroyer", port);
+		Spawn(enemy, "Galley", port.neighbors[TileDirection.NORTH]);
+		transport.movementPoints.reset(2);
+		await NavalWarAI.Execute(ai, await LandWarAI.Execute(ai));
+		Assert.False(transport.IsEmpty());
+		Assert.Same(transport.location, escort.location);
+		Assert.True(escort.location.IsWater());
+		Assert.True(defender.hasAttackedThisTurn);
+		Assert.Same(port, defender.location);
+	}
+
+	[Fact]
 	public async Task WarshipInterceptsOnlyVisibleHostileShips() {
 		var ship = Spawn(ai, "Frigate", channel);
 		ship.unitType.bombard = 0;

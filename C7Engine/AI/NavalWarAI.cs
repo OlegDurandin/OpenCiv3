@@ -125,9 +125,11 @@ internal sealed partial class NavalWarAI {
 					|| GameMap.IsLandStrip(here, next) || ship.RisksSinkingAt(next)) {
 					continue;
 				}
-				// Do not steer around a ship hidden by fog. Recheck each step in Sail.
+				// CanEnterPeacefully also sees hidden submarines. Only use
+				// observed obstacles for planning and check real collisions in Sail.
 				if (next.IsImpassableTo(ship.unitType) || (player.tileKnowledge.isActiveTile(next)
-					&& !ship.CanEnterPeacefully(next) && !(attack && goals.Contains(next) && ship.CanEnter(next)))) {
+					&& next.unitsOnTile.Any(u => u.owner != player && u.IsVisibleTo(player))
+					&& !(attack && goals.Contains(next) && EnemyShip(next)))) {
 					continue;
 				}
 				previous[next] = here;
@@ -324,8 +326,7 @@ internal sealed partial class NavalWarAI {
 		}
 	}
 
-	private bool EnemyShip(Tile tile) => tile.IsWater() && player.tileKnowledge.isActiveTile(tile)
-		&& tile.unitsOnTile.Any(u => u.IsWaterUnit() && !u.owner.isBarbarians && AtWar(player, u.owner) && u.IsVisibleTo(player));
+	private bool EnemyShip(Tile tile) => ThreatPriority(tile) > 0;
 
 	// The trade network checks each water neighbor of a harbor separately.
 	// Use charted approaches only, without looking up buildings under fog.
@@ -341,13 +342,25 @@ internal sealed partial class NavalWarAI {
 				&& (Warship(s.unitType) || (Transport(s.unitType) && s.IsEmpty())))
 			.OrderBy(s => s.location.DistanceTo(destination) > s.movementPoints.remaining)
 			.ThenByDescending(s => Warship(s.unitType))
+			.ThenByDescending(s => s.unitType.detectInvisible)
+			.ThenByDescending(s => s.unitType.hasRadar)
 			.ThenBy(s => s.location.DistanceTo(destination));
+		// A nearby detector might be on the other side of a peninsula.
+		// Check the actual route before passing up an immediate escort.
+		(MapUnit ship, TilePath route) escort = default;
 		foreach (var ship in candidates) {
 			if (Route(ship, [destination]) is not TilePath route) continue;
-			if (!preparing && Transport(ship.unitType) && route.PathLength() > ship.movementPoints.remaining) continue;
-			await Sail(ship, route);
-			if (!preparing) await Fire(ship);
+			if (route.PathLength() > ship.movementPoints.remaining) {
+				if ((preparing || Warship(ship.unitType)) && escort.ship == null)
+					escort = (ship, route);
+				continue;
+			}
+			escort = (ship, route);
 			break;
+		}
+		if (escort.ship != null) {
+			await Sail(escort.ship, escort.route);
+			if (!preparing) await Fire(escort.ship);
 		}
 	}
 
@@ -355,11 +368,8 @@ internal sealed partial class NavalWarAI {
 		if (!ship.CanAttackThisTurn()) {
 			return false;
 		}
-		// Avoid sacrificing a weak ship to the strongest visible defender.
-		double attack = LandWarAI.Attack(ship);
 		var threats = player.tileKnowledge.activeTiles.Where(EnemyShip)
-			.Where(t => t.DistanceTo(ship.location) <= 10 && !t.UnitsVisibleTo(player).Any(u =>
-				u.IsWaterUnit() && AtWar(player, u.owner) && u.DefensiveValue(ship) > 1.5 * attack))
+			.Where(t => t.DistanceTo(ship.location) <= 10 && CanEngage(ship, t))
 			.ToHashSet();
 		if (Route(ship, threats, attack: true) is not TilePath path) {
 			return false;
@@ -376,6 +386,7 @@ internal sealed partial class NavalWarAI {
 		foreach (var convoy in convoys) {
 			await SendEscort(ships, convoy.Key, preparing: false);
 		}
+		await DefendCoast(escorts);
 		// Return unneeded transports for the next wave. Prefer the
 		// original staging port when it still serves the active campaign.
 		var pickups = ports.Where(p => targets.Any(t => t.continent != p.continent)).ToHashSet();
@@ -437,14 +448,14 @@ internal sealed partial class NavalWarAI {
 		}
 	}
 
-	private async Task<bool> Fire(MapUnit ship) {
+	private async Task<bool> Fire(MapUnit ship, Tile specific = null) {
 		if (!ship.movementPoints.canMove || !ship.HasBombardAbility() || !ship.CanAttackThisTurn()) {
 			return false;
 		}
-		foreach (Tile tile in ship.location.GetTilesWithinTileSquare(ship.unitType.bombardRange)
-			.Where(t => player.tileKnowledge.isActiveTile(t) && t.unitsOnTile.Count > 0)
+		var area = specific == null ? ship.location.GetTilesWithinTileSquare(ship.unitType.bombardRange) : [specific];
+		foreach (Tile tile in area.Where(t => player.tileKnowledge.isActiveTile(t) && t.unitsOnTile.Count > 0)
 			.OrderByDescending(t => landings.Any(l => l.objective == t))
-			.ThenByDescending(EnemyShip).ThenBy(t => ship.location.DistanceTo(t))) {
+			.ThenByDescending(ThreatPriority).ThenBy(t => ship.location.DistanceTo(t))) {
 			if ((tile.HasCity() && !AtWar(player, tile.cityAtTile.owner))
 				|| !ship.CanBombardTile(tile, out var kind) || kind != MapUnit.BombardTarget.Unit) {
 				continue;

@@ -312,6 +312,13 @@ namespace C7Engine {
 					return int.MinValue;
 				}
 
+				// Prefer a first detector when filling an existing fleet order.
+				// This doesn't increase the fleet cap or require sight of an enemy sub.
+				if (atWar && unit.detectInvisible && NavalWarAI.Warship(unit)
+						&& CountOwnedOrInProduction(player, city, u => u.IsSeaUnit() && u.detectInvisible) == 0) {
+					score += 12;
+				}
+
 				if (preparing && plan.Overseas && cityGuarded && NavalWarAI.Transport(unit)
 					&& !city.location.unitsOnTile.Any(u => u.owner == player && NavalWarAI.Transport(u.unitType))
 					&& EngineStorage.gameData.GetPlayer(plan.Enemy)?.cities.Find(c => c.id == plan.Objective) is City target
