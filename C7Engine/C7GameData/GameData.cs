@@ -163,7 +163,7 @@ namespace C7GameData {
 
 		public ExperienceLevel GetExperienceLevelAfter(ExperienceLevel experienceLevel) {
 			int n = experienceLevels.IndexOf(experienceLevel);
-			if (n + 1 < experienceLevels.Count)
+			if (n >= 0 && n + 1 < experienceLevels.Count)
 				return experienceLevels[n + 1];
 			return null;
 		}

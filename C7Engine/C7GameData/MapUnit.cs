@@ -53,6 +53,10 @@ namespace C7GameData {
 		// unit has the Blitz ability.
 		public bool hasAttackedThisTurn;
 
+		// A victory without a promotion guarantees one on the next win
+		// in the same turn (CivFanatics Civ3 FAQ, "unit promotions").
+		internal bool wonWithoutPromotion;
+
 		public bool CanAttackThisTurn() {
 			return !hasAttackedThisTurn || unitType.blitz;
 		}
@@ -422,22 +426,29 @@ namespace C7GameData {
 				promotionChance /= 2.0;
 			if (owner.IsMilitaristic())
 				promotionChance *= 2;
-			if (GameData.rng.NextDouble() < promotionChance) {
-				if (Promote()) {
-					string previousRank = Translation.Tr(EngineStorage.gameData.GetExperienceLevelBefore(this.experienceLevel).displayName);
-					string message = Translation.TrFormat("Our {0} {1} is now a {2}!", previousRank, Translation.Tr(this.name), Translation.Tr(this.experienceLevel.displayName));
-					new MsgShowTemporaryPopup(this.owner.id, message, this.location).send();
-					animate(AnimatedAction.VICTORY);
-				}
+			if (EngineStorage.gameData.GetExperienceLevelAfter(experienceLevel) == null)
+				return;
+
+			if (!wonWithoutPromotion && GameData.rng.NextDouble() >= promotionChance) {
+				wonWithoutPromotion = true;
+				return;
+			}
+			string previousRank = Translation.Tr(experienceLevel.displayName);
+			if (Promote()) {
+				string message = Translation.TrFormat("Our {0} {1} is now a {2}!", previousRank, Translation.Tr(this.name), Translation.Tr(this.experienceLevel.displayName));
+				new MsgShowTemporaryPopup(this.owner.id, message, this.location).send();
+				animate(AnimatedAction.VICTORY);
 			}
 		}
 
 		public bool Promote() {
 			ExperienceLevel nextLevel = EngineStorage.gameData.GetExperienceLevelAfter(experienceLevel);
 			if (nextLevel != null) {
+				int damage = maxHitPoints - hitPointsRemaining;
 				experienceLevelKey = nextLevel.key;
 				experienceLevel = nextLevel;
-				hitPointsRemaining++;
+				hitPointsRemaining = Math.Max(1, maxHitPoints - damage);
+				wonWithoutPromotion = false;
 				return true;
 			}
 

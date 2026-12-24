@@ -15,6 +15,7 @@ namespace EngineTests.GameData;
 // army carries up to three units that move and fight as one.
 public class LeadersAndArmiesTest : IClassFixture<SaveGameFixture>, IDisposable {
 	private readonly C7GameData.GameData gameData;
+	private readonly SaveGameFixture fixture;
 	private readonly Player us;
 	private readonly Player them;
 	private readonly Player barbarians;
@@ -31,6 +32,7 @@ public class LeadersAndArmiesTest : IClassFixture<SaveGameFixture>, IDisposable 
 	}
 
 	public LeadersAndArmiesTest(SaveGameFixture fixture) {
+		this.fixture = fixture;
 		EngineStorage.animationsEnabled = false;
 		// Engine message queue is static; parallelization is disabled repo-wide (XunitSettings.cs)
 		EngineStorage.messagesToUI.Clear();
@@ -115,6 +117,42 @@ public class LeadersAndArmiesTest : IClassFixture<SaveGameFixture>, IDisposable 
 		Assert.Equal("Army", gameData.rules.BuildArmyUnit);
 		Assert.Equal(4, gameData.rules.CitiesNeededToSupportAnArmy);
 		Assert.Equal("Trajan", gameData.civilizations.Find(c => c.name == "Rome").greatLeaderNames[0]);
+	}
+
+	[Fact]
+	public void SecondVictoryAfterMissedPromotionSurvivesSaving() {
+		var (from, to, _) = Battlefield();
+		var unit = Spawn(us, "Warrior", from);
+		var enemy = Spawn(them, "Warrior", to);
+		C7GameData.GameData.rng = new FixedRandom(.99);
+		unit.RollToPromote(enemy);
+		Assert.True(unit.wonWithoutPromotion);
+		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		unit = loaded.mapUnits.Single(u => u.id == unit.id);
+		enemy = loaded.mapUnits.Single(u => u.id == enemy.id);
+		C7GameData.GameData.rng = new FixedRandom(.99);
+		unit.RollToPromote(enemy);
+		Assert.Same(loaded.experienceLevels[^2], unit.experienceLevel);
+		Assert.False(unit.wonWithoutPromotion);
+		unit.RollToPromote(enemy);
+		unit.OnBeginTurn();
+		unit.RollToPromote(enemy);
+		Assert.Same(loaded.experienceLevels[^2], unit.experienceLevel);
+	}
+
+	[Theory]
+	[InlineData(true, .04, false)]
+	[InlineData(true, .03, true)]
+	[InlineData(false, .04, true)]
+	public void DefenseHalvesMilitaryLeaderOdds(bool defending, double roll, bool expected) {
+		var (from, to, _) = Battlefield();
+		var hero = Spawn(us, "Swordsman", from);
+		MakeElite(hero);
+		var enemy = Spawn(them, "Warrior", to);
+		C7GameData.GameData.rng = new FixedRandom(roll);
+		hero.RollForLeader(enemy, defending);
+		Assert.Equal(expected, hero.hasProducedLeader);
 	}
 
 	[Fact]

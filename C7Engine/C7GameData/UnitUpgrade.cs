@@ -18,7 +18,7 @@ namespace C7GameData;
 // - It costs (new shields - old shields) x RULE "Upgrade Cost" gold (3 in
 //   Conquests, 2 before; CivFanatics threads 94826, 98637), halved by
 //   Leonardo's Workshop (BIQ flag "cheaper upgrades").
-// - The unit keeps its experience, its orders and the damage it took; the
+// - The unit keeps its damage and orders. Elites revert to veteran. The
 //   moves it has left are kept too (our choice: no source says).
 public static class UnitUpgrade {
 	private static readonly ILogger log = Log.ForContext(typeof(UnitUpgrade));
@@ -81,8 +81,16 @@ public static class UnitUpgrade {
 
 		log.Information($"{unit.owner} upgrades {unit} to {target.name} for {cost} gold");
 		int damage = unit.maxHitPoints - unit.hitPointsRemaining;
+		// Upgrading an elite (including an elite that generated a leader)
+		// gives a veteran that can earn a fresh promotion and leader.
+		if (gameData.experienceLevels.Count >= 2 && unit.experienceLevel == gameData.experienceLevels[^1]) {
+			unit.experienceLevel = gameData.experienceLevels[^2];
+			unit.experienceLevelKey = unit.experienceLevel.key;
+			unit.hasProducedLeader = false;
+		}
+		if (unit.name == unit.unitType.name)
+			unit.name = target.name;
 		unit.unitType = target;
-		unit.name = target.name;
 		unit.hitPointsRemaining = System.Math.Max(1, unit.maxHitPoints - damage);
 		return true;
 	}

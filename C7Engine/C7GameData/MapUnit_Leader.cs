@@ -8,7 +8,7 @@ namespace C7GameData;
 //
 // - A leader can be born when an elite unit wins a battle against another
 //   civilization: never against barbarians, never from an army, and at most
-//   once per unit. The chance is in the rules (1 in 16, or 1 in 12 with a
+//   once per unit before an upgrade. The chance is in the rules (1 in 16, or 1 in 12 with a
 //   building that increases it, the Heroic Epic).
 // - A civilization can only have so many leaders at once (the rules say how
 //   many, 1 by default).
@@ -115,13 +115,13 @@ public partial class MapUnit {
 
 	// Called when this unit has just beaten the opponent, before its
 	// promotion roll: only units that were already elite can produce a leader.
-	internal void RollForLeader(MapUnit opponent) {
+	internal void RollForLeader(MapUnit opponent, bool defending) {
 		GameData gameData = EngineStorage.gameData;
 		Rules rules = gameData.rules;
 		if (owner.isBarbarians || opponent.owner.isBarbarians || owner == opponent.owner) {
 			return;
 		}
-		if (IsArmy() || IsInArmy() || hasProducedLeader || gameData.GetExperienceLevelAfter(experienceLevel) != null) {
+		if (IsArmy() || IsInArmy() || hasProducedLeader || experienceLevel == null || experienceLevel != gameData.experienceLevels.LastOrDefault()) {
 			return;
 		}
 		UnitPrototype leaderType = gameData.unitPrototypes.FirstOrDefault(p => p.name == rules.BattleCreatedUnit);
@@ -131,6 +131,9 @@ public partial class MapUnit {
 
 		bool increasedChance = owner.OwnsBuilding(b => b.HasWonderFlag(SaveBuilding.WonderFlag.IncreasesLeaderChance));
 		double chance = increasedChance ? rules.IncreasedLeaderChance : rules.LeaderChance;
+		// CivFanatics, Creating and Using Leaders: 1/32 or 1/24 on defense.
+		if (defending)
+			chance /= 2;
 		if (GameData.rng.NextDouble() >= chance) {
 			return;
 		}

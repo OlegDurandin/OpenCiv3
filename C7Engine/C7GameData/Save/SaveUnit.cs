@@ -30,11 +30,12 @@ namespace C7GameData.Save {
 
 		// Civ3 allows one attack per turn for units without Blitz.
 		public bool hasAttackedThisTurn;
+		public bool wonWithoutPromotion;
 
 		// A fighter intercepts at most once between two of its turns.
 		public bool hasInterceptedThisTurn;
 
-		// A unit only produces one military great leader.
+		// A unit can produce another military leader after upgrading.
 		public bool hasProducedLeader;
 
 		// Leaders are military leaders unless this is set.
@@ -66,6 +67,7 @@ namespace C7GameData.Save {
 			isAutomated = unit.isAutomated;
 			automation = unit.automation;
 			hasAttackedThisTurn = unit.hasAttackedThisTurn;
+			wonWithoutPromotion = unit.wonWithoutPromotion;
 			hasProducedLeader = unit.hasProducedLeader;
 			isScientificLeader = unit.isScientificLeader;
 			facingDirection = unit.facingDirection;
@@ -97,6 +99,7 @@ namespace C7GameData.Save {
 				isAutomated = isAutomated,
 				automation = automation,
 				hasAttackedThisTurn = hasAttackedThisTurn,
+				wonWithoutPromotion = wonWithoutPromotion,
 				hasProducedLeader = hasProducedLeader,
 				isScientificLeader = isScientificLeader,
 				facingDirection = facingDirection,

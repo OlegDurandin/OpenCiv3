@@ -97,6 +97,20 @@ public class RetreatTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public async Task ExhaustedDefenderActuallyLeavesTheBattlefield() {
+		MapUnit attacker = Overwhelming(enemy, "Spearman", from);
+		MapUnit horseman = CertainRetreater(human, target);
+		horseman.movementPoints.onConsumeAll();
+		Assert.False(await horseman.Move(direction));
+		Assert.Equal(CombatResult.DefenderRetreated, await attacker.Fight(horseman));
+		Assert.DoesNotContain(horseman, target.unitsOnTile);
+		Assert.Same(target.neighbors[direction], horseman.location);
+		Assert.Contains(horseman, horseman.location.unitsOnTile);
+		Assert.False(horseman.movementPoints.canMove);
+		Assert.False(attacker.wonWithoutPromotion);
+	}
+
+	[Fact]
 	public async Task WithTheSquareBehindTakenItGoesToOneBeside() {
 		Tile behind = target.neighbors[direction];
 		Spawn(enemy, "Warrior", behind);

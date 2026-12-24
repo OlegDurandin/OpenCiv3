@@ -26,6 +26,7 @@ public partial class MapUnit {
 
 		defensiveBombardsRemaining = 1;
 		hasAttackedThisTurn = false;
+		wonWithoutPromotion = false;
 		hasInterceptedThisTurn = false;
 	}
 
@@ -335,6 +336,13 @@ public partial class MapUnit {
 			}
 		}
 
+		await EnterTile(newLoc, dir, wait);
+		return true;
+	}
+
+	// A forced retreat uses normal tile entry, even for defenders who have
+	// already spent their movement. It cannot initiate a second battle.
+	private async Task EnterTile(Tile newLoc, TileDirection dir, bool wait) {
 		facingDirection = dir;
 		float movementCost = TilePath.GetMovementCost(this, location, dir, newLoc);
 		Tile previousTile = location;
@@ -383,8 +391,6 @@ public partial class MapUnit {
 		// We moved into a transport: assume transport pose after run animation
 		if (loadedOnUnitId != null)
 			ResetFacingDirection();
-
-		return true;
 	}
 
 	// An invisible unit shows itself to the side it attacks for the fight,
@@ -530,7 +536,8 @@ public partial class MapUnit {
 					GameData.rng.NextDouble() < defender.RetreatChance(attacker, false)) {
 					TileDirection? away = defender.RetreatDirection(attackerAttackDirection);
 					if (away is TileDirection direction) {
-						await defender.Move(direction, true);
+						defender.Wake();
+						await defender.EnterTile(defender.location.neighbors[direction], direction, wait: true);
 						result = CombatResult.DefenderRetreated;
 						break;
 					}
@@ -582,7 +589,7 @@ public partial class MapUnit {
 					fighter.RollToPromote(dead);
 			} else {
 				// A leader can only come from a unit that was elite before the battle.
-				alive.RollForLeader(dead);
+				alive.RollForLeader(dead, defending: alive == defender);
 				alive.RollToPromote(dead);
 			}
 			await dead.animateAsync(MapUnit.AnimatedAction.DEATH);
