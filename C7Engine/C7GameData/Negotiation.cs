@@ -30,7 +30,8 @@ public static class Negotiation {
 			return null;
 		}
 		if (aiGives.resources.Count > 0 || otherGives.resources.Count > 0) {
-			if (ai.campaign?.Enemy == other.id || Treaties.Embargoed(ai, other)) return null;
+			if (ai.campaign?.Enemy == other.id || Treaties.Embargoed(ai, other)
+					|| aiGives.resources.Any(r => EconomicAI.WithholdResource(ai, other, r, game))) return null;
 		}
 		TradeOffer terms = otherGives.HasAgreements() ? otherGives : aiGives;
 		int? margin = terms.HasAgreements() ? Treaties.Price(ai, other, terms, game) : 0;
@@ -97,7 +98,9 @@ public static class Negotiation {
 			.Where(t => giver.knownTechs.Contains(t.id) && !receiver.knownTechs.Contains(t.id)
 				&& !EconomicAI.WithholdTech(giver, receiver, t, gameData))
 			.Select(t => new TradeOffer { techs = { t } }));
-		items.AddRange(Trade.ResourcesFor(gameData, giver, receiver).Select(r => new TradeOffer { resources = { r } }));
+		items.AddRange(Trade.ResourcesFor(gameData, giver, receiver)
+			.Where(r => !EconomicAI.WithholdResource(giver, receiver, r, gameData))
+			.Select(r => new TradeOffer { resources = { r } }));
 		if (Trade.CanGiveWorldMap(giver, receiver)) {
 			items.Add(new TradeOffer { worldMap = true });
 		} else if (Trade.CanGiveTerritoryMap(giver, receiver)) {

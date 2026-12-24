@@ -10,6 +10,9 @@ internal static class EconomicAI {
 	// deciding which advances it is willing to share.
 	internal static bool WithholdTech(Player seller, Player buyer, Tech tech, GameData game) {
 		if (seller.isHuman) return false;
+		if (VictoryPlan.LaunchThreat(seller, buyer, game) > 0
+				&& new VictoryPlan(VictoryAim.Space).ResearchPath(buyer, game).Contains(tech))
+			return true;
 		bool military = tech.EnablesConscription || game.unitPrototypes.Any(u => u.requiredTech == tech
 			&& !u.unproducible && u.producibleBy.Contains(buyer.civilization)
 			&& (u.attack > 0 || u.defense > 0 || u.bombard > 0));
@@ -20,6 +23,13 @@ internal static class EconomicAI {
 		return !game.GetKnownRivals(seller).Any(p => p.isIncludedInGame && p.knownTechs.Contains(tech.id))
 			&& Treaties.MilitaryLeader(game, seller, buyer);
 	}
+
+	private static bool ShipInput(Player buyer, Resource resource, GameData game) =>
+		resource.Category == ResourceCategory.STRATEGIC && game.Buildings.Any(b => b.spaceshipPart != null
+			&& b.requiredResources.Contains(resource) && !SpaceRace.HasPart(buyer, b));
+
+	internal static bool WithholdResource(Player seller, Player buyer, Resource resource, GameData game) =>
+		!seller.isHuman && ShipInput(buyer, resource, game) && VictoryPlan.LaunchThreat(seller, buyer, game) > 0;
 
 	// One missing input can complete a production chain. Do not pay a
 	// scarcity premium for oil if the tank still needs unavailable rubber.
@@ -108,17 +118,27 @@ internal static class EconomicAI {
 		Dependencies(game, buyer, supplier).Any(d => UnlocksProduction(buyer, d.resource, game));
 
 	internal static int EmbargoValue(GameData game, Player us, Player supplier, Player target) {
-		if (!PlayerRelationship.AtWar(us, target) && us.campaign?.Enemy != target.id) return 0;
 		if (PlayerRelationship.AtWar(supplier, target) || Treaties.Embargoed(supplier, target)) return 0;
-		return Dependencies(game, target, supplier).Where(d => us.KnowsAboutResource(d.resource))
-			.Sum(d => d.turns * (UnlocksProduction(target, d.resource, game) ? 6
-				: d.resource.Category == ResourceCategory.STRATEGIC ? 3 : 1));
+		bool opponent = PlayerRelationship.AtWar(us, target) || us.campaign?.Enemy == target.id;
+		int lead = VictoryPlan.LaunchThreat(us, target, game);
+		if (!opponent && lead == 0) return 0;
+		int value = 0;
+		foreach (var (resource, turns) in Dependencies(game, target, supplier)) {
+			if (!us.KnowsAboutResource(resource)) continue;
+			if (lead > 0 && ShipInput(target, resource, game))
+				value += turns * (lead / 5);
+			else if (opponent)
+				value += turns * (UnlocksProduction(target, resource, game) ? 6
+					: resource.Category == ResourceCategory.STRATEGIC ? 3 : 1);
+		}
+		return value;
 	}
 
 	// Compare actual supply cuts across all suppliers before spending
 	// the diplomatic budget. A paper embargo is worth nothing.
 	internal static TradeOffer SeekEmbargo(Player us, GameData game) {
-		if (us.campaign == null && !PlayerRelationship.IsInAnyWar(us, game.players)) return null;
+		if (us.campaign == null && !PlayerRelationship.IsInAnyWar(us, game.players)
+				&& !game.GetKnownRivals(us).Any(p => VictoryPlan.LaunchThreat(us, p, game) > 0)) return null;
 		int budget = DomesticAI.SpendableGold(us, game) / 2;
 		var options = from partner in game.GetKnownRivals(us)
 			where !partner.isHuman && partner.isIncludedInGame

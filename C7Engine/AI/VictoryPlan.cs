@@ -14,6 +14,24 @@ internal readonly record struct VictoryPlan(VictoryAim Aim, City Focus = null, b
 	internal static bool Apollo(Building building) =>
 		building.HasWonderFlag(SaveBuilding.WonderFlag.BuildSpaceshipParts);
 
+	// Use completed parts from the victory screen, never a rival's queue.
+	// Return zero for a tie with us. Several rivals can share first place.
+	internal static int LaunchThreat(Player observer, Player rival, GameData game) {
+		if (!SpaceRace.Enabled(game) || game.gameOver || !rival.isIncludedInGame || rival.defeated
+				|| rival.isBarbarians || !observer.playerRelationships.ContainsKey(rival.id)
+				|| game.AreInLockedPeace(observer, rival) || Coalition.SameSide(game, observer, rival))
+			return 0;
+		// Older saves may store components as buildings.
+		if (rival.spaceshipParts.Count == 0 && !rival.cities.Any(c => c.constructed_buildings.Any(b => b.building.spaceshipPart != null)))
+			return 0;
+		int total = SpaceRace.Parts(game).Count;
+		int built = SpaceRace.PartsBuilt(rival, game);
+		if (built == 0 || built * 2 < total || built <= SpaceRace.PartsBuilt(observer, game)
+				|| game.GetKnownRivals(observer).Any(p => p != rival && p.isIncludedInGame && SpaceRace.PartsBuilt(p, game) > built))
+			return 0;
+		return 100 * built / total;
+	}
+
 	internal static VictoryPlan Evaluate(Player player, GameData game) {
 		var rules = game.victoryConditions;
 		if (rules == null || player.isHuman || player.isBarbarians || player.cities.Count == 0 || game.gameOver)

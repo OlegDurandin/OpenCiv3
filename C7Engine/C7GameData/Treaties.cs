@@ -427,6 +427,8 @@ public static class Treaties {
 		}
 
 		if (offer.embargoAgainst is Player target) {
+			if (gameData.AreInLockedPeace(ai, target) || Coalition.SameSide(gameData, ai, target))
+				return null;
 			Attitude.Band towardsTarget = Attitude.Of(ai, target, gameData);
 			if (towardsTarget == Attitude.Band.Polite || towardsTarget == Attitude.Band.Gracious) {
 				return null;

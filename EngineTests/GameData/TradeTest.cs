@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using C7Engine;
+using C7Engine.AI;
 using C7GameData;
 using C7GameData.Save;
 using EngineTests.Utils;
@@ -618,14 +619,80 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		Assert.True(Treaties.HasEmbassy(seller, buyer) || Treaties.HasEmbassy(seller, stranger));
 	}
 
-	private void SetUpEmbargo() {
+	private void SetUpEmbargo(bool atWar = true) {
 		stranger.EnsureRelationshipExists(buyer);
 		stranger.playerRelationships[seller.id].hasEmbassy = true;
 		KnowTech(stranger, t => t.EnablesTradeEmbargoes);
 		stranger.gold = 500;
 		seller.playerRelationships[buyer.id].attitudeMemory = 20;
 		stranger.playerRelationships[buyer.id].attitudeMemory = 20;
-		stranger.DeclareWarOn(buyer, gameData.turn);
+		if (atWar) stranger.DeclareWarOn(buyer, gameData.turn);
+	}
+
+	private Resource SetUpSpaceRace(int completed) {
+		gameData.victoryConditions.AllowSpaceRaceVictory = true;
+		var uranium = gameData.Resources.Single(r => r.Key == "Uranium");
+		foreach (var p in new[] { seller, buyer, stranger })
+			p.knownTechs.Add(uranium.Prerequisite);
+		GiveSources(sellerCapital, uranium, 2);
+		buyer.spaceshipParts.AddRange(SpaceRace.Parts(gameData).OrderBy(b => b.requiredResources.Contains(uranium))
+			.Take(completed).Select(b => b.name));
+		return uranium;
+	}
+
+	[Fact]
+	public void TradeRefusesOnlyInputsForAnUnfinishedLeadingShip() {
+		var uranium = SetUpSpaceRace(8);
+		var part = SpaceRace.Parts(gameData).First(b => !SpaceRace.HasPart(buyer, b));
+		seller.knownTechs.Add(part.requiredTech.id);
+		var supply = new TradeOffer { resources = { uranium } };
+		var cash = new TradeOffer { gold = 10000 };
+		Assert.Null(EconomicAI.ResourceDeal(seller, buyer, uranium, gameData));
+		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, cash, supply));
+		Assert.True(EconomicAI.WithholdTech(seller, buyer, part.requiredTech, gameData));
+		Assert.False(EconomicAI.WithholdResource(seller, buyer, wine, gameData));
+		Assert.False(EconomicAI.WithholdResource(seller, buyer, gameData.Resources.Single(r => r.Key == "Rubber"), gameData));
+		SpaceRace.OnCapitalLost(gameData, buyer, stranger);
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, cash, supply));
+	}
+
+	[Theory]
+	[InlineData("early")]
+	[InlineData("tied")]
+	[InlineData("second")]
+	[InlineData("disabled")]
+	[InlineData("locked")]
+	[InlineData("human seller")]
+	public void NoDenialOutsideACompetitiveLaunchThreat(string reason) {
+		var uranium = SetUpSpaceRace(reason == "early" ? 4 : 8);
+		switch (reason) {
+			case "tied": seller.spaceshipParts.AddRange(buyer.spaceshipParts); break;
+			case "second": stranger.spaceshipParts.AddRange(SpaceRace.Parts(gameData).Take(9).Select(b => b.name)); break;
+			case "disabled": gameData.victoryConditions.AllowSpaceRaceVictory = false; break;
+			case "locked": seller.alliance = buyer.alliance = new Alliance(1, "League"); break;
+			case "human seller": seller.isHuman = true; break;
+		}
+		Assert.False(EconomicAI.WithholdResource(seller, buyer, uranium, gameData));
+	}
+
+	[Theory]
+	[InlineData("ship input", true)]
+	[InlineData("domestic source", false)]
+	[InlineData("locked supplier", false)]
+	[InlineData("luxury", false)]
+	public void PeacefulEmbargoMustDelayALaunch(string reason, bool expected) {
+		var uranium = SetUpSpaceRace(8);
+		var resource = reason == "luxury" ? wine : uranium;
+		GiveSources(sellerCapital, resource, 2);
+		buyer.ExecuteDeal(gameData, seller, new TradeOffer { resources = { resource } }, new TradeOffer { goldPerTurn = 1 });
+		if (reason == "domestic source") GiveSources(buyerCapital, uranium, 1);
+		if (reason == "locked supplier") seller.alliance = buyer.alliance = new Alliance(1, "League");
+		SetUpEmbargo(atWar: false);
+		Assert.True(Has(buyerCapital, resource));
+		PlayerAI.MaybeMakeAgreementWithAIs(stranger, gameData);
+		Assert.Equal(expected, Treaties.Embargoed(seller, buyer));
+		Assert.Equal(!expected, Has(buyerCapital, resource));
+		Assert.True(stranger.IsAtPeaceWith(buyer));
 	}
 
 	[Fact]
