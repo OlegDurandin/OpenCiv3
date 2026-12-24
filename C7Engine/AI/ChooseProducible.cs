@@ -21,12 +21,16 @@ namespace C7Engine {
 			bool inExpansionPhase,
 			PlayerCommerceBreakdown budget,
 			CityRole role,
-			int projectedSupport
+			int projectedSupport,
+			bool needsReinforcements
 		) {
 			// Reserve part of recurring output for science. Temporary wealth
 			// production and a large stockpile cannot sustain a standing army.
 			private int Available => budget.taxes + budget.taxmenTaxes + budget.beakers
 				+ budget.fromOtherCivs - budget.toOtherCivs - budget.maintenance;
+			// Leave at least a quarter of recurring income for research or
+			// a drop in trade. Wealth and treasury reserves are temporary.
+			public bool RecruitmentStrainsBudget => projectedSupport > 0 && 4L * projectedSupport >= 3L * Available;
 			public bool HighSupport => projectedSupport > 0 && 3 * projectedSupport >= Available;
 			public bool Overextended(int support) => support > 0 && 2 * support >= Available;
 		}
@@ -374,6 +378,19 @@ namespace C7Engine {
 				}
 			}
 
+			// The campaign and worker bonuses can outweigh the normal
+			// upkeep penalty. Prefer wealth or a useful building to another
+			// paid recruit, but keep the first garrison, relief and expansion.
+			if (!player.isHuman && cityGuarded && stats.RecruitmentStrainsBudget && !isSettler
+					&& unit != stats.expeditionOrder && !player.government.transitionType) {
+				bool defender = unit.IsLandUnit() && unit.defense > 0;
+				bool essentialWorker = isWorker && CountOwnedOrInProduction(player, city, u => u.isWorker) < player.cities.Count;
+				if (defender && stats.needsReinforcements)
+					score = Math.Max(score, 100 + unit.defense);
+				else if (!essentialWorker && !(defender && hasUnescortedSettler))
+					score = Math.Min(score, -1);
+			}
+
 			return score;
 		}
 
@@ -579,6 +596,13 @@ namespace C7Engine {
 				numberOfReachableOpenCitySpots = NumberOfReachableOpenCitySpots(city),
 				budget = city.owner.AggregateFlows(),
 			};
+			if (!player.isHuman && stats.RecruitmentStrainsBudget && city.location.unitsOnTile
+					.Count(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand()) == 1) {
+				stats.needsReinforcements = city.location.GetTilesWithinRankDistance(2)
+					.Where(t => player.tileKnowledge.isActiveTile(t))
+					.Any(t => t.UnitsVisibleTo(player).Any(u => u.owner != player && (u.owner.isBarbarians || AtWar(player, u.owner))
+						&& u.IsLandUnit() && !u.IsLoaded() && u.CanAttack()));
+			}
 			if (ConsiderExpedition(city, stats.numberOfReachableOpenCitySpots)) {
 				stats.expeditionOrder = NavalWarAI.ExpeditionOrder(city, options.OfType<UnitPrototype>());
 			}

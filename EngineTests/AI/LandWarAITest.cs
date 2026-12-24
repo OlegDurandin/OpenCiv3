@@ -389,6 +389,29 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	}
 
 	[Fact]
+	public void DebtDefersRoutineTroopsButPreservesTheGarrisonAndVisibleRelief() {
+		var city = CityInteractions.BuildCity(target, ai, "Home");
+		ai.gold = 0;
+		ai.government.allUnitsFree = false;
+		ai.government.unitCost = 20;
+		ai.government.freeUnitsPerTown = 0;
+		game.gameDifficulty.AdditionalFreeUnitSupport = 0;
+		game.gameDifficulty.UnitSupportBonusForEachSettlement = 0;
+		var warrior = game.unitPrototypes.First(p => p.name == "Warrior");
+		var wealth = game.Inflows.First();
+		float Score(IProducible item) => ChooseProducible.Score(city, ai, item);
+		Assert.True(Score(warrior) > Score(wealth));
+		Spawn(ai, "Warrior", target);
+		Assert.True(Score(warrior) < Score(wealth));
+		Spawn(enemy, "Warrior", front);
+		Assert.True(Score(warrior) < Score(wealth));
+		War();
+		Assert.True(Score(warrior) > Score(wealth));
+		Spawn(ai, "Warrior", target);
+		Assert.True(Score(warrior) < Score(wealth));
+	}
+
+	[Fact]
 	public void ArtilleryBudgetRequiresWarAndCountsExistingGuns() {
 		var city = CityInteractions.BuildCity(target, ai, "Home");
 		var gun = game.unitPrototypes.First(p => p.name == "Catapult");

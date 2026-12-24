@@ -185,6 +185,10 @@ internal static class DomesticAI {
 				break;
 			}
 		}
+		// If a single town is setting the empire's luxury rate, see if a
+		// local specialist can keep it happy without losing useful output.
+		if (!player.isHuman && !player.government.transitionType && player.scienceRate == 0 && player.luxuryRate > 0)
+			RebalanceExpenses(player, game, player.GetKnownSpecialists(game), emergency: false);
 	}
 
 	internal static void SetResearchBudget(Player player, GameData game, int reserve) {
@@ -237,26 +241,128 @@ internal static class DomesticAI {
 		var flows = player.AggregateFlows();
 		int shortfall = -player.gold - flows.Netflows();
 		var options = player.GetKnownSpecialists(game);
-		if (shortfall > 0) {
-			// A partial payment still triggers the full penalty. Only interrupt
-			// growth if a single reassignment will cover the whole shortfall.
-			var collector = options.Where(t => t.Taxes >= shortfall).MaxBy(t => t.Taxes);
-			if (collector != null && TryAssignSpecialist(player, game, collector, shortfall))
-				return;
-		}
+		if (shortfall > 0 && RebalanceExpenses(player, game, options, emergency: true))
+			return;
 		if (researching && flows.beakers == 0) {
 			var scientist = options.Where(t => t.Research > 0).MaxBy(t => t.Research);
 			if (scientist != null)
-				TryAssignSpecialist(player, game, scientist, 0);
+				TryAssignScientist(player, game, scientist);
 		}
 	}
 
-	private static bool TryAssignSpecialist(Player player, GameData game, CitizenType specialist, int requiredGain) {
+	// At zero science evaluate lower luxury rates from the same assignments.
+	// Only spend growth or specialist research to prevent a forced loss.
+	private static bool RebalanceExpenses(Player player, GameData game, List<CitizenType> options, bool emergency) {
+		var baseline = emergency ? default : player.AggregateFlows();
+		var entertainer = options.Where(t => t.Luxuries > 0).MaxBy(t => t.Luxuries);
+		var collector = options.Where(t => t.Taxes > 0).MaxBy(t => t.Taxes);
+		int originalRate = player.luxuryRate;
+		var plan = new SpecialistPlan(game);
+		for (int rate = emergency ? originalRate : originalRate - 1; rate >= 0; --rate) {
+			player.luxuryRate = rate;
+			player.taxRate = 10 - rate;
+			if (player.cities.All(city => plan.KeepOrder(city, entertainer, emergency))) {
+				if (emergency) {
+					if (plan.CollectTaxes(player, collector))
+						return true;
+				} else {
+					var candidate = player.AggregateFlows();
+					if (candidate.Netflows() > baseline.Netflows() && candidate.beakers >= baseline.beakers)
+						return true;
+				}
+			}
+			plan.RollBack();
+		}
+		player.luxuryRate = originalRate;
+		player.taxRate = 10 - originalRate;
+		foreach (var city in player.cities)
+			city.RecalculateCitizenMoods(game);
+		return false;
+	}
+
+	// Trial assignments touch both the resident and the field. Undo in
+	// reverse order since a new entertainer may also be tried as a taxman.
+	private sealed class SpecialistPlan(GameData game) {
+		private readonly Stack<(CityResident resident, Tile tile, CitizenType job)> changes = new();
+
+		public void Assign(CityResident resident, CitizenType job) {
+			changes.Push((resident, resident.tileWorked, resident.citizenType));
+			if (resident.tileWorked != Tile.NONE)
+				resident.tileWorked.personWorkingTile = null;
+			resident.tileWorked = Tile.NONE;
+			resident.citizenType = job;
+		}
+
+		public void Undo() {
+			var (resident, tile, job) = changes.Pop();
+			resident.citizenType = job;
+			resident.tileWorked = tile;
+			if (tile != Tile.NONE)
+				tile.personWorkingTile = resident;
+			resident.city.RecalculateCitizenMoods(game);
+		}
+
+		public void RollBack() {
+			while (changes.Count > 0)
+				Undo();
+		}
+
+		public bool KeepOrder(City city, CitizenType entertainer, bool emergency) {
+			if (city.RecalculateCitizenMoods(game) != City.Mood.Unhappy)
+				return true;
+			if (entertainer == null || city.Governor != GovernorFocus.Manual || city.isInCivilDisorder)
+				return false;
+			int shields = city.CurrentProductionYield().useful;
+			int food = emergency ? 0 : city.FoodGrowthPerTurn();
+			foreach (var resident in city.residents.Where(r => !r.isResisting && r.citizenType.Luxuries < entertainer.Luxuries)
+					.OrderBy(r => r.tileWorked == Tile.NONE ? r.citizenType.Taxes : r.tileWorked.CommerceYield(city).yield)) {
+				Assign(resident, entertainer);
+				if (city.FoodGrowthPerTurn() < food || city.CurrentProductionYield().useful < shields) {
+					Undo();
+					continue;
+				}
+				if (city.RecalculateCitizenMoods(game) != City.Mood.Unhappy)
+					return true;
+			}
+			return false;
+		}
+
+		public bool CollectTaxes(Player player, CitizenType collector) {
+			int needed = -player.gold - player.CalculateGoldPerTurn();
+			if (needed <= 0)
+				return true;
+			if (collector == null)
+				return false;
+			foreach (var city in player.cities.OrderByDescending(c => c.corruption)) {
+				if (city.Governor != GovernorFocus.Manual || city.isInCivilDisorder || city.FoodGrowthPerTurn() < 0)
+					continue;
+				int shields = city.CurrentProductionYield().useful;
+				foreach (var resident in city.residents.Where(r => !r.isResisting && r.citizenType != collector)
+						.OrderBy(r => r.tileWorked == Tile.NONE ? 0 : r.tileWorked.CommerceYield(city).yield)) {
+					int taxes = city.CurrentCommerceYield().taxes;
+					Assign(resident, collector);
+					int gain = city.CurrentCommerceYield().taxes - taxes;
+					if (gain <= 0 || city.FoodGrowthPerTurn() < 0 || city.CurrentProductionYield().useful < shields
+							|| city.RecalculateCitizenMoods(game) == City.Mood.Unhappy) {
+						Undo();
+						continue;
+					}
+					needed -= gain;
+					if (needed <= 0)
+						return player.gold + player.CalculateGoldPerTurn() >= 0;
+				}
+			}
+			return false;
+		}
+	}
+
+	private static void TryAssignScientist(Player player, GameData game, CitizenType specialist) {
+		var plan = new SpecialistPlan(game);
 		foreach (var city in player.cities.OrderByDescending(c => c.corruption)) {
 			int surplus = city.FoodGrowthPerTurn();
 			if (surplus < 0 || city.isInCivilDisorder)
 				continue;
-			if (requiredGain == 0 && city.CanGrowPopulationBy(1, game))
+			if (city.CanGrowPopulationBy(1, game))
 				surplus = 0; // Only spend surplus food to prevent an immediate loss.
 			int taxes = city.CurrentCommerceYieldRaw().taxes;
 			int shields = city.CurrentProductionYield().useful;
@@ -264,21 +370,14 @@ internal static class DomesticAI {
 				var tile = resident.tileWorked;
 				if (resident.isResisting || tile == Tile.NONE || tile.FoodYield(city).yield > surplus)
 					continue;
-				var original = resident.citizenType;
-				resident.tileWorked = Tile.NONE;
-				tile.personWorkingTile = null;
-				resident.citizenType = specialist;
+				plan.Assign(resident, specialist);
 				int gain = city.CurrentCommerceYieldRaw().taxes - taxes;
-				if (gain >= requiredGain && city.CurrentProductionYield().useful >= shields
+				if (gain >= 0 && city.CurrentProductionYield().useful >= shields
 						&& city.RecalculateCitizenMoods(game) != City.Mood.Unhappy)
-					return true;
+					return;
 
-				resident.citizenType = original;
-				resident.tileWorked = tile;
-				tile.personWorkingTile = resident;
-				city.RecalculateCitizenMoods(game);
+				plan.Undo();
 			}
 		}
-		return false;
 	}
 }

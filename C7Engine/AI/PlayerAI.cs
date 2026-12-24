@@ -996,7 +996,7 @@ namespace C7Engine {
 			// are unhappy (sometimes making all cities happy with the luxury
 			// slider is too expensive and it's easier to just use entertainers
 			// there).
-			while (MostCitiesUnhappy(player) && player.luxuryRate < MAX_AI_LUXURY_SLIDER) {
+			while (player.luxuryRate < MAX_AI_LUXURY_SLIDER && NeedsMoreLuxuries(player)) {
 				++player.luxuryRate;
 				--player.taxRate;
 			}
@@ -1045,9 +1045,10 @@ namespace C7Engine {
 				city.ReassignCitizens(game, manageMoods: true);
 		}
 
-		// Returns true if more than 10% of the player's cities are unhappy with
-		// current settings.
-		private static bool MostCitiesUnhappy(Player player) {
+		// Above 30%, reserve national spending for widespread unrest.
+		// Local specialists handle isolated towns. RelieveFoodShortages
+		// can still go higher if those specialists leave too few farmers.
+		internal static bool NeedsMoreLuxuries(Player player) {
 			int unhappyCities = 0;
 			foreach (City city in player.cities) {
 				City.Mood cityMood = city.RecalculateCitizenMoods(EngineStorage.gameData);
@@ -1055,7 +1056,8 @@ namespace C7Engine {
 					++unhappyCities;
 				}
 			}
-			return unhappyCities / (double)player.cities.Count > .1;
+			int weight = player.luxuryRate >= 3 ? 3 : 10;
+			return unhappyCities * weight > player.cities.Count;
 		}
 
 		// In each city, reassign citizens, managing moods, to ensure that we

@@ -87,6 +87,26 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void AnExtraWorkerWaitsWhenTheEmpireCannotPayForIt() {
+		ai.gold = 0;
+		ai.government.allUnitsFree = false;
+		ai.government.unitCost = 20;
+		ai.government.freeUnitsPerTown = 0;
+		game.gameDifficulty.UnitSupportBonusForEachSettlement = 0;
+		game.gameDifficulty.AdditionalFreeUnitSupport = 0;
+		capital.AddDefaultCitizen(game);
+		capital.AddUnit(game.unitPrototypes.First(p => p.name == "Warrior"), game);
+		var worker = game.unitPrototypes.First(p => p.name == "Worker");
+		if (!ai.units.Any(u => u.unitType.isWorker))
+			capital.AddUnit(worker, game);
+		float paid = ChooseProducible.Score(capital, ai, worker);
+		Assert.True(paid < ChooseProducible.Score(capital, ai, game.Inflows.First()));
+
+		ai.government.allUnitsFree = true;
+		Assert.True(ChooseProducible.Score(capital, ai, worker) > paid);
+	}
+
+	[Fact]
 	public void OtherCitiesCompeteForTheSameFreeUnitSlots() {
 		var warrior = game.unitPrototypes.Single(u => u.name == "Warrior");
 		var tile = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any()

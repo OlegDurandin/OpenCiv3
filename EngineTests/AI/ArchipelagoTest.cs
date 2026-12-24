@@ -72,6 +72,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int towns = 0, connected = 0, sources = 0, linked = 0, irrigated = 0;
 		long population = 0, production = 0, research = 0;
 		int budgets = 0, insolvent = 0, researching = 0, stalled = 0;
+		int payments = 0, deficits = 0;
+		long shortfall = 0, luxuryRates = 0, paidSupport = 0;
 		long support = 0, maintenance = 0, outputValue = 0, corruption = 0;
 		output.WriteLine($"Seed {save.Seed}, {starts.Values.Distinct().Count()} starting landmasses");
 		TurnHandling.InitTurnData();
@@ -82,6 +84,14 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			await TurnHandling.AdvanceTurn();
 			EngineStorage.messagesToUI.Clear();
 			Assert.Equal(turn, game.turn);
+			foreach (var p in players) {
+				if (p.LastSettlement is not { } payment) continue;
+				payments++;
+				if (payment.Shortfall > 0) deficits++;
+				shortfall += payment.Shortfall;
+				luxuryRates += payment.LuxuryRate;
+				paidSupport += payment.Support;
+			}
 			// Count actual network access, not just roads on the destination.
 			if (turn % 10 == 0) {
 				var network = game.GetTradeNetwork();
@@ -187,6 +197,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		}
 		output.WriteLine($"Economy: {cityTurns} city turns, {hunger} food deficits, {disorder} riots, {wealth} inflows, "
 			+ $"{population} residents, {production} useful shields, {research} beakers (summed across snapshots)");
+		output.WriteLine($"Payments: {deficits}/{payments} deficits, {shortfall} unpaid gold, "
+			+ $"{luxuryRates} luxury slider steps, {paidSupport} support (all turns with cities)");
 		output.WriteLine($"Budget: {insolvent}/{budgets} at risk, {stalled}/{researching} with no beakers, "
 			+ $"{support} support, {maintenance} maintenance, {outputValue} allocated output, {corruption} corrupted (every ten turns)");
 		output.WriteLine($"Shortages: {atRisk} without reserves, {insufficientTiles} without enough farmland, "

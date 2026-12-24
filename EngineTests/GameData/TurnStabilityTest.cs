@@ -51,8 +51,11 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 		player.DoPerTurnFinanceUpdates(game);
 
 		Assert.Equal(0, player.gold);
+		Assert.Equal(1, player.LastSettlement.Value.Shortfall);
 		Assert.True(city.IsCapital());
 		Assert.Equal(0, city.MaintenanceCosts());
+		player.DoPerTurnFinanceUpdates(game);
+		Assert.Equal(0, player.LastSettlement.Value.Shortfall);
 	}
 
 	[Fact]
