@@ -358,7 +358,7 @@ namespace C7GameData {
 		}
 
 		// honoringTreaty is for a war a pact or an alliance obliges us to.
-		public void DeclareWarOn(Player other, int currentTurn, bool honoringTreaty = false) {
+		public void DeclareWarOn(Player other, int currentTurn, bool honoringTreaty = false, bool provoked = false) {
 			EnsureRelationshipExists(other);
 
 			// Staging troops inside foreign borders costs future passage even
@@ -377,7 +377,7 @@ namespace C7GameData {
 				Reputation.OnWordBroken(this, $"war on {other}");
 			}
 
-			DeclareWar(this, other, isSneakAttack, currentTurn, refuseContactUntilTurn);
+			DeclareWar(this, other, isSneakAttack, currentTurn, refuseContactUntilTurn, provoked);
 			Attitude.OnWarDeclared(this, other, breaches, honoringTreaty, EngineStorage.gameData?.players ?? new List<Player>());
 
 			// Those with a pact with the victim join in.

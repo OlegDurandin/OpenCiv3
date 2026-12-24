@@ -359,7 +359,7 @@ public static class Espionage {
 			return false;
 		}
 		log.Information($"{target} caught {actor}'s agents and declares war");
-		target.DeclareWarOn(actor, gameData.turn);
+		target.DeclareWarOn(actor, gameData.turn, provoked: true);
 		new MsgWarDeclarationNotification(target, actor).send();
 		return true;
 	}

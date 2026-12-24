@@ -173,6 +173,9 @@ namespace C7GameData {
 			} else
 				await tile.AnimateAsync(tile.IsWater() ? AnimatedEffect.WaterMiss : AnimatedEffect.Miss);
 
+			if (hitCount > 0 && target.CombatHitPoints() == 1)
+				WarWeariness.OnLoss(target.owner, owner);
+
 			if (target.CombatHitPoints() <= 0) {
 				RollToPromote(target);
 				await target.animateAsync(AnimatedAction.DEATH, AnimationEnding.Pause);

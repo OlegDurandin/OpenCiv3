@@ -177,7 +177,7 @@ public class PlayerRelationship {
 	}
 
 	// Breaks peace and all other multiturn deals when war is declared 
-	public static void DeclareWar(Player aggressor, Player defender, bool sneakAttack, int currentTurn, int refuseContactUntilTurn) {
+	public static void DeclareWar(Player aggressor, Player defender, bool sneakAttack, int currentTurn, int refuseContactUntilTurn, bool provoked = false) {
 		var defenderRelationshipToAggressor = defender.playerRelationships[aggressor.id];
 		var aggressorRelationshipToDefender = aggressor.playerRelationships[defender.id];
 		// increment the times the aggressor has declared war on the defender
@@ -191,7 +191,7 @@ public class PlayerRelationship {
 		// update whether the defender was sneak attacked
 		defenderRelationshipToAggressor.wasSneakAttacked = sneakAttack;
 
-		WarWeariness.OnWarDeclared(aggressorRelationshipToDefender, defenderRelationshipToAggressor);
+		WarWeariness.OnWarDeclared(aggressorRelationshipToDefender, defenderRelationshipToAggressor, provoked);
 
 		// Set for how many turns the defender will refuse contact from the aggressor
 		defenderRelationshipToAggressor.refuseContactUntilTurn = refuseContactUntilTurn;

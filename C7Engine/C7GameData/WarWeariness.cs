@@ -1,116 +1,115 @@
 using System;
 using System.Linq;
+using C7Engine;
 using C7GameData.Save;
 
 namespace C7GameData;
 
-// War weariness: citizens of representative governments growing unhappy
-// during long wars.
-//
-// What Civ3 documents (manual and Civilopedia):
-// - It only applies under some governments: in the Civ3 rules Republic and
-//   Feudalism have a low level, Democracy a high one (Government.warWeariness).
-// - It grows with time spent at war, our units in the enemy's territory,
-//   enemy units in our territory, declaring war and fighting battles.
-// - If we started the war, people tolerate it for a while and then become
-//   very unhappy. If war was declared on us, they are more tolerant, and
-//   being declared on decreases war weariness.
-// - Police Stations reduce it in their city, Universal Suffrage in all
-//   cities, and the only way to end it is to end the war.
-// - Civ3 tracks war weariness points per opponent and turns them into a
-//   percentage of each city's citizens made unhappy.
-//
-// The exact Civ3 numbers aren't documented, so the constants below are our
-// own approximation of that behavior.
+// Oystein's measurements for Civ3, applied symmetrically to humans and AI.
+// https://civfanatics.com/civ3/strategy/game-mechanics/how-does-war-weariness-work/
 public static class WarWeariness {
-	// Points gained per turn of a war we started.
-	public const int POINTS_PER_TURN_AS_AGGRESSOR = 1;
-	// Points gained per turn while we have units in the enemy's territory,
-	// and while they have units in ours.
-	public const int POINTS_PER_TURN_FOR_UNITS_IN_ENEMY_TERRITORY = 1;
-	public const int POINTS_PER_TURN_FOR_ENEMY_UNITS_IN_OUR_TERRITORY = 1;
-	// Points gained by both sides for each battle between them.
-	public const int POINTS_PER_BATTLE = 1;
-	// Points that are tolerated before anyone becomes unhappy.
-	public const int TOLERATED_POINTS = 10;
-	// Percent of citizens made unhappy per point above the tolerated amount,
-	// multiplied by the government's war weariness level.
-	public const int UNHAPPY_PERCENT_PER_POINT = 1;
-	public const int MAX_UNHAPPY_PERCENT = 100;
+	public const int TOLERATED_POINTS = 30;
 
-	public static void OnWarDeclared(PlayerRelationship aggressorToDefender, PlayerRelationship defenderToAggressor) {
-		aggressorToDefender.startedCurrentWar = true;
-		defenderToAggressor.startedCurrentWar = false;
-		// Being declared on calms people down.
-		defenderToAggressor.warWearinessPoints /= 2;
+	public static void OnWarDeclared(PlayerRelationship aggressor, PlayerRelationship defender, bool provoked = false) {
+		aggressor.startedCurrentWar = true;
+		defender.startedCurrentWar = false;
+		if (!provoked)
+			defender.warWearinessPoints = Math.Max(-30, defender.warWearinessPoints - 30);
 	}
 
 	public static void OnPeace(PlayerRelationship left, PlayerRelationship right) {
-		foreach (PlayerRelationship relationship in new[] { left, right }) {
-			relationship.warWearinessPoints = 0;
+		// Stop both mood effects immediately, but retain the cost of a recent
+		// war in case fighting resumes before it is forgotten.
+		foreach (var relationship in new[] { left, right }) {
+			relationship.warWearinessPoints = Math.Max(0, relationship.warWearinessPoints);
 			relationship.startedCurrentWar = false;
 		}
 	}
 
-	public static void OnBattle(Player attacker, Player defender) {
-		AddPoints(attacker, defender, POINTS_PER_BATTLE);
-		AddPoints(defender, attacker, POINTS_PER_BATTLE);
+	internal static void OnBattle(Player attacker, Player defender, bool attackerKilled) {
+		AddPoints(defender, attacker, 2);
+		if (attackerKilled) AddPoints(attacker, defender, 2);
 	}
 
-	// Called once per turn for each player.
+	internal static void OnCityLost(City city, Player attacker) =>
+		AddPoints(city.owner, attacker, city.residents.Count == 1 ? 16 : 17);
+
+	internal static void OnLoss(Player victim, Player attacker) => AddPoints(victim, attacker, 1);
+
+	private static void AddPoints(Player victim, Player attacker, int points) {
+		if (PlayerRelationship.TryGetRelationship(victim, attacker, out var relation) && relation.AtWar())
+			relation.warWearinessPoints += points;
+	}
+
+	private static bool Inside(Player visitor, Player host) =>
+		visitor.units.Any(u => u.location?.OwningPlayer() == host);
+
 	public static void AccumulateTurn(Player player, GameData gameData) {
 		foreach (Player enemy in gameData.players) {
-			if (enemy == player || enemy.isBarbarians || !PlayerRelationship.TryGetRelationship(player, enemy, out PlayerRelationship relationship)
-				|| !relationship.AtWar()) {
-				continue;
-			}
+			if (!PlayerRelationship.TryGetRelationship(player, enemy, out var r)) continue;
+			int points = r.warWearinessPoints;
+			// A quiet turn removes one additional point above the first
+			// threshold. Both reductions use the starting score (121 -> 113).
+			if (!r.AtWar() && points <= 0) continue;
+			bool abroad = Inside(player, enemy);
+			if (r.AtWar() && abroad)
+				points++;
+			else if (points > TOLERATED_POINTS && !abroad && !Inside(enemy, player))
+				points--;
+			if (!r.AtWar())
+				points -= (int)Math.Ceiling(r.warWearinessPoints / 20.0);
+			r.warWearinessPoints = points;
+		}
 
-			if (relationship.startedCurrentWar) {
-				relationship.warWearinessPoints += POINTS_PER_TURN_AS_AGGRESSOR;
-			}
-			if (player.units.Any(u => u.IsCombatUnit() && u.location?.OwningPlayer() == enemy)) {
-				relationship.warWearinessPoints += POINTS_PER_TURN_FOR_UNITS_IN_ENEMY_TERRITORY;
-			}
-			if (enemy.units.Any(u => u.IsCombatUnit() && u.location?.OwningPlayer() == player)) {
-				relationship.warWearinessPoints += POINTS_PER_TURN_FOR_ENEMY_UNITS_IN_OUR_TERRITORY;
-			}
+		// High-weariness governments collapse at the third level on any
+		// single front. Use the normal transition timer and government picker.
+		if (player.cities.Count > 0 && WouldRevolt(player, player.government)
+				&& gameData.governments.Find(g => g.transitionType) is Government anarchy) {
+			player.inAnarchyUntilTurn = gameData.turn + player.GetTurnsOfAnarchyForTransition(gameData);
+			player.government = anarchy;
+			if (player.isHuman)
+				new MsgShowTemporaryPopup(player.id, Translation.Tr("War weariness has brought down our government!"), player.cities[0].location).send();
 		}
 	}
 
-	// The percent of each city's citizens that war weariness makes unhappy,
-	// before Police Stations and Universal Suffrage.
+	internal static bool WouldRevolt(Player player, Government government) =>
+		government is { warWeariness: >= 2, transitionType: false }
+		&& player.playerRelationships.Values.Any(r => r.AtWar() && r.warWearinessPoints > 90);
+
+	private static int Percent(int level, int points) {
+		if (level <= 0 || points <= TOLERATED_POINTS) return 0;
+		if (level >= 2) return points <= 60 ? 50 : 100;
+		return points <= 60 ? 25 : points <= 120 ? 50 : 100;
+	}
+
+	// Peace negotiations compare unrest with and without a particular front.
 	public static int UnhappyPercent(Player player, PlayerRelationship excluding = null) {
 		int level = player.government?.warWeariness ?? 0;
-		if (level <= 0) {
-			return 0;
-		}
-
-		int points = player.playerRelationships.Values.Where(r => r != excluding && r.AtWar()).Sum(r => r.warWearinessPoints);
-		int percent = (points - TOLERATED_POINTS) * UNHAPPY_PERCENT_PER_POINT * level;
-		return Math.Clamp(percent, 0, MAX_UNHAPPY_PERCENT);
+		int total = 0;
+		foreach (var r in player.playerRelationships.Values)
+			if (r != excluding && r.AtWar()) total += Percent(level, r.warWearinessPoints);
+		return Math.Min(100, total);
 	}
 
-	// The number of citizens in the city made unhappy by war weariness.
+	// Round each front separately, then apply city-wide relief. War happiness
+	// also works under governments immune to weariness.
+	public static int HappyCitizens(City city) {
+		int count = city.residents.Count;
+		if (count < 4) return 0;
+		int fronts = city.owner.playerRelationships.Values.Count(r => r.AtWar() && r.warWearinessPoints < 0);
+		return Math.Min(count, fronts * (count / 4));
+	}
+
 	public static int UnhappyCitizens(City city) {
-		int percent = UnhappyPercent(city.owner);
-		if (percent == 0) {
-			return 0;
-		}
-
-		bool reduced = city.ActiveBuildings().Any(b => b.reducesWarWeariness)
-			|| city.owner.OwnsBuilding(b => b.HasWonderFlag(SaveBuilding.WonderFlag.ReducesWarWearinessAllCities));
-		if (reduced) {
-			percent /= 2;
-		}
-		return city.residents.Count * percent / 100;
-	}
-
-	private static void AddPoints(Player player, Player enemy, int points) {
-		if (player.isBarbarians || enemy.isBarbarians) {
-			return;
-		}
-		if (PlayerRelationship.TryGetRelationship(player, enemy, out PlayerRelationship relationship)) {
-			relationship.warWearinessPoints += points;
-		}
+		int level = city.owner.government?.warWeariness ?? 0;
+		if (level <= 0) return 0;
+		int count = city.residents.Count;
+		int unhappy = 0;
+		foreach (var r in city.owner.playerRelationships.Values)
+			if (r.AtWar()) unhappy += count * Percent(level, r.warWearinessPoints) / 100;
+		if (unhappy == 0) return 0;
+		if (city.ActiveBuildings().Any(b => b.reducesWarWeariness)) unhappy -= count / 4;
+		if (city.owner.OwnsBuilding(b => b.HasWonderFlag(SaveBuilding.WonderFlag.ReducesWarWearinessAllCities))) unhappy--;
+		return Math.Clamp(unhappy, 0, count);
 	}
 }

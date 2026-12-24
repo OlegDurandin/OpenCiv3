@@ -176,6 +176,7 @@ internal static class DomesticAI {
 		bool bestSolvent = false, currentSolvent = false;
 		double bestValue = double.NegativeInfinity, currentValue = double.NegativeInfinity;
 		foreach (var government in choices) {
+			if (WarWeariness.WouldRevolt(player, government)) continue;
 			var forecast = Forecast(player, game, government);
 			double value = GovernmentValue(player, game, government, war, forecast);
 			bool solvent = forecast.Balance >= 0;

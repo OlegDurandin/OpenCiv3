@@ -568,7 +568,7 @@ public partial class MapUnit {
 
 		// Battles with a privateer are fought without a war, so they don't tire anyone of war.
 		if (result != CombatResult.Impossible && !attacker.owner.IsAtPeaceWith(defender.owner)) {
-			WarWeariness.OnBattle(attacker.owner, defender.owner);
+			WarWeariness.OnBattle(attacker.owner, defender.owner, result == CombatResult.AttackerKilled);
 		}
 
 		// Only kills count; retreats don't. The unit that fought last counts
@@ -660,6 +660,8 @@ public partial class MapUnit {
 		foreach (MapUnit mu in tile.unitsOnTile.Where(u => !u.IsCombatUnit() && !u.owner.IsAtPeaceWith(attacker.owner)).ToList()) {
 			// Await so each animation plays out, in order, before the unit is removed or changes hands.
 			await mu.animateAsync(canCapture ? MapUnit.AnimatedAction.CAPTURE : MapUnit.AnimatedAction.DEATH);
+
+			WarWeariness.OnLoss(mu.owner, attacker.owner);
 
 			// Settler case, make workers equal to population cost
 			if (canCapture && mu.unitType.isSettler) {

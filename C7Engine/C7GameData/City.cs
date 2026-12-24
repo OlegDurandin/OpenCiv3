@@ -1332,7 +1332,7 @@ namespace C7GameData {
 			if (turnsOfUnhappinessDueToDrafting > 0) {
 				contentToHappyMoves -= (turnsOfUnhappinessDueToDrafting - 1) / Math.Max(1, gameData.rules.TurnPenaltyForEachDraftedCitizen) + 1;
 			}
-			contentToHappyMoves -= WarWeariness.UnhappyCitizens(this);
+			contentToHappyMoves += WarWeariness.HappyCitizens(this) - WarWeariness.UnhappyCitizens(this);
 			contentToHappyMoves -= confusedCitizens;
 			contentToHappyMoves -= Resistance.HomeCountryUnhappiness(this, gameData);
 
