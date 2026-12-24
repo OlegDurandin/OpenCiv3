@@ -106,6 +106,9 @@ public partial class MainMenu : Node {
 	}
 
 	private bool ClassicGraphicsAvailable() {
+		if (OS.HasFeature("ios"))
+			return GamePaths.HasImportedMedia();
+
 		if (string.IsNullOrEmpty(Util.Civ3Root)) {
 			return false;
 		}

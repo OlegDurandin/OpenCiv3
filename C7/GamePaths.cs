@@ -79,6 +79,14 @@ public static class GamePaths {
 	public static string LogFilePath => Path.Combine(WritableDir, "log.txt");
 
 	public static string GameModesDir => Path.Combine(BaseDir, "Lua");
+	public static bool HasImportedMedia() {
+		// The transfer tool writes the rules file last, after copying all media.
+		return File.Exists(DefaultBicPath)
+			&& Util.FileExistsIgnoringCase(Util.Civ3Root, "Art/buttonsFINAL.pcx") != null
+			&& Util.FileExistsIgnoringCase(Util.Civ3Root, "Art/Terrain/xtgc.pcx") != null
+			&& Util.FileExistsIgnoringCase(Util.Civ3Root, "Conquests/Text/PediaIcons.txt") != null;
+	}
+
 	public static GameMode.Config basic = new("civ3");
 	public static GameMode.Config standalone = new("civ3", ["standalone"]);
 

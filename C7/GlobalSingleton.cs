@@ -32,11 +32,16 @@ public partial class GlobalSingleton : Node {
 		// We can't rely on the working directory to point at the game.
 		C7Settings.SettingsFilePath = GamePaths.SettingsFilePath;
 
-		if (OS.HasFeature("ios") || C7Settings.UseStandaloneMode()) {
-			ActivateGameMode(GamePaths.standalone);
-		} else {
-			ActivateGameMode(GamePaths.basic);
+		bool standalone = C7Settings.UseStandaloneMode();
+		if (OS.HasFeature("ios")) {
+			// A standalone launch saves useStandaloneMode=true. Prefer a new
+			// import once, then respect the graphics toggle in the main menu.
+			bool available = GamePaths.HasImportedMedia();
+			bool seen = C7Settings.GetBoolOrDefault(C7Settings.Locations.SectionName, "ipadMediaFound", false);
+			standalone = !available || (seen && standalone);
+			C7Settings.SetBool(C7Settings.Locations.SectionName, "ipadMediaFound", available);
 		}
+		ActivateGameMode(standalone ? GamePaths.standalone : GamePaths.basic);
 	}
 
 	public override void _Ready() {

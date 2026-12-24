@@ -1,6 +1,6 @@
 # OpenCiv3 on iPad
 
-This experimental build targets a physical iPad in landscape orientation. It starts with the standalone OpenCiv3 art and rules. It does not import a desktop installation, existing saves, or account settings. The in-game encyclopedia uses generated statistics when the original text is unavailable.
+This experimental build targets a physical iPad in landscape orientation. It starts with the standalone OpenCiv3 art and rules. You can optionally transfer media from a local Civilization III Complete installation. The in-game encyclopedia uses generated statistics when the original text is unavailable.
 
 ## Build on macOS
 
@@ -26,6 +26,19 @@ The Godot 4.4.1 .NET archive tested here contains an x86_64 simulator engine eve
 2. Connect and unlock your iPad, confirm trust if asked and follow Apple's [Developer Mode instructions](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device).
 3. Select the **OpenCiv3** target, then **Signing & Capabilities**. Enable automatic signing and select your **Personal Team**. If the bundle identifier is unavailable, choose your own unique identifier. Keep it the same for subsequent installs.
 4. Choose the iPad as the run destination and press **⌘R**. For a [free personal team](https://developer.apple.com/help/account/basics/about-your-developer-account), repeat the install from the same project after the seven-day provisioning profile expires. Keep the existing app installed to preserve local saves.
+
+## Transfer your Civilization III Complete media
+
+Install OpenCiv3 first. Save your game, connect and unlock the iPad, then run these commands on the Mac from the repository root. Replace the example path and device ID. If you changed the bundle identifier in Xcode, add `--bundle YOUR_BUNDLE_ID`.
+
+```sh
+xcrun devicectl list devices
+/usr/bin/python3 scripts/ipad-media.py "/path/to/Civilization III" --device YOUR_DEVICE_ID
+```
+
+The script stages about 1.6 GiB in a temporary directory on the Mac. It copies Art, Text and Sounds from the base game, Play the World and Conquests to `Documents/Civ3` inside the app, then copies `Conquests/conquests.biq`. It leaves settings and saves in place. The media stays outside the Xcode project and the repository.
+
+Restart OpenCiv3 after the transfer. The first launch with imported media selects it automatically. Use the main menu to switch back to OpenCiv3 graphics. The app remembers your choice. If the initial transfer is interrupted, rerun the same command.
 
 ## Map controls
 

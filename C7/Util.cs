@@ -13,6 +13,10 @@ public partial class Util {
 	static public string Civ3Root = GetCiv3Path();
 
 	static public string GetCiv3Path() {
+		// The iOS sandbox root can change when the app is updated.
+		if (OS.HasFeature("ios"))
+			return System.IO.Path.Combine(GamePaths.WritableDir, "Civ3");
+
 		string path = C7Settings.GetSettingValue(C7Settings.Locations.SectionName, C7Settings.Locations.Civ3InstallDir);
 		if (path != null) return path;
 
