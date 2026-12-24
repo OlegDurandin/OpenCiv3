@@ -10,7 +10,7 @@ namespace EngineTests.GameData;
 // Civ3's cultural conversion: a city can defect to a civilization of greater
 // culture. The chance follows the formula Firaxis gave the community:
 // [(foreign citizens + foreign squares) * historic culture * disorder/WLTKD
-//  * culture ratio * capital distance ratio - garrison] / 2000.
+//  * culture ratio - garrison] * capital distance ratio / 2000.
 public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 	private readonly C7GameData.GameData gameData;
 	private readonly Player us;
@@ -153,22 +153,44 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 	public void EachLandCombatUnitInTheCitySubtractsAPoint() {
 		AddForeigners(border, us, 2);
 		double ungarrisoned = Chance();
+		double distanceRatio = Math.Min(4, border.location.DistanceTo(theirCapital.location) / 4.0);
 
 		Spawn(them, "Spearman", border.location);
-		Assert.Equal(ungarrisoned - 1.0 / 2000, Chance(), 9);
+		Assert.Equal(ungarrisoned - distanceRatio / 2000, Chance(), 9);
 
 		// A worker is no garrison.
 		Spawn(them, "Worker", border.location);
-		Assert.Equal(ungarrisoned - 1.0 / 2000, Chance(), 9);
+		Assert.Equal(ungarrisoned - distanceRatio / 2000, Chance(), 9);
 	}
 
 	[Fact]
-	public void AStrongGarrisonPreventsTheFlip() {
-		AddForeigners(border, us, 1);
-		for (int i = 0; i < 200; ++i) {
+	public void DistanceDoesNotChangeTheGarrisonNeededToPreventAFlip() {
+		AddForeigners(border, us, 2);
+		ourCapital.perPlayerCulture[us] = theirCapital.perPlayerCulture[them] = 100;
+		border.perPlayerCulture[them] = 0;
+		int squares = border.location.GetTilesWithinRankDistance(gameData.rules.MaxRankOfWorkableTiles)
+			.Count(t => t != border.location && t.OwningPlayer() == us);
+		for (int i = 0; i < squares + 1; ++i)
 			Spawn(them, "Spearman", border.location);
-		}
+		Assert.True(Chance() > 0);
+		Spawn(them, "Spearman", border.location);
 		Assert.Equal(0, Chance());
+	}
+
+	[Fact]
+	public void ReturningCitizensResumeWorkWithoutAGarrison() {
+		AddForeigners(border, us, 1);
+		CityResident returning = border.residents.Last();
+		CityResident foreign = border.residents.First();
+		Resistance.StartResisting(returning);
+		Resistance.StartResisting(foreign);
+
+		CityInteractions.FlipCity(border, us);
+
+		Assert.False(returning.isResisting);
+		Assert.Same(returning, returning.tileWorked.personWorkingTile);
+		Assert.True(foreign.isResisting);
+		Assert.Equal(0, CultureFlip.Garrison(border));
 	}
 
 	[Fact]
@@ -220,6 +242,8 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 	public void ConversionsCanBeTurnedOff() {
 		AddForeigners(border, us, 4);
 		gameData.rules.AllowCulturalConversions = false;
+		Assert.Equal(0, Chance());
+		Assert.Null(CultureFlip.MostLikely(border, gameData).player);
 		C7GameData.GameData.rng = new FixedRandom(0);
 		CultureFlip.CheckAllCities(gameData);
 		Assert.Equal(them, border.owner);

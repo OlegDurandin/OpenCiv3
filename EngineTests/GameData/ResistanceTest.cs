@@ -317,12 +317,12 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 	[Fact]
 	public void ResistersCountTwiceTowardsACultureFlip() {
-		Grow(target, us, 2);
+		gameData.rules.AllowCulturalConversions = true;
+		Grow(target, us, 1);
 		double before = CultureFlip.Chance(target, us);
-		MakeResisters(target, 1);
-		CityResident resister = target.residents.First(r => r.isResisting);
-		resister.nationality = us.civilization;
+		Assert.True(before > 0);
+		Resistance.StartResisting(target.residents.Single(r => r.nationality == us.civilization));
 
-		Assert.True(CultureFlip.Chance(target, us) > before);
+		Assert.Equal(2 * before, CultureFlip.Chance(target, us), 9);
 	}
 }

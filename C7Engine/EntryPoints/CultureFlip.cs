@@ -14,7 +14,7 @@ namespace C7Engine {
 	// gave the Civ3 community (Soren Johnson via Dan Magaha, CivFanatics,
 	// "Culture-Flipping Exposed", and the Civ3 FAQ):
 	//
-	//   chance = [(F + T) * C * H * (their culture / our culture) * distance - G] / 2000
+	//   chance = [(F + T) * C * H * (their culture / our culture) - G] * distance / 2000
 	//
 	// - F: the city's citizens of the other civilization's nationality,
 	//   resisters counting twice.
@@ -42,7 +42,7 @@ namespace C7Engine {
 		// turn.
 		public static double Chance(City city, Player other) {
 			Player owner = city.owner;
-			if (other == owner || other.isBarbarians || owner.isBarbarians || other.defeated || city.IsCapital()) {
+			if (!owner.rules.AllowCulturalConversions || other == owner || other.isBarbarians || owner.isBarbarians || other.defeated || city.IsCapital()) {
 				return 0;
 			}
 			City ourCapital = owner.cities.Find(c => c.IsCapital());
@@ -71,8 +71,10 @@ namespace C7Engine {
 				points /= 2;
 			}
 			points *= (double)Math.Max(1, TotalCulture(other)) / Math.Max(1, TotalCulture(owner));
-			points *= DistanceRatio(city, ourCapital, theirCapital);
+			// Distance changes the remaining risk, never the number of troops
+			// needed to suppress a flip (https://civfanatics.com/civ3/faq/).
 			points -= Garrison(city);
+			points *= DistanceRatio(city, ourCapital, theirCapital);
 
 			return Math.Clamp(points / owner.rules.CultureFlipDivisor, 0, 1);
 		}

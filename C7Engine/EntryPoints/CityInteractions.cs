@@ -177,6 +177,13 @@ namespace C7Engine {
 			// happen before choosing production, which looks at the network.
 			gameData.InvalidateCachedTradeNetwork();
 
+			// Returning to their own civilization ends these citizens' resistance
+			// even when the previous garrison was lost in a cultural conversion.
+			foreach (CityResident resident in city.residents.Where(r => r.isResisting && r.nationality == newOwner.civilization)) {
+				resident.isResisting = false;
+				CityTileAssignmentAI.AssignNewCitizenToTile(gameData, resident);
+			}
+
 			// Change production to something the new owner would be able to build
 			city.SetItemBeingProduced(ChooseProducible.Choose(city, newOwner));
 
