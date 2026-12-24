@@ -51,8 +51,10 @@ public static class CityTileAssignmentAI {
 			city.AddCitizen(worker);
 			Assign(game, worker, manageMoods, workers.Count, tiles, role);
 		}
-		if (manageMoods)
+		if (manageMoods) {
+			AvoidUnsustainableGrowth(game, city, tiles);
 			AssignSpecialists(game, city, workers, role);
+		}
 	}
 
 	private static void Assign(GameData game, CityResident resident, bool manageMoods, int totalResidents, List<Output> tiles, CityRole role) {
@@ -84,8 +86,7 @@ public static class CityTileAssignmentAI {
 		}
 
 		if (best != Tile.NONE) {
-			resident.tileWorked = best;
-			best.personWorkingTile = resident;
+			Work(resident, best);
 		} else {
 			resident.citizenType = city.owner.GetKnownSpecialists(game).MaxBy(t => t.Luxuries) ?? resident.citizenType;
 		}
@@ -115,6 +116,35 @@ public static class CityTileAssignmentAI {
 			&& city.residents.Count - city.ResisterCount() >= totalResidents);
 	}
 
+	// With one spare food and no unworked food left, the next citizen
+	// would immediately put the town in deficit. Fill the granary first,
+	// then try to hold at break-even until a new field becomes available.
+	private static void AvoidUnsustainableGrowth(GameData game, City city, List<Output> tiles) {
+		if (city.owner.isHuman || city.Governor != GovernorFocus.Manual || city.owner.government.transitionType
+				|| city.itemBeingProduced?.populationCost > 0 || city.ResisterCount() > 0
+				|| city.foodStored != city.FoodNeededToGrow() - 1 || !city.CanGrowPopulationBy(1, game)
+				|| city.FoodGrowthPerTurn() != 1 || tiles.Any(t => t.Tile.personWorkingTile == null && t.Food > 0))
+			return;
+
+		var field = tiles.Where(t => t.Food == 1 && t.Tile.personWorkingTile != null)
+			.OrderBy(t => t.Score(0, city.Governor)).FirstOrDefault().Tile;
+		if (field == null)
+			return;
+		var worker = field.personWorkingTile;
+		var specialist = city.owner.GetKnownSpecialists(game).MaxBy(t => t.Luxuries);
+		if (specialist == null)
+			return;
+		var original = worker.citizenType;
+		field.personWorkingTile = null;
+		worker.tileWorked = Tile.NONE;
+		worker.citizenType = specialist;
+		if (city.RecalculateCitizenMoods(game) == City.Mood.Unhappy) {
+			worker.citizenType = original;
+			Work(worker, field);
+			city.RecalculateCitizenMoods(game);
+		}
+	}
+
 	// Recheck each entertainer against the whole population. Keep those
 	// needed for order and give the others a job available under current techs.
 	private static void AssignSpecialists(GameData game, City city, List<CityResident> workers, CityRole role) {
@@ -140,6 +170,119 @@ public static class CityTileAssignmentAI {
 				break;
 			}
 		}
+	}
+
+	// Towns assign workers one at a time. A field in two city radii may
+	// still be occupied when the town that needs it most takes its turn.
+	internal static void ShareFoodTiles(Player player, GameData game) {
+		if (player.isHuman)
+			return;
+
+		// During a revolution the food penalty is temporary. Let the town
+		// use its own stores if they will last until the new government.
+		int turns = player.government.transitionType ? Math.Max(1, player.inAnarchyUntilTurn - game.turn) : 1;
+		foreach (var city in player.cities.Where(c => c.Governor == GovernorFocus.Manual && c.FoodGrowthPerTurn() < 0)
+				.OrderBy(c => c.foodStored + c.FoodGrowthPerTurn())) {
+			// Each successful move reduces the total deficit by at least one.
+			while (city.FoodGrowthPerTurn() < 0) {
+				if (player.government.transitionType && city.foodStored + turns * city.FoodGrowthPerTurn() >= 0)
+					break;
+				if (!TryImproveHarvest(city, game))
+					break;
+			}
+		}
+	}
+
+	private readonly record struct Exchange(CityResident Farmer, Tile Field, Tile Replacement, int Gain, double Score);
+
+	private static bool TryImproveHarvest(City city, GameData game) {
+		var farmers = city.residents.Where(r => r.IsLaborer && r.tileWorked != Tile.NONE)
+			.Select(r => Evaluate(r.tileWorked, city)).ToList();
+		if (farmers.Count == 0)
+			return false;
+		int deficit = -city.FoodGrowthPerTurn();
+		bool urgent = city.foodStored < deficit;
+		var choices = new List<Exchange>();
+		foreach (var field in city.GetWorkableTiles()) {
+			var other = field.personWorkingTile;
+			var neighbor = other?.city;
+			if (other != null && (!other.IsLaborer || neighbor == city || neighbor.owner != city.owner
+					|| neighbor.Governor != GovernorFocus.Manual))
+				continue;
+
+			var harvest = Evaluate(field, city);
+			if (!farmers.Any(f => f.Food < harvest.Food))
+				continue;
+			var alternatives = neighbor?.GetWorkableTiles();
+			int spare = neighbor?.FoodGrowthPerTurn() ?? 0;
+			if (spare < 0)
+				continue;
+			var given = neighbor == null ? default : Evaluate(field, neighbor);
+			foreach (var current in farmers) {
+				var farmer = current.Tile.personWorkingTile;
+				int gain = Math.Min(deficit, harvest.Food - current.Food);
+				if (gain <= 0)
+					continue;
+				double score = harvest.Score(0, city.Governor) - current.Score(0, city.Governor);
+				if (neighbor == null) {
+					choices.Add(new(farmer, field, null, gain, score));
+					continue;
+				}
+
+				foreach (var tile in alternatives) {
+					if (tile.personWorkingTile != null && tile.personWorkingTile != farmer)
+						continue;
+					var received = Evaluate(tile, neighbor);
+					// Keep the other town growing while this one has reserves.
+					if (spare + received.Food < given.Food
+							|| (!urgent && spare > 0 && spare + received.Food == given.Food && neighbor.CanGrowPopulationBy(1, game)))
+						continue;
+					choices.Add(new(farmer, field, tile, gain,
+						score + received.Score(0, neighbor.Governor) - given.Score(0, neighbor.Governor)));
+				}
+			}
+		}
+
+		return choices.OrderByDescending(c => c.Gain).ThenByDescending(c => c.Score)
+			.Any(choice => TryExchange(choice, urgent, game));
+	}
+
+	// Compare actual output after corruption and waste. Only accept losses
+	// when there is too little food stored to cover the next turn.
+	private static bool TryExchange(Exchange choice, bool urgent, GameData game) {
+		var city = choice.Farmer.city;
+		var original = choice.Farmer.tileWorked;
+		var other = choice.Field.personWorkingTile;
+		int Trade() => city.UsefulTileCommerce() + (other?.city.UsefulTileCommerce() ?? 0);
+		int Shields() => city.CurrentProductionYield().useful + (other?.city.CurrentProductionYield().useful ?? 0);
+		int trade = urgent ? 0 : Trade();
+		int shields = urgent ? 0 : Shields();
+
+		original.personWorkingTile = null;
+		Work(choice.Farmer, choice.Field);
+		if (other != null)
+			Work(other, choice.Replacement);
+
+		// Moving a worker can cost luxury income in either city.
+		if ((urgent || (Trade() >= trade && Shields() >= shields))
+				&& city.RecalculateCitizenMoods(game) != City.Mood.Unhappy
+				&& other?.city.RecalculateCitizenMoods(game) != City.Mood.Unhappy)
+			return true;
+
+		choice.Field.personWorkingTile = null;
+		if (other != null) {
+			choice.Replacement.personWorkingTile = null;
+			Work(other, choice.Field);
+		}
+		Work(choice.Farmer, original);
+		other?.city.RecalculateCitizenMoods(game);
+		city.RecalculateCitizenMoods(game);
+		return false;
+	}
+
+	private static void Work(CityResident resident, Tile tile) {
+		resident.tileWorked = tile;
+		tile.personWorkingTile = resident;
 	}
 
 	private static int FoodSurplusTarget(City city, int totalResidents) {

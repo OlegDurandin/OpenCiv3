@@ -39,8 +39,41 @@ public partial class WorkerAI {
 			return null;
 		return new WorkerAIData {
 			destination = tile, workerMove = job, pathToDestination = path,
-			irrigationChain = chain, connectingRoad = chain == null
+			irrigationChain = chain, connectingRoad = job.ProvidesRoad()
 		};
+	}
+
+	// A town surrounded by mines or mountains may need a new farm.
+	// Only irrigate a spare square if it will beat a current assignment.
+	private static bool WouldImproveHarvest(City city, Tile field, Terraform job) {
+		if (city.FoodGrowthPerTurn() >= 0 || city.Governor != GovernorFocus.Manual
+				|| field.personWorkingTile != null || field.overlays.GetReplacementTarget(job) != null)
+			return false;
+		int food = field.PreviewImprovement(job.Improvement).FoodYield(city).yield;
+		return food > field.FoodYield(city).yield && city.residents.Any(r =>
+			r.IsLaborer && r.tileWorked != Tile.NONE && r.tileWorked.FoodYield(city).yield < food);
+	}
+
+	private static WorkerAIData IrrigateSpareField(MapUnit worker, HashSet<Tile> reserved) {
+		var job = worker.unitType.terraformActions.FirstOrDefault(t => t.Improvement?.key == Tile.TileOverlays.IRRIGATION);
+		if (job == null)
+			return null;
+		foreach (var city in worker.owner.cities.Where(c => c.location.continent == worker.location.continent
+				&& c.FoodGrowthPerTurn() < 0).OrderBy(c => c.foodStored)) {
+			foreach (var tile in city.GetWorkableTiles().OrderBy(t => t.DistanceTo(worker.location))) {
+				if (reserved.Contains(tile) || tile.DistanceTo(worker.location) > 4 || !Accessible(worker, tile)
+						|| !worker.CanPerformTerraformAction(job, tile) || !WouldImproveHarvest(city, tile, job)
+						|| job.CalculateAIScore(worker.owner, tile) <= 0)
+					continue;
+				var plan = RouteJob(worker, job, tile);
+				if (plan == null)
+					continue;
+				plan.relieveShortage = true;
+				plan.farmFor = city;
+				return plan;
+			}
+		}
+		return null;
 	}
 
 	// Search backwards from a dry field. Only the square at the water end

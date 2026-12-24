@@ -59,7 +59,8 @@ namespace C7Engine {
 				}
 			}
 			var urgent = GetPlanToImproveNearestUnimproved(unit, player, foodShortages, relieveShortage: true)
-				?? Irrigate(unit, foodShortages, reserved);
+				?? Irrigate(unit, foodShortages, reserved)
+				?? (foodShortages.Count > 0 && !player.isHuman ? IrrigateSpareField(unit, reserved) : null);
 			if (urgent != null)
 				return urgent;
 
@@ -126,6 +127,11 @@ namespace C7Engine {
 			if (unit.location == data.destination) {
 				// Recheck before breaking ground. The city may have lost the
 				// square or recovered while this worker was travelling.
+				if (unit.WorkerJob == null && data.farmFor != null
+						&& (data.farmFor.owner != player || !player.cities.Contains(data.farmFor)
+							|| !data.farmFor.GetWorkableTiles().Contains(unit.location)
+							|| !WouldImproveHarvest(data.farmFor, unit.location, data.workerMove)))
+					return UnitAI.Result.Done;
 				if (unit.WorkerJob == null && data.irrigationChain is { } chain) {
 					// A link may give no local food under despotism. Its value
 					// comes from the field downstream, not its own yield.

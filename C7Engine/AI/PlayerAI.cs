@@ -1003,6 +1003,7 @@ namespace C7Engine {
 
 			// Fix up any remaining unhappy cities.
 			FixRemainingUnhappyCities(player);
+			CityTileAssignmentAI.ShareFoodTiles(player, EngineStorage.gameData);
 			RelieveFoodShortages(player, EngineStorage.gameData, MAX_AI_LUXURY_SLIDER);
 
 			DomesticAI.TrimLuxuryBudget(player, EngineStorage.gameData);

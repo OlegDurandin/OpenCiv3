@@ -103,6 +103,29 @@ public class WorkerImprovementTest : IClassFixture<SaveGameFixture> {
 		Assert.NotSame(mine, WorkerAI.MakeAiData(Worker(field), player)?.workerMove);
 	}
 
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task IrrigatesAnUnusedFieldOnlyWhileTheTownNeedsIt(bool recovered) {
+		player.isHuman = false;
+		CreateShortage();
+		var forest = city.location.neighbors.Values.First(t => t != field && t != mountain);
+		SetTerrain(forest, "forest");
+		Work(city.residents.First(), forest);
+		Assert.Equal(-1, city.FoodGrowthPerTurn());
+		var worker = Worker(field);
+		var plan = WorkerAI.MakeAiData(worker, player);
+		Assert.Same(city, plan.farmFor);
+		Assert.Same(field, plan.destination);
+		Assert.Same(irrigation, plan.workerMove);
+		if (recovered)
+			SetTerrain(mountain, "grassland");
+		C7GameData.UnitAI ai = new WorkerAI(plan);
+		await ai.PlayTurn(player, worker);
+		Assert.Same(recovered ? null : irrigation, worker.WorkerJob);
+		Assert.Null(field.personWorkingTile);
+	}
+
 	[Fact]
 	public async Task MovesToHungryFieldBeforeMiningTheCurrentMountain() {
 		CreateShortage();

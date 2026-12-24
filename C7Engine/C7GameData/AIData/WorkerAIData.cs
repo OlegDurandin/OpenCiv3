@@ -8,6 +8,7 @@ namespace C7GameData.AIData {
 		// Cleaning up pollution and nothing else (Civ3's Shift-D).
 		public bool pollutionOnly;
 		public bool relieveShortage;
+		public City farmFor;
 		// Only the next job is issued. Replan the rest when it finishes.
 		public bool connectingRoad;
 		public List<Tile> irrigationChain;

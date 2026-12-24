@@ -64,6 +64,11 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int atRisk = 0, insufficientTiles = 0, withEntertainers = 0;
 		int shortOnWorkers = 0, withoutEntertainers = 0;
 		long lostCommerce = 0, lostShields = 0;
+		var sizes = new Dictionary<ID, int>();
+		var irrigation = game.terrainImprovements.First(i => i.key == Tile.TileOverlays.IRRIGATION);
+		int anarchy = 0, afterGrowth = 0, shared = 0, water = 0;
+		int remote = 0, remoteHunger = 0, remoteLand = 0;
+		long remoteProduction = 0, remoteWaste = 0, remoteCorruption = 0;
 		int towns = 0, connected = 0, sources = 0, linked = 0, irrigated = 0;
 		long population = 0, production = 0, research = 0;
 		int budgets = 0, insolvent = 0, researching = 0, stalled = 0;
@@ -111,22 +116,36 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			foreach (var city in game.cities) {
 				cityTurns++;
 				int surplus = city.FoodGrowthPerTurn();
+				bool province = city.rankIndex >= 10 && !city.owner.government.transitionType;
 				if (surplus < 0) {
 					hunger++;
 					if (city.foodStored + surplus < 0 && city.residents.Count > 1) atRisk++;
 					if (city.residents.Any(r => r.citizenType.Luxuries > 0)) withEntertainers++;
 					// Upper bound ignoring moods, without taking a neighbour's workers.
-					var fields = city.GetWorkableTiles()
-						.Where(t => t.personWorkingTile == null || t.personWorkingTile.city == city)
-						.Select(t => t.FoodYield(city).yield).OrderDescending().ToArray();
+					var radius = city.GetWorkableTiles();
+					var available = radius.Where(t => t.personWorkingTile == null || t.personWorkingTile.city == city).ToList();
+					var fields = available.Select(t => t.FoodYield(city).yield).OrderDescending().ToArray();
 					int needed = city.FoodConsumedPerTurn() - city.location.FoodYield(city).yield;
-					if (fields.Take(city.residents.Count - city.ResisterCount()).Sum() < needed) {
+					int workers = city.residents.Count - city.ResisterCount();
+					if (fields.Take(workers).Sum() < needed) {
 						insufficientTiles++;
+						if (province) remoteLand++;
+						if (city.owner.government.transitionType) anarchy++;
+						if (sizes.TryGetValue(city.id, out int size) && city.residents.Count > size) afterGrowth++;
+						// Independent upper bounds. Neither assumes a neighbour
+						// can spare a field or a worker can reach it immediately.
+						if (radius.Select(t => t.FoodYield(city).yield).OrderDescending().Take(workers).Sum() >= needed)
+							shared++;
+						if (available.Select(t => t.CanBeIrrigated(irrigation, city.owner)
+							? t.PreviewImprovement(irrigation).FoodYield(city).yield : t.FoodYield(city).yield)
+							.OrderDescending().Take(workers).Sum() >= needed)
+							water++;
 					} else if (fields.Take(city.residents.Count(r => r.tileWorked != Tile.NONE)).Sum() < needed) {
 						shortOnWorkers++;
 						if (!city.residents.Any(r => r.citizenType.Luxuries > 0)) withoutEntertainers++;
 					}
 				}
+				sizes[city.id] = city.residents.Count;
 				if (city.isInCivilDisorder) disorder++;
 				if (city.itemBeingProduced is Inflow) wealth++;
 				population += city.residents.Count;
@@ -136,6 +155,13 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				research += commerce.beakers;
 				lostShields += shields.corrupt;
 				lostCommerce += commerce.corrupted;
+				if (province) {
+					remote++;
+					if (surplus < 0) remoteHunger++;
+					remoteProduction += shields.useful;
+					remoteWaste += shields.corrupt;
+					remoteCorruption += commerce.corrupted;
+				}
 				if (seen.TryGetValue(city.id, out Player previous)) {
 					if (previous != city.owner) ++changes;
 				} else {
@@ -168,6 +194,10 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		output.WriteLine($"Losses: {lostShields} shields, {lostCommerce} commerce (all city turns, including anarchy and disorder)");
 		output.WriteLine($"Food capacity: {insufficientTiles} short on land, {shortOnWorkers} short on workers "
 			+ $"({withoutEntertainers} without entertainers), {hunger - insufficientTiles - shortOnWorkers} other deficits");
+		output.WriteLine($"Land shortages: {anarchy} during anarchy, {afterGrowth} on growth, "
+			+ $"{shared} covered with shared fields, {water} with direct irrigation (overlapping groups)");
+		output.WriteLine($"Provinces: {remote} city turns, {remoteHunger} food deficits, {remoteLand} short on land, "
+			+ $"{remoteProduction} useful shields, {remoteWaste} wasted, {remoteCorruption} lost commerce (rank >= 10 outside anarchy)");
 		output.WriteLine($"Infrastructure: {connected}/{towns} towns linked to capital on same landmass, "
 			+ $"{linked}/{sources} owned sources in trade networks, {irrigated} worked irrigated tiles (every ten turns)");
 		foreach (var p in players)
