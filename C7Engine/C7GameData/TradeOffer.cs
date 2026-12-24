@@ -75,11 +75,12 @@ namespace C7GameData {
 			return result;
 		}
 
+		// These items change hands immediately and cannot be recalled.
+		internal bool HasUpfrontGoods() => (gold ?? 0) != 0 || techs.Count != 0 || worldMap || territoryMap
+			|| contacts.Count != 0 || cities.Count != 0 || workers.Count != 0;
+
 		// Whether nothing is offered, not counting a peace treaty.
-		public bool IsEmpty() {
-			return (gold ?? 0) == 0 && techs.Count == 0 && (goldPerTurn ?? 0) == 0 && resources.Count == 0
-				&& !worldMap && !territoryMap && contacts.Count == 0 && cities.Count == 0 && workers.Count == 0;
-		}
+		public bool IsEmpty() => !HasUpfrontGoods() && (goldPerTurn ?? 0) == 0 && resources.Count == 0;
 
 		// In mixed deals the payment might cover permanent items as well.
 		internal bool OnlyResourcesAndGold() => !partOfPeaceTreaty && !HasAgreements()

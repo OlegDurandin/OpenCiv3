@@ -185,8 +185,12 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		buyer.gold = 0;
 		buyer.dealsBroken = 1;
 		seller.gold = 100;
-		TradeOffer credit = new() { goldPerTurn = 5 };
-		TradeOffer goods = new() { resources = { wine } };
+		// A map changes hands at once, unlike an ongoing delivery of wine.
+		buyer.scienceRate = 0;
+		buyer.taxRate = 10;
+		Assert.True(Trade.MaxGoldPerTurn(buyer) >= 2);
+		TradeOffer credit = new() { goldPerTurn = 2 };
+		TradeOffer goods = new() { territoryMap = true };
 		Assert.Null(Negotiation.WhatWillYouGive(gameData, seller, buyer, credit));
 		Assert.Null(Negotiation.CounterOffer(gameData, seller, buyer, credit, goods));
 		Assert.Null(Negotiation.CounterOffer(gameData, seller, buyer, new(), goods));
@@ -508,6 +512,61 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void BothQuoteDirectionsIncludeScarcityInAnIncomingOffer() {
+		var metal = StrategicSupply(buyer, sellerCapital);
+		seller.knownTechs.Clear();
+		buyer.knownTechs.Clear();
+		int price = Trade.ResourceValue(gameData, metal, buyer) + Trade.DealDuration(gameData);
+		buyer.gold = price;
+		seller.gold = 0;
+		TradeOffer supply = new() { resources = { metal } };
+
+		var bid = Negotiation.WhatWillYouGive(gameData, buyer, seller, supply);
+		Assert.Equal(price, bid.gold);
+		var ask = Negotiation.WhatDoYouWant(gameData, buyer, seller, bid);
+		Assert.Contains(metal, ask.resources);
+		Assert.Null(ask.goldPerTurn);
+		Assert.True(buyer.WouldAcceptDealFrom(gameData, seller, ask, bid));
+	}
+
+	[Fact]
+	public void CreditCheckDistinguishesOngoingImportsFromUpfrontGoods() {
+		GiveSources(sellerCapital, wine, 2);
+		buyer.scienceRate = 0;
+		buyer.taxRate = 10;
+		buyer.gold = 0;
+		seller.gold = 500;
+		buyer.dealsBroken = 1;
+		TradeOffer supply = new() { resources = { wine } };
+		TradeOffer payment = new() { goldPerTurn = 2 };
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, payment, supply));
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, payment, new()));
+		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, payment, new() { gold = 1 }));
+		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, payment, new() { territoryMap = true }));
+		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, new() { resources = { silk } }, supply));
+
+		var quote = Negotiation.CounterOffer(gameData, seller, buyer, new(), supply).Value;
+		Assert.Equal(2, quote.otherGives.goldPerTurn);
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, quote.otherGives, quote.aiGives));
+		Assert.Contains(wine, Negotiation.WhatWillYouGive(gameData, seller, buyer, payment).resources);
+		// Adding a cash rebate must not turn a bigger stream of payments into a loan.
+		buyer.gold = 100;
+		payment.gold = 20;
+		supply.gold = 1;
+		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, payment, supply));
+	}
+
+	[Fact]
+	public void DirectOffersCheckBothSidesInstallmentBudgets() {
+		TradeOffer over = new() { goldPerTurn = Trade.MaxGoldPerTurn(buyer) + 1 };
+		TradeOffer cash = new() { gold = over.GoldEquivalentFor(gameData, seller) };
+		seller.gold = cash.gold.Value;
+		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, over, cash));
+		Assert.False(buyer.WouldAcceptDealFrom(gameData, seller, cash, over));
+		Assert.Null(Negotiation.CounterOffer(gameData, seller, buyer, over, cash));
+	}
+
+	[Fact]
 	public void AResourceSwapCompensatesTheMoreValuableSide() {
 		var metal = StrategicSupply(seller, buyerCapital);
 		GiveSources(sellerCapital, wine, 2);
@@ -547,16 +606,13 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
-	public void ReliableBuyerCanFinanceAGapWithoutSpendingItsEntireSurplus() {
+	public void BuyerCanPayInstallmentsForOngoingImportsEvenWithPoorCredit() {
 		GiveSources(sellerCapital, wine, 2);
 		buyer.scienceRate = 0;
 		buyer.taxRate = 10;
 		buyer.gold = 20;
 		Assert.True(Trade.MaxGoldPerTurn(buyer) >= 2);
 		buyer.dealsBroken = 1;
-		PlayerAI.AttemptResourceTrades(buyer, gameData);
-		Assert.False(Has(buyerCapital, wine));
-		buyer.dealsBroken = 0;
 		PlayerAI.AttemptResourceTrades(buyer, gameData);
 		Assert.True(Has(buyerCapital, wine));
 		Assert.Equal(1, buyer.AggregateFlows().toOtherCivs);

@@ -258,7 +258,7 @@ public partial class DealScreen : TextureRect {
 		if (opponentPlayer.WouldAcceptDealFrom(gD, humanPlayer, humanOffer, opponentOffer)) {
 			return LeaderLines.Say("AIWILLACCEPT", opponentPlayer, humanPlayer, gD, Tr("\"This deal is acceptable.\""));
 		}
-		if (Reputation.RefusesCredit(humanPlayer, humanOffer)) {
+		if (Reputation.RefusesCredit(humanPlayer, humanOffer, opponentOffer)) {
 			return LeaderLines.Say("AIREJECTBROKENDEAL", opponentPlayer, humanPlayer, gD,
 				Tr("\"You have broken your word before. We want payment now, not promises.\""));
 		}

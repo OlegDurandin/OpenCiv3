@@ -432,6 +432,23 @@ public class TreatiesTest {
 		Assert.Equal(inside, Treaties.Price(bystander, us, new TradeOffer { rightOfPassage = true }, gameData) == null);
 	}
 
+	[Theory]
+	[InlineData(0, 0, false)]
+	[InlineData(0, 1, true)]
+	[InlineData(2, 0, true)]
+	public void PassageReputationDependsOnStagedTroopsEvenWithoutATreaty(int attack, int defense, bool abuse) {
+		Arm(us, attack);
+		MapUnit unit = us.units.Single();
+		unit.unitType.defense = defense;
+		unit.location = new Tile(ID.FromString("tile-1")) { owningCity = new City { owner = them } };
+		us.DeclareWarOn(them, gameData.turn);
+
+		Assert.Equal(abuse, us.abusedRightOfPassage);
+		Assert.True(Reputation.TrustedWithCredit(us));
+		bystander.playerRelationships[us.id].attitudeMemory = -100;
+		Assert.Equal(abuse, Treaties.Price(bystander, us, new TradeOffer { rightOfPassage = true }, gameData) == null);
+	}
+
 	[Fact]
 	public void AttackingAPartnerBreaksEveryAgreement() {
 		Sign(new TradeOffer() { rightOfPassage = true, mutualProtection = true });

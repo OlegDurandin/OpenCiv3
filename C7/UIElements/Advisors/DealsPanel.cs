@@ -65,8 +65,8 @@ public partial class DealsPanel : Panel {
 		if (Reputation.TrustedWithCredit(viewer)) {
 			return Localization.Tr("Our word is good: others trust us to pay over time.");
 		}
-		return TrPlural("We have broken our word {0} time: no one will take our payments over time. The next mark fades on turn {1}.",
-			"We have broken our word {0} times: no one will take our payments over time. The next mark fades on turn {1}.",
+		return TrPlural("We have broken our word {0} time: others will no longer extend us credit. The next mark fades on turn {1}.",
+			"We have broken our word {0} times: others will no longer extend us credit. The next mark fades on turn {1}.",
 			viewer.dealsBroken, gameData.turn + Reputation.TurnsUntilAMarkFades(viewer, gameData.turn));
 	}
 

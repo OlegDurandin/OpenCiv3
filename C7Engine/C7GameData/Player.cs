@@ -361,14 +361,11 @@ namespace C7GameData {
 		public void DeclareWarOn(Player other, int currentTurn, bool honoringTreaty = false) {
 			EnsureRelationshipExists(other);
 
-			// Check to see if there was a sneak attack - we consider a sneak
-			// attack any attack where the player's units were inside the
-			// borders of the civ they're declaring war on.
+			// Staging troops inside foreign borders costs future passage even
+			// without a signed agreement. Only a broken deal costs trade credit.
 			bool isSneakAttack = IsASneakAttackOn(other);
+			abusedRightOfPassage |= isSneakAttack && !honoringTreaty;
 
-			// TODO: take into account broken right of passage, or other deals, etc?
-			// Perhaps we need a dedicated method to calculate this.
-			//
 			// Refuse contact from the aggressor civ until enough turns have
 			// elapsed. The exact civ3 mechanism here is unknown, so we just
 			// pick some reasonable random number. To penalize sneak attacks we
@@ -376,7 +373,6 @@ namespace C7GameData {
 			int refuseContactUntilTurn = currentTurn + GameData.rng.Next(5, isSneakAttack ? 16 : 12);
 
 			var breaches = honoringTreaty ? default : Treaties.BreachesOnWar(this, other, currentTurn, isSneakAttack);
-			abusedRightOfPassage |= breaches.PassageAbuse;
 			if (!honoringTreaty && Reputation.WarBreaksDeals(this, other, breaches.Count)) {
 				Reputation.OnWordBroken(this, $"war on {other}");
 			}
@@ -398,7 +394,7 @@ namespace C7GameData {
 		}
 
 		private bool IsASneakAttackOn(Player other) =>
-			units.Any(unit => unit.location?.owningCity?.owner == other);
+			units.Any(unit => unit.location?.owningCity?.owner == other && unit.IsCombatUnit());
 
 		public bool WillAcceptCommunicationFrom(Player other, int currentTurn) {
 			EnsureRelationshipExists(other);

@@ -2979,11 +2979,11 @@ msgid "Our word is good: others trust us to pay over time."
 msgstr "Нашему слову верят: нам доверяют платежи на много ходов."
 
 #: res://UIElements/Advisors/DealsPanel.cs
-msgid "We have broken our word {0} time: no one will take our payments over time. The next mark fades on turn {1}."
-msgid_plural "We have broken our word {0} times: no one will take our payments over time. The next mark fades on turn {1}."
-msgstr[0] "Мы нарушили слово {0} раз: никто не примет от нас платежей на много ходов. Ближайшая метка снимется на ходу {1}."
-msgstr[1] "Мы нарушили слово {0} раза: никто не примет от нас платежей на много ходов. Ближайшая метка снимется на ходу {1}."
-msgstr[2] "Мы нарушили слово {0} раз: никто не примет от нас платежей на много ходов. Ближайшая метка снимется на ходу {1}."
+msgid "We have broken our word {0} time: others will no longer extend us credit. The next mark fades on turn {1}."
+msgid_plural "We have broken our word {0} times: others will no longer extend us credit. The next mark fades on turn {1}."
+msgstr[0] "Мы нарушили слово {0} раз: другие державы больше не дают нам в долг. Ближайшая метка снимется на ходу {1}."
+msgstr[1] "Мы нарушили слово {0} раза: другие державы больше не дают нам в долг. Ближайшая метка снимется на ходу {1}."
+msgstr[2] "Мы нарушили слово {0} раз: другие державы больше не дают нам в долг. Ближайшая метка снимется на ходу {1}."
 
 #. Air missions, as the Civ3 Civilopedia names them (C7Engine/Actions.cs)
 msgid "Bombing Mission"
