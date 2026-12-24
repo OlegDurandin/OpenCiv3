@@ -49,11 +49,14 @@ public partial class ProposalScreen : TextureRect {
 			Position = new Vector2(304, 563), Size = new Vector2(424, 132),
 			HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
 		};
+		// Four full-width replies share 132 px. Leave room for wrapping
+		// before scrolling becomes necessary in longer translations.
+		if (TouchUI.Enabled) TouchUI.SetRowHeight(scroll, 25);
 		AddChild(scroll);
 		var answers = new VBoxContainer {
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			CustomMinimumSize = new Vector2(0, 116),
-			Alignment = BoxContainer.AlignmentMode.End,
+			Alignment = TouchUI.Enabled ? BoxContainer.AlignmentMode.Center : BoxContainer.AlignmentMode.End,
 		};
 		answers.AddThemeConstantOverride("separation", 0);
 		scroll.AddChild(answers);

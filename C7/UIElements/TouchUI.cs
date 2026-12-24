@@ -5,6 +5,9 @@ using Godot;
 // scroll should grow their rows. Fixed panels get extra hit area instead.
 internal static class TouchUI {
 	internal static bool Enabled => OS.HasFeature("ios") && !Engine.IsEditorHint();
+	private const string RowHeight = "touch_row_height";
+
+	internal static void SetRowHeight(ScrollContainer list, int height) => list.SetMeta(RowHeight, height);
 
 	internal static void Configure(Node node) {
 		switch (node) {
@@ -32,7 +35,7 @@ internal static class TouchUI {
 			if (control is BaseButton && control.GetParent() is BoxContainer) {
 				Vector2 min = control.CustomMinimumSize;
 				if (scroller.VerticalScrollMode != ScrollContainer.ScrollMode.Disabled)
-					min.Y = Mathf.Max(38, min.Y);
+					min.Y = Mathf.Max(scroller.GetMeta(RowHeight, 38).AsInt32(), min.Y);
 				else if (scroller.HorizontalScrollMode != ScrollContainer.ScrollMode.Disabled)
 					min.X = Mathf.Max(40, min.X);
 				control.CustomMinimumSize = min;
