@@ -312,6 +312,59 @@ internal static class DomesticAI {
 				city.RecalculateCitizenMoods(game);
 	}
 
+	// Another player may have captured a city or broken a trade route
+	// since we chose the sliders. Give up only the necessary research steps.
+	internal static void CoverUnexpectedLoss(Player player, GameData game) {
+		if (player.isHuman || player.isBarbarians || player.cities.Count == 0
+				|| player.government.transitionType || player.scienceRate == 0)
+			return;
+		if (player.gold + player.CalculateGoldPerTurn() >= 0)
+			return;
+
+		do {
+			--player.scienceRate;
+			++player.taxRate;
+		} while (player.scienceRate > 0 && player.gold + player.CalculateGoldPerTurn() < 0);
+		if (player.scienceRate == 0)
+			AssignEmergencySpecialists(player, game, player.currentlyResearchedTech != null);
+	}
+
+	// Retire one outclassed regular at home when the peacetime economy
+	// cannot sustain its payroll. Keep two defenders and all military police.
+	internal static MapUnit SurplusGarrison(Player player, GameData game) {
+		if (player.isHuman || player.isBarbarians || player.cities.Count == 0
+				|| player.government.transitionType || player.campaign != null
+				|| player.scienceRate > 0 || PlayerRelationship.IsInAnyWar(player, game.players))
+			return null;
+		var budget = player.AggregateFlows();
+		if (budget.unitSupport <= 0 || budget.Netflows() >= 0 || player.gold + 5L * budget.Netflows() >= 0)
+			return null;
+
+		MapUnit best = null;
+		foreach (var city in player.cities) {
+			var guards = city.location.unitsOnTile.Where(u => u.owner == player && !u.IsLoaded()
+				&& u.CanDefendOnLand() && !u.IsArmy() && !u.unitType.isKing).ToList();
+			if (guards.Count < 3 || guards.Count(u => u.unitType.attack > 0) <= player.government.militaryPoliceLimit
+					|| city.location.GetTilesWithinRankDistance(2).Any(t => player.tileKnowledge.isActiveTile(t)
+						&& t.unitsOnTile.Any(u => u.owner != player && u.IsVisibleTo(player) && u.CanAttack())))
+				continue;
+			foreach (var guard in guards) {
+				var type = guard.unitType;
+				if (guard.IsCaptive() || type.isWorker || type.isSettler || type.isLeader || type.capacity > 0
+						|| type.bombard > 0 || type.nuclearWeapon || type.cruiseMissile || type.attack <= 0
+						|| (type.startsGoldenAge && !player.HasHadGA) || guard.hasAttackedThisTurn
+						|| guard.path?.PathLength() > 0 || guard.settlementTarget != null
+						|| guard.experienceLevel.baseHitPoints > game.defaultExperienceLevel.baseHitPoints)
+					continue;
+				if (guards.Any(u => u.unitType.defense > type.defense && u.unitType.attack >= type.attack
+						&& u.unitType.movement >= type.movement)
+						&& (best == null || type.shieldCost < best.unitType.shieldCost))
+					best = guard;
+			}
+		}
+		return best;
+	}
+
 	// At maximum taxes try to avert a forced sale or disbandment. Otherwise
 	// a scientist can keep research going at no net cost.
 	private static void AssignEmergencySpecialists(Player player, GameData game, bool researching) {

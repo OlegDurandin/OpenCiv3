@@ -187,15 +187,20 @@ public static class CityTileAssignmentAI {
 			while (city.FoodGrowthPerTurn() < 0) {
 				if (player.government.transitionType && city.foodStored + turns * city.FoodGrowthPerTurn() >= 0)
 					break;
-				if (!TryImproveHarvest(city, game))
-					break;
+				if (TryImproveHarvest(city, game))
+					continue;
+				// A neighbouring city can live on its stockpile while a
+				// starving town borrows a field for this harvest.
+				if (city.residents.Count > 1 && city.foodStored + city.FoodGrowthPerTurn() < 0)
+					TryImproveHarvest(city, game, borrow: true);
+				break;
 			}
 		}
 	}
 
 	private readonly record struct Exchange(CityResident Farmer, Tile Field, Tile Replacement, int Gain, double Score);
 
-	private static bool TryImproveHarvest(City city, GameData game) {
+	private static bool TryImproveHarvest(City city, GameData game, bool borrow = false) {
 		var farmers = city.residents.Where(r => r.IsLaborer && r.tileWorked != Tile.NONE)
 			.Select(r => Evaluate(r.tileWorked, city)).ToList();
 		if (farmers.Count == 0)
@@ -224,6 +229,8 @@ public static class CityTileAssignmentAI {
 				if (gain <= 0)
 					continue;
 				double score = harvest.Score(0, city.Governor) - current.Score(0, city.Governor);
+				if (borrow && (neighbor == null || gain + city.foodStored < deficit))
+					continue;
 				if (neighbor == null) {
 					choices.Add(new(farmer, field, null, gain, score));
 					continue;
@@ -234,8 +241,9 @@ public static class CityTileAssignmentAI {
 						continue;
 					var received = Evaluate(tile, neighbor);
 					// Keep the other town growing while this one has reserves.
-					if (spare + received.Food < given.Food
-							|| (!urgent && spare > 0 && spare + received.Food == given.Food && neighbor.CanGrowPopulationBy(1, game)))
+					int balance = spare + received.Food - given.Food;
+					if (borrow ? balance >= 0 || neighbor.foodStored < -3 * balance
+							: balance < 0 || (!urgent && spare > 0 && balance == 0 && neighbor.CanGrowPopulationBy(1, game)))
 						continue;
 					choices.Add(new(farmer, field, tile, gain,
 						score + received.Score(0, neighbor.Governor) - given.Score(0, neighbor.Governor)));

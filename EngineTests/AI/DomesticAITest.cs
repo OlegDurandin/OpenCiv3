@@ -382,6 +382,57 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.True(ai.gold >= 280);
 	}
 
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void LastMinuteLossOnlyCutsNecessaryAiScience(bool human) {
+		ai.isHuman = human;
+		ai.gold = 0;
+		ai.scienceRate = 10;
+		ai.luxuryRate = ai.taxRate = 0;
+		capital.AddBuilding(game.Buildings.Single(b => b.name == "Temple"));
+		Assert.True(ai.CalculateGoldPerTurn() < 0);
+		DomesticAI.CoverUnexpectedLoss(ai, game);
+		if (human) {
+			Assert.Equal(10, ai.scienceRate);
+			return;
+		}
+		Assert.True(ai.CalculateGoldPerTurn() >= 0);
+		Assert.InRange(ai.scienceRate, 1, 9);
+		Assert.Equal(10, ai.taxRate + ai.scienceRate);
+		ai.scienceRate++;
+		ai.taxRate--;
+		Assert.True(ai.CalculateGoldPerTurn() < 0);
+	}
+
+	[Fact]
+	public void PeaceDividendProtectsPoliceVeteransAndTheLastTwoDefenders() {
+		ai.gold = 0;
+		ai.scienceRate = ai.luxuryRate = 0;
+		ai.taxRate = 10;
+		ai.government.allUnitsFree = false;
+		ai.government.freeUnitsPerTown = 0;
+		ai.government.unitCost = 8;
+		game.gameDifficulty.UnitSupportBonusForEachSettlement = 0;
+		game.gameDifficulty.AdditionalFreeUnitSupport = 0;
+		var warrior = game.unitPrototypes.Single(u => u.name == "Warrior");
+		var guard = game.unitPrototypes.Single(u => u.name == "Spearman");
+		capital.AddUnit(warrior, game);
+		var old = ai.units.Last();
+		capital.AddUnit(guard, game);
+		Assert.Null(DomesticAI.SurplusGarrison(ai, game));
+		capital.AddUnit(guard, game);
+		ai.government.militaryPoliceLimit = 3;
+		Assert.Null(DomesticAI.SurplusGarrison(ai, game));
+		ai.government.militaryPoliceLimit = 2;
+		Assert.Same(old, DomesticAI.SurplusGarrison(ai, game));
+		old.experienceLevel = new ExperienceLevel("Vet", "Veteran", 6, 0, 0);
+		Assert.Null(DomesticAI.SurplusGarrison(ai, game));
+		old.experienceLevel = game.defaultExperienceLevel;
+		StartWar();
+		Assert.Null(DomesticAI.SurplusGarrison(ai, game));
+	}
+
 	[Fact]
 	public void AiReservesOneTurnOfPaidSupportForItsStandingArmy() {
 		ai.gold = 13;

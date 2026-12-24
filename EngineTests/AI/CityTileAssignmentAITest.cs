@@ -113,6 +113,32 @@ public class CityTileAssignmentAITest : MapBase {
 	}
 
 	[Theory]
+	[InlineData(0, false)]
+	[InlineData(5, false)]
+	[InlineData(6, true)]
+	public void BorrowForOneHarvestOnlyWithAdequateNeighbourReserves(int stored, bool saved) {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 5;
+		var player = city.owner;
+		player.isHuman = false;
+		var neighbor = new City(tiles[1], player, "Neighbor", ID.FromString("city-2"));
+		neighbor.location.cityAtTile = neighbor;
+		player.cities.Add(neighbor);
+		var common = city.GetWorkableTiles().Intersect(neighbor.GetWorkableTiles()).ToList();
+		common[0].overlayTerrainType.baseFoodProduction = 2;
+		AddWorker(neighbor, common[0]);
+		AddWorker(neighbor, common[1]);
+		AddWorker(city, common[2]);
+		AddWorker(city, city.GetWorkableTiles().Except(common).First());
+		neighbor.foodStored = stored;
+		CityTileAssignmentAI.ShareFoodTiles(player, game);
+		Assert.Equal(saved ? 0 : -2, city.FoodGrowthPerTurn());
+		Assert.Equal(saved ? -2 : 0, neighbor.FoodGrowthPerTurn());
+		Assert.Equal(stored, neighbor.foodStored);
+		Assert.True(neighbor.foodStored + neighbor.FoodGrowthPerTurn() >= 0);
+	}
+
+	[Theory]
 	[InlineData(false, 1, true)]
 	[InlineData(false, 0, false)]
 	[InlineData(true, 1, false)]

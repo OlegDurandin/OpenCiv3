@@ -90,6 +90,7 @@ namespace C7Engine {
 					// Do the financial updates before updating the cities, so
 					// that a newly produced unit won't put a player over the
 					// unit support cap and cause them to lose gold unexpectedly.
+					AI.DomesticAI.CoverUnexpectedLoss(player, gameData);
 					player.DoPerTurnFinanceUpdates(gameData);
 					player.DoPerTurnScienceUpdates(gameData);
 					WonderEffects.GreatLibrary(gameData, player);
