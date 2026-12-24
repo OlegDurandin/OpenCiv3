@@ -251,7 +251,9 @@ namespace C7Engine {
 			if (options.rightOfPassage) {
 				candidates.Add(() => new() { rightOfPassage = true });
 			}
-			candidates.AddRange(options.embargoTargets.Where(OurEnemy).Select(x => (Func<TradeOffer>)(() => new() { embargoAgainst = x })));
+			candidates.AddRange(options.embargoTargets.Where(OurEnemy)
+				.Where(x => EconomicAI.EmbargoValue(gameData, us, them, x) > 0)
+				.Select(x => (Func<TradeOffer>)(() => new() { embargoAgainst = x })));
 
 			// An agreement binds both sides, so it goes in both offers.
 			Func<TradeOffer> agreement = candidates.FirstOrDefault(make => Treaties.Price(us, them, make(), gameData) == 0);
@@ -511,12 +513,12 @@ namespace C7Engine {
 			CampaignAI.JointTarget(us, best.ally, best.enemy)?.Launch(gameData.turn);
 		}
 
-		// Our model of the agreements between AIs, one a call, with the first
-		// AI that will sign: a right of passage through a civ whose land
-		// touches an enemy's (paying for it, if it can easily), an embargo
-		// against an enemy (likewise), and a pact or a right of passage that
-		// both sides would sign for nothing.
+		// Sign at most one agreement. Prioritize a useful embargo, then
+		// passage to the front, then mutually acceptable free agreements.
 		public static TradeOffer MaybeMakeAgreementWithAIs(Player us, GameData gameData) {
+			if (us.isHuman) return null;
+			var embargo = EconomicAI.SeekEmbargo(us, gameData);
+			if (embargo != null) return embargo;
 			foreach (Player partner in gameData.players) {
 				if (partner == us || partner.isHuman || partner.isBarbarians || partner.defeated || !partner.isIncludedInGame
 					|| !us.playerRelationships.ContainsKey(partner.id) || AtWar(us, partner)) {
@@ -531,9 +533,6 @@ namespace C7Engine {
 				if (options.rightOfPassage && LeadsToAnEnemy(us, partner, gameData)) {
 					wanted.Add((new() { rightOfPassage = true }, true));
 				}
-				wanted.AddRange(options.embargoTargets
-					.Where(x => AtWar(us, x) && !AtWar(partner, x))
-					.Select(x => (new TradeOffer { embargoAgainst = x }, true)));
 				if (options.mutualProtection) {
 					wanted.Add((new() { mutualProtection = true }, false));
 				}
@@ -554,7 +553,6 @@ namespace C7Engine {
 					TradeOffer ourSide = new() {
 						rightOfPassage = offer.rightOfPassage,
 						mutualProtection = offer.mutualProtection,
-						embargoAgainst = offer.embargoAgainst,
 					};
 					if (theirs.Value > 0) {
 						ourSide.gold = theirs.Value;

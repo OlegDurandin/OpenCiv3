@@ -91,6 +91,53 @@ internal static class EconomicAI {
 		return null;
 	}
 
+	// Only current deliveries without a domestic replacement give a
+	// supplier leverage. Consider the remaining turns, not a fresh term.
+	private static IEnumerable<(Resource resource, int turns)> Dependencies(GameData game, Player buyer, Player supplier) {
+		if (!PlayerRelationship.TryGetRelationship(buyer, supplier, out var trade)) yield break;
+		foreach (var deal in trade.multiTurnDeals) {
+			if (deal.dealDetails != DealDetails.Inbound || deal.TurnsRemaining(game.turn) == 0
+				|| deal.dealSubType is not (DealSubType.ResourcePerTurn or DealSubType.LuxuryPerTurn)) continue;
+			var r = game.Resources.Find(r => r.Key == deal.resourcePerTurn);
+			if (r != null && game.GetTradeNetwork().DependsOnImport(buyer, r))
+				yield return (r, deal.TurnsRemaining(game.turn));
+		}
+	}
+
+	internal static bool ReliesOnSupplier(GameData game, Player buyer, Player supplier) =>
+		Dependencies(game, buyer, supplier).Any(d => UnlocksProduction(buyer, d.resource, game));
+
+	internal static int EmbargoValue(GameData game, Player us, Player supplier, Player target) {
+		if (!PlayerRelationship.AtWar(us, target) && us.campaign?.Enemy != target.id) return 0;
+		if (PlayerRelationship.AtWar(supplier, target) || Treaties.Embargoed(supplier, target)) return 0;
+		return Dependencies(game, target, supplier).Where(d => us.KnowsAboutResource(d.resource))
+			.Sum(d => d.turns * (UnlocksProduction(target, d.resource, game) ? 6
+				: d.resource.Category == ResourceCategory.STRATEGIC ? 3 : 1));
+	}
+
+	// Compare actual supply cuts across all suppliers before spending
+	// the diplomatic budget. A paper embargo is worth nothing.
+	internal static TradeOffer SeekEmbargo(Player us, GameData game) {
+		if (us.campaign == null && !PlayerRelationship.IsInAnyWar(us, game.players)) return null;
+		int budget = DomesticAI.SpendableGold(us, game) / 2;
+		var options = from partner in game.GetKnownRivals(us)
+			where !partner.isHuman && partner.isIncludedInGame
+			from target in Treaties.Available(game, us, partner).embargoTargets
+			let value = EmbargoValue(game, us, partner, target)
+			where value > 0
+			let offer = new TradeOffer { embargoAgainst = target }
+			let price = Treaties.Price(partner, us, offer, game)
+			where price.HasValue && price <= budget && price < value && Treaties.Price(us, partner, offer, game) != null
+			orderby value - price.Value descending
+			select (partner, offer, price.Value);
+		foreach (var (partner, offer, price) in options.Take(1)) {
+			TradeOffer payment = new() { embargoAgainst = offer.embargoAgainst, gold = price > 0 ? price : null };
+			us.ExecuteDeal(game, partner, offer, payment);
+			return offer;
+		}
+		return null;
+	}
+
 	private record Advance(Tech Tech, int Price);
 
 	private static List<Advance> Purchases(Player buyer, Player seller, GameData game) {

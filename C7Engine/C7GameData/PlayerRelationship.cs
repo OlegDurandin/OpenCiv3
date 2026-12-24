@@ -262,7 +262,7 @@ public class PlayerRelationship {
 		// add the deal for the other player
 		right.playerRelationships[left.id].multiTurnDeals.Add(new MultiTurnDeal(mtd.dealType, mtd.dealSubType,
 			mtd.dealDetails == DealDetails.Inbound ? DealDetails.Outbound : DealDetails.Inbound,
-			mtd.goldPerTurn, mtd.resourcePerTurn, mtd.dealDuration, mtd.turnStartDeal, mtd.againstPlayer));
+			mtd.goldPerTurn, mtd.resourcePerTurn, mtd.dealDuration, mtd.turnStartDeal, mtd.againstPlayer, mtd.paysForResources));
 	}
 
 	private static void RegisterTwoWayDeal(Player left, Player right, MultiTurnDeal mtd) {
@@ -323,6 +323,8 @@ public class MultiTurnDeal {
 	public DealSubType dealSubType { get; private set; }
 	public DealDetails dealDetails { get; private set; }
 	public int goldPerTurn { get; private set; }
+	// Old saves do not identify what a payment bought. Leave those debts intact.
+	public bool paysForResources { get; private set; }
 	public string resourcePerTurn { get; private set; }
 	public int dealDuration { get; private set; }
 	public int turnStartDeal { get; private set; }
@@ -333,11 +335,12 @@ public class MultiTurnDeal {
 	public ID againstPlayer { get; private set; }
 
 	public MultiTurnDeal(DealType dealType, DealSubType dealSubType, DealDetails dealDetails, int goldPerTurn = 0,
-		string resourcePerTurn = null, int dealDuration = DEFAULT_DEAL_DURATION, int turnStartDeal = 0, ID againstPlayer = null) {
+		string resourcePerTurn = null, int dealDuration = DEFAULT_DEAL_DURATION, int turnStartDeal = 0, ID againstPlayer = null, bool paysForResources = false) {
 		this.dealSubType = dealSubType;
 		this.dealType = dealType;
 		this.dealDetails = dealDetails;
 		this.goldPerTurn = goldPerTurn;
+		this.paysForResources = paysForResources;
 		this.resourcePerTurn = resourcePerTurn;
 		this.dealDuration = dealDuration;
 		this.turnStartDeal = turnStartDeal;
@@ -394,6 +397,7 @@ public class MultiTurnDeal {
 					&& d.dealSubType == original.dealSubType
 					&& d.dealDetails == oppositeDetails
 					&& d.goldPerTurn == original.goldPerTurn
+					&& d.paysForResources == original.paysForResources
 					&& d.resourcePerTurn == original.resourcePerTurn
 					&& d.dealDuration == original.dealDuration
 					&& d.turnStartDeal == original.turnStartDeal

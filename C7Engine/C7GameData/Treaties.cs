@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using C7Engine;
+using C7Engine.AI;
 using Serilog;
 
 namespace C7GameData;
@@ -223,7 +224,9 @@ public static class Treaties {
 				TradeOffer offer = OfferFor(agreement, gameData);
 				bool targetGone = (agreement.dealSubType == DealSubType.MilitaryAlliance || agreement.dealSubType == DealSubType.TradeEmbargo)
 					&& offer.allianceAgainst == null && offer.embargoAgainst == null;
-				if (targetGone || Price(ai, partner, offer, gameData) == null) {
+				bool warOver = offer.embargoAgainst is Player target && !PlayerRelationship.AtWar(ai, target)
+					&& !PlayerRelationship.AtWar(partner, target) && ai.campaign?.Enemy != target.id;
+				if (targetGone || warOver || Price(ai, partner, offer, gameData) == null) {
 					Cancel(gameData, ai, partner, agreement);
 					cancelled.Add((partner, agreement));
 				}
@@ -302,7 +305,8 @@ public static class Treaties {
 	private static void EndTradeBetween(Player a, Player b) {
 		foreach ((Player from, Player to) in new[] { (a, b), (b, a) }) {
 			if (PlayerRelationship.TryGetRelationship(from, to, out PlayerRelationship r)) {
-				r.multiTurnDeals.RemoveAll(d => d.dealSubType == DealSubType.ResourcePerTurn || d.dealSubType == DealSubType.LuxuryPerTurn);
+				r.multiTurnDeals.RemoveAll(d => d.dealSubType == DealSubType.ResourcePerTurn || d.dealSubType == DealSubType.LuxuryPerTurn
+					|| (d.dealSubType == DealSubType.GoldPerTurn && d.paysForResources));
 			}
 		}
 	}
@@ -426,6 +430,13 @@ public static class Treaties {
 			Attitude.Band towardsTarget = Attitude.Of(ai, target, gameData);
 			if (towardsTarget == Attitude.Band.Polite || towardsTarget == Attitude.Band.Gracious) {
 				return null;
+			}
+			// A blockade must not cripple our own production. Ask to be
+			// compensated for trade income sacrificed by the embargo.
+			if (EconomicAI.ReliesOnSupplier(gameData, ai, target)) return null;
+			if (PlayerRelationship.TryGetRelationship(ai, target, out var trade)) {
+				price += trade.multiTurnDeals.Where(d => d.paysForResources && d.dealDetails == DealDetails.Inbound)
+					.Sum(d => d.goldPerTurn * d.TurnsRemaining(gameData.turn));
 			}
 			price += towardsTarget == Attitude.Band.Cautious ? k / 2 : 0;
 		}

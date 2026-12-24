@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using C7Engine;
 using C7GameData;
+using C7GameData.Save;
 using EngineTests.Utils;
 using Xunit;
 
@@ -615,6 +616,79 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		PlayerAI.MaybeEstablishEmbassy(seller, gameData);
 
 		Assert.True(Treaties.HasEmbassy(seller, buyer) || Treaties.HasEmbassy(seller, stranger));
+	}
+
+	private void SetUpEmbargo() {
+		stranger.EnsureRelationshipExists(buyer);
+		stranger.playerRelationships[seller.id].hasEmbassy = true;
+		KnowTech(stranger, t => t.EnablesTradeEmbargoes);
+		stranger.gold = 500;
+		seller.playerRelationships[buyer.id].attitudeMemory = 20;
+		stranger.playerRelationships[buyer.id].attitudeMemory = 20;
+		stranger.DeclareWarOn(buyer, gameData.turn);
+	}
+
+	[Fact]
+	public void EmbargoCompensatesSupplierAndEndsOnlyLinkedPaymentsAfterReload() {
+		var metal = StrategicSupply(buyer, sellerCapital);
+		buyer.ExecuteDeal(gameData, seller, new TradeOffer { resources = { metal } }, new TradeOffer { goldPerTurn = 2 });
+		buyer.ExecuteDeal(gameData, seller, new TradeOffer(), new TradeOffer { goldPerTurn = 3 });
+		var save = new SaveGame();
+		foreach (var (a, b) in new[] { (buyer, seller), (seller, buyer) }) {
+			save.Players.Add(new SavePlayer { playerRelationships = { [b.id.ToString()] = a.playerRelationships[b.id] } });
+		}
+		var loaded = save.Clone();
+		buyer.playerRelationships[seller.id] = loaded.Players[0].playerRelationships[seller.id.ToString()];
+		seller.playerRelationships[buyer.id] = loaded.Players[1].playerRelationships[buyer.id.ToString()];
+		SetUpEmbargo();
+		gameData.turn += 5;
+		Assert.True(Has(buyerCapital, metal));
+		Assert.Equal(5, buyer.AggregateFlows().toOtherCivs);
+		int before = seller.gold;
+		var signed = PlayerAI.MaybeMakeAgreementWithAIs(stranger, gameData);
+		Assert.Same(buyer, signed.embargoAgainst);
+		Assert.Equal(before + 30, seller.gold);
+		Assert.Equal(470, stranger.gold);
+		Assert.True(Treaties.Embargoed(seller, buyer));
+		Assert.False(Has(buyerCapital, metal));
+		Assert.Equal(3, buyer.AggregateFlows().toOtherCivs);
+		Assert.Equal(3, seller.AggregateFlows().fromOtherCivs);
+		PlayerRelationship.SignPeaceAfterWar(stranger, buyer, gameData);
+		Treaties.ReviewAgreements(stranger, gameData);
+		Assert.True(Treaties.Embargoed(seller, buyer));
+		gameData.turn += Trade.DealDuration(gameData);
+		Treaties.ReviewAgreements(stranger, gameData);
+		Assert.False(Treaties.Embargoed(seller, buyer));
+	}
+
+	[Theory]
+	[InlineData("no trade")]
+	[InlineData("domestic source")]
+	[InlineData("too expensive")]
+	[InlineData("human supplier")]
+	public void NoEmbargoWithoutAnAffordableEffectiveSupplyCut(string reason) {
+		var metal = StrategicSupply(buyer, sellerCapital);
+		if (reason != "no trade") {
+			buyer.ExecuteDeal(gameData, seller, new TradeOffer { resources = { metal } },
+				new TradeOffer { goldPerTurn = reason == "too expensive" ? 8 : 1 });
+		}
+		if (reason == "domestic source") GiveSources(buyerCapital, metal, 1);
+		if (reason == "human supplier") seller.isHuman = true;
+		SetUpEmbargo();
+		PlayerAI.MaybeMakeAgreementWithAIs(stranger, gameData);
+		Assert.False(Treaties.Embargoed(seller, buyer));
+		Assert.Equal(500, stranger.gold);
+	}
+
+	[Fact]
+	public void AISupplierRefusesAnEmbargoThatCutsItsOwnCriticalImport() {
+		var metal = StrategicSupply(seller, buyerCapital);
+		seller.ExecuteDeal(gameData, buyer, new TradeOffer { resources = { metal } }, new TradeOffer());
+		SetUpEmbargo();
+		TradeOffer embargo = new() { embargoAgainst = buyer };
+		Assert.Null(Treaties.Price(seller, stranger, embargo, gameData));
+		GiveSources(sellerCapital, metal, 1);
+		Assert.NotNull(Treaties.Price(seller, stranger, embargo, gameData));
 	}
 
 	[Fact]

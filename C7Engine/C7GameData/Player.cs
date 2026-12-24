@@ -579,8 +579,9 @@ namespace C7GameData {
 			other.AcquireTechs(gameData, ourOffer.techs);
 			this.AcquireTechs(gameData, theirOffer.techs);
 
-			Trade.Give(gameData, this, other, ourOffer);
-			Trade.Give(gameData, other, this, theirOffer);
+			bool supplyDeal = ourOffer.OnlyResourcesAndGold() && theirOffer.OnlyResourcesAndGold();
+			Trade.Give(gameData, this, other, ourOffer, supplyDeal && theirOffer.resources.Count > 0);
+			Trade.Give(gameData, other, this, theirOffer, supplyDeal && ourOffer.resources.Count > 0);
 
 			TradeOffer agreements = theirOffer.HasAgreements() ? theirOffer : ourOffer;
 			if (agreements.HasAgreements()) {

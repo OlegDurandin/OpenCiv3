@@ -83,6 +83,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		var goals = new Dictionary<VictoryAim, int>();
 		var wars = new HashSet<(Player, Player)>();
 		var alliances = new HashSet<(Player, Player, ID, int)>();
+		var embargoes = new HashSet<(Player, Player, ID, int)>();
+		var deliveries = new HashSet<(Player, Player, DealSubType, string, int)>();
 		int declarations = 0, peaceTreaties = 0;
 		int noEscortHull = 0, distantCover = 0, nearbyCover = 0, grouped = 0;
 		int convoys = 0, escorted = 0, armedTransportCover = 0, militaryLandings = 0, portPressure = 0;
@@ -143,8 +145,14 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 					} else if (wars.Remove((a, b))) {
 						peaceTreaties++;
 					}
-					foreach (var deal in relation.multiTurnDeals.Where(d => d.dealSubType == DealSubType.MilitaryAlliance))
-						alliances.Add((a, b, deal.againstPlayer, deal.turnStartDeal));
+					foreach (var deal in relation.multiTurnDeals) {
+						if (deal.dealSubType == DealSubType.MilitaryAlliance)
+							alliances.Add((a, b, deal.againstPlayer, deal.turnStartDeal));
+						if (deal.dealSubType == DealSubType.TradeEmbargo)
+							embargoes.Add((a, b, deal.againstPlayer, deal.turnStartDeal));
+						if (deal.dealSubType is DealSubType.ResourcePerTurn or DealSubType.LuxuryPerTurn)
+							deliveries.Add((a, b, deal.dealSubType, deal.resourcePerTurn, deal.turnStartDeal));
+					}
 				}
 			}
 			foreach (var p in players) {
@@ -275,6 +283,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		output.WriteLine($"Convoy coverage: {grouped} in multi-transport groups, {noEscortHull} without an escort hull, "
 			+ $"{distantCover} with only distant cover, {nearbyCover} with nearby cover off station");
 		output.WriteLine($"Diplomacy: {declarations} wars, {peaceTreaties} peace treaties, {alliances.Count} military alliances (turn snapshots)");
+		output.WriteLine($"Trade: {deliveries.Count(d => d.Item3 == DealSubType.ResourcePerTurn)} strategic deliveries, "
+			+ $"{deliveries.Count(d => d.Item3 == DealSubType.LuxuryPerTurn)} luxury deliveries, {embargoes.Count} embargoes (turn snapshots)");
 		foreach (var (goal, count) in goals)
 			output.WriteLine($"Goal {goal}: {count} observations (every ten turns)");
 		output.WriteLine($"Final turn {game.turn}: {game.cities.Count(c => c.ProductionMultiplier() > 1)} industrial cities, "
