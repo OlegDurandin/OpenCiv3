@@ -32,7 +32,9 @@ namespace C7GameData.Save {
 	public class SaveGame {
 
 		private static JsonSerializerOptions JsonOptions {
-			get => new JsonSerializerOptions {
+			get => !System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported
+				? SaveJsonContext.CreateOptions()
+				: new JsonSerializerOptions {
 				PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
 				// Pretty print during development; may change this for production
 				WriteIndented = true,

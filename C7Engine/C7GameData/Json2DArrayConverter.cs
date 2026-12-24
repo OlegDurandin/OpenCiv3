@@ -13,6 +13,8 @@ public class Json2DArrayConverter : JsonConverterFactory {
 	public override bool CanConvert(Type typeToConvert) => typeToConvert.IsArray && typeToConvert.GetArrayRank() == 2;
 
 	public override JsonConverter CreateConverter(Type type, JsonSerializerOptions options) {
+		if (type == typeof(int[,]))
+			return new Json2DArrayConverterInner<int>(options);
 		return (JsonConverter)Activator.CreateInstance(
 			typeof(Json2DArrayConverterInner<>).MakeGenericType(new[] { type.GetElementType() }),
 			BindingFlags.Instance | BindingFlags.Public,

@@ -29,6 +29,16 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 		this.fixture = fixture;
 	}
 
+	[Fact]
+	public void NativeSaveFormatMatchesDesktop() {
+		var save = fixture.standaloneSaveGame;
+		var options = SaveJsonContext.CreateOptions();
+		var json = System.Text.Json.JsonSerializer.SerializeToNode(save, options);
+		Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(save.ToJson(), json));
+		var loaded = System.Text.Json.JsonSerializer.Deserialize<SaveGame>(json, options);
+		Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(save.ToJson(), loaded.ToJson()));
+	}
+
 	// be careful when using this, tests that use it might be using stale data,
 	// initialized from another unrelated test that ran before the test you are running now
 	private SaveGame GetSave(SaveType type) {
