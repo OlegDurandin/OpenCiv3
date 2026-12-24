@@ -73,9 +73,7 @@ internal sealed partial class NavalWarAI {
 			await plan.TransportTroops(ship);
 		}
 		if (war) {
-			foreach (var ship in ships.Where(s => !assigned.Contains(s) && s.CanAttack() && s.movementPoints.canMove)) {
-				await plan.Patrol(ship, ships);
-			}
+			await plan.DeployFleet(ships);
 			// Escorts fire first. Remaining bombers can then support the
 			// landing before we assess the surviving defenders as one wave.
 			await AirAI.SupportAssaults(player, assigned, plan.landings.Select(l => l.objective));
@@ -294,31 +292,95 @@ internal sealed partial class NavalWarAI {
 	private bool EnemyShip(Tile tile) => tile.IsWater() && player.tileKnowledge.isActiveTile(tile)
 		&& tile.unitsOnTile.Any(u => u.IsWaterUnit() && !u.owner.isBarbarians && AtWar(player, u.owner) && u.IsVisibleTo(player));
 
-	private async Task Patrol(MapUnit ship, List<MapUnit> fleet) {
-		if (await Fire(ship)) {
-			return;
-		}
+	// The trade network checks each water neighbor of a harbor separately.
+	// Use charted approaches only, without looking up buildings under fog.
+	internal static IEnumerable<Tile> Approaches(Player player, Tile city) =>
+		city.neighbors.Values.Where(t => Tile.IsTileValid(t) && t.IsWater() && !t.isFreshWater
+			&& player.tileKnowledge.isTileKnown(t));
 
+	private async Task EscortConvoys(List<MapUnit> ships, List<MapUnit> escorts) {
+		// One escort per convoy, not one per transport. A decoy must not
+		// pull the whole screen away from a loaded invasion fleet.
+		var convoys = ships.Where(s => Transport(s.unitType) && !s.IsEmpty() && s.location.IsWater())
+			.GroupBy(s => s.location).OrderByDescending(g => g.Count());
+		foreach (var convoy in convoys) {
+			foreach (var escort in escorts.Where(s => !assigned.Contains(s)).OrderBy(s => s.location.DistanceTo(convoy.Key))) {
+				if (Route(escort, [convoy.Key]) is TilePath route) {
+					await Sail(escort, route);
+					await Fire(escort);
+					break;
+				}
+			}
+		}
+	}
+
+	private async Task<bool> Intercept(MapUnit ship) {
+		if (!ship.CanAttackThisTurn()) {
+			return false;
+		}
+		// Avoid sacrificing a weak ship to the strongest visible defender.
+		double attack = LandWarAI.Attack(ship);
 		var threats = player.tileKnowledge.activeTiles.Where(EnemyShip)
-			.Where(t => t.DistanceTo(ship.location) <= 10).ToHashSet();
-		if (ship.CanAttackThisTurn() && Route(ship, threats, attack: true) is TilePath intercept) {
-			await Sail(ship, intercept, attack: true);
-			return;
+			.Where(t => t.DistanceTo(ship.location) <= 10 && !t.UnitsVisibleTo(player).Any(u =>
+				u.IsWaterUnit() && AtWar(player, u.owner) && u.DefensiveValue(ship) > 1.5 * attack))
+			.ToHashSet();
+		if (Route(ship, threats, attack: true) is not TilePath path) {
+			return false;
 		}
-		var convoy = fleet.Where(s => Transport(s.unitType) && !s.IsEmpty() && s.location.IsWater())
-			.Select(s => s.location).ToHashSet();
-		if (Route(ship, convoy) is TilePath escort) {
-			await Sail(ship, escort);
-			await Fire(ship);
+		await Sail(ship, path, attack: true);
+		return true;
+	}
+
+	private async Task DeployFleet(List<MapUnit> ships) {
+		var escorts = ships.Where(s => Warship(s.unitType) && !assigned.Contains(s) && s.movementPoints.canMove).ToList();
+		await EscortConvoys(ships, escorts);
+		// Early fleets may only have galleys. Keep idle armed transports
+		// available for local interception without risking their passengers.
+		foreach (var ship in ships.Where(s => Transport(s.unitType) && s.IsEmpty() && !assigned.Contains(s)
+			&& s.CanAttack() && s.movementPoints.canMove)) {
+			if (!await Fire(ship)) {
+				await Intercept(ship);
+			}
+		}
+		if (escorts.All(assigned.Contains)) {
 			return;
 		}
 
-		// Support the land forces even if there is no transport to escort.
-		if (Warship(ship.unitType) && ship.HasBombardAbility() && ship.unitType.bombardRange > 0) {
-			var stations = targets.SelectMany(t => t.GetTilesWithinTileSquare(ship.unitType.bombardRange))
-				.Where(t => Tile.IsTileValid(t) && t.IsWater()).ToHashSet();
-			if (Route(ship, stations) is TilePath station) {
-				await Sail(ship, station);
+		HashSet<Tile> stations = new();
+		HashSet<Tile> priority = new();
+		foreach (Tile city in targets) {
+			var exits = Approaches(player, city).ToList();
+			stations.UnionWith(exits);
+			if (city.cityAtTile.id == player.campaign?.Objective || (player.tileKnowledge.isActiveTile(city)
+				&& city.cityAtTile.ActiveBuildings().Any(b => b.allowsWaterTrade))) {
+				priority.UnionWith(exits);
+			}
+		}
+		// Keep ships already on station. Reserve the destination, even
+		// on a multi-turn approach, so the next ship covers a different exit.
+		stations.ExceptWith(ships.Where(s => assigned.Contains(s) || !s.movementPoints.canMove).Select(s => s.location));
+		priority.IntersectWith(stations);
+		foreach (var ship in escorts.Where(s => !assigned.Contains(s)).OrderByDescending(s => stations.Contains(s.location))) {
+			if (stations.Remove(ship.location)) {
+				priority.Remove(ship.location);
+				Assign(ship);
+				await Fire(ship);
+				continue;
+			}
+			if (await Fire(ship) || await Intercept(ship)) {
+				continue;
+			}
+			TilePath path = (priority.Count < stations.Count ? Route(ship, priority) : null) ?? Route(ship, stations);
+			if (path == null && ship.HasBombardAbility() && ship.unitType.bombardRange > 0) {
+				// Guns can still reach inland targets or support a sealed port.
+				var range = targets.SelectMany(t => t.GetTilesWithinTileSquare(ship.unitType.bombardRange))
+					.Where(t => Tile.IsTileValid(t) && t.IsWater()).ToHashSet();
+				path = Route(ship, range);
+			}
+			if (path != null) {
+				stations.Remove(path.destination);
+				priority.Remove(path.destination);
+				await Sail(ship, path);
 				await Fire(ship);
 			}
 		}

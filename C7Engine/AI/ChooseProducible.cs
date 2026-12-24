@@ -161,13 +161,17 @@ namespace C7Engine {
 				return transports < Math.Min(3, troops / 2)
 					&& NavalWarAI.KnownTargets(player).Any(t => t.continent != city.location.continent);
 			}
+			if (!NavalWarAI.Warship(type) || type.immobile) {
+				return false;
+			}
 			int threats = player.tileKnowledge.activeTiles.Count(t => Tile.IsTileValid(t) && t.IsWater()
 				&& t.unitsOnTile.Any(u => u.IsWaterUnit() && !u.owner.isBarbarians && AtWar(player, u.owner) && u.IsVisibleTo(player)));
-			if (type.bombardRange > 0 && NavalWarAI.KnownTargets(player).Any(t =>
-				t.continent == city.location.continent && t.NeighborsOcean())) {
-				++threats;
-			}
-			return NavalWarAI.Warship(type) && CountOwnedOrInProduction(player, city, NavalWarAI.Warship)
+			// A charted coastal front needs ships even before we spot a
+			// hostile fleet. Fund up to two blockade stations within the cap.
+			var seas = NavalWarAI.Approaches(player, city.location).Select(t => t.continent).ToHashSet();
+			threats += NavalWarAI.KnownTargets(player).SelectMany(t => NavalWarAI.Approaches(player, t))
+				.Where(t => seas.Contains(t.continent)).Distinct().Take(2).Count();
+			return CountOwnedOrInProduction(player, city, NavalWarAI.Warship)
 				< Math.Min(5, transports + threats);
 		}
 
