@@ -1930,6 +1930,7 @@ namespace C7GameData {
 					iconRowIndex=pediaIcons.GetBuildingRowNumber(bldg.CivilopediaEntry),
 					combatDefenseBonus=bldg.DefenseBonus / 100.0,
 					navalDefenseBonus=bldg.NavalDefenseBonus / 100.0,
+					bombardDefense=bldg.BombardDefense,
 					navalBombardDefense=bldg.NavalBombardDefense,
 					navalPower=bldg.NavalPower,
 					airPower=bldg.AirPower,
@@ -2529,6 +2530,8 @@ namespace C7GameData {
 			RULE rule = theBiq.Rule[0];
 
 			save.Rules.GoldenAgeDuration = rule.GoldenAgeDuration;
+			save.Rules.BuildingDefensiveBonus = rule.BuildingDefensiveBonus;
+			save.Rules.CitizenDefensiveBonus = rule.CitizenDefensiveBonus;
 			save.Rules.InterceptChance = rule.ChanceToInterceptEnemyAirMissions;
 			save.Rules.StealthInterceptChance = rule.ChanceToInterceptEnemyStealthMissions;
 			save.Rules.GoldenAgeBonuses = new GoldenAgeBonus { Shields = 1, Commerce = 1 }; // not in the BIQ

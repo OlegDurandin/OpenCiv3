@@ -219,6 +219,45 @@ public class AirUnitsTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void LandAndNavalBombardmentTargetTheirOwnFortifications() {
+		City city = CityInteractions.BuildCity(LandAt(5), enemy, "Target");
+		var walls = gameData.Buildings.Single(b => b.civilopediaEntry == "BLDG_Walls");
+		var coastal = gameData.Buildings.Single(b => b.civilopediaEntry == "BLDG_Coastal_Fortress");
+		city.AddBuilding(walls);
+		city.AddBuilding(coastal);
+		MapUnit catapult = Spawn(human, "Catapult", HumanCityTile());
+		MapUnit frigate = Spawn(human, "Frigate", HumanCityTile());
+		Assert.Same(walls, catapult.BombardFortification(city).building);
+		Assert.Same(coastal, frigate.BombardFortification(city).building);
+		Assert.Null(Spawn(human, "Bomber", HumanCityTile()).BombardFortification(city));
+		Assert.True(city.HasWalls());
+		while (city.residents.Count <= gameData.rules.MaximumLevel1CitySize)
+			city.residents.Add(new CityResident { city = city });
+		Assert.False(city.HasWalls());
+		Assert.Null(catapult.BombardFortification(city));
+		Assert.Same(coastal, frigate.BombardFortification(city).building);
+	}
+
+	[Fact]
+	public async Task PrecisionStrikeWithoutDestructibleBuildingsSpendsTheMissionAndSparesResidents() {
+		City city = CityInteractions.BuildCity(LandAt(5), enemy, "Target");
+		city.residents.Add(new CityResident { city = city, tileWorked = Tile.NONE });
+		city.AddBuilding(gameData.Buildings.First(b => b.greatWonderProperties != null));
+		city.AddBuilding(gameData.Buildings.First(b => b.isSmallWonder));
+		int buildings = city.constructed_buildings.Count;
+		Assert.Empty(city.BombardableBuildings());
+		gameData.rules.CitizenDefensiveBonus = 0;
+		gameData.rules.BuildingDefensiveBonus = 0;
+		MapUnit bomber = Spawn(human, "F-15", HumanCityTile());
+		await bomber.Bombard(city.location, precision: true);
+		Assert.True(bomber.hasAttackedThisTurn);
+		Assert.Equal(2, city.residents.Count);
+		Assert.Equal(buildings, city.constructed_buildings.Count);
+		await Spawn(human, "Catapult", HumanCityTile()).Bombard(city.location);
+		Assert.Single(city.residents);
+	}
+
+	[Fact]
 	public async Task PrecisionBombingStrikesTheBuildingsOverTheGarrison() {
 		Tile cityTile = LandAt(5);
 		City city = CityInteractions.BuildCity(cityTile, enemy, "Target");

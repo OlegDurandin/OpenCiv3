@@ -775,6 +775,9 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 		}
 		// 6 Age of Discovery.biq
 		if (name.Equals("6 Age of Discovery.biq")) {
+			Assert.Equal(16, game.Rules.BuildingDefensiveBonus);
+			Assert.Equal(16, game.Rules.CitizenDefensiveBonus);
+			Assert.Contains(game.Buildings, b => b.civilopediaEntry == "BLDG_Trace_Italienne" && b.bombardDefense == 15);
 			Assert.True(game.Players.Count(p => p.isIncludedInGame) == 10);
 			Assert.True(game.Players.Count(p => p.canBePicked) == 8);
 			Assert.True(game.Players.Count == 10);

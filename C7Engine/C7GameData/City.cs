@@ -530,19 +530,21 @@ namespace C7GameData {
 		// Includes free buildings granted by wonders. Keep the full inventory
 		// for display, culture, prerequisites and capture.
 		internal IEnumerable<Building> ActiveBuildings(Government government = null) =>
-			GetBuildings(government).Select(cb => cb.building).Where(b => b.IsActiveFor(owner, government));
+			GetBuildings(government).Select(cb => cb.building).Where(b => IsBuildingActive(b, government));
+
+		internal bool IsBuildingActive(Building building, Government government = null) =>
+			(!building.onlyUsefulInTowns || residents.Count <= EngineStorage.gameData.rules.MaximumLevel1CitySize)
+			&& building.IsActiveFor(owner, government);
+
+		// A wonder's free improvements are virtual. Only actual, destructible
+		// buildings in this city can be removed by a strike.
+		internal IEnumerable<CityBuilding> BombardableBuildings() =>
+			constructed_buildings.Where(cb => !cb.building.isCenterOfEmpire
+				&& !cb.building.isSmallWonder && cb.building.greatWonderProperties == null);
 
 		public bool HasGranary() => ActiveBuildings().Any(b => b.doublesCityGrowthRate);
 
-		public bool HasWalls() {
-			// TODO: Skip obsolete buildings (see Building.IsObsolete).
-			foreach (CityBuilding cb in GetBuildings()) {
-				if (cb.building.providesWalls) {
-					return true;
-				}
-			}
-			return false;
-		}
+		public bool HasWalls() => ActiveBuildings().Any(b => b.providesWalls);
 
 		public IEnumerable<StrengthBonus> GetDefenseBonuses() {
 			GameData gD = EngineStorage.gameData;
@@ -556,23 +558,9 @@ namespace C7GameData {
 				yield return gD.cityLevel1DefenseBonus;
 			}
 
-			bool isTown = residents.Count <= gD.rules.MaximumLevel1CitySize;
-
-			// Buildings, such as walls, can also give bonuses.
-			// TODO: Skip obsolete buildings (see Building.IsObsolete).
-			foreach (CityBuilding cb in GetBuildings()) {
-				if (cb.building.combatDefenseBonus is not StrengthBonus defenseBonus) {
-					continue;
-				}
-
-				// If this building doesn't have the "only useful in towns" flag
-				// we can always provide the bonus regardless of the city size.
-				//
-				// But if the building is only useful in towns we need to check
-				// the city size before providing the bonus.
-				if (!cb.building.onlyUsefulInTowns || isTown) {
+			foreach (Building building in ActiveBuildings()) {
+				if (building.combatDefenseBonus is StrengthBonus defenseBonus)
 					yield return defenseBonus;
-				}
 			}
 		}
 

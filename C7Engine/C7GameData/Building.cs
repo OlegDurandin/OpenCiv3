@@ -111,6 +111,7 @@ namespace C7GameData {
 		// Like combatDefenseBonus, but against naval / air units.
 		// TODO: Wire these up to actual combat mechanics
 		public StrengthBonus? navalDefenseBonus;
+		public int bombardDefense;
 		public int navalBombardDefense;
 		public int navalPower;
 		public int airPower;
@@ -246,6 +247,8 @@ namespace C7GameData {
 			allowsCitySize3 = building.flags.Contains(SaveBuilding.Flag.AllowsCitySize3);
 			doublesCityGrowthRate = building.flags.Contains(SaveBuilding.Flag.DoublesCityGrowthRate);
 			providesWalls = building.flags.Contains(SaveBuilding.Flag.ProvidesWalls);
+			// Older saves only recorded the walls flag.
+			bombardDefense = building.bombardDefense == 0 && providesWalls ? 8 : building.bombardDefense;
 			onlyUsefulInTowns = building.flags.Contains(SaveBuilding.Flag.CanOnlyBeBuiltInTowns);
 			goodsMustBeInCityRadius = building.flags.Contains(SaveBuilding.Flag.GoodsMustBeInCityRadius);
 			replacesOtherBuildings = building.flags.Contains(SaveBuilding.Flag.ReplacesOtherBuildings);

@@ -128,7 +128,7 @@ public static class NuclearStrike {
 			for (int i = 0; i < dead; i++) {
 				city.RemoveRandomCitizen();
 			}
-			foreach (CityBuilding building in city.GetBuildings().Where(b => !IsSpared(b.building)).ToList()) {
+			foreach (CityBuilding building in city.BombardableBuildings().ToList()) {
 				if (random.Next(100) >= BuildingSurvivalPercent) {
 					city.RemoveBuilding(building);
 				}
@@ -161,10 +161,6 @@ public static class NuclearStrike {
 			victim.EnsureRelationshipExists(attacker);
 			victim.playerRelationships[attacker.id].nukedUs = true;
 		}
-	}
-
-	private static bool IsSpared(Building building) {
-		return building.greatWonderProperties != null || building.isSmallWonder || building.isCenterOfEmpire;
 	}
 
 	private static void Tell(Player player, string message, Tile tile) {

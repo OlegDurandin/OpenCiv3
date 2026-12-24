@@ -109,6 +109,7 @@ namespace C7GameData.Save {
 		public int contentFacesInAllCities;
 		public double combatDefenseBonus;
 		public double navalDefenseBonus;
+		public int bombardDefense;
 		public int navalBombardDefense;
 		public int navalPower;
 		public int airPower;
