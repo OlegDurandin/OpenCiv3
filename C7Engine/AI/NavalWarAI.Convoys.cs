@@ -1,0 +1,82 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using C7GameData;
+
+namespace C7Engine.AI;
+
+internal sealed partial class NavalWarAI {
+	// End-of-turn positions covered by an escort. Fire only after all
+	// groups have arrived, when the landing objectives are known.
+	private readonly Dictionary<Tile, MapUnit> screens = new();
+
+	private static int Steps(MapUnit ship) => (int)System.Math.Ceiling(ship.movementPoints.remaining);
+
+	private bool AvailableEscort(MapUnit ship) => ship.owner == player && !assigned.Contains(ship)
+		&& !ship.IsLoaded() && !ship.unitType.immobile && ship.movementPoints.canMove && ship.CanAttack()
+		&& (Warship(ship.unitType) || (Transport(ship.unitType) && ship.IsEmpty()));
+
+	private (MapUnit ship, TilePath route) FindEscort(IEnumerable<MapUnit> ships, Tile destination, bool immediate) {
+		var candidates = ships.Where(AvailableEscort)
+			.Where(s => !immediate || s.location.DistanceTo(destination) <= Steps(s))
+			.OrderBy(s => s.location.DistanceTo(destination) > Steps(s))
+			.ThenByDescending(s => Warship(s.unitType))
+			.ThenByDescending(s => s.unitType.detectInvisible)
+			.ThenByDescending(s => s.unitType.hasRadar)
+			.ThenBy(s => s.location.DistanceTo(destination));
+		(MapUnit ship, TilePath route) fallback = default;
+		foreach (var ship in candidates) {
+			if (Route(ship, [destination]) is not TilePath route) continue;
+			if (route.PathLength() <= Steps(ship)) return (ship, route);
+			// A close ship across a peninsula may be several turns away.
+			// Keep looking for immediate cover before recalling a distant ship.
+			if (!immediate && (fallback.ship == null || route.PathLength() < fallback.route.PathLength()))
+				fallback = (ship, route);
+		}
+		return fallback;
+	}
+
+	// Load all holds before deciding which armed transports are spare.
+	// Rebuild the groups each turn, including after a save or a lost ship.
+	private async Task SailConvoys() {
+		foreach (var convoy in crossings.GroupBy(c => (c.ship.location, c.path.destination))
+			.OrderByDescending(g => g.Count())) {
+			await SailGroup(convoy.Select(c => (c.ship, c.path)).ToList());
+			foreach (var (ship, path, beach, objective) in convoy) {
+				if (ship.location == path.destination && player.tileKnowledge.isActiveTile(beach)
+					&& (beach.HasCity() || OpenBeach(beach))
+					&& ship.location.unitsOnTile.Any(u => u.IsLoadedIn(ship) && u.movementPoints.canMove)) {
+					landings.Add((ship, beach, objective));
+				}
+			}
+		}
+	}
+
+	private async Task SailGroup(List<(MapUnit ship, TilePath path)> group) {
+		var (lead, course) = group[0];
+		int pace = group.Min(c => System.Math.Min(Steps(c.ship), c.path.PathLength()));
+		var waypoints = course.path.Take(pace).Prepend(lead.location).ToList();
+		var escorts = player.units.Where(AvailableEscort).ToList();
+		// Prefer a rendezvous at full speed. Shorten this leg only when
+		// the escort can actually meet us. Never wait out at sea.
+		for (int i = pace; i >= 0; i--) {
+			Tile stop = waypoints[i];
+			if (i == 0 && pace > 0 && !stop.HasCity()) break;
+			if (screens.ContainsKey(stop)) {
+				pace = i;
+				break;
+			}
+			var escort = FindEscort(escorts, stop, immediate: true);
+			if (escort.ship == null || (i == 0 && pace > 0 && escort.ship.location == stop)) continue;
+			await Sail(escort.ship, escort.route);
+			if (escort.ship.location == stop) {
+				pace = i;
+				screens[stop] = escort.ship;
+			}
+			break;
+		}
+		foreach (var (ship, path) in group) {
+			await Sail(ship, path, maxSteps: pace);
+		}
+	}
+}

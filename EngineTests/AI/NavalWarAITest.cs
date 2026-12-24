@@ -390,6 +390,42 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public async Task TwoLoadedHullsStayWithTheSlowerArmedReserve() {
+		Spawn(ai, "Spearman", port);
+		for (int i = 0; i < 4; i++) Spawn(ai, "Swordsman", port);
+		var first = Spawn(ai, "Galley", port);
+		var second = Spawn(ai, "Galleon", port);
+		var reserve = Spawn(ai, "Galley", port);
+		first.movementPoints.reset(3);
+		second.movementPoints.reset(5);
+		reserve.movementPoints.reset(2);
+		await NavalWarAI.Execute(ai, await LandWarAI.Execute(ai));
+		Assert.True(first.IsFull());
+		Assert.False(second.IsEmpty());
+		Assert.True(reserve.IsEmpty());
+		Assert.Equal(2, port.DistanceTo(first.location));
+		Assert.Same(first.location, second.location);
+		Assert.Same(first.location, reserve.location);
+		await Orders();
+		Assert.Equal(4, beach.unitsOnTile.Count(u => u.owner == ai));
+	}
+
+	[Fact]
+	public async Task ConvoyMeetsAnEscortComingFromBehindWithoutWaitingAtSea() {
+		Spawn(ai, "Spearman", port);
+		Spawn(ai, "Swordsman", port);
+		var ship = Spawn(ai, "Galleon", port);
+		var escort = Spawn(ai, "Frigate", port.neighbors[TileDirection.WEST]);
+		escort.movementPoints.reset(2);
+		await NavalWarAI.Execute(ai, await LandWarAI.Execute(ai));
+		Assert.Equal(1, ship.location.DistanceTo(port));
+		Assert.Same(ship.location, escort.location);
+		await Orders();
+		Assert.Same(ship.location, escort.location);
+		Assert.True(ship.location.DistanceTo(port) > 1);
+	}
+
+	[Fact]
 	public async Task ATransportDoesNotOutrunItsEscort() {
 		Spawn(ai, "Spearman", port);
 		Spawn(ai, "Swordsman", port);

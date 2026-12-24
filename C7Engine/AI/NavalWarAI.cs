@@ -16,6 +16,7 @@ internal sealed partial class NavalWarAI {
 	private readonly List<Tile> ports;
 	private readonly List<Tile> targets;
 	private readonly Player prospectiveEnemy;
+	private readonly List<(MapUnit ship, TilePath path, Tile beach, Tile objective)> crossings = new();
 	private readonly List<(MapUnit ship, Tile beach, Tile objective)> landings = new();
 
 	internal static bool Transport(UnitPrototype type) => type.IsSeaUnit() && type.capacity > 0
@@ -82,6 +83,7 @@ internal sealed partial class NavalWarAI {
 				.OrderByDescending(s => s.unitType.canCarryFootUnitsOnly)) {
 			await plan.TransportTroops(ship);
 		}
+		await plan.SailConvoys();
 		foreach (var carrier in ships.Where(s => s.unitType.canCarryAircraft && !assigned.Contains(s))) {
 			await plan.DeployCarrier(carrier);
 		}
@@ -289,22 +291,8 @@ internal sealed partial class NavalWarAI {
 		if (cargo.Count == 0) {
 			return;
 		}
-		await SailWithEscort(ship, path);
-		if (ship.location == path.destination && player.tileKnowledge.isActiveTile(beach)
-			&& (beach.HasCity() || OpenBeach(beach)) && cargo.Any(u => u.movementPoints.canMove)) {
-			landings.Add((ship, beach, objective));
-		}
-	}
-
-	private async Task SailWithEscort(MapUnit ship, TilePath path) {
-		// Keep a faster ship within reach of its escort. Only slow
-		// down for a warship sharing the route, never for a stranded ship.
-		int pace = ship.location.unitsOnTile.Where(u => u.owner == player && Warship(u.unitType)
-				&& !u.IsLoaded() && !u.unitType.immobile && !assigned.Contains(u) && u.movementPoints.canMove
-				&& path.path.Take((int)System.Math.Ceiling(u.movementPoints.remaining))
-					.All(t => !t.IsImpassableTo(u.unitType) && !u.RisksSinkingAt(t)))
-			.Select(u => (int)System.Math.Ceiling(u.movementPoints.remaining)).DefaultIfEmpty(int.MaxValue).Max();
-		await Sail(ship, path, maxSteps: pace);
+		Assign(ship);
+		crossings.Add((ship, path, beach, objective));
 	}
 
 	private async Task Disembark(Tile beach, IEnumerable<MapUnit> ships) {
@@ -335,29 +323,7 @@ internal sealed partial class NavalWarAI {
 			&& player.tileKnowledge.isTileKnown(t));
 
 	private async Task SendEscort(IEnumerable<MapUnit> ships, Tile destination, bool preparing) {
-		// Prefer a dedicated warship that can reach the convoy this turn.
-		// An idle armed galley is useful before frigates are available.
-		var candidates = ships.Where(s => !assigned.Contains(s) && !s.IsLoaded() && !s.unitType.immobile
-				&& s.movementPoints.canMove && s.CanAttack()
-				&& (Warship(s.unitType) || (Transport(s.unitType) && s.IsEmpty())))
-			.OrderBy(s => s.location.DistanceTo(destination) > s.movementPoints.remaining)
-			.ThenByDescending(s => Warship(s.unitType))
-			.ThenByDescending(s => s.unitType.detectInvisible)
-			.ThenByDescending(s => s.unitType.hasRadar)
-			.ThenBy(s => s.location.DistanceTo(destination));
-		// A nearby detector might be on the other side of a peninsula.
-		// Check the actual route before passing up an immediate escort.
-		(MapUnit ship, TilePath route) escort = default;
-		foreach (var ship in candidates) {
-			if (Route(ship, [destination]) is not TilePath route) continue;
-			if (route.PathLength() > ship.movementPoints.remaining) {
-				if ((preparing || Warship(ship.unitType)) && escort.ship == null)
-					escort = (ship, route);
-				continue;
-			}
-			escort = (ship, route);
-			break;
-		}
+		var escort = FindEscort(ships, destination, immediate: false);
 		if (escort.ship != null) {
 			await Sail(escort.ship, escort.route);
 			if (!preparing) await Fire(escort.ship);
@@ -384,7 +350,11 @@ internal sealed partial class NavalWarAI {
 				&& !s.IsEmpty() && s.location.IsWater())
 			.GroupBy(s => s.location).OrderByDescending(g => g.Count());
 		foreach (var convoy in convoys) {
-			await SendEscort(ships, convoy.Key, preparing: false);
+			if (screens.TryGetValue(convoy.Key, out var escort)) {
+				await Fire(escort);
+			} else {
+				await SendEscort(ships, convoy.Key, preparing: false);
+			}
 		}
 		await DefendCoast(escorts);
 		// Return unneeded transports for the next wave. Prefer the

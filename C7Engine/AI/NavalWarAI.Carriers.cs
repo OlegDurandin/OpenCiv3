@@ -22,7 +22,7 @@ internal sealed partial class NavalWarAI {
 		var bombers = carrier.location.unitsOnTile.Where(u => u.IsLoadedIn(carrier)
 			&& ModernizationAI.Bomber(u.unitType)).ToList();
 		if (bombers.Count > 0 && StrikeRoute(carrier, bombers.Min(u => u.unitType.operationalRange)) is TilePath route) {
-			await SailWithEscort(carrier, route);
+			await SailGroup([(carrier, route)]);
 			return;
 		}
 

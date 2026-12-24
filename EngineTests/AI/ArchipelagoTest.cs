@@ -84,6 +84,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		var wars = new HashSet<(Player, Player)>();
 		var alliances = new HashSet<(Player, Player, ID, int)>();
 		int declarations = 0, peaceTreaties = 0;
+		int noEscortHull = 0, distantCover = 0, nearbyCover = 0, grouped = 0;
 		int convoys = 0, escorted = 0, armedTransportCover = 0, militaryLandings = 0, portPressure = 0;
 		var embarked = new HashSet<ID>();
 		output.WriteLine($"Seed {save.Seed}, {landform}, {starts.Values.Distinct().Count()} starting landmasses");
@@ -116,9 +117,20 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				if (cargo.Count == 0 || !cargo.All(u => u.IsLandUnit() && u.CanAttack() && !u.unitType.isSettler)) continue;
 				embarked.UnionWith(cargo.Select(u => u.id));
 				convoys++;
+				if (tile.unitsOnTile.Any(u => u != ship && u.owner == ship.owner && NavalWarAI.Transport(u.unitType)
+					&& !u.IsEmpty() && tile.unitsOnTile.Any(t => t.IsLoadedIn(u) && t.CanAttack() && !t.unitType.isSettler))) grouped++;
 				if (tile.unitsOnTile.Any(u => u.owner == ship.owner && NavalWarAI.Warship(u.unitType))) escorted++;
 				else if (tile.unitsOnTile.Any(u => u.owner == ship.owner && NavalWarAI.Transport(u.unitType)
 					&& u.IsEmpty() && u.CanAttack())) armedTransportCover++;
+				else {
+					// Upper bound only. A nearby escort might have its own
+					// convoy or be separated from us by land.
+					var options = ship.owner.units.Where(u => !u.unitType.immobile && !u.IsLoaded() && u.CanAttack()
+						&& (NavalWarAI.Warship(u.unitType) || NavalWarAI.Transport(u.unitType) && u.IsEmpty()));
+					if (!options.Any()) noEscortHull++;
+					else if (options.Any(u => u.location.DistanceTo(tile) <= u.MaxMovementPoints())) nearbyCover++;
+					else distantCover++;
+				}
 			}
 			// Snapshot each living pair once. Elimination isn't a peace treaty.
 			for (int i = 0; i < players.Count; i++) {
@@ -260,6 +272,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			Assert.NotNull(game.winner);
 		output.WriteLine($"Fleet snapshots: {convoys} military transport turns, {escorted} with warships, {armedTransportCover} with spare armed transports, "
 			+ $"{militaryLandings} troops observed going ashore outside friendly cities, {portPressure} warship turns off enemy cities");
+		output.WriteLine($"Convoy coverage: {grouped} in multi-transport groups, {noEscortHull} without an escort hull, "
+			+ $"{distantCover} with only distant cover, {nearbyCover} with nearby cover off station");
 		output.WriteLine($"Diplomacy: {declarations} wars, {peaceTreaties} peace treaties, {alliances.Count} military alliances (turn snapshots)");
 		foreach (var (goal, count) in goals)
 			output.WriteLine($"Goal {goal}: {count} observations (every ten turns)");
