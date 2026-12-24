@@ -37,6 +37,20 @@ internal sealed partial class NavalWarAI {
 		return fallback;
 	}
 
+	// Early fleets use the same hull for transport and protection.
+	// Keep the last armed hull empty only when the embarked force can
+	// already handle the known defense. Preserve a planned second lift.
+	private bool KeepForCover(MapUnit ship, TilePath path, Tile objective) {
+		if (!AvailableEscort(ship) || path.PathLength() == 0 || ship.location.unitsOnTile.Any(u =>
+			u != ship && AvailableEscort(u) && !u.RisksSinkingAt(path.PeekNext()))) return false;
+		var loaded = crossings.Where(c => c.ship.location == ship.location && c.objective == objective
+			&& c.path.destination == path.destination && c.ship.movementPoints.canMove).Select(c => c.ship).ToHashSet();
+		if (loaded.Count == 0 || (objective == objectiveCity && loaded.Count < 2)) return false;
+		var troops = ship.location.unitsOnTile.Where(u => loaded.Any(u.IsLoadedIn)).ToList();
+		return troops.Count >= 2 && LandWarAI.CanPressAttack(player, objective, null,
+			troops.Count, troops.Sum(LandWarAI.Attack));
+	}
+
 	// Load all holds before deciding which armed transports are spare.
 	// Rebuild the groups each turn, including after a save or a lost ship.
 	private async Task SailConvoys() {

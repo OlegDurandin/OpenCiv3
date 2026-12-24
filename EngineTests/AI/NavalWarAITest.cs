@@ -508,6 +508,25 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.True(carrier.location.IsWater());
 	}
 
+	[Theory]
+	[InlineData(0, 3, true)]
+	[InlineData(0, 4, false)]
+	[InlineData(3, 3, false)]
+	public async Task PreserveAnArmedGalleyOnlyWhenTheFirstLiftIsStrongEnough(int defenders, int recruits, bool spare) {
+		Spawn(ai, "Spearman", port);
+		for (int i = 0; i < recruits; i++) Spawn(ai, "Swordsman", port);
+		var first = Spawn(ai, "Galley", port);
+		var second = Spawn(ai, "Galley", port);
+		for (int i = 0; i < defenders; i++) Spawn(enemy, "Warrior", target);
+		ai.tileKnowledge.activeTiles.Add(target);
+		await Orders();
+		Assert.True(first.IsFull());
+		Assert.Same(first.location, second.location);
+		Assert.True(first.location.IsWater());
+		Assert.Equal(spare, second.IsEmpty());
+		Assert.Equal(spare ? 2 : 1, port.unitsOnTile.Count(u => u.owner == ai && u.IsLandUnit()));
+	}
+
 	[Fact]
 	public async Task TwoLoadedHullsStayWithTheSlowerArmedReserve() {
 		Spawn(ai, "Spearman", port);

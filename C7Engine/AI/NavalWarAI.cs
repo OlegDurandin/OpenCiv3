@@ -228,7 +228,7 @@ internal sealed partial class NavalWarAI {
 		&& !unit.unitType.isSettler && !unit.unitType.isWorker && !unit.IsMissile();
 
 	// Wait for a reserved seat only while its recruit is making progress.
-	private async Task<bool> Embark(MapUnit ship, Tile port, Tile beach, List<MapUnit> cargo) {
+	private async Task<bool> Embark(MapUnit ship, Tile port, Tile beach, List<MapUnit> cargo, TilePath course, Tile objective) {
 		bool waiting = false;
 		int places = ship.FreeCapacity();
 		var recruits = player.units.Where(u => !assigned.Contains(u) && LandWarAI.CanMobilize(u)
@@ -238,6 +238,8 @@ internal sealed partial class NavalWarAI {
 			&& u.location.continent == port.continent && u.location.DistanceTo(port) <= 5
 			&& u.GetTransportsToBoard(port).Contains(ship))
 			.OrderBy(u => u.location.DistanceTo(port)).ThenByDescending(LandWarAI.Attack).ToList();
+		// Don't sacrifice a full second lift just to gain an escort.
+		if (cargo.Count == 0 && recruits.Count < places && KeepForCover(ship, course, objective)) return false;
 		foreach (MapUnit soldier in recruits) {
 			if (places == 0) {
 				break;
@@ -305,7 +307,7 @@ internal sealed partial class NavalWarAI {
 			return;
 		}
 
-		if (inPort && await Embark(ship, ship.location, beach, cargo)) {
+		if (inPort && await Embark(ship, ship.location, beach, cargo, path, objective)) {
 			return;
 		}
 		if (cargo.Count == 0) {
