@@ -261,6 +261,66 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	}
 
 	[Fact]
+	public async Task NewlyArrivedTroopsCoverTheGunSoFreshTroopsCanAttack() {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort");
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var rear = front.neighbors.Values.First(t => t.DistanceTo(target) == 2
+			&& t.neighbors.Values.Count(n => n.DistanceTo(target) == 1) == 1);
+		var attacker = Spawn(ai, "Swordsman", front);
+		var gun = Spawn(ai, "Catapult", front);
+		var escort = Spawn(ai, "Swordsman", rear);
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		await LandWarAI.Execute(ai);
+		Assert.Same(gun.location, escort.location);
+		Assert.Same(target, attacker.location);
+	}
+
+	[Fact]
+	public async Task EscortStaysWithSpentGunInsteadOfMarchingAwayFromARaider() {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort");
+		var rear = front.neighbors.Values.First(t => t.DistanceTo(target) == 2);
+		var gun = Spawn(ai, "Catapult", rear);
+		gun.movementPoints.onConsumeAll();
+		var escort = Spawn(ai, "Swordsman", rear);
+		ai.tileKnowledge.AddTileToKnown(target, true);
+		PlaceRaider(rear, 4, true);
+
+		await LandWarAI.Execute(ai);
+		Assert.Same(gun.location, escort.location);
+		Assert.True(escort.isFortified);
+	}
+
+	private void PlaceRaider(Tile position, int movement, bool visible) {
+		var origin = target.GetTilesWithinRankDistance(3).First(t => t.DistanceTo(position) == 2 && t.DistanceTo(target) == 3);
+		var via = position.neighbors.Values.First(t => t.DistanceTo(origin) == 1 && t.IsLand());
+		var raider = Spawn(enemy, "Warrior", origin);
+		raider.unitType.movement = movement;
+		ai.tileKnowledge.AddTileToKnown(via, true);
+		if (visible) {
+			ai.tileKnowledge.activeTiles.Add(origin);
+		} else {
+			ai.tileKnowledge.activeTiles.Remove(origin);
+		}
+	}
+
+	[Theory]
+	[InlineData(4, true, true)]
+	[InlineData(1, true, false)]
+	[InlineData(4, false, false)]
+	public async Task EscortOnlyStaysForVisibleRaiderWithEnoughMovement(int movement, bool visible, bool danger) {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort");
+		Spawn(ai, "Catapult", front);
+		var escort = Spawn(ai, "Swordsman", front);
+		PlaceRaider(front, movement, visible);
+		await LandWarAI.Execute(ai);
+		Assert.Same(danger ? front : target, escort.location);
+	}
+
+	[Fact]
 	public async Task LastEscortDoesNotAbandonArtilleryUnderThreat() {
 		War();
 		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;

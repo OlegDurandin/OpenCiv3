@@ -80,8 +80,44 @@ internal sealed class LandWarAI {
 	private static bool Wounded(MapUnit unit) => unit.CombatHitPoints() * 2 <= unit.CombatMaxHitPoints();
 
 	// Moving the first wave can reveal defenders that were hidden at turn start.
-	private bool Exposed(Tile tile) => tile.cityAtTile?.owner != player
-		&& tile.neighbors.Values.Any(t => player.tileKnowledge.isActiveTile(t) && t.unitsOnTile.Any(VisibleThreat));
+	private bool Exposed(Tile tile) {
+		if (tile.cityAtTile?.owner == player) {
+			return false;
+		}
+		foreach (Tile via in tile.neighbors.Values) {
+			if (player.tileKnowledge.isActiveTile(via) && via.unitsOnTile.Any(VisibleThreat)) {
+				return true;
+			}
+			// Look one step beyond the perimeter. A raider only needs a
+			// fraction of a move left after crossing the intervening tile.
+			if (!player.tileKnowledge.isTileKnown(via) || !via.IsLand()) {
+				continue;
+			}
+			foreach (Tile origin in via.neighbors.Values) {
+				if (!player.tileKnowledge.isActiveTile(origin) || origin.unitsOnTile.Count == 0 || origin.DistanceTo(tile) != 2) {
+					continue;
+				}
+				foreach (var raider in origin.unitsOnTile) {
+					if (VisibleThreat(raider) && CanRaidThrough(raider, via, tile)) {
+						return true;
+					}
+				}
+			}
+		}
+		return false;
+	}
+
+	private bool CanRaidThrough(MapUnit raider, Tile via, Tile tile) {
+		if (raider.unitType.immobile || via.IsImpassableTo(raider.unitType) || tile.IsImpassableTo(raider.unitType)
+			|| (via.HasCity() && via.cityAtTile.owner != raider.owner)
+			|| (player.tileKnowledge.isActiveTile(via) && via.unitsOnTile.Any(u => u.owner != raider.owner && u.IsVisibleTo(player)))) {
+			return false;
+		}
+		MovementPoints moves = new();
+		moves.reset(raider.MaxMovementPoints());
+		moves.onUnitMove(TilePath.GetMovementCost(raider, raider.location, raider.location.DirectionTo(via), via));
+		return moves.canMove;
+	}
 
 	private async Task RecoverWounded() {
 		foreach (var unit in troops.Where(Available).Where(u => Wounded(u)
@@ -248,6 +284,13 @@ internal sealed class LandWarAI {
 						continue;
 					}
 				} else {
+					// CoverArtillery can cancel an attack but cannot recall a
+					// marching escort that has already spent its movement.
+					if (guns.Any(g => g.location == unit.location) && Exposed(unit.location)
+						&& !unit.location.unitsOnTile.Any(u => u != unit && troops.Contains(u) && !Wounded(u))) {
+						Hold(unit);
+						continue;
+					}
 					TilePath path = PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, target, unit);
 					if (path.PathLength() <= 0) {
 						continue;
@@ -354,7 +397,7 @@ internal sealed class LandWarAI {
 			.ToDictionary(order => order.unit, order => order.group);
 		foreach (Tile battery in guns.Select(g => g.location).Distinct().Where(Exposed)) {
 			var local = battery.unitsOnTile.Where(troops.Contains).ToList();
-			if (local.Any(u => assigned.Contains(u) && !committed.ContainsKey(u))) {
+			if (local.Any(u => !Wounded(u) && assigned.Contains(u) && !committed.ContainsKey(u))) {
 				continue;
 			}
 			MapUnit guard = null;
@@ -373,7 +416,8 @@ internal sealed class LandWarAI {
 				}
 			}
 			if (guard == null) {
-				guard = local.Where(committed.ContainsKey).OrderBy(Attack).ThenByDescending(u => u.DefensiveValue(null)).FirstOrDefault();
+				guard = local.Where(committed.ContainsKey).OrderBy(u => u.movementPoints.canMove && u.CanAttackThisTurn())
+					.ThenBy(Attack).ThenByDescending(u => u.DefensiveValue(null)).FirstOrDefault();
 				if (guard == null) {
 					continue;
 				}
