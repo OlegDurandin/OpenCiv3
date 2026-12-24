@@ -39,12 +39,12 @@ public partial class Credits : Node2D {
 
 	private void LoadCreditsText() {
 		try {
-			creditsText = System.IO.File.ReadAllText("./Text/credits.txt");
+			creditsText = System.IO.File.ReadAllText(System.IO.Path.Combine(GamePaths.BaseDir, "Text", "credits.txt"));
 		} catch (System.Exception ex) {
 			log.Error(ex, "Failed to read from credits.txt!");
 		}
 		try {
-			assetCreditsText = System.IO.File.ReadAllText("./Text/asset_credits.md");
+			assetCreditsText = System.IO.File.ReadAllText(System.IO.Path.Combine(GamePaths.BaseDir, "Text", "asset_credits.md"));
 		} catch (System.Exception ex) {
 			log.Warning(ex, "Failed to read from asset_credits.md!");
 		}
@@ -53,7 +53,7 @@ public partial class Credits : Node2D {
 		} catch (System.Exception ex) {
 			log.Warning(ex, "Failed to read from ../NOTICE.md!");
 			try {
-				licencesText = System.IO.File.ReadAllText("./Text/NOTICE.md");
+				licencesText = System.IO.File.ReadAllText(System.IO.Path.Combine(GamePaths.BaseDir, "Text", "NOTICE.md"));
 			} catch (System.Exception ex2) {
 				log.Warning(ex2, "Failed to read from ./Text/NOTICE.md!");
 			}

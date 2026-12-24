@@ -19,4 +19,9 @@
     <PackageReference Include="Serilog.Sinks.File" Version="5.0.0" />
     <PackageReference Include="Serilog.Expressions" Version="3.4.1" />
   </ItemGroup>
+  <!-- Lua looks up game members by name, including calls from user data. -->
+  <ItemGroup Condition="'$(GodotTargetPlatform)' == 'ios'">
+    <TrimmerRootAssembly Include="C7Engine" />
+    <TrimmerRootAssembly Include="MoonSharp.Interpreter" />
+  </ItemGroup>
 </Project>

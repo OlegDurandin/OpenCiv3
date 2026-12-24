@@ -32,7 +32,7 @@ public partial class GlobalSingleton : Node {
 		// We can't rely on the working directory to point at the game.
 		C7Settings.SettingsFilePath = GamePaths.SettingsFilePath;
 
-		if (C7Settings.UseStandaloneMode()) {
+		if (OS.HasFeature("ios") || C7Settings.UseStandaloneMode()) {
 			ActivateGameMode(GamePaths.standalone);
 		} else {
 			ActivateGameMode(GamePaths.basic);
@@ -85,6 +85,11 @@ public partial class GlobalSingleton : Node {
 		// Note, we register all of AdvisorHeader rather than just
 		// AdvisorHead.AdvisorGraphicsDetails because we access the nums
 		// in the class as well.
+		if (!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported) {
+			_ = Enum.GetValues<AdvisorHead.Advisor>();
+			_ = Enum.GetValues<AdvisorHead.Mood>();
+			_ = Enum.GetValues<LeaderHead.Mood>();
+		}
 		UserData.RegisterType<AdvisorHead>();
 	}
 

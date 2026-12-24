@@ -10,7 +10,11 @@ using Godot;
 namespace C7.Map;
 
 // A unit can have a still, directional clips, or both. Missing actions use the standard media.
-internal sealed class UniqueUnitSprites {
+internal sealed partial class UniqueUnitSprites {
+	[JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
+	[JsonSerializable(typeof(Dictionary<string, Entry>))]
+	private partial class SpriteJsonContext : JsonSerializerContext { }
+
 	private sealed record Sequence(string Name, Vector2[] Offsets, float LeftEdge);
 	private enum Projectile { None, Arrow, Javelin, Stone }
 
@@ -37,6 +41,7 @@ internal sealed class UniqueUnitSprites {
 		try {
 			string json = File.ReadAllText(Path.Combine(DirectoryPath, "units.json"));
 			return JsonSerializer.Deserialize<Dictionary<string, Entry>>(json, new JsonSerializerOptions {
+				TypeInfoResolver = SpriteJsonContext.Default,
 				Converters = { new JsonStringEnumConverter<Action>(), new JsonStringEnumConverter<Projectile>() }
 			}) ?? new();
 		} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) {

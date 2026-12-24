@@ -48,7 +48,8 @@ public static class GamePaths {
 	public static string WritableDir {
 		get {
 			if (_writableDir == null) {
-				_writableDir = CanWriteTo(BaseDir) ? BaseDir : ProjectSettings.GlobalizePath("user://");
+				_writableDir = OS.HasFeature("ios") || !CanWriteTo(BaseDir)
+					? ProjectSettings.GlobalizePath("user://") : BaseDir;
 			}
 			return _writableDir;
 		}

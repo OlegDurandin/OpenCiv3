@@ -68,6 +68,11 @@ public partial class MainMenu : Node {
 		ButtonContainer.Visible = true;
 
 		// TODO: enable buttons as features are implemented
+		if (OS.HasFeature("ios")) {
+			ButtonContainer.Exit.Visible = false;
+			ButtonContainer.LoadScenario.Visible = false;
+			SavePaths.EnsureSaveFolderExists();
+		}
 		ButtonContainer.Tutorial.Visible = false;
 		ButtonContainer.HallOfFame.Visible = false;
 

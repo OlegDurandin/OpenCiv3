@@ -26,6 +26,11 @@ GlobalAudioManager="*res://Audio/AudioManager.tscn"
 
 [display]
 
+window/size/viewport_width.ipad=1152
+window/size/viewport_height.ipad=768
+window/stretch/mode.ipad="canvas_items"
+window/stretch/aspect.ipad="expand"
+window/handheld/orientation.ipad=4
 window/size/window_width_override=1152
 window/size/window_height_override=768
 window/dpi/allow_hidpi=false

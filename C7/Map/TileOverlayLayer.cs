@@ -260,7 +260,6 @@ public class TileOverlayLayer : LooseLayer {
 
 	private void DrawGoodyHut(LooseView looseView, Tile tile, Vector2 tileCenter) {
 		if (!tile.HasGoodyHut()) return;
-		// Standalone mode has no hut art yet (see the TODO in standalone/textures.lua)
 		ImageTexture goodyHut = TextureLoader.Load("terrain.goody_hut", tile, useCache: true);
 		Rect2 screenRect = new(tileCenter - 0.5f * goodyHut.GetSize(), goodyHut.GetSize());
 		looseView.DrawTextureRect(goodyHut, screenRect, tile: false);
