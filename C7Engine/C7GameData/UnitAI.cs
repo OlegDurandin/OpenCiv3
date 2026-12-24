@@ -1,5 +1,6 @@
 using C7GameData;
 using C7GameData.AIData;
+using System.Collections.Generic;
 using System;
 using System.Reflection.Metadata.Ecma335;
 using System.Threading.Tasks;
@@ -31,6 +32,7 @@ namespace C7GameData {
 
 
 		public async Task<Result> PlayTurn(Player player, MapUnit unit) {
+			HashSet<Tile> freeMoves = null;
 			while (unit.movementPoints.canMove && !unit.isFortified) {
 				// Taken before PlayTurnImpl, which may already start the move.
 				Tile locationBefore = unit.location;
@@ -44,11 +46,16 @@ namespace C7GameData {
 					bool stillAlive = await result.PendingMove;
 					if (!stillAlive) return Result.Error;
 
-					// A move that changed nothing (for example an attack the
-					// unit can't make again this turn) would otherwise be
-					// retried forever. Continue next turn instead.
-					if (unit.location == locationBefore && unit.movementPoints.remaining == movementBefore) {
-						return Result.InProgress;
+					// Replanning on a railroad can send a unit back and forth
+					// without ever spending movement. Allow any length of free
+					// travel, but stop on a repeated position at the same cost.
+					if (unit.movementPoints.remaining != movementBefore) {
+						freeMoves = null;
+					} else {
+						freeMoves ??= new() { locationBefore };
+						if (!freeMoves.Add(unit.location)) {
+							return Result.InProgress;
+						}
 					}
 				}
 			}

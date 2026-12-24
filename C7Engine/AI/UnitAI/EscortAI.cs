@@ -11,6 +11,9 @@ namespace C7Engine {
 	public class EscortAI : UnitAI {
 		private static ILogger log = Log.ForContext<EscortAI>();
 		public EscortAIData data;
+		private TilePath route;
+		private int routeTurn;
+		private Tile expectedLocation;
 
 		public EscortAI(EscortAIData d) {
 			data = d;
@@ -78,18 +81,16 @@ namespace C7Engine {
 				return UnitAI.Result.InProgress;
 			}
 
-			// Move to the unit we're escorting.
-			TilePath path = PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, data.unitToEscort.location, unit);
-			result = this.TryToMoveAlongPath(unit, ref path);
-			if (result != UnitAI.Result.InProgress) {
-				return result;
+			// Stick to one path while catching up. Replanning at every rail
+			// junction can choose a different, equally cheap way back.
+			Tile destination = data.unitToEscort.location;
+			if (route == null || routeTurn != EngineStorage.gameData.turn || route.destination != destination
+				|| unit.location != expectedLocation || route.PathLength() <= 0) {
+				route = PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, destination, unit);
+				routeTurn = EngineStorage.gameData.turn;
 			}
-
-			// If we're on the correct location, give up the rest of our MPs.
-			if (unit.location == data.unitToEscort.location) {
-				unit.movementPoints.onConsumeAll();
-			}
-			return UnitAI.Result.InProgress;
+			expectedLocation = route.PeekNext();
+			return this.TryToMoveAlongPath(unit, ref route);
 		}
 	}
 }
