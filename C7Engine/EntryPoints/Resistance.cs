@@ -52,6 +52,22 @@ namespace C7Engine {
 			return gameData.players.Find(p => p.civilization == resident.nationality && !p.isBarbarians && !p.defeated);
 		}
 
+		// Civ3's "aggression against our mother country" is separate from
+		// government war weariness. Model it as one point per foreign laborer.
+		// Recompute on demand so peace, assimilation and defeat take effect
+		// without a second timer or a saved copy of the diplomatic state.
+		internal static int HomeCountryUnhappiness(City city, GameData gameData) {
+			int points = 0;
+			foreach (CityResident resident in city.residents) {
+				if (!resident.IsLaborer || resident.nationality == null || resident.nationality == city.owner.civilization)
+					continue;
+				Player home = HomeOf(resident, gameData);
+				if (home != null && PlayerRelationship.AtWar(city.owner, home))
+					++points;
+			}
+			return points;
+		}
+
 		private static int GovernmentModifier(Player ruler, Player resisters) {
 			if (ruler.government == null || resisters.government == null) {
 				return 0;

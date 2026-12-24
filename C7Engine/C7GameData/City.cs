@@ -1309,7 +1309,7 @@ namespace C7GameData {
 			}
 			contentToHappyMoves -= WarWeariness.UnhappyCitizens(this);
 			contentToHappyMoves -= confusedCitizens;
-			// TODO: add penalty for aggression against home country
+			contentToHappyMoves -= Resistance.HomeCountryUnhappiness(this, gameData);
 
 			// Building happiness/unhappiness, which only affects the unhappy to
 			// content transition, nothing with happy faces.

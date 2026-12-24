@@ -153,6 +153,37 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 	}
 
 	[Fact]
+	public void ForeignLaborersObjectToWarWithTheirHomeUntilPeace() {
+		gameData.gameDifficulty.NumberOfCitizensBornContent = 6;
+		them.luxuryRate = 0;
+		Grow(target, us, 2);
+		Assert.Equal(2, Resistance.HomeCountryUnhappiness(target, gameData));
+		Assert.Equal(City.Mood.Unhappy, target.RecalculateCitizenMoods(gameData));
+		Assert.Equal(2, target.residents.Count(r => r.mood == CityResident.Mood.Unhappy));
+
+		PlayerRelationship.SignPeaceAfterWar(us, them, gameData);
+		Assert.Equal(0, Resistance.HomeCountryUnhappiness(target, gameData));
+		Assert.Equal(City.Mood.Happy, target.RecalculateCitizenMoods(gameData));
+		Assert.All(target.residents, r => Assert.Equal(CityResident.Mood.Content, r.mood));
+	}
+
+	[Fact]
+	public void OnlyLaborersWithALivingEnemyHomelandCount() {
+		var neutral = gameData.players.First(p => p != us && p != them && !p.isHuman && !p.isBarbarians);
+		Grow(target, neutral, 1);
+		Grow(target, us, 3);
+		var foreigners = target.residents.Where(r => r.nationality == us.civilization).ToList();
+		foreigners[0].isResisting = true;
+		foreigners[1].citizenType = gameData.citizenTypes.First(c => !c.IsDefaultCitizen);
+		Assert.Equal(1, Resistance.HomeCountryUnhappiness(target, gameData));
+		foreigners[2].nationality = them.civilization;
+		Assert.Equal(0, Resistance.HomeCountryUnhappiness(target, gameData));
+		foreigners[2].nationality = us.civilization;
+		us.defeated = true;
+		Assert.Equal(0, Resistance.HomeCountryUnhappiness(target, gameData));
+	}
+
+	[Fact]
 	public void ResistersNeitherEatNorCountForMoods() {
 		Grow(target, them, 3);
 		MakeResisters(target, 2);
