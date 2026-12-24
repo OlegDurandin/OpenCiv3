@@ -766,7 +766,9 @@ namespace C7GameData {
 		//
 		// This is the empire-wide information factored out of the rank corruption
 		// calculations so it can be reused for anarchy calculations.
-		public float GetAdjustedOptimalCityNumber(GameData gameData) {
+		public float GetAdjustedOptimalCityNumber(GameData gameData) => GetAdjustedOptimalCityNumber(gameData, government);
+
+		internal float GetAdjustedOptimalCityNumber(GameData gameData, Government government) {
 			int mapOptimalCityNumber = gameData.map.optimalNumberOfCities;
 			int percentOptimalCitiesForDifficultyLevel = gameData.gameDifficulty.PercentageOfOptimalCities;
 
@@ -774,7 +776,7 @@ namespace C7GameData {
 			// number of cities is 25% higher.
 			float commercialCivFactor = IsCommercial() ? .25f : 0;
 
-			int activeWonders = cities.Sum(c => c.constructed_buildings.Count(cb => cb.building.IsActiveCorruptionWonder(this)));
+			int activeWonders = cities.Sum(c => c.constructed_buildings.Count(cb => cb.building.IsActiveCorruptionWonder(this, government)));
 
 			float govtFactor = government.corruptionType switch {
 				Government.CorruptionType.Minimal => .1f,
@@ -836,7 +838,7 @@ namespace C7GameData {
 
 		// Transient settlement figures for economy diagnostics. By the end
 		// of the turn, support costs, cities and slider settings may differ.
-		internal (int Shortfall, int LuxuryRate, int Support)? LastSettlement { get; private set; }
+		internal (int Shortfall, int LuxuryRate, int Support, Government Government, int Beakers)? LastSettlement { get; private set; }
 
 		public void DoPerTurnFinanceUpdates(GameData gameData) {
 			if (isBarbarians) {
@@ -853,7 +855,7 @@ namespace C7GameData {
 			// upkeep next turn, not the income already earned this turn.
 			beakers += budget.beakers;
 			int balance = gold + budget.Netflows();
-			LastSettlement = cities.Count > 0 ? (Math.Max(0, -balance), luxuryRate, budget.unitSupport) : null;
+			LastSettlement = cities.Count > 0 ? (Math.Max(0, -balance), luxuryRate, budget.unitSupport, government, budget.beakers) : null;
 			gold = Math.Max(0, balance);
 			if (balance < 0 && gameData.DifficultyIndex != 0) {
 				ApplyDeficitPenalty(gameData, budget);
@@ -1165,6 +1167,21 @@ namespace C7GameData {
 			}
 		}
 
+		internal IEnumerable<City> CorruptionCenters(Government government) {
+			bool foundCapital = false;
+			foreach (City c in cities) {
+				if (c.IsCapital()) {
+					foundCapital = true;
+					yield return c;
+				} else if (c.constructed_buildings.Any(cb => cb.building.IsActiveCorruptionWonder(this, government))) {
+					yield return c;
+				}
+			}
+			// Scenarios can start without a palace.
+			if (!foundCapital && cities.Count > 0)
+				yield return cities[0];
+		}
+
 		public void DoCorruptionCalculations(GameData gameData) {
 			if (cities.Count == 0) {
 				return;
@@ -1172,20 +1189,7 @@ namespace C7GameData {
 
 			// Precalculate the cities of interest for distance corruption.
 			citiesWithCorruptionWonders.Clear();
-			bool foundCapital = false;
-			foreach (City c in cities) {
-				if (c.IsCapital()) {
-					citiesWithCorruptionWonders.Add(c);
-					foundCapital = true;
-				} else if (c.constructed_buildings.Any(cb => cb.building.IsActiveCorruptionWonder(this))) {
-					citiesWithCorruptionWonders.Add(c);
-				}
-			}
-			if (!foundCapital) {
-				// TODO: Ensure we always have a capital, even in scenarios
-				// without palaces added.
-				citiesWithCorruptionWonders.Add(cities[0]);
-			}
+			citiesWithCorruptionWonders.AddRange(CorruptionCenters(government));
 
 			// Order the cities by distance to the capital, using OrderBy to get
 			// a stable sort (https://stackoverflow.com/a/148123). We want a
@@ -1275,11 +1279,13 @@ namespace C7GameData {
 
 		// Returns the list of all wonders owned by this player, excluding those
 		// that have become obsolete.
-		public List<Tuple<City, CityBuilding>> GetActiveWonders() {
+		public List<Tuple<City, CityBuilding>> GetActiveWonders() => GetActiveWonders(government);
+
+		internal List<Tuple<City, CityBuilding>> GetActiveWonders(Government government) {
 			List<Tuple<City, CityBuilding>> result = new();
 			foreach (City c in cities) {
 				foreach (CityBuilding cb in c.constructed_buildings) {
-					if (cb.building.greatWonderProperties == null || !cb.building.IsActiveFor(this)) {
+					if (cb.building.greatWonderProperties == null || !cb.building.IsActiveFor(this, government)) {
 						continue;
 					}
 					result.Add(new Tuple<City, CityBuilding>(c, cb));
@@ -1346,8 +1352,10 @@ namespace C7GameData {
 
 		// Whether any of this player's cities has constructed a building that
 		// matches the predicate and isn't obsolete.
-		public bool OwnsBuilding(Func<Building, bool> predicate) {
-			return cities.Any(c => c.constructed_buildings.Any(cb => cb.building.IsActiveFor(this) && predicate(cb.building)));
+		public bool OwnsBuilding(Func<Building, bool> predicate) => OwnsBuilding(predicate, government);
+
+		internal bool OwnsBuilding(Func<Building, bool> predicate, Government government) {
+			return cities.Any(c => c.constructed_buildings.Any(cb => cb.building.IsActiveFor(this, government) && predicate(cb.building)));
 		}
 
 		// The extra movement points of this player's ships from its wonders:

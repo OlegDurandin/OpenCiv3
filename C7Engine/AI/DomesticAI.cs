@@ -85,9 +85,41 @@ internal static class DomesticAI {
 		return options.MaxBy(Score);
 	}
 
-	// Utility per city: trade and tile yields, corruption, unrest and the
-	// actual upkeep of this army under each candidate's support rules.
-	private static double GovernmentValue(Player player, Government government, bool war) {
+	// The zero-science balance is the limit of what taxes can pay for.
+	// Use actual slider steps and city rounding to find sustainable science.
+	internal readonly record struct GovernmentBudget(int Support, int ReinforcementCost, int Balance, int Science);
+
+	internal static GovernmentBudget Forecast(Player player, GameData game, Government government) {
+		int recruits = player.cities.Count(c => c.itemBeingProduced is UnitPrototype);
+		int support = player.TotalUnitsAllowedUnitsAndSupportCostRaw(government, recruits).Item3;
+		int mobilized = player.TotalUnitsAllowedUnitsAndSupportCostRaw(government, recruits + player.cities.Count).Item3;
+		float optimal = player.GetAdjustedOptimalCityNumber(game, government);
+		var centers = player.CorruptionCenters(government).ToList();
+		var cities = player.cities.Select(c => c.ProjectCommerce(game, government, optimal, centers)).ToArray();
+		int payments = player.playerRelationships.Values.SelectMany(r => r.multiTurnDeals)
+			.Where(d => d.dealSubType == DealSubType.GoldPerTurn && d.dealDetails == DealDetails.Outbound)
+			.Sum(d => d.goldPerTurn);
+		int expenses = support + payments + player.cities.Sum(c => c.MaintenanceCostsRaw(government));
+		// Exclude one-off wealth production, interest on reserves and
+		// incoming deals which can expire during the revolution.
+		int balance = 0, research = 0;
+		for (int rate = 0; rate <= 10 - player.luxuryRate; ++rate) {
+			int taxes = 0, beakers = 0;
+			foreach (var city in cities) {
+				var output = city.Allocate(rate, player.luxuryRate);
+				taxes += output.taxes;
+				beakers += output.beakers;
+			}
+			if (rate == 0)
+				balance = taxes - expenses;
+			if (taxes < expenses)
+				break;
+			research = beakers;
+		}
+		return new(support, mobilized - support, balance, research);
+	}
+
+	private static double GovernmentValue(Player player, GameData game, Government government, bool war, GovernmentBudget budget) {
 		double value = government.corruptionType switch {
 			Government.CorruptionType.Off => 2,
 			Government.CorruptionType.Minimal => 1.5,
@@ -98,18 +130,52 @@ internal static class DomesticAI {
 			_ => 0
 		};
 		if (government.hasTilePenalty) value -= 4;
-		if (government.hasTradeBonus) value += player.IsCommercial() ? 3.5 : 3;
 		value += government.WorkerSpeedMultiplier() - 1;
 		if (war)
-			value += 0.4 * government.militaryPoliceLimit - 3 * government.warWeariness;
+			value -= 3 * government.warWeariness;
+		// Each garrison that can pacify a laborer may save a point of
+		// luxury spending. Small towns with no unhappy laborers gain nothing.
+		int content = game.gameDifficulty.NumberOfCitizensBornContent;
+		int police = player.cities.Sum(c => Math.Min(c.MilitaryPoliceCount(government),
+			Math.Max(0, c.residents.Count(r => r.IsLaborer) - content)));
 		if (government.name != null && government.name == player.civilization?.favoriteGovernment) value += 0.5;
 		if (government.name != null && government.name == player.civilization?.shunnedGovernment) value -= 0.5;
-		int support = player.TotalUnitsAllowedUnitsAndSupportCostRaw(government).Item3;
-		return value - (double)support / Math.Max(1, player.cities.Count);
+		// Two alternatives for spending the same commerce, not additive
+		// income. Penalize governments that cannot even break even.
+		double output = budget.Balance < 0 ? 2.0 * budget.Balance : (budget.Balance + budget.Science) / 2.0;
+		// Stress-test one round of reinforcements. Expensive troops are
+		// particularly risky when war leaves no time to change governments.
+		double risk = budget.ReinforcementCost * (war ? 1 : 0.5);
+		return value + (output + police - risk) / Math.Max(1, player.cities.Count);
 	}
 
-	private static Government BestGovernment(Player player, GameData game, bool war) {
-		return player.GetAvailableGovernments(game).MaxBy(g => GovernmentValue(player, g, war));
+	private static Government BestGovernment(Player player, GameData game, bool war, out double gain) {
+		var choices = player.GetAvailableGovernments(game);
+		gain = 0;
+		if (choices.Count == 0 || (choices.Count == 1 && choices[0] == player.government))
+			return choices.FirstOrDefault();
+
+		Government best = null;
+		bool bestSolvent = false, currentSolvent = false;
+		double bestValue = double.NegativeInfinity, currentValue = double.NegativeInfinity;
+		foreach (var government in choices) {
+			var forecast = Forecast(player, game, government);
+			double value = GovernmentValue(player, game, government, war, forecast);
+			bool solvent = forecast.Balance >= 0;
+			if (government == player.government) {
+				currentValue = value;
+				currentSolvent = solvent;
+			}
+			if (solvent != bestSolvent ? solvent : value > bestValue) {
+				bestValue = value;
+				best = government;
+				bestSolvent = solvent;
+			}
+		}
+		// Restoring solvency takes priority over preferences and the
+		// normal minimum improvement needed to justify a revolution.
+		gain = bestSolvent && !currentSolvent ? double.PositiveInfinity : bestValue - currentValue;
+		return best;
 	}
 
 	internal static void FinishRevolution(Player player, GameData game) {
@@ -117,7 +183,7 @@ internal static class DomesticAI {
 			return;
 
 		// Re-evaluate after anarchy: war, technologies and the army can change.
-		var next = BestGovernment(player, game, PlayerRelationship.IsInAnyWar(player, game.players));
+		var next = BestGovernment(player, game, PlayerRelationship.IsInAnyWar(player, game.players), out _);
 		if (next == null)
 			return;
 		player.government = next;
@@ -133,7 +199,14 @@ internal static class DomesticAI {
 	// Protect the transition fund on both sides of AI trades. The government
 	// changes at the start of our turn, before the next round of upkeep.
 	internal static int SpendableGold(Player player, GameData game) {
-		if (player.isHuman || player.government?.transitionType != true || player.inAnarchyUntilTurn <= game.turn)
+		if (player.isHuman || player.government == null || player.cities.Count == 0)
+			return player.gold;
+		if (!player.government.transitionType) {
+			// Discretionary purchases must leave one turn of army upkeep.
+			int payroll = player.TotalUnitsAllowedUnitsAndSupportCostRaw().Item3;
+			return Math.Max(0, player.gold - payroll);
+		}
+		if (player.inAnarchyUntilTurn <= game.turn)
 			return player.gold;
 		long remaining = player.inAnarchyUntilTurn - game.turn;
 		long reserve = remaining * Math.Max(0, AnarchyExpenses(player, player.government));
@@ -150,11 +223,15 @@ internal static class DomesticAI {
 		if (anarchy == null)
 			return 0;
 		bool war = PlayerRelationship.IsInAnyWar(player, game.players);
-		var best = BestGovernment(player, game, war);
+		var best = BestGovernment(player, game, war, out double gain);
 		if (best == null || best == player.government)
 			return 0;
-		double gain = GovernmentValue(player, best, war) - GovernmentValue(player, player.government, war);
 		if (gain < (player.IsReligious() ? 1 : 1.5))
+			return 0;
+
+		// Complete an imminent discovery before shutting down trade.
+		var tech = game.GetTech(player.currentlyResearchedTech);
+		if (tech != null && player.EstimateTurnsToResearch(game, tech) <= 1)
 			return 0;
 
 		// Ordinary commerce vanishes during anarchy. Cover ongoing obligations

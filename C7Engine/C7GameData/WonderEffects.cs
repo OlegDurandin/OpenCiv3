@@ -36,8 +36,8 @@ public static class WonderEffects {
 	// "+1 in Each Trade-Producing Tile" (the Colossus): "increases the
 	// commerce of each of the city's squares by one, if the square produced
 	// at least one by itself" (Civilopedia). Only in the wonder's city.
-	public static bool IncreasesTileTrade(City city) {
-		return city.constructed_buildings.Any(cb => cb.building.IsActiveFor(city.owner)
+	public static bool IncreasesTileTrade(City city, Government government = null) {
+		return city.constructed_buildings.Any(cb => cb.building.IsActiveFor(city.owner, government)
 			&& cb.building.HasWonderFlag(SaveBuilding.WonderFlag.IncreasedTradeInTilesProducingCommerce));
 	}
 
@@ -45,10 +45,12 @@ public static class WonderEffects {
 	// Company): no upkeep for harbors, marketplaces, banks, airports,
 	// commercial docks and stock exchanges (Civilopedia), the buildings with
 	// the commercial characteristic.
-	public static bool PaysMaintenanceOf(Player player, Building building) {
+	public static bool PaysMaintenanceOf(Player player, Building building) => PaysMaintenanceOf(player, building, player.government);
+
+	internal static bool PaysMaintenanceOf(Player player, Building building, Government government) {
 		return building.greatWonderProperties == null && !building.isSmallWonder
 			&& building.ToSaveBuilding().traits.Contains(Civilization.Trait.Commercial)
-			&& Has(player, SaveBuilding.WonderFlag.PaysTradeMaintenance);
+			&& player.OwnsBuilding(b => b.HasWonderFlag(SaveBuilding.WonderFlag.PaysTradeMaintenance), government);
 	}
 
 	// "City Growth causes +2 citizens" (Longevity): "in all cities, when the

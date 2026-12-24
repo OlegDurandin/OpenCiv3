@@ -22,7 +22,8 @@ namespace C7Engine {
 			PlayerCommerceBreakdown budget,
 			CityRole role,
 			int projectedSupport,
-			bool needsReinforcements
+			bool needsReinforcements,
+			bool crowdsOutResearch
 		) {
 			// Reserve part of recurring output for science. Temporary wealth
 			// production and a large stockpile cannot sustain a standing army.
@@ -30,7 +31,7 @@ namespace C7Engine {
 				+ budget.fromOtherCivs - budget.toOtherCivs - budget.maintenance;
 			// Leave at least a quarter of recurring income for research or
 			// a drop in trade. Wealth and treasury reserves are temporary.
-			public bool RecruitmentStrainsBudget => projectedSupport > 0 && 4L * projectedSupport >= 3L * Available;
+			public bool RecruitmentStrainsBudget => crowdsOutResearch || (projectedSupport > 0 && 4L * projectedSupport >= 3L * Available);
 			public bool HighSupport => projectedSupport > 0 && 3 * projectedSupport >= Available;
 			public bool Overextended(int support) => support > 0 && 2 * support >= Available;
 		}
@@ -98,7 +99,7 @@ namespace C7Engine {
 				return 80;
 			// A temporary fallback when even the best alternative would be
 			// another expensive garrison. Useful construction still wins.
-			return stats.HighSupport ? 0 : -1000;
+			return stats.HighSupport || stats.crowdsOutResearch ? 0 : -1000;
 		}
 
 		// How many nuclear weapons the AI keeps at most.
@@ -596,6 +597,16 @@ namespace C7Engine {
 				numberOfReachableOpenCitySpots = NumberOfReachableOpenCitySpots(city),
 				budget = city.owner.AggregateFlows(),
 			};
+			// Beakers from libraries and scientists cannot pay for troops.
+			// Check real tax receipts with a modest research allocation,
+			// leaving more room for military spending in wartime.
+			if (!player.isHuman && player.currentlyResearchedTech != null && !player.government.transitionType
+					&& stats.projectedSupport > stats.budget.unitSupport) {
+				int rate = Math.Min(10 - player.luxuryRate, IsInAnyWar(player, EngineStorage.gameData.players) ? 1 : 3);
+				int taxes = player.cities.Sum(c => c.TaxesAtScienceRate(rate));
+				stats.crowdsOutResearch = taxes + stats.budget.fromOtherCivs < stats.projectedSupport
+					+ stats.budget.maintenance + stats.budget.toOtherCivs;
+			}
 			if (!player.isHuman && stats.RecruitmentStrainsBudget && city.location.unitsOnTile
 					.Count(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand()) == 1) {
 				stats.needsReinforcements = city.location.GetTilesWithinRankDistance(2)

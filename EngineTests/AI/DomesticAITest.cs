@@ -107,6 +107,28 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void LibraryBeakersCannotPayForAnExtraGarrison() {
+		var warrior = game.unitPrototypes.Single(u => u.name == "Warrior");
+		capital.AddUnit(warrior, game);
+		capital.AddBuilding(new Building(new SaveBuilding { name = "Academy", researchBonus = 5 }, game));
+		ai.SetCurrentlyResearchedTech(game.techs.First().id);
+		ai.scienceRate = 10;
+		ai.luxuryRate = ai.taxRate = 0;
+		ai.government.allUnitsFree = false;
+		ai.government.freeUnitsPerTown = 0;
+		game.gameDifficulty.UnitSupportBonusForEachSettlement = 0;
+		game.gameDifficulty.AdditionalFreeUnitSupport = ai.units.Count;
+		ai.government.unitCost = capital.TaxesAtScienceRate(3) + 1;
+		Assert.True(ai.government.unitCost <= capital.TaxesAtScienceRate(1));
+		Assert.True(ai.AggregateFlows().beakers > 3 * ai.government.unitCost);
+		var wealth = game.Inflows.First();
+		Assert.True(ChooseProducible.Score(capital, ai, warrior) < ChooseProducible.Score(capital, ai, wealth));
+		StartWar();
+		Assert.True(ChooseProducible.Score(capital, ai, warrior) > ChooseProducible.Score(capital, ai, wealth));
+		Assert.Equal(10, ai.scienceRate);
+	}
+
+	[Fact]
 	public void OtherCitiesCompeteForTheSameFreeUnitSlots() {
 		var warrior = game.unitPrototypes.Single(u => u.name == "Warrior");
 		var tile = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any()
@@ -192,6 +214,86 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.Same(queued, Assert.Single(ai.ResearchQueue));
 	}
 
+	[Theory]
+	[InlineData("Republic")]
+	[InlineData("Monarchy")]
+	[InlineData("Communism")]
+	public void ForecastMatchesActualFinancesWithoutChangingTheEmpire(string name) {
+		var tile = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any()
+			&& t.RankDistanceTo(capital.location) > 5 && t.cityAtTile == null);
+		CityInteractions.BuildCity(tile, ai, "Town");
+		foreach (var city in ai.cities)
+			city.SetItemBeingProduced(game.Buildings.Single(b => b.name == "Temple"));
+		capital.AddBuilding(new Building(new SaveBuilding {
+			name = "Exchange", maintenanceCost = 1, commerceBonus = 1, researchBonus = 1
+		}, game));
+		var other = game.players.Single(p => p.isHuman);
+		ai.EnsureRelationshipExists(other);
+		PlayerRelationship.RegisterMultiTurnDeal(ai, other, new MultiTurnDeal(DealType.DiplomaticAgreement,
+			DealSubType.GoldPerTurn, DealDetails.Outbound, goldPerTurn: 1, turnStartDeal: game.turn));
+		ai.luxuryRate = 2;
+		ai.taxRate = 5;
+		ai.scienceRate = 3;
+		ai.DoCorruptionCalculations(game);
+		var old = ai.government;
+		var before = ai.AggregateFlows();
+		var corruption = ai.cities.Select(c => c.corruption).ToArray();
+		var candidate = game.governments.Single(g => g.name == name);
+		var forecast = DomesticAI.Forecast(ai, game, candidate);
+		Assert.Same(old, ai.government);
+		Assert.Equal((2, 5, 3), (ai.luxuryRate, ai.taxRate, ai.scienceRate));
+		Assert.Equal(before, ai.AggregateFlows());
+		Assert.Equal(corruption, ai.cities.Select(c => c.corruption).ToArray());
+
+		ai.government = candidate;
+		ai.DoCorruptionCalculations(game);
+		int best = 0;
+		for (int rate = 0; rate <= 8; ++rate) {
+			ai.scienceRate = rate;
+			ai.taxRate = 8 - rate;
+			var flows = ai.AggregateFlows();
+			if (rate == 0)
+				Assert.Equal(flows.Netflows(), forecast.Balance);
+			if (flows.Netflows() >= 0)
+				best = System.Math.Max(best, flows.beakers);
+		}
+		Assert.True(best > 0);
+		Assert.Equal(best, forecast.Science);
+	}
+
+	[Fact]
+	public void RevolutionWaitsOneTurnForAnImminentDiscovery() {
+		UnlockGovernments();
+		var tech = game.techs.First(t => !ai.HasTech(t.id));
+		ai.SetCurrentlyResearchedTech(tech.id);
+		ai.turnsResearched = ai.rules.MinimumResearchTime - 1;
+		ai.beakers = game.TechCostFor(tech, ai) - 1;
+		ai.scienceRate = 10;
+		ai.taxRate = ai.luxuryRate = 0;
+		Assert.Equal(1, ai.EstimateTurnsToResearch(game, tech));
+		DomesticAI.ConsiderRevolution(ai, game);
+		Assert.False(ai.government.transitionType);
+		ai.SetCurrentlyResearchedTech(null);
+		game.turn++;
+		DomesticAI.ConsiderRevolution(ai, game);
+		Assert.True(ai.government.transitionType);
+	}
+
+	[Fact]
+	public void RecruitmentCanEraseTheRepublicsTradeAdvantage() {
+		UnlockGovernments();
+		var monarchy = game.governments.Single(g => g.name == "Monarchy");
+		var republic = game.governments.Single(g => g.name == "Republic");
+		ai.government = monarchy;
+		capital.SetItemBeingProduced(game.unitPrototypes.Single(u => u.name == "Warrior"));
+		var current = DomesticAI.Forecast(ai, game, monarchy);
+		var projected = DomesticAI.Forecast(ai, game, republic);
+		Assert.True(projected.Support > current.Support);
+		Assert.True(projected.Science < current.Science);
+		DomesticAI.ConsiderRevolution(ai, game);
+		Assert.Same(monarchy, ai.government);
+	}
+
 	private void UnlockGovernments() {
 		foreach (var g in game.governments.Where(g => g.name is "Republic" or "Monarchy"))
 			ai.knownTechs.Add(g.prerequisiteTech);
@@ -203,6 +305,8 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	[InlineData(true, "Monarchy")]
 	public void AnarchySurvivesReloadAndEndsAccordingToCurrentWarStatus(bool war, string expected) {
 		UnlockGovernments();
+		// Make trade profitable even after the capital trains its first defender.
+		game.gameDifficulty.AdditionalFreeUnitSupport = 2;
 		DomesticAI.ConsiderRevolution(ai, game);
 		Assert.True(ai.government.transitionType);
 		if (war) StartWar();
@@ -220,6 +324,7 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	[Fact]
 	public void ARecentRevolutionPreventsSwitchingRightBack() {
 		UnlockGovernments();
+		game.gameDifficulty.AdditionalFreeUnitSupport = 2;
 		ai.government = game.governments.Single(g => g.name == "Monarchy");
 		ai.inAnarchyUntilTurn = 10;
 		game.turn = 29;
@@ -275,6 +380,24 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		await PlayerAI.AttemptTrading(initiator);
 		Assert.Contains(tech.id, ai.knownTechs);
 		Assert.True(ai.gold >= 280);
+	}
+
+	[Fact]
+	public void AiReservesOneTurnOfPaidSupportForItsStandingArmy() {
+		ai.gold = 13;
+		ai.government.allUnitsFree = false;
+		ai.government.freeUnitsPerTown = 0;
+		game.gameDifficulty.UnitSupportBonusForEachSettlement = 0;
+		game.gameDifficulty.AdditionalFreeUnitSupport = ai.units.Count;
+		ai.government.unitCost = 2;
+		Assert.Equal(13, DomesticAI.SpendableGold(ai, game));
+		capital.AddUnit(game.unitPrototypes.Single(u => u.name == "Warrior"), game);
+		Assert.Equal(11, DomesticAI.SpendableGold(ai, game));
+		Assert.Equal(13, ai.gold);
+		ai.gold = 1;
+		Assert.Equal(0, DomesticAI.SpendableGold(ai, game));
+		ai.isHuman = true;
+		Assert.Equal(1, DomesticAI.SpendableGold(ai, game));
 	}
 
 	[Fact]

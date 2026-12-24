@@ -180,7 +180,9 @@ namespace C7GameData {
 				this.shieldsStored = shields;
 		}
 
-		public List<CityBuilding> GetBuildings() {
+		public List<CityBuilding> GetBuildings() => GetBuildings(owner.government);
+
+		private List<CityBuilding> GetBuildings(Government government) {
 			HashSet<Building> buildingsSeen = new();
 			List<CityBuilding> result = new();
 			foreach (CityBuilding cb in constructed_buildings) {
@@ -189,7 +191,7 @@ namespace C7GameData {
 			}
 
 			// Loop through all the wonders we control that aren't obsolete.
-			foreach ((City c, CityBuilding cb) in owner.GetActiveWonders()) {
+			foreach ((City c, CityBuilding cb) in owner.GetActiveWonders(government)) {
 				Building b = cb.building;
 
 				if (b.greatWonderProperties.buildingGainedInEveryCity != null
@@ -527,8 +529,8 @@ namespace C7GameData {
 
 		// Includes free buildings granted by wonders. Keep the full inventory
 		// for display, culture, prerequisites and capture.
-		internal IEnumerable<Building> ActiveBuildings() =>
-			GetBuildings().Select(cb => cb.building).Where(b => b.IsActiveFor(owner));
+		internal IEnumerable<Building> ActiveBuildings(Government government = null) =>
+			GetBuildings(government).Select(cb => cb.building).Where(b => b.IsActiveFor(owner, government));
 
 		public bool HasGranary() => ActiveBuildings().Any(b => b.doublesCityGrowthRate);
 
@@ -716,20 +718,35 @@ namespace C7GameData {
 			return (taxes, science, shields);
 		}
 
-		private int TileCommerce() {
-			int uncorruptedCommerce = location.CommerceYield(this).yield;
+		private int TileCommerce(Government government) {
+			int uncorruptedCommerce = location.CommerceYield(this, government).yield;
 			foreach (CityResident r in residents) {
 				if (r.tileWorked != Tile.NONE)
-					uncorruptedCommerce += r.tileWorked.CommerceYield(this).yield;
+					uncorruptedCommerce += r.tileWorked.CommerceYield(this, government).yield;
 			}
 			// Tourists come to see the city's old wonders.
 			return uncorruptedCommerce + WonderEffects.TouristCommerce(this);
 		}
 
-		internal int UsefulTileCommerce() => ApplyCorruption(TileCommerce(), rawCorruption, maxCorruption).useful;
+		internal int UsefulTileCommerce() => ApplyCorruption(TileCommerce(owner.government), rawCorruption, maxCorruption).useful;
 
 		private CommerceBreakdown CommerceYieldFor(bool respectCivilDisorder, Building additional, CorruptionRates? projected = null) {
-			int uncorruptedCommerce = TileCommerce();
+			return CommerceAtRates(owner.government, respectCivilDisorder, additional, projected)
+				.Allocate(owner.scienceRate, owner.luxuryRate);
+		}
+
+		// Project the same worked squares and specialists under a different
+		// government without changing the owner, city caches or slider settings.
+		internal CommerceBudget ProjectCommerce(GameData game, Government government, float optimalCities, List<City> centers) {
+			var rates = LocalCorruption(game, optimalCities, government: government, centers: centers);
+			return CommerceAtRates(government, true, null, rates);
+		}
+
+		internal int TaxesAtScienceRate(int rate) =>
+			CommerceAtRates(owner.government, true, null, null).Allocate(rate, owner.luxuryRate).taxes;
+
+		private CommerceBudget CommerceAtRates(Government government, bool respectCivilDisorder, Building additional, CorruptionRates? projected) {
+			int uncorruptedCommerce = TileCommerce(government);
 			// Using our value of corruption, figure out how much useful
 			// commerce we have to work with. Special case anarchy, where no
 			// useful commerce is available. We do this here rather than setting
@@ -742,48 +759,55 @@ namespace C7GameData {
 			// civil disorder.
 			CorruptableValue commerce = ApplyCorruption(uncorruptedCommerce,
 				projected?.Commerce ?? rawCorruption, projected?.Cap ?? maxCorruption);
-			if (owner.government.transitionType || (isInCivilDisorder && respectCivilDisorder)) {
+			if (government.transitionType || (isInCivilDisorder && respectCivilDisorder)) {
 				commerce.useful = 0;
 				commerce.corrupt = uncorruptedCommerce;
 			}
 
-			var activeBuildings = ActiveBuildings().ToList();
+			var activeBuildings = ActiveBuildings(government).ToList();
 			if (additional != null && !activeBuildings.Contains(additional))
 				activeBuildings.Add(additional);
 			double researchMultiplier = 1 + activeBuildings.Sum(b => b.researchBonus);
 			double luxuryMultiplier = 1 + activeBuildings.Sum(b => b.luxuryBonus);
 			double taxMultiplier = 1 + activeBuildings.Sum(b => b.commerceBonus);
 
-			// Split the commerce first, then apply the building bonuses to each part.
-			int baseBeakers = (commerce.useful * owner.scienceRate + 5) / 10;
-			int baseHappiness = (commerce.useful * owner.luxuryRate + 5) / 10;
+			return new CommerceBudget(this, commerce, researchMultiplier, luxuryMultiplier, taxMultiplier);
+		}
 
-			// If the total exceeds available commerce, truncate luxury spending
-			if (baseBeakers + baseHappiness > commerce.useful) {
-				baseHappiness = commerce.useful - baseBeakers;
+		internal readonly record struct CommerceBudget(City city, CorruptableValue commerce,
+				double researchMultiplier, double luxuryMultiplier, double taxMultiplier) {
+			internal CommerceBreakdown Allocate(int scienceRate, int luxuryRate) {
+				// Split the commerce first, then apply the building bonuses to each part.
+				int baseBeakers = (commerce.useful * scienceRate + 5) / 10;
+				int baseHappiness = (commerce.useful * luxuryRate + 5) / 10;
+
+				// If the total exceeds available commerce, truncate luxury spending
+				if (baseBeakers + baseHappiness > commerce.useful) {
+					baseHappiness = commerce.useful - baseBeakers;
+				}
+
+				int baseTaxes = commerce.useful - baseBeakers - baseHappiness;
+
+				// TODO: Science/Luxury commerce doesn't seem to be tabulating correctly, can be negative in some cases with specialists, might be ImportCiv3 issue?
+				CommerceBreakdown result = new();
+				result.corrupted = commerce.corrupt;
+				result.beakers = (int)Math.Floor(baseBeakers * researchMultiplier);
+				result.happiness = (int)Math.Floor(baseHappiness * luxuryMultiplier);
+				result.taxes = (int)Math.Floor(baseTaxes * taxMultiplier);
+
+				foreach (CityResident cr in city.residents) {
+					result.beakers += cr.citizenType.Research;
+					result.happiness += cr.citizenType.Luxuries;
+					result.taxes += cr.citizenType.Taxes;
+				}
+
+				// An Age of Science speeds up all of the city's research.
+				if (city.owner.IsInScienceAge) {
+					result.beakers = (int)Math.Floor(result.beakers * city.owner.rules.ScienceAgeMultiplier);
+				}
+
+				return result;
 			}
-
-			int baseTaxes = commerce.useful - baseBeakers - baseHappiness;
-
-			// TODO: Science/Luxury commerce doesn't seem to be tabulating correctly, can be negative in some cases with specialists, might be ImportCiv3 issue?
-			CommerceBreakdown result = new();
-			result.corrupted = commerce.corrupt;
-			result.beakers = (int)Math.Floor(baseBeakers * researchMultiplier);
-			result.happiness = (int)Math.Floor(baseHappiness * luxuryMultiplier);
-			result.taxes = (int)Math.Floor(baseTaxes * taxMultiplier);
-
-			foreach (CityResident cr in residents) {
-				result.beakers += cr.citizenType.Research;
-				result.happiness += cr.citizenType.Luxuries;
-				result.taxes += cr.citizenType.Taxes;
-			}
-
-			// An Age of Science speeds up all of the city's research.
-			if (owner.IsInScienceAge) {
-				result.beakers = (int)Math.Floor(result.beakers * owner.rules.ScienceAgeMultiplier);
-			}
-
-			return result;
 		}
 
 		[MoonSharpHidden]
@@ -819,14 +843,18 @@ namespace C7GameData {
 
 		// A building's upkeep in this city: none for trade installations
 		// under Smith's Trading Company.
-		public int MaintenanceOf(Building building) {
-			return !building.IsActiveFor(owner) || WonderEffects.PaysMaintenanceOf(owner, building) ? 0 : building.maintenanceCost;
+		public int MaintenanceOf(Building building) => MaintenanceOf(building, owner.government);
+
+		private int MaintenanceOf(Building building, Government government) {
+			return !building.IsActiveFor(owner, government) || WonderEffects.PaysMaintenanceOf(owner, building, government) ? 0 : building.maintenanceCost;
 		}
 
-		public int MaintenanceCostsRaw() {
+		public int MaintenanceCostsRaw() => MaintenanceCostsRaw(owner.government);
+
+		internal int MaintenanceCostsRaw(Government government) {
 			int result = 0;
 			foreach (CityBuilding cb in constructed_buildings) {
-				result += MaintenanceOf(cb.building);
+				result += MaintenanceOf(cb.building, government);
 			}
 			return result;
 		}
@@ -1059,18 +1087,18 @@ namespace C7GameData {
 		}
 
 		// See https://forums.civfanatics.com/threads/everything-about-corruption-c3c-edition.76619/
-		private float CalculateDistanceCorruption(int numAntiCorruptionBuildings) {
+		private float CalculateDistanceCorruption(int numAntiCorruptionBuildings, Government government, List<City> centers) {
 			float maxD = (location.map.numTilesWide + location.map.numTilesTall) / 4f;
 
-			float distanceToPalace = owner.citiesWithCorruptionWonders.Min(x => location.RankDistanceTo(x.location));
-			if (owner.government.corruptionType == Government.CorruptionType.Communal) {
+			float distanceToPalace = centers.Min(x => location.RankDistanceTo(x.location));
+			if (government.corruptionType == Government.CorruptionType.Communal) {
 				distanceToPalace = maxD / 4;
 			}
 
 			bool connectedTocapital = EngineStorage.gameData?.GetTradeNetwork().ConnectedToCapital(owner, this) ?? false;
 			float tradeFactor = connectedTocapital ? 1.0f : 5.0f/4.0f;
 
-			float govtFactor = owner.government.corruptionType switch {
+			float govtFactor = government.corruptionType switch {
 				Government.CorruptionType.Minimal => 3.0f/4.0f,
 				Government.CorruptionType.Nuisance => 1f,
 				Government.CorruptionType.Problematic => 1f,
@@ -1088,9 +1116,9 @@ namespace C7GameData {
 		}
 
 		// See https://forums.civfanatics.com/threads/everything-about-corruption-c3c-edition.76619/
-		private float CalculateRankCorruption(float nOpt) {
+		private float CalculateRankCorruption(float nOpt, Government government) {
 			int rank = Math.Max(0, rankIndex);
-			if (owner.government.corruptionType == Government.CorruptionType.Communal) {
+			if (government.corruptionType == Government.CorruptionType.Communal) {
 				rank = owner.cities.Count / 2;
 			}
 
@@ -1111,23 +1139,25 @@ namespace C7GameData {
 
 		private readonly record struct CorruptionRates(float Commerce, float Waste, float Cap);
 
-		private CorruptionRates LocalCorruption(GameData gameData, float empireOptimalCities, int extraImprovements = 0) {
-			if (owner.government.corruptionType == Government.CorruptionType.Off)
+		private CorruptionRates LocalCorruption(GameData gameData, float empireOptimalCities, int extraImprovements = 0,
+				Government government = null, List<City> centers = null) {
+			government ??= owner.government;
+			if (government.corruptionType == Government.CorruptionType.Off)
 				return new(0, 0, 1);
 
-			List<CityBuilding> buildings = GetBuildings();
-			int improvements = extraImprovements + buildings.Count(cb => cb.building.reducesCorruption && cb.building.IsActiveFor(owner));
-			int wonders = buildings.Count(cb => cb.building.IsActiveCorruptionWonder(owner));
+			List<CityBuilding> buildings = GetBuildings(government);
+			int improvements = extraImprovements + buildings.Count(cb => cb.building.reducesCorruption && cb.building.IsActiveFor(owner, government));
+			int wonders = buildings.Count(cb => cb.building.IsActiveCorruptionWonder(owner, government));
 			float quarterOCN = gameData.map.optimalNumberOfCities / 4f;
 			float optimalCities = Math.Max(1, empireOptimalCities + quarterOCN * improvements);
 
-			float distance = CalculateDistanceCorruption(improvements);
-			float commerce = distance + CalculateRankCorruption(optimalCities);
+			float distance = CalculateDistanceCorruption(improvements, government, centers ?? owner.citiesWithCorruptionWonders);
+			float commerce = distance + CalculateRankCorruption(optimalCities, government);
 
 			// We Love the King Day halves distance waste and adds a quarter
 			// of the map's optimal city count for rank waste only.
 			float waste = celebratingWeLoveTheKingDay
-				? distance / 2 + CalculateRankCorruption(optimalCities + quarterOCN)
+				? distance / 2 + CalculateRankCorruption(optimalCities + quarterOCN, government)
 				: commerce;
 
 			float cap = Math.Max(0, .9f - (.1f * improvements + .7f * wonders));
@@ -1245,9 +1275,11 @@ namespace C7GameData {
 		// Civ3 editor help: the government's military police limit is how many
 		// "military units (units with attack rating greater than zero)" in a
 		// city reduce unhappiness. Only our own land units count.
-		public int MilitaryPoliceCount() {
+		public int MilitaryPoliceCount() => MilitaryPoliceCount(owner.government);
+
+		internal int MilitaryPoliceCount(Government government) {
 			int eligible = location.unitsOnTile.Count(u => u.owner == owner && u.IsLandUnit() && u.unitType.attack > 0);
-			return Math.Min(owner.government.militaryPoliceLimit, eligible);
+			return Math.Min(government.militaryPoliceLimit, eligible);
 		}
 
 		// This function does the heavy lifting of happiness calculations,

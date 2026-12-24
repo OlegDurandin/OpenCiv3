@@ -418,12 +418,12 @@ namespace C7GameData {
 			return renderedObsoleteBy != null && owner.knownTechs.Contains(renderedObsoleteBy.id);
 		}
 
-		internal bool IsActiveFor(Player owner) {
-			return !IsObsolete(owner) && (requiredGovernment == null || owner.government.id == requiredGovernment.id);
+		internal bool IsActiveFor(Player owner, Government government = null) {
+			return !IsObsolete(owner) && (requiredGovernment == null || (government ?? owner.government).id == requiredGovernment.id);
 		}
 
-		internal bool IsActiveCorruptionWonder(Player owner) {
-			return HasWonderFlag(SaveBuilding.WonderFlag.ReducesCorruption) && IsActiveFor(owner);
+		internal bool IsActiveCorruptionWonder(Player owner, Government government = null) {
+			return HasWonderFlag(SaveBuilding.WonderFlag.ReducesCorruption) && IsActiveFor(owner, government);
 		}
 
 		public bool isGreatWonderObsolete(Player owner) {

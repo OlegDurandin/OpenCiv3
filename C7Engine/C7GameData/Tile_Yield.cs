@@ -19,11 +19,12 @@ public partial class Tile {
 		public readonly int baseYield = 0;
 		public int yield { get => baseYield + bonus - penalty; }
 
-		public static Yield CalculateForCity(Tile tile, int yield, YieldType type, City city) {
-			return new Yield(tile, yield, type)
-				.ApplyTerrainImprovementModifiers(tile)
-				.ApplyCityModifiers(city)
-				.ApplyPlayerModifiers(city.owner);
+		public static Yield CalculateForCity(Tile tile, int yield, YieldType type, City city, Government government = null) {
+			var result = new Yield(tile, yield, type).ApplyTerrainImprovementModifiers(tile);
+			foreach (var building in city.ActiveBuildings(government))
+				building.tileModifier?.Invoke(result);
+			(government ?? city.owner.government).tileModifier?.Invoke(result);
+			return result;
 		}
 
 		public static Yield CalculateForPlayer(Tile tile, int yield, YieldType type, Player player) {
@@ -40,12 +41,6 @@ public partial class Tile {
 
 		private Yield ApplyPlayerModifiers(Player player) {
 			player.government.tileModifier?.Invoke(this);
-			return this;
-		}
-
-		private Yield ApplyCityModifiers(City city) {
-			foreach (var building in city.ActiveBuildings())
-				building.tileModifier?.Invoke(this);
 			return this;
 		}
 
@@ -212,12 +207,14 @@ public partial class Tile {
 
 		return Yield.CalculateForPlayer(this, yield, YieldType.Commerce, player);
 	}
-	public Yield CommerceYield(City city) {
+	public Yield CommerceYield(City city) => CommerceYield(city, city.owner.government);
+
+	internal Yield CommerceYield(City city, Government government) {
 		int yield = BaseCommerceYield(city.owner);
 
-		Yield result = Yield.CalculateForCity(this, yield, YieldType.Commerce, city);
+		Yield result = Yield.CalculateForCity(this, yield, YieldType.Commerce, city, government);
 		// The Colossus: one more on each square that already makes some.
-		if (result.yield >= 1 && WonderEffects.IncreasesTileTrade(city)) {
+		if (result.yield >= 1 && WonderEffects.IncreasesTileTrade(city, government)) {
 			result.bonus += 1;
 		}
 		return result;
