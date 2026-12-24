@@ -464,6 +464,12 @@ namespace C7Engine {
 			if (Forbidden(player, building)) {
 				return int.MinValue;
 			}
+			if (!player.isHuman && stats.victory.Aim == VictoryAim.Space) {
+				if (VictoryPlan.Apollo(building) && !VictoryPlan.TimelyProject(city, building, EngineStorage.gameData))
+					return int.MinValue;
+				if (building.spaceshipPart != null && !VictoryPlan.CanFinishPart(city, building, EngineStorage.gameData))
+					return int.MinValue;
+			}
 			bool atWar = IsInAnyWar(player, EngineStorage.gameData.players);
 			float pollutionPointWeight = 10;
 

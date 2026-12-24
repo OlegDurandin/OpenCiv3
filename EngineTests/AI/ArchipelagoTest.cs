@@ -6,6 +6,7 @@ using C7Engine;
 using C7Engine.Lua;
 using C7Engine.AI;
 using C7GameData;
+using C7GameData.Save;
 using EngineTests.Utils;
 using Xunit;
 using Xunit.Abstractions;
@@ -42,7 +43,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			opponents = Enumerable.Repeat(new SelectedOpponent { isRandom = true }, 7).ToList(),
 			victoryConditions = new VictoryConditions {
 				AllowConquestVictory = true, AllowDominationVictory = true, AllowCulturalVictory = true,
-				AllowDiplomaticVictory = true, AllowSpaceRaceVictory = true
+				AllowDiplomaticVictory = Environment.GetEnvironmentVariable("OC3_NO_UN") != "1", AllowSpaceRaceVictory = true
 			}
 		};
 		EngineStorage.behaviors = mode.behaviors;
@@ -93,6 +94,13 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int noEscortHull = 0, distantCover = 0, nearbyCover = 0, grouped = 0;
 		int convoys = 0, escorted = 0, armedTransportCover = 0, militaryLandings = 0, portPressure = 0;
 		var embarked = new HashSet<ID>();
+		var manhattan = game.Buildings.Single(b => b.HasWonderFlag(SaveBuilding.WonderFlag.AllowsNuclearWeapons));
+		var apollo = game.Buildings.Single(VictoryPlan.Apollo);
+		var milestones = new HashSet<(Player, string)>();
+		void Milestone(Player p, string name) {
+			if (milestones.Add((p, name)))
+				output.WriteLine($"Project turn {game.turn}: {p.civilization.name} {name}");
+		}
 		output.WriteLine($"Seed {save.Seed}, {landform}, {starts.Values.Distinct().Count()} starting landmasses");
 		TurnHandling.InitTurnData();
 		await TurnHandling.AdvanceTurn();
@@ -108,6 +116,16 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				output.WriteLine($"Victory on turn {game.turn}: {win.winner.civilization.name} ({win.victory.Header()})");
 			EngineStorage.messagesToUI.Clear();
 			Assert.Equal(turn, game.turn);
+			foreach (var p in players.Where(p => p.cities.Count > 0 && p.EraIndex() >= 3)) {
+				foreach (var project in new[] { manhattan, apollo }) {
+					if (p.OwnsBuilding(project)) Milestone(p, project.name + " complete");
+					else if (p.IsProducing(project)) Milestone(p, project.name + " ordered");
+					else if (p.HasRequiredTechnology(project) && !ChooseProducible.Forbidden(p, project)
+							&& p.cities.Any(c => project.CanProduce(c, c.GetAccessibleResources(game))))
+						Milestone(p, project.name + " available");
+				}
+				if (p.units.Any(u => u.unitType.nuclearWeapon)) Milestone(p, "nuclear reserve");
+			}
 			patrolTurns += game.mapUnits.Count(u => u.onAirSuperiority);
 			foreach (var ship in game.mapUnits.Where(u => u.unitType.canCarryAircraft && u.location.IsWater() && !u.IsEmpty())) {
 				deckTurns++;
@@ -340,5 +358,11 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		foreach (var p in players)
 			output.WriteLine($"{p.civilization.name}: {p.cities.Count} cities, {colonies[p]} founded abroad, {p.gold} gold, {p.knownTechs.Count} techs, {p.units.Count} units");
 		output.WriteLine($"Winner: {game.winner?.civilization.name ?? "none"}");
+		foreach (var p in players.Where(p => p.cities.Count > 0 && p.EraIndex() >= 3)) {
+			var missing = SpaceRace.Parts(game).Where(b => !SpaceRace.HasPart(p, b)).Select(b =>
+				$"{b.name} ({(!p.HasRequiredTechnology(b) ? b.requiredTech.Name : p.IsProducing(b) ? "building"
+					: string.Join("+", b.requiredResources.Where(r => !game.GetTradeNetwork().CapitalHasAccess(p, r)).Select(r => r.Key)))})");
+			output.WriteLine($"Outstanding for {p.civilization.name}: {string.Join(", ", missing)}");
+		}
 	}
 }
