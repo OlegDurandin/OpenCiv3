@@ -141,15 +141,12 @@ namespace C7Engine {
 			if (!atWar || !city.location.NeighborsOcean()) {
 				return false;
 			}
-			List<MapUnit> bombers = player.units.Where(u => u.IsAirUnit() && u.HasAirMission(UnitAction.Bombing)).ToList();
+			List<MapUnit> bombers = player.units.Where(u => ModernizationAI.Bomber(u.unitType)).ToList();
 			if (bombers.Count < 2 || CountOwnedOrInProduction(player, city, u => u.canCarryAircraft) > 0) {
 				return false;
 			}
 			int reach = bombers.Max(b => b.unitType.operationalRange);
-			return EngineStorage.gameData.players
-				.Where(p => p != player && AtWar(player, p))
-				.SelectMany(p => p.cities)
-				.Any(e => player.cities.All(c => c.location.DistanceTo(e.location) > reach));
+			return NavalWarAI.KnownTargets(player).Any(t => player.cities.All(c => c.location.DistanceTo(t) > reach));
 		}
 
 		// Limit the fleet across all ports, including ships currently being built.
@@ -172,7 +169,7 @@ namespace C7Engine {
 			threats += NavalWarAI.KnownTargets(player).SelectMany(t => NavalWarAI.Approaches(player, t))
 				.Where(t => seas.Contains(t.continent)).Distinct().Take(2).Count();
 			return CountOwnedOrInProduction(player, city, NavalWarAI.Warship)
-				< Math.Min(5, transports + threats);
+				< Math.Min(5, transports + threats + CountOwnedOrInProduction(player, city, u => u.canCarryAircraft));
 		}
 
 		private static int CountInProduction(Player player, City city, Func<UnitPrototype, bool> kind) {
@@ -322,7 +319,7 @@ namespace C7Engine {
 					score += 38;
 				} else if (cityGuarded && NavalWarAI.Warship(unit) && !unit.immobile
 						&& (atWar || (preparing && plan.Overseas))
-						&& CountOwnedOrInProduction(player, city, NavalWarAI.Transport) > 0
+						&& CountOwnedOrInProduction(player, city, u => NavalWarAI.Transport(u) || u.canCarryAircraft) > 0
 						&& CountOwnedOrInProduction(player, city, NavalWarAI.Warship) == 0) {
 					// Field the first escort before expanding an unprotected transport fleet.
 					score += 32;

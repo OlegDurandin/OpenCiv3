@@ -47,6 +47,12 @@ namespace C7Engine.AI.UnitAI {
 				return C7GameData.UnitAI.MoveResult.MoveRequested(Bomb(unit, target));
 			}
 
+			// Keep the strike group together while the fleet closes the distance.
+			if (unit.AirBaseCarrier() != null) {
+				unit.SkipTurn();
+				return C7GameData.UnitAI.Result.InProgress;
+			}
+
 			if (CarrierToBoard(player, unit) is MapUnit carrier) {
 				log.Information($"{player}'s {unit} boards {carrier}");
 				unit.Rebase(unit.location);
@@ -151,11 +157,12 @@ namespace C7Engine.AI.UnitAI {
 
 		// A carrier in the bomber's port, with room, that sails to war.
 		public static MapUnit CarrierToBoard(Player player, MapUnit unit) {
-			if (unit.IsLoaded() || !unit.HasAirMission(UnitAction.Bombing) || !unit.CanRebaseTo(unit.location)) {
+			if (unit.IsLoaded() || !ModernizationAI.Bomber(unit.unitType) || !unit.CanRebaseTo(unit.location)
+				|| !NavalWarAI.KnownTargets(player).Any()) {
 				return null;
 			}
 			return unit.location.unitsOnTile.FirstOrDefault(u => u.owner == player && u.unitType.canCarryAircraft
-				&& !u.IsFull() && CarrierAI.Sails(player, u));
+				&& !u.IsFull());
 		}
 
 		// The nearest enemy city in range that we don't see now.

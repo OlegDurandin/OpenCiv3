@@ -319,6 +319,77 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public async Task CarrierEmbarksASpareFighterAndKeepsItsEscortThroughTheStrike() {
+		var carrier = Spawn(ai, "Carrier", port);
+		var bomber = Spawn(ai, "Bomber", port);
+		var fighters = new[] { Spawn(ai, "Fighter", port), Spawn(ai, "Fighter", port) };
+		var escort = Spawn(ai, "Destroyer", port);
+		Spawn(enemy, "Spearman", target);
+		escort.movementPoints.reset(2);
+		await PlayerAI.DoUnitActions(ai);
+		Assert.Equal(2, carrier.location.DistanceTo(port));
+		Assert.Same(carrier.location, escort.location);
+		Assert.True(bomber.IsLoadedIn(carrier));
+		Assert.False(bomber.CanFlyMission());
+		var patrol = fighters.Single(f => f.IsLoadedIn(carrier));
+		Assert.True(fighters.Single(f => !f.IsLoaded()).onAirSuperiority);
+
+		foreach (var unit in ai.units) unit.OnBeginTurn();
+		await PlayerAI.DoUnitActions(ai);
+		Assert.Same(carrier.location, escort.location);
+		Assert.Same(carrier.location, bomber.location);
+		Assert.True(ai.tileKnowledge.isActiveTile(target));
+		Assert.True(bomber.hasAttackedThisTurn);
+		Assert.True(patrol.onAirSuperiority);
+		Assert.True(patrol.IsLoadedIn(carrier));
+	}
+
+	[Fact]
+	public async Task CarrierUsesBomberRangeWithASpotterAndRecoversAircraftAtPeace() {
+		var carrier = Spawn(ai, "Carrier", port);
+		var bomber = Spawn(ai, "Bomber", port);
+		var fighter = Spawn(ai, "Fighter", port);
+		fighter.unitType.operationalRange = 2;
+		fighter.Rebase(port);
+		Spawn(ai, "Spearman", beach);
+		await Orders();
+		Assert.True(bomber.IsLoadedIn(carrier));
+		Assert.True(fighter.IsLoadedIn(carrier));
+		Assert.True(bomber.InOperationalRange(target));
+		Assert.False(fighter.InOperationalRange(target));
+		Assert.True(carrier.location.IsWater());
+
+		PlayerRelationship.SignPeaceAfterWar(ai, enemy, game);
+		await Orders();
+		Assert.Same(port, carrier.location);
+		Assert.True(carrier.IsEmpty());
+		Assert.Same(port, bomber.location);
+		Assert.Same(port, fighter.location);
+	}
+
+	[Fact]
+	public async Task CarrierWaitsForChartedTargetAndStagesARemoteBomberBeforeBoarding() {
+		var carrier = Spawn(ai, "Carrier", port);
+		var baseTile = port.neighbors[TileDirection.WEST];
+		baseTile.baseTerrainType = baseTile.overlayTerrainType = port.baseTerrainType;
+		baseTile.continent = port.continent;
+		CityInteractions.BuildCity(baseTile, ai, "Air Base");
+		var bomber = Spawn(ai, "Bomber", baseTile);
+		ai.tileKnowledge.knownTiles.Remove(target);
+		await Orders();
+		Assert.Same(port, carrier.location);
+		Assert.Same(baseTile, bomber.location);
+		ai.tileKnowledge.AddTileToKnown(target, true);
+		await Orders();
+		Assert.Same(port, carrier.location);
+		Assert.Same(port, bomber.location);
+		Assert.False(bomber.IsLoaded());
+		await Orders();
+		Assert.True(bomber.IsLoadedIn(carrier));
+		Assert.True(carrier.location.IsWater());
+	}
+
+	[Fact]
 	public async Task ATransportDoesNotOutrunItsEscort() {
 		Spawn(ai, "Spearman", port);
 		Spawn(ai, "Swordsman", port);

@@ -67,7 +67,7 @@ internal sealed partial class NavalWarAI {
 
 	internal static async Task Execute(Player player, HashSet<MapUnit> assigned) {
 		var ships = player.units.Where(u => u.IsWaterUnit() && !u.IsLoaded() && !u.unitType.immobile
-			&& (Transport(u.unitType) || Warship(u.unitType))).ToList();
+			&& (Transport(u.unitType) || Warship(u.unitType) || u.unitType.canCarryAircraft)).ToList();
 		if (ships.Count == 0 || player.isHuman || player.isBarbarians) {
 			return;
 		}
@@ -81,6 +81,9 @@ internal sealed partial class NavalWarAI {
 				&& (!s.IsEmpty() || (war && s.location.cityAtTile?.owner == player)))
 				.OrderByDescending(s => s.unitType.canCarryFootUnitsOnly)) {
 			await plan.TransportTroops(ship);
+		}
+		foreach (var carrier in ships.Where(s => s.unitType.canCarryAircraft && !assigned.Contains(s))) {
+			await plan.DeployCarrier(carrier);
 		}
 		if (war) {
 			await plan.DeployFleet(ships);
@@ -284,7 +287,15 @@ internal sealed partial class NavalWarAI {
 		if (cargo.Count == 0) {
 			return;
 		}
-		// Keep a faster transport within reach of its escort. Only slow
+		await SailWithEscort(ship, path);
+		if (ship.location == path.destination && player.tileKnowledge.isActiveTile(beach)
+			&& (beach.HasCity() || OpenBeach(beach)) && cargo.Any(u => u.movementPoints.canMove)) {
+			landings.Add((ship, beach, objective));
+		}
+	}
+
+	private async Task SailWithEscort(MapUnit ship, TilePath path) {
+		// Keep a faster ship within reach of its escort. Only slow
 		// down for a warship sharing the route, never for a stranded ship.
 		int pace = ship.location.unitsOnTile.Where(u => u.owner == player && Warship(u.unitType)
 				&& !u.IsLoaded() && !u.unitType.immobile && !assigned.Contains(u) && u.movementPoints.canMove
@@ -292,10 +303,6 @@ internal sealed partial class NavalWarAI {
 					.All(t => !t.IsImpassableTo(u.unitType) && !u.RisksSinkingAt(t)))
 			.Select(u => (int)System.Math.Ceiling(u.movementPoints.remaining)).DefaultIfEmpty(int.MaxValue).Max();
 		await Sail(ship, path, maxSteps: pace);
-		if (ship.location == path.destination && player.tileKnowledge.isActiveTile(beach)
-			&& (beach.HasCity() || OpenBeach(beach)) && cargo.Any(u => u.movementPoints.canMove)) {
-			landings.Add((ship, beach, objective));
-		}
 	}
 
 	private async Task Disembark(Tile beach, IEnumerable<MapUnit> ships) {
@@ -363,7 +370,8 @@ internal sealed partial class NavalWarAI {
 
 	private async Task DeployFleet(List<MapUnit> ships) {
 		var escorts = ships.Where(s => Warship(s.unitType) && !assigned.Contains(s) && s.movementPoints.canMove).ToList();
-		var convoys = ships.Where(s => Transport(s.unitType) && !s.IsEmpty() && s.location.IsWater())
+		var convoys = ships.Where(s => (Transport(s.unitType) || s.unitType.canCarryAircraft)
+				&& !s.IsEmpty() && s.location.IsWater())
 			.GroupBy(s => s.location).OrderByDescending(g => g.Count());
 		foreach (var convoy in convoys) {
 			await SendEscort(ships, convoy.Key, preparing: false);
