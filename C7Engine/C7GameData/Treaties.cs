@@ -148,6 +148,16 @@ public static class Treaties {
 
 	public static bool IsAgreement(MultiTurnDeal deal) => AgreementTypes.Contains(deal.dealSubType);
 
+	// An ultimatum must not bypass a truce, a locked alliance or the
+	// promises the AI honors when deciding whether to join a war.
+	public static bool CanThreatenWar(GameData game, Player us, Player them) {
+		return us != them && !us.defeated && !them.defeated && !us.isBarbarians && !them.isBarbarians
+			&& !game.AreInLockedPeace(us, them)
+			&& PlayerRelationship.TryGetRelationship(us, them, out var relation) && !relation.AtWar()
+			&& AgreementsBrokenByWar(us, them, game.turn, false) == 0
+			&& !relation.multiTurnDeals.Any(d => d.TurnsRemaining(game.turn) > 0);
+	}
+
 	// The agreements in force between the two.
 	public static List<MultiTurnDeal> AgreementsBetween(Player a, Player b) {
 		if (!PlayerRelationship.TryGetRelationship(a, b, out PlayerRelationship r)) {
@@ -398,10 +408,7 @@ public static class Treaties {
 			if (!PlayerRelationship.AtWar(ai, enemy)) {
 				// Joining under an alliance bypasses the normal reputation
 				// penalty. Don't use it to evade a truce or a live contract.
-				if (gameData.AreInLockedPeace(ai, enemy)
-					|| !PlayerRelationship.TryGetRelationship(ai, enemy, out var relation)
-					|| AgreementsBrokenByWar(ai, enemy, gameData.turn, false) > 0
-					|| relation.multiTurnDeals.Any(d => d.TurnsRemaining(gameData.turn) > 0)) {
+				if (!CanThreatenWar(gameData, ai, enemy)) {
 					return null;
 				}
 				double strength = ai.CalculateMilitaryStrength();

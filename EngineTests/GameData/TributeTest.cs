@@ -43,6 +43,7 @@ public class TributeTest {
 	private static MapUnit Warrior(Player owner) {
 		return new MapUnit(ID.None("unit")) {
 			owner = owner,
+			location = Tile.NONE,
 			unitType = new UnitPrototype() { name = "Warrior", attack = 1, defense = 1 },
 			experienceLevel = new ExperienceLevel("regular", "Regular", baseHitPoints: 3, retreatChance: 0, promotionChance: 0),
 		};
@@ -140,6 +141,55 @@ public class TributeTest {
 		Assert.True(Tribute.DemandFromAI(gameData, bully, victim, new TradeOffer() { gold = 50 }));
 		Assert.Equal(50, victim.gold);
 		Assert.Equal(150, bully.gold);
+	}
+
+	[Fact]
+	public void DemandsUseOneCooldownWhetherAcceptedOrRefusedAndNeverCountAsGifts() {
+		victim.gold = 300;
+		TradeOffer demand = new() { gold = 100 };
+		var target = victim.playerRelationships[bully.id];
+		Assert.True(Tribute.DemandFromAI(gameData, bully, victim, demand));
+		Assert.Equal(0, bully.playerRelationships[victim.id].giftGold);
+		Assert.Equal(5, bully.playerRelationships[victim.id].attitudeMemory);
+		Assert.False(Tribute.DemandFromAI(gameData, bully, victim, demand));
+		Assert.Equal(200, victim.gold);
+		Assert.Equal(Tribute.DemandResentment, target.attitudeMemory);
+		gameData.turn += Tribute.TurnsBetweenDemands;
+		Assert.False(Tribute.DemandFromAI(gameData, bully, victim, new() { gold = 200 }));
+		Assert.Equal(200, victim.gold);
+		Assert.False(Tribute.DemandFromAI(gameData, bully, victim, demand));
+		Assert.Equal(2 * Tribute.DemandResentment, target.attitudeMemory);
+	}
+
+	[Fact]
+	public void DemandsCannotOverrideTrucesOrLockedPeace() {
+		victim.gold = 300;
+		bully.playerRelationships[victim.id].attitudeMemory = 30;
+		bully.DeclareWarOn(victim, gameData.turn);
+		PlayerRelationship.SignPeaceAfterWar(bully, victim, gameData);
+		void CheckPeace() {
+			Assert.Null(Tribute.DemandFor(bully, victim, gameData));
+			Assert.False(Tribute.DemandFromAI(gameData, victim, bully, new() { gold = 20 }));
+			Tribute.Refused(gameData, bully, victim, attack: true);
+			Assert.True(PlayerRelationship.AtPeace(bully, victim));
+		}
+		CheckPeace();
+		gameData.turn += Trade.DealDuration(gameData);
+		Assert.NotNull(Tribute.DemandFor(bully, victim, gameData));
+		victim.alliance = bully.alliance = new Alliance(1, "League");
+		CheckPeace();
+	}
+
+	[Fact]
+	public void TributeCannotTransferCreditOrMissingGoods() {
+		victim.gold = 100;
+		Assert.False(Tribute.DemandFromAI(gameData, bully, victim, new() { goldPerTurn = 5 }));
+		Assert.False(Tribute.DemandFromAI(gameData, bully, victim, new() { techs = { bronze } }));
+		Assert.DoesNotContain(bronze.id, bully.knownTechs);
+		victim.gold = 0;
+		Tribute.Pay(gameData, bully, victim, new() { gold = 30 });
+		Assert.Equal(0, bully.gold);
+		Assert.Equal(0, victim.gold);
 	}
 
 	[Fact]

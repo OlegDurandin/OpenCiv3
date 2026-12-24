@@ -341,11 +341,9 @@ public class MultiTurnDeal {
 		this.resourcePerTurn = resourcePerTurn;
 		this.dealDuration = dealDuration;
 		this.turnStartDeal = turnStartDeal;
-		// basically peace from the start, don't need to know when it ends
-		if (dealSubType == DealSubType.Peace && turnStartDeal == 0)
-			this.turnEndDeal = 0;
-		else
-			this.turnEndDeal = turnStartDeal + dealDuration;
+		// DEFAULT_PEACE has zero duration. A negotiated peace can
+		// have a binding term even when signed on the opening turn.
+		this.turnEndDeal = turnStartDeal + dealDuration;
 		this.againstPlayer = againstPlayer;
 	}
 

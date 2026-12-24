@@ -558,7 +558,7 @@ namespace C7GameData {
 			return margin.HasValue && theirOffer.GoldEquivalentFor(gameData, this) - ourOffer.GoldEquivalentFor(gameData, this) >= margin.Value;
 		}
 
-		public void ExecuteDeal(GameData gameData, Player other, TradeOffer theirOffer, TradeOffer ourOffer) {
+		public void ExecuteDeal(GameData gameData, Player other, TradeOffer theirOffer, TradeOffer ourOffer, bool tribute = false) {
 			log.Information($"Executing trade between {this} and {other}");
 			log.Information($"  {this} gives {ourOffer.ToString()}, worth {ourOffer.GoldEquivalentFor(gameData, other)} gold");
 			log.Information($"  {other} gives {theirOffer.ToString()}, worth {theirOffer.GoldEquivalentFor(gameData, this)} gold)");
@@ -586,7 +586,10 @@ namespace C7GameData {
 				Treaties.Sign(gameData, this, other, agreements);
 			}
 
-			Attitude.OnDeal(gameData, this, other, theirOffer, ourOffer);
+			// A coerced payment is not a gift.
+			if (!tribute) {
+				Attitude.OnDeal(gameData, this, other, theirOffer, ourOffer);
+			}
 		}
 
 		public int EstimateTurnsToResearch(GameData gameData, Tech tech) {

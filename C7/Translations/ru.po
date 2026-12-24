@@ -848,6 +848,22 @@ msgid "\"What will you give us for this?\""
 msgstr "«Что вы дадите нам за это?»"
 
 #: res://UIElements/Diplomacy/DealScreen.cs
+msgid "Take what you demanded. We will remember this."
+msgstr "Забирайте, что требовали. Мы этого не забудем."
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "Demand one immediate payment or item."
+msgstr "Потребуйте разовую выплату или один предмет."
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "A treaty or a recent ultimatum prevents this demand."
+msgstr "Ультиматум недоступен из-за договора или недавнего требования."
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "Threats damage relations and may provoke war."
+msgstr "Угрозы портят отношения и могут привести к войне."
+
+#: res://UIElements/Diplomacy/DealScreen.cs
 msgid "Your counteroffer?"
 msgstr "Ваши условия?"
 

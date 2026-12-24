@@ -210,13 +210,14 @@ public partial class DealScreen : TextureRect {
 			Player opponentPlayer = gD.players.Find(x => x.id == opponentPlayerId);
 			Player humanPlayer = gD.players.Find(x => x.id == humanPlayerId);
 			if (Tribute.DemandFromAI(gD, humanPlayer, opponentPlayer, opponentOffer)) {
-				GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId, afterDeal: true);
+				GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId,
+					reply: Tr("Take what you demanded. We will remember this."));
 			} else if (AtWar(humanPlayer, opponentPlayer)) {
 				GetParent<Diplomacy>().Hide();
 			} else {
-				opponentResponse.Text = LeaderLines.Say("AIREJECTTHREAT", opponentPlayer, humanPlayer, gD,
+				string refusal = LeaderLines.Say("AIREJECTTHREAT", opponentPlayer, humanPlayer, gD,
 					Tr("\"We will not be intimidated!\""));
-				demandTribute.Visible = false;
+				GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId, reply: refusal);
 			}
 		});
 	}
@@ -309,6 +310,11 @@ public partial class DealScreen : TextureRect {
 			bool weAskSomething = !opponentOffer.IsEmpty() || opponentOffer.HasAgreements();
 			demandTribute.Visible = atPeace && humanOffer.IsEmpty() && !humanOffer.HasAgreements()
 				&& !opponentOffer.IsEmpty() && !opponentOffer.HasAgreements();
+			demandTribute.Disabled = !Tribute.CanDemand(gD, humanPlayer, opponentPlayer) || !Tribute.IsSingleDemand(opponentOffer);
+			demandTribute.TooltipText = !Tribute.IsSingleDemand(opponentOffer)
+				? Tr("Demand one immediate payment or item.")
+				: demandTribute.Disabled ? Tr("A treaty or a recent ultimatum prevents this demand.")
+				: Tr("Threats damage relations and may provoke war.");
 			bool quotePrice = humanOffer.partOfPeaceTreaty || (!humanOffer.IsEmpty() && !opponentOffer.IsEmpty());
 			acceptDeal.Disabled = !humanOffer.partOfPeaceTreaty && humanOffer.IsEmpty() && !weAskSomething;
 			whatWillYouGive.Visible = !draft.HasValue && atPeace && !humanOffer.IsEmpty() && opponentOffer.IsEmpty();
