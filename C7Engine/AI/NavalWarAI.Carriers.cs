@@ -52,6 +52,41 @@ internal sealed partial class NavalWarAI {
 		return true;
 	}
 
+	// Rebasing to a port and boarding a ship consume separate missions.
+	// Bring the wing in on the last construction turn so it can sail at once.
+	private async Task StageCarrierGroup(City port) {
+		var hull = (UnitPrototype)port.itemBeingProduced;
+		if (!hull.CanProduce(port, port.GetAccessibleResources(EngineStorage.gameData)) || !CanDeployCarrier(port, hull))
+			return;
+		Tile dock = port.location;
+		bool Available(MapUnit u) => !u.IsLoaded() && !assigned.Contains(u) && u.location.IsLand()
+			&& u.CanRebaseTo(dock);
+		void Bring(MapUnit plane) {
+			Assign(plane);
+			plane.Rebase(dock);
+		}
+		if (!dock.unitsOnTile.Any(u => u.owner == player && !u.IsLoaded() && ModernizationAI.Bomber(u.unitType))) {
+			var bomber = player.units.Where(u => ModernizationAI.Bomber(u.unitType) && Available(u)
+				&& !targets.Any(t => player.tileKnowledge.isActiveTile(t) && u.CanBombTile(t)))
+				.MinBy(u => u.location.DistanceTo(dock));
+			if (bomber == null) return;
+			Bring(bomber);
+		}
+		// PrepareAirWing retains the first interceptor in port. Only transfer
+		// a spare from a base that will retain its own air cover as well.
+		if (hull.capacity > 1 && dock.unitsOnTile.Count(u => u.owner == player && !u.IsLoaded()
+				&& ModernizationAI.Fighter(u.unitType)) == 1) {
+			var fighter = player.units.Where(u => Available(u) && SpareFighter(u)).MinBy(u => u.location.DistanceTo(dock));
+			if (fighter != null) Bring(fighter);
+		}
+		var escort = FindEscort(player.units.Where(u => Warship(u.unitType)), dock, immediate: true);
+		if (escort.ship != null) await Sail(escort.ship, escort.route);
+	}
+
+	private bool SpareFighter(MapUnit plane) => ModernizationAI.Fighter(plane.unitType)
+		&& plane.location.unitsOnTile.Any(v => v != plane && v.owner == player && !v.IsLoaded()
+			&& ModernizationAI.Fighter(v.unitType) && (v.CanFlyMission() || v.onAirSuperiority));
+
 	private async Task DeployCarrier(MapUnit carrier) {
 		Assign(carrier);
 		if (carrier.location.cityAtTile?.owner == player && targets.Count > 0) {
@@ -102,9 +137,7 @@ internal sealed partial class NavalWarAI {
 				&& !targets.Any(t => player.tileKnowledge.isActiveTile(t) && u.CanBombTile(t))));
 		}
 		if (!carrier.IsFull() && Aboard(ModernizationAI.Bomber) && !Aboard(ModernizationAI.Fighter)) {
-			Transfer(available.FirstOrDefault(u => ModernizationAI.Fighter(u.unitType)
-				&& u.location.unitsOnTile.Any(v => v != u && v.owner == player && !v.IsLoaded()
-					&& ModernizationAI.Fighter(v.unitType) && (v.CanFlyMission() || v.onAirSuperiority))));
+			Transfer(available.FirstOrDefault(SpareFighter));
 		}
 	}
 

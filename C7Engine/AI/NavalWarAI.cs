@@ -76,11 +76,12 @@ internal sealed partial class NavalWarAI {
 	}
 
 	internal static async Task Execute(Player player, HashSet<MapUnit> assigned) {
+		if (player.isHuman || player.isBarbarians) return;
 		var ships = player.units.Where(u => u.IsWaterUnit() && !u.IsLoaded() && !u.unitType.immobile
 			&& (Transport(u.unitType) || Warship(u.unitType) || u.unitType.canCarryAircraft)).ToList();
-		if (ships.Count == 0 || player.isHuman || player.isBarbarians) {
-			return;
-		}
+		var launching = player.cities.Find(c => c.itemBeingProduced is UnitPrototype { canCarryAircraft: true }
+			&& !c.isInCivilDisorder && c.TurnsUntilProductionFinished() <= 1);
+		if (ships.Count == 0 && launching == null) return;
 		bool war = IsInAnyWar(player, EngineStorage.gameData.players);
 		var plan = new NavalWarAI(player, assigned);
 		if (!war && player.campaign == null) {
@@ -94,6 +95,8 @@ internal sealed partial class NavalWarAI {
 		}
 		await plan.SailConvoys();
 		await plan.StageReserves(ships);
+		if (launching != null && plan.targets.Count > 0)
+			await plan.StageCarrierGroup(launching);
 		foreach (var carrier in ships.Where(s => s.unitType.canCarryAircraft && !assigned.Contains(s))) {
 			await plan.DeployCarrier(carrier);
 		}

@@ -475,6 +475,36 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public async Task CarrierWingAndEscortMeetInPortOnTheLastConstructionTurn() {
+		var city = port.cityAtTile;
+		var hull = game.unitPrototypes.Single(u => u.name == "Carrier");
+		ai.knownTechs.Add(hull.requiredTech.id);
+		hull.requiredResources.Clear();
+		city.SetItemBeingProduced(hull);
+		city.SetStoredShields(ai.ShieldCost(hull) - 1);
+		var baseTile = port.neighbors[TileDirection.WEST];
+		baseTile.baseTerrainType = baseTile.overlayTerrainType = port.baseTerrainType;
+		baseTile.continent = port.continent;
+		CityInteractions.BuildCity(baseTile, ai, "Air Base");
+		var bomber = Spawn(ai, "Bomber", baseTile);
+		bomber.unitType.operationalRange = 3;
+		var escort = Spawn(ai, "Destroyer", channel);
+		var fighters = new[] { Spawn(ai, "Fighter", baseTile), Spawn(ai, "Fighter", baseTile) };
+		Spawn(ai, "Fighter", port);
+		await Orders();
+		Assert.Same(port, bomber.location);
+		Assert.Same(port, escort.location);
+		Assert.Single(fighters, u => u.location == baseTile);
+		city.HandleCityProduction(game);
+		await Orders();
+		var carrier = Assert.Single(ai.units, u => u.unitType == hull);
+		Assert.True(carrier.location.IsWater());
+		Assert.Same(escort.location, carrier.location);
+		Assert.True(bomber.IsLoadedIn(carrier));
+		Assert.Single(fighters, u => u.IsLoadedIn(carrier));
+	}
+
+	[Fact]
 	public async Task CarrierRushUsesOnlySurplusGoldAndProducesAWorkingStrikeGroup() {
 		var city = port.cityAtTile;
 		var hull = game.unitPrototypes.Single(u => u.name == "Carrier");
