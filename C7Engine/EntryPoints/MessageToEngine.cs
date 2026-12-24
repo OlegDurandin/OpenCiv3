@@ -94,7 +94,7 @@ namespace C7Engine {
 		public override async void process() {
 			MapUnit unit = EngineStorage.gameData.GetUnit(unitID);
 			Tile tile = EngineStorage.gameData.map.tileAt(tileX, tileY);
-			if (unit == null || tile == null) return;
+			if (unit == null || tile == null || !unit.movementPoints.canMove || !unit.CanBombardTile(tile)) return;
 
 			await unit.Bombard(tile);
 		}

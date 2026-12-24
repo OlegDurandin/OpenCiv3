@@ -48,6 +48,51 @@ public class PillageTest : IClassFixture<SaveGameFixture> {
 		Assert.Contains(UnitAction.Pillage, Spawn(human, "Spearman", square).GetAvailableActions());
 	}
 
+	private class AlwaysHits : System.Random {
+		public override double NextDouble() => 0;
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async System.Threading.Tasks.Task ShellingStripsRailsThenFieldsThenFortifications(bool craters) {
+		square.overlays.Add(Improvement(RAILROAD));
+		square.overlays.Add(Improvement(MINE));
+		square.overlays.Add(Improvement(FORTRESS));
+		var gun = Spawn(human, "Catapult", square.neighbors.Values.First());
+		if (craters) gun.unitType.flags.Add(C7GameData.Save.SaveUnitPrototype.Flag.CreateCraters);
+		else gun.unitType.flags.Remove(C7GameData.Save.SaveUnitPrototype.Flag.CreateCraters);
+		var rng = C7GameData.GameData.rng;
+		try {
+			C7GameData.GameData.rng = new AlwaysHits();
+			await gun.Bombard(square);
+			Assert.True(square.HasRoad());
+			Assert.False(square.HasRailroad());
+			Assert.Contains(MINE, Improvements(square));
+			Assert.False(square.HasCraters());
+			gun.OnBeginTurn();
+			await gun.Bombard(square);
+			Assert.Equal([FORTRESS], Improvements(square));
+			Assert.Equal(craters, square.HasCraters());
+			gun.OnBeginTurn();
+			await gun.Bombard(square);
+			Assert.Empty(Improvements(square));
+		} finally {
+			C7GameData.GameData.rng = rng;
+		}
+	}
+
+	[Fact]
+	public void LoadedSoldiersAreNeverSeparateBombardmentTargets() {
+		var ship = Spawn(enemy, "Galley", square);
+		var passenger = Spawn(enemy, "Infantry", square);
+		passenger.loadedOnUnitId = ship.id;
+		var gun = Spawn(human, "Catapult", square.neighbors.Values.First());
+		Assert.Same(ship, square.FindTopDefenderForBombard(gun));
+		ship.hitPointsRemaining = 1;
+		Assert.Same(MapUnit.NONE, square.FindTopDefenderForBombard(gun));
+	}
+
 	[Fact]
 	public void TheMostAdvancedImprovementGoesFirst() {
 		square.overlays.Add(Improvement(RAILROAD));

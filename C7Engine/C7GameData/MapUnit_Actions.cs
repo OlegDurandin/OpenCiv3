@@ -472,7 +472,7 @@ public partial class MapUnit {
 		// Defensive bombard
 		MapUnit defensiveBombarder = MapUnit.NONE;
 		double defensiveBombarderStrength = 0.0;
-		foreach (MapUnit candidate in defender.location.unitsOnTile.Where(u => u != defender && !u.IsInArmy() && !u.owner.IsAtPeaceWith(attacker.owner) && u.defensiveBombardsRemaining > 0)) {
+		foreach (MapUnit candidate in defender.location.unitsOnTile.Where(u => u != defender && !u.IsLoaded() && !u.IsAirUnit() && u.IsLandUnit() == defender.IsLandUnit() && !u.owner.IsAtPeaceWith(attacker.owner) && u.defensiveBombardsRemaining > 0)) {
 			double strength = candidate.StrengthVersus(attackerFighter, CombatRole.DefensiveBombard, defenderDefenseDirection);
 			if (strength > defensiveBombarderStrength) {
 				defensiveBombarder = candidate;

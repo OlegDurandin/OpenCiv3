@@ -119,7 +119,9 @@ public class BombardInfo {
 		}
 
 		if (bombardTarget == MapUnit.BombardTarget.Unit) {
-			player = tile.unitsOnTile.First().owner;
+			var target = tile.FindTopDefenderForBombard(bombardingUnit);
+			if (target == MapUnit.NONE) return false;
+			player = target.owner;
 			return bombarder.IsAtPeaceWith(player);
 		}
 

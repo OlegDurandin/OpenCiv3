@@ -562,7 +562,7 @@ namespace C7GameData {
 
 		public MapUnit FindTopDefenderForBombard(Tile tile, MapUnit opponent) {
 			MapUnit target;
-			var combatUnits = tile.unitsOnTile.Where(u => u.IsCombatUnit() && !u.IsInArmy() && u.IsVisibleTo(opponent.owner)).ToList();
+			var combatUnits = tile.unitsOnTile.Where(u => !u.IsLoaded() && u.IsCombatUnit() && u.IsVisibleTo(opponent.owner)).ToList();
 
 			if ((tile.IsLand() && opponent.unitType.isLandBombardmentLethal) || (tile.IsWater() && opponent.unitType.isSeaBombardmentLethal))
 				target = FindTopCombatUnit(opponent, combatUnits);

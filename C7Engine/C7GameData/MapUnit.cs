@@ -360,7 +360,7 @@ namespace C7GameData {
 					yield return sb;
 				}
 
-				if ((!role.Bombarding()) && (attackDirection is TileDirection dir) && location.HasRiverCrossing(dir.Reversed()))
+				if (role == CombatRole.Defense && (attackDirection is TileDirection dir) && location.HasRiverCrossing(dir.Reversed()))
 					yield return gD.riverCrossingBonus;
 
 				if (location.cityAtTile != null) {
