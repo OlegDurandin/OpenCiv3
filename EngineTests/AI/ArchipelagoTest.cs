@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using C7Engine;
+using C7Engine.Lua;
+using C7GameData;
+using EngineTests.Utils;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace EngineTests.AI;
+
+public class ArchipelagoTest(ITestOutputHelper output) {
+	// OC3_ARCHIPELAGO_SEED=4242 dotnet test EngineTests -c Release --filter ArchipelagoTest --logger "console;verbosity=detailed"
+	[SkippableFact]
+	public async Task EightPlayersCompleteFiveHundredTurns() {
+		Skip.IfNot(int.TryParse(Environment.GetEnvironmentVariable("OC3_ARCHIPELAGO_SEED"), out int seed),
+			"Set OC3_ARCHIPELAGO_SEED to run a long AI game.");
+		var mode = GameMode.Load(PathUtils.GameModesDir, new GameMode.Config("civ3"));
+		var save = mode.GetSave();
+		save.Seed = seed;
+		save.BarbarianInfo.barbarianActivity = BarbarianActivity.Roaming;
+		var setup = new GameSetup {
+			playerCivilization = save.Civilizations.First(c => !c.isBarbarian),
+			difficulty = save.Difficulties[2],
+			worldCharacteristics = new WorldCharacteristics {
+				landform = WorldCharacteristics.Landform.Archipelago,
+				oceanCoverage = WorldCharacteristics.OceanCoverage.Percent_70,
+				age = WorldCharacteristics.Age.Billion_4,
+				climate = WorldCharacteristics.Climate.Normal,
+				temperature = WorldCharacteristics.Temperature.Temperate,
+				worldSize = new WorldSize {
+					width = 60, height = 60, numberOfCivs = 8, distanceBetweenCivs = 6,
+					techRate = 160, optimalNumberOfCities = 12
+				}
+			},
+			opponents = Enumerable.Repeat(new SelectedOpponent { isRandom = true }, 7).ToList(),
+			victoryConditions = new VictoryConditions {
+				AllowConquestVictory = true, AllowDominationVictory = true, AllowCulturalVictory = true,
+				AllowDiplomaticVictory = true, AllowSpaceRaceVictory = true
+			}
+		};
+		EngineStorage.behaviors = mode.behaviors;
+		setup.Populate(save);
+		var game = save.ToGameData(mode.behaviors);
+		EngineStorage.InitializeGameDataForTests(game);
+		EngineStorage.animationsEnabled = false;
+		var observer = game.players.Single(p => p.isHuman);
+		EngineStorage.uiControllerID = observer.id;
+		observer.isHuman = false;
+		game.observerMode = true;
+		var players = game.players.Where(p => !p.isBarbarians && p.isIncludedInGame).ToList();
+		Assert.Equal(8, players.Count);
+		var starts = players.ToDictionary(p => p, p => p.units.First(u => u.unitType.isSettler).location.continent);
+		var colonies = players.ToDictionary(p => p, _ => 0);
+		// A short crossing can finish in one turn. Track the settlers on the
+		// landing tile so even those short voyages count when they found a city.
+		var landed = new Dictionary<Tile, Player>();
+		int settlements = 0;
+		var seen = new Dictionary<ID, Player>();
+		int changes = 0;
+		int cityTurns = 0, hunger = 0, disorder = 0, wealth = 0;
+		int atRisk = 0, insufficientTiles = 0, withEntertainers = 0;
+		long population = 0, production = 0, research = 0;
+		output.WriteLine($"Seed {save.Seed}, {starts.Values.Distinct().Count()} starting landmasses");
+		TurnHandling.InitTurnData();
+		await TurnHandling.AdvanceTurn();
+		for (int turn = 1; turn <= 500; ++turn) {
+			TurnHandling.OnEndTurn(observer);
+			observer.hasPlayedThisTurn = true;
+			await TurnHandling.AdvanceTurn();
+			EngineStorage.messagesToUI.Clear();
+			Assert.Equal(turn, game.turn);
+			foreach (var city in game.cities) {
+				cityTurns++;
+				int surplus = city.FoodGrowthPerTurn();
+				if (surplus < 0) {
+					hunger++;
+					if (city.foodStored + surplus < 0 && city.residents.Count > 1) atRisk++;
+					if (city.residents.Any(r => r.citizenType.Luxuries > 0)) withEntertainers++;
+					// Upper bound ignoring moods, without taking a neighbour's workers.
+					int capacity = city.location.FoodYield(city).yield + city.GetWorkableTiles()
+						.Where(t => t.personWorkingTile == null || t.personWorkingTile.city == city)
+						.Select(t => t.FoodYield(city).yield).OrderDescending()
+						.Take(city.residents.Count - city.ResisterCount()).Sum();
+					if (capacity < city.FoodConsumedPerTurn()) insufficientTiles++;
+				}
+				if (city.isInCivilDisorder) disorder++;
+				if (city.itemBeingProduced is Inflow) wealth++;
+				population += city.residents.Count;
+				production += city.CurrentProductionYield().useful;
+				research += city.CurrentCommerceYield().beakers;
+				if (seen.TryGetValue(city.id, out Player previous)) {
+					if (previous != city.owner) ++changes;
+				} else {
+					if (city.location.continent != starts[city.owner]) ++colonies[city.owner];
+					if (landed.GetValueOrDefault(city.location) == city.owner) ++settlements;
+				}
+				seen[city.id] = city.owner;
+			}
+			landed.Clear();
+			foreach (var unit in game.mapUnits.Where(u => u.settlementTarget != null)) {
+				Assert.True(unit.unitType.isSettler);
+				if (unit.IsLoaded()) {
+					Assert.Contains(unit.location.unitsOnTile, u => unit.IsLoadedIn(u) && u.owner == unit.owner);
+				} else {
+					Assert.Same(unit.settlementTarget, unit.location);
+					landed.Add(unit.location, unit.owner);
+				}
+			}
+			if (turn % 50 == 0)
+				output.WriteLine($"Turn {turn}: {players.Count(p => !p.defeated)} surviving, {game.cities.Count} cities, "
+					+ $"{game.mapUnits.Count} units, {settlements} cities after landing, "
+					+ $"{colonies.Values.Sum()} new cities off starting continents, {changes} ownership changes");
+		}
+		output.WriteLine($"Economy: {cityTurns} city turns, {hunger} food deficits, {disorder} riots, {wealth} inflows, "
+			+ $"{population} residents, {production} useful shields, {research} beakers (summed across snapshots)");
+		output.WriteLine($"Shortages: {atRisk} without reserves, {insufficientTiles} without enough farmland, "
+			+ $"{withEntertainers} with entertainers (overlapping groups)");
+		foreach (var p in players)
+			output.WriteLine($"{p.civilization.name}: {p.cities.Count} cities, {colonies[p]} founded abroad, {p.gold} gold, {p.knownTechs.Count} techs, {p.units.Count} units");
+		output.WriteLine($"Winner: {game.winner?.civilization.name ?? "none"}");
+	}
+}

@@ -264,27 +264,24 @@ namespace C7GameData {
 		}
 
 		public int TurnsUntilGrowth() {
-			int foodGrowthPerTurn = FoodGrowthPerTurn();
-			int foodNeededToGrow = FoodNeededToGrow();
-			if (foodGrowthPerTurn == 0 || foodStored > foodNeededToGrow) {
-				return int.MaxValue;
-			} else if (foodGrowthPerTurn < 0) {
+			int surplus = FoodGrowthPerTurn();
+			if (surplus < 0)
 				return int.MinValue;
-			}
-
-			int additionalFoodNeeded = foodNeededToGrow - foodStored;
-			int turnsRoundedDown = additionalFoodNeeded / foodGrowthPerTurn;
-			if (additionalFoodNeeded % foodGrowthPerTurn != 0) {
-				return turnsRoundedDown + 1;
-			}
-			return turnsRoundedDown;
+			if (!CanGrowTo(residents.Count + 1, owner.rules))
+				return int.MaxValue;
+			int remaining = FoodNeededToGrow() - foodStored;
+			// A full food box can be waiting for an aqueduct or a hospital.
+			// After construction the next growth check is still one turn away.
+			if (remaining <= 0)
+				return 1;
+			return surplus == 0 ? int.MaxValue : (remaining + surplus - 1) / surplus;
 		}
 
 		public int TurnsToProduce(IProducible item) => TurnsToProduce(item, useStoredShields: true);
 
 		public int TurnsToProduce(IProducible item, bool useStoredShields) {
 			int additionalProductionNeeded = owner.ShieldCost(item) - (useStoredShields ? shieldsStored : 0);
-			int usefulShields = CurrentProductionYield().useful;
+			int usefulShields = ProductionYieldFor(item).useful;
 			if (usefulShields == 0) {
 				return int.MaxValue;
 			}
@@ -453,9 +450,10 @@ namespace C7GameData {
 						TurnHandling.CheckVictory(gameData);
 					}
 				}
-			} else if (producedItem is Inflow inflow) {
-				// we don't want to "complete" the inflow production
-				// unless the player has a reason to change it, this should be ongoing
+			} else if (producedItem is Inflow) {
+				// Only the AI periodically reconsiders an open-ended project.
+				if (!owner.isHuman && !owner.isBarbarians && gameData.turn % 5 == 0)
+					SetItemBeingProduced(ChooseProducible.Choose(this, owner));
 				return;
 			}
 
@@ -517,51 +515,22 @@ namespace C7GameData {
 
 		// Whether the city may grow by `count` citizens, as its water and its
 		// aqueduct or hospital allow.
-		public bool CanGrowPopulationBy(int count, GameData gD) {
-			int size = residents.Count + count;
-			// We can always grow up to size 6.
-			if (size <= gD.rules.MaximumLevel1CitySize) {
+		public bool CanGrowPopulationBy(int count, GameData gD) => CanGrowTo(residents.Count + count, gD.rules);
+
+		internal bool CanGrowTo(int size, Rules rules) {
+			if (size <= rules.MaximumLevel1CitySize)
 				return true;
-			}
-
-			// If the city doesn't have fresh water and doesn't have an aqueduct
-			// then it can't grow into a city.
-
-			bool canGrowIntoCity = hasFreshwaterAccess || GetBuildings()
-				.Select(cb => cb.building)
-				.Where(bldg => !bldg.IsObsolete(this.owner))
-				.Any(bldg => bldg.allowsCitySize2 || bldg.allowsCitySize3);
-
-			if (!canGrowIntoCity) {
-				return false;
-			}
-
-			// With fresh water or an aqueduct we can grow to size 2.
-			if (size <= gD.rules.MaximumLevel2CitySize) {
-				return true;
-			}
-
-			// If we're a city trying to grow into a metropolis, we need a
-			// hospital.
-			foreach (Building b in GetBuildings()
-				.Select(cb => cb.building)
-				.Where(bldg => !bldg.IsObsolete(this.owner))) {
-				if (b.allowsCitySize3) {
-					return true;
-				}
-			}
-			return false;
+			if (size > rules.MaximumLevel2CitySize)
+				return ActiveBuildings().Any(b => b.allowsCitySize3);
+			return hasFreshwaterAccess || ActiveBuildings().Any(b => b.allowsCitySize2 || b.allowsCitySize3);
 		}
 
-		public bool HasGranary() {
-			// TODO: Skip obsolete buildings (see Building.IsObsolete).
-			foreach (CityBuilding cb in GetBuildings()) {
-				if (cb.building.doublesCityGrowthRate) {
-					return true;
-				}
-			}
-			return false;
-		}
+		// Includes free buildings granted by wonders. Keep the full inventory
+		// for display, culture, prerequisites and capture.
+		internal IEnumerable<Building> ActiveBuildings() =>
+			GetBuildings().Select(cb => cb.building).Where(b => b.IsActiveFor(owner));
+
+		public bool HasGranary() => ActiveBuildings().Any(b => b.doublesCityGrowthRate);
 
 		public bool HasWalls() {
 			// TODO: Skip obsolete buildings (see Building.IsObsolete).
@@ -630,7 +599,8 @@ namespace C7GameData {
 		public int CurrentFoodYield() {
 			int yield = location.FoodYield(this).yield;
 			foreach (CityResident r in residents) {
-				yield += r.tileWorked.FoodYield(this).yield;
+				if (r.tileWorked != Tile.NONE)
+					yield += r.tileWorked.FoodYield(this).yield;
 			}
 			return yield;
 		}
@@ -643,10 +613,14 @@ namespace C7GameData {
 		// one counts. A building that needs another building to be built, like
 		// a power plant needing a factory, only gives its bonus while that
 		// building is still in the city.
-		public double ProductionMultiplier() {
-			HashSet<Building> buildingsInCity = constructed_buildings.Select(cb => cb.building).ToHashSet();
+		public double ProductionMultiplier() => ProductionMultiplier(null);
+
+		private double ProductionMultiplier(Building additional) {
+			HashSet<Building> buildingsInCity = ActiveBuildings().ToHashSet();
+			if (additional != null)
+				buildingsInCity.Add(additional);
 			List<Building> bonusBuildings = buildingsInCity
-				.Where(b => b.productionBonus > 0 && !b.IsObsolete(owner))
+				.Where(b => b.productionBonus > 0)
 				.Where(b => b.requiredBuilding == null || buildingsInCity.Contains(b.requiredBuilding))
 				.ToList();
 
@@ -659,10 +633,13 @@ namespace C7GameData {
 			return 1 + stackingBonus + bestReplacingBonus;
 		}
 
-		public CorruptableValue CurrentProductionYield() {
+		public CorruptableValue CurrentProductionYield() => ProductionYieldFor(itemBeingProduced);
+
+		private CorruptableValue ProductionYieldFor(IProducible item, Building additional = null) {
 			int yield = location.ProductionYield(this).yield;
 			foreach (CityResident r in residents) {
-				yield += r.tileWorked.ProductionYield(this).yield;
+				if (r.tileWorked != Tile.NONE)
+					yield += r.tileWorked.ProductionYield(this).yield;
 			}
 			CorruptableValue result = ApplyCorruption(yield, rawWaste);
 
@@ -679,10 +656,10 @@ namespace C7GameData {
 			} else {
 				// Like the commerce bonuses, production bonuses apply to the
 				// shields left after waste.
-				result.useful = (int)Math.Floor(result.useful * ProductionMultiplier());
+				result.useful = (int)Math.Floor(result.useful * ProductionMultiplier(additional));
 				// Civil engineers add their shields to buildings and wonders,
 				// never to units (editor help on the Construction Bonus).
-				if (itemBeingProduced is Building) {
+				if (item is Building) {
 					result.useful += residents.Sum(r => r.citizenType?.Construction ?? 0);
 				}
 			}
@@ -714,10 +691,31 @@ namespace C7GameData {
 			return gameData?.timeOptions?.GetRawNumber(gameData.turn) ?? 1;
 		}
 
-		public CommerceBreakdown CurrentCommerceYieldRaw(bool respectCivilDisorder = true) {
+		public CommerceBreakdown CurrentCommerceYieldRaw(bool respectCivilDisorder = true) =>
+			CommerceYieldFor(respectCivilDisorder, null);
+
+		// Project direct multiplier effects with the same rounding, waste and
+		// specialist rules as the city screen. Never change the actual inventory.
+		internal (int taxes, int science, int shields) ExtraOutput(Building building) {
+			if (!building.IsActiveFor(owner))
+				return (0, 0, 0);
+			int taxes = 0, science = 0, shields = 0;
+			if (building.commerceBonus > 0 || building.researchBonus > 0) {
+				var before = CurrentCommerceYieldRaw();
+				var after = CommerceYieldFor(true, building);
+				taxes = after.taxes - before.taxes;
+				science = after.beakers - before.beakers;
+			}
+			if (building.productionBonus > 0)
+				shields = ProductionYieldFor(null, building).useful - ProductionYieldFor(null).useful;
+			return (taxes, science, shields);
+		}
+
+		private CommerceBreakdown CommerceYieldFor(bool respectCivilDisorder, Building additional) {
 			int uncorruptedCommerce = location.CommerceYield(this).yield;
 			foreach (CityResident r in residents) {
-				uncorruptedCommerce += r.tileWorked.CommerceYield(this).yield;
+				if (r.tileWorked != Tile.NONE)
+					uncorruptedCommerce += r.tileWorked.CommerceYield(this).yield;
 			}
 			// Tourists come to see the city's old wonders.
 			uncorruptedCommerce += WonderEffects.TouristCommerce(this);
@@ -738,14 +736,9 @@ namespace C7GameData {
 				commerce.corrupt = uncorruptedCommerce;
 			}
 
-			// We use constructed_buildings rather than GetBuildings because the
-			// bonuses only come from buildings in this city, including wonders
-			// built here, and it avoids the cost of collecting every wonder in
-			// the empire each time.
-			List<Building> activeBuildings = constructed_buildings
-				.Select(cb => cb.building)
-				.Where(b => !b.IsObsolete(owner))
-				.ToList();
+			var activeBuildings = ActiveBuildings().ToList();
+			if (additional != null && !activeBuildings.Contains(additional))
+				activeBuildings.Add(additional);
 			double researchMultiplier = 1 + activeBuildings.Sum(b => b.researchBonus);
 			double luxuryMultiplier = 1 + activeBuildings.Sum(b => b.luxuryBonus);
 			double taxMultiplier = 1 + activeBuildings.Sum(b => b.commerceBonus);
@@ -816,12 +809,11 @@ namespace C7GameData {
 		// A building's upkeep in this city: none for trade installations
 		// under Smith's Trading Company.
 		public int MaintenanceOf(Building building) {
-			return WonderEffects.PaysMaintenanceOf(owner, building) ? 0 : building.maintenanceCost;
+			return !building.IsActiveFor(owner) || WonderEffects.PaysMaintenanceOf(owner, building) ? 0 : building.maintenanceCost;
 		}
 
 		public int MaintenanceCostsRaw() {
 			int result = 0;
-			// TODO: Skip obsolete buildings (see Building.IsObsolete).
 			foreach (CityBuilding cb in constructed_buildings) {
 				result += MaintenanceOf(cb.building);
 			}
@@ -844,9 +836,11 @@ namespace C7GameData {
 			return CurrentFoodYield() - FoodConsumedPerTurn();
 		}
 
+		internal const int FoodPerCitizen = 2;
+
 		// Resisters don't eat.
 		public int FoodConsumedPerTurn() {
-			return residents.Count(r => !r.isResisting) * 2;
+			return residents.Count(r => !r.isResisting) * FoodPerCitizen;
 		}
 
 		public int ResisterCount() {
@@ -866,10 +860,7 @@ namespace C7GameData {
 				r.citizenType = gameData.citizenTypes.Find(x => x.IsDefaultCitizen);
 				residents.Remove(r);
 			}
-			foreach (CityResident r in workers) {
-				AddCitizen(r);
-				C7Engine.AI.CityTileAssignmentAI.AssignNewCitizenToTile(gameData, r, manageMoods, totalResidents: workers.Count);
-			}
+			C7Engine.AI.CityTileAssignmentAI.Reassign(gameData, this, workers, manageMoods);
 		}
 
 
@@ -1279,7 +1270,7 @@ namespace C7GameData {
 			// Building happiness/unhappiness, which only affects the unhappy to
 			// content transition, nothing with happy faces.
 			foreach (CityBuilding cb in GetBuildings()) {
-				if (cb.building.IsObsolete(owner)) {
+				if (!cb.building.IsActiveFor(owner)) {
 					continue;
 				}
 				unhappyToContentMoves -= cb.building.unhappyFacesInCity;
@@ -1307,8 +1298,7 @@ namespace C7GameData {
 
 			// As do luxury resources, which can be boosted by marketplaces.
 			int effectiveLux = GetLuxuries(gameData).Keys.Count;
-			// TODO: Skip obsolete buildings (see Building.IsObsolete).
-			if (GetBuildings().Any(x => x.building.increasesLuxuryTrade)) {
+			if (ActiveBuildings().Any(b => b.increasesLuxuryTrade)) {
 				effectiveLux = (int)(Math.Floor(effectiveLux / 2f) * Math.Ceiling(effectiveLux / 2f) + Math.Ceiling(effectiveLux / 2f));
 			}
 			contentToHappyMoves += effectiveLux;

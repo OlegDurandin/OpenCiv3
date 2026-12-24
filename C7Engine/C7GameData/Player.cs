@@ -514,8 +514,8 @@ namespace C7GameData {
 				result.maintenance += city.MaintenanceCosts();
 				result.wealthProduction += cityCommerce.wealth;
 
-				// TODO: Skip obsolete buildings (see Building.IsObsolete).
-				interestBuildings += city.constructed_buildings.Count(cb => cb.building.HasWonderFlag(SaveBuilding.WonderFlag.TreasuryEarnsInterest));
+				interestBuildings += city.constructed_buildings.Count(cb =>
+					cb.building.HasWonderFlag(SaveBuilding.WonderFlag.TreasuryEarnsInterest) && cb.building.IsActiveFor(this));
 
 				foreach (CityResident cr in city.residents) {
 					// Split city income into "regular citizen" and "tax collector" buckets
@@ -1230,7 +1230,7 @@ namespace C7GameData {
 					continue;
 				}
 				foreach (CityBuilding cb in c.constructed_buildings) {
-					if (cb.building.IsObsolete(this)) {
+					if (!cb.building.IsActiveFor(this)) {
 						continue;
 					}
 					if (cb.building.continentalMoodEffects && !c.IsOnSameContinentAs(city)) {
@@ -1274,7 +1274,7 @@ namespace C7GameData {
 			List<Tuple<City, CityBuilding>> result = new();
 			foreach (City c in cities) {
 				foreach (CityBuilding cb in c.constructed_buildings) {
-					if (cb.building.greatWonderProperties == null || cb.building.isGreatWonderObsolete(this)) {
+					if (cb.building.greatWonderProperties == null || !cb.building.IsActiveFor(this)) {
 						continue;
 					}
 					result.Add(new Tuple<City, CityBuilding>(c, cb));
@@ -1342,7 +1342,7 @@ namespace C7GameData {
 		// Whether any of this player's cities has constructed a building that
 		// matches the predicate and isn't obsolete.
 		public bool OwnsBuilding(Func<Building, bool> predicate) {
-			return cities.Any(c => c.constructed_buildings.Any(cb => !cb.building.IsObsolete(this) && predicate(cb.building)));
+			return cities.Any(c => c.constructed_buildings.Any(cb => cb.building.IsActiveFor(this) && predicate(cb.building)));
 		}
 
 		// The extra movement points of this player's ships from its wonders:

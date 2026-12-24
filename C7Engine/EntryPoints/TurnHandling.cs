@@ -77,8 +77,13 @@ namespace C7Engine {
 					WarWeariness.AccumulateTurn(player, gameData);
 					Attitude.DoTurn(player);
 					Resistance.DoTurn(player, gameData);
-					foreach (City city in player.cities.Where(c => c.Governor != GovernorFocus.Manual))
-						city.ReassignCitizens(gameData, manageMoods: true);
+					foreach (City city in player.cities) {
+						// A blockade or a lost garrison can invalidate the AI's
+						// assignments after it has already finished its moves.
+						if (city.Governor != GovernorFocus.Manual ||
+							(!player.isHuman && !player.isBarbarians && city.RecalculateCitizenMoods(gameData) == City.Mood.Unhappy))
+							city.ReassignCitizens(gameData, manageMoods: true);
+					}
 					player.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
 					player.DoCorruptionCalculations(gameData);
 

@@ -285,6 +285,49 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void FreeLocalBuildingsApplyOnceAndStopWhenTheirWonderExpires() {
+		City source = Found(human, "Capital");
+		City town = Found(human, "Port");
+		human.scienceRate = 10;
+		int research = town.CurrentCommerceYieldRaw().beakers;
+		Assert.True(research > 0);
+		var library = Named("Library");
+		library.researchBonus = 1;
+		var wonder = Named("The Pyramids");
+		wonder.greatWonderProperties.buildingGainedInEveryCity = library;
+		wonder.renderedObsoleteBy = TechNamed("Flight");
+		source.AddBuilding(wonder);
+		Assert.Equal(research * 2, town.CurrentCommerceYieldRaw().beakers);
+		Assert.Equal(0, town.MaintenanceCosts());
+		town.AddBuilding(library);
+		Assert.Equal(research * 2, town.CurrentCommerceYieldRaw().beakers);
+		Assert.Equal(library.maintenanceCost, town.MaintenanceCosts());
+		town.RemoveBuilding(town.constructed_buildings.Single());
+		human.knownTechs.Add(wonder.renderedObsoleteBy.id);
+		Assert.Equal(research, town.CurrentCommerceYieldRaw().beakers);
+	}
+
+	[Fact]
+	public void ObsoleteBuildingsStayInInventoryWithoutEconomicEffects() {
+		City city = Found(human, "Port");
+		var granary = Named("Granary");
+		granary.renderedObsoleteBy = TechNamed("Flight");
+		granary.tileModifier = y => {
+			if (y.type == Tile.YieldType.Food) y.bonus++;
+		};
+		int before = city.CurrentFoodYield();
+		city.AddBuilding(granary);
+		Assert.True(city.HasGranary());
+		Assert.True(city.CurrentFoodYield() > before);
+		Assert.True(city.MaintenanceCosts() > 0);
+		human.knownTechs.Add(granary.renderedObsoleteBy.id);
+		Assert.False(city.HasGranary());
+		Assert.Equal(before, city.CurrentFoodYield());
+		Assert.Equal(0, city.MaintenanceCosts());
+		Assert.Contains(city.GetBuildings(), cb => cb.building == granary);
+	}
+
+	[Fact]
 	public void CivilEngineersBuildBuildingsButNotUnits() {
 		City city = Found(human, "Works");
 		city.SetItemBeingProduced(gameData.unitPrototypes.Find(u => u.name == "Warrior"));
@@ -296,7 +339,13 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		city.residents.Add(new CityResident { nationality = human.civilization, city = city, citizenType = Specialist("Civil Engineer") });
 
 		Assert.Equal(forBuildings + 2, city.CurrentProductionYield().useful);
+		var building = city.itemBeingProduced;
+		var unit = gameData.unitPrototypes.Find(u => u.name == "Warrior");
+		int buildingTurns = city.TurnsToProduce(building);
+		int unitTurns = city.TurnsToProduce(unit);
 		city.SetItemBeingProduced(gameData.unitPrototypes.Find(u => u.name == "Warrior"));
 		Assert.Equal(forUnits, city.CurrentProductionYield().useful);
+		Assert.Equal(buildingTurns, city.TurnsToProduce(building));
+		Assert.Equal(unitTurns, city.TurnsToProduce(unit));
 	}
 }

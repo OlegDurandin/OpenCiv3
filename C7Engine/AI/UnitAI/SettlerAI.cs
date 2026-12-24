@@ -12,6 +12,13 @@ namespace C7Engine {
 		public static SettlerAIData MakeAiData(MapUnit unit, Player player) {
 			SettlerAIData settlerAiData = new SettlerAIData();
 			settlerAiData.goal = SettlerAIData.SettlerGoal.BUILD_CITY;
+			if (unit.settlementTarget is Tile site && !unit.IsLoaded()) {
+				unit.settlementTarget = null;
+				if (site == unit.location && unit.canBuildCity() && site.OwningPlayer() == null) {
+					settlerAiData.destination = site;
+					return settlerAiData;
+				}
+			}
 			//If it's the starting settler, have it settle in place.  Otherwise, use an AI to find a location.
 			if (player.cities.Count == 0 && unit.location.cityAtTile == null) {
 				settlerAiData.destination = unit.location;

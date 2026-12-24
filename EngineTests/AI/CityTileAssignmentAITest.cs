@@ -51,6 +51,137 @@ public class CityTileAssignmentAITest : MapBase {
 	}
 
 	[Fact]
+	public void GovernorValuesTheFoodProvidedByLocalBuildings() {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 2;
+		tiles[0].overlayTerrainType.baseFoodProduction = 1;
+		tiles[0].overlayTerrainType.baseCommerceProduction = 1;
+		tiles[1].overlayTerrainType.baseFoodProduction = 2;
+		var worker = AddWorker(city);
+		city.SetGovernor(game, GovernorFocus.Balanced);
+		Assert.Same(tiles[1], worker.tileWorked);
+		var harbor = new Building(new SaveBuilding { name = "Harbor" }, game);
+		harbor.tileModifier = y => {
+			if (y.tile == tiles[0] && y.type == Tile.YieldType.Food)
+				y.bonus++;
+		};
+		city.AddBuilding(harbor);
+		city.ReassignCitizens(game, true);
+		Assert.Same(tiles[0], worker.tileWorked);
+		Assert.Equal(2, city.FoodGrowthPerTurn());
+		Assert.Null(tiles[1].personWorkingTile);
+	}
+
+	[Fact]
+	public void ProductionFocusFeedsTheWholeCityBeforeChoosingMines() {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 2;
+		tiles[0].overlayTerrainType.baseFoodProduction = 2;
+		tiles[1].overlayTerrainType.baseShieldProduction = 5;
+		tiles[2].overlayTerrainType.baseShieldProduction = 4;
+		AddWorker(city);
+		AddWorker(city);
+		city.SetGovernor(game, GovernorFocus.Production);
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+		Assert.NotNull(tiles[0].personWorkingTile);
+		Assert.NotNull(tiles[1].personWorkingTile);
+	}
+
+	[Fact]
+	public void SpareSpecialistsFollowTheBudgetAndTechnologyWhileKeepingOrder() {
+		var (game, city, tiles) = MakeCity();
+		var scientist = new CitizenType { Research = 3, PrerequisiteTech = ID.FromString("tech-1") };
+		var taxman = new CitizenType { Taxes = 2 };
+		game.citizenTypes.AddRange([scientist, taxman]);
+		city.owner.SetCurrentlyResearchedTech(ID.FromString("tech-2"));
+		city.owner.gold = 100;
+		var worker = AddWorker(city);
+		city.SetGovernor(game, GovernorFocus.Balanced);
+		Assert.Same(taxman, worker.citizenType);
+		city.owner.knownTechs.Add(scientist.PrerequisiteTech);
+		city.ReassignCitizens(game, true);
+		Assert.Same(scientist, worker.citizenType);
+		city.owner.gold = 0;
+		city.ReassignCitizens(game, true);
+		Assert.Same(taxman, worker.citizenType);
+		tiles[0].overlayTerrainType.baseFoodProduction = 2;
+		AddWorker(city);
+		city.ReassignCitizens(game, true);
+		Assert.Equal(City.Mood.Happy, city.RecalculateCitizenMoods(game));
+		Assert.Contains(city.residents, r => r.citizenType == entertainer);
+	}
+
+	[Fact]
+	public void BalancedTownAvoidsGrowingBeyondItsLastFoodSource() {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 2;
+		tiles[0].overlayTerrainType.baseFoodProduction = 1;
+		tiles[1].overlayTerrainType.baseShieldProduction = 1;
+		var resident = AddWorker(city);
+		city.SetGovernor(game, GovernorFocus.Balanced);
+		Assert.Same(tiles[1], resident.tileWorked);
+		city.SetGovernor(game, GovernorFocus.Growth);
+		Assert.Same(tiles[0], resident.tileWorked);
+		tiles[2].overlayTerrainType.baseFoodProduction = 1;
+		city.SetGovernor(game, GovernorFocus.Balanced);
+		Assert.Equal(1, city.FoodGrowthPerTurn());
+	}
+
+	[Fact]
+	public void CappedCityPrefersShieldsOverSurplusFood() {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 1;
+		game.rules.MaximumLevel1CitySize = city.owner.rules.MaximumLevel1CitySize = 1;
+		tiles[0].overlayTerrainType.baseFoodProduction = 3;
+		tiles[1].overlayTerrainType.baseShieldProduction = 1;
+		var resident = AddWorker(city);
+		city.SetGovernor(game, GovernorFocus.Balanced);
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+		Assert.Same(tiles[1], resident.tileWorked);
+	}
+
+	[Theory]
+	[InlineData(0, 0)]
+	[InlineData(10, 1)]
+	public void LuxurySpendingIsKeptOnlyWhenItFreesEnoughFarmers(int commerce, int expectedRate) {
+		var (game, city, tiles) = MakeCity();
+		city.owner.scienceRate = city.owner.luxuryRate = 0;
+		for (int i = 0; i < 2; i++) {
+			tiles[i].overlayTerrainType.baseFoodProduction = 1;
+			tiles[i].overlayTerrainType.baseCommerceProduction = commerce;
+			AddWorker(city);
+		}
+		city.ReassignCitizens(game, true);
+		Assert.True(city.FoodGrowthPerTurn() < 0);
+		PlayerAI.RelieveFoodShortages(city.owner, game, 5);
+		Assert.Equal(expectedRate, city.owner.luxuryRate);
+		Assert.Equal(expectedRate > 0, city.FoodGrowthPerTurn() >= 0);
+		Assert.Equal(City.Mood.Happy, city.RecalculateCitizenMoods(game));
+	}
+
+	[Fact]
+	public void GrowthEstimateRespectsSizeLimitsAndStoredFood() {
+		var (game, city, tiles) = MakeCity();
+		game.rules.MaximumLevel1CitySize = city.owner.rules.MaximumLevel1CitySize = 1;
+		tiles[0].overlayTerrainType.baseFoodProduction = 2;
+		AddWorker(city, tiles[0]);
+		city.foodStored = city.FoodNeededToGrow();
+		Assert.Equal(int.MaxValue, city.TurnsUntilGrowth());
+		Assert.Equal(-2, CityTileAssignmentAI.TargetTileFoodAmount(city, 1));
+		city.HandleCityGrowth(game);
+		Assert.Single(city.residents);
+		city.AddBuilding(new Building(new SaveBuilding { name = "Aqueduct" }, game) { allowsCitySize2 = true });
+		Assert.Equal(1, city.TurnsUntilGrowth());
+		city.HandleCityGrowth(game);
+		Assert.Equal(2, city.residents.Count);
+		game.rules.MaximumLevel2CitySize = city.owner.rules.MaximumLevel2CitySize = 2;
+		city.foodStored = city.FoodNeededToGrow();
+		Assert.Equal(int.MaxValue, city.TurnsUntilGrowth());
+		city.AddBuilding(new Building(new SaveBuilding { name = "Hospital" }, game) { allowsCitySize3 = true });
+		Assert.Equal(1, city.TurnsUntilGrowth());
+	}
+
+	[Fact]
 	public void FoodTargetPlansForCitizensNotYetPlaced() {
 		(_, City city, _) = MakeCity();
 		AddWorker(city);

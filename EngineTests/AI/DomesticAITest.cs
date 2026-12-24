@@ -36,6 +36,56 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		enemy.playerRelationships[ai.id].multiTurnDeals.Clear();
 	}
 
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void OnlyAiResumesBuildingWhenWealthNoLongerNeeded(bool human) {
+		ai.isHuman = human;
+		ai.gold = 500;
+		game.turn = 10;
+		var wealth = game.Inflows.First();
+		capital.SetItemBeingProduced(wealth);
+		capital.HandleCityProduction(game);
+		Assert.Equal(human, capital.itemBeingProduced == wealth);
+		Assert.Equal(0, capital.shieldsStored);
+	}
+
+	[Fact]
+	public void GovernorValuesExtraOutputAtCurrentRatesWithoutBuildingAnything() {
+		var library = new Building(new SaveBuilding { name = "Research", researchBonus = 1 }, game);
+		var market = new Building(new SaveBuilding { name = "Trade", commerceBonus = 1 }, game);
+		var factory = new Building(new SaveBuilding { name = "Industry", productionBonus = 1 }, game);
+		int buildings = capital.constructed_buildings.Count;
+		ai.scienceRate = 10;
+		ai.luxuryRate = ai.taxRate = 0;
+		int science = capital.CurrentCommerceYieldRaw().beakers;
+		Assert.True(science > 0);
+		Assert.Equal((0, science, 0), capital.ExtraOutput(library));
+		Assert.Equal((0, 0, 0), capital.ExtraOutput(market));
+		Assert.True(ChooseProducible.Score(capital, ai, library) > ChooseProducible.Score(capital, ai, market));
+		ai.taxRate = 10;
+		ai.scienceRate = 0;
+		Assert.True(ChooseProducible.Score(capital, ai, library) < ChooseProducible.Score(capital, ai, market));
+		Assert.Equal((0, 0, capital.CurrentProductionYield().useful), capital.ExtraOutput(factory));
+		Assert.Equal(buildings, capital.constructed_buildings.Count);
+	}
+
+	[Fact]
+	public void WealthDependsOnProjectedDeficitInsteadOfSlidersAlone() {
+		ai.gold = 0;
+		ai.taxRate = 10;
+		ai.scienceRate = ai.luxuryRate = 0;
+		capital.AddUnit(game.unitPrototypes.First(p => p.name == "Warrior"), game);
+		var wealth = game.Inflows.First();
+		Assert.True(ChooseProducible.Score(capital, ai, wealth) < 0);
+		capital.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = 25 }, game));
+		Assert.True(ChooseProducible.Score(capital, ai, wealth) > 0);
+		capital.SetItemBeingProduced(wealth);
+		game.turn = 5;
+		capital.HandleCityProduction(game);
+		Assert.Same(wealth, capital.itemBeingProduced);
+	}
+
 	private static Tech Advance(int id, int cost = 5) => new() {
 		id = ID.FromString($"tech-{id}"), Name = $"Advance {id}",
 		Cost = cost, EraCivilopediaName = EraUtils.ANCIENT_TIMES_CVLPD,

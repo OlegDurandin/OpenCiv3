@@ -8,8 +8,8 @@ using static C7GameData.PlayerRelationship;
 namespace C7Engine.AI;
 
 // Ports recruit only after the land orders have reserved garrisons and reinforcements.
-// Cargo, ownership and current visibility are enough to rebuild a voyage after loading a save.
-internal sealed class NavalWarAI {
+// Rebuild sea routes after loading from current visibility, cargo and any reserved settlement site.
+internal sealed partial class NavalWarAI {
 	private readonly Player player;
 	private readonly HashSet<MapUnit> assigned;
 	private readonly List<Tile> ports;
@@ -64,12 +64,11 @@ internal sealed class NavalWarAI {
 			return;
 		}
 		bool war = IsInAnyWar(player, EngineStorage.gameData.players);
-		if (!war && !ships.Any(s => Transport(s.unitType) && !s.IsEmpty())) {
-			return;
-		}
-
 		var plan = new NavalWarAI(player, assigned);
-		foreach (var ship in ships.Where(s => Transport(s.unitType))) {
+		if (!war && player.campaign == null) {
+			await plan.DispatchSettlers(ships);
+		}
+		foreach (var ship in ships.Where(s => Transport(s.unitType) && !assigned.Contains(s) && (war || !s.IsEmpty()))) {
 			await plan.TransportTroops(ship);
 		}
 		if (war) {
@@ -221,6 +220,11 @@ internal sealed class NavalWarAI {
 
 	private async Task TransportTroops(MapUnit ship) {
 		var cargo = ship.location.unitsOnTile.Where(u => u.IsLoadedIn(ship)).ToList();
+		if (cargo.FirstOrDefault(u => u.unitType.isSettler && u.settlementTarget != null) is MapUnit settler) {
+			if (await ContinueExpedition(ship, settler, cargo))
+				return;
+			settler.settlementTarget = null;
+		}
 		// A scenario or saved game may already have civilians aboard. Preserve
 		// their orders and bring them home instead of landing them in enemy territory.
 		assigned.UnionWith(cargo);

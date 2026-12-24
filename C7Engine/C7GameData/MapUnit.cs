@@ -65,6 +65,8 @@ namespace C7GameData {
 		public ID loadedOnUnitId { get; set; }
 
 		public UnitAI currentAI;
+		// A settler keeps its reserved landing site through a crossing and the turn ashore.
+		internal Tile settlementTarget;
 
 		public MapUnit(ID id) {
 			this.id = id;
@@ -138,6 +140,7 @@ namespace C7GameData {
 				currentAI.UpdateOnDeath();
 				currentAI = null;
 			}
+			settlementTarget = null;
 			previousOwner.units.Remove(this);
 			owner = newOwner;
 			newOwner.AddUnit(this);

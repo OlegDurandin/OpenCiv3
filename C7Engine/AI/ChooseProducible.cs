@@ -17,11 +17,20 @@ namespace C7Engine {
 			float bestDefense,
 			float bestNonWonderCulture,
 			int numberOfReachableOpenCitySpots,
-			bool inExpansionPhase
-		);
+			UnitPrototype expeditionOrder,
+			bool inExpansionPhase,
+			PlayerCommerceBreakdown budget
+		) {
+			// Protect a share of recurring commerce for research. Wealth is
+			// temporary income and shouldn't justify a larger standing army.
+			public bool HighSupport => budget.unitSupport > 0 &&
+				3 * budget.unitSupport >= budget.taxes + budget.taxmenTaxes + budget.beakers;
+		}
 
 		public static IProducible Choose(City city, Player player) {
 			List<IProducible> options = city.ListProductionOptions(EngineStorage.gameData).ToList();
+			if (options.Count == 0)
+				return null;
 			ProducibleStats stats = CalculateStats(city, options);
 
 			IProducible best = null;
@@ -68,16 +77,20 @@ namespace C7Engine {
 		}
 
 		private static float ScoreInflow(ProducibleStats stats, City city, Player player, Inflow inflow) {
-			// TODO: score this properly, right now we give a very low score to avoid auto picking this
-			// I am not sure how civ III does this, although I guess we should consider stuff like
-			// no more buildings to build, reached unit cap, very bad economy with no other options,
-			// the WealthNever and WealthOften flags from RACE, etc
+			// Zero research can be a result of slider rounding or a completed
+			// technology. Check the actual budget before suspending construction.
+			if (!inflow.TryGetInflowYieldFunc(InflowYield.commerce, out _) || player.government.transitionType
+				|| !city.location.unitsOnTile.Any(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand()))
+				return -1000;
 
-			if (HasWeakEconomy(player)) {
-				return 100 - player.gold;
-			}
-
-			return -1000f;
+			// During a review, count only the income that will remain if this
+			// city stops making wealth. Other cities may still be covering costs.
+			int income = stats.budget.Netflows() - city.CurrentCommerceYield().wealth;
+			if (income < 0 && player.gold + 5L * income < 0)
+				return 80;
+			// A temporary fallback when even the best alternative would be
+			// another expensive garrison. Useful construction still wins.
+			return stats.HighSupport ? 0 : -1000;
 		}
 
 		// How many nuclear weapons the AI keeps at most.
@@ -160,14 +173,13 @@ namespace C7Engine {
 			var plan = player.campaign;
 			bool preparing = !atWar && plan is { Launched: false } && plan.Muster == city.id;
 			bool hasUnescortedSettler = HasUnescortedSettler(city);
-			var (totalUnits, allowedUnits, unitSupportCost) = player.TotalUnitsAllowedUnitsAndSupportCost();
+			int unitSupportCost = stats.budget.unitSupport;
 
 			float attackWeight = atWar ? 15 : 10;
 			float defenseWeight = atWar ? 15 : 10;
 			float populationWeight = 10;
 			float populationCostPenalty = populationWeight * unit.populationCost;
 			float noTradeAccessBoost = 10;
-			float unitSupportCapPenalty = 10;
 			float nuclearWeaponBoost = 25;
 			float cruiseMissileBoost = 12;
 			float nukeCarrierBoost = 10;
@@ -202,7 +214,10 @@ namespace C7Engine {
 			}
 
 			// Penalize more expensive units.
-			score -= city.TurnsToProduce(unit);
+			int turns = city.TurnsToProduce(unit);
+			// A small island may have only one productive port. Keep a viable
+			// crossing competitive with cheap defenders even there.
+			score -= unit == stats.expeditionOrder && turns != int.MaxValue ? Math.Min(turns, 25) : turns;
 
 			// Penalize units that consume population.
 			score -= populationCostPenalty;
@@ -253,6 +268,8 @@ namespace C7Engine {
 					&& EngineStorage.gameData.GetPlayer(plan.Enemy)?.cities.Find(c => c.id == plan.Objective) is City target
 					&& NavalWarAI.CanInvade(city, target.location, unit)) {
 					score += 38;
+				} else if (unit == stats.expeditionOrder) {
+					score += 40;
 				} else if (atWar && cityGuarded && WantsShip(player, city, unit)) {
 					score += NavalWarAI.Transport(unit) ? 20 : 10;
 				} else {
@@ -289,14 +306,13 @@ namespace C7Engine {
 				return int.MinValue;
 			}
 
-			// Penalize going over the unit support cap unless we're at war or
-			// still in the expansion phase.
-			if (unitSupportCost > 0 && !atWar && !stats.inExpansionPhase) {
-				score -= unitSupportCost / 2;
-
-				if (HasWeakEconomy(player)) {
-					score -= unitSupportCost * 2;
-				}
+			// Slow routine recruitment before it consumes the research
+			// budget. Preserve first defenders, escorts and overseas expansion.
+			if (cityGuarded && !hasUnescortedSettler && !isSettler && !isWorker && unit != stats.expeditionOrder) {
+				if (stats.HighSupport)
+					score -= atWar || preparing ? 15 : 30;
+				else if (!atWar && !stats.inExpansionPhase)
+					score -= unitSupportCost / 2;
 			}
 
 			////////////////////////////////////////////////////////////////////
@@ -307,6 +323,10 @@ namespace C7Engine {
 			// Don't built a worker or settler if we don't have enough population.
 			if (CityIsTooSmall(city, unit)) {
 				return int.MinValue;
+			}
+
+			if (unit == stats.expeditionOrder && !unit.IsSeaUnit()) {
+				return score + populationCostPenalty + 50;
 			}
 
 			if (isSettler) {
@@ -366,16 +386,23 @@ namespace C7Engine {
 				score += Math.Max(city.residents.Count - city.GetLuxuries(gd).Keys.Count, 0) * (city.GetLuxuries(gd).Keys.Count / 2);
 			}
 
-			// Only build an aqueduct if we need one.
-			if (building.allowsCitySize2 &&
-				city.residents.Count == player.rules.MaximumLevel1CitySize && city.FoodGrowthPerTurn() > 0) {
-				score += 50;
-			}
-
-			// Ditto with hospitals.
-			if (building.allowsCitySize3 &&
-				city.residents.Count == player.rules.MaximumLevel2CitySize && city.FoodGrowthPerTurn() > 0) {
-				score += 70;
+			// A capped town may have reassigned its surplus to shields.
+			// Allow a balanced food budget to unlock further growth.
+			if (building.allowsCitySize2 || building.allowsCitySize3 || building.doublesCityGrowthRate) {
+				bool canGrow = city.CanGrowPopulationBy(1, EngineStorage.gameData);
+				int surplus = city.FoodGrowthPerTurn();
+				if (!canGrow && surplus >= 0) {
+					if (building.allowsCitySize2 && city.residents.Count == player.rules.MaximumLevel1CitySize)
+						score += 50;
+					if (building.allowsCitySize3 && city.residents.Count == player.rules.MaximumLevel2CitySize)
+						score += 70;
+				}
+				if (building.doublesCityGrowthRate && canGrow && surplus > 0 && !city.HasGranary()) {
+					int room = city.residents.Count < player.rules.MaximumLevel1CitySize
+						? player.rules.MaximumLevel1CitySize - city.residents.Count
+						: player.rules.MaximumLevel2CitySize - city.residents.Count;
+					score += Math.Clamp(room, 0, 4) * 7;
+				}
 			}
 
 			// Mass Transit and Recycling Centers are worth it where the city
@@ -458,8 +485,11 @@ namespace C7Engine {
 			// Penalize more expensive buildings.
 			score -= city.TurnsToProduce(building) / (stats.inExpansionPhase ? 1 : 2);
 
-			// Penalize buildings with higher maintenance costs.
-			score -= building.maintenanceCost;
+			// Value what this city actually gains at current tax and science
+			// rates, after corruption and rounding, less the local upkeep.
+			var (taxes, science, shields) = city.ExtraOutput(building);
+			int upkeep = city.MaintenanceOf(building);
+			score += 9 * (taxes + science + shields) - 4 * upkeep;
 
 			// Boost buildings a bit if we aren't at war and aren't expanding.
 			if (!stats.inExpansionPhase && !atWar) {
@@ -467,8 +497,8 @@ namespace C7Engine {
 			}
 
 			// Penalize buildings if economy is weak
-			if (HasWeakEconomy(player)) {
-				score -= 10 * building.maintenanceCost;
+			if (stats.budget.Netflows() < 0) {
+				score -= 10 * Math.Max(0, upkeep - taxes);
 			}
 
 			return score;
@@ -540,7 +570,11 @@ namespace C7Engine {
 		private static ProducibleStats CalculateStats(City city, List<IProducible> options) {
 			ProducibleStats stats = new() {
 				numberOfReachableOpenCitySpots = NumberOfReachableOpenCitySpots(city),
+				budget = city.owner.AggregateFlows(),
 			};
+			if (ConsiderExpedition(city, stats.numberOfReachableOpenCitySpots)) {
+				stats.expeditionOrder = NavalWarAI.ExpeditionOrder(city, options.OfType<UnitPrototype>());
+			}
 			stats.inExpansionPhase = city.owner.cities.Count < 5 || stats.numberOfReachableOpenCitySpots > city.owner.cities.Count * 2;
 
 			foreach (IProducible option in options) {
@@ -563,6 +597,10 @@ namespace C7Engine {
 			}
 			return false;
 		}
+
+		// Do not let a few scattered sites on a crowded home island block expansion indefinitely.
+		internal static bool ConsiderExpedition(City city, int? openSpots = null) =>
+			(openSpots ?? NumberOfReachableOpenCitySpots(city)) <= 2 * city.owner.cities.Count;
 
 		private static int NumberOfReachableOpenCitySpots(City city) {
 			int result = 0;
@@ -604,8 +642,9 @@ namespace C7Engine {
 
 			// If we would grow before the city finishes producing the unit, we
 			// can build the unit.
-			if (unit.populationCost == city.residents.Count && city.TurnsToProduce(unit) >= city.TurnsUntilGrowth()) {
-				return false;
+			if (unit.populationCost == city.residents.Count) {
+				int growth = city.TurnsUntilGrowth();
+				return growth <= 0 || growth == int.MaxValue || city.TurnsToProduce(unit) < growth;
 			}
 
 			return true;
@@ -619,10 +658,6 @@ namespace C7Engine {
 				}
 			}
 			return result;
-		}
-
-		public static bool HasWeakEconomy(Player player) {
-			return player.luxuryRate == 0 && player.scienceRate == 0 && player.gold < 100;
 		}
 	}
 }

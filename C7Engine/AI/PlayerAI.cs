@@ -1000,10 +1000,34 @@ namespace C7Engine {
 
 			// Fix up any remaining unhappy cities.
 			FixRemainingUnhappyCities(player);
+			RelieveFoodShortages(player, EngineStorage.gameData, MAX_AI_LUXURY_SLIDER);
 
 			DomesticAI.SetResearchBudget(player, EngineStorage.gameData, reserve);
 
 			log.Information($"{player} slider values: Science: {player.scienceRate}, Luxury: {player.luxuryRate}, Tax: {player.taxRate}");
+		}
+
+		// Entertainers can hide a shortage of luxuries. Try at most two
+		// slider steps and keep the first one that lets a town feed itself.
+		internal static void RelieveFoodShortages(Player player, GameData game, int maxLuxury) {
+			int initial = player.luxuryRate;
+			if (initial >= maxLuxury || player.government.transitionType)
+				return;
+			var hungry = player.cities.Where(c => c.residents.Any(r => r.citizenType.Luxuries > 0)
+				&& c.FoodGrowthPerTurn() < 0).ToList();
+			if (hungry.Count == 0)
+				return;
+
+			for (int rate = initial + 1; rate <= Math.Min(initial + 2, maxLuxury); ++rate) {
+				player.luxuryRate = rate;
+				foreach (City city in hungry)
+					city.ReassignCitizens(game, manageMoods: true);
+				if (hungry.Any(c => c.FoodGrowthPerTurn() >= 0) && player.gold + player.CalculateGoldPerTurn() >= 0)
+					return;
+			}
+			player.luxuryRate = initial;
+			foreach (City city in hungry)
+				city.ReassignCitizens(game, manageMoods: true);
 		}
 
 		// Returns true if more than 10% of the player's cities are unhappy with

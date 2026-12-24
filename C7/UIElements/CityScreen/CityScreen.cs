@@ -251,9 +251,9 @@ public partial class CityScreen : Control {
 			CityResident worst = null;
 
 			foreach (CityResident cr in city.residents.Where(r => !r.isResisting)) {
-				int tileYield = cr.tileWorked.FoodYield(city.owner).yield +
-								cr.tileWorked.ProductionYield(city.owner).yield +
-								cr.tileWorked.CommerceYield(city.owner).yield;
+				int tileYield = cr.tileWorked == Tile.NONE ? 0 : cr.tileWorked.FoodYield(city).yield +
+								cr.tileWorked.ProductionYield(city).yield +
+								cr.tileWorked.CommerceYield(city).yield;
 				if (tileYield < worstYield) {
 					worstYield = tileYield;
 					worst = cr;
@@ -503,16 +503,16 @@ public partial class CityScreen : Control {
 	private void RenderFoodDetails(City city) {
 		string growthStr;
 		int foodLostPerTurn = 0;
-		int foodSurplus = 0;
+		int foodSurplus = Math.Max(0, city.FoodGrowthPerTurn());
 		int turnsUntilGrowth = city.TurnsUntilGrowth();
 		if (turnsUntilGrowth == int.MaxValue) {
-			growthStr = Tr("Not growing.");
+			growthStr = city.CanGrowPopulationBy(1, EngineStorage.gameData) ? Tr("Not growing.")
+				: city.residents.Count <= city.owner.rules.MaximumLevel1CitySize ? Tr("Needs aqueduct.") : Tr("Needs hospital.");
 		} else if (turnsUntilGrowth == int.MinValue) {
 			growthStr = Tr("Starving!");
 			foodLostPerTurn = Math.Abs(city.FoodGrowthPerTurn());
 		} else {
 			growthStr = TrPlural("Growth in {0} turn.", "Growth in {0} turns.", turnsUntilGrowth);
-			foodSurplus = city.FoodGrowthPerTurn();
 		}
 		growthInLabel.Text = growthStr;
 		foodLabel.Text = TrFormat("Food: {0}", TrFormat("{0}/turn", city.CurrentFoodYield()));

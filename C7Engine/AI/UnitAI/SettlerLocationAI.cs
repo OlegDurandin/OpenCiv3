@@ -19,11 +19,19 @@ namespace C7Engine {
 		}
 
 		public static Dictionary<Tile, float> GetScoredSettlerCandidates(Tile start, Player player, HashSet<Tile> excludedTiles = null) {
-			List<MapUnit> playerUnits = player.units;
-			// TODO: handle settling other continents
-			IEnumerable<Tile> candidates = player.tileKnowledge.AllKnownTiles().Where(t => !IsInvalidCityLocation(t) && t.continent == start.continent);
-			Dictionary<Tile, float> scores = AssignTileScores(start, player, candidates, playerUnits.FindAll(u => u.unitType.isSettler), excludedTiles);
-			return scores;
+			var candidates = player.tileKnowledge.knownTiles.Where(t => t.continent == start.continent && !IsInvalidCityLocation(t));
+			return AssignTileScores(start, player, candidates, player.units.FindAll(u => u.unitType.isSettler), excludedTiles);
+		}
+
+		internal static bool OpenCoast(Player player, Tile site) =>
+			Tile.IsTileValid(site) && player.tileKnowledge.isTileKnown(site) && site.IsLand()
+			&& site.NeighborsOcean() && site.IsAllowCities() && site.OwningPlayer() == null
+			&& !IsInvalidCityLocation(site) && (!player.tileKnowledge.isActiveTile(site)
+				|| !site.UnitsVisibleTo(player).Any(u => u.owner != player));
+
+		internal static Dictionary<Tile, float> OverseasSites(Tile port, Player player) {
+			var candidates = player.tileKnowledge.knownTiles.Where(t => t.continent != port.continent && OpenCoast(player, t));
+			return AssignTileScores(port, player, candidates, player.units.FindAll(u => u.unitType.isSettler), null);
 		}
 
 		private static Dictionary<Tile, float> AssignTileScores(Tile startTile, Player player, IEnumerable<Tile> candidates, List<MapUnit> playerSettlers, HashSet<Tile> excludedTiles = null) {
@@ -42,7 +50,8 @@ namespace C7Engine {
 				//	  city | 100% | 75% | 50% | 25% | 0% | 0% | ..
 				var maxRank = player.rules.MaxRankOfWorkableTiles;
 				foreach (Tile workable in t.GetTilesWithinRankDistance(maxRank)) {
-					if (workable == Tile.NONE)
+					// Charting a coastline does not reveal the yields of the island's interior.
+					if (workable == Tile.NONE || (t.continent != startTile.continent && !player.HasExploredTile(workable)))
 						continue;
 					var rank = t.RankDistanceTo(workable);
 					if (rank <= 0)
@@ -128,6 +137,8 @@ namespace C7Engine {
 		/// <returns></returns>
 		private static bool SettlerAlreadyMovingTowardsTile(Tile tile, List<MapUnit> playerSettlers) {
 			foreach (MapUnit otherSettler in playerSettlers) {
+				if (otherSettler.settlementTarget is Tile reserved && reserved.DistanceTo(tile) <= 2)
+					return true;
 				if (otherSettler.currentAI is SettlerAI otherSettlerAI) {
 					Tile otherDestination = ((SettlerAI)(otherSettler.currentAI)).data.destination;
 					if (otherDestination == tile) {

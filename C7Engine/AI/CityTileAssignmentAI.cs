@@ -1,105 +1,146 @@
 using System;
-using C7GameData;
+using System.Collections.Generic;
 using System.Linq;
-using Serilog;
+using C7GameData;
 
-namespace C7Engine.AI {
-	public class CityTileAssignmentAI {
-		public static int DesiredFoodSurplusPerTurn = 2;
-		private static readonly int FOOD_PER_CITIZEN = 2;   //eventually will be configured by rules
+namespace C7Engine.AI;
 
+public static class CityTileAssignmentAI {
+	public static int DesiredFoodSurplusPerTurn = 2;
 
-		private static int foodPriorityRate = 40;
-		private static int productionPriorityRate = 50;
-		private static int commercePriorityRate = 30;
-
-		private static ILogger log = Log.ForContext<CityTileAssignmentAI>();
-
-		// Assigns a citizen, which is alredy part of a city, to a tile, if possible.
-		//
-		// When a city is having all of its citizens re-assigned one at a time,
-		// pass the final head count as totalResidents so that the food target
-		// accounts for citizens who haven't been placed yet.
-		public static void AssignNewCitizenToTile(GameData gameData, CityResident newResident, bool manageMoods = false, int totalResidents = 0) {
-			City city = newResident.city;
-			int targetTileFoodAmount = TargetTileFoodAmount(city, totalResidents);
-
-			double maxScore = 0;
-			Tile preferredTile = Tile.NONE;
-			foreach (Tile t in city.GetWorkableTiles()) {
-				if (t.personWorkingTile == null) {
-					double score = CalculateTileYieldScore(t, targetTileFoodAmount, city.owner, city.Governor);
-					log.Debug($"Tile {t} scored {score}");
-					if (score > maxScore) {
-						maxScore = score;
-						preferredTile = t;
-					}
-				}
-			}
-
-			string yield = city.location.YieldString(city.owner);
-			log.Debug($"Assigning new citizen of {city.name} to tile {preferredTile} with yield {yield}");
-
-			if (preferredTile == Tile.NONE) {
-				newResident.citizenType = city.owner.GetKnownSpecialists(gameData)[0];
-			} else {
-				newResident.tileWorked = preferredTile;
-				preferredTile.personWorkingTile = newResident;
-			}
-
-			// Check to see if this citizen working a tile would cause the city
-			// to be unhappy. If so, make them an entertainer.
-			City.Mood cityMood = city.RecalculateCitizenMoods(gameData);
-
-			if (cityMood == City.Mood.Unhappy && manageMoods) {
-				// Take the worker off the least valuable tile rather than
-				// whoever happened to be added last, otherwise a citizen who
-				// was placed to cover the city's food can get undone while
-				// earlier, less food-focused picks remain.
-				CityResident entertainer = newResident.tileWorked == Tile.NONE
-					? newResident
-					: FindLeastValuableWorker(city, TargetTileFoodAmount(city, totalResidents));
-				MakeEntertainer(gameData, entertainer);
-			}
-		}
-
-		// The food the tiles of citizens yet to be placed need to provide to
-		// reach the desired surplus.
-		internal static int TargetTileFoodAmount(City city, int totalResidents) {
-			int residents = Math.Max(totalResidents, city.residents.Count(r => !r.isResisting));
-			int desiredFoodRate = residents * FOOD_PER_CITIZEN + DesiredFoodSurplusPerTurn;
-			return desiredFoodRate - city.CurrentFoodYield();
-		}
-
-		private static CityResident FindLeastValuableWorker(City city, int targetFoodAmount) {
-			return city.residents
-				.Where(r => r.tileWorked != Tile.NONE)
-				.MinBy(r => CalculateTileYieldScore(r.tileWorked, targetFoodAmount, city.owner, city.Governor));
-		}
-
-		private static void MakeEntertainer(GameData gameData, CityResident resident) {
-			resident.citizenType = resident.city.owner.GetKnownSpecialists(gameData).MaxBy(x => x.Luxuries);
-			if (resident.tileWorked != Tile.NONE) {
-				resident.tileWorked.personWorkingTile = null;
-				resident.tileWorked = Tile.NONE;
-			}
-		}
-
-		public static double CalculateTileYieldScore(Tile t, int targetFoodAmount, Player player, GovernorFocus focus = GovernorFocus.Manual) {
-			int score = t.FoodYield(player).yield * foodPriorityRate
-				+ t.ProductionYield(player).yield * productionPriorityRate
-				+ t.CommerceYield(player).yield * commercePriorityRate;
+	// City buildings can change the relative value of two otherwise identical
+	// tiles. Evaluate each square once per assignment pass, including the port,
+	// offshore platform and wonder effects.
+	private readonly record struct Output(Tile Tile, int Food, int Shields, int Commerce) {
+		public double Score(int targetFood, GovernorFocus focus, bool capped = false) {
+			int usefulFood = capped ? Math.Min(Math.Max(0, targetFood), Food) : Food;
+			int score = usefulFood * 40 + Shields * 50 + Commerce * 30;
 			score += focus switch {
-				GovernorFocus.Growth => 80 * t.FoodYield(player).yield,
-				GovernorFocus.Production => 80 * t.ProductionYield(player).yield,
-				GovernorFocus.Commerce => 80 * t.CommerceYield(player).yield,
+				GovernorFocus.Growth => 80 * usefulFood,
+				GovernorFocus.Production => 80 * Shields,
+				GovernorFocus.Commerce => 80 * Commerce,
 				_ => 0
 			};
-			int penalty = (targetFoodAmount - t.FoodYield(player).yield);
-			if (penalty <= 0) {
-				return score;
-			}
-			return score / (Math.Pow(2, penalty));
+			return score / Math.Pow(2, Math.Max(0, targetFood - Food));
 		}
 	}
+
+	// Workers can also compare unclaimed tiles outside a city.
+	public static double CalculateTileYieldScore(Tile t, int targetFoodAmount, Player player, GovernorFocus focus = GovernorFocus.Manual) =>
+		new Output(t, t.FoodYield(player).yield, t.ProductionYield(player).yield, t.CommerceYield(player).yield)
+			.Score(targetFoodAmount, focus);
+
+	private static Output Evaluate(Tile t, City city) =>
+		new(t, t.FoodYield(city).yield, t.ProductionYield(city).yield, t.CommerceYield(city).yield);
+
+	private static List<Output> AvailableTiles(City city) => city.GetWorkableTiles()
+		.Where(t => t.personWorkingTile == null)
+		.Select(t => Evaluate(t, city)).ToList();
+
+	public static void AssignNewCitizenToTile(GameData gameData, CityResident newResident, bool manageMoods = false, int totalResidents = 0) =>
+		Assign(gameData, newResident, manageMoods, totalResidents, AvailableTiles(newResident.city));
+
+	internal static void Reassign(GameData game, City city, List<CityResident> workers, bool manageMoods) {
+		var tiles = AvailableTiles(city);
+		foreach (var worker in workers) {
+			city.AddCitizen(worker);
+			Assign(game, worker, manageMoods, workers.Count, tiles);
+		}
+		if (manageMoods)
+			AssignSpecialists(game, city, workers);
+	}
+
+	private static void Assign(GameData game, CityResident resident, bool manageMoods, int totalResidents, List<Output> tiles) {
+		City city = resident.city;
+		int needed = FoodNeeded(city, totalResidents);
+		int target = needed + FoodSurplusTarget(city, totalResidents);
+		// In a food-poor town, one spare food with no remaining farm
+		// would simply grow a citizen who starves the following turn.
+		// Prefer a productive alternative unless growth was requested.
+		if (manageMoods && city.Governor != GovernorFocus.Growth && needed == 0 && target > 0
+				&& city.residents.Count - city.ResisterCount() == totalResidents
+				&& tiles.Where(t => t.Tile.personWorkingTile == null).Sum(t => Math.Max(0, t.Food)) < City.FoodPerCitizen)
+			target = 0;
+		Tile best = Tile.NONE;
+		int bestFood = 0;
+		double bestScore = 0;
+		foreach (var tile in tiles) {
+			if (tile.Tile.personWorkingTile != null)
+				continue;
+			// Cover subsistence before optimizing surplus, shields and trade.
+			// A production focus must not choose mines over the last food source.
+			int food = Math.Min(Math.Max(0, needed), tile.Food);
+			double score = tile.Score(target, city.Governor, capped: target == needed);
+			if (food > bestFood || (food == bestFood && score > bestScore)) {
+				best = tile.Tile;
+				bestScore = score;
+				bestFood = food;
+			}
+		}
+
+		if (best != Tile.NONE) {
+			resident.tileWorked = best;
+			best.personWorkingTile = resident;
+		} else {
+			resident.citizenType = city.owner.GetKnownSpecialists(game).MaxBy(t => t.Luxuries) ?? resident.citizenType;
+		}
+
+		if (city.RecalculateCitizenMoods(game) != City.Mood.Unhappy || !manageMoods)
+			return;
+
+		var entertainer = city.owner.GetKnownSpecialists(game).MaxBy(t => t.Luxuries);
+		if (entertainer == null)
+			return;
+		// If a worker has to leave a tile, minimize the resulting food deficit.
+		int balance = -FoodNeeded(city, totalResidents);
+		var replacement = city.residents.Where(r => r.tileWorked != Tile.NONE)
+			.MinBy(r => {
+				var tile = Evaluate(r.tileWorked, city);
+				return (Math.Max(0, tile.Food - balance), tile.Score(0, city.Governor));
+			});
+		if (replacement != null) {
+			replacement.tileWorked.personWorkingTile = null;
+			replacement.tileWorked = Tile.NONE;
+			replacement.citizenType = entertainer;
+			city.RecalculateCitizenMoods(game);
+		}
+	}
+
+	// Recheck each entertainer against the whole population. Keep those
+	// needed for order and give the others a job available under current techs.
+	private static void AssignSpecialists(GameData game, City city, List<CityResident> workers) {
+		if (!workers.Any(r => !r.citizenType.IsDefaultCitizen))
+			return;
+		var options = city.owner.GetKnownSpecialists(game);
+		bool treasuryLow = city.owner.gold < 5 * city.owner.cities.Count;
+		bool researching = city.owner.currentlyResearchedTech != null;
+		bool building = city.itemBeingProduced is Building && !city.owner.government.transitionType;
+		int Value(CitizenType type) =>
+			type.Taxes * (treasuryLow || city.Governor == GovernorFocus.Commerce ? 3 : 1)
+			+ (researching ? type.Research : 0)
+			+ (building ? type.Construction * (city.Governor == GovernorFocus.Production ? 4 : 2) : 0);
+		var preferred = options.MaxBy(Value);
+		if (preferred == null || Value(preferred) <= 0)
+			return;
+		foreach (var resident in workers.Where(r => !r.citizenType.IsDefaultCitizen)) {
+			var original = resident.citizenType;
+			resident.citizenType = preferred;
+			if (city.RecalculateCitizenMoods(game) == City.Mood.Unhappy) {
+				resident.citizenType = original;
+				city.RecalculateCitizenMoods(game);
+				break;
+			}
+		}
+	}
+
+	private static int FoodSurplusTarget(City city, int totalResidents) {
+		int finalSize = Math.Max(city.residents.Count, totalResidents + city.ResisterCount());
+		return city.CanGrowTo(finalSize + 1, city.owner.rules) ? DesiredFoodSurplusPerTurn : 0;
+	}
+
+	private static int FoodNeeded(City city, int totalResidents) =>
+		Math.Max(totalResidents * City.FoodPerCitizen, city.FoodConsumedPerTurn()) - city.CurrentFoodYield();
+
+	internal static int TargetTileFoodAmount(City city, int totalResidents) =>
+		FoodNeeded(city, totalResidents) + FoodSurplusTarget(city, totalResidents);
 }

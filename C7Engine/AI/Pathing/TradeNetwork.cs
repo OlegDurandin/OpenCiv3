@@ -203,9 +203,8 @@ namespace C7Engine.Pathing {
 			}
 		}
 
-		// TODO: Skip obsolete buildings (see Building.IsObsolete).
 		private static bool HasBuildingThat(City city, Func<Building, bool> predicate) {
-			return city.GetBuildings().Any(cb => predicate(cb.building));
+			return city.ActiveBuildings().Any(predicate);
 		}
 
 		// Returns the resources and their counts that are available to the given

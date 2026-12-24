@@ -1843,6 +1843,14 @@ msgid "{0} culture/turn"
 msgstr "{0} культуры/ход"
 
 #: res://UIElements/CityScreen/CityScreen.cs
+msgid "Needs aqueduct."
+msgstr "Нужен акведук."
+
+#: res://UIElements/CityScreen/CityScreen.cs
+msgid "Needs hospital."
+msgstr "Нужна больница."
+
+#: res://UIElements/CityScreen/CityScreen.cs
 msgid "Not growing."
 msgstr "Не растет."
 

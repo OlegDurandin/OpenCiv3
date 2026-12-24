@@ -4,6 +4,7 @@ using C7Engine;
 using C7Engine.AI;
 using C7Engine.AI.StrategicAI;
 using C7GameData;
+using C7GameData.Save;
 using EngineTests.Utils;
 using Xunit;
 
@@ -66,6 +67,115 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		}
 		var assigned = await LandWarAI.Execute(ai);
 		await NavalWarAI.Execute(ai, assigned);
+	}
+
+	private void OpenIsland() {
+		PlayerRelationship.SignPeaceAfterWar(ai, enemy, game);
+		CityInteractions.DestroyCity(target);
+		target.baseTerrainType = target.overlayTerrainType = channel.baseTerrainType;
+		target.continent = channel.continent;
+		ai.tileKnowledge.knownTiles.RemoveWhere(t => t.IsLand() && t != port && t != beach);
+		Spawn(ai, "Spearman", port);
+	}
+
+	[Fact]
+	public async Task SettlesAnIslandWithAnEscortAfterReloadingAtSea() {
+		OpenIsland();
+		Spawn(ai, "Warrior", port);
+		var ship = Spawn(ai, "Galley", port);
+		var settler = Spawn(ai, "Settler", port);
+		await Orders();
+		Assert.True(ship.IsFull());
+		Assert.Contains(port.unitsOnTile, u => u.owner == ai && !u.IsLoaded() && u.CanDefendOnLand());
+		Assert.True(settler.IsLoadedIn(ship));
+		Assert.Same(beach, settler.settlementTarget);
+		Assert.Empty(SettlerLocationAI.OverseasSites(port, ai));
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(game.luaBehaviorEngine);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var owner = loaded.GetPlayer(ai.id);
+		var colony = loaded.map.tileAt(beach.XCoordinate, beach.YCoordinate);
+		var passenger = owner.units.Single(u => u.id == settler.id);
+		Assert.Same(colony, passenger.settlementTarget);
+		TurnHandling.InitTurnData(owner);
+		await PlayerAI.DoUnitActions(owner);
+		Assert.Same(colony, passenger.location);
+		Assert.False(passenger.IsLoaded());
+		Assert.Null(colony.cityAtTile);
+		TurnHandling.InitTurnData(owner);
+		await PlayerAI.DoUnitActions(owner);
+		Assert.Same(owner, colony.cityAtTile?.owner);
+		Assert.Contains(colony.unitsOnTile, u => u.owner == owner && u.CanDefendOnLand());
+		Assert.DoesNotContain(passenger, owner.units);
+	}
+
+	[Fact]
+	public async Task DistantShipReturnsForPickupWithoutGivingSettlerAnotherOrder() {
+		OpenIsland();
+		Spawn(ai, "Warrior", port);
+		var ship = Spawn(ai, "Galley", channel);
+		var settler = Spawn(ai, "Settler", port);
+		ship.movementPoints.reset(1);
+		await PlayerAI.DoUnitActions(ai);
+		Assert.Same(port, settler.location);
+		Assert.False(settler.IsLoaded());
+		Assert.Null(settler.currentAI);
+		Assert.True(ship.location.DistanceTo(port) < channel.DistanceTo(port));
+		TurnHandling.InitTurnData(ai);
+		await PlayerAI.DoUnitActions(ai);
+		Assert.True(settler.IsLoadedIn(ship));
+		Assert.Same(beach, settler.settlementTarget);
+	}
+
+	[Fact]
+	public async Task CancelsSettlementWhenAnotherPlayerClaimsTheBeach() {
+		OpenIsland();
+		Spawn(ai, "Warrior", port);
+		var ship = Spawn(ai, "Galley", port);
+		var settler = Spawn(ai, "Settler", port);
+		await Orders();
+		Assert.True(settler.IsLoadedIn(ship));
+		CityInteractions.BuildCity(beach, enemy, "Rival");
+		await Orders();
+		Assert.Same(port, settler.location);
+		Assert.True(ship.IsEmpty());
+		Assert.Null(settler.settlementTarget);
+		Assert.True(ai.IsAtPeaceWith(enemy));
+	}
+
+	[Fact]
+	public async Task ExpeditionRequiresSpareGuardAndChartedSafePassage() {
+		OpenIsland();
+		var ship = Spawn(ai, "Galley", port);
+		var settler = Spawn(ai, "Settler", port);
+		await Orders();
+		Assert.True(ship.IsEmpty());
+		Spawn(ai, "Warrior", port);
+		ai.tileKnowledge.knownTiles.Remove(beach);
+		await Orders();
+		Assert.True(ship.IsEmpty());
+		ai.tileKnowledge.knownTiles.Add(beach);
+		channel.baseTerrainType = channel.overlayTerrainType = game.map.tiles.First(t => t.IsOcean()).baseTerrainType;
+		await Orders();
+		Assert.True(ship.IsEmpty());
+		Assert.Same(port, settler.location);
+	}
+
+	[Fact]
+	public void PortBuildsTransportAndEscortBeforeOverseasSettler() {
+		OpenIsland();
+		var city = port.cityAtTile;
+		var galley = game.unitPrototypes.First(p => p.name == "Galley");
+		ai.knownTechs.Add(galley.requiredTech.id);
+		city.AddDefaultCitizen(game);
+		city.AddDefaultCitizen(game);
+		UnitPrototype Order() => NavalWarAI.ExpeditionOrder(city, city.ListProductionOptions(game).OfType<UnitPrototype>());
+		Assert.Same(galley, Order());
+		Spawn(ai, "Galley", channel);
+		Assert.True(Order().defense > 0);
+		Spawn(ai, "Warrior", port);
+		var settler = Order();
+		Assert.True(settler.isSettler);
+		Assert.True(ChooseProducible.Score(city, ai, settler) > 0);
 	}
 
 	[Fact]

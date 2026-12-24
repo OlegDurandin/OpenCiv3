@@ -37,7 +37,7 @@ public static class WonderEffects {
 	// commerce of each of the city's squares by one, if the square produced
 	// at least one by itself" (Civilopedia). Only in the wonder's city.
 	public static bool IncreasesTileTrade(City city) {
-		return city.constructed_buildings.Any(cb => !cb.building.IsObsolete(city.owner)
+		return city.constructed_buildings.Any(cb => cb.building.IsActiveFor(city.owner)
 			&& cb.building.HasWonderFlag(SaveBuilding.WonderFlag.IncreasedTradeInTilesProducingCommerce));
 	}
 
