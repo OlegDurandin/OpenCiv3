@@ -86,6 +86,79 @@ internal static class CampaignAI {
 		}
 	}
 
+	internal record JointOffensive(City Target, City First, City Second) {
+		internal void Launch(int turn) {
+			// Joining an existing offensive must not reset its deadline.
+			foreach (City muster in new[] { First, Second }) {
+				muster.owner.campaign ??= new CampaignPlan(Target.owner.id, Target.id, muster.id,
+					turn, Overseas: false, Launched: true, ObjectiveTurn: turn);
+			}
+		}
+	}
+
+	// Agree on a target once, at signing. Each ally must know its own way
+	// to the same city without relying on the other's map or open borders.
+	internal static JointOffensive JointTarget(Player a, Player b, Player enemy) {
+		if (a.isHuman || b.isHuman || a.cities.Count == 0 || b.cities.Count == 0
+			|| (a.campaign != null && b.campaign != null)) {
+			return null;
+		}
+		CampaignPlan active = a.campaign ?? b.campaign;
+		if (active != null && (!active.Launched || active.Overseas || active.Enemy != enemy.id)) {
+			return null;
+		}
+
+		IEnumerable<City> Bases(Player p, City target) => p.cities
+			.Where(c => (p.campaign == null || p.campaign.Muster == c.id)
+				&& c.location.continent == target.location.continent
+				&& c.location.DistanceTo(target.location) <= LandWarAI.OffensiveRadius)
+			.OrderBy(c => c.location.DistanceTo(target.location));
+
+		var options = enemy.cities.Where(c => (active == null || active.Objective == c.id)
+				&& a.tileKnowledge.isTileKnown(c.location) && b.tileKnowledge.isTileKnown(c.location))
+			.Select(c => new JointOffensive(c, Bases(a, c).FirstOrDefault(), Bases(b, c).FirstOrDefault()))
+			.Where(o => o.First != null && o.Second != null)
+			.OrderBy(o => o.First.location.DistanceTo(o.Target.location) + o.Second.location.DistanceTo(o.Target.location)
+				+ Math.Max(LandWarAI.AssessDefense(a, o.Target.location, null, enemy).strength,
+					LandWarAI.AssessDefense(b, o.Target.location, null, enemy).strength) / 6);
+		foreach (var option in options.Take(6)) {
+			City target = option.Target;
+			City first = Bases(a, target).FirstOrDefault(c => LandRoute(a, c.location, target));
+			if (first == null) continue;
+			City second = Bases(b, target).FirstOrDefault(c => LandRoute(b, c.location, target));
+			if (second != null) return new(target, first, second);
+		}
+		return null;
+	}
+
+	// A defender losing cities may be unable to buy help. Volunteer only
+	// against a dominant aggressor we can actually counterattack together.
+	internal static void ConsiderIntervention(Player us, GameData game, List<Player> rivals) {
+		if (us.isHuman || us.campaign != null || rivals.Count < 2 || !CanCampaign(us, game)
+			|| us.units.Where(AssaultUnit).Take(3).Count() < 3) {
+			return;
+		}
+		foreach (var ally in rivals.Where(p => !p.isHuman && p.dealsBroken == 0 && p.cities.Count > 0)) {
+			foreach (var enemy in Treaties.Available(game, us, ally).allianceTargets) {
+				if (!TryGetRelationship(ally, enemy, out var war) || !war.AtWar()
+					|| war.startedCurrentWar || war.citiesLostThisWar == 0
+					|| !Treaties.MilitaryLeader(game, us, enemy) || !Treaties.NeedsAlly(game, ally, enemy)) {
+					continue;
+				}
+				TradeOffer join = new() { allianceAgainst = enemy };
+				if (Treaties.Price(us, ally, join, game) == null || Treaties.Price(ally, us, join, game) != 0
+					|| VictoryPlan.Evaluate(us, game).ProtectLead) {
+					continue;
+				}
+				var offensive = JointTarget(us, ally, enemy);
+				if (offensive == null) continue;
+				us.ExecuteDeal(game, ally, join, new TradeOffer { allianceAgainst = enemy });
+				offensive.Launch(game.turn);
+				return;
+			}
+		}
+	}
+
 	// Continue the same war from a captured city. Only an actual capture
 	// earns a fresh deadline; a razed city or third-party conquest does not.
 	private static CampaignPlan AdvanceFrom(Player us, Player enemy, City captured, CampaignPlan plan, int turn) {

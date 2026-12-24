@@ -53,6 +53,96 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		return unit;
 	}
 
+	private City SetUpIntervention() {
+		City allyBase = CityInteractions.BuildCity(game.map.tileAt(home.location.XCoordinate, home.location.YCoordinate + 6), other, "Ally");
+		us.EnsureRelationshipExists(other);
+		other.EnsureRelationshipExists(enemy);
+		us.knownTechs.Add(game.techs.First(t => t.EnablesMilitaryAlliances).id);
+		us.playerRelationships[other.id].hasEmbassy = true;
+		other.playerRelationships[us.id].hasEmbassy = true;
+		us.playerRelationships[other.id].giftGold = 50;
+		other.playerRelationships[us.id].giftGold = 50;
+		us.playerRelationships[enemy.id].attitudeMemory = 6;
+		other.playerRelationships[enemy.id].attitudeMemory = 10;
+		other.gold = 0;
+		for (int i = 0; i < 3; i++) {
+			Spawn(us, "Swordsman", home.location);
+			Spawn(other, "Swordsman", allyBase.location);
+		}
+		for (int i = 0; i < 12 && !Treaties.MilitaryLeader(game, us, enemy); i++) {
+			Spawn(enemy, "Swordsman", objective.location);
+		}
+		Assert.True(Treaties.MilitaryLeader(game, us, enemy));
+		enemy.DeclareWarOn(other, game.turn);
+		other.playerRelationships[enemy.id].citiesLostThisWar = 1;
+		return allyBase;
+	}
+
+	[Fact]
+	public void VolunteerReliefRequiresSharedIntelligenceAndCostsDefenderNothing() {
+		City allyBase = SetUpIntervention();
+		Assert.False(other.tileKnowledge.isTileKnown(objective.location));
+		PlayerAI.MaybeRecruitAllies(us, game);
+		Assert.True(us.IsAtPeaceWith(enemy));
+		other.tileKnowledge.AddTilesToKnown(home.location.GetTilesWithinTileSquare(3), true);
+		Assert.Contains(enemy, Treaties.Available(game, us, other).allianceTargets);
+		Assert.NotNull(Treaties.Price(us, other, new TradeOffer { allianceAgainst = enemy }, game));
+		Assert.Equal(0, Treaties.Price(other, us, new TradeOffer { allianceAgainst = enemy }, game));
+		Assert.NotNull(CampaignAI.JointTarget(us, other, enemy));
+		PlayerAI.MaybeRecruitAllies(us, game);
+		Assert.True(Treaties.AlliedAgainst(us, other, enemy));
+		Assert.True(PlayerRelationship.AtWar(us, enemy));
+		Assert.Equal(0, other.gold);
+		Assert.Equal(500, us.gold);
+		Assert.Equal(allyBase.id, other.campaign.Muster);
+		Assert.Equal(home.id, us.campaign.Muster);
+		Assert.All(new[] { us, other }, p => {
+			Assert.True(p.campaign.Launched);
+			Assert.Equal(objective.id, p.campaign.Objective);
+		});
+		game.turn += 20;
+		CampaignAI.Review(us, game);
+		Assert.Null(us.campaign);
+	}
+
+	[Fact]
+	public void RecruitedArmyJoinsTheExistingOffensiveWithoutRestartingIt() {
+		City allyBase = SetUpIntervention();
+		other.tileKnowledge.AddTilesToKnown(home.location.GetTilesWithinTileSquare(3), true);
+		other.gold = 1000;
+		var original = new CampaignPlan(enemy.id, objective.id, allyBase.id, game.turn - 7,
+			Overseas: false, Launched: true, ObjectiveTurn: game.turn - 5);
+		other.campaign = original;
+		PlayerAI.MaybeRecruitAllies(other, game);
+		Assert.True(Treaties.AlliedAgainst(us, other, enemy));
+		Assert.Same(original, other.campaign);
+		Assert.Equal(original.Objective, us.campaign.Objective);
+		Assert.Equal(game.turn, us.campaign.ObjectiveTurn);
+	}
+
+	[Theory]
+	[InlineData("human")]
+	[InlineData("truce")]
+	[InlineData("no losses")]
+	[InlineData("unreliable")]
+	public void InterventionRespectsCommitmentsAndRequiresAThreatenedAIPartner(string reason) {
+		SetUpIntervention();
+		other.tileKnowledge.AddTilesToKnown(home.location.GetTilesWithinTileSquare(3), true);
+		switch (reason) {
+			case "human": other.isHuman = true; break;
+			case "truce":
+				enemy.DeclareWarOn(us, game.turn);
+				PlayerRelationship.SignPeaceAfterWar(us, enemy, game);
+				break;
+			case "no losses": other.playerRelationships[enemy.id].citiesLostThisWar = 0; break;
+			case "unreliable": other.dealsBroken = 1; break;
+		}
+		PlayerAI.MaybeRecruitAllies(us, game);
+		Assert.True(us.IsAtPeaceWith(enemy));
+		Assert.Null(us.campaign);
+		Assert.Null(other.campaign);
+	}
+
 	private void Prepare() {
 		for (int i = 0; i < 3; i++) {
 			Spawn(us, "Swordsman", home.location);

@@ -520,6 +520,7 @@ namespace C7Engine {
 			var rivals = gameData.GetKnownRivals(us).Where(p => p.isIncludedInGame).ToList();
 			var enemies = rivals.Where(p => AtWar(us, p) && Treaties.NeedsAlly(gameData, us, p)).ToHashSet();
 			if (enemies.Count == 0) {
+				CampaignAI.ConsiderIntervention(us, gameData, rivals);
 				return;
 			}
 			int budget = DomesticAI.SpendableGold(us, gameData) / 2;
@@ -551,6 +552,7 @@ namespace C7Engine {
 			TradeOffer theirSide = new() { allianceAgainst = best.enemy };
 			TradeOffer ourSide = new() { allianceAgainst = best.enemy, gold = best.price > 0 ? best.price : null };
 			us.ExecuteDeal(gameData, best.ally, theirSide, ourSide);
+			CampaignAI.JointTarget(us, best.ally, best.enemy)?.Launch(gameData.turn);
 		}
 
 		// Our model of the agreements between AIs, one a call, with the first
