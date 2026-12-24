@@ -140,7 +140,11 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 							&& p.cities.Any(c => project.CanProduce(c, c.GetAccessibleResources(game))))
 						Milestone(p, project.name + " available");
 				}
+				if (p.cities.Any(c => c.itemBeingProduced is UnitPrototype { nuclearWeapon: true }))
+					Milestone(p, "nuclear weapon ordered");
 				if (p.units.Any(u => u.unitType.nuclearWeapon)) Milestone(p, "nuclear reserve");
+				if (p.OwnsBuilding(apollo) && VictoryPlan.Evaluate(p, game).ProtectLead)
+					Milestone(p, "protecting victory lead");
 			}
 			patrolTurns += game.mapUnits.Count(u => u.onAirSuperiority);
 			foreach (var ship in game.mapUnits.Where(u => u.unitType.canCarryAircraft && u.location.IsWater() && !u.IsEmpty())) {

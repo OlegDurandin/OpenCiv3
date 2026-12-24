@@ -62,8 +62,17 @@ public class ModernizationAITest : IClassFixture<SaveGameFixture> {
 		capital.HandleCityProduction(game);
 		Assert.True(missile.CanProduce(capital, capital.GetAccessibleResources(game)));
 		Assert.True(ChooseProducible.Score(capital, ai, missile) > 0);
+		int turn = game.turn;
 		game.turn = game.timeOptions.turnLimit - 1;
 		Assert.True(ChooseProducible.Score(capital, ai, missile) < -1000);
+		game.turn = turn;
+
+		// Let the city's normal production choices run after the wonder.
+		for (int i = 0; i < 50 && !ai.units.Any(u => u.unitType.nuclearWeapon); i++) {
+			game.turn++;
+			capital.HandleCityProduction(game);
+		}
+		Assert.Contains(ai.units, u => u.unitType.nuclearWeapon);
 	}
 
 	[Fact]
