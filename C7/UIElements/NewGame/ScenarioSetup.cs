@@ -2,7 +2,6 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using C7GameData;
 using C7Engine;
 using C7GameData.Save;
@@ -30,11 +29,36 @@ public partial class ScenarioSetup : Control {
 	[Export] TextureButton cancel;
 
 	[Export] Label loadingLabel;
+	private SaveGame scenario;
 
 	// Called when the node enters the scene tree for the first time.
 	public override void _Ready() {
-		SaveGame save = GetSave();
+		cancel.Pressed += BackToMainMenu;
+		if (OS.HasFeature("ios")) {
+			confirm.Position = new Vector2(893, 713);
+			cancel.Position = new Vector2(957, 713);
+			confirm.Scale = cancel.Scale = Vector2.One * 2.25f;
+		}
+		try {
+			scenario = GetSave();
+			if (!scenario.Players.Any(p => p.canBePicked) || scenario.Difficulties.Count == 0)
+				throw new InvalidOperationException("Scenario has no playable leaders or difficulties");
+			SetUpChoices(scenario);
+		} catch (Exception ex) {
+			log.Error(ex, "Unable to load scenario");
+			confirm.Disabled = true;
+			var error = new AcceptDialog {
+				Title = Tr("Load Scenario"),
+				DialogText = Tr("Cannot open this scenario. Check that the BIQ contains a map and its media is installed."),
+			};
+			error.Confirmed += BackToMainMenu;
+			error.Canceled += BackToMainMenu;
+			AddChild(error);
+			error.PopupCentered();
+		}
+	}
 
+	private void SetUpChoices(SaveGame save) {
 		// Set up buttons for the civs the player can play as.
 		civilizations = save.Civilizations;
 		playerListContainer.Columns = (int)Math.Ceiling(civilizations.Count / 12.0);
@@ -90,10 +114,10 @@ public partial class ScenarioSetup : Control {
 		}
 
 		confirm.Pressed += CreateGame;
-		cancel.Pressed += BackToMainMenu;
 	}
 
 	private void BackToMainMenu() {
+		Util.setModPath("");
 		GetTree().ChangeSceneToFile("res://UIElements/MainMenu/main_menu.tscn");
 	}
 
@@ -125,22 +149,12 @@ public partial class ScenarioSetup : Control {
 	private void CreateGame() {
 		GlobalSingleton global = GetNode<GlobalSingleton>("/root/GlobalSingleton");
 		loadingLabel.Visible = true;
-		SaveGame save = GetSave();
-
-		// World generation can take a bit of time if multiple attempts are
-		// needed, so we don't want to tie up the UI thread.
-		Thread thread = new(() => { UpdateSaveAndStartGame(save, global); });
-		thread.Start();
-	}
-
-	private void UpdateSaveAndStartGame(SaveGame save, GlobalSingleton global) {
-		foreach (SavePlayer sp in save.Players) {
+		confirm.Disabled = cancel.Disabled = true;
+		foreach (SavePlayer sp in scenario.Players) {
 			sp.human = sp.civilization == this.civilization.name;
 		}
-		save.GameDifficulty = difficulty;
-
-		log.Information("saving updated scenario");
-		global.SaveGame = save;
+		scenario.GameDifficulty = difficulty;
+		global.SaveGame = scenario;
 
 		log.Information("opening map");
 		CallDeferred("StartGame");

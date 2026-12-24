@@ -1786,6 +1786,10 @@ msgstr "Быстрый старт"
 msgid "Tutorial"
 msgstr "Обучение"
 
+#: res://UIElements/NewGame/ScenarioSetup.cs
+msgid "Cannot open this scenario. Check that the BIQ contains a map and its media is installed."
+msgstr "Не удалось открыть сценарий. Проверьте, есть ли карта в файле BIQ и установлены ли ресурсы сценария."
+
 #: res://UIElements/MainMenu/main_menu.tscn
 msgid "Load Scenario"
 msgstr "Загрузить сценарий"

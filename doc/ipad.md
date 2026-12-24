@@ -40,6 +40,26 @@ The script stages about 1.6 GiB in a temporary directory on the Mac. It copies A
 
 Restart OpenCiv3 after the transfer. The first launch with imported media selects it automatically. Use the main menu to switch back to OpenCiv3 graphics. The app remembers your choice. If the initial transfer is interrupted, rerun the same command.
 
-## Map controls
+## Continue a game
+
+On iPad, each campaign gets its own directory in `Saves/Auto`. Starting another game keeps the earlier directories. Opening an older turn creates a separate branch. The first turn and the configured number of recent turns are kept per campaign. Legacy autosaves remain in place.
+
+During a player turn the app writes `Resume.json` on loss of focus, suspension or retirement to the menu. It skips unfinished animations and AI turns. **Continue game** opens the most recent checkpoint. Use **Load Game** to open a different turn or a manual save. Move old campaigns to another location in Files if space runs low.
+
+## Scenarios
+
+With Civilization III media enabled, choose **Load Scenario** to open a BIQ with a map. The Files app exposes the OpenCiv3 Documents directory under On My iPad. Copy a custom BIQ and its accompanying media directory to `Civ3/Conquests/Scenarios`. The built-in campaigns live in the adjacent `Conquests` folder. Go up one level in the picker to switch folders.
+
+To copy both scenario folders from your own Complete installation after the base media transfer, run
+
+```sh
+/usr/bin/python3 scripts/ipad-media.py "/path/to/Civilization III" --device YOUR_DEVICE_ID --scenarios-only
+```
+
+Rules-only BIQs without a playable map are unsupported. Back up any edited files before reimporting folders with matching names.
+
+## Touch controls
 
 Tap to select or to confirm the destination of a move order. Double-tap a friendly city to open it. Drag to pan and pinch to zoom. Hold for half a second and release to open the context menu or inspect a tile. A drag or pinch cancels the tap.
+
+On the science screen, tap a technology to research it. Hold for half a second and release for help. Tap **+ Queue** between the era controls to append research choices. Tap it again to return to single selection.

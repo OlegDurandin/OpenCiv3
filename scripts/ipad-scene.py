@@ -36,4 +36,7 @@ if delegate + ".m" not in text:
     pbx.write_text(text)
 shutil.copyfile(Path(__file__).with_name(delegate + ".m"), project / "OpenCiv3" / (delegate + ".m"))
 settings["UIApplicationSceneManifest"] = manifest
+# Make the local Saves and Civ3 folders accessible through Files and Finder.
+settings["UIFileSharingEnabled"] = True
+settings["LSSupportsOpeningDocumentsInPlace"] = True
 info.write_bytes(plistlib.dumps(settings))

@@ -56,7 +56,8 @@ public partial class MainMenu : Node {
 		Global = GetNode<GlobalSingleton>("/root/GlobalSingleton");
 		Global.ResetLoadGameFields();
 
-		LoadScenarioDialog.SetDirectoryForLoading(Path.Combine(Util.Civ3Root, "Conquests", "Scenarios"));
+		if (!OS.HasFeature("ios"))
+			LoadScenarioDialog.SetDirectoryForLoading(Path.Combine(Util.Civ3Root, "Conquests", "Scenarios"));
 		LoadScenarioDialog.GoToScenarioSetupAfterLoading = true;
 
 		if (!C7Settings.UseStandaloneMode() && !ClassicGraphicsAvailable()) {
@@ -70,7 +71,7 @@ public partial class MainMenu : Node {
 		// TODO: enable buttons as features are implemented
 		if (OS.HasFeature("ios")) {
 			ButtonContainer.Exit.Visible = false;
-			ButtonContainer.LoadScenario.Visible = false;
+			ButtonContainer.LoadScenario.Visible = !C7Settings.UseStandaloneMode() && ClassicGraphicsAvailable();
 			SavePaths.EnsureSaveFolderExists();
 			string checkpoint = Autosave.LatestCheckpoint(SavePaths.AutosaveFolder);
 			if (checkpoint != null) {
@@ -169,6 +170,17 @@ public partial class MainMenu : Node {
 	public void LoadScenario() {
 		log.Information("load scenario button pressed");
 		PlayButtonPressedSound();
+		if (OS.HasFeature("ios")) {
+			string root = Path.Combine(Util.Civ3Root, "Conquests");
+			string campaigns = Path.Combine(root, "Conquests");
+			string custom = Path.Combine(root, "Scenarios");
+			Directory.CreateDirectory(custom);
+			LoadScenarioDialog.RootSubfolder = root;
+			LoadScenarioDialog.Filters = ["*.biq,*.BIQ ; Civilization III"];
+			LoadScenarioDialog.SetDirectoryForLoading(Directory.Exists(campaigns) ? campaigns : custom);
+			LoadScenarioDialog.PopupCenteredRatio(0.82f);
+			return;
+		}
 		LoadScenarioDialog.Popup();
 	}
 
