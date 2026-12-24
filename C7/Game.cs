@@ -288,16 +288,13 @@ public partial class Game : Node {
 
 		EmitSignal(SignalName.GameInitialized);
 
-		if (OS.HasFeature("ios")) {
-			campaignFolder = Autosave.CampaignFolder(SavePaths.AutosaveFolder, Global.LoadGamePath, controller);
-		} else if (Global.LoadGamePath == null) {
-			Autosave.Clear();
+		campaignFolder = Autosave.CampaignFolder(SavePaths.AutosaveFolder, Global.LoadGamePath, controller);
+		if (!System.IO.Directory.Exists(campaignFolder)) {
+			if (OS.HasFeature("ios") && Global.LoadGamePath != null)
+				SaveForResume();
+			else
+				PerformAutosave(EngineStorage.gameData);
 		}
-		// Resuming mid-turn must not replace the start-of-turn snapshot.
-		if (campaignFolder == null || Global.LoadGamePath == null)
-			PerformAutosave(EngineStorage.gameData);
-		else if (!System.IO.Directory.Exists(campaignFolder))
-			SaveForResume();
 
 		if (Global.LoadGamePath == null) {
 			new MsgNewGame(controller.id).send();
@@ -311,7 +308,7 @@ public partial class Game : Node {
 	private bool savedOnFocusLoss;
 
 	private bool SaveForResume() {
-		return campaignFolder != null && CurrentState == GameState.PlayerTurn
+		return OS.HasFeature("ios") && campaignFolder != null && CurrentState == GameState.PlayerTurn
 			&& !EngineStorage.HasPendingAnimations() && Autosave.Suspend(EngineStorage.gameData, campaignFolder);
 	}
 

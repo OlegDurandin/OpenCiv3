@@ -104,10 +104,16 @@ namespace C7Engine {
 
 		// The units that can quell resisters: the owner's ground combat units
 		// in the city. The units inside an army count, the army itself doesn't.
-		public static int QuellingUnits(City city) {
-			return city.location.unitsOnTile.Count(u =>
-				u.owner == city.owner && u.IsLandUnit() && !u.IsArmy() && u.unitType.attack >= 1);
-		}
+		private static bool CanQuell(MapUnit unit) => unit.IsLandUnit() && !unit.IsArmy() && unit.unitType.attack >= 1;
+
+		public static int QuellingUnits(City city) =>
+			city.location.unitsOnTile.Count(u => u.owner == city.owner && CanQuell(u));
+
+		// An army travels as a single order, including all its members.
+		internal static int QuellingStrength(MapUnit unit) =>
+			unit.IsArmy() ? unit.ArmyMembers().Count(CanQuell) : CanQuell(unit) ? 1 : 0;
+
+		internal static int ResidentsPerUnit(GameData gameData) => Math.Max(1, gameData.gameDifficulty.MilitaryLaw);
 
 		// Each turn for each of the player's cities: quell resisters, then
 		// assimilate foreigners.
@@ -122,7 +128,7 @@ namespace C7Engine {
 			if (city.ResisterCount() == 0) {
 				return;
 			}
-			int canQuell = QuellingUnits(city) * Math.Max(1, gameData.gameDifficulty.MilitaryLaw);
+			int canQuell = QuellingUnits(city) * ResidentsPerUnit(gameData);
 			int quelled = 0;
 			foreach (CityResident resident in city.residents.Where(r => r.isResisting).ToList()) {
 				if (quelled >= canQuell) {

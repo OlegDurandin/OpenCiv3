@@ -68,6 +68,7 @@ namespace C7Engine {
 			}
 
 			VictoryPlan.Evaluate(player, gameData).ScheduleLaunch(player, gameData);
+			NavalWarAI.ExpediteCarrier(player, gameData);
 			MaybeUpgradeUnits(player, gameData);
 			await DoUnitActions(player);
 			PillageEnemySquares(player);
@@ -86,9 +87,9 @@ namespace C7Engine {
 		}
 
 		// AIs at war make peace once both are willing to talk and agree on
-		// the price (see PeaceTalks): when one wants paying, the other pays
-		// what it can.
+		// the price and a payment schedule they can afford.
 		public static void MaybeMakePeaceWithOtherAIs(Player us, GameData gameData) {
+			if (us.isHuman) return;
 			foreach (Player them in gameData.players) {
 				if (them == us || them.isHuman || them.isBarbarians || them.defeated || !them.isIncludedInGame) {
 					continue;
@@ -105,25 +106,17 @@ namespace C7Engine {
 				if (!ourPrice.HasValue || !theirPrice.HasValue || ourPrice.Value + theirPrice.Value > 0) {
 					continue;
 				}
-
-				SignPeaceAfterWar(us, them, gameData);
-				if (ourPrice.Value > 0) {
-					PayForPeace(them, us, ourPrice.Value);
-				} else if (theirPrice.Value > 0) {
-					PayForPeace(us, them, theirPrice.Value);
+				var wePay = PeaceTalks.Payment(us, them, theirPrice.Value, gameData);
+				var theyPay = PeaceTalks.Payment(them, us, ourPrice.Value, gameData);
+				if (wePay == null || theyPay == null) {
+					continue;
 				}
+				us.ExecuteDeal(gameData, them, theyPay, wePay);
 
 				// Our war priorities are no longer valid.
 				us.turnsUntilPriorityReevaluation = 0;
 				them.turnsUntilPriorityReevaluation = 0;
 			}
-		}
-
-		private static void PayForPeace(Player payer, Player receiver, int price) {
-			int paid = Math.Min(price, Math.Max(0, payer.gold));
-			payer.gold -= paid;
-			receiver.gold += paid;
-			log.Information($"{payer} paid {receiver} {paid} gold for peace");
 		}
 
 		// How often an AI may offer a human peace.
@@ -149,11 +142,10 @@ namespace C7Engine {
 				return null;
 			}
 
-			TradeOffer aiWants = new() { partOfPeaceTreaty = true };
-			TradeOffer aiGives = new() { partOfPeaceTreaty = true };
-			if (price.Value > 0 && human.gold >= price.Value) {
-				aiWants.gold = price.Value;
-			} else if (price.Value > 0) {
+			var aiWants = PeaceTalks.Payment(human, us, price.Value, gameData);
+			var aiGives = PeaceTalks.Payment(us, human, -price.Value, gameData);
+			if (aiWants == null) {
+				aiWants = new TradeOffer { partOfPeaceTreaty = true };
 				// Short of gold, the human pays with the city nearest to us
 				// that makes up the difference (our model of Civ3's AI asking
 				// for cities to end a war it is winning).
@@ -166,8 +158,8 @@ namespace C7Engine {
 				if (rest > 0) {
 					aiWants.gold = rest;
 				}
-			} else if (price.Value < 0 && us.gold > 0) {
-				aiGives.gold = Math.Min(-price.Value, us.gold);
+			} else if (aiGives == null) {
+				aiGives = new TradeOffer { partOfPeaceTreaty = true, gold = us.gold > 0 ? us.gold : null };
 			}
 			return (aiWants, aiGives);
 		}
@@ -251,14 +243,19 @@ namespace C7Engine {
 			Treaties.Options options = Treaties.Available(gameData, us, them);
 			bool OurEnemy(Player x) => AtWar(us, x) && !AtWar(them, x);
 			List<Func<TradeOffer>> candidates = new();
-			candidates.AddRange(options.allianceTargets.Where(OurEnemy).Select(x => (Func<TradeOffer>)(() => new() { allianceAgainst = x })));
+			candidates.AddRange(options.allianceTargets.Where(OurEnemy).Where(x => Treaties.NeedsAlly(gameData, us, x))
+				.OrderByDescending(x => VictoryPlan.LaunchThreat(us, x, gameData))
+				.ThenByDescending(x => Treaties.MilitaryLeader(gameData, us, x))
+				.Select(x => (Func<TradeOffer>)(() => new() { allianceAgainst = x })));
 			if (options.mutualProtection) {
 				candidates.Add(() => new() { mutualProtection = true });
 			}
 			if (options.rightOfPassage) {
 				candidates.Add(() => new() { rightOfPassage = true });
 			}
-			candidates.AddRange(options.embargoTargets.Where(OurEnemy).Select(x => (Func<TradeOffer>)(() => new() { embargoAgainst = x })));
+			candidates.AddRange(options.embargoTargets.Where(OurEnemy)
+				.Where(x => EconomicAI.EmbargoValue(gameData, us, them, x) > 0)
+				.Select(x => (Func<TradeOffer>)(() => new() { embargoAgainst = x })));
 
 			// An agreement binds both sides, so it goes in both offers.
 			Func<TradeOffer> agreement = candidates.FirstOrDefault(make => Treaties.Price(us, them, make(), gameData) == 0);
@@ -272,36 +269,11 @@ namespace C7Engine {
 			if (Attitude.Of(us, them, gameData) == Attitude.Band.Furious) {
 				return null;
 			}
-			Resource spare = Trade.ResourcesFor(gameData, us, them).FirstOrDefault();
-			if (spare == null) {
-				return null;
+			foreach (Resource spare in Trade.ResourcesFor(gameData, us, them)) {
+				var offer = EconomicAI.ResourceDeal(us, them, spare, gameData, proposal: true);
+				if (offer != null) return (offer.Value.payment, offer.Value.goods);
 			}
-
-			TradeOffer aiGives = new();
-			aiGives.resources.Add(spare);
-			TradeOffer aiWants = new();
-			// No payments over time from a civ that broke its word.
-			bool credit = Reputation.TrustedWithCredit(them);
-			Resource wanted = !credit ? null : Trade.ResourcesFor(gameData, them, us)
-				.OrderByDescending(r => r.Category == ResourceCategory.STRATEGIC)
-				.FirstOrDefault();
-			if (wanted != null) {
-				aiWants.resources.Add(wanted);
-			}
-
-			int shortfall = aiGives.GoldEquivalentFor(gameData, us) - aiWants.GoldEquivalentFor(gameData, us);
-			if (shortfall > 0) {
-				int duration = Trade.DealDuration(gameData);
-				int perTurn = (shortfall + duration - 1) / duration;
-				if (them.gold >= shortfall) {
-					aiWants.gold = shortfall;
-				} else if (credit && perTurn <= Trade.MaxGoldPerTurn(them)) {
-					aiWants.goldPerTurn = perTurn;
-				} else {
-					return null;
-				}
-			}
-			return (aiWants, aiGives);
+			return null;
 		}
 
 		private static async Task MaybeProposeToHumans(Player us, GameData gameData) {
@@ -334,7 +306,7 @@ namespace C7Engine {
 		// AI withdraws or declares war on its own terms.
 		public static async Task MaybeAskTrespassersToLeave(Player us, GameData gameData) {
 			foreach (Player guest in gameData.players.Where(p => p != us && !p.defeated && !p.isBarbarians).ToList()) {
-				List<MapUnit> trespassers = Trespass.Trespassers(us, guest);
+				List<MapUnit> trespassers = Trespass.VisibleTrespassers(us, guest);
 				if (trespassers.Count == 0) {
 					continue;
 				}
@@ -343,10 +315,15 @@ namespace C7Engine {
 					&& gameData.turn - relationship.lastTrespassRequestTurn < Trespass.TurnsBetweenRequests) {
 					continue;
 				}
+				bool repeated = relationship.lastTrespassRequestTurn >= 0
+					&& gameData.turn - relationship.lastTrespassRequestTurn < Trade.DealDuration(gameData);
+				if (repeated) {
+					relationship.attitudeMemory++;
+				}
 				relationship.lastTrespassRequestTurn = gameData.turn;
 				log.Information($"{us} asks {guest} to withdraw {trespassers.Count} units from its territory");
 				if (guest.isHuman) {
-					new MsgLeaveTerritoryDemand(us, guest, trespassers[0].location).send();
+					new MsgLeaveTerritoryDemand(us, guest, trespassers[0].location, repeated).send();
 					MsgLeaveTerritoryAnswer answer = await EngineStorage.WaitForMessageToEngine<MsgLeaveTerritoryAnswer>();
 					Trespass.Answer(gameData, us, guest, answer.withdraw);
 				} else {
@@ -355,37 +332,25 @@ namespace C7Engine {
 			}
 		}
 
-		// Gets a luxury or strategic resource we lack from another AI that has
-		// one to spare: for one of ours if we have one they lack, topped up
-		// with gold, or else for gold. One deal a turn.
+		// Buy at most one missing resource. Prefer immediate production
+		// needs, then barter and lower net cost among comparable sellers.
 		public static void AttemptResourceTrades(Player us, GameData gameData) {
+			if (us.isHuman) return;
 			var priorities = VictoryPlan.Evaluate(us, gameData).PriorityResources(us, gameData);
-			var offers = gameData.GetKnownRivals(us)
-				.Where(p => !p.isHuman && p.isIncludedInGame && !AtWar(us, p))
-				.SelectMany(p => Trade.ResourcesFor(gameData, p, us).Select(resource => (seller: p, resource)))
-				.OrderByDescending(pair => priorities.Contains(pair.resource))
-				.ThenByDescending(pair => pair.resource.Category == ResourceCategory.STRATEGIC);
-			foreach (var (them, wanted) in offers) {
-				TradeOffer weWant = new();
-				weWant.resources.Add(wanted);
-				TradeOffer weGive = new();
-				Resource swap = Trade.ResourcesFor(gameData, us, them).FirstOrDefault();
-				if (swap != null) {
-					weGive.resources.Add(swap);
-				}
-				int shortfall = weWant.GoldEquivalentFor(gameData, them) - weGive.GoldEquivalentFor(gameData, them);
-				if (shortfall > 0) {
-					if (DomesticAI.SpendableGold(us, gameData) < shortfall) {
-						continue;
-					}
-					weGive.gold = shortfall;
-				}
-
-				if (!them.WouldAcceptDealFrom(gameData, us, weGive, weWant)) {
-					continue;
-				}
-				us.ExecuteDeal(gameData, them, weWant, weGive);
-				return;
+			var offers = from seller in gameData.GetKnownRivals(us)
+				where !seller.isHuman && seller.isIncludedInGame && !AtWar(us, seller)
+				from resource in Trade.ResourcesFor(gameData, seller, us)
+				let quote = EconomicAI.ResourceDeal(seller, us, resource, gameData)
+				where quote.HasValue
+				let deal = quote.Value
+				orderby priorities.Contains(resource) descending,
+					EconomicAI.UnlocksProduction(us, resource, gameData) descending,
+					resource.Category == ResourceCategory.STRATEGIC descending,
+					deal.payment.resources.Count descending,
+					(deal.payment.gold ?? 0) + (deal.payment.goldPerTurn ?? 0) * Trade.DealDuration(gameData)
+				select (seller, deal.goods, deal.payment);
+			foreach (var (seller, goods, payment) in offers.Take(1)) {
+				us.ExecuteDeal(gameData, seller, goods, payment);
 			}
 		}
 
@@ -508,39 +473,56 @@ namespace C7Engine {
 			return drafted;
 		}
 
-		// At war, looks for another AI to ally with against the enemy, paying
-		// what it asks if we can easily afford it.
+		// Compare all offers before paying anyone. A partner near the front
+		// can contribute more than a distant army already fighting other wars.
 		public static void MaybeRecruitAllies(Player us, GameData gameData) {
-			foreach (Player enemy in gameData.players) {
-				if (enemy == us || enemy.isBarbarians || enemy.defeated || !us.playerRelationships.ContainsKey(enemy.id)
-					|| !AtWar(us, enemy) || Treaties.HasAllianceAgainst(us, enemy)) {
+			if (us.isHuman) return;
+			var rivals = gameData.GetKnownRivals(us).Where(p => p.isIncludedInGame).ToList();
+			var enemies = rivals.Where(p => AtWar(us, p) && Treaties.NeedsAlly(gameData, us, p)).ToHashSet();
+			if (enemies.Count == 0) {
+				CampaignAI.ConsiderIntervention(us, gameData, rivals);
+				return;
+			}
+			int budget = DomesticAI.SpendableGold(us, gameData) / 2;
+			var launch = enemies.ToDictionary(enemy => enemy, enemy => VictoryPlan.LaunchThreat(us, enemy, gameData));
+			var offers = new List<(Player ally, Player enemy, int price, double score)>();
+			foreach (var ally in rivals.Where(p => !p.isHuman && !AtWar(us, p))) {
+				if (ally.dealsBroken > 0 || Attitude.Of(us, ally, gameData) == Attitude.Band.Furious) {
 					continue;
 				}
-				foreach (Player ally in gameData.players) {
-					if (ally == us || ally == enemy || ally.isHuman || ally.isBarbarians || ally.defeated || !ally.isIncludedInGame) {
+				foreach (var enemy in Treaties.Available(gameData, us, ally).allianceTargets.Where(enemies.Contains)) {
+					int? price = Treaties.Price(ally, us, new TradeOffer { allianceAgainst = enemy }, gameData);
+					if (price == null || price > budget) {
 						continue;
 					}
-					if (!Treaties.Available(gameData, us, ally).allianceTargets.Contains(enemy)) {
-						continue;
-					}
-					TradeOffer theirSide = new() { allianceAgainst = enemy };
-					int? price = Treaties.Price(ally, us, theirSide, gameData);
-					if (!price.HasValue || price.Value > DomesticAI.SpendableGold(us, gameData) / 2) {
-						continue;
-					}
-					TradeOffer ourSide = new() { allianceAgainst = enemy, gold = price.Value > 0 ? price.Value : null };
-					us.ExecuteDeal(gameData, ally, theirSide, ourSide);
-					return;
+					int fronts = rivals.Count(p => p != enemy && p != ally && AtWar(ally, p));
+					bool nearby = ally.cities.Where(c => us.tileKnowledge.isTileKnown(c.location))
+						.Any(c => enemy.cities.Any(t => us.tileKnowledge.isTileKnown(t.location)
+							&& c.location.continent == t.location.continent
+							&& c.location.DistanceTo(t.location) <= LandWarAI.OffensiveRadius));
+					double score = launch[enemy] / 20.0 + Math.Log2(ally.CalculateMilitaryStrength() / us.CalculateMilitaryStrength())
+						- PeaceTalks.Standing(us, enemy) + (nearby ? 2 : 0) - fronts
+						- (AtWar(ally, enemy) ? 1 : 0) - (double)price.Value / Math.Max(1, budget);
+					offers.Add((ally, enemy, price.Value, score));
 				}
 			}
+			if (offers.Count == 0) {
+				return;
+			}
+			var best = offers.OrderByDescending(o => o.score).ThenBy(o => o.price).First();
+			TradeOffer theirSide = new() { allianceAgainst = best.enemy };
+			TradeOffer ourSide = new() { allianceAgainst = best.enemy, gold = best.price > 0 ? best.price : null };
+			us.ExecuteDeal(gameData, best.ally, theirSide, ourSide);
+			var attack = launch[best.enemy] >= 80 ? CampaignAI.JointTarget(us, best.ally, best.enemy, capitalOnly: true) : null;
+			(attack ?? CampaignAI.JointTarget(us, best.ally, best.enemy))?.Launch(gameData.turn);
 		}
 
-		// Our model of the agreements between AIs, one a call, with the first
-		// AI that will sign: a right of passage through a civ whose land
-		// touches an enemy's (paying for it, if it can easily), an embargo
-		// against an enemy (likewise), and a pact or a right of passage that
-		// both sides would sign for nothing.
+		// Sign at most one agreement. Prioritize a useful embargo, then
+		// passage to the front, then mutually acceptable free agreements.
 		public static TradeOffer MaybeMakeAgreementWithAIs(Player us, GameData gameData) {
+			if (us.isHuman) return null;
+			var embargo = EconomicAI.SeekEmbargo(us, gameData);
+			if (embargo != null) return embargo;
 			foreach (Player partner in gameData.players) {
 				if (partner == us || partner.isHuman || partner.isBarbarians || partner.defeated || !partner.isIncludedInGame
 					|| !us.playerRelationships.ContainsKey(partner.id) || AtWar(us, partner)) {
@@ -555,9 +537,6 @@ namespace C7Engine {
 				if (options.rightOfPassage && LeadsToAnEnemy(us, partner, gameData)) {
 					wanted.Add((new() { rightOfPassage = true }, true));
 				}
-				wanted.AddRange(options.embargoTargets
-					.Where(x => AtWar(us, x) && !AtWar(partner, x))
-					.Select(x => (new TradeOffer { embargoAgainst = x }, true)));
 				if (options.mutualProtection) {
 					wanted.Add((new() { mutualProtection = true }, false));
 				}
@@ -578,7 +557,6 @@ namespace C7Engine {
 					TradeOffer ourSide = new() {
 						rightOfPassage = offer.rightOfPassage,
 						mutualProtection = offer.mutualProtection,
-						embargoAgainst = offer.embargoAgainst,
 					};
 					if (theirs.Value > 0) {
 						ourSide.gold = theirs.Value;
@@ -696,6 +674,10 @@ namespace C7Engine {
 			var assigned = await LandWarAI.Execute(player);
 			await CampaignAI.Muster(player, assigned);
 			await NavalWarAI.Execute(player, assigned);
+			if (player.units.Any(u => ModernizationAI.Bomber(u.unitType) && u.CanFlyMission())) {
+				AirAI.ScoutForStrike(player, assigned, NavalWarAI.KnownTargets(player)
+					.OrderByDescending(t => t.cityAtTile.id == player.campaign?.Objective));
+			}
 			foreach (MapUnit unit in orderedUnits) {
 				// Units in an army move with it, and dead units don't move.
 				if (assigned.Contains(unit) || unit.IsInArmy() || !player.units.Contains(unit)) {
@@ -879,101 +861,16 @@ namespace C7Engine {
 			GameData gD = EngineStorage.gameData;
 
 			log.Information($"{us} is checking for trading opportunities");
-			foreach (Player them in gD.players) {
-				if (!TryGetRelationship(us, them, out var relationship) || relationship.AtWar()) {
-					continue;
-				}
-				if (them.isHuman && ProposedRecently(relationship, gD.turn)) {
-					continue;
-				}
-
-				// Figure out what techs are available for trading.
-				List<Tech> techsTheyCanTrade = gD.techs.FindAll(x => {
-					return them.knownTechs.Contains(x.id) && !us.knownTechs.Contains(x.id);
-				});
-				techsTheyCanTrade.Sort((a, b) => { return gD.TechCostFor(b, us).CompareTo(gD.TechCostFor(a, us)); });
-
-				List<Tech> techsWeCanTrade = gD.techs.FindAll(x => {
-					return us.knownTechs.Contains(x.id) && !them.knownTechs.Contains(x.id);
-				});
-				techsWeCanTrade.Sort((a, b) => { return gD.TechCostFor(b, them).CompareTo(gD.TechCostFor(a, them)); });
-
-				// If we can't trade techs there's no point in continuing - we
-				// can't yet trade anything else interesting.
-				if (techsWeCanTrade.Count == 0 && techsTheyCanTrade.Count == 0) {
+			if (us.isHuman) return;
+			foreach (Player them in gD.GetKnownRivals(us)) {
+				if (!them.isIncludedInGame || AtWar(us, them)
+					|| (them.isHuman && ProposedRecently(us.playerRelationships[them.id], gD.turn))) {
 					continue;
 				}
 
-				TradeOffer weGive = new();
-				Func<int> CalculateWeGiveValue = () => {
-					return Math.Max(weGive.GoldEquivalentFor(gD, them), weGive.GoldEquivalentFor(gD, us));
-				};
-				TradeOffer weWant = new();
-				Func<int> CalculateWeWantValue = () => {
-					return Math.Min(weWant.GoldEquivalentFor(gD, them), weWant.GoldEquivalentFor(gD, us));
-				};
-
-				// Figure out the value of what we have available to trade.
-				weGive.gold = DomesticAI.SpendableGold(us, gD);
-				foreach (Tech t in techsWeCanTrade) {
-					weGive.techs.Add(t);
-				}
-				int ourMaxPossibleOffer = CalculateWeGiveValue();
-
-				// Going from the most to the least valuable valuable techs, see
-				// if we can afford them. This greedy algorithm should be good
-				// enough - we don't need perfect binpacking.
-				foreach (Tech t in techsTheyCanTrade) {
-					int cost = gD.TechCostFor(t, us);
-					if (cost < ourMaxPossibleOffer) {
-						weWant.techs.Add(t);
-						ourMaxPossibleOffer -= cost;
-					}
-				}
-
-				// Also ask for any gold we can get.
-				weWant.gold = Math.Min(ourMaxPossibleOffer, DomesticAI.SpendableGold(them, gD));
-
-				// At this point we are getting as much as we possibly can get
-				// from the opponent. However, we might be overpaying, possibly
-				// by a significant amount. Keep removing techs from our offer
-				// as long as it doesn't make our offer worse than theirs.
-				int theirOfferValue = CalculateWeWantValue();
-				for (int i = 0; i < weGive.techs.Count;) {
-					if (CalculateWeGiveValue() - gD.TechCostFor(weGive.techs[i], them) >= theirOfferValue) {
-						weGive.techs.RemoveAt(0);
-					} else {
-						++i;
-					}
-				}
-
-				// Now use any gold to even things out, if possible.
-				int remainingDelta = Math.Max(0, CalculateWeGiveValue() - theirOfferValue);
-				weGive.gold -= Math.Min(remainingDelta, weGive.gold.Value);
-
-				// And ensure we minimize the total gold traded, to keep the
-				// logs cleaner.
-				int redundantGold = Math.Min(weGive.gold.Value, weWant.gold.Value);
-				weGive.gold -= redundantGold;
-				weWant.gold -= redundantGold;
-				if (weGive.gold == 0) {
-					weGive.gold = null;
-				}
-				if (weWant.gold == 0) {
-					weWant.gold = null;
-				}
-
-				// Finally if the deal is too mismatched or only contains a swap
-				// of gold, abandon it. Otherwise we can execute the deal.
-
-				float tradeFactor = them.isHuman ? 1.0f : gD.gameDifficulty.AIToAITradeRate / 100.0f;
-				if (CalculateWeGiveValue() > tradeFactor * CalculateWeWantValue()) {
-					continue;
-				}
-				if (weGive.techs.Count == 0 && weWant.techs.Count == 0) {
-					continue;
-				}
-
+				var offer = EconomicAI.TechnologyExchange(us, them, gD);
+				if (offer == null) continue;
+				var (weWant, weGive) = offer.Value;
 				if (them.isHuman) {
 					await ProposeToHuman(us, them, gD, weWant, weGive);
 				} else {

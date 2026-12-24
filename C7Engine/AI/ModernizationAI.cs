@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using C7GameData;
+using C7GameData.Save;
 
 namespace C7Engine.AI;
 
@@ -27,8 +29,55 @@ internal static class ModernizationAI {
 		type.IsAirUnit() && !Fighter(type) && type.actions.Contains(UnitAction.Bombing)
 		&& !type.nuclearWeapon && !type.cruiseMissile;
 
+	// Follow the prerequisites of the first strike aircraft. Avoid chasing
+	// upgrades or a naval branch that an inland empire cannot use.
+	internal static HashSet<Tech> AviationPath(Player player, GameData game) {
+		HashSet<Tech> path = [];
+		if (player.EraIndex() < 2) return path;
+		void Visit(Tech tech) {
+			if (tech == null || player.HasTech(tech.id) || !path.Add(tech)) return;
+			foreach (var prerequisite in tech.Prerequisites) Visit(prerequisite);
+		}
+		void PlanFor(Func<UnitPrototype, bool> role) {
+			var choices = game.unitPrototypes.Where(u => !u.unproducible && u.producibleBy.Contains(player.civilization)
+				&& role(u) && (u.requiredTech == null || EraUtils.GetEraIndex(u.requiredTech.EraCivilopediaName) <= player.EraIndex())).ToList();
+			if (!choices.Any(player.HasRequiredTechnology))
+				Visit(choices.MinBy(u => u.requiredTech.Cost)?.requiredTech);
+		}
+		PlanFor(Bomber);
+		if (player.campaign?.Overseas == true && player.cities.Any(c => c.location.NeighborsOcean()))
+			PlanFor(u => u.canCarryAircraft);
+		return path;
+	}
+
+	// Only spotted aircraft within mission range count. An enemy carrier
+	// signals danger at sea without revealing the composition of its wing.
+	internal static int AirThreat(Player player, Tile position) {
+		return EngineStorage.gameData.mapUnits.Count(u => u.owner != player
+			&& (u.HasAirMission(UnitAction.Bombing) && !u.IsLoaded() && u.InOperationalRange(position)
+				|| u.unitType.canCarryAircraft && u.location.DistanceTo(position) <= 6)
+			&& player.tileKnowledge.isActiveTile(u.location) && u.IsVisibleTo(player)
+			&& PlayerRelationship.AtWar(player, u.owner));
+	}
+
 	internal static bool MobileAssault(UnitPrototype type) =>
 		type.IsLandUnit() && type.movement > 1 && type.attack >= 10 && type.attack >= type.defense;
+
+	internal static bool OpensNuclearProgram(Building building) =>
+		building.HasWonderFlag(SaveBuilding.WonderFlag.AllowsNuclearWeapons);
+
+	// This wonder unlocks weapons for rivals too. Only race for it if we
+	// can follow it with a missile of our own before the end of the game.
+	internal static bool CanUseNuclearProgram(City city, Building project, GameData game) {
+		var player = city.owner;
+		if (!VictoryPlan.TimelyProject(city, project, game) || NuclearStrike.NuclearWeaponsAllowed(game))
+			return false;
+		var resources = city.GetAccessibleResources(game);
+		int remaining = (game.timeOptions?.turnLimit ?? 540) - game.turn - city.TurnsToProduce(project);
+		return game.unitPrototypes.Any(u => u.nuclearWeapon && !u.unproducible && u.producibleBy.Contains(player.civilization)
+			&& player.HasRequiredTechnology(u) && u.requiredResources.All(resources.Contains)
+			&& city.TurnsToProduce(u, useStoredShields: false) < remaining);
+	}
 
 	internal static double UpgradeValue(MapUnit unit, UnitPrototype target) {
 		var current = unit.unitType;

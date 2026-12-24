@@ -25,6 +25,7 @@ namespace C7Engine {
 					_ = busyWorker.PerformEndOfTurnAction();
 
 			MapUnit.SinkShipsAtSea(player, gameData);
+			player.tileKnowledge.EndRecon();
 		}
 
 		public static void InitTurnData(Player player = null, bool skipTurn = false) {

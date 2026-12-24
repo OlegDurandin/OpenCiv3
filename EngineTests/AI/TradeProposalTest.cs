@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using C7Engine;
+using C7Engine.AI;
 using C7GameData;
 using C7GameData.Save;
 using Xunit;
@@ -51,6 +52,73 @@ public class TradeProposalTest {
 		}
 		await trading.WaitAsync(TimeSpan.FromSeconds(2));
 		return offer;
+	}
+
+	[Fact]
+	public async Task WarPriorityWinsWhenOnlyOneAdvanceFitsTheBudget() {
+		Tech defenses = new() { id = ID.FromString("tech-2"), Cost = 8, EnablesConscription = true };
+		game.techs.Add(defenses);
+		human.knownTechs.Add(defenses.id);
+		first.EnsureRelationshipExists(second);
+		PlayerRelationship.DeclareWar(first, second, false, 0, 0);
+		first.gold = game.TechCostFor(writing, first);
+		var offer = await Attempt(first);
+		Assert.Same(defenses, Assert.Single(offer.aiWant.techs));
+		Assert.Equal(game.TechCostFor(defenses, first), offer.aiGive.gold);
+		Assert.True(first.WouldAcceptDealFrom(game, human, offer.aiWant, offer.aiGive));
+	}
+
+	[Fact]
+	public async Task ExactBudgetCanBuyAnAdvanceButNearlyFinishedResearchIsNotBought() {
+		first.gold = game.TechCostFor(writing, first);
+		first.SetCurrentlyResearchedTech(writing.id);
+		first.beakers = first.gold - 1;
+		Assert.Null(await Attempt(first));
+		first.beakers = 0;
+		Assert.NotNull(await Attempt(first, accept: true));
+		Assert.Equal(0, first.gold);
+		Assert.Contains(writing.id, first.knownTechs);
+	}
+
+	[Fact]
+	public async Task ATradeCannotSkipMissingPrerequisites() {
+		writing.Prerequisites.Add(new Tech { id = ID.FromString("tech-2") });
+		Assert.Null(await Attempt(first));
+		first.knownTechs.Add(writing.Prerequisites[0].id);
+		Assert.NotNull(await Attempt(first));
+	}
+
+	[Fact]
+	public void APlannedEnemyCannotBuyMilitaryAdvancesEvenThroughACounteroffer() {
+		human.knownTechs.Clear();
+		first.knownTechs.Add(writing.id);
+		human.gold = 500;
+		first.campaign = new CampaignPlan(human.id, null, null, 0, false);
+		Assert.NotNull(EconomicAI.TechnologyExchange(first, human, game));
+		writing.EnablesConscription = true;
+		Assert.Null(EconomicAI.TechnologyExchange(first, human, game));
+		TradeOffer goods = new() { techs = { writing } };
+		TradeOffer cash = new() { gold = 500 };
+		Assert.False(first.WouldAcceptDealFrom(game, human, cash, goods));
+		Assert.Null(Negotiation.CounterOffer(game, first, human, cash, goods));
+		first.campaign = null;
+		Assert.True(first.WouldAcceptDealFrom(game, human, cash, goods));
+	}
+
+	[Fact]
+	public void ATechnologySwapNeedsOnlyTheDifferenceInCash() {
+		first.EnsureRelationshipExists(second);
+		first.knownTechs.Add(writing.id);
+		Tech wheel = new() { id = ID.FromString("tech-2"), Cost = 5 };
+		game.techs.Add(wheel);
+		second.knownTechs.Add(wheel.id);
+		first.gold = 0;
+		second.gold = game.TechCostFor(writing, second) - game.TechCostFor(wheel, first);
+		var (want, give) = EconomicAI.TechnologyExchange(first, second, game).Value;
+		Assert.Equal(second.gold, want.gold);
+		Assert.Null(give.gold);
+		Assert.Same(writing, Assert.Single(give.techs));
+		Assert.Same(wheel, Assert.Single(want.techs));
 	}
 
 	[Fact]

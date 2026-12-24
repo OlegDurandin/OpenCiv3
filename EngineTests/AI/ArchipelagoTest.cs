@@ -6,6 +6,7 @@ using C7Engine;
 using C7Engine.Lua;
 using C7Engine.AI;
 using C7GameData;
+using C7GameData.Save;
 using EngineTests.Utils;
 using Xunit;
 using Xunit.Abstractions;
@@ -13,14 +14,7 @@ using Xunit.Abstractions;
 namespace EngineTests.AI;
 
 public class ArchipelagoTest(ITestOutputHelper output) {
-	// OC3_ARCHIPELAGO_SEED=4242 dotnet test EngineTests -c Release --filter ArchipelagoTest --logger "console;verbosity=detailed"
-	[SkippableFact]
-	public async Task EightPlayersCompleteFiveHundredTurns() {
-		Skip.IfNot(int.TryParse(Environment.GetEnvironmentVariable("OC3_ARCHIPELAGO_SEED"), out int seed),
-			"Set OC3_ARCHIPELAGO_SEED to run a long AI game.");
-		// Optional OC3_LANDFORM=Continents or Pangaea exercises land campaigns.
-		var landform = Enum.Parse<WorldCharacteristics.Landform>(
-			Environment.GetEnvironmentVariable("OC3_LANDFORM") ?? "Archipelago");
+	private static C7GameData.GameData CreateGame(int seed, WorldCharacteristics.Landform landform) {
 		var mode = GameMode.Load(PathUtils.GameModesDir, new GameMode.Config("civ3"));
 		var save = mode.GetSave();
 		save.Seed = seed;
@@ -42,12 +36,35 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			opponents = Enumerable.Repeat(new SelectedOpponent { isRandom = true }, 7).ToList(),
 			victoryConditions = new VictoryConditions {
 				AllowConquestVictory = true, AllowDominationVictory = true, AllowCulturalVictory = true,
-				AllowDiplomaticVictory = true, AllowSpaceRaceVictory = true
+				AllowDiplomaticVictory = Environment.GetEnvironmentVariable("OC3_NO_UN") != "1", AllowSpaceRaceVictory = true
 			}
 		};
 		EngineStorage.behaviors = mode.behaviors;
 		setup.Populate(save);
-		var game = save.ToGameData(mode.behaviors);
+		return save.ToGameData(mode.behaviors);
+	}
+
+	[Fact]
+	public void StrategicDepositsSurviveLaterResourcePlacement() {
+		var game = CreateGame(4242, WorldCharacteristics.Landform.Pangaea);
+		// This crowded eight-player map has enough valid terrain for all
+		// eight strategic types. Previously it ended with just one aluminum.
+		foreach (var resource in game.Resources.Where(r => r.Category == ResourceCategory.STRATEGIC)) {
+			var deposits = game.map.tiles.Where(t => t.Resource == resource).ToList();
+			Assert.Equal(8 * resource.AppearanceRatio / 100, deposits.Count);
+			Assert.All(deposits, tile => Assert.Contains(resource.Key, tile.overlayTerrainType.allowedResources));
+		}
+	}
+
+	// OC3_ARCHIPELAGO_SEED=4242 dotnet test EngineTests -c Release --filter ArchipelagoTest --logger "console;verbosity=detailed"
+	[SkippableFact]
+	public async Task EightPlayersCompleteFiveHundredTurns() {
+		Skip.IfNot(int.TryParse(Environment.GetEnvironmentVariable("OC3_ARCHIPELAGO_SEED"), out int seed),
+			"Set OC3_ARCHIPELAGO_SEED to run a long AI game.");
+		// Optional OC3_LANDFORM=Continents or Pangaea exercises land campaigns.
+		var landform = Enum.Parse<WorldCharacteristics.Landform>(
+			Environment.GetEnvironmentVariable("OC3_LANDFORM") ?? "Archipelago");
+		var game = CreateGame(seed, landform);
 		EngineStorage.InitializeGameDataForTests(game);
 		EngineStorage.animationsEnabled = false;
 		var observer = game.players.Single(p => p.isHuman);
@@ -81,7 +98,28 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		long shortfall = 0, luxuryRates = 0, paidSupport = 0;
 		long support = 0, maintenance = 0, outputValue = 0, corruption = 0;
 		var goals = new Dictionary<VictoryAim, int>();
-		output.WriteLine($"Seed {save.Seed}, {landform}, {starts.Values.Distinct().Count()} starting landmasses");
+		var wars = new HashSet<(Player, Player)>();
+		var alliances = new HashSet<(Player, Player, ID, int)>();
+		var defensivePacts = new HashSet<(Player, Player, int)>();
+		var embargoes = new HashSet<(Player, Player, ID, int)>();
+		int launchAlliances = 0, launchEmbargoes = 0;
+		var deliveries = new HashSet<(Player, Player, DealSubType, string, int)>();
+		int declarations = 0, peaceTreaties = 0;
+		int patrolTurns = 0, deckTurns = 0, peakArsenal = 0;
+		int carrierOrders = 0, carrierTurns = 0, eligiblePorts = 0, distantFronts = 0;
+		int screenedDecks = 0, inStrikeRange = 0;
+		var carrier = game.unitPrototypes.Single(u => u.name == "Carrier");
+		int noEscortHull = 0, distantCover = 0, nearbyCover = 0, grouped = 0;
+		int convoys = 0, escorted = 0, armedTransportCover = 0, militaryLandings = 0, portPressure = 0;
+		var embarked = new HashSet<ID>();
+		var manhattan = game.Buildings.Single(b => b.HasWonderFlag(SaveBuilding.WonderFlag.AllowsNuclearWeapons));
+		var apollo = game.Buildings.Single(VictoryPlan.Apollo);
+		var milestones = new HashSet<(Player, string)>();
+		void Milestone(Player p, string name) {
+			if (milestones.Add((p, name)))
+				output.WriteLine($"Project turn {game.turn}: {p.civilization.name} {name}");
+		}
+		output.WriteLine($"Seed {seed}, {landform}, {starts.Values.Distinct().Count()} starting landmasses");
 		TurnHandling.InitTurnData();
 		await TurnHandling.AdvanceTurn();
 		// Keep the 500-turn economic benchmark comparable. A full game
@@ -96,6 +134,95 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				output.WriteLine($"Victory on turn {game.turn}: {win.winner.civilization.name} ({win.victory.Header()})");
 			EngineStorage.messagesToUI.Clear();
 			Assert.Equal(turn, game.turn);
+			foreach (var p in players.Where(p => p.cities.Count > 0 && p.EraIndex() >= 3)) {
+				foreach (var project in new[] { manhattan, apollo }) {
+					if (p.OwnsBuilding(project)) Milestone(p, project.name + " complete");
+					else if (p.IsProducing(project)) Milestone(p, project.name + " ordered");
+					else if (p.HasRequiredTechnology(project) && !ChooseProducible.Forbidden(p, project)
+							&& p.cities.Any(c => project.CanProduce(c, c.GetAccessibleResources(game))))
+						Milestone(p, project.name + " available");
+				}
+				if (p.cities.Any(c => c.itemBeingProduced is UnitPrototype { nuclearWeapon: true }))
+					Milestone(p, "nuclear weapon ordered");
+				if (p.units.Any(u => u.unitType.nuclearWeapon)) Milestone(p, "nuclear reserve");
+				if (p.OwnsBuilding(apollo) && VictoryPlan.Evaluate(p, game).ProtectLead)
+					Milestone(p, "protecting victory lead");
+			}
+			patrolTurns += game.mapUnits.Count(u => u.onAirSuperiority);
+			foreach (var ship in game.mapUnits.Where(u => u.unitType.canCarryAircraft && u.location.IsWater() && !u.IsEmpty())) {
+				deckTurns++;
+				if (ship.location.unitsOnTile.Any(u => u.owner == ship.owner && NavalWarAI.Warship(u.unitType))) screenedDecks++;
+				if (ship.location.unitsOnTile.Any(u => u.IsLoadedIn(ship) && ModernizationAI.Bomber(u.unitType)
+					&& NavalWarAI.KnownTargets(ship.owner).Any(u.InOperationalRange))) inStrikeRange++;
+			}
+			peakArsenal = Math.Max(peakArsenal, game.mapUnits.Count(u => u.unitType.nuclearWeapon));
+			carrierOrders += game.cities.Count(c => c.itemBeingProduced == carrier);
+			carrierTurns += game.mapUnits.Count(u => u.unitType.canCarryAircraft);
+			foreach (var p in players.Where(p => p.HasRequiredTechnology(carrier) && PlayerRelationship.IsInAnyWar(p, players))) {
+				foreach (var port in p.cities.Where(c => c.location.NeighborsOcean() && carrier.CanProduce(c, c.GetAccessibleResources(game)))) {
+					eligiblePorts++;
+					if (ChooseProducible.WantsCarrier(p, port, true)) distantFronts++;
+				}
+			}
+			// Turn snapshots miss same-turn crossings. Count soldiers only
+			// after seeing them at sea, and exclude settlement voyages.
+			foreach (var troop in game.mapUnits.Where(u => embarked.Contains(u.id) && !u.IsLoaded() && u.location.IsLand())) {
+				if (troop.location.cityAtTile?.owner != troop.owner) militaryLandings++;
+			}
+			embarked.Clear();
+			foreach (var ship in game.mapUnits.Where(u => u.IsWaterUnit() && u.location.IsWater() && !u.owner.isBarbarians)) {
+				var tile = ship.location;
+				if (NavalWarAI.Warship(ship.unitType) && tile.neighbors.Values.Any(t => Tile.IsTileValid(t)
+					&& t.cityAtTile is City c && PlayerRelationship.AtWar(ship.owner, c.owner))) portPressure++;
+				if (!NavalWarAI.Transport(ship.unitType) || ship.IsEmpty()) continue;
+				var cargo = tile.unitsOnTile.Where(u => u.IsLoadedIn(ship)).ToList();
+				if (cargo.Count == 0 || !cargo.All(u => u.IsLandUnit() && u.CanAttack() && !u.unitType.isSettler)) continue;
+				embarked.UnionWith(cargo.Select(u => u.id));
+				convoys++;
+				if (tile.unitsOnTile.Any(u => u != ship && u.owner == ship.owner && NavalWarAI.Transport(u.unitType)
+					&& !u.IsEmpty() && tile.unitsOnTile.Any(t => t.IsLoadedIn(u) && t.CanAttack() && !t.unitType.isSettler))) grouped++;
+				if (tile.unitsOnTile.Any(u => u.owner == ship.owner && NavalWarAI.Warship(u.unitType))) escorted++;
+				else if (tile.unitsOnTile.Any(u => u.owner == ship.owner && NavalWarAI.Transport(u.unitType)
+					&& u.IsEmpty() && u.CanAttack())) armedTransportCover++;
+				else {
+					// Upper bound only. A nearby escort might have its own
+					// convoy or be separated from us by land.
+					var options = ship.owner.units.Where(u => !u.unitType.immobile && !u.IsLoaded() && u.CanAttack()
+						&& (NavalWarAI.Warship(u.unitType) || NavalWarAI.Transport(u.unitType) && u.IsEmpty()));
+					if (!options.Any()) noEscortHull++;
+					else if (options.Any(u => u.location.DistanceTo(tile) <= u.MaxMovementPoints())) nearbyCover++;
+					else distantCover++;
+				}
+			}
+			// Snapshot each living pair once. Elimination isn't a peace treaty.
+			for (int i = 0; i < players.Count; i++) {
+				Player a = players[i];
+				foreach (Player b in players.Skip(i + 1)) {
+					if (a.defeated || b.defeated || !PlayerRelationship.TryGetRelationship(a, b, out var relation))
+						continue;
+					if (relation.AtWar()) {
+						if (wars.Add((a, b))) declarations++;
+					} else if (wars.Remove((a, b))) {
+						peaceTreaties++;
+					}
+					foreach (var deal in relation.multiTurnDeals) {
+						if (deal.dealSubType == DealSubType.MutualProtectionPact)
+							defensivePacts.Add((a, b, deal.turnStartDeal));
+						if (deal.dealSubType is DealSubType.MilitaryAlliance or DealSubType.TradeEmbargo) {
+							bool alliance = deal.dealSubType == DealSubType.MilitaryAlliance;
+							var seenDeals = alliance ? alliances : embargoes;
+							if (seenDeals.Add((a, b, deal.againstPlayer, deal.turnStartDeal))
+									&& game.GetPlayer(deal.againstPlayer) is Player target
+									&& Math.Max(VictoryPlan.LaunchThreat(a, target, game), VictoryPlan.LaunchThreat(b, target, game)) > 0) {
+								if (alliance) launchAlliances++;
+								else launchEmbargoes++;
+							}
+						}
+						if (deal.dealSubType is DealSubType.ResourcePerTurn or DealSubType.LuxuryPerTurn)
+							deliveries.Add((a, b, deal.dealSubType, deal.resourcePerTurn, deal.turnStartDeal));
+					}
+				}
+			}
 			foreach (var p in players) {
 				if (p.LastSettlement is not { } payment) continue;
 				payments++;
@@ -219,6 +346,20 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		}
 		if (full)
 			Assert.NotNull(game.winner);
+		output.WriteLine($"Fleet snapshots: {convoys} military transport turns, {escorted} with warships, {armedTransportCover} with spare armed transports, "
+			+ $"{militaryLandings} troops observed going ashore outside friendly cities, {portPressure} warship turns off enemy cities");
+		output.WriteLine($"Convoy coverage: {grouped} in multi-transport groups, {noEscortHull} without an escort hull, "
+			+ $"{distantCover} with only distant cover, {nearbyCover} with nearby cover off station");
+		output.WriteLine($"Diplomacy: {declarations} wars, {peaceTreaties} peace treaties, {alliances.Count} military alliances, "
+			+ $"{defensivePacts.Count} mutual protection pacts (turn snapshots)");
+		output.WriteLine($"Against a leading ship at signing: {launchAlliances} alliances, {launchEmbargoes} embargoes");
+		output.WriteLine($"Air cover: {patrolTurns} fighter patrol turns, {deckTurns} loaded carrier turns at sea, "
+			+ $"{peakArsenal} peak nuclear weapons, {players.Count(p => p.usedNuclearWeapons)} powers used nuclear weapons");
+		output.WriteLine($"Carriers: {eligiblePorts} eligible port turns at war, {distantFronts} wanted, "
+			+ $"{carrierOrders} turns under construction, {carrierTurns} in service, "
+			+ $"{screenedDecks} loaded turns with warship, {inStrikeRange} in bomber range of enemy cities");
+		output.WriteLine($"Trade: {deliveries.Count(d => d.Item3 == DealSubType.ResourcePerTurn)} strategic deliveries, "
+			+ $"{deliveries.Count(d => d.Item3 == DealSubType.LuxuryPerTurn)} luxury deliveries, {embargoes.Count} embargoes (turn snapshots)");
 		foreach (var (goal, count) in goals)
 			output.WriteLine($"Goal {goal}: {count} observations (every ten turns)");
 		output.WriteLine($"Final turn {game.turn}: {game.cities.Count(c => c.ProductionMultiplier() > 1)} industrial cities, "
@@ -249,5 +390,11 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		foreach (var p in players)
 			output.WriteLine($"{p.civilization.name}: {p.cities.Count} cities, {colonies[p]} founded abroad, {p.gold} gold, {p.knownTechs.Count} techs, {p.units.Count} units");
 		output.WriteLine($"Winner: {game.winner?.civilization.name ?? "none"}");
+		foreach (var p in players.Where(p => p.cities.Count > 0 && p.EraIndex() >= 3)) {
+			var missing = SpaceRace.Parts(game).Where(b => !SpaceRace.HasPart(p, b)).Select(b =>
+				$"{b.name} ({(!p.HasRequiredTechnology(b) ? b.requiredTech.Name : p.IsProducing(b) ? "building"
+					: string.Join("+", b.requiredResources.Where(r => !game.GetTradeNetwork().CapitalHasAccess(p, r)).Select(r => r.Key)))})");
+			output.WriteLine($"Outstanding for {p.civilization.name}: {string.Join(", ", missing)}");
+		}
 	}
 }

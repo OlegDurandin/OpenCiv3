@@ -268,7 +268,9 @@ public partial class InteractablePopUpController : Control {
 			return;
 		}
 		var btns = buttonGroup.GetButtons();
-		if (btns.Count < 1) {
+		// Cycling back to the sole selected reply would close the popup
+		// without sending the answer the engine is waiting for.
+		if (btns.Count < 2) {
 			return;
 		}
 		var buttonIndex = btns.IndexOf(lastPressedButton);

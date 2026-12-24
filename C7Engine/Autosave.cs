@@ -8,20 +8,8 @@ using Serilog;
 namespace C7Engine {
 	public static class Autosave {
 		private static readonly ILogger log = Log.ForContext(typeof(Autosave));
-		private const string ResumeFile = "Resume.json";
 
-		// Keep legacy files at the root. A manual save or an older turn starts
-		// a separate timeline so playing it cannot prune the original campaign.
-		public static string CampaignFolder(string root, string loadedPath, Player player) {
-			if (loadedPath != null) {
-				string folder = Path.GetDirectoryName(Path.GetFullPath(loadedPath));
-				if (Path.GetDirectoryName(folder) == Path.GetFullPath(root)
-						&& LatestInFolder(folder) == loadedPath)
-					return folder;
-			}
-			string leader = SaveNameGenerator.GenerateSaveFileName(player, 0, "").Split("-Turn ")[0];
-			return Path.Combine(root, $"{leader} {DateTime.Now:yyyy-MM-dd HH-mm-ss} {Guid.NewGuid().ToString("N")[..6]}");
-		}
+		private const string ResumeFile = "Resume.json";
 
 		private static string LatestInFolder(string folder) =>
 			Directory.EnumerateFiles(folder, "*.json")
@@ -52,17 +40,42 @@ namespace C7Engine {
 			}
 		}
 
+		// Only the latest turn of a campaign continues in place. Older turns,
+		// manual saves and legacy files in Auto start a separate timeline.
+		public static string CampaignFolder(string root, string loadedPath, Player player) {
+			if (loadedPath != null && Path.GetExtension(loadedPath) == ".json" && File.Exists(loadedPath)) {
+				string path = Path.GetFullPath(loadedPath);
+				string folder = Path.GetDirectoryName(path);
+				if (Path.GetDirectoryName(folder) == Path.TrimEndingDirectorySeparator(Path.GetFullPath(root))) {
+					try {
+						bool resume = Path.GetFileName(path) == ResumeFile;
+						string checkpoint = Path.Combine(folder, ResumeFile);
+						// Existing iPad campaigns predate the C7- prefix.
+						if (resume && LatestInFolder(folder) == path) return folder;
+						if ((Path.GetFileName(folder).StartsWith("C7-", StringComparison.Ordinal) || File.Exists(checkpoint))
+								&& ParseTurn(path) is int turn && !Directory.EnumerateFiles(folder, "*.json").Any(p => ParseTurn(p) > turn)
+								&& (!File.Exists(checkpoint) || File.GetLastWriteTimeUtc(checkpoint) < File.GetLastWriteTimeUtc(path)))
+							return folder;
+					} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+						log.Warning(ex, "Unable to inspect {Folder}, starting a new autosave folder", folder);
+					}
+				}
+			}
+			string stamp = DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss");
+			string id = Guid.NewGuid().ToString("N")[..8];
+			return Path.Combine(root, $"C7-{stamp} {SaveNameGenerator.CampaignName(player)} {id}");
+		}
+
 		/// <summary>
 		/// Saves the current turn, keeping the Turn 000 save and the most recent
 		/// <paramref name="turnsToKeep"/> other autosaves.
 		/// </summary>
-		public static void Perform(GameData gameData, Player player, int turnsToKeep, string folder = null) {
+		public static void Perform(GameData gameData, Player player, int turnsToKeep, string folder) {
 			if (gameData == null) {
 				return;
 			}
 
 			try {
-				folder ??= SavePaths.AutosaveFolder;
 				if (gameData.turn == 0 || turnsToKeep > 0) {
 					string path = Path.Combine(folder, SaveNameGenerator.GenerateSaveFileName(gameData, player));
 					SaveManager.Save(gameData, path);
@@ -73,19 +86,6 @@ namespace C7Engine {
 				Prune(folder, turnsToKeep);
 			} catch (Exception ex) {
 				log.Error(ex, "Failed to autosave turn {Turn}", gameData.turn);
-			}
-		}
-
-		public static void Clear() {
-			try {
-				if (!Directory.Exists(SavePaths.AutosaveFolder)) {
-					return;
-				}
-				foreach (string path in Directory.GetFiles(SavePaths.AutosaveFolder, "*.json")) {
-					File.Delete(path);
-				}
-			} catch (Exception ex) {
-				log.Error(ex, "Failed to clear autosaves in {Path}", SavePaths.AutosaveFolder);
 			}
 		}
 
@@ -110,7 +110,7 @@ namespace C7Engine {
 				.ToList();
 		}
 
-		private static void Prune(string folder, int turnsToKeep) {
+		internal static void Prune(string folder, int turnsToKeep) {
 			if (!Directory.Exists(folder)) {
 				return;
 			}

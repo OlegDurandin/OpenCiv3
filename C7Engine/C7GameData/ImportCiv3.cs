@@ -1045,7 +1045,9 @@ namespace C7GameData {
 
 								if (dealSubType != DealSubType.None
 									&& save.Players[i].playerRelationships.TryGetValue(save.Players[j].id.ToString(), out PlayerRelationship pr)) {
-									MultiTurnDeal mtd = new MultiTurnDeal(deadType, dealSubType, dealDetails, goldPerTurn, resourcePerTurn, defaultDealDuration, dealStart, againstPlayer);
+									// Imported turn-zero peace means the original, open-ended peace.
+									int duration = dealSubType == DealSubType.Peace && dealStart == 0 ? 0 : defaultDealDuration;
+									MultiTurnDeal mtd = new MultiTurnDeal(deadType, dealSubType, dealDetails, goldPerTurn, resourcePerTurn, duration, dealStart, againstPlayer);
 									pr.multiTurnDeals.Add(mtd);
 								}
 

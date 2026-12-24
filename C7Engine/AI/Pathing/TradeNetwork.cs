@@ -119,6 +119,13 @@ namespace C7Engine.Pathing {
 			return segment != null && CountsFor(player, segment).ContainsKey(resource);
 		}
 
+		// Would losing this import leave the capital with no source?
+		public bool DependsOnImport(Player buyer, Resource resource) {
+			var segment = CapitalSegment(buyer);
+			return segment != null && imports[buyer].GetValueOrDefault(resource) == 1
+				&& CountsFor(buyer, segment).GetValueOrDefault(resource) == 1;
+		}
+
 		// Whether a trade route joins the two capitals.
 		public bool CapitalsConnected(Player a, Player b) {
 			TradeNetworkSegment segment = CapitalSegment(a);

@@ -71,6 +71,12 @@ namespace C7Engine.AI.UnitAI {
 				return SailTo(sub, waiting.location);
 			}
 
+			if (!enemies.Any(e => MissileAI.MayEscalate(player, e))) {
+				path = null;
+				sub.SkipTurn();
+				return C7GameData.UnitAI.Result.InProgress;
+			}
+
 			Tile station = path != null && Tile.IsTileValid(path.destination) && path.destination.IsWater()
 				? path.destination : null;
 			if (station == null || sub.location == station) {

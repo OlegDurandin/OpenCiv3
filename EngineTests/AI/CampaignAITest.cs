@@ -53,6 +53,164 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		return unit;
 	}
 
+	private City SetUpIntervention(bool atWar = true) {
+		City allyBase = CityInteractions.BuildCity(game.map.tileAt(home.location.XCoordinate, home.location.YCoordinate + 6), other, "Ally");
+		us.EnsureRelationshipExists(other);
+		other.EnsureRelationshipExists(enemy);
+		us.knownTechs.Add(game.techs.First(t => t.EnablesMilitaryAlliances).id);
+		us.playerRelationships[other.id].hasEmbassy = true;
+		other.playerRelationships[us.id].hasEmbassy = true;
+		us.playerRelationships[other.id].giftGold = 50;
+		other.playerRelationships[us.id].giftGold = 50;
+		us.playerRelationships[enemy.id].attitudeMemory = 6;
+		other.playerRelationships[enemy.id].attitudeMemory = 10;
+		other.gold = 0;
+		for (int i = 0; i < 3; i++) {
+			Spawn(us, "Swordsman", home.location);
+			Spawn(other, "Swordsman", allyBase.location);
+		}
+		if (!atWar) return allyBase;
+		for (int i = 0; i < 12 && !Treaties.MilitaryLeader(game, us, enemy); i++) {
+			Spawn(enemy, "Swordsman", objective.location);
+		}
+		Assert.True(Treaties.MilitaryLeader(game, us, enemy));
+		enemy.DeclareWarOn(other, game.turn);
+		other.playerRelationships[enemy.id].citiesLostThisWar = 1;
+		return allyBase;
+	}
+
+	[Theory]
+	[InlineData("urgent", true)]
+	[InlineData("ongoing war", true)]
+	[InlineData("early", false)]
+	[InlineData("truce", false)]
+	[InlineData("human ally", false)]
+	[InlineData("unknown capital", false)]
+	[InlineData("own launch", false)]
+	[InlineData("outmatched", false)]
+	[InlineData("no embassy", false)]
+	public void JointLaunchInterventionRequiresBothSidesToBeReady(string reason, bool expected) {
+		var allyBase = SetUpIntervention(atWar: false);
+		CityInteractions.BuildCity(game.map.tileAt(home.location.XCoordinate - 6, home.location.YCoordinate + 6), other, "Ally rear");
+		other.gold = 500;
+		game.victoryConditions.AllowSpaceRaceVictory = true;
+		enemy.spaceshipParts.AddRange(SpaceRace.Parts(game).Take(reason == "early" ? 7 : 8).Select(b => b.name));
+		if (reason != "unknown capital")
+			other.tileKnowledge.AddTilesToKnown(home.location.GetTilesWithinTileSquare(3), true);
+		switch (reason) {
+			case "ongoing war": enemy.DeclareWarOn(other, game.turn); break;
+			case "human ally": other.isHuman = true; break;
+			case "truce":
+				enemy.DeclareWarOn(other, game.turn);
+				PlayerRelationship.SignPeaceAfterWar(other, enemy, game);
+				break;
+			case "own launch":
+				other.spaceshipParts.AddRange(enemy.spaceshipParts.Take(6));
+				other.cities.First().AddBuilding(game.Buildings.Single(VictoryPlan.Apollo));
+				break;
+			case "outmatched":
+				for (int i = 0; i < 20; i++) Spawn(enemy, "Tank", objective.location);
+				break;
+			case "no embassy":
+				us.playerRelationships[other.id].hasEmbassy = other.playerRelationships[us.id].hasEmbassy = false;
+				break;
+		}
+		PlayerAI.MaybeRecruitAllies(us, game);
+		Assert.Equal(expected, Treaties.AlliedAgainst(us, other, enemy));
+		foreach (var member in new[] { us, other }) {
+			Assert.Equal(expected, PlayerRelationship.AtWar(member, enemy));
+			Assert.Equal(500, member.gold);
+			if (expected) Assert.Equal(objective.id, member.campaign.Objective);
+			else Assert.Null(member.campaign);
+		}
+		if (expected) Assert.Equal(allyBase.id, other.campaign.Muster);
+	}
+
+	[Theory]
+	[InlineData("needed", true)]
+	[InlineData("already supplied", false)]
+	[InlineData("unrevealed", false)]
+	public void CampaignPrefersAnAccessibleMissingInputToAnOrdinaryCapital(string reason, bool preferMine) {
+		var mine = CityInteractions.BuildCity(game.map.tileAt(home.location.XCoordinate, home.location.YCoordinate + 6), enemy, "Mine");
+		var metal = new Resource { Key = "TEST_METAL", Category = ResourceCategory.STRATEGIC };
+		if (reason == "unrevealed") metal.Prerequisite = game.techs.Single(t => t.Name == "Flight").id;
+		game.Resources.Add(metal);
+		game.unitPrototypes.Add(new UnitPrototype { name = "Guard", defense = 4,
+			producibleBy = [us.civilization], requiredResources = [metal] });
+		mine.location.Resource = metal;
+		if (reason == "already supplied") home.location.Resource = metal;
+		game.InvalidateCachedTradeNetwork();
+		for (int i = 0; i < 3; i++) Spawn(us, "Swordsman", home.location);
+		CampaignAI.Review(us, game);
+		Assert.Equal(preferMine ? mine.id : objective.id, us.campaign.Objective);
+		Assert.True(us.IsAtPeaceWith(enemy));
+	}
+
+	[Fact]
+	public void VolunteerReliefRequiresSharedIntelligenceAndCostsDefenderNothing() {
+		City allyBase = SetUpIntervention();
+		Assert.False(other.tileKnowledge.isTileKnown(objective.location));
+		PlayerAI.MaybeRecruitAllies(us, game);
+		Assert.True(us.IsAtPeaceWith(enemy));
+		other.tileKnowledge.AddTilesToKnown(home.location.GetTilesWithinTileSquare(3), true);
+		Assert.Contains(enemy, Treaties.Available(game, us, other).allianceTargets);
+		Assert.NotNull(Treaties.Price(us, other, new TradeOffer { allianceAgainst = enemy }, game));
+		Assert.Equal(0, Treaties.Price(other, us, new TradeOffer { allianceAgainst = enemy }, game));
+		Assert.NotNull(CampaignAI.JointTarget(us, other, enemy));
+		PlayerAI.MaybeRecruitAllies(us, game);
+		Assert.True(Treaties.AlliedAgainst(us, other, enemy));
+		Assert.True(PlayerRelationship.AtWar(us, enemy));
+		Assert.Equal(0, other.gold);
+		Assert.Equal(500, us.gold);
+		Assert.Equal(allyBase.id, other.campaign.Muster);
+		Assert.Equal(home.id, us.campaign.Muster);
+		Assert.All(new[] { us, other }, p => {
+			Assert.True(p.campaign.Launched);
+			Assert.Equal(objective.id, p.campaign.Objective);
+		});
+		game.turn += 20;
+		CampaignAI.Review(us, game);
+		Assert.Null(us.campaign);
+	}
+
+	[Fact]
+	public void RecruitedArmyJoinsTheExistingOffensiveWithoutRestartingIt() {
+		City allyBase = SetUpIntervention();
+		other.tileKnowledge.AddTilesToKnown(home.location.GetTilesWithinTileSquare(3), true);
+		other.gold = 1000;
+		var original = new CampaignPlan(enemy.id, objective.id, allyBase.id, game.turn - 7,
+			Overseas: false, Launched: true, ObjectiveTurn: game.turn - 5);
+		other.campaign = original;
+		PlayerAI.MaybeRecruitAllies(other, game);
+		Assert.True(Treaties.AlliedAgainst(us, other, enemy));
+		Assert.Same(original, other.campaign);
+		Assert.Equal(original.Objective, us.campaign.Objective);
+		Assert.Equal(game.turn, us.campaign.ObjectiveTurn);
+	}
+
+	[Theory]
+	[InlineData("human")]
+	[InlineData("truce")]
+	[InlineData("no losses")]
+	[InlineData("unreliable")]
+	public void InterventionRespectsCommitmentsAndRequiresAThreatenedAIPartner(string reason) {
+		SetUpIntervention();
+		other.tileKnowledge.AddTilesToKnown(home.location.GetTilesWithinTileSquare(3), true);
+		switch (reason) {
+			case "human": other.isHuman = true; break;
+			case "truce":
+				enemy.DeclareWarOn(us, game.turn);
+				PlayerRelationship.SignPeaceAfterWar(us, enemy, game);
+				break;
+			case "no losses": other.playerRelationships[enemy.id].citiesLostThisWar = 0; break;
+			case "unreliable": other.dealsBroken = 1; break;
+		}
+		PlayerAI.MaybeRecruitAllies(us, game);
+		Assert.True(us.IsAtPeaceWith(enemy));
+		Assert.Null(us.campaign);
+		Assert.Null(other.campaign);
+	}
+
 	private void Prepare() {
 		for (int i = 0; i < 3; i++) {
 			Spawn(us, "Swordsman", home.location);
@@ -61,6 +219,20 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.NotNull(us.campaign);
 		Assert.Equal(objective.id, us.campaign.Objective);
 		Assert.Equal(home.id, us.campaign.Muster);
+		Assert.True(us.IsAtPeaceWith(enemy));
+	}
+
+	[Fact]
+	public void DemonstratedNuclearCapabilityDetersAMarginalOffensive() {
+		Prepare();
+		for (int i = 0; i < 20 && us.CalculateMilitaryStrength() > 1.45 * enemy.CalculateMilitaryStrength(); i++)
+			Spawn(enemy, "Warrior", objective.location);
+		Assert.InRange(us.CalculateMilitaryStrength() / enemy.CalculateMilitaryStrength(), 1.15f, 1.48f);
+		CampaignAI.Review(us, game);
+		Assert.NotNull(us.campaign);
+		enemy.usedNuclearWeapons = true;
+		CampaignAI.Review(us, game);
+		Assert.Null(us.campaign);
 		Assert.True(us.IsAtPeaceWith(enemy));
 	}
 

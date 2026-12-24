@@ -55,6 +55,86 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		return unit;
 	}
 
+	[Theory]
+	[InlineData(true, true, true)]
+	[InlineData(false, true, false)]
+	[InlineData(true, false, false)]
+	public async Task JoinsOnlyVisibleSiegesByFormalAllies(bool allied, bool visible, bool join) {
+		War();
+		var partner = game.players.First(p => p != ai && !p.isHuman && !p.isBarbarians && !p.defeated);
+		ai.EnsureRelationshipExists(partner);
+		partner.EnsureRelationshipExists(enemy);
+		if (allied) {
+			Treaties.Sign(game, ai, partner, new TradeOffer { allianceAgainst = enemy });
+		} else {
+			partner.DeclareWarOn(enemy, game.turn);
+		}
+		var alternative = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities());
+		CityInteractions.BuildCity(alternative, enemy, "Open");
+		CityInteractions.BuildCity(target, enemy, "Under siege");
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var flank = target.neighbors.Values.First(t => t.DistanceTo(alternative) > 1 && t != front);
+		Spawn(partner, "Swordsman", flank);
+		var soldier = Spawn(ai, "Swordsman", front);
+		if (visible) {
+			ai.tileKnowledge.activeTiles.Add(flank);
+		} else {
+			ai.tileKnowledge.activeTiles.Remove(flank);
+		}
+		C7GameData.GameData.rng = new FixedRandom(0);
+		await LandWarAI.Execute(ai);
+		Assert.Same(join ? target : alternative, soldier.location);
+	}
+
+	[Fact]
+	public async Task TwoOpenFrontsReceiveSeparateAssaultsAndOccupationGuards() {
+		War();
+		var other = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities());
+		var west = CityInteractions.BuildCity(target, enemy, "West");
+		var east = CityInteractions.BuildCity(other, enemy, "East");
+		west.perPlayerCulture[enemy] = east.perPlayerCulture[enemy] = 10;
+		var soldiers = Enumerable.Range(0, 4).Select(_ => Spawn(ai, "Swordsman", front)).ToList();
+		await LandWarAI.Execute(ai);
+		Assert.Same(ai, west.owner);
+		Assert.Same(ai, east.owner);
+		Assert.Equal(2, soldiers.Count(u => u.location == target));
+		Assert.Equal(2, soldiers.Count(u => u.location == other));
+	}
+
+	[Fact]
+	public async Task ConcentratesEnoughOrdersOnTheCampaignBeforeTakingASecondTown() {
+		War();
+		var other = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities());
+		var city = CityInteractions.BuildCity(target, enemy, "Objective");
+		CityInteractions.BuildCity(other, enemy, "Open");
+		city.perPlayerCulture[enemy] = 10;
+		ai.campaign = new(enemy.id, city.id, city.id, game.turn, false, true);
+		for (int i = 0; i < 2; i++) Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var soldiers = Enumerable.Range(0, 4).Select(_ => Spawn(ai, "Swordsman", front)).ToList();
+		C7GameData.GameData.rng = new FixedRandom(0);
+		await LandWarAI.Execute(ai);
+		Assert.Same(ai, city.owner);
+		Assert.NotSame(enemy, other.cityAtTile?.owner);
+		Assert.Equal(2, soldiers.Count(u => u.hasAttackedThisTurn));
+		Assert.Contains(soldiers, u => u.location == other);
+	}
+
+	[Fact]
+	public async Task BypassesNearbyStackWhenOnlyTheSecondCityCanBeTaken() {
+		War();
+		var other = target.GetTilesWithinRankDistance(3).First(t => t.DistanceTo(front) >= 3 && t.IsAllowCities());
+		CityInteractions.BuildCity(target, enemy, "Stack");
+		CityInteractions.BuildCity(other, enemy, "Opening");
+		for (int i = 0; i < 2; i++) Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var attacker = Spawn(ai, "Swordsman", front);
+		ai.tileKnowledge.AddTilesToKnown(target.GetTilesWithinRankDistance(3), false);
+		ai.tileKnowledge.activeTiles.Add(other);
+		await LandWarAI.Execute(ai);
+		Assert.NotSame(front, attacker.location);
+		Assert.True(attacker.location.DistanceTo(other) < front.DistanceTo(other));
+		Assert.False(attacker.hasAttackedThisTurn);
+	}
+
 	[Fact]
 	public async Task WoundedUnitWithdrawsToCityAndRestsWithoutSpendingMoves() {
 		War();
@@ -75,6 +155,45 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		Assert.Equal(wounded.MaxMovementPoints(), wounded.movementPoints.remaining);
 		wounded.OnBeginTurn();
 		Assert.True(wounded.hitPointsRemaining > 1);
+	}
+
+	[Fact]
+	public async Task WoundedUnitWithdrawsBeyondReachOfVisibleMobileRaider() {
+		War();
+		game.healRateInNeutralField = 1;
+		var wounded = Spawn(ai, "Swordsman", front);
+		wounded.hitPointsRemaining = 1;
+		PlaceRaider(front, 4, true);
+		var raider = enemy.units.Last();
+
+		await LandWarAI.Execute(ai);
+		Assert.True(wounded.location.DistanceTo(raider.location) > 2);
+		Assert.True(wounded.HealRateAt(wounded.location) > 0);
+		Assert.False(wounded.hasAttackedThisTurn);
+	}
+
+	[Theory]
+	[InlineData(4, true)]
+	[InlineData(1, false)]
+	public async Task RetreatPrefersFriendlyCityOnlyWhenReachableThisTurn(int moves, bool reachesCity) {
+		War();
+		var home = target.GetTilesWithinRankDistance(3).First(t => t.DistanceTo(target) == 3
+			&& t.DistanceTo(front) == 2 && t.IsAllowCities());
+		CityInteractions.BuildCity(home, ai, "Hospital");
+		Spawn(ai, "Spearman", home);
+		Spawn(enemy, "Warrior", target);
+		var wounded = Spawn(ai, "Swordsman", front);
+		wounded.unitType.movement = 4;
+		wounded.movementPoints.reset(moves);
+		wounded.hitPointsRemaining = 1;
+		game.healRateInFriendlyField = game.healRateInNeutralField = 1;
+		game.healRateInCity = 2;
+
+		await LandWarAI.Execute(ai);
+		Assert.Equal(reachesCity, wounded.location == home);
+		Assert.Equal(reachesCity ? 2 : 1, wounded.location.DistanceTo(front));
+		Assert.True(wounded.location.DistanceTo(target) > 1);
+		Assert.False(wounded.hasAttackedThisTurn);
 	}
 
 	[Fact]
@@ -148,6 +267,83 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		Assert.Equal(defender.maxHitPoints, defender.hitPointsRemaining);
 	}
 
+	[Theory]
+	[InlineData("Tank", 2, 2, true)]
+	[InlineData("Tank", 1, 2, false)]
+	[InlineData("Modern Armor", 3, 3, true)]
+	[InlineData("Cavalry", 3, 2, false)]
+	public async Task BlitzAssaultUsesOnlyRemainingAttacks(string type, int movement, int defenders, bool capture) {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort").perPlayerCulture[enemy] = 10;
+		for (int i = 0; i < defenders; ++i) {
+			Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		}
+		var attacker = Spawn(ai, type, front);
+		attacker.movementPoints.reset(movement);
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		await LandWarAI.Execute(ai);
+		Assert.Equal(capture, attacker.hasAttackedThisTurn);
+		Assert.Same(capture ? target : front, attacker.location);
+		Assert.Same(capture ? ai : enemy, target.cityAtTile.owner);
+	}
+
+	[Fact]
+	public async Task InfantryHandlesWeakRaidWhileTankStormsTheCity() {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort");
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var flank = front.neighbors.Values.First(t => t.DistanceTo(target) == 2);
+		Spawn(enemy, "Warrior", flank).hitPointsRemaining = 1;
+		var tank = Spawn(ai, "Tank", front);
+		var infantry = Spawn(ai, "Swordsman", front);
+		C7GameData.GameData.rng = new FixedRandom(0);
+		await LandWarAI.Execute(ai);
+		Assert.Same(flank, infantry.location);
+		Assert.Same(target, tank.location);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task LoneAttackerCannotClearTwoWeakCityDefenders(bool individualOrder) {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort");
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var soldier = Spawn(ai, "Swordsman", front);
+		Assert.True(LandWarAI.Attack(soldier) > LandWarAI.Resistance(ai, target, soldier));
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		if (individualOrder) {
+			var order = new CombatAIData { destination = target, path = new TilePath(target, new(new[] { target })) };
+			C7GameData.UnitAI combat = new CombatAI(order);
+			await combat.PlayTurn(ai, soldier);
+		} else {
+			await LandWarAI.Execute(ai);
+			Assert.True(soldier.isFortified);
+		}
+		Assert.False(soldier.hasAttackedThisTurn);
+		Assert.Equal(2, target.unitsOnTile.Count);
+	}
+
+	[Fact]
+	public async Task FailedFirstAttackLeavesTooFewOrdersToTakeTheCity() {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort");
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var first = Spawn(ai, "Swordsman", front);
+		var reserve = Spawn(ai, "Swordsman", front);
+		C7GameData.GameData.rng = new FixedRandom(0.999);
+		await LandWarAI.Execute(ai);
+		Assert.True(first.hasAttackedThisTurn);
+		Assert.True(LandWarAI.Attack(reserve) > LandWarAI.Resistance(ai, target, reserve));
+		Assert.False(reserve.hasAttackedThisTurn);
+		Assert.True(reserve.isFortified);
+	}
+
 	[Fact]
 	public async Task WaitsForTheSecondAttackNeededToClearTwoWeakDefenders() {
 		War();
@@ -193,6 +389,60 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	}
 
 	[Fact]
+	public async Task BypassesAnOverwhelmingFieldStackToBreakIntoTheTown() {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Opening");
+		var flank = front.neighbors.Values.First(t => t.DistanceTo(target) == 2);
+		var fort = Spawn(enemy, "Infantry", flank);
+		var soldier = Spawn(ai, "Swordsman", front);
+		Assert.True(LandWarAI.Resistance(ai, flank, soldier) > LandWarAI.Attack(soldier));
+		await LandWarAI.Execute(ai);
+		Assert.Same(target, soldier.location);
+		Assert.False(soldier.hasAttackedThisTurn);
+		Assert.Equal(fort.maxHitPoints, fort.hitPointsRemaining);
+	}
+
+	[Fact]
+	public async Task ApproachingColumnChoosesTheDryBankBeforeAnAssault() {
+		War();
+		CityInteractions.BuildCity(target, enemy, "River");
+		var north = target.neighbors[TileDirection.NORTH];
+		var rear = north.neighbors[TileDirection.NORTHEAST];
+		var dry = target.neighbors[TileDirection.NORTHEAST];
+		target.riverNorth = true;
+		target.riverNortheast = false;
+		var plain = game.map.tiles.First(t => t.IsLand() && t.IsFlatLand() && t.IsAllowCities()).baseTerrainType;
+		foreach (var tile in new[] { north, rear, dry }) {
+			tile.baseTerrainType = tile.overlayTerrainType = plain;
+			tile.continent = target.continent;
+		}
+		var soldier = Spawn(ai, "Swordsman", rear);
+		ai.tileKnowledge.AddTileToKnown(target, true);
+		ai.tileKnowledge.activeTiles.Add(target);
+		await LandWarAI.Execute(ai);
+		Assert.Same(dry, soldier.location);
+		Assert.False(soldier.hasAttackedThisTurn);
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task StalledSiegeCoversVisibleRoadInPairsAndKeepsOriginalPosition(bool visible) {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fortress");
+		for (int i = 0; i < 5; i++) Spawn(enemy, "Infantry", target);
+		var soldiers = Enumerable.Range(0, 4).Select(_ => Spawn(ai, "Swordsman", front)).ToList();
+		var road = front.neighbors.Values.First(t => t.DistanceTo(target) == 1 && !t.HasGoodyHut());
+		road.overlays.Add(game.Terraforms.First(t => t.ProvidesRoad()).Improvement);
+		if (!visible) ai.tileKnowledge.activeTiles.Remove(road);
+		await LandWarAI.Execute(ai);
+		Assert.Equal(visible ? 2 : 0, soldiers.Count(u => u.location == road));
+		Assert.True(soldiers.Count(u => u.location == front) >= 2);
+		Assert.All(soldiers, u => Assert.False(u.hasAttackedThisTurn));
+		Assert.All(soldiers.GroupBy(u => u.location), stack => Assert.True(stack.Count() >= 2));
+	}
+
+	[Fact]
 	public async Task PrefersAnEqualAttackerOnTheSafeSideOfTheRiver() {
 		War();
 		CityInteractions.BuildCity(target, enemy, "Empty");
@@ -218,6 +468,66 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		Assert.Contains(escort, assigned);
 		Assert.Same(gun.location, escort.location);
 		Assert.Same(target, attacker.location);
+	}
+
+	[Fact]
+	public async Task NewlyArrivedTroopsCoverTheGunSoFreshTroopsCanAttack() {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort");
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var rear = front.neighbors.Values.First(t => t.DistanceTo(target) == 2
+			&& t.neighbors.Values.Count(n => n.DistanceTo(target) == 1) == 1);
+		var attacker = Spawn(ai, "Swordsman", front);
+		var gun = Spawn(ai, "Catapult", front);
+		var escort = Spawn(ai, "Swordsman", rear);
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		await LandWarAI.Execute(ai);
+		Assert.Same(gun.location, escort.location);
+		Assert.Same(target, attacker.location);
+	}
+
+	[Fact]
+	public async Task EscortStaysWithSpentGunInsteadOfMarchingAwayFromARaider() {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort");
+		var rear = front.neighbors.Values.First(t => t.DistanceTo(target) == 2);
+		var gun = Spawn(ai, "Catapult", rear);
+		gun.movementPoints.onConsumeAll();
+		var escort = Spawn(ai, "Swordsman", rear);
+		ai.tileKnowledge.AddTileToKnown(target, true);
+		PlaceRaider(rear, 4, true);
+
+		await LandWarAI.Execute(ai);
+		Assert.Same(gun.location, escort.location);
+		Assert.True(escort.isFortified);
+	}
+
+	private void PlaceRaider(Tile position, int movement, bool visible) {
+		var origin = target.GetTilesWithinRankDistance(3).First(t => t.DistanceTo(position) == 2 && t.DistanceTo(target) == 3);
+		var via = position.neighbors.Values.First(t => t.DistanceTo(origin) == 1 && t.IsLand());
+		var raider = Spawn(enemy, "Warrior", origin);
+		raider.unitType.movement = movement;
+		ai.tileKnowledge.AddTileToKnown(via, true);
+		if (visible) {
+			ai.tileKnowledge.activeTiles.Add(origin);
+		} else {
+			ai.tileKnowledge.activeTiles.Remove(origin);
+		}
+	}
+
+	[Theory]
+	[InlineData(4, true, true)]
+	[InlineData(1, true, false)]
+	[InlineData(4, false, false)]
+	public async Task EscortOnlyStaysForVisibleRaiderWithEnoughMovement(int movement, bool visible, bool danger) {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort");
+		Spawn(ai, "Catapult", front);
+		var escort = Spawn(ai, "Swordsman", front);
+		PlaceRaider(front, movement, visible);
+		await LandWarAI.Execute(ai);
+		Assert.Same(danger ? front : target, escort.location);
 	}
 
 	[Fact]
@@ -268,6 +578,65 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		Assert.Contains(reinforcements, u => u.hasAttackedThisTurn);
 	}
 
+	private City OccupiedTown(int population) {
+		var town = CityInteractions.BuildCity(target, enemy, "Border");
+		town.perPlayerCulture[enemy] = 10;
+		while (town.residents.Count < population) {
+			var resident = new CityResident {
+				nationality = enemy.civilization, city = town,
+				citizenType = game.citizenTypes.First(t => t.IsDefaultCitizen)
+			};
+			town.AddCitizen(resident);
+			CityTileAssignmentAI.AssignNewCitizenToTile(game, resident);
+		}
+		return town;
+	}
+
+	[Theory]
+	[InlineData(1, 4)]
+	[InlineData(2, 2)]
+	public async Task OccupationScalesWithResistanceAndReleasesTroopsAfterOrderReturns(int rate, int guards) {
+		War();
+		game.gameDifficulty.MilitaryLaw = rate;
+		var town = OccupiedTown(4);
+		C7GameData.GameData.rng = new FixedRandom(0);
+		var force = Enumerable.Range(0, 6).Select(_ => Spawn(ai, "Swordsman", front)).ToList();
+		await LandWarAI.Execute(ai);
+		Assert.Same(ai, town.owner);
+		Assert.Equal(4, town.ResisterCount());
+		Assert.Equal(guards, force.Count(u => u.location == target));
+		foreach (var troop in force) troop.OnBeginTurn();
+		var holding = await LandWarAI.Execute(ai);
+		Assert.Equal(guards, force.Count(u => holding.Contains(u) && u.location == target));
+		C7GameData.GameData.rng = new FixedRandom(0.999);
+		Resistance.QuellResisters(town, game);
+		Assert.Equal(0, town.ResisterCount());
+		foreach (var troop in force) troop.OnBeginTurn();
+		var released = await LandWarAI.Execute(ai);
+		Assert.Single(force, u => released.Contains(u) && u.location == target);
+	}
+
+	[Fact]
+	public async Task PeaceKeepsReliefMovingUntilResistanceEndsWithoutStrippingRearCity() {
+		War();
+		game.gameDifficulty.MilitaryLaw = 1;
+		var town = OccupiedTown(3);
+		C7GameData.GameData.rng = new FixedRandom(0);
+		CityInteractions.CaptureCity(ai, town);
+		PlayerRelationship.SignPeaceAfterWar(ai, enemy, game);
+		var rear = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities());
+		CityInteractions.BuildCity(rear, ai, "Rear");
+		var last = Spawn(ai, "Spearman", rear);
+		Spawn(ai, "Spearman", target);
+		var reserves = Enumerable.Range(0, 3).Select(_ => Spawn(ai, "Swordsman", front)).ToList();
+		await LandWarAI.Execute(ai);
+		Assert.Equal(2, reserves.Count(u => u.location == target));
+		Assert.Same(rear, last.location);
+		Resistance.QuellResisters(town, game);
+		Assert.Equal(0, town.ResisterCount());
+		Assert.Empty(await LandWarAI.Execute(ai));
+	}
+
 	[Fact]
 	public async Task ReinforcesACapturedTownImmediatelyWithoutMovingTheEntireColumn() {
 		War();
@@ -294,6 +663,57 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		Assert.Same(target, first.location);
 		Assert.NotSame(enemy, target.cityAtTile?.owner);
 		Assert.Same(front, second.location);
+	}
+
+	private (MapUnit soldier, MapUnit bomber, MapUnit defender) PrepareAirSupport() {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort");
+		var defender = Spawn(enemy, "Spearman", target);
+		defender.unitType.defense = 4;
+		var airbase = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities());
+		CityInteractions.BuildCity(airbase, ai, "Airfield");
+		Spawn(ai, "Spearman", airbase);
+		Spawn(ai, "Spearman", airbase);
+		var soldier = Spawn(ai, "Swordsman", front);
+		var bomber = Spawn(ai, "Bomber", airbase);
+		return (soldier, bomber, defender);
+	}
+
+	[Fact]
+	public async Task BomberWeakensGarrisonBeforeAssaultAndSparePlaneKeepsItsTurn() {
+		var (soldier, bomber, _) = PrepareAirSupport();
+		bomber.unitType.isLandBombardmentLethal = false;
+		bomber.unitType.rateOfFire = 5;
+		var spare = Spawn(ai, "Bomber", bomber.location);
+		var fighter = Spawn(ai, "Fighter", bomber.location);
+		Assert.True(LandWarAI.Attack(soldier) < LandWarAI.Resistance(ai, target, soldier));
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		var assigned = await LandWarAI.Execute(ai);
+		Assert.Contains(bomber, assigned);
+		Assert.True(bomber.hasAttackedThisTurn);
+		Assert.False(bomber.movementPoints.canMove);
+		Assert.True(soldier.hasAttackedThisTurn);
+		Assert.Same(target, soldier.location);
+		Assert.DoesNotContain(spare, assigned);
+		Assert.True(spare.CanFlyMission());
+		Assert.True(fighter.CanFlyMission());
+	}
+
+	[Theory]
+	[InlineData(false, 10)]
+	[InlineData(true, 1)]
+	public async Task NoAirSupportThroughFogOrBeyondRange(bool visible, int range) {
+		var (_, bomber, defender) = PrepareAirSupport();
+		bomber.unitType.operationalRange = range;
+		if (!visible) {
+			ai.tileKnowledge.activeTiles.Remove(target);
+		}
+		var assigned = await LandWarAI.Execute(ai);
+		Assert.DoesNotContain(bomber, assigned);
+		Assert.True(bomber.CanFlyMission());
+		Assert.Equal(defender.maxHitPoints, defender.hitPointsRemaining);
+		Assert.Null(AirAI.BombingTarget(game, ai, bomber, [enemy]));
 	}
 
 	[Fact]

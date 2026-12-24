@@ -58,6 +58,10 @@ public class PlayerRelationship {
 	// Whether p2 has set off a nuclear weapon on p1's cities, units or land.
 	public bool nukedUs = false;
 
+	// An attempted launch, even if intercepted. Unlike nukedUs, this
+	// belongs to a single war and is never inherited by the next one.
+	public bool launchedNukeThisWar = false;
+
 	// Points for the harm done in a war, forgotten one a turn in peace.
 	public int warGrievance = 0;
 
@@ -197,11 +201,13 @@ public class PlayerRelationship {
 		//
 		// The thinking is that if AI attacks a human, the human as a defender
 		// might try to talk to the AI aggressor earlier than an AI in it's place is programmed to do.
-		aggressorRelationshipToDefender.refuseContactUntilTurn = refuseContactUntilTurn / 2;
+		int refusalLength = Math.Max(0, refuseContactUntilTurn - currentTurn);
+		aggressorRelationshipToDefender.refuseContactUntilTurn = currentTurn + refusalLength / 2;
 
 		// Start counting this war's losses.
 		foreach (PlayerRelationship relationship in new[] { aggressorRelationshipToDefender, defenderRelationshipToAggressor }) {
 			relationship.warStartTurn = currentTurn;
+			relationship.launchedNukeThisWar = false;
 			relationship.unitsLostThisWar = 0;
 			relationship.citiesLostThisWar = 0;
 		}
@@ -230,6 +236,8 @@ public class PlayerRelationship {
 		left.playerRelationships[right.id].refuseContactUntilTurn = -1;
 		right.playerRelationships[left.id].refuseContactUntilTurn = -1;
 
+		left.playerRelationships[right.id].launchedNukeThisWar = false;
+		right.playerRelationships[left.id].launchedNukeThisWar = false;
 		WarWeariness.OnPeace(left.playerRelationships[right.id], right.playerRelationships[left.id]);
 		Treaties.OnPeace(left, right, gameData);
 
@@ -261,7 +269,7 @@ public class PlayerRelationship {
 		// add the deal for the other player
 		right.playerRelationships[left.id].multiTurnDeals.Add(new MultiTurnDeal(mtd.dealType, mtd.dealSubType,
 			mtd.dealDetails == DealDetails.Inbound ? DealDetails.Outbound : DealDetails.Inbound,
-			mtd.goldPerTurn, mtd.resourcePerTurn, mtd.dealDuration, mtd.turnStartDeal, mtd.againstPlayer));
+			mtd.goldPerTurn, mtd.resourcePerTurn, mtd.dealDuration, mtd.turnStartDeal, mtd.againstPlayer, mtd.paysForResources));
 	}
 
 	private static void RegisterTwoWayDeal(Player left, Player right, MultiTurnDeal mtd) {
@@ -322,6 +330,8 @@ public class MultiTurnDeal {
 	public DealSubType dealSubType { get; private set; }
 	public DealDetails dealDetails { get; private set; }
 	public int goldPerTurn { get; private set; }
+	// Old saves do not identify what a payment bought. Leave those debts intact.
+	public bool paysForResources { get; private set; }
 	public string resourcePerTurn { get; private set; }
 	public int dealDuration { get; private set; }
 	public int turnStartDeal { get; private set; }
@@ -332,19 +342,18 @@ public class MultiTurnDeal {
 	public ID againstPlayer { get; private set; }
 
 	public MultiTurnDeal(DealType dealType, DealSubType dealSubType, DealDetails dealDetails, int goldPerTurn = 0,
-		string resourcePerTurn = null, int dealDuration = DEFAULT_DEAL_DURATION, int turnStartDeal = 0, ID againstPlayer = null) {
+		string resourcePerTurn = null, int dealDuration = DEFAULT_DEAL_DURATION, int turnStartDeal = 0, ID againstPlayer = null, bool paysForResources = false) {
 		this.dealSubType = dealSubType;
 		this.dealType = dealType;
 		this.dealDetails = dealDetails;
 		this.goldPerTurn = goldPerTurn;
+		this.paysForResources = paysForResources;
 		this.resourcePerTurn = resourcePerTurn;
 		this.dealDuration = dealDuration;
 		this.turnStartDeal = turnStartDeal;
-		// basically peace from the start, don't need to know when it ends
-		if (dealSubType == DealSubType.Peace && turnStartDeal == 0)
-			this.turnEndDeal = 0;
-		else
-			this.turnEndDeal = turnStartDeal + dealDuration;
+		// DEFAULT_PEACE has zero duration. A negotiated peace can
+		// have a binding term even when signed on the opening turn.
+		this.turnEndDeal = turnStartDeal + dealDuration;
 		this.againstPlayer = againstPlayer;
 	}
 
@@ -395,6 +404,7 @@ public class MultiTurnDeal {
 					&& d.dealSubType == original.dealSubType
 					&& d.dealDetails == oppositeDetails
 					&& d.goldPerTurn == original.goldPerTurn
+					&& d.paysForResources == original.paysForResources
 					&& d.resourcePerTurn == original.resourcePerTurn
 					&& d.dealDuration == original.dealDuration
 					&& d.turnStartDeal == original.turnStartDeal

@@ -476,7 +476,10 @@ namespace C7Engine {
 		public Player humanPlayer;
 		public Tile location;
 
-		public MsgLeaveTerritoryDemand(Player aiPlayer, Player humanPlayer, Tile location) {
+		public bool repeated;
+
+		public MsgLeaveTerritoryDemand(Player aiPlayer, Player humanPlayer, Tile location, bool repeated) {
+			this.repeated = repeated;
 			this.aiPlayer = aiPlayer;
 			this.humanPlayer = humanPlayer;
 			this.location = location;

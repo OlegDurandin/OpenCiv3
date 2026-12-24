@@ -36,7 +36,8 @@ public partial class DealScreen : TextureRect {
 	Button acceptDeal;
 	Button demandTribute;
 	Button whatWillYouGive;
-	Button whatDoYouWant;
+	Button counterButton;
+	(TradeOffer human, TradeOffer opponent)? draft;
 	System.Action syncUis;
 	Label opponentResponse;
 
@@ -124,24 +125,15 @@ public partial class DealScreen : TextureRect {
 				humanOfferUi.RefreshUiForOffer();
 			};
 
-			// Link up the tree components appropriately.
-			opponentTree.HandleClicks(humanTree, () => {
+			void Edited() {
+				draft = null;
 				syncUis();
 				UpdateText();
-			});
-			humanTree.HandleClicks(opponentTree, () => {
-				syncUis();
-				UpdateText();
-			});
-
-			humanOfferUi.HandleClicks(opponentOfferUi, () => {
-				syncUis();
-				UpdateText();
-			});
-			opponentOfferUi.HandleClicks(humanOfferUi, () => {
-				syncUis();
-				UpdateText();
-			});
+			}
+			opponentTree.HandleClicks(humanTree, Edited);
+			humanTree.HandleClicks(opponentTree, Edited);
+			humanOfferUi.HandleClicks(opponentOfferUi, Edited);
+			opponentOfferUi.HandleClicks(humanOfferUi, Edited);
 
 			// Add the buttons at the bottom.
 			acceptDeal = new();
@@ -169,13 +161,12 @@ public partial class DealScreen : TextureRect {
 			whatWillYouGive.Visible = false;
 			AddChild(whatWillYouGive);
 
-			whatDoYouWant = new();
-			whatDoYouWant.Text = Tr("\"What do you want for this?\"");
-			whatDoYouWant.SetPosition(new Vector2(512 + 25, 670));
-			whatDoYouWant.Theme = fontTheme;
-			whatDoYouWant.Pressed += () => AskForCounterOffer(opponentFillsTheirSide: false);
-			whatDoYouWant.Visible = false;
-			AddChild(whatDoYouWant);
+			counterButton = new();
+			counterButton.SetPosition(new Vector2(512 + 25, 670));
+			counterButton.Theme = fontTheme;
+			counterButton.Pressed += () => AskForCounterOffer(opponentFillsTheirSide: false);
+			counterButton.Visible = false;
+			AddChild(counterButton);
 
 			Button goodbye = new();
 			goodbye.Text = LeaderLines.Reply("USERNEVERMIND", opponentPlayer, humanPlayer, gD, Tr("\"Never mind...\""));
@@ -193,6 +184,8 @@ public partial class DealScreen : TextureRect {
 			opponentResponse.Theme = fontTheme;
 			AddChild(opponentResponse);
 		});
+		syncUis();
+		UpdateText();
 	}
 
 	private void AttemptDeal() {
@@ -217,35 +210,57 @@ public partial class DealScreen : TextureRect {
 			Player opponentPlayer = gD.players.Find(x => x.id == opponentPlayerId);
 			Player humanPlayer = gD.players.Find(x => x.id == humanPlayerId);
 			if (Tribute.DemandFromAI(gD, humanPlayer, opponentPlayer, opponentOffer)) {
-				GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId, afterDeal: true);
+				GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId,
+					reply: Tr("Take what you demanded. We will remember this."));
 			} else if (AtWar(humanPlayer, opponentPlayer)) {
 				GetParent<Diplomacy>().Hide();
 			} else {
-				opponentResponse.Text = LeaderLines.Say("AIREJECTTHREAT", opponentPlayer, humanPlayer, gD,
+				string refusal = LeaderLines.Say("AIREJECTTHREAT", opponentPlayer, humanPlayer, gD,
 					Tr("\"We will not be intimidated!\""));
-				demandTribute.Visible = false;
+				GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId, reply: refusal);
 			}
 		});
 	}
 
-	// The opponent fills in its own side for what we offer, or ours for
-	// what we ask; it says so if it can't.
 	private void AskForCounterOffer(bool opponentFillsTheirSide) {
-		EngineStorage.ReadGameData((GameData gD) => {
-			Player opponentPlayer = gD.players.Find(x => x.id == opponentPlayerId);
-			Player humanPlayer = gD.players.Find(x => x.id == humanPlayerId);
-			TradeOffer counter = opponentFillsTheirSide
-				? Negotiation.WhatWillYouGive(gD, opponentPlayer, humanPlayer, humanOffer)
-				: Negotiation.WhatDoYouWant(gD, opponentPlayer, humanPlayer, opponentOffer);
-			if (counter == null) {
-				opponentResponse.Text = LeaderLines.Say("AINOCOUNTERPEACE", opponentPlayer, humanPlayer, gD,
-					opponentFillsTheirSide
-						? Tr("\"We have nothing to offer for that.\"")
-						: Tr("\"You have nothing that would be enough.\""));
+		if (draft.HasValue) {
+			humanOffer.ReplaceWith(draft.Value.human);
+			opponentOffer.ReplaceWith(draft.Value.opponent);
+			draft = null;
+		} else {
+			EngineStorage.ReadGameData(gD => {
+				Player ai = gD.players.Find(x => x.id == opponentPlayerId);
+				Player human = gD.players.Find(x => x.id == humanPlayerId);
+				TradeOffer bid = new();
+				TradeOffer ask = new();
+				bid.ReplaceWith(humanOffer);
+				ask.ReplaceWith(opponentOffer);
+				if (humanOffer.partOfPeaceTreaty || (!humanOffer.IsEmpty() && !opponentOffer.IsEmpty())) {
+					var quote = Negotiation.CounterOffer(gD, ai, human, bid, ask);
+					if (!quote.HasValue) {
+						opponentResponse.Text = Tr("We cannot agree on a price for these terms.");
+						return;
+					}
+					humanOffer.ReplaceWith(quote.Value.otherGives);
+					opponentOffer.ReplaceWith(quote.Value.aiGives);
+				} else {
+					TradeOffer counter = opponentFillsTheirSide
+						? Negotiation.WhatWillYouGive(gD, ai, human, bid)
+						: Negotiation.WhatDoYouWant(gD, ai, human, ask);
+					if (counter == null) {
+						opponentResponse.Text = LeaderLines.Say("AINOCOUNTERPEACE", ai, human, gD, opponentFillsTheirSide
+							? Tr("\"We have nothing to offer for that.\"")
+							: Tr("\"You have nothing that would be enough.\""));
+						return;
+					}
+					(opponentFillsTheirSide ? opponentOffer : humanOffer).ReplaceWith(counter);
+				}
+				draft = (bid, ask);
+			});
+			if (!draft.HasValue) {
 				return;
 			}
-			(opponentFillsTheirSide ? opponentOffer : humanOffer).ReplaceWith(counter);
-		});
+		}
 		syncUis();
 		UpdateText();
 	}
@@ -266,29 +281,21 @@ public partial class DealScreen : TextureRect {
 			return LeaderLines.Say("AIREJECTBROKENDEAL", opponentPlayer, humanPlayer, gD,
 				Tr("\"You have broken your word before. We want payment now, not promises.\""));
 		}
-		return LeaderLines.Say(RejectionSection(gD, opponentPlayer, humanPlayer, peace), opponentPlayer, humanPlayer, gD,
+		return LeaderLines.Say(RejectionSection(gD, opponentPlayer, humanPlayer), opponentPlayer, humanPlayer, gD,
 			Tr("\"We will not accept this deal.\""));
 	}
 
 	// Civ3's leaders turn a deal down more or less firmly by how far it falls
 	// short: a little, about half, or by far; and flatly what they won't do
 	// at any price.
-	private string RejectionSection(GameData gD, Player opponentPlayer, Player humanPlayer, bool peace) {
+	private string RejectionSection(GameData gD, Player opponentPlayer, Player humanPlayer) {
 		int offered = humanOffer.GoldEquivalentFor(gD, opponentPlayer);
 		int needed = opponentOffer.GoldEquivalentFor(gD, opponentPlayer);
-		if (!peace) {
-			if (opponentOffer.cities.Count > 0) {
-				return "AITOTALREJECT";
-			}
-			TradeOffer agreements = humanOffer.HasAgreements() ? humanOffer : opponentOffer;
-			if (agreements.HasAgreements()) {
-				int? price = Treaties.Price(opponentPlayer, humanPlayer, agreements, gD);
-				if (price == null) {
-					return "AITOTALREJECT";
-				}
-				needed += price.Value;
-			}
+		int? margin = Negotiation.RequiredMargin(gD, opponentPlayer, humanPlayer, humanOffer, opponentOffer);
+		if (!margin.HasValue) {
+			return "AITOTALREJECT";
 		}
+		needed += margin.Value;
 		double share = needed <= 0 ? 1 : (double)offered / needed;
 		return share >= 0.75 ? "AIWEAKREJECT" : share >= 0.4 ? "AINEUTRALREJECT" : "AISTRONGREJECT";
 	}
@@ -303,8 +310,17 @@ public partial class DealScreen : TextureRect {
 			bool weAskSomething = !opponentOffer.IsEmpty() || opponentOffer.HasAgreements();
 			demandTribute.Visible = atPeace && humanOffer.IsEmpty() && !humanOffer.HasAgreements()
 				&& !opponentOffer.IsEmpty() && !opponentOffer.HasAgreements();
-			whatWillYouGive.Visible = atPeace && !humanOffer.IsEmpty() && opponentOffer.IsEmpty();
-			whatDoYouWant.Visible = atPeace && weAskSomething && humanOffer.IsEmpty();
+			demandTribute.Disabled = !Tribute.CanDemand(gD, humanPlayer, opponentPlayer) || !Tribute.IsSingleDemand(opponentOffer);
+			demandTribute.TooltipText = !Tribute.IsSingleDemand(opponentOffer)
+				? Tr("Demand one immediate payment or item.")
+				: demandTribute.Disabled ? Tr("A treaty or a recent ultimatum prevents this demand.")
+				: Tr("Threats damage relations and may provoke war.");
+			bool quotePrice = humanOffer.partOfPeaceTreaty || (!humanOffer.IsEmpty() && !opponentOffer.IsEmpty());
+			acceptDeal.Disabled = !humanOffer.partOfPeaceTreaty && humanOffer.IsEmpty() && !weAskSomething;
+			whatWillYouGive.Visible = !draft.HasValue && atPeace && !humanOffer.IsEmpty() && opponentOffer.IsEmpty();
+			counterButton.Visible = draft.HasValue || quotePrice || (atPeace && weAskSomething && humanOffer.IsEmpty());
+			counterButton.Text = draft.HasValue ? Tr("Restore my offer")
+				: quotePrice ? Tr("Your counteroffer?") : Tr("\"What do you want for this?\"");
 		});
 	}
 }

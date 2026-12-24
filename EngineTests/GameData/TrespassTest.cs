@@ -142,6 +142,84 @@ public class TrespassTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public async Task HumanReceivesTheLocationAndTheTurnWaitsForTheirReply() {
+		guest.isHuman = true;
+		EngineStorage.pendingMessages.Clear();
+		for (int warning = 0; warning < 2; warning++) {
+			MapUnit unit = Spawn(guest, "Spearman", HostLand());
+			EngineStorage.messagesToUI.Clear();
+			Task waiting = PlayerAI.MaybeAskTrespassersToLeave(host, gameData);
+			Assert.False(waiting.IsCompleted);
+			var message = Assert.Single(EngineStorage.messagesToUI.OfType<MsgLeaveTerritoryDemand>());
+			Assert.Equal(unit.location, message.location);
+			Assert.Equal(warning > 0, message.repeated);
+			new MsgLeaveTerritoryAnswer(true).send();
+			EngineStorage.ProcessNextMessageToEngine();
+			await waiting.WaitAsync(System.TimeSpan.FromSeconds(2));
+			Assert.NotEqual(host, unit.location.OwningPlayer());
+			gameData.turn += Trespass.TurnsBetweenRequests;
+		}
+	}
+
+	[Fact]
+	public async Task RepeatedIncursionsCountOnlyWhenAWarningIsActuallyIssued() {
+		var relation = host.playerRelationships[guest.id];
+		int original = relation.attitudeMemory;
+		Spawn(guest, "Spearman", HostLand());
+		await PlayerAI.MaybeAskTrespassersToLeave(host, gameData);
+		Assert.Equal(original, relation.attitudeMemory);
+		Spawn(guest, "Spearman", HostLand());
+		gameData.turn += Trespass.TurnsBetweenRequests - 1;
+		await PlayerAI.MaybeAskTrespassersToLeave(host, gameData);
+		Assert.Equal(original, relation.attitudeMemory);
+		Assert.Single(Trespass.Trespassers(host, guest));
+		gameData.turn++;
+		await PlayerAI.MaybeAskTrespassersToLeave(host, gameData);
+		Assert.Equal(original + 1, relation.attitudeMemory);
+		Assert.Empty(Trespass.Trespassers(host, guest));
+		gameData.turn += Trade.DealDuration(gameData);
+		Spawn(guest, "Spearman", HostLand());
+		await PlayerAI.MaybeAskTrespassersToLeave(host, gameData);
+		Assert.Equal(original + 1, relation.attitudeMemory);
+	}
+
+	[Fact]
+	public async Task HiddenTroopsNeitherTriggerWarningsNorMoveWithVisibleTrespassers() {
+		MapUnit hidden = Spawn(guest, "Spearman", HostLand());
+		hidden.unitType.invisible = true;
+		await PlayerAI.MaybeAskTrespassersToLeave(host, gameData);
+		Assert.Equal(-1, host.playerRelationships[guest.id].lastTrespassRequestTurn);
+		MapUnit visible = Spawn(guest, "Archer", HostLand());
+		await PlayerAI.MaybeAskTrespassersToLeave(host, gameData);
+		Assert.Equal(host, hidden.location.OwningPlayer());
+		Assert.NotEqual(host, visible.location.OwningPlayer());
+		Trespass.Withdraw(gameData, host, guest);
+		Assert.NotEqual(host, hidden.location.OwningPlayer());
+	}
+
+	[Fact]
+	public void LockedAlliesMustWithdrawEvenIfFuriousOrRefusing() {
+		host.alliance = guest.alliance = new Alliance(1, "League");
+		guest.playerRelationships[host.id].attitudeMemory = 30;
+		Spawn(guest, "Swordsman", HostLand());
+		Assert.True(Trespass.AskAIToLeave(gameData, host, guest));
+		Spawn(guest, "Spearman", HostLand());
+		Trespass.Answer(gameData, host, guest, withdraw: false);
+		Assert.Empty(Trespass.Trespassers(host, guest));
+		Assert.True(PlayerRelationship.AtPeace(guest, host));
+	}
+
+	[Fact]
+	public void StaleWithdrawalDemandCannotStartAWar() {
+		MapUnit unit = Spawn(guest, "Spearman", HostLand());
+		TradeOffer passage = new() { rightOfPassage = true };
+		host.ExecuteDeal(gameData, guest, passage, passage);
+		Trespass.Answer(gameData, host, guest, withdraw: false);
+		Assert.True(PlayerRelationship.AtPeace(guest, host));
+		Assert.Equal(host, unit.location.OwningPlayer());
+	}
+
+	[Fact]
 	public void PeaceSendsTroopsInTheEnemysLandHome() {
 		guest.DeclareWarOn(host, gameData.turn);
 		MapUnit spearman = Spawn(guest, "Spearman", HostLand());

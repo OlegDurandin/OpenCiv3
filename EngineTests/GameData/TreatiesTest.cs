@@ -53,6 +53,100 @@ public class TreatiesTest {
 		owner.playerRelationships[host.id].hasEmbassy = true;
 	}
 
+	private static void Arm(Player player, int attack) {
+		player.units.Add(new MapUnit(ID.FromString($"unit-{player.units.Count + 1}")) {
+			owner = player, unitType = new UnitPrototype { attack = attack, defense = 1 },
+			experienceLevel = new ExperienceLevel("regular", "Regular", 3, 0, 0),
+			location = Tile.NONE,
+		});
+	}
+
+	private void Invite(params Player[] partners) {
+		Know(us, writing);
+		us.DeclareWarOn(enemy, gameData.turn);
+		foreach (var partner in partners) {
+			Embassy(us, partner);
+			partner.playerRelationships[enemy.id].attitudeMemory = 20;
+			partner.playerRelationships[us.id].giftGold = 50;
+		}
+	}
+
+	[Fact]
+	public void SmallerPowersCanFormAThreeWayAllianceAgainstAMilitaryLeader() {
+		Invite(them, bystander);
+		Arm(us, 2);
+		Arm(them, 2);
+		Arm(bystander, 2);
+		Arm(enemy, 6);
+		Assert.True(them.CalculateMilitaryStrength() * 2 < enemy.CalculateMilitaryStrength());
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.Single(new[] { them, bystander }.Where(p => Treaties.AlliedAgainst(us, p, enemy)));
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.All(new[] { them, bystander }, p => {
+			Assert.True(Treaties.AlliedAgainst(us, p, enemy));
+			Assert.True(PlayerRelationship.AtWar(p, enemy));
+		});
+	}
+
+	[Fact]
+	public void BalancedWarDoesNotRecruitASecondAlly() {
+		Invite(them, bystander);
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.Single(new[] { them, bystander }.Where(p => Treaties.AlliedAgainst(us, p, enemy)));
+	}
+
+	[Fact]
+	public void ACoalitionStillNeedsEnoughCombinedStrengthAndAnExistingWar() {
+		Invite(them);
+		Arm(enemy, 6);
+		TradeOffer join = new() { allianceAgainst = enemy };
+		Assert.Null(Treaties.Price(them, us, join, gameData));
+		Arm(us, 2);
+		Arm(them, 2);
+		Assert.Equal(0, Treaties.Price(them, us, join, gameData));
+		PlayerRelationship.SignPeaceAfterWar(us, enemy, gameData);
+		Assert.Null(Treaties.Price(them, us, join, gameData));
+	}
+
+	[Fact]
+	public void RecruitmentPrefersAnEffectivePartnerOverTheFirstWillingOne() {
+		Invite(them, bystander);
+		Arm(bystander, 5);
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.True(Treaties.AlliedAgainst(us, bystander, enemy));
+		Assert.True(PlayerRelationship.AtPeace(them, enemy));
+	}
+
+	[Fact]
+	public void AllianceCannotBypassRecentPeaceEvenForAFuriousPartner() {
+		Invite(them);
+		enemy.DeclareWarOn(them, gameData.turn);
+		gameData.turn = 10;
+		PlayerRelationship.SignPeaceAfterWar(them, enemy, gameData);
+		TradeOffer join = new() { allianceAgainst = enemy };
+		Assert.Null(Treaties.Price(them, us, join, gameData));
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.True(PlayerRelationship.AtPeace(them, enemy));
+		gameData.turn += gameData.rules.DefaultDealDuration;
+		Assert.Equal(0, Treaties.Price(them, us, join, gameData));
+	}
+
+	[Fact]
+	public void RecruitmentRespectsMilitaryBudgetAndNeverEnlistsAHumanAutomatically() {
+		Invite(them, bystander);
+		bystander.isHuman = true;
+		them.playerRelationships[enemy.id].attitudeMemory = 5;
+		us.gold = 199;
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.True(PlayerRelationship.AtPeace(them, enemy));
+		Assert.True(PlayerRelationship.AtPeace(bystander, enemy));
+		us.gold = 200;
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.True(Treaties.AlliedAgainst(us, them, enemy));
+		Assert.Equal(100, us.gold);
+	}
+
 	private int Points(Player ai, Player other) => Attitude.Points(ai, other, gameData);
 
 	private void Sign(TradeOffer agreements) {
@@ -226,6 +320,82 @@ public class TreatiesTest {
 		Assert.True(PlayerRelationship.AtWar(them, enemy));
 		Assert.True(Treaties.AlliedAgainst(us, them, enemy));
 		Assert.True(Treaties.HasAllianceAgainst(them, enemy));
+	}
+
+	[Fact]
+	public void NewAllianceInAnOldWarStillBindsBothPartners() {
+		us.DeclareWarOn(enemy, gameData.turn);
+		gameData.turn = 3 * Trade.DealDuration(gameData);
+		Sign(new TradeOffer { allianceAgainst = enemy });
+		Assert.Null(PeaceTalks.Price(us, enemy, gameData));
+		Assert.Null(PeaceTalks.Price(them, enemy, gameData));
+	}
+
+	[Fact]
+	public void PeaceAfterAProlongedWarEndsAnExpiredCommitmentWithoutBetrayal() {
+		Sign(new TradeOffer { allianceAgainst = enemy });
+		gameData.turn = 2 * Trade.DealDuration(gameData);
+		int memory = them.playerRelationships[us.id].attitudeMemory;
+		Assert.NotNull(PeaceTalks.Price(us, enemy, gameData));
+		PlayerRelationship.SignPeaceAfterWar(us, enemy, gameData);
+		Assert.False(Treaties.AlliedAgainst(them, us, enemy));
+		Assert.Equal(0, us.dealsBroken);
+		Assert.Equal(memory, them.playerRelationships[us.id].attitudeMemory);
+		Assert.True(PlayerRelationship.AtWar(them, enemy));
+	}
+
+	[Fact]
+	public void IsolatedPartnerCanBuySeparatePeaceAtTheCostOfItsReputation() {
+		Sign(new TradeOffer { allianceAgainst = enemy });
+		us.playerRelationships[enemy.id].citiesLostThisWar = 1;
+		us.gold = 100;
+		gameData.turn = 9;
+		Assert.Null(PeaceTalks.Price(us, enemy, gameData));
+		gameData.turn = 15;
+		Assert.Equal(-30, PeaceTalks.Price(us, enemy, gameData));
+		Assert.False(PeaceTalks.CanPromisePayments(us, enemy, gameData));
+		PlayerAI.MaybeMakePeaceWithOtherAIs(us, gameData);
+		Assert.True(PlayerRelationship.AtPeace(us, enemy));
+		Assert.True(PlayerRelationship.AtWar(them, enemy));
+		// The winner is fighting on two fronts and only asked for ten.
+		Assert.Equal(90, us.gold);
+		Assert.Equal(10, enemy.gold);
+		Assert.False(Treaties.AlliedAgainst(us, them, enemy));
+		Assert.Equal(1, us.dealsBroken);
+	}
+
+	[Fact]
+	public void OneFightingPartnerKeepsTheCoalitionTogether() {
+		Sign(new TradeOffer { allianceAgainst = enemy });
+		Treaties.Sign(gameData, us, bystander, new TradeOffer { allianceAgainst = enemy });
+		us.playerRelationships[enemy.id].citiesLostThisWar = 1;
+		enemy.playerRelationships[bystander.id].unitsLostThisWar = 1;
+		gameData.turn = 15;
+		Assert.Null(PeaceTalks.Price(us, enemy, gameData));
+	}
+
+	[Fact]
+	public void ARecentPromiseCountsEvenIfTheWarIsOldAndGoingBadly() {
+		us.DeclareWarOn(enemy, gameData.turn);
+		gameData.turn = 60;
+		Sign(new TradeOffer { allianceAgainst = enemy });
+		us.playerRelationships[enemy.id].citiesLostThisWar = 1;
+		gameData.turn += 9;
+		Assert.Null(PeaceTalks.Price(us, enemy, gameData));
+		gameData.turn++;
+		Assert.Equal(-30, PeaceTalks.Price(us, enemy, gameData));
+	}
+
+	[Fact]
+	public void AnUnreliablePartnerMustRestoreItsReputationBeforeRecruitment() {
+		Invite(them);
+		Reputation.OnWordBroken(them, "test");
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.True(PlayerRelationship.AtPeace(them, enemy));
+		gameData.turn += Reputation.MarkFadesAfterTurns;
+		Reputation.DoTurn(gameData);
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.True(Treaties.AlliedAgainst(us, them, enemy));
 	}
 
 	[Fact]

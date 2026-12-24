@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using C7Engine;
+using C7Engine.AI.UnitAI;
+using C7GameData.Save;
 using C7GameData;
 using EngineTests.Utils;
 using Xunit;
@@ -10,10 +12,12 @@ namespace EngineTests.GameData;
 
 public class AirUnitsTest : IClassFixture<SaveGameFixture> {
 	private readonly C7GameData.GameData gameData;
+	private readonly SaveGameFixture fixture;
 	private readonly Player human;
 	private readonly Player enemy;
 
 	public AirUnitsTest(SaveGameFixture fixture) {
+		this.fixture = fixture;
 		EngineStorage.animationsEnabled = false;
 		EngineStorage.messagesToUI.Clear();
 		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
@@ -233,6 +237,72 @@ public class AirUnitsTest : IClassFixture<SaveGameFixture> {
 			Assert.Equal(guard.maxHitPoints, guard.hitPointsRemaining);
 		}
 		Assert.False(HasBarracks());
+	}
+
+	[Fact]
+	public void ReconSurvivesMovementAndReloadButEndsWithTheObserversTurn() {
+		var plane = Spawn(human, "Fighter", HumanCityTile());
+		var target = LandAt(5);
+		plane.Recon(target);
+		human.tileKnowledge.RecomputeActiveTiles();
+		Assert.True(human.tileKnowledge.isActiveTile(target));
+		var restored = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(restored);
+		var observer = restored.GetPlayer(human.id);
+		var tile = restored.map.tileAt(target.XCoordinate, target.YCoordinate);
+		Assert.True(observer.tileKnowledge.isActiveTile(tile));
+		TurnHandling.OnEndTurn(observer);
+		Assert.False(observer.tileKnowledge.isActiveTile(tile));
+		Assert.True(observer.tileKnowledge.isTileKnown(tile));
+	}
+
+	[Fact]
+	public async Task SpareFighterSpotsForASameTurnStrikeWithoutGivingUpAirCover() {
+		var bomber = Spawn(human, "Bomber", HumanCityTile());
+		var guard = Spawn(human, "Fighter", bomber.location);
+		var target = LandAt(5);
+		CityInteractions.BuildCity(target, enemy, "Front");
+		Spawn(enemy, "Infantry", target);
+		human.tileKnowledge.AddTileToKnown(target, true);
+		Assert.False(human.tileKnowledge.isActiveTile(target));
+		var assigned = new System.Collections.Generic.HashSet<MapUnit>();
+		await AirAI.SupportAssaults(human, assigned, [target]);
+		Assert.Empty(assigned);
+		guard.StartAirSuperiority();
+		var scout = Spawn(human, "Fighter", bomber.location);
+		await AirAI.SupportAssaults(human, assigned, [target]);
+		Assert.Contains(scout, assigned);
+		Assert.Contains(bomber, assigned);
+		Assert.True(bomber.hasAttackedThisTurn);
+		Assert.True(guard.onAirSuperiority);
+	}
+
+	[Fact]
+	public void UnknownCityDoesNotDirectReconOrRebasing() {
+		var scout = Spawn(human, "Fighter", HumanCityTile());
+		var target = LandAt(5);
+		CityInteractions.BuildCity(target, enemy, "Hidden");
+		human.tileKnowledge.knownTiles.Remove(target);
+		Assert.Null(AirAI.ReconTarget(human, scout, [enemy]));
+		human.tileKnowledge.AddTileToKnown(target, true);
+		Assert.Same(target, AirAI.ReconTarget(human, scout, [enemy]));
+	}
+
+	[Fact]
+	public async Task ConventionalMissileSupportsAnAssaultAgainstVisibleFlak() {
+		var missile = Spawn(human, "Cruise Missile", HumanCityTile());
+		var target = LandAt(3);
+		var defender = Spawn(enemy, "Infantry", target);
+		defender.unitType.airDefense = 5;
+		var assigned = new System.Collections.Generic.HashSet<MapUnit>();
+		Assert.Null(MissileAI.CruiseMissileTarget(gameData, human, missile, [enemy]));
+		human.tileKnowledge.AddTileToKnown(target, true);
+		await AirAI.SupportAssaults(human, assigned, [target]);
+		Assert.Empty(assigned);
+		Spawn(human, "Fighter", HumanCityTile()).Recon(target);
+		await AirAI.SupportAssaults(human, assigned, [target]);
+		Assert.Contains(missile, assigned);
+		Assert.DoesNotContain(missile, human.units);
 	}
 
 	[Fact]

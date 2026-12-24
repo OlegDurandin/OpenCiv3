@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using C7Engine;
+using C7Engine.AI;
 using C7GameData;
+using C7GameData.Save;
 using EngineTests.Utils;
 using Xunit;
 
@@ -159,6 +161,38 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void CounterPricesTheExistingItemsWithoutChangingTheDraft() {
+		GiveSources(sellerCapital, wine, 2);
+		buyer.gold = 500;
+		TradeOffer bid = new() { gold = 5 };
+		TradeOffer ask = new() { resources = { wine }, gold = 10 };
+
+		var quote = Negotiation.CounterOffer(gameData, seller, buyer, bid, ask).Value;
+
+		Assert.Equal(ask.GoldEquivalentFor(gameData, seller) - 10, quote.otherGives.gold);
+		Assert.Null(quote.aiGives.gold);
+		Assert.Contains(wine, quote.aiGives.resources);
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, quote.otherGives, quote.aiGives));
+		quote.aiGives.resources.Clear();
+		Assert.Contains(wine, ask.resources);
+		Assert.Equal(10, ask.gold);
+		Assert.Equal(5, bid.gold);
+		Assert.Equal(500, buyer.gold);
+	}
+
+	[Fact]
+	public void CounterCannotPromiseUntrustedCreditOrAnUnaffordablePrice() {
+		buyer.gold = 0;
+		buyer.dealsBroken = 1;
+		seller.gold = 100;
+		TradeOffer credit = new() { goldPerTurn = 5 };
+		TradeOffer goods = new() { resources = { wine } };
+		Assert.Null(Negotiation.WhatWillYouGive(gameData, seller, buyer, credit));
+		Assert.Null(Negotiation.CounterOffer(gameData, seller, buyer, credit, goods));
+		Assert.Null(Negotiation.CounterOffer(gameData, seller, buyer, new(), goods));
+	}
+
+	[Fact]
 	public void AskedWhatItWantsTheAIAsksForEnough() {
 		GiveSources(sellerCapital, wine, 2);
 		GiveSources(buyerCapital, silk, 2);
@@ -279,6 +313,79 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		Assert.False(Has(buyerCapital, wine));
 	}
 
+	private void SetUpReparations() {
+		seller.taxRate = 10;
+		seller.scienceRate = 0;
+		seller.gold = 15;
+		buyer.gold = 0;
+		PlayerRelationship.DeclareWar(buyer, seller, false, gameData.turn, gameData.turn);
+		gameData.turn += 30;
+		seller.playerRelationships[buyer.id].citiesLostThisWar = 1;
+		// Isolate payment terms from leader personality and initial forces.
+		foreach (var (a, b) in new[] { (buyer, seller), (seller, buyer) }) {
+			a.playerRelationships[b.id].attitudeMemory -= Attitude.Points(a, b, gameData);
+		}
+		Assert.Equal(30, PeaceTalks.Price(buyer, seller, gameData));
+		Assert.Equal(-30, PeaceTalks.Price(seller, buyer, gameData));
+		Assert.True(Trade.MaxGoldPerTurn(seller) >= 2);
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void PeaceCanCombineCashAndAffordableInstallments(bool payerInitiates) {
+		SetUpReparations();
+		PlayerAI.MaybeMakePeaceWithOtherAIs(payerInitiates ? seller : buyer, gameData);
+		Assert.True(PlayerRelationship.AtPeace(seller, buyer));
+		Assert.Equal(5, seller.gold);
+		Assert.Equal(10, buyer.gold);
+		Assert.Equal(1, seller.AggregateFlows().toOtherCivs);
+		Assert.Equal(1, buyer.AggregateFlows().fromOtherCivs);
+		gameData.turn += Trade.DealDuration(gameData);
+		Trade.ExpireDeals(gameData);
+		Assert.Equal(0, seller.AggregateFlows().toOtherCivs);
+		Assert.Equal(0, buyer.AggregateFlows().fromOtherCivs);
+		Assert.True(PlayerRelationship.AtPeace(seller, buyer));
+	}
+
+	[Fact]
+	public void PeaceCreditNeedsTrustAndCannotRoundUpOrExhaustIncome() {
+		SetUpReparations();
+		Assert.Null(PeaceTalks.Payment(seller, buyer, 18, gameData));
+		int allIncome = Trade.MaxGoldPerTurn(seller) * Trade.DealDuration(gameData);
+		Assert.Null(PeaceTalks.Payment(seller, buyer, allIncome, gameData));
+		seller.dealsBroken = 1;
+		PlayerAI.MaybeMakePeaceWithOtherAIs(seller, gameData);
+		Assert.True(PlayerRelationship.AtWar(seller, buyer));
+		Assert.Equal(15, seller.gold);
+		Assert.False(buyer.WouldAcceptDealFrom(gameData, seller,
+			new TradeOffer { partOfPeaceTreaty = true, gold = 10, goldPerTurn = 1 },
+			new TradeOffer { partOfPeaceTreaty = true }));
+		seller.gold = 30;
+		PlayerAI.MaybeMakePeaceWithOtherAIs(seller, gameData);
+		Assert.True(PlayerRelationship.AtPeace(seller, buyer));
+		Assert.Equal(30, buyer.gold);
+	}
+
+	[Fact]
+	public void HumanGetsAQuoteWithoutAnAutomaticSettlement() {
+		SetUpReparations();
+		seller.isHuman = true;
+		var offer = PlayerAI.PeaceOfferFor(buyer, seller, gameData).Value;
+		Assert.Equal(10, offer.aiWants.gold);
+		Assert.Equal(1, offer.aiWants.goldPerTurn);
+		Assert.True(buyer.WouldAcceptDealFrom(gameData, seller, offer.aiWants, offer.aiGives));
+		TradeOffer peace = new() { partOfPeaceTreaty = true };
+		var quote = Negotiation.CounterOffer(gameData, buyer, seller, peace, peace).Value;
+		Assert.Equal(offer.aiWants.gold, quote.otherGives.gold);
+		Assert.Equal(offer.aiWants.goldPerTurn, quote.otherGives.goldPerTurn);
+		Assert.Null(peace.goldPerTurn);
+		PlayerAI.MaybeMakePeaceWithOtherAIs(buyer, gameData);
+		PlayerAI.MaybeMakePeaceWithOtherAIs(seller, gameData);
+		Assert.True(PlayerRelationship.AtWar(seller, buyer));
+		Assert.Equal(15, seller.gold);
+	}
+
 	[Fact]
 	public void GoldPerTurnIsPaidForTheLengthOfTheDeal() {
 		TradeOffer payment = new() { goldPerTurn = 5 };
@@ -375,6 +482,87 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		Assert.False(offer.IsEmpty());
 	}
 
+	private Resource StrategicSupply(Player consumer, City source) {
+		Resource input = new() { Key = "TEST_METAL", Name = "Metal", Category = ResourceCategory.STRATEGIC };
+		gameData.Resources.Add(input);
+		gameData.unitPrototypes.Add(new UnitPrototype {
+			name = "Armored guard", defense = 4, producibleBy = [consumer.civilization], requiredResources = [input],
+		});
+		GiveSources(source, input, 2);
+		return input;
+	}
+
+	[Fact]
+	public void ExclusiveSupplierChargesMoreOnlyForAUsableResource() {
+		var metal = StrategicSupply(buyer, sellerCapital);
+		int price = Trade.ResourceValue(gameData, metal, seller);
+		TradeOffer supply = new() { resources = { metal } };
+		TradeOffer cash = new() { gold = price };
+		buyer.gold = 500;
+		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, cash, supply));
+		var quote = Negotiation.CounterOffer(gameData, seller, buyer, cash, supply).Value;
+		Assert.Equal(price + Trade.DealDuration(gameData), quote.otherGives.gold);
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, quote.otherGives, quote.aiGives));
+		gameData.unitPrototypes.Last().requiredResources.Add(new Resource { Key = "TEST_FUEL" });
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, cash, supply));
+	}
+
+	[Fact]
+	public void AResourceSwapCompensatesTheMoreValuableSide() {
+		var metal = StrategicSupply(seller, buyerCapital);
+		GiveSources(sellerCapital, wine, 2);
+		seller.gold = 500;
+		buyer.gold = 0;
+		PlayerAI.AttemptResourceTrades(buyer, gameData);
+		Assert.True(Has(sellerCapital, metal));
+		Assert.True(Has(buyerCapital, wine));
+		Assert.Equal(40, buyer.gold);
+		Assert.Equal(460, seller.gold);
+	}
+
+	[Fact]
+	public void AIWillNotTradeAwayStrategicMetalForJustALuxury() {
+		var metal = StrategicSupply(seller, buyerCapital);
+		GiveSources(sellerCapital, wine, 2);
+		seller.gold = buyer.gold = 0;
+		seller.taxRate = 0;
+		seller.scienceRate = 10;
+		PlayerAI.AttemptResourceTrades(buyer, gameData);
+		Assert.False(Has(sellerCapital, metal));
+		Assert.False(Has(buyerCapital, wine));
+	}
+
+	[Fact]
+	public void APlannedOffensiveRulesOutSupplyCommitments() {
+		var metal = StrategicSupply(buyer, sellerCapital);
+		buyer.gold = 500;
+		seller.campaign = new CampaignPlan(buyer.id, buyerCapital.id, sellerCapital.id, gameData.turn, false);
+		PlayerAI.AttemptResourceTrades(buyer, gameData);
+		Assert.False(Has(buyerCapital, metal));
+		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, new TradeOffer { gold = 500 },
+			new TradeOffer { resources = { metal } }));
+		seller.campaign = null;
+		PlayerAI.AttemptResourceTrades(buyer, gameData);
+		Assert.True(Has(buyerCapital, metal));
+	}
+
+	[Fact]
+	public void ReliableBuyerCanFinanceAGapWithoutSpendingItsEntireSurplus() {
+		GiveSources(sellerCapital, wine, 2);
+		buyer.scienceRate = 0;
+		buyer.taxRate = 10;
+		buyer.gold = 20;
+		Assert.True(Trade.MaxGoldPerTurn(buyer) >= 2);
+		buyer.dealsBroken = 1;
+		PlayerAI.AttemptResourceTrades(buyer, gameData);
+		Assert.False(Has(buyerCapital, wine));
+		buyer.dealsBroken = 0;
+		PlayerAI.AttemptResourceTrades(buyer, gameData);
+		Assert.True(Has(buyerCapital, wine));
+		Assert.Equal(1, buyer.AggregateFlows().toOtherCivs);
+		Assert.Equal(0, buyer.gold);
+	}
+
 	[Fact]
 	public void AIsSwapResourcesTheyLack() {
 		GiveSources(sellerCapital, wine, 2);
@@ -429,6 +617,145 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		PlayerAI.MaybeEstablishEmbassy(seller, gameData);
 
 		Assert.True(Treaties.HasEmbassy(seller, buyer) || Treaties.HasEmbassy(seller, stranger));
+	}
+
+	private void SetUpEmbargo(bool atWar = true) {
+		stranger.EnsureRelationshipExists(buyer);
+		stranger.playerRelationships[seller.id].hasEmbassy = true;
+		KnowTech(stranger, t => t.EnablesTradeEmbargoes);
+		stranger.gold = 500;
+		seller.playerRelationships[buyer.id].attitudeMemory = 20;
+		stranger.playerRelationships[buyer.id].attitudeMemory = 20;
+		if (atWar) stranger.DeclareWarOn(buyer, gameData.turn);
+	}
+
+	private Resource SetUpSpaceRace(int completed) {
+		gameData.victoryConditions.AllowSpaceRaceVictory = true;
+		var uranium = gameData.Resources.Single(r => r.Key == "Uranium");
+		foreach (var p in new[] { seller, buyer, stranger })
+			p.knownTechs.Add(uranium.Prerequisite);
+		GiveSources(sellerCapital, uranium, 2);
+		buyer.spaceshipParts.AddRange(SpaceRace.Parts(gameData).OrderBy(b => b.requiredResources.Contains(uranium))
+			.Take(completed).Select(b => b.name));
+		return uranium;
+	}
+
+	[Fact]
+	public void TradeRefusesOnlyInputsForAnUnfinishedLeadingShip() {
+		var uranium = SetUpSpaceRace(8);
+		var part = SpaceRace.Parts(gameData).First(b => !SpaceRace.HasPart(buyer, b));
+		seller.knownTechs.Add(part.requiredTech.id);
+		var supply = new TradeOffer { resources = { uranium } };
+		var cash = new TradeOffer { gold = 10000 };
+		Assert.Null(EconomicAI.ResourceDeal(seller, buyer, uranium, gameData));
+		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, cash, supply));
+		Assert.True(EconomicAI.WithholdTech(seller, buyer, part.requiredTech, gameData));
+		Assert.False(EconomicAI.WithholdResource(seller, buyer, wine, gameData));
+		Assert.False(EconomicAI.WithholdResource(seller, buyer, gameData.Resources.Single(r => r.Key == "Rubber"), gameData));
+		SpaceRace.OnCapitalLost(gameData, buyer, stranger);
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, cash, supply));
+	}
+
+	[Theory]
+	[InlineData("early")]
+	[InlineData("tied")]
+	[InlineData("second")]
+	[InlineData("disabled")]
+	[InlineData("locked")]
+	[InlineData("human seller")]
+	public void NoDenialOutsideACompetitiveLaunchThreat(string reason) {
+		var uranium = SetUpSpaceRace(reason == "early" ? 4 : 8);
+		switch (reason) {
+			case "tied": seller.spaceshipParts.AddRange(buyer.spaceshipParts); break;
+			case "second": stranger.spaceshipParts.AddRange(SpaceRace.Parts(gameData).Take(9).Select(b => b.name)); break;
+			case "disabled": gameData.victoryConditions.AllowSpaceRaceVictory = false; break;
+			case "locked": seller.alliance = buyer.alliance = new Alliance(1, "League"); break;
+			case "human seller": seller.isHuman = true; break;
+		}
+		Assert.False(EconomicAI.WithholdResource(seller, buyer, uranium, gameData));
+	}
+
+	[Theory]
+	[InlineData("ship input", true)]
+	[InlineData("domestic source", false)]
+	[InlineData("locked supplier", false)]
+	[InlineData("luxury", false)]
+	public void PeacefulEmbargoMustDelayALaunch(string reason, bool expected) {
+		var uranium = SetUpSpaceRace(8);
+		var resource = reason == "luxury" ? wine : uranium;
+		GiveSources(sellerCapital, resource, 2);
+		buyer.ExecuteDeal(gameData, seller, new TradeOffer { resources = { resource } }, new TradeOffer { goldPerTurn = 1 });
+		if (reason == "domestic source") GiveSources(buyerCapital, uranium, 1);
+		if (reason == "locked supplier") seller.alliance = buyer.alliance = new Alliance(1, "League");
+		SetUpEmbargo(atWar: false);
+		Assert.True(Has(buyerCapital, resource));
+		PlayerAI.MaybeMakeAgreementWithAIs(stranger, gameData);
+		Assert.Equal(expected, Treaties.Embargoed(seller, buyer));
+		Assert.Equal(!expected, Has(buyerCapital, resource));
+		Assert.True(stranger.IsAtPeaceWith(buyer));
+	}
+
+	[Fact]
+	public void EmbargoCompensatesSupplierAndEndsOnlyLinkedPaymentsAfterReload() {
+		var metal = StrategicSupply(buyer, sellerCapital);
+		buyer.ExecuteDeal(gameData, seller, new TradeOffer { resources = { metal } }, new TradeOffer { goldPerTurn = 2 });
+		buyer.ExecuteDeal(gameData, seller, new TradeOffer(), new TradeOffer { goldPerTurn = 3 });
+		var save = new SaveGame();
+		foreach (var (a, b) in new[] { (buyer, seller), (seller, buyer) }) {
+			save.Players.Add(new SavePlayer { playerRelationships = { [b.id.ToString()] = a.playerRelationships[b.id] } });
+		}
+		var loaded = save.Clone();
+		buyer.playerRelationships[seller.id] = loaded.Players[0].playerRelationships[seller.id.ToString()];
+		seller.playerRelationships[buyer.id] = loaded.Players[1].playerRelationships[buyer.id.ToString()];
+		SetUpEmbargo();
+		gameData.turn += 5;
+		Assert.True(Has(buyerCapital, metal));
+		Assert.Equal(5, buyer.AggregateFlows().toOtherCivs);
+		int before = seller.gold;
+		var signed = PlayerAI.MaybeMakeAgreementWithAIs(stranger, gameData);
+		Assert.Same(buyer, signed.embargoAgainst);
+		Assert.Equal(before + 30, seller.gold);
+		Assert.Equal(470, stranger.gold);
+		Assert.True(Treaties.Embargoed(seller, buyer));
+		Assert.False(Has(buyerCapital, metal));
+		Assert.Equal(3, buyer.AggregateFlows().toOtherCivs);
+		Assert.Equal(3, seller.AggregateFlows().fromOtherCivs);
+		PlayerRelationship.SignPeaceAfterWar(stranger, buyer, gameData);
+		Treaties.ReviewAgreements(stranger, gameData);
+		Assert.True(Treaties.Embargoed(seller, buyer));
+		gameData.turn += Trade.DealDuration(gameData);
+		Treaties.ReviewAgreements(stranger, gameData);
+		Assert.False(Treaties.Embargoed(seller, buyer));
+	}
+
+	[Theory]
+	[InlineData("no trade")]
+	[InlineData("domestic source")]
+	[InlineData("too expensive")]
+	[InlineData("human supplier")]
+	public void NoEmbargoWithoutAnAffordableEffectiveSupplyCut(string reason) {
+		var metal = StrategicSupply(buyer, sellerCapital);
+		if (reason != "no trade") {
+			buyer.ExecuteDeal(gameData, seller, new TradeOffer { resources = { metal } },
+				new TradeOffer { goldPerTurn = reason == "too expensive" ? 8 : 1 });
+		}
+		if (reason == "domestic source") GiveSources(buyerCapital, metal, 1);
+		if (reason == "human supplier") seller.isHuman = true;
+		SetUpEmbargo();
+		PlayerAI.MaybeMakeAgreementWithAIs(stranger, gameData);
+		Assert.False(Treaties.Embargoed(seller, buyer));
+		Assert.Equal(500, stranger.gold);
+	}
+
+	[Fact]
+	public void AISupplierRefusesAnEmbargoThatCutsItsOwnCriticalImport() {
+		var metal = StrategicSupply(seller, buyerCapital);
+		seller.ExecuteDeal(gameData, buyer, new TradeOffer { resources = { metal } }, new TradeOffer());
+		SetUpEmbargo();
+		TradeOffer embargo = new() { embargoAgainst = buyer };
+		Assert.Null(Treaties.Price(seller, stranger, embargo, gameData));
+		GiveSources(sellerCapital, metal, 1);
+		Assert.NotNull(Treaties.Price(seller, stranger, embargo, gameData));
 	}
 
 	[Fact]

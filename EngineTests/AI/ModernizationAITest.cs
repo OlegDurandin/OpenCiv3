@@ -36,6 +36,46 @@ public class ModernizationAITest : IClassFixture<SaveGameFixture> {
 	private UnitPrototype Unit(string name) => game.unitPrototypes.Single(u => u.name == name);
 
 	[Fact]
+	public void NuclearProjectNeedsWarAnIndustrialBaseAndBothResources() {
+		var project = game.Buildings.Single(ModernizationAI.OpensNuclearProgram);
+		var missile = Unit("ICBM");
+		var factory = game.Buildings.Single(b => b.name == "Factory");
+		factory.productionBonus = 25;
+		capital.AddBuilding(factory);
+		capital.AddUnit(Unit("Infantry"), game);
+		capital.location.Resource = game.Resources.Single(r => r.Key == "Uranium");
+		game.InvalidateCachedTradeNetwork();
+		Assert.False(ModernizationAI.CanUseNuclearProgram(capital, project, game));
+		var mine = capital.location.neighbors.Values.First(t => t.IsLand() && t.OwningPlayer() == ai);
+		mine.Resource = game.Resources.Single(r => r.Key == "Aluminum");
+		mine.overlays.Add(game.Terraforms.First(t => t.ProvidesRoad()).Improvement);
+		game.InvalidateCachedTradeNetwork();
+		Assert.True(ModernizationAI.CanUseNuclearProgram(capital, project, game));
+		Assert.True(ChooseProducible.Score(capital, ai, project) < -1000);
+		var rival = game.players.Single(p => p.isHuman);
+		ai.EnsureRelationshipExists(rival);
+		rival.DeclareWarOn(ai, game.turn);
+		Assert.True(ChooseProducible.Score(capital, ai, project) > 0);
+		Assert.False(missile.CanProduce(capital, capital.GetAccessibleResources(game)));
+		capital.SetItemBeingProduced(project);
+		capital.SetStoredShields(ai.ShieldCost(project));
+		capital.HandleCityProduction(game);
+		Assert.True(missile.CanProduce(capital, capital.GetAccessibleResources(game)));
+		Assert.True(ChooseProducible.Score(capital, ai, missile) > 0);
+		int turn = game.turn;
+		game.turn = game.timeOptions.turnLimit - 1;
+		Assert.True(ChooseProducible.Score(capital, ai, missile) < -1000);
+		game.turn = turn;
+
+		// Let the city's normal production choices run after the wonder.
+		for (int i = 0; i < 50 && !ai.units.Any(u => u.unitType.nuclearWeapon); i++) {
+			game.turn++;
+			capital.HandleCityProduction(game);
+		}
+		Assert.Contains(ai.units, u => u.unitType.nuclearWeapon);
+	}
+
+	[Fact]
 	public void AirOrdersRequireGroundDefenseAndCountAircraftAlreadyOnOrder() {
 		var fighter = Unit("Fighter");
 		var bomber = Unit("Bomber");
@@ -66,6 +106,27 @@ public class ModernizationAITest : IClassFixture<SaveGameFixture> {
 		Assert.Same(capital.location, C7Engine.AI.UnitAI.AirAI.PatrolBase(ai, plane));
 		plane.Rebase(capital.location);
 		Assert.Null(C7Engine.AI.UnitAI.AirAI.PatrolBase(ai, ai.units.Last()));
+	}
+
+	[Fact]
+	public void AirThreatIncreasesAirDefensePriorityOnlyInRangeAndInSight() {
+		var enemy = game.players.Single(p => p.isHuman);
+		ai.EnsureRelationshipExists(enemy);
+		enemy.DeclareWarOn(ai, game.turn);
+		capital.AddUnit(Unit("Infantry"), game);
+		var baseTile = game.map.tiles.First(t => t.IsLand() && t.DistanceTo(capital.location) == 4);
+		var bomber = game.SpawnUnit(enemy, Unit("Bomber"), baseTile);
+		bomber.unitType.operationalRange = 4;
+		var battery = game.Buildings.First(b => b.airPower > 0);
+		var flak = Unit("Mobile SAM");
+		ai.tileKnowledge.activeTiles.Remove(baseTile);
+		var baseScore = ChooseProducible.Score(capital, ai, battery);
+		var mobileScore = ChooseProducible.Score(capital, ai, flak);
+		ai.tileKnowledge.activeTiles.Add(baseTile);
+		Assert.True(ChooseProducible.Score(capital, ai, battery) > baseScore);
+		Assert.True(ChooseProducible.Score(capital, ai, flak) > mobileScore);
+		bomber.unitType.operationalRange = 3;
+		Assert.Equal(baseScore, ChooseProducible.Score(capital, ai, battery));
 	}
 
 	[Fact]

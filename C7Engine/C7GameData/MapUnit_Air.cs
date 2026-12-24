@@ -55,7 +55,7 @@ public partial class MapUnit {
 		}
 		Wake();
 		EndMission();
-		owner.tileKnowledge.AddTilesToKnown(tile.GetTilesWithinRankDistance(1).Where(Tile.IsTileValid), recomputeActiveTiles: true);
+		owner.tileKnowledge.RevealByAir(tile.GetTilesWithinRankDistance(1).Where(Tile.IsTileValid));
 	}
 
 	public bool CanStartAirSuperiority() {

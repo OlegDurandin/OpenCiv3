@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using C7Engine;
 using C7Engine.AI;
-using C7Engine.AI;
 using C7GameData;
 using C7GameData.Save;
 using EngineTests.Utils;
@@ -116,6 +115,59 @@ public class SpaceRaceTest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		plan.ScheduleLaunch(racer, gameData);
 		Assert.NotNull(Assert.IsType<Building>(capital.itemBeingProduced).spaceshipPart);
 		Assert.NotSame(factory.itemBeingProduced, capital.itemBeingProduced);
+	}
+
+	[Fact]
+	public void FinalTurnRushRequiresTheFullEmptyBoxPriceAndKeepsTheReserve() {
+		racer.isHuman = false;
+		racer.government = gameData.governments.Single(g => g.name == "Republic");
+		var part = Parts.First();
+		racer.spaceshipParts.AddRange(Parts.Skip(1).Select(p => p.name));
+		capital.SetItemBeingProduced(gameData.Inflows.First());
+		capital.AddUnit(gameData.unitPrototypes.Single(t => t.name == "Infantry"), gameData);
+		capital.location.Resource = Assert.Single(part.requiredResources);
+		gameData.InvalidateCachedTradeNetwork();
+		gameData.turn = gameData.timeOptions.turnLimit - 1;
+		int price = 2 * racer.ShieldCost(part) * gameData.rules.ShieldValueInGold;
+		racer.gold = price - 1;
+		var plan = VictoryPlan.Evaluate(racer, gameData);
+		plan.ScheduleLaunch(racer, gameData);
+		Assert.IsType<Inflow>(capital.itemBeingProduced);
+		racer.gold = price + 500;
+		plan.ScheduleLaunch(racer, gameData);
+		Assert.Same(part, capital.itemBeingProduced);
+		Assert.Equal(500, racer.gold);
+		capital.HandleCityProduction(gameData);
+		Assert.Same(racer, gameData.winner);
+	}
+
+	[Fact]
+	public void SlowTownLeavesApolloForAnAvailableFactoryWithAluminum() {
+		racer.isHuman = false;
+		factory.RemoveBuilding(factory.constructed_buildings.Single(b => b.building == Apollo));
+		var industry = gameData.Buildings.Single(b => b.name == "Factory");
+		industry.productionBonus = 5;
+		factory.AddBuilding(industry);
+		factory.AddUnit(gameData.unitPrototypes.Single(t => t.name == "Infantry"), gameData);
+		factory.SetItemBeingProduced(gameData.Inflows.First());
+		factory.location.Resource = Assert.Single(Apollo.requiredResources);
+		gameData.InvalidateCachedTradeNetwork();
+		Assert.True(VictoryPlan.TimelyProject(factory, Apollo, gameData));
+		Assert.False(VictoryPlan.TimelyProject(capital, Apollo, gameData));
+		factory.isInCivilDisorder = true;
+		Assert.True(VictoryPlan.TimelyProject(capital, Apollo, gameData));
+	}
+
+	[Fact]
+	public void ApolloRequiresEnoughTimeToFinishWithoutBuyingAWonder() {
+		racer.isHuman = false;
+		racer.gold = 10000;
+		var turns = capital.TurnsToProduce(Apollo);
+		Assert.True(turns > 1);
+		gameData.turn = gameData.timeOptions.turnLimit - turns;
+		Assert.True(VictoryPlan.TimelyProject(capital, Apollo, gameData));
+		gameData.turn++;
+		Assert.False(VictoryPlan.TimelyProject(capital, Apollo, gameData));
 	}
 
 	[Fact]

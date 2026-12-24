@@ -77,6 +77,11 @@ namespace C7GameData {
 				&& !worldMap && !territoryMap && contacts.Count == 0 && cities.Count == 0 && workers.Count == 0;
 		}
 
+		// In mixed deals the payment might cover permanent items as well.
+		internal bool OnlyResourcesAndGold() => !partOfPeaceTreaty && !HasAgreements()
+			&& techs.Count == 0 && !worldMap && !territoryMap && contacts.Count == 0
+			&& cities.Count == 0 && workers.Count == 0;
+
 		public bool HasAgreements() {
 			return rightOfPassage || mutualProtection || allianceAgainst != null || embargoAgainst != null;
 		}

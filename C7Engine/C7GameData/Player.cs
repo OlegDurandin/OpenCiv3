@@ -15,7 +15,8 @@ using static C7Engine.Translation;
 namespace C7GameData {
 
 	// Store IDs only. Units, routes and diplomatic constraints are re-evaluated each turn.
-	public sealed record CampaignPlan(ID Enemy, ID Objective, ID Muster, int Started, bool Overseas, bool Launched = false);
+	public sealed record CampaignPlan(ID Enemy, ID Objective, ID Muster, int Started, bool Overseas, bool Launched = false,
+		ID Beachhead = null, int? ObjectiveTurn = null);
 
 	public struct PlayerCommerceBreakdown {
 		public int corrupted;           // Amount of commerce lost directly to corruption
@@ -554,28 +555,11 @@ namespace C7GameData {
 		}
 
 		public bool WouldAcceptDealFrom(GameData gameData, Player other, TradeOffer theirOffer, TradeOffer ourOffer) {
-			// TODO: consider any factors like trade reputations here and culture groups
-			int theirGoldValue = theirOffer.GoldEquivalentFor(gameData, this);
-			int ourGoldValue = ourOffer.GoldEquivalentFor(gameData, this);
-			if ((theirOffer.partOfPeaceTreaty || ourOffer.partOfPeaceTreaty) && AtWar(this, other)) {
-				return PeaceTalks.Accepts(this, other, gameData, theirGoldValue, ourGoldValue);
-			}
-			// Only to make peace does an AI give up a city (see Trade.CitiesFor).
-			if (ourOffer.cities.Count > 0) {
-				return false;
-			}
-			if (Reputation.RefusesCredit(other, theirOffer)) {
-				return false;
-			}
-			TradeOffer agreements = theirOffer.HasAgreements() ? theirOffer : ourOffer;
-			if (agreements.HasAgreements()) {
-				int? price = Treaties.Price(this, other, agreements, gameData);
-				return price.HasValue && theirGoldValue - ourGoldValue >= price.Value;
-			}
-			return theirGoldValue >= ourGoldValue;
+			int? margin = Negotiation.RequiredMargin(gameData, this, other, theirOffer, ourOffer);
+			return margin.HasValue && theirOffer.GoldEquivalentFor(gameData, this) - ourOffer.GoldEquivalentFor(gameData, this) >= margin.Value;
 		}
 
-		public void ExecuteDeal(GameData gameData, Player other, TradeOffer theirOffer, TradeOffer ourOffer) {
+		public void ExecuteDeal(GameData gameData, Player other, TradeOffer theirOffer, TradeOffer ourOffer, bool tribute = false) {
 			log.Information($"Executing trade between {this} and {other}");
 			log.Information($"  {this} gives {ourOffer.ToString()}, worth {ourOffer.GoldEquivalentFor(gameData, other)} gold");
 			log.Information($"  {other} gives {theirOffer.ToString()}, worth {theirOffer.GoldEquivalentFor(gameData, this)} gold)");
@@ -595,15 +579,19 @@ namespace C7GameData {
 			other.AcquireTechs(gameData, ourOffer.techs);
 			this.AcquireTechs(gameData, theirOffer.techs);
 
-			Trade.Give(gameData, this, other, ourOffer);
-			Trade.Give(gameData, other, this, theirOffer);
+			bool supplyDeal = ourOffer.OnlyResourcesAndGold() && theirOffer.OnlyResourcesAndGold();
+			Trade.Give(gameData, this, other, ourOffer, supplyDeal && theirOffer.resources.Count > 0);
+			Trade.Give(gameData, other, this, theirOffer, supplyDeal && ourOffer.resources.Count > 0);
 
 			TradeOffer agreements = theirOffer.HasAgreements() ? theirOffer : ourOffer;
 			if (agreements.HasAgreements()) {
 				Treaties.Sign(gameData, this, other, agreements);
 			}
 
-			Attitude.OnDeal(gameData, this, other, theirOffer, ourOffer);
+			// A coerced payment is not a gift.
+			if (!tribute) {
+				Attitude.OnDeal(gameData, this, other, theirOffer, ourOffer);
+			}
 		}
 
 		public int EstimateTurnsToResearch(GameData gameData, Tech tech) {

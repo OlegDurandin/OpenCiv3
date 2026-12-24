@@ -326,8 +326,9 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 		attacker.DeclareWarOn(victim, 0);
 		Tile next = location.neighbors.Values.First(t => t.IsLand() && t.cityAtTile == null);
 		MapUnit warrior = gameData.SpawnUnit(attacker, Proto("Warrior"), next);
-		warrior.hitPointsRemaining = 1000;
 		warrior.OnBeginTurn();
+		// BeginTurn clamps health. Give the attacker the test advantage afterwards.
+		warrior.hitPointsRemaining = 1000;
 
 		await warrior.Move(next.DirectionTo(location));
 		Assert.Equal(location, warrior.location);

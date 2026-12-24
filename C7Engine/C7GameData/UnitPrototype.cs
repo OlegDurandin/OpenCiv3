@@ -1,6 +1,4 @@
 using System.Collections.Generic;
-using System.Runtime.InteropServices.JavaScript;
-using Serilog;
 
 namespace C7GameData {
 	using System;
@@ -417,28 +415,6 @@ namespace C7GameData {
 			return instance;
 		}
 
-		/// Immediate upgrade target, given a civilization.
-		private UnitPrototype GetUnitUpgrade(Civilization civ) {
-			var match = upgradesTo.Where(x => x.producibleBy.Contains(civ)).ToList();
-			if (match.Count > 1)
-				Log.Warning($"Unexpected upgrade chain: more than one valid target for upgrading {name} with {civ.name}.");
-			return match.FirstOrDefault();
-		}
-
-		/// The upgrade chain: a unit upgrade series as an ordered collection of unit prototypes,
-		/// for a particular civilization, starting from this unit.
-		///
-		/// Note: must be unique and stable: in-game every unit has at most one direct upgrade target.
-		private List<UnitPrototype> GetUpgradeChain(Civilization civ) {
-			var chain = new List<UnitPrototype>();
-			var current = this.GetUnitUpgrade(civ);
-			while (current != null) {
-				chain.Add(current);
-				current = current.GetUnitUpgrade(civ);
-			}
-			return chain;
-		}
-
 		/// Whether a given city can produce this unit, given available resources.
 		public bool CanProduce(City city, HashSet<Resource> accessibleResources) {
 			var civ = city.owner.civilization;
@@ -499,63 +475,32 @@ namespace C7GameData {
 			return true;
 		}
 
-		/// The "true" upgrade for any given in-game unit. The unique unit prototype available to
-		/// this unit for this civ, in this city, with the given resources.
+		// BIQ imports combine the direct upgrades of all civilizations. Two entries
+		// can belong to the same chain, even in reverse order in the save file.
 		public UnitPrototype GetProducibleUpgrade(City city, HashSet<Resource> accessibleResources) {
-			var civ = city.owner.civilization;
-
-			var unitUpgradeChain = this.GetUpgradeChain(civ);
-			if (!unitUpgradeChain.Any())
+			if (upgradesTo.Count == 0)
 				return null;
 
-			// We expand the upgrade chain with "siblings", units that join the chain from nearby "branches"
-			var potentialUnits = this.GetUnitsThatUpgradeTo(this.upgradesTo);
-			var units = unitUpgradeChain.Union(potentialUnits);
+			var civ = city.owner.civilization;
+			HashSet<UnitPrototype> visited = [this];
 
-			// Filter down to units we can produce
-			var producibleUnits = units.Where(uu =>
-				uu.MeetsProductionRequirements(city, accessibleResources)
-				&& uu.producibleBy.Contains(civ)
-			).ToList();
+			UnitPrototype FindUpgrade(UnitPrototype source) {
+				foreach (var target in source.upgradesTo) {
+					if (!target.producibleBy.Contains(civ) || !visited.Add(target))
+						continue;
 
-			// Select the best unit we can upgrade to. Say we are upgrading a Warrior: if Medieval Infantry
-			// is available, we don't want to upgrade to a mere Swordsman.
-			var unitUpgrade = SortInUpgradeOrder(producibleUnits).LastOrDefault();
+					// Prefer a later upgrade. Only the final unit needs its
+					// resources and technology, so a missing step can be skipped.
+					var later = FindUpgrade(target);
+					if (later != null)
+						return later;
+					if (!target.unproducible && target.MeetsProductionRequirements(city, accessibleResources))
+						return target;
+				}
+				return null;
+			}
 
-			return unitUpgrade;
-		}
-
-		// For example, if we want to check if the Trebuchet is obsolete for the Koreans,
-		// what we can do, because we don't want to hardcode anywhere that
-		// the Hwacha is the "replacement" to the Cannon (which is Trebuchet's upgrade)
-		// we can check if the upgrade (Artillery) of the upgrade (Cannon) of our unit (Trebuchet)
-		// has other units that upgrade to it and are available to the Koreans.
-		// This is how we get that, since we can build a Hwacha,
-		// which upgrades to Artillery, that the Trebuchet is obsolete.
-		private List<UnitPrototype> GetUnitsThatUpgradeTo(ICollection<UnitPrototype> units) {
-			var unitProtos = EngineStorage.gameData.unitPrototypes;
-
-			HashSet<UnitPrototype> upgradeUpgrades = (units ?? [])
-				.SelectMany(x => x.upgradesTo ?? [])
-				.ToHashSet();
-
-			List<UnitPrototype> allUnits = unitProtos.Where(p
-					=> (p.upgradesTo ?? []).Intersect(upgradeUpgrades).Any())
-				.Except([this])
-				.ToList();
-
-			return allUnits;
-		}
-
-		/// Sort by the upgrade relation: if a upgrades to b, a is "smaller than" b
-		private List<UnitPrototype> SortInUpgradeOrder(IEnumerable<UnitPrototype> units) {
-			var sorted = units.ToList();
-			sorted.Sort((a, b) => {
-				if (a.upgradesTo.Contains(b)) return -1;
-				if (b.upgradesTo.Contains(a)) return 1;
-				return 0;
-			});
-			return sorted;
+			return FindUpgrade(this);
 		}
 	}
 }

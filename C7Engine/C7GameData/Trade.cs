@@ -116,11 +116,11 @@ public static class Trade {
 	public static int WorkerValue(MapUnit worker) => 3 * worker.unitType.shieldCost;
 
 	// Carries out what the giver promised the receiver, besides gold and techs.
-	public static void Give(GameData gameData, Player giver, Player receiver, TradeOffer offer) {
+	public static void Give(GameData gameData, Player giver, Player receiver, TradeOffer offer, bool paysForResources = false) {
 		int duration = DealDuration(gameData);
 		if (offer.goldPerTurn is int gpt && gpt > 0) {
 			PlayerRelationship.RegisterMultiTurnDeal(giver, receiver, new MultiTurnDeal(DealType.Gold, DealSubType.GoldPerTurn,
-				DealDetails.Outbound, gpt, null, duration, gameData.turn));
+				DealDetails.Outbound, gpt, null, duration, gameData.turn, paysForResources: paysForResources));
 		}
 
 		foreach (Resource r in offer.resources) {
@@ -276,7 +276,8 @@ public static class Trade {
 				relationship.multiTurnDeals.Remove(deal);
 				if (other != null && other.playerRelationships.TryGetValue(payer.id, out PlayerRelationship theirs)) {
 					MultiTurnDeal counterpart = theirs.multiTurnDeals.FirstOrDefault(d => d.dealSubType == DealSubType.GoldPerTurn
-						&& d.dealDetails == DealDetails.Inbound && d.goldPerTurn == deal.goldPerTurn && d.turnStartDeal == deal.turnStartDeal);
+						&& d.dealDetails == DealDetails.Inbound && d.goldPerTurn == deal.goldPerTurn
+						&& d.paysForResources == deal.paysForResources && d.turnStartDeal == deal.turnStartDeal);
 					theirs.multiTurnDeals.Remove(counterpart);
 				}
 				log.Information($"{payer} can't pay {other} {deal.goldPerTurn} gold per turn any more");

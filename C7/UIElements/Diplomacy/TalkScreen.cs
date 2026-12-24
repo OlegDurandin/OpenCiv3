@@ -12,11 +12,13 @@ public partial class TalkScreen : TextureRect {
 
 	// Whether we come back here after making a deal.
 	private bool afterDeal;
+	private readonly string reply;
 
-	public TalkScreen(ID humanPlayer, ID opponentPlayer, bool afterDeal = false) {
+	public TalkScreen(ID humanPlayer, ID opponentPlayer, bool afterDeal = false, string reply = null) {
 		this.humanPlayerId = humanPlayer;
 		this.opponentPlayerId = opponentPlayer;
 		this.afterDeal = afterDeal;
+		this.reply = reply;
 	}
 
 	public override void _Ready() {
@@ -75,7 +77,7 @@ public partial class TalkScreen : TextureRect {
 			GetParent<Diplomacy>().AddLeaderHeadAndLabel(this, opponentPlayer, humanPlayer, gD, fontTheme);
 			civNameText = Diplomacy.CivNameWithAttitude(opponentPlayer, humanPlayer, gD);
 			leaderName = TrName(opponentPlayer.civilization.leader);
-			greeting = Greeting(opponentPlayer, humanPlayer, gD, afterDeal);
+			greeting = reply ?? Greeting(opponentPlayer, humanPlayer, gD, afterDeal);
 			proposeText = LeaderLines.Reply("USERPROPOSAL", opponentPlayer, humanPlayer, gD,
 				Tr("We would like to propose a deal..."), word => word == "LEADER" ? leaderName : null);
 			goodbyeText = LeaderLines.Reply("USEREXIT", opponentPlayer, humanPlayer, gD,
@@ -129,7 +131,7 @@ public partial class TalkScreen : TextureRect {
 		EngineStorage.ReadGameData((GameData gD) => {
 			Player human = gD.GetPlayer(humanPlayerId);
 			Player opponent = gD.GetPlayer(opponentPlayerId);
-			if (Trespass.Trespassers(human, opponent).Count > 0) {
+			if (Trespass.VisibleTrespassers(human, opponent).Count > 0) {
 				Button leave = new();
 				leave.FocusMode = Control.FocusModeEnum.None;
 				leave.Text = Tr("Withdraw your troops from our territory!");
@@ -141,7 +143,8 @@ public partial class TalkScreen : TextureRect {
 						withdrew = Trespass.AskAIToLeave(data, data.GetPlayer(humanPlayerId), data.GetPlayer(opponentPlayerId));
 					});
 					if (withdrew) {
-						GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId);
+						GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId,
+							reply: Tr("We have ordered our troops to leave your territory."));
 					} else {
 						GetParent<Diplomacy>().Hide();
 					}

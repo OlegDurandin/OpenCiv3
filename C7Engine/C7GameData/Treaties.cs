@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using C7Engine;
+using C7Engine.AI;
 using Serilog;
 
 namespace C7GameData;
@@ -104,9 +105,52 @@ public static class Treaties {
 	}
 
 	// Whether the player is allied with anyone against the enemy.
-	public static bool HasAllianceAgainst(Player p, Player enemy) {
+	public static bool HasAllianceAgainst(Player p, Player enemy, int? bindingOnTurn = null) {
 		return p.playerRelationships.Values.Any(r =>
-			r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MilitaryAlliance && d.againstPlayer == enemy.id));
+			r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MilitaryAlliance && d.againstPlayer == enemy.id
+				&& (!bindingOnTurn.HasValue || CancellingBreaksIt(d, bindingOnTurn.Value))));
+	}
+
+	// Treat a rival as a military leader only when it clearly outmatches
+	// every power we know, including us. Unmet powers don't affect the vote.
+	internal static bool MilitaryLeader(GameData game, Player observer, Player enemy) {
+		float strength = enemy.CalculateMilitaryStrength();
+		if (!observer.playerRelationships.ContainsKey(enemy.id) || strength < 1.5 * observer.CalculateMilitaryStrength()) {
+			return false;
+		}
+		var others = game.GetKnownRivals(observer).Where(p => p != enemy && p.isIncludedInGame).ToList();
+		return others.Count > 0 && others.All(p => strength >= 1.5 * p.CalculateMilitaryStrength());
+	}
+
+	internal static bool NeedsAlly(GameData game, Player us, Player enemy) {
+		if (!HasAllianceAgainst(us, enemy)) {
+			return true;
+		}
+		if (!MilitaryLeader(game, us, enemy)) {
+			return false;
+		}
+		var allies = game.GetKnownRivals(us).Where(p => p.isIncludedInGame && AlliedAgainst(us, p, enemy)
+			&& PlayerRelationship.AtWar(p, enemy)).ToList();
+		return allies.Count < 2 && us.CalculateMilitaryStrength() + allies.Sum(p => p.CalculateMilitaryStrength())
+			< enemy.CalculateMilitaryStrength();
+	}
+
+	// Waive the normal fee for a first defensive pact. Each AI evaluates
+	// aggression from its own diplomatic history, independently of its partner.
+	private static bool NeedsProtection(GameData game, Player us, Player partner) {
+		if (us.dealsBroken > 0 || partner.dealsBroken > 0 || us.campaign != null
+				|| PlayerRelationship.IsInAnyWar(us, game.players) || PlayerRelationship.IsInAnyWar(partner, game.players)
+				|| us.playerRelationships.Values.Any(r => r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MutualProtectionPact)))
+			return false;
+		foreach (var rival in game.GetKnownRivals(us)) {
+			if (rival == partner || !rival.isIncludedInGame) continue;
+			var history = us.playerRelationships[rival.id];
+			if (history.warDeclarationCount == 0 && history.warDeclarationsWitnessed == 0) continue;
+			if (CanThreatenWar(game, us, rival) && CanThreatenWar(game, partner, rival)
+					&& MilitaryLeader(game, us, rival))
+				return true;
+		}
+		return false;
 	}
 
 	public static bool HasEmbargoAgainst(Player p, Player target) {
@@ -122,6 +166,16 @@ public static class Treaties {
 	};
 
 	public static bool IsAgreement(MultiTurnDeal deal) => AgreementTypes.Contains(deal.dealSubType);
+
+	// An ultimatum must not bypass a truce, a locked alliance or the
+	// promises the AI honors when deciding whether to join a war.
+	public static bool CanThreatenWar(GameData game, Player us, Player them) {
+		return us != them && !us.defeated && !them.defeated && !us.isBarbarians && !them.isBarbarians
+			&& !game.AreInLockedPeace(us, them)
+			&& PlayerRelationship.TryGetRelationship(us, them, out var relation) && !relation.AtWar()
+			&& AgreementsBrokenByWar(us, them, game.turn, false) == 0
+			&& !relation.multiTurnDeals.Any(d => d.TurnsRemaining(game.turn) > 0);
+	}
 
 	// The agreements in force between the two.
 	public static List<MultiTurnDeal> AgreementsBetween(Player a, Player b) {
@@ -188,7 +242,9 @@ public static class Treaties {
 				TradeOffer offer = OfferFor(agreement, gameData);
 				bool targetGone = (agreement.dealSubType == DealSubType.MilitaryAlliance || agreement.dealSubType == DealSubType.TradeEmbargo)
 					&& offer.allianceAgainst == null && offer.embargoAgainst == null;
-				if (targetGone || Price(ai, partner, offer, gameData) == null) {
+				bool warOver = offer.embargoAgainst is Player target && !PlayerRelationship.AtWar(ai, target)
+					&& !PlayerRelationship.AtWar(partner, target) && ai.campaign?.Enemy != target.id;
+				if (targetGone || warOver || Price(ai, partner, offer, gameData) == null) {
 					Cancel(gameData, ai, partner, agreement);
 					cancelled.Add((partner, agreement));
 				}
@@ -267,7 +323,8 @@ public static class Treaties {
 	private static void EndTradeBetween(Player a, Player b) {
 		foreach ((Player from, Player to) in new[] { (a, b), (b, a) }) {
 			if (PlayerRelationship.TryGetRelationship(from, to, out PlayerRelationship r)) {
-				r.multiTurnDeals.RemoveAll(d => d.dealSubType == DealSubType.ResourcePerTurn || d.dealSubType == DealSubType.LuxuryPerTurn);
+				r.multiTurnDeals.RemoveAll(d => d.dealSubType == DealSubType.ResourcePerTurn || d.dealSubType == DealSubType.LuxuryPerTurn
+					|| (d.dealSubType == DealSubType.GoldPerTurn && d.paysForResources));
 			}
 		}
 	}
@@ -330,15 +387,13 @@ public static class Treaties {
 			}
 			Player ally = gameData.players.Find(p => p.id == allyId);
 			foreach (MultiTurnDeal alliance in alliances) {
-				r.multiTurnDeals.Remove(alliance);
-				if (ally != null && ally.playerRelationships.TryGetValue(traitor.id, out PlayerRelationship theirs)) {
-					theirs.multiTurnDeals.Remove(alliance);
+				if (ally == null) {
+					r.multiTurnDeals.Remove(alliance);
+				} else {
+					// Match both copies after a reload and penalize only an
+					// early exit, just as for an explicit cancellation.
+					Cancel(gameData, traitor, ally, alliance);
 				}
-			}
-			if (ally != null) {
-				Attitude.OnAgreementBroken(traitor, ally, gameData.players);
-				Reputation.OnWordBroken(traitor, $"separate peace with {enemy}");
-				log.Information($"{traitor} made a separate peace with {enemy}, breaking its alliance with {ally}");
 			}
 		}
 	}
@@ -363,7 +418,7 @@ public static class Treaties {
 			if (!friendly) {
 				return null;
 			}
-			price += towardsThem == Attitude.Band.Gracious ? 0 : k;
+			price += towardsThem == Attitude.Band.Gracious || NeedsProtection(gameData, ai, other) ? 0 : k;
 		}
 
 		if (offer.allianceAgainst is Player enemy) {
@@ -373,18 +428,35 @@ public static class Treaties {
 				return null;
 			}
 			if (!PlayerRelationship.AtWar(ai, enemy)) {
-				double strength = Math.Log2(ai.CalculateMilitaryStrength() / enemy.CalculateMilitaryStrength());
-				if (strength < -1) {
+				// Joining under an alliance bypasses the normal reputation
+				// penalty. Don't use it to evade a truce or a live contract.
+				if (!CanThreatenWar(gameData, ai, enemy)) {
 					return null;
 				}
-				price += Attitude.Of(ai, enemy, gameData) == Attitude.Band.Furious ? 0 : k;
+				double strength = ai.CalculateMilitaryStrength();
+				double opposition = enemy.CalculateMilitaryStrength();
+				bool counterweight = PlayerRelationship.AtWar(other, enemy) && MilitaryLeader(gameData, ai, enemy)
+					&& strength >= 0.25 * opposition && strength + other.CalculateMilitaryStrength() >= 0.75 * opposition;
+				if (strength < opposition / 2 && !counterweight) {
+					return null;
+				}
+				price += Attitude.Of(ai, enemy, gameData) == Attitude.Band.Furious ? 0 : counterweight ? k / 2 : k;
 			}
 		}
 
 		if (offer.embargoAgainst is Player target) {
+			if (gameData.AreInLockedPeace(ai, target) || Coalition.SameSide(gameData, ai, target))
+				return null;
 			Attitude.Band towardsTarget = Attitude.Of(ai, target, gameData);
 			if (towardsTarget == Attitude.Band.Polite || towardsTarget == Attitude.Band.Gracious) {
 				return null;
+			}
+			// A blockade must not cripple our own production. Ask to be
+			// compensated for trade income sacrificed by the embargo.
+			if (EconomicAI.ReliesOnSupplier(gameData, ai, target)) return null;
+			if (PlayerRelationship.TryGetRelationship(ai, target, out var trade)) {
+				price += trade.multiTurnDeals.Where(d => d.paysForResources && d.dealDetails == DealDetails.Inbound)
+					.Sum(d => d.goldPerTurn * d.TurnsRemaining(gameData.turn));
 			}
 			price += towardsTarget == Attitude.Band.Cautious ? k / 2 : 0;
 		}

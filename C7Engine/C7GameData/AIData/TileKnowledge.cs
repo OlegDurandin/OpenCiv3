@@ -238,8 +238,28 @@ namespace C7GameData {
 			return list;
 		}
 
+		// Recon lasts through other missions and unit movement until the
+		// observing player's turn ends. The charted terrain stays known.
+		internal readonly HashSet<Tile> reconTiles = new();
+
+		internal void RevealByAir(IEnumerable<Tile> area) {
+			foreach (var tile in area) {
+				reconTiles.Add(tile);
+				AddTileToKnown(tile, false);
+				TileSeen(tile);
+			}
+			RecomputeActiveTiles();
+		}
+
+		internal void EndRecon() {
+			if (reconTiles.Count == 0) return;
+			reconTiles.Clear();
+			RecomputeActiveTiles();
+		}
+
 		public void RecomputeActiveTiles() {
 			activeTiles.Clear();
+			activeTiles.UnionWith(reconTiles);
 			foreach (Tile t in knownTiles) {
 				activeTiles.UnionWith(GetTilesVisibleFrom(t));
 			}

@@ -864,6 +864,34 @@ msgid "\"What will you give us for this?\""
 msgstr "«Что вы дадите нам за это?»"
 
 #: res://UIElements/Diplomacy/DealScreen.cs
+msgid "Take what you demanded. We will remember this."
+msgstr "Забирайте, что требовали. Мы этого не забудем."
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "Demand one immediate payment or item."
+msgstr "Потребуйте разовую выплату или один предмет."
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "A treaty or a recent ultimatum prevents this demand."
+msgstr "Ультиматум недоступен из-за договора или недавнего требования."
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "Threats damage relations and may provoke war."
+msgstr "Угрозы портят отношения и могут привести к войне."
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "Your counteroffer?"
+msgstr "Ваши условия?"
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "Restore my offer"
+msgstr "Вернуть мои условия"
+
+#: res://UIElements/Diplomacy/DealScreen.cs
+msgid "We cannot agree on a price for these terms."
+msgstr "На таких условиях мы не сойдёмся в цене."
+
+#: res://UIElements/Diplomacy/DealScreen.cs
 msgid "\"What do you want for this?\""
 msgstr "«Что вы хотите за это?»"
 
@@ -918,6 +946,18 @@ msgstr "мы давали {0}"
 #: res://Game_EmitMessages.cs
 msgid "they gave {0}"
 msgstr "они давали {0}"
+
+#: res://UIElements/Diplomacy/TalkScreen.cs
+msgid "We have ordered our troops to leave your territory."
+msgstr "Мы приказали войскам покинуть вашу территорию."
+
+#: res://Game_EmitMessages.cs
+msgid "Our repeated border violations have damaged relations."
+msgstr "Повторное нарушение границы ухудшило наши отношения."
+
+#: res://Game_EmitMessages.cs
+msgid "{0} of the {1} demands that we withdraw our troops under the terms of our agreement."
+msgstr "{0} ({1}) требует вывести наши войска согласно условиям договора."
 
 #. {0} is the leader, {1} the civilization (plural noun).
 #: res://Game_EmitMessages.cs

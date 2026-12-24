@@ -42,6 +42,67 @@ public class UnitUpgradeTest : IClassFixture<SaveGameFixture> {
 		return unit;
 	}
 
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void SpearmanFollowsRussianUpgradesRegardlessOfSaveOrder(bool reverse) {
+		human.civilization = gameData.civilizations.Single(c => c.name == "Russia");
+		var spear = Proto("Spearman");
+		if (reverse)
+			spear.upgradesTo.Reverse();
+		var iron = gameData.Resources.Single(r => r.Key == "Iron");
+		var saltpeter = gameData.Resources.Single(r => r.Key == "Saltpeter");
+
+		Learn("Bronze Working", "Feudalism");
+		Assert.Null(spear.GetProducibleUpgrade(city, []));
+		Assert.Equal(Proto("Pikeman"), spear.GetProducibleUpgrade(city, [iron]));
+		Assert.False(spear.CanProduce(city, [iron]));
+
+		Learn("Gunpowder");
+		Assert.Equal(Proto("Pikeman"), spear.GetProducibleUpgrade(city, [iron]));
+		Assert.Equal(Proto("Musketman"), spear.GetProducibleUpgrade(city, [saltpeter]));
+		Assert.Equal(Proto("Musketman"), spear.GetProducibleUpgrade(city, [iron, saltpeter]));
+
+		Learn("Nationalism");
+		Assert.Equal(Proto("Rifleman"), spear.GetProducibleUpgrade(city, [iron]));
+		Assert.Equal(Proto("Rifleman"), spear.GetProducibleUpgrade(city, []));
+	}
+
+	[Theory]
+	[InlineData("Netherlands", "Spearman", "Feudalism", "Iron", "Swiss Mercenary")]
+	[InlineData("Korea", "Trebuchet", "Metallurgy", "Saltpeter", "Hwach'a")]
+	[InlineData("Hittites", "Horseman", "The Wheel", "Horses", "Three-Man Chariot")]
+	public void SkipsMissingIntermediateResourcesForUniqueUnits(string nation, string source,
+			string technology, string resource, string target) {
+		human.civilization = gameData.civilizations.Single(c => c.name == nation);
+		Learn(technology);
+		var available = gameData.Resources.Single(r => r.Key == resource);
+		Assert.Equal(Proto(target), Proto(source).GetProducibleUpgrade(city, [available]));
+	}
+
+	[Fact]
+	public void CyclicScenarioCannotUpgradeAUnitToItself() {
+		human.civilization = gameData.civilizations.Single(c => c.name == "Russia");
+		var warrior = Proto("Warrior");
+		var sword = Proto("Swordsman");
+		warrior.upgradesTo = [sword];
+		sword.upgradesTo = [warrior];
+		Learn("Iron Working");
+
+		Assert.Null(warrior.GetProducibleUpgrade(city, []));
+		Assert.Equal(sword, warrior.GetProducibleUpgrade(city, [gameData.Resources.Single(r => r.Key == "Iron")]));
+	}
+
+	[Fact]
+	public void UnitsSharingALaterUpgradeDoNotReplaceEachOther() {
+		human.civilization = gameData.civilizations.Single(c => c.name == "Russia");
+		Learn("Invention", "Iron Working", "Feudalism");
+		var iron = gameData.Resources.Single(r => r.Key == "Iron");
+		Assert.Null(Proto("Swordsman").GetProducibleUpgrade(city, []));
+		Assert.Equal(Proto("Longbowman"), Proto("Archer").GetProducibleUpgrade(city, [iron]));
+		Assert.Equal(Proto("Medieval Infantry"), Proto("Swordsman").GetProducibleUpgrade(city, [iron]));
+	}
+
 	[Fact]
 	public void TheRulesComeFromTheBiq() {
 		Assert.Equal(3, gameData.rules.UpgradeCost);

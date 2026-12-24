@@ -669,20 +669,33 @@ public partial class Game {
 	private void EmitLeaveTerritoryDemand(MsgLeaveTerritoryDemand msg) {
 		GameData gameData = EngineStorage.gameData;
 		Player human = gameData.players.Find(p => p.id == controller.id);
+		bool canDeclareWar = Treaties.CanThreatenWar(gameData, human, msg.aiPlayer);
+		string leader = TrName(msg.aiPlayer.civilization.leader);
+		string nation = TrNoun(msg.aiPlayer.civilization);
+		string message = canDeclareWar
+			? TrFormat("{0} of the {1} demands that we withdraw our troops from their territory, or declare war!", leader, nation)
+			: TrFormat("{0} of the {1} demands that we withdraw our troops under the terms of our agreement.", leader, nation);
+		if (msg.repeated) {
+			message += "\n" + Tr("Our repeated border violations have damaged relations.");
+		}
+
+		List<ButtonAction> replies = new() {
+			new() {
+				message = LeaderLines.Reply("USERWILLRETREAT", msg.aiPlayer, human, gameData, Tr("We will withdraw them.")),
+				pressed = true,
+				action = () => new MsgLeaveTerritoryAnswer(true).send(),
+			},
+		};
+		if (canDeclareWar) {
+			replies.Add(new() {
+				message = LeaderLines.Reply("USERWAR", msg.aiPlayer, human, gameData, Tr("Then it is war!")),
+				action = () => new MsgLeaveTerritoryAnswer(false).send(),
+			});
+		}
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
-			new ConfirmPopUp(
-				controller.id,
-				Tr("Foreign Advisor"),
-				TrFormat("{0} of the {1} demands that we withdraw our troops from their territory, or declare war!",
-					TrName(msg.aiPlayer.civilization.leader), TrNoun(msg.aiPlayer.civilization)),
-				Advisor.Foreign,
-				Mood.Sad,
-				LeaderLines.Reply("USERWILLRETREAT", msg.aiPlayer, human, gameData, Tr("We will withdraw them.")),
-				LeaderLines.Reply("USERWAR", msg.aiPlayer, human, gameData, Tr("Then it is war!")),
-				yesAction: () => new MsgLeaveTerritoryAnswer(true).send(),
-				noAction: () => new MsgLeaveTerritoryAnswer(false).send(),
-				hasCancel: false
-			)
+			new InformationPopup(controller.id, Tr("Foreign Advisor"), message, Advisor.Foreign, Mood.Sad) {
+				buttonActions = replies,
+			}
 		));
 	}
 

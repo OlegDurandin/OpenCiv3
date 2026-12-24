@@ -86,7 +86,7 @@ namespace C7Engine.AI.UnitAI {
 				&& ((next.HasCity() && PlayerRelationship.AtWar(player, next.cityAtTile.owner))
 					|| (player.tileKnowledge.isActiveTile(next) && next.unitsOnTile.Any(u =>
 						!u.owner.isBarbarians && PlayerRelationship.AtWar(player, u.owner) && u.IsVisibleTo(player))))
-				&& LandWarAI.Attack(unit) < LandWarAI.Resistance(player, next, unit)) {
+				&& !LandWarAI.CanPressAttack(player, next, unit, 1, LandWarAI.Attack(unit))) {
 				return C7GameData.UnitAI.Result.Done;
 			}
 

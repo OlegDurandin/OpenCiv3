@@ -48,7 +48,7 @@ public partial class Diplomacy : CenterContainer {
 		ShowScreen(new DealScreen(humanPlayer, opponentPlayer, humanGives, humanWants));
 	}
 
-	public void ShowTalkScreenForPlayer(ID humanPlayer, ID opponentPlayer, bool afterDeal = false) {
+	public void ShowTalkScreenForPlayer(ID humanPlayer, ID opponentPlayer, bool afterDeal = false, string reply = null) {
 		GameData gd = EngineStorage.gameData;
 
 		Player opponent = gd.players.Find(x => x.id == opponentPlayer);
@@ -59,7 +59,7 @@ public partial class Diplomacy : CenterContainer {
 			return;
 		}
 
-		ShowScreen(new TalkScreen(humanPlayer, opponentPlayer, afterDeal));
+		ShowScreen(new TalkScreen(humanPlayer, opponentPlayer, afterDeal, reply));
 	}
 
 	// The name of the opponent's civilization and how its leader feels about

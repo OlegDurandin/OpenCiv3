@@ -18,6 +18,7 @@ namespace C7Engine {
 			float bestNonWonderCulture,
 			int numberOfReachableOpenCitySpots,
 			UnitPrototype expeditionOrder,
+			bool canBuildWarship,
 			bool inExpansionPhase,
 			PlayerCommerceBreakdown budget,
 			CityRole role,
@@ -110,16 +111,16 @@ namespace C7Engine {
 		// How many nuclear weapons the AI keeps at most.
 		public const int MaxNuclearWeapons = 2;
 
-		// Whether the AI wants another missile of this kind: only at war, a
-		// nuclear weapon or two, and a cruise missile for each city.
+		// Keep a single deterrent in peacetime only after observing a
+		// nuclear rival. Count orders across all cities toward the cap.
 		internal static bool WantsMissile(Player player, City city, UnitPrototype unit, bool atWar) {
-			if (!atWar) {
-				return false;
-			}
 			if (unit.nuclearWeapon) {
-				return CountOwnedOrInProduction(player, city, u => u.nuclearWeapon) < MaxNuclearWeapons;
+				int arsenal = CountOwnedOrInProduction(player, city, u => u.nuclearWeapon);
+				if (atWar) return arsenal < MaxNuclearWeapons;
+				return arsenal == 0 && unit.icbm && EngineStorage.gameData.GetKnownRivals(player)
+					.Any(rival => rival.isIncludedInGame && MissileAI.KnownNuclearPower(player, rival));
 			}
-			return unit.cruiseMissile && CountOwnedOrInProduction(player, city, u => u.cruiseMissile) < player.cities.Count;
+			return atWar && unit.cruiseMissile && CountOwnedOrInProduction(player, city, u => u.cruiseMissile) < player.cities.Count;
 		}
 
 		// Whether the AI wants a submarine for a tactical nuke that has none.
@@ -134,22 +135,14 @@ namespace C7Engine {
 			return nukesToCarry > emptySubs;
 		}
 
-		// Whether the AI wants a carrier: at war, with bombers to put on it,
-		// none yet, and an enemy city out of their reach from our cities (our
-		// own rule).
+		// A single strike aircraft, ready or nearing completion, suffices.
+		// Check the sea lane separately when scoring a real ship design.
 		internal static bool WantsCarrier(Player player, City city, bool atWar) {
-			if (!atWar || !city.location.NeighborsOcean()) {
+			if (!atWar || !city.location.NeighborsOcean() || CountOwnedOrInProduction(player, city, u => u.canCarryAircraft) > 0) {
 				return false;
 			}
-			List<MapUnit> bombers = player.units.Where(u => u.IsAirUnit() && u.HasAirMission(UnitAction.Bombing)).ToList();
-			if (bombers.Count < 2 || CountOwnedOrInProduction(player, city, u => u.canCarryAircraft) > 0) {
-				return false;
-			}
-			int reach = bombers.Max(b => b.unitType.operationalRange);
-			return EngineStorage.gameData.players
-				.Where(p => p != player && AtWar(player, p))
-				.SelectMany(p => p.cities)
-				.Any(e => player.cities.All(c => c.location.DistanceTo(e.location) > reach));
+			int reach = NavalWarAI.CarrierReach(city);
+			return reach > 0 && NavalWarAI.KnownTargets(player).Any(t => player.cities.All(c => c.location.DistanceTo(t) > reach));
 		}
 
 		// Limit the fleet across all ports, including ships currently being built.
@@ -161,14 +154,28 @@ namespace C7Engine {
 				return transports < Math.Min(3, troops / 2)
 					&& NavalWarAI.KnownTargets(player).Any(t => t.continent != city.location.continent);
 			}
+			if (!NavalWarAI.Warship(type) || type.immobile) {
+				return false;
+			}
 			int threats = player.tileKnowledge.activeTiles.Count(t => Tile.IsTileValid(t) && t.IsWater()
 				&& t.unitsOnTile.Any(u => u.IsWaterUnit() && !u.owner.isBarbarians && AtWar(player, u.owner) && u.IsVisibleTo(player)));
-			if (type.bombardRange > 0 && NavalWarAI.KnownTargets(player).Any(t =>
-				t.continent == city.location.continent && t.NeighborsOcean())) {
-				++threats;
-			}
-			return NavalWarAI.Warship(type) && CountOwnedOrInProduction(player, city, NavalWarAI.Warship)
-				< Math.Min(5, transports + threats);
+			// A charted coastal front needs ships even before we spot a
+			// hostile fleet. Fund up to two blockade stations within the cap.
+			var seas = NavalWarAI.Approaches(player, city.location).Select(t => t.continent).ToHashSet();
+			threats += NavalWarAI.KnownTargets(player).SelectMany(t => NavalWarAI.Approaches(player, t))
+				.Where(t => seas.Contains(t.continent)).Distinct().Take(2).Count();
+			return CountOwnedOrInProduction(player, city, NavalWarAI.Warship)
+				< Math.Min(5, transports + threats + CountOwnedOrInProduction(player, city, u => u.canCarryAircraft));
+		}
+
+		// If no dedicated warship can be built, allow a single spare
+		// armed transport. Include orders at other ports in both limits.
+		private static bool FirstEscort(Player player, City city, UnitPrototype unit, bool canBuildWarship) {
+			if (unit.immobile || CountOwnedOrInProduction(player, city, NavalWarAI.Warship) > 0) return false;
+			if (NavalWarAI.Warship(unit))
+				return CountOwnedOrInProduction(player, city, u => NavalWarAI.Transport(u) || u.canCarryAircraft) > 0;
+			return !canBuildWarship && NavalWarAI.Transport(unit) && unit.attack > 0
+				&& CountOwnedOrInProduction(player, city, NavalWarAI.Transport) == 1;
 		}
 
 		private static int CountInProduction(Player player, City city, Func<UnitPrototype, bool> kind) {
@@ -194,10 +201,8 @@ namespace C7Engine {
 			float populationWeight = 10;
 			float populationCostPenalty = populationWeight * unit.populationCost;
 			float noTradeAccessBoost = 10;
-			float nuclearWeaponBoost = 25;
 			float cruiseMissileBoost = 12;
 			float nukeCarrierBoost = 10;
-			float carrierBoost = 10;
 
 			float score = 0;
 
@@ -219,6 +224,8 @@ namespace C7Engine {
 				bool mobilizing = atWar || plan != null;
 				if (ModernizationAI.Fighter(unit)) {
 					int target = Math.Max(1, (player.cities.Count + (mobilizing ? 1 : 3)) / (mobilizing ? 2 : 4));
+					if (mobilizing)
+						target += CountOwnedOrInProduction(player, city, u => u.canCarryAircraft);
 					if (CountOwnedOrInProduction(player, city, ModernizationAI.Fighter) >= target)
 						return int.MinValue;
 					score += (mobilizing ? 44 : 28) + Math.Min(8, unit.operationalRange);
@@ -228,6 +235,11 @@ namespace C7Engine {
 					score += 40 + Math.Min(20, unit.bombard + unit.operationalRange);
 				}
 			}
+
+			if (!player.isHuman && atWar && cityGuarded && unit.IsLandUnit() && unit.airDefense > 0
+					&& !city.location.unitsOnTile.Any(u => u.owner == player && !u.IsLoaded() && u.unitType.airDefense > 0)
+					&& ModernizationAI.AirThreat(player, city.location) > 0)
+				score += 40 + Math.Min(10, unit.airDefense);
 
 			if (!player.isHuman && player.EraIndex() >= 2 && unit.IsLandUnit() && unit.defense > 0) {
 				if (unit.defense == stats.bestDefense && !cityGuarded)
@@ -286,7 +298,17 @@ namespace C7Engine {
 				if (!WantsMissile(player, city, unit, atWar)) {
 					return int.MinValue;
 				}
-				score += unit.nuclearWeapon ? nuclearWeaponBoost : cruiseMissileBoost;
+				if (unit.nuclearWeapon && !player.isHuman) {
+					var game = EngineStorage.gameData;
+					if (!cityGuarded || hasUnescortedSettler || stats.victory.ProtectLead
+							|| turns >= (game.timeOptions?.turnLimit ?? 540) - game.turn)
+						return int.MinValue;
+					// Prefer a strategic reserve that does not require a separate submarine.
+					bool first = CountOwnedOrInProduction(player, city, u => u.nuclearWeapon) == 0;
+					score += (first ? 80 : 40) + (unit.icbm ? 18 : 0);
+				} else {
+					score += unit.nuclearWeapon ? 25 : cruiseMissileBoost;
+				}
 			}
 
 			////////////////////////////////////////////////////////////////////
@@ -300,10 +322,13 @@ namespace C7Engine {
 				}
 				score += nukeCarrierBoost;
 			} else if (unit.canCarryAircraft) {
-				if (!WantsCarrier(player, city, atWar)) {
+				// Don't let a slow outpost reserve the only hull for the whole war.
+				var game = EngineStorage.gameData;
+				if (!cityGuarded || hasUnescortedSettler || turns > 30 || turns >= (game.timeOptions?.turnLimit ?? 540) - game.turn
+						|| !WantsCarrier(player, city, atWar) || !NavalWarAI.CanDeployCarrier(city, unit)) {
 					return int.MinValue;
 				}
-				score += carrierBoost;
+				score += 85;
 			} else if (unit.categories.Contains("Sea")) {
 				// Don't bother building naval units unless we border the ocean.
 				// This does mean that inland seas are excluded.
@@ -311,11 +336,21 @@ namespace C7Engine {
 					return int.MinValue;
 				}
 
+				// Prefer a first detector when filling an existing fleet order.
+				// This doesn't increase the fleet cap or require sight of an enemy sub.
+				if (atWar && unit.detectInvisible && NavalWarAI.Warship(unit)
+						&& CountOwnedOrInProduction(player, city, u => u.IsSeaUnit() && u.detectInvisible) == 0) {
+					score += 12;
+				}
+
 				if (preparing && plan.Overseas && cityGuarded && NavalWarAI.Transport(unit)
 					&& !city.location.unitsOnTile.Any(u => u.owner == player && NavalWarAI.Transport(u.unitType))
 					&& EngineStorage.gameData.GetPlayer(plan.Enemy)?.cities.Find(c => c.id == plan.Objective) is City target
 					&& NavalWarAI.CanInvade(city, target.location, unit)) {
 					score += 38;
+				} else if (cityGuarded && (atWar || (preparing && plan.Overseas))
+						&& FirstEscort(player, city, unit, stats.canBuildWarship)) {
+					score += CountOwnedOrInProduction(player, city, u => u.canCarryAircraft) > 0 ? 65 : 32;
 				} else if (unit == stats.expeditionOrder) {
 					score += 40;
 				} else if (atWar && cityGuarded && WantsShip(player, city, unit)) {
@@ -438,10 +473,24 @@ namespace C7Engine {
 			if (Forbidden(player, building)) {
 				return int.MinValue;
 			}
+			if (!player.isHuman && stats.victory.Aim == VictoryAim.Space) {
+				if (VictoryPlan.Apollo(building) && !VictoryPlan.TimelyProject(city, building, EngineStorage.gameData))
+					return int.MinValue;
+				if (building.spaceshipPart != null && !VictoryPlan.CanFinishPart(city, building, EngineStorage.gameData))
+					return int.MinValue;
+			}
 			bool atWar = IsInAnyWar(player, EngineStorage.gameData.players);
 			float pollutionPointWeight = 10;
 
 			float score = 0;
+
+			if (!player.isHuman && ModernizationAI.OpensNuclearProgram(building)) {
+				if (!atWar || stats.victory.ProtectLead || stats.RecruitmentStrainsBudget
+						|| !city.location.unitsOnTile.Any(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand())
+						|| !ModernizationAI.CanUseNuclearProgram(city, building, EngineStorage.gameData))
+					return int.MinValue;
+				score += 85;
+			}
 
 			// Marketplaces should be prioritized in cities with high population
 			// that have a decent number of luxuries. Otherwise they don't do
@@ -540,6 +589,8 @@ namespace C7Engine {
 			var (taxes, science, shields) = city.ExtraOutput(building);
 			int upkeep = city.MaintenanceOf(building);
 			score += ModernizationAI.Industry(city, building, shields, EngineStorage.gameData);
+			if (!player.isHuman && atWar && building.airPower > 0 && ModernizationAI.AirThreat(player, city.location) > 0)
+				score += city.IsCapital() ? 55 : 40;
 			if (!player.isHuman && building.providesVeteranAirUnits && player.EraIndex() >= 2
 					&& city.CurrentProductionYield().useful >= 6 && !stats.RecruitmentStrainsBudget)
 				score += atWar ? 32 : 18;
@@ -666,6 +717,7 @@ namespace C7Engine {
 
 			foreach (IProducible option in options) {
 				if (option is UnitPrototype unit) {
+					stats.canBuildWarship |= NavalWarAI.Warship(unit) && !unit.immobile;
 					stats.bestAttack = Math.Max(stats.bestAttack, unit.attack);
 					stats.bestDefense = Math.Max(stats.bestDefense, unit.defense);
 				} else if (option is Building building && building.greatWonderProperties != null) {

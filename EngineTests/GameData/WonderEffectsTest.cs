@@ -309,6 +309,8 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 
 	[Fact]
 	public void ObsoleteBuildingsStayInInventoryWithoutEconomicEffects() {
+		// Despotism can cancel the extra food on a two-food tile.
+		human.government = gameData.governments.Single(g => g.name == "Republic");
 		City city = Found(human, "Port");
 		var granary = Named("Granary");
 		granary.renderedObsoleteBy = TechNamed("Flight");

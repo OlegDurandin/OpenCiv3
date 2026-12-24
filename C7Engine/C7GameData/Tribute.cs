@@ -24,21 +24,22 @@ public static class Tribute {
 	// Attitude points a demand costs with the one asked.
 	public const int DemandResentment = 2;
 
+	public static bool CanDemand(GameData game, Player demander, Player victim) {
+		if (!Treaties.CanThreatenWar(game, demander, victim)) {
+			return false;
+		}
+		var relationship = demander.playerRelationships[victim.id];
+		return (relationship.lastTributeDemandTurn < 0 || game.turn - relationship.lastTributeDemandTurn >= TurnsBetweenDemands)
+			&& !relationship.multiTurnDeals.Any(d => d.dealSubType != DealSubType.Peace && d.dealType != DealType.Gold
+				&& d.dealType != DealType.Resource && d.dealType != DealType.Luxury);
+	}
+
+	private static int GoldLimit(Player demander, Player victim) =>
+		Math.Min(victim.gold / 2, 100 * (Math.Max(0, demander.EraIndex()) + 1));
+
 	// What the AI would demand from the victim now, or null.
 	public static TradeOffer DemandFor(Player ai, Player victim, GameData gameData) {
-		if (ai == victim || ai.isBarbarians || victim.isBarbarians || victim.defeated) {
-			return null;
-		}
-		if (!PlayerRelationship.TryGetRelationship(ai, victim, out PlayerRelationship relationship) || relationship.AtWar()
-			|| gameData.AreInLockedPeace(ai, victim)) {
-			return null;
-		}
-		// Not from a treaty partner.
-		if (relationship.multiTurnDeals.Any(d => d.dealSubType != DealSubType.Peace && d.dealType != DealType.Gold
-			&& d.dealType != DealType.Resource && d.dealType != DealType.Luxury)) {
-			return null;
-		}
-		if (relationship.lastTributeDemandTurn >= 0 && gameData.turn - relationship.lastTributeDemandTurn < TurnsBetweenDemands) {
+		if (!CanDemand(gameData, ai, victim)) {
 			return null;
 		}
 		if (StrengthRatio(ai, victim) < 1) {
@@ -60,8 +61,7 @@ public static class Tribute {
 			return techDemand;
 		}
 
-		int k = 100 * (Math.Max(0, ai.EraIndex()) + 1);
-		int gold = Math.Min(victim.gold / 2, k) / 10 * 10;
+		int gold = GoldLimit(ai, victim) / 10 * 10;
 		return gold >= 20 ? new TradeOffer() { gold = gold } : null;
 	}
 
@@ -89,14 +89,23 @@ public static class Tribute {
 
 	// The victim hands over what was demanded, if it still has it.
 	public static void Pay(GameData gameData, Player ai, Player victim, TradeOffer demand) {
-		TradeOffer payment = new() { gold = demand.gold.HasValue ? Math.Min(demand.gold.Value, victim.gold) : null };
-		payment.techs.AddRange(demand.techs.Where(t => victim.knownTechs.Contains(t.id)));
-		ai.ExecuteDeal(gameData, victim, payment, new TradeOffer());
+		TradeOffer payment = new();
+		if (demand.gold > 0 && victim.gold > 0) {
+			payment.gold = Math.Min(demand.gold.Value, victim.gold);
+		}
+		payment.techs.AddRange(demand.techs.Where(t => victim.knownTechs.Contains(t.id) && !ai.knownTechs.Contains(t.id)));
+		if (payment.IsEmpty()) {
+			return;
+		}
+		ai.ExecuteDeal(gameData, victim, payment, new TradeOffer(), tribute: true);
 		log.Information($"{victim} paid {ai} tribute: {payment}");
 	}
 
 	// The victim refused: the AI attacks or its bluff is called.
 	public static void Refused(GameData gameData, Player ai, Player victim, bool attack) {
+		if (!Treaties.CanThreatenWar(gameData, ai, victim)) {
+			return;
+		}
 		if (attack) {
 			log.Information($"{victim} refused {ai}'s demand, and {ai} declares war");
 			ai.DeclareWarOn(victim, gameData.turn);
@@ -107,16 +116,36 @@ public static class Tribute {
 		}
 	}
 
+	// A threat may extract a single immediate concession, never a city
+	// or a long-term obligation. Recheck ownership before transferring it.
+	public static bool IsSingleDemand(TradeOffer offer) {
+		return !offer.HasAgreements() && !offer.partOfPeaceTreaty && offer.cities.Count == 0
+			&& offer.resources.Count == 0 && offer.goldPerTurn == null && !(offer.gold < 0)
+			&& offer.techs.Count + offer.contacts.Count + offer.workers.Count + (offer.worldMap ? 1 : 0)
+				+ (offer.territoryMap ? 1 : 0) + (offer.gold > 0 ? 1 : 0) == 1;
+	}
+
+	private static bool CanPay(GameData game, Player demander, Player ai, TradeOffer offer) {
+		if (offer.gold > 0) return offer.gold <= GoldLimit(demander, ai);
+		if (offer.worldMap) return Trade.CanGiveWorldMap(ai, demander);
+		if (offer.territoryMap) return Trade.CanGiveTerritoryMap(ai, demander);
+		if (offer.contacts.Count > 0) return Trade.ContactsFor(game, ai, demander).Contains(offer.contacts[0]);
+		if (offer.workers.Count > 0) return Trade.WorkersFor(ai).Contains(offer.workers[0]);
+		Tech tech = offer.techs[0];
+		return ai.knownTechs.Contains(tech.id) && !demander.knownTechs.Contains(tech.id);
+	}
+
 	// Someone demands tribute from an AI: it resents the demand, and pays
 	// only if it gives in. A furious AI that isn't weaker answers with war.
 	// Returns whether it paid.
 	public static bool DemandFromAI(GameData gameData, Player demander, Player ai, TradeOffer demand) {
-		if (PlayerRelationship.TryGetRelationship(ai, demander, out PlayerRelationship relationship)) {
-			relationship.attitudeMemory += DemandResentment;
+		if (!CanDemand(gameData, demander, ai) || !IsSingleDemand(demand)) {
+			return false;
 		}
-		// No threat makes an AI give up a city (see Trade.CitiesFor).
-		if (demand.cities.Count == 0 && GivesIn(ai, demander, gameData)) {
-			demander.ExecuteDeal(gameData, ai, demand, new TradeOffer());
+		demander.playerRelationships[ai.id].lastTributeDemandTurn = gameData.turn;
+		ai.playerRelationships[demander.id].attitudeMemory += DemandResentment;
+		if (GivesIn(ai, demander, gameData) && CanPay(gameData, demander, ai, demand)) {
+			demander.ExecuteDeal(gameData, ai, demand, new TradeOffer(), tribute: true);
 			log.Information($"{ai} gave in to {demander}'s demand: {demand}");
 			return true;
 		}
