@@ -1,11 +1,56 @@
 using System.IO;
 using System.Linq;
 using C7Engine;
+using C7GameData.Save;
 using Xunit;
 
 namespace EngineTests;
 
 public class AutosaveTest {
+	[Fact]
+	public void ResumeFindsLatestCampaignAndKeepsLegacyAndOlderTurns() {
+		var root = Directory.CreateTempSubdirectory();
+		try {
+			Assert.Null(Autosave.LatestCheckpoint(root.FullName));
+			string legacy = Path.Combine(root.FullName, Path.GetFileName(AutosaveName(0)));
+			File.WriteAllText(legacy, "{}");
+			File.SetLastWriteTimeUtc(legacy, System.DateTime.UtcNow.AddDays(-2));
+			Assert.Equal(legacy, Autosave.LatestCheckpoint(root.FullName));
+			string first = Autosave.CampaignFolder(root.FullName, legacy, null);
+			string second = Autosave.CampaignFolder(root.FullName, null, null);
+			Assert.NotEqual(first, second);
+			Directory.CreateDirectory(first);
+			Directory.CreateDirectory(second);
+			string turn = Path.Combine(first, Path.GetFileName(AutosaveName(2)));
+			File.WriteAllText(turn, "{}");
+			File.SetLastWriteTimeUtc(turn, System.DateTime.UtcNow.AddDays(-1));
+			string resume = Path.Combine(first, "Resume.json");
+			File.WriteAllText(resume, "{}");
+			File.WriteAllText(Path.Combine(second, "Resume.json.tmp"), "");
+			Assert.Equal(resume, Autosave.LatestCheckpoint(root.FullName));
+			Assert.Equal(first, Autosave.CampaignFolder(root.FullName, resume, null));
+			Assert.NotEqual(first, Autosave.CampaignFolder(root.FullName, turn, null));
+			Assert.DoesNotContain(resume, Autosave.SelectFilesToPrune([turn, resume], 0));
+			Assert.True(File.Exists(legacy));
+		} finally {
+			root.Delete(true);
+		}
+	}
+
+	[Fact]
+	public void ReplacingSaveLeavesOneReadableFile() {
+		var root = Directory.CreateTempSubdirectory();
+		try {
+			string path = Path.Combine(root.FullName, "Resume.json");
+			new SaveGame { Seed = 1 }.Save(path);
+			new SaveGame { Seed = 2 }.Save(path);
+			Assert.Equal(2, SaveGame.LoadFromJSON(File.ReadAllText(path)).Seed);
+			Assert.Single(root.GetFiles());
+		} finally {
+			root.Delete(true);
+		}
+	}
+
 	private static string AutosaveName(int turn) {
 		return Path.Combine("saves", "Auto", $"Bismark of the Germans-Turn {turn:000}-4000 BC.json");
 	}

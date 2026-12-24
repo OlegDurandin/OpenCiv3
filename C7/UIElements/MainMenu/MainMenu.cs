@@ -72,6 +72,21 @@ public partial class MainMenu : Node {
 			ButtonContainer.Exit.Visible = false;
 			ButtonContainer.LoadScenario.Visible = false;
 			SavePaths.EnsureSaveFolderExists();
+			string checkpoint = Autosave.LatestCheckpoint(SavePaths.AutosaveFolder);
+			if (checkpoint != null) {
+				var resume = new Civ3MenuButton { Text = Tr("Continue game") };
+				resume.Pressed += () => {
+					if (!File.Exists(checkpoint)) {
+						LoadGame();
+						return;
+					}
+					PlayButtonPressedSound();
+					Global.LoadGamePath = checkpoint;
+					GetTree().ChangeSceneToFile("res://C7Game.tscn");
+				};
+				ButtonContainer.AddChild(resume);
+				ButtonContainer.MoveChild(resume, 0);
+			}
 		}
 		ButtonContainer.Tutorial.Visible = false;
 		ButtonContainer.HallOfFame.Visible = false;

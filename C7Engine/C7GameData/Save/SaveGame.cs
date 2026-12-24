@@ -603,7 +603,14 @@ namespace C7GameData.Save {
 
 		public void Save(string path) {
 			byte[] json = JsonSerializer.SerializeToUtf8Bytes(this, JsonOptions);
-			File.WriteAllBytes(path, json);
+			// A suspension or full disk must not truncate the previous save.
+			string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+			try {
+				File.WriteAllBytes(temp, json);
+				File.Move(temp, path, overwrite: true);
+			} finally {
+				File.Delete(temp);
+			}
 		}
 
 		// Makes a deep copy of a SaveGame instance via JSON serialization

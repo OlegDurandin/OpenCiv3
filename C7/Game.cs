@@ -288,10 +288,16 @@ public partial class Game : Node {
 
 		EmitSignal(SignalName.GameInitialized);
 
-		if (Global.LoadGamePath == null) {
+		if (OS.HasFeature("ios")) {
+			campaignFolder = Autosave.CampaignFolder(SavePaths.AutosaveFolder, Global.LoadGamePath, controller);
+		} else if (Global.LoadGamePath == null) {
 			Autosave.Clear();
 		}
-		PerformAutosave(EngineStorage.gameData);
+		// Resuming mid-turn must not replace the start-of-turn snapshot.
+		if (campaignFolder == null || Global.LoadGamePath == null)
+			PerformAutosave(EngineStorage.gameData);
+		else if (!System.IO.Directory.Exists(campaignFolder))
+			SaveForResume();
 
 		if (Global.LoadGamePath == null) {
 			new MsgNewGame(controller.id).send();
@@ -301,8 +307,16 @@ public partial class Game : Node {
 		Global.ResetLoadGameFields();
 	}
 
+	private string campaignFolder;
+	private bool savedOnFocusLoss;
+
+	private bool SaveForResume() {
+		return campaignFolder != null && CurrentState == GameState.PlayerTurn
+			&& !EngineStorage.HasPendingAnimations() && Autosave.Suspend(EngineStorage.gameData, campaignFolder);
+	}
+
 	private void PerformAutosave(GameData gameData) {
-		Autosave.Perform(gameData, controller, PreferencesSettings.GetAutosaveTurns());
+		Autosave.Perform(gameData, controller, PreferencesSettings.GetAutosaveTurns(), campaignFolder);
 	}
 
 	private GameParams CreateGameParams() {
@@ -830,6 +844,7 @@ public partial class Game : Node {
 	}
 
 	public void OnRetire() {
+		SaveForResume();
 		// Quit to main menu, freeing previous scene data
 		GetTree().ChangeSceneToFile("res://UIElements/MainMenu/main_menu.tscn");
 	}
@@ -868,6 +883,10 @@ public partial class Game : Node {
 	}
 
 	public override void _Notification(int what) {
+		if (what == NotificationApplicationFocusIn || what == NotificationApplicationResumed)
+			savedOnFocusLoss = false;
+		if (!savedOnFocusLoss && (what == NotificationApplicationFocusOut || what == NotificationApplicationPaused))
+			savedOnFocusLoss = SaveForResume();
 		if (what == NotificationWMMouseExit || what == NotificationWMWindowFocusOut)
 			mapPointer = null;
 		if (what == NotificationWMWindowFocusOut || what == NotificationApplicationPaused) {
