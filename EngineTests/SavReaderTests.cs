@@ -43,6 +43,14 @@ public class SavReaderTests {
 	}
 
 	[Theory]
+	[InlineData("UNIT")]
+	[InlineData("TILE")]
+	[InlineData("CLNY")]
+	public void PresentSectionWithZeroDeclaredRecordsIsRejected(string name) {
+		Assert.Throws<InvalidDataException>(() => Parse(System.Text.Encoding.ASCII.GetBytes(name)));
+	}
+
+	[Theory]
 	[InlineData(-1)]
 	[InlineData(int.MaxValue)]
 	public void InvalidReplayCountIsRejectedBeforeAllocation(int count) {

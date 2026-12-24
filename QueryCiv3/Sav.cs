@@ -139,6 +139,7 @@ namespace QueryCiv3 {
 			Bic.Load(Read(Sav.ReadInt32(38)).ToArray());
 
 			while (!Remaining.IsEmpty) {
+				int sectionStart = position;
 				if (Remaining.Length < 4)
 					throw new InvalidDataException($"Incomplete SAV header at byte {position}.");
 				switch (BinaryPrimitives.ReadInt32LittleEndian(Remaining)) {
@@ -343,6 +344,10 @@ namespace QueryCiv3 {
 						else throw new InvalidDataException($"Unknown SAV section at byte {position}.");
 						break;
 				}
+				// For array sections the header belongs to the first element.
+				// A count of zero with a header present would read it forever.
+				if (position == sectionStart)
+					throw new InvalidDataException($"Empty SAV section at byte {position}.");
 			}
 		}
 
