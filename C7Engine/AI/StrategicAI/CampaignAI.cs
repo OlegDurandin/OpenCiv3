@@ -35,6 +35,11 @@ internal static class CampaignAI {
 			Player enemy = game.GetPlayer(plan.Enemy);
 			City target = enemy?.cities.Find(c => c.id == plan.Objective);
 			City muster = us.cities.Find(c => c.id == plan.Muster);
+			if (target == null && plan is { Launched: true, Overseas: true } && muster != null && enemy != null
+				&& AtWar(us, enemy) && us.cities.Find(c => c.id == plan.Objective) is City captured) {
+				us.campaign = AdvanceFrom(us, enemy, captured, plan, game.turn);
+				return;
+			}
 			if (target == null || muster == null || !us.tileKnowledge.isTileKnown(target.location)) {
 				us.campaign = null;
 				return;
@@ -43,7 +48,7 @@ internal static class CampaignAI {
 				// A stalled attack must eventually give way to nearer, weaker targets.
 				// Releasing the objective leaves the ordinary wartime orders in charge.
 				if (!TryGetRelationship(us, enemy, out var war) || !war.AtWar()
-					|| game.turn - war.warStartTurn >= ObjectiveLimit) {
+					|| game.turn - (plan.ObjectiveTurn ?? war.warStartTurn) >= ObjectiveLimit) {
 					us.campaign = null;
 				}
 				return;
@@ -79,6 +84,21 @@ internal static class CampaignAI {
 			Log.Information("{Player} prepares for war against {Enemy} from {Muster} to take {Objective}",
 				us, us.campaign.Enemy, us.campaign.Muster, us.campaign.Objective);
 		}
+	}
+
+	// Continue the same war from a captured city. Only an actual capture
+	// earns a fresh deadline; a razed city or third-party conquest does not.
+	private static CampaignPlan AdvanceFrom(Player us, Player enemy, City captured, CampaignPlan plan, int turn) {
+		Tile start = captured.location;
+		var next = enemy.cities.Where(c => c.location.continent == start.continent
+				&& us.tileKnowledge.isTileKnown(c.location) && start.DistanceTo(c.location) <= LandWarAI.OffensiveRadius)
+			.OrderBy(c => start.DistanceTo(c.location) + LandWarAI.Resistance(us, c.location, null) / 6)
+			.FirstOrDefault(c => LandRoute(us, start, c));
+		if (next == null) return null;
+		// Keep the supply port even when the army advances inland.
+		var port = us.cities.Find(c => c.id == plan.Beachhead)
+			?? (start.NeighborsOcean() ? captured : null);
+		return plan with { Objective = next.id, ObjectiveTurn = turn, Beachhead = port?.id };
 	}
 
 	private static bool CanCampaign(Player us, GameData game) =>
@@ -197,6 +217,12 @@ internal static class CampaignAI {
 				&& LandRoute(us, start, target);
 		}
 
+		// Give a second transport a short opportunity to join a larger
+		// operation. A missing hull must not veto an otherwise ready force.
+		int minimum = 2;
+		if (EngineStorage.gameData.turn - us.campaign.Started < PreparationLimit / 2 && HasMoreTargets(us, target))
+			minimum = Math.Clamp(force.Count(u => u.IsLoadable() && !u.IsArmy()), 2, 4);
+
 		// Allocate each attacker once. Fill foot-only holds first, leaving
 		// unrestricted space for mounted and mechanized troops.
 		var invasion = new List<MapUnit>();
@@ -214,14 +240,18 @@ internal static class CampaignAI {
 			}
 			invasion.AddRange(wave);
 			force.RemoveAll(wave.Contains);
-			if (invasion.Count >= Math.Max(2, defense.count) && invasion.Sum(LandWarAI.Attack) >= resistance) {
+			if (invasion.Count >= Math.Max(minimum, defense.count) && invasion.Sum(LandWarAI.Attack) >= resistance) {
 				return true;
 			}
 		}
 		return false;
 	}
 
-	// Only call in extra hulls when the first two seats won't suffice.
+	private static bool HasMoreTargets(Player us, City target) => target.owner.cities.Any(c => c != target
+		&& c.location.continent == target.location.continent && us.tileKnowledge.isTileKnown(c.location)
+		&& target.location.DistanceTo(c.location) <= LandWarAI.OffensiveRadius);
+
+	// Provide a reserve to hold the first city while the column moves on.
 	private static int RequiredSeats(Player us, City muster, City target) {
 		var defense = LandWarAI.AssessDefense(us, target.location, null, target.owner);
 		MapUnit guard = Guard(muster.location, us);
@@ -233,7 +263,7 @@ internal static class CampaignAI {
 			seats++;
 			if (seats >= defense.count && strength >= Math.Max(6, defense.strength)) break;
 		}
-		return Math.Clamp(Math.Max(seats, defense.count), 2, 6);
+		return Math.Clamp(Math.Max(seats, defense.count), HasMoreTargets(us, target) ? 4 : 2, 6);
 	}
 
 	// Waiting for a long civilian project to finish can outlast preparation.

@@ -18,6 +18,7 @@ namespace C7Engine {
 			float bestNonWonderCulture,
 			int numberOfReachableOpenCitySpots,
 			UnitPrototype expeditionOrder,
+			bool canBuildWarship,
 			bool inExpansionPhase,
 			PlayerCommerceBreakdown budget,
 			CityRole role,
@@ -172,6 +173,16 @@ namespace C7Engine {
 				< Math.Min(5, transports + threats + CountOwnedOrInProduction(player, city, u => u.canCarryAircraft));
 		}
 
+		// If no dedicated warship can be built, allow a single spare
+		// armed transport. Include orders at other ports in both limits.
+		private static bool FirstEscort(Player player, City city, UnitPrototype unit, bool canBuildWarship) {
+			if (unit.immobile || CountOwnedOrInProduction(player, city, NavalWarAI.Warship) > 0) return false;
+			if (NavalWarAI.Warship(unit))
+				return CountOwnedOrInProduction(player, city, u => NavalWarAI.Transport(u) || u.canCarryAircraft) > 0;
+			return !canBuildWarship && NavalWarAI.Transport(unit) && unit.attack > 0
+				&& CountOwnedOrInProduction(player, city, NavalWarAI.Transport) == 1;
+		}
+
 		private static int CountInProduction(Player player, City city, Func<UnitPrototype, bool> kind) {
 			return player.cities.Count(c => c != city && c.itemBeingProduced is UnitPrototype p && kind(p));
 		}
@@ -324,11 +335,8 @@ namespace C7Engine {
 					&& EngineStorage.gameData.GetPlayer(plan.Enemy)?.cities.Find(c => c.id == plan.Objective) is City target
 					&& NavalWarAI.CanInvade(city, target.location, unit)) {
 					score += 38;
-				} else if (cityGuarded && NavalWarAI.Warship(unit) && !unit.immobile
-						&& (atWar || (preparing && plan.Overseas))
-						&& CountOwnedOrInProduction(player, city, u => NavalWarAI.Transport(u) || u.canCarryAircraft) > 0
-						&& CountOwnedOrInProduction(player, city, NavalWarAI.Warship) == 0) {
-					// Field the first escort before expanding an unprotected transport fleet.
+				} else if (cityGuarded && (atWar || (preparing && plan.Overseas))
+						&& FirstEscort(player, city, unit, stats.canBuildWarship)) {
 					score += 32;
 				} else if (unit == stats.expeditionOrder) {
 					score += 40;
@@ -680,6 +688,7 @@ namespace C7Engine {
 
 			foreach (IProducible option in options) {
 				if (option is UnitPrototype unit) {
+					stats.canBuildWarship |= NavalWarAI.Warship(unit) && !unit.immobile;
 					stats.bestAttack = Math.Max(stats.bestAttack, unit.attack);
 					stats.bestDefense = Math.Max(stats.bestDefense, unit.defense);
 				} else if (option is Building building && building.greatWonderProperties != null) {

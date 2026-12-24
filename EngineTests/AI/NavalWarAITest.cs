@@ -279,6 +279,125 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.Null(ai.campaign);
 	}
 
+	private City AddSecondObjective() {
+		var next = target.neighbors[TileDirection.EAST];
+		next.baseTerrainType = next.overlayTerrainType = target.baseTerrainType;
+		next.continent = target.continent;
+		ai.tileKnowledge.AddTilesToKnown(target.GetTilesWithinTileSquare(2).Where(Tile.IsTileValid), true);
+		return CityInteractions.BuildCity(next, enemy, "Second");
+	}
+
+	[Fact]
+	public async Task MultiCityInvasionRalliesASecondShipThenStagesTheNextWave() {
+		PrepareCampaign();
+		AddSecondObjective();
+		for (int i = 0; i < 4; i++) Spawn(ai, "Swordsman", port);
+		var first = Spawn(ai, "Galley", port);
+		var second = Spawn(ai, "Galley", channel);
+		ai.campaign = new(enemy.id, target.cityAtTile.id, port.cityAtTile.id, game.turn - 4, true);
+		CampaignAI.Review(ai, game);
+		Assert.True(ai.IsAtPeaceWith(enemy));
+		await CampaignAI.Muster(ai, new());
+		Assert.Same(port, second.location);
+		second.OnBeginTurn();
+		game.turn++;
+		CampaignAI.Review(ai, game);
+		Assert.True(ai.campaign.Launched);
+		var rear = port.neighbors[TileDirection.WEST].neighbors[TileDirection.WEST];
+		var road = port.neighbors[TileDirection.WEST];
+		road.baseTerrainType = road.overlayTerrainType = port.baseTerrainType;
+		road.continent = port.continent;
+		var reserve = Spawn(ai, "Swordsman", rear);
+		await Orders();
+		Assert.True(first.IsFull());
+		Assert.True(second.IsFull());
+		Assert.Same(first.location, second.location);
+		Assert.True(first.location.IsWater());
+		Assert.True(reserve.location.DistanceTo(port) < rear.DistanceTo(port));
+		Assert.Contains(rear.unitsOnTile, u => u.owner == ai && u.CanDefendOnLand());
+	}
+
+	[Fact]
+	public void MissingReserveShipDoesNotBlockALargeCampaignIndefinitely() {
+		PrepareCampaign();
+		AddSecondObjective();
+		for (int i = 0; i < 4; i++) Spawn(ai, "Swordsman", port);
+		Spawn(ai, "Galley", port);
+		ai.campaign = new(enemy.id, target.cityAtTile.id, port.cityAtTile.id, game.turn - 4, true);
+		CampaignAI.Review(ai, game);
+		Assert.True(ai.IsAtPeaceWith(enemy));
+		game.turn += 4;
+		CampaignAI.Review(ai, game);
+		Assert.True(PlayerRelationship.AtWar(ai, enemy));
+	}
+
+	[Fact]
+	public void EarlyPortOrdersOnlyOneSpareArmedGalley() {
+		Spawn(ai, "Spearman", port);
+		var galley = Spawn(ai, "Galley", port).unitType;
+		ai.knownTechs.Add(galley.requiredTech.id);
+		float first = ChooseProducible.Score(port.cityAtTile, ai, galley);
+		Assert.True(first > int.MinValue);
+		Spawn(ai, "Galley", channel);
+		Assert.Equal(int.MinValue, ChooseProducible.Score(port.cityAtTile, ai, galley));
+	}
+
+	[Fact]
+	public async Task CapturedPortReceivesReinforcementsAfterReloadAndReturnsTheEmptyShip() {
+		var next = AddSecondObjective();
+		ai.campaign = new(enemy.id, target.cityAtTile.id, port.cityAtTile.id, game.turn, true, true);
+		CityInteractions.CaptureCity(ai, target.cityAtTile);
+		Spawn(ai, "Spearman", target);
+		Spawn(ai, "Spearman", port);
+		var soldier = Spawn(ai, "Swordsman", port);
+		var ship = Spawn(ai, "Galley", port);
+		CampaignAI.Review(ai, game);
+		Assert.Equal(next.id, ai.campaign.Objective);
+		Assert.Equal(target.cityAtTile.id, ai.campaign.Beachhead);
+		Assert.Equal(game.turn, ai.campaign.ObjectiveTurn);
+		await Orders();
+		Assert.True(ship.location.IsWater());
+		Assert.True(soldier.IsLoadedIn(ship));
+
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(game.luaBehaviorEngine);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var owner = loaded.GetPlayer(ai.id);
+		Assert.Equal(ai.campaign, owner.campaign);
+		var passenger = owner.units.Single(u => u.id == soldier.id);
+		var ferry = owner.units.Single(u => u.id == ship.id);
+		var docks = owner.cities.Single(c => c.id == ai.campaign.Beachhead).location;
+		var home = owner.cities.Single(c => c.id == ai.campaign.Muster).location;
+		for (int i = 0; i < 4 && passenger.IsLoaded(); i++) {
+			TurnHandling.InitTurnData(owner);
+			await PlayerAI.DoUnitActions(owner);
+		}
+		Assert.False(passenger.IsLoaded());
+		Assert.Same(docks, passenger.location);
+		Assert.Same(docks, ferry.location);
+		Assert.True(ferry.IsEmpty());
+		TurnHandling.InitTurnData(owner);
+		await PlayerAI.DoUnitActions(owner);
+		Assert.True(ferry.location.DistanceTo(home) < docks.DistanceTo(home));
+		Assert.Contains(docks.unitsOnTile, u => u.owner == owner && u.CanDefendOnLand());
+		Assert.DoesNotContain(loaded.GetPlayer(enemy.id).cities, c => c.id == next.id);
+	}
+
+	[Fact]
+	public void OverseasAdvanceRequiresAKnownObjectiveAndAnActiveWar() {
+		var next = AddSecondObjective();
+		var plan = new CampaignPlan(enemy.id, target.cityAtTile.id, port.cityAtTile.id, game.turn, true, true);
+		CityInteractions.CaptureCity(ai, target.cityAtTile);
+		ai.tileKnowledge.knownTiles.Remove(next.location);
+		ai.campaign = plan;
+		CampaignAI.Review(ai, game);
+		Assert.Null(ai.campaign);
+		ai.tileKnowledge.AddTileToKnown(next.location, true);
+		PlayerRelationship.SignPeaceAfterWar(ai, enemy, game);
+		ai.campaign = plan;
+		CampaignAI.Review(ai, game);
+		Assert.Null(ai.campaign);
+	}
+
 	[Fact]
 	public async Task MobilizationRecallsAnEscortBeforeWarAndKeepsItAtThePort() {
 		PrepareCampaign();

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using C7Engine.Pathing;
 using C7GameData;
 
 namespace C7Engine.AI;
@@ -43,12 +44,41 @@ internal sealed partial class NavalWarAI {
 			.OrderByDescending(g => g.Count())) {
 			await SailGroup(convoy.Select(c => (c.ship, c.path)).ToList());
 			foreach (var (ship, path, beach, objective) in convoy) {
+				if (ship.location == beachhead && beach == beachhead && beach.cityAtTile?.owner == player) {
+					foreach (var troop in beach.unitsOnTile.Where(u => u.IsLoadedIn(ship)).ToList())
+						troop.UnboardTransport(ship);
+					continue;
+				}
 				if (ship.location == path.destination && player.tileKnowledge.isActiveTile(beach)
 					&& (beach.HasCity() || OpenBeach(beach))
 					&& ship.location.unitsOnTile.Any(u => u.IsLoadedIn(ship) && u.movementPoints.canMove)) {
 					landings.Add((ship, beach, objective));
 				}
 			}
+		}
+	}
+
+	// Land command has already reserved garrisons and dealt with local
+	// threats. Bring one replacement wave to the docks during the crossing.
+	private async Task StageReserves(List<MapUnit> ships) {
+		if (muster == null) return;
+		var ferries = ships.Where(s => Transport(s.unitType) && (s.location.IsWater() || s.location == beachhead)
+			&& (s.IsEmpty() || crossings.Any(c => c.ship == s && c.objective == objectiveCity))).ToList();
+		if (ferries.Count == 0) return;
+		int remaining = System.Math.Min(4, ferries.Sum(s => s.Capacity()));
+		var reserves = player.units.Where(u => !assigned.Contains(u) && LandWarAI.CanMobilize(u)
+				&& LandingTroop(u) && ferries.Any(s => CanCarry(s.unitType, u.unitType)) && u.location.continent == muster.continent
+				&& u.location.DistanceTo(muster) <= 8 && u.movementPoints.canMove)
+			.OrderBy(u => u.location.DistanceTo(muster)).ThenByDescending(LandWarAI.Attack).ToList();
+		foreach (var troop in reserves) {
+			if (troop.location != muster) {
+				var path = PathingAlgorithmChooser.GetAlgorithm(troop)
+					.PathFrom(troop.location, muster, troop);
+				if (path.PathLength() <= 0) continue;
+				await LandWarAI.March(troop, path);
+			}
+			Assign(troop);
+			if (--remaining == 0) break;
 		}
 	}
 

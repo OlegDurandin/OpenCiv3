@@ -16,6 +16,9 @@ internal sealed partial class NavalWarAI {
 	private readonly List<Tile> ports;
 	private readonly List<Tile> targets;
 	private readonly Player prospectiveEnemy;
+	private readonly Tile objectiveCity;
+	private readonly Tile beachhead;
+	private readonly Tile muster;
 	private readonly List<(MapUnit ship, TilePath path, Tile beach, Tile objective)> crossings = new();
 	private readonly List<(MapUnit ship, Tile beach, Tile objective)> landings = new();
 
@@ -35,6 +38,12 @@ internal sealed partial class NavalWarAI {
 		ports = player.cities.Select(c => c.location).Where(t => t.NeighborsOcean()).ToList();
 		targets = preview == null ? KnownTargets(player).ToList() : [preview];
 		prospectiveEnemy = preview?.cityAtTile?.owner;
+		if (preview == null && player.campaign is { Launched: true, Overseas: true } plan
+			&& targets.Find(t => t.cityAtTile.id == plan.Objective && t.cityAtTile.owner.id == plan.Enemy) is Tile objective) {
+			objectiveCity = objective;
+			muster = ports.Find(t => t.cityAtTile.id == plan.Muster);
+			beachhead = ports.Find(t => t.cityAtTile.id == plan.Beachhead);
+		}
 	}
 
 	// Preview the same sea lanes and beaches that the invasion will use, allowing
@@ -84,6 +93,7 @@ internal sealed partial class NavalWarAI {
 			await plan.TransportTroops(ship);
 		}
 		await plan.SailConvoys();
+		await plan.StageReserves(ships);
 		foreach (var carrier in ships.Where(s => s.unitType.canCarryAircraft && !assigned.Contains(s))) {
 			await plan.DeployCarrier(carrier);
 		}
@@ -164,6 +174,12 @@ internal sealed partial class NavalWarAI {
 		&& (!player.tileKnowledge.isActiveTile(tile) || !tile.UnitsVisibleTo(player).Any(u => u.owner != player));
 
 	private (TilePath path, Tile beach, Tile objective) Landing(MapUnit ship, List<MapUnit> cargo) {
+		// Once a port is secured, ship replacements directly to its docks
+		// even if the army's next objective has no coast.
+		if (beachhead != null && (ship.location.IsWater() || ship.location.continent != beachhead.continent)
+			&& Route(ship, [beachhead]) is TilePath supply) {
+			return (supply, beachhead, objectiveCity);
+		}
 		var stations = new Dictionary<Tile, (Tile beach, Tile objective)>();
 		var assaults = new Dictionary<Tile, Tile>();
 		bool marines = cargo.Count == 0
@@ -218,7 +234,7 @@ internal sealed partial class NavalWarAI {
 		var recruits = player.units.Where(u => !assigned.Contains(u) && LandWarAI.CanMobilize(u)
 			&& LandingTroop(u)
 			&& u.movementPoints.canMove && !beach.IsImpassableTo(u.unitType)
-			&& (!beach.HasCity() || u.unitType.amphibious)
+			&& (!beach.HasCity() || beach == beachhead || u.unitType.amphibious)
 			&& u.location.continent == port.continent && u.location.DistanceTo(port) <= 5
 			&& u.GetTransportsToBoard(port).Contains(ship))
 			.OrderBy(u => u.location.DistanceTo(port)).ThenByDescending(LandWarAI.Attack).ToList();
@@ -260,6 +276,10 @@ internal sealed partial class NavalWarAI {
 		assigned.UnionWith(cargo);
 		bool inPort = ship.location.cityAtTile?.owner == player;
 		var embarkation = ports.Where(p => targets.Any(t => t.continent != p.continent)).ToHashSet();
+		if (cargo.Count == 0 && ship.location == beachhead && muster != null && Route(ship, [muster]) is TilePath shuttle) {
+			await Sail(ship, shuttle);
+			return;
+		}
 		if (cargo.Count == 0 && !embarkation.Contains(ship.location)) {
 			if (Route(ship, embarkation) is TilePath home) {
 				await Sail(ship, home);
@@ -360,7 +380,6 @@ internal sealed partial class NavalWarAI {
 		// Return unneeded transports for the next wave. Prefer the
 		// original staging port when it still serves the active campaign.
 		var pickups = ports.Where(p => targets.Any(t => t.continent != p.continent)).ToHashSet();
-		var muster = pickups.FirstOrDefault(p => p.cityAtTile.id == player.campaign?.Muster);
 		foreach (var ship in ships.Where(s => Transport(s.unitType) && s.IsEmpty() && !assigned.Contains(s)
 				&& s.location.IsWater() && s.movementPoints.canMove)) {
 			var home = (muster == null ? null : Route(ship, [muster])) ?? Route(ship, pickups);
