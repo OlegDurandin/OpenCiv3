@@ -306,6 +306,7 @@ public partial class Game : Node {
 	}
 
 	private GameParams CreateGameParams() {
+		C7Engine.Lua.GameMode rules = null;
 		return new(GamePaths.DefaultBicPath) {
 			GetPediaIconsPath = (scenarioSearchPath) => {
 				// When the game loading logic tries to load the PediaIcons file, set the
@@ -330,10 +331,20 @@ public partial class Game : Node {
 				return Util.Civ3MediaPath("Text/Civilopedia.txt");
 			},
 			GameModeLoader = (config) => {
-				Global.ActivateGameMode(config);
-				return Global.GameMode.behaviors;
+				// Loading an earlier iPad save must not undo the menu's media
+				// selection. Its rules and any save migrations still use its own mode.
+				if (OS.HasFeature("ios") && config.baseModeDir == "civ3"
+						&& config.addonPaths.All(addon => addon == "standalone")
+						&& config.addonPaths.Contains("standalone") != C7Settings.UseStandaloneMode()) {
+					Util.ClearCaches();
+					rules = C7Engine.Lua.GameMode.Load(GamePaths.GameModesDir, config);
+				} else {
+					Global.ActivateGameMode(config);
+					rules = Global.GameMode;
+				}
+				return rules.behaviors;
 			},
-			RulesetLoader = (_) => Global.GameMode.Ruleset,
+			RulesetLoader = (_) => rules.Ruleset,
 		};
 	}
 
@@ -351,6 +362,12 @@ public partial class Game : Node {
 		// Civilopedia text, and legacy imports only populate it when a scenario
 		// search path is present. Load it here so the Codex always has prose.
 		EngineStorage.ReadGameData((GameData gameData) => {
+			if (OS.HasFeature("ios")) {
+				Global.GameMode.ApplyUnitMedia(gameData);
+				log.Information("Game media: {Mode}, settler art: {Art}",
+					C7Settings.UseStandaloneMode() ? "OpenCiv3" : "Civilization III",
+					gameData.unitPrototypes.Find(unit => unit.name == "Settler")?.art.mainArt.defaultName);
+			}
 			try {
 				gameData.pediaIcons ??= new PediaIcons(options.GetPediaIconsPath(gameData.scenarioSearchPath ?? ""));
 			} catch (Exception ex) {

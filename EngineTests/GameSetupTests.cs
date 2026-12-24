@@ -35,6 +35,24 @@ public class GameSetupTests {
 		Assert.Equal("Art/Terrain/xtgc.png", sprite.Get("path").String);
 	}
 
+	[Fact]
+	public void ClassicMediaReplacesStandaloneArtWithoutChangingSavedRules() {
+		GameMode.Config config = new("civ3", ["standalone"]);
+		var standalone = GameMode.Load(PathUtils.GameModesDir, config);
+		var classic = GameMode.Load(PathUtils.GameModesDir, new("civ3"));
+		var settler = new UnitPrototype { name = "Settler", shieldCost = 73 };
+		var game = new C7GameData.GameData(42) { gameModeConfig = config, unitPrototypes = [settler] };
+
+		standalone.ApplyUnitMedia(game);
+		Assert.Equal("Carthaginian Settler", settler.art.mainArt.defaultName);
+		classic.ApplyUnitMedia(game);
+		Assert.Equal("Settler", settler.art.mainArt.defaultName);
+		Assert.Same(config, game.gameModeConfig);
+		Assert.Equal(73, Assert.Single(game.unitPrototypes).shieldCost);
+		standalone.ApplyUnitMedia(game);
+		Assert.Equal("Carthaginian Settler", settler.art.mainArt.defaultName);
+	}
+
 	private static (SaveGame save, WorldCharacteristics wc) CreateTestWorld() {
 		GameMode.Config config = new("civ3");
 		SaveGame save = GameMode.Load(PathUtils.GameModesDir, config).GetSave();

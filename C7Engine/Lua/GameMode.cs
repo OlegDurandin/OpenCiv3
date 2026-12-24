@@ -33,6 +33,21 @@ public class GameMode {
 	public (Script, Table) textures;
 	public (Script, Table) audio;
 
+	// Standalone games serialize replacement animation folders and icons.
+	// Keep the saved roster, upgrade paths and stats when changing the artwork.
+	public void ApplyUnitMedia(GameData game) {
+		var config = game.gameModeConfig;
+		if (config.baseModeDir != "civ3" || config.addonPaths.Any(addon => addon != "standalone")
+				|| !string.IsNullOrEmpty(game.scenarioSearchPath))
+			return;
+
+		foreach (var unit in game.unitPrototypes) {
+			var source = ruleset.UnitPrototypes.Find(candidate => candidate.name == unit.name);
+			if (source != null)
+				unit.art = source.art;
+		}
+	}
+
 	// Returns a deep copy of the ruleset
 	//
 	// We don't return the ruleset directly, since SaveGame is
