@@ -105,7 +105,7 @@ namespace C7Engine.AI.UnitAI {
 			int flak = target.unitsOnTile.Where(u => u.unitType.airDefense > 0 && u.IsVisibleTo(player)
 				&& PlayerRelationship.AtWar(player, u.owner)).OrderByDescending(u => u.unitType.airDefense)
 				.Take(AirDefense.MaxAntiAircraftShots).Sum(u => u.unitType.airDefense);
-			if (target.cityAtTile is City city && city.GetBuildings().Any(b => b.building.airPower > 0))
+			if (target.cityAtTile is City city && city.ActiveBuildings().Any(b => b.airPower > 0))
 				flak += 10;
 			return flak;
 		}

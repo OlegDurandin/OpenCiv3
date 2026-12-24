@@ -533,7 +533,7 @@ namespace C7GameData {
 			GetBuildings(government).Select(cb => cb.building).Where(b => IsBuildingActive(b, government));
 
 		internal bool IsBuildingActive(Building building, Government government = null) =>
-			(!building.onlyUsefulInTowns || residents.Count <= EngineStorage.gameData.rules.MaximumLevel1CitySize)
+			(!building.onlyUsefulInTowns || SizeLevel() == 1)
 			&& building.IsActiveFor(owner, government);
 
 		// A wonder's free improvements are virtual. Only actual, destructible
@@ -687,7 +687,7 @@ namespace C7GameData {
 		// Project local corruption and multiplier effects with the same rounding, waste and
 		// specialist rules as the city screen. Never change the actual inventory.
 		internal (int taxes, int science, int shields) ExtraOutput(Building building) {
-			if (!building.IsActiveFor(owner))
+			if (!IsBuildingActive(building))
 				return (0, 0, 0);
 			int taxes = 0, science = 0, shields = 0;
 			CorruptionRates? projected = null;
@@ -834,7 +834,7 @@ namespace C7GameData {
 		public int MaintenanceOf(Building building) => MaintenanceOf(building, owner.government);
 
 		private int MaintenanceOf(Building building, Government government) {
-			return !building.IsActiveFor(owner, government) || WonderEffects.PaysMaintenanceOf(owner, building, government) ? 0 : building.maintenanceCost;
+			return !IsBuildingActive(building, government) || WonderEffects.PaysMaintenanceOf(owner, building, government) ? 0 : building.maintenanceCost;
 		}
 
 		public int MaintenanceCostsRaw() => MaintenanceCostsRaw(owner.government);
@@ -1015,6 +1015,13 @@ namespace C7GameData {
 			}
 		}
 
+		// The same facilities that train veterans repair and upgrade their
+		// branch of the military. Free facilities from wonders count too.
+		internal bool HasTrainingFacility(MapUnit unit) =>
+			ActiveBuildings().Any(b => unit.IsLandUnit() && b.providesVeteranGroundUnits
+				|| unit.IsWaterUnit() && b.providesVeteranSeaUnits
+				|| unit.IsAirUnit() && b.providesVeteranAirUnits);
+
 		public void AddUnit(UnitPrototype proto, GameData gameData) {
 			MapUnit newUnit = proto.GetInstance(gameData.GenerateID(proto.name), proto, owner, location: location);
 			newUnit.experienceLevelKey = gameData.defaultExperienceLevelKey;
@@ -1026,8 +1033,8 @@ namespace C7GameData {
 			gameData.mapUnits.Add(newUnit);
 			owner.AddUnit(newUnit);
 
-			// TODO: Skip obsolete buildings (see Building.IsObsolete).
-			GetBuildings().ForEach(b => b.building.onFinishedUnitProduction?.Invoke(newUnit));
+			foreach (Building building in ActiveBuildings())
+				building.onFinishedUnitProduction?.Invoke(newUnit);
 			RallyNewUnit(newUnit);
 		}
 
@@ -1134,7 +1141,7 @@ namespace C7GameData {
 				return new(0, 0, 1);
 
 			List<CityBuilding> buildings = GetBuildings(government);
-			int improvements = extraImprovements + buildings.Count(cb => cb.building.reducesCorruption && cb.building.IsActiveFor(owner, government));
+			int improvements = extraImprovements + buildings.Count(cb => cb.building.reducesCorruption && IsBuildingActive(cb.building, government));
 			int wonders = buildings.Count(cb => cb.building.IsActiveCorruptionWonder(owner, government));
 			float quarterOCN = gameData.map.optimalNumberOfCities / 4f;
 			float optimalCities = Math.Max(1, empireOptimalCities + quarterOCN * improvements);
@@ -1306,15 +1313,13 @@ namespace C7GameData {
 
 			// Building happiness/unhappiness, which only affects the unhappy to
 			// content transition, nothing with happy faces.
-			foreach (CityBuilding cb in GetBuildings()) {
-				if (!cb.building.IsActiveFor(owner)) {
-					continue;
-				}
-				unhappyToContentMoves -= cb.building.unhappyFacesInCity;
-				unhappyToContentMoves += cb.building.contentFacesInCity;
+			var activeBuildings = ActiveBuildings().ToList();
+			foreach (Building building in activeBuildings) {
+				unhappyToContentMoves -= building.unhappyFacesInCity;
+				unhappyToContentMoves += building.contentFacesInCity;
 				// The Oracle doubles what temples do.
-				if (cb.building.contentFacesInCity > 0 && WonderEffects.DoublesHappinessOf(owner, cb.building)) {
-					unhappyToContentMoves += cb.building.contentFacesInCity;
+				if (building.contentFacesInCity > 0 && WonderEffects.DoublesHappinessOf(owner, building)) {
+					unhappyToContentMoves += building.contentFacesInCity;
 				}
 			}
 
@@ -1335,7 +1340,7 @@ namespace C7GameData {
 
 			// As do luxury resources, which can be boosted by marketplaces.
 			int effectiveLux = GetLuxuries(gameData).Keys.Count;
-			if (ActiveBuildings().Any(b => b.increasesLuxuryTrade)) {
+			if (activeBuildings.Any(b => b.increasesLuxuryTrade)) {
 				effectiveLux = (int)(Math.Floor(effectiveLux / 2f) * Math.Ceiling(effectiveLux / 2f) + Math.Ceiling(effectiveLux / 2f));
 			}
 			contentToHappyMoves += effectiveLux;

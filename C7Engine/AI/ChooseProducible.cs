@@ -522,7 +522,7 @@ namespace C7Engine {
 			// Mass Transit and Recycling Centers are worth it where the city
 			// pollutes (our weight).
 			if (building.removesPopulationPollution || building.reducesBuildingPollution) {
-				List<Building> now = city.GetBuildings().Select(b => b.building).ToList();
+				List<Building> now = city.ActiveBuildings().ToList();
 				int saved = CityPollution.Points(city, player.rules, now) - CityPollution.Points(city, player.rules, now.Append(building));
 				score += saved * pollutionPointWeight;
 			}

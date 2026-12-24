@@ -132,7 +132,7 @@ namespace C7GameData {
 		// city's total pollution value, and implement them.
 		public int pollution;
 
-		// Only used by the AI when scoring what to build (ChooseProducible). The
+		// Training facilities also repair and upgrade units. The
 		// veteran unit effect itself is implemented through
 		// onFinishedUnitProduction, which City.AddUnit applies to new units.
 		public bool providesVeteranGroundUnits;
@@ -422,7 +422,7 @@ namespace C7GameData {
 		}
 
 		internal bool IsActiveFor(Player owner, Government government = null) {
-			return !IsObsolete(owner) && (requiredGovernment == null || (government ?? owner.government).id == requiredGovernment.id);
+			return !IsObsolete(owner) && (requiredGovernment == null || (government ?? owner.government)?.id == requiredGovernment.id);
 		}
 
 		internal bool IsActiveCorruptionWonder(Player owner, Government government = null) {

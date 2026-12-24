@@ -25,7 +25,7 @@ namespace C7GameData;
 // citizen, and only the owner hears of it.
 public static class NuclearMeltdown {
 	public static bool CanMeltDown(City city) {
-		return city.turnsInCivilDisorder >= 2 && city.GetBuildings().Any(b => b.building.canMeltdown);
+		return city.turnsInCivilDisorder >= 2 && city.ActiveBuildings().Any(b => b.canMeltdown);
 	}
 
 	public static void DoTurn(GameData gameData, Random random) {

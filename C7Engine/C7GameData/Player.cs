@@ -1218,7 +1218,7 @@ namespace C7GameData {
 					continue;
 				}
 				foreach (CityBuilding cb in c.constructed_buildings) {
-					if (!cb.building.IsActiveFor(this)) {
+					if (!c.IsBuildingActive(cb.building)) {
 						continue;
 					}
 					if (cb.building.continentalMoodEffects && !c.IsOnSameContinentAs(city)) {
@@ -1264,7 +1264,7 @@ namespace C7GameData {
 			List<Tuple<City, CityBuilding>> result = new();
 			foreach (City c in cities) {
 				foreach (CityBuilding cb in c.constructed_buildings) {
-					if (cb.building.greatWonderProperties == null || !cb.building.IsActiveFor(this, government)) {
+					if (cb.building.greatWonderProperties == null || !c.IsBuildingActive(cb.building, government)) {
 						continue;
 					}
 					result.Add(new Tuple<City, CityBuilding>(c, cb));
@@ -1334,7 +1334,7 @@ namespace C7GameData {
 		public bool OwnsBuilding(Func<Building, bool> predicate) => OwnsBuilding(predicate, government);
 
 		internal bool OwnsBuilding(Func<Building, bool> predicate, Government government) {
-			return cities.Any(c => c.constructed_buildings.Any(cb => cb.building.IsActiveFor(this, government) && predicate(cb.building)));
+			return cities.Any(c => c.constructed_buildings.Any(cb => c.IsBuildingActive(cb.building, government) && predicate(cb.building)));
 		}
 
 		// The extra movement points of this player's ships from its wonders:
@@ -1346,7 +1346,7 @@ namespace C7GameData {
 			int bonus = 0;
 			foreach (City city in cities) {
 				foreach (CityBuilding cb in city.constructed_buildings) {
-					if (cb.building.IsObsolete(this)) {
+					if (!city.IsBuildingActive(cb.building)) {
 						continue;
 					}
 					if (cb.building.HasWonderFlag(SaveBuilding.WonderFlag.IncreasedShipMovement)) {

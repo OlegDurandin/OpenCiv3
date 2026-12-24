@@ -233,7 +233,7 @@ public static class Espionage {
 		}
 		chance += Resistance.Opinion(gameData.rules, CultureFlip.TotalCulture(target), CultureFlip.TotalCulture(actor)).propagandaChance;
 		chance -= 5 * city.location.unitsOnTile.Count;
-		if (city.constructed_buildings.Any(b => b.building.resistantToPropaganda)) {
+		if (city.ActiveBuildings().Any(b => b.resistantToPropaganda)) {
 			chance -= 20;
 		}
 		if (city.IsCapital()) {

@@ -56,7 +56,7 @@ public static class AirDefense {
 		int defense = Math.Max(plane.unitType.defense, 1);
 		City city = target.cityAtTile;
 		if (city != null && Hostile(city.owner, attacker)) {
-			int airPower = city.GetBuildings().Select(b => b.building.airPower).DefaultIfEmpty(0).Max();
+			int airPower = city.ActiveBuildings().Select(b => b.airPower).DefaultIfEmpty(0).Max();
 			if (airPower > 0 && random.Next(100) < chance) {
 				if (random.NextDouble() < (double)airPower / (airPower + defense)) {
 					Tell(attacker, TrFormat("Our {0} was shot down over {1}.", plane.GetDisplayName(), city.name), target);

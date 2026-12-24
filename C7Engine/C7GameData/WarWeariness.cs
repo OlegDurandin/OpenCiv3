@@ -97,7 +97,7 @@ public static class WarWeariness {
 			return 0;
 		}
 
-		bool reduced = city.GetBuildings().Any(cb => !cb.building.IsObsolete(city.owner) && cb.building.reducesWarWeariness)
+		bool reduced = city.ActiveBuildings().Any(b => b.reducesWarWeariness)
 			|| city.owner.OwnsBuilding(b => b.HasWonderFlag(SaveBuilding.WonderFlag.ReducesWarWearinessAllCities));
 		if (reduced) {
 			percent /= 2;

@@ -429,7 +429,7 @@ namespace C7GameData {
 		/// Armies can't be built like other units: only in a city with a building that allows it (the Military Academy).
 		private bool CanProduceArmyIn(City city) {
 			return this.producibleBy.Contains(city.owner.civilization)
-				&& city.GetBuildings().Any(cb => !cb.building.IsObsolete(city.owner) && cb.building.HasWonderFlag(SaveBuilding.WonderFlag.AllowsBuildArmy));
+				&& city.ActiveBuildings().Any(b => b.HasWonderFlag(SaveBuilding.WonderFlag.AllowsBuildArmy));
 		}
 
 		/// Whether a Civ could build this unit, if it had a suitable city and necessary resources.

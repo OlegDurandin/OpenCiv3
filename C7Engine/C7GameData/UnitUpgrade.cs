@@ -39,10 +39,7 @@ public static class UnitUpgrade {
 	// The Barracks for land units, the Harbor for ships, the Airport for
 	// planes.
 	public static bool HasUpgradeBuilding(City city, MapUnit unit) {
-		return city.GetBuildings().Any(cb => !cb.building.IsObsolete(city.owner) && (
-			unit.IsLandUnit() && cb.building.providesVeteranGroundUnits
-			|| unit.IsWaterUnit() && cb.building.providesVeteranSeaUnits
-			|| unit.IsAirUnit() && cb.building.providesVeteranAirUnits));
+		return city.HasTrainingFacility(unit);
 	}
 
 	public static int Cost(Player player, UnitPrototype from, UnitPrototype to) {

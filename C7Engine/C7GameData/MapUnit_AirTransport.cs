@@ -35,7 +35,7 @@ namespace C7GameData;
 public partial class MapUnit {
 	public static bool HasAirport(City city) {
 		return city != null && city != City.NONE
-			&& city.GetBuildings().Any(cb => cb.building.allowsAirTrade && !cb.building.IsObsolete(city.owner));
+			&& city.ActiveBuildings().Any(b => b.allowsAirTrade);
 	}
 
 	private bool InOurAirportCity() {

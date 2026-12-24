@@ -60,8 +60,7 @@ public static class NuclearStrike {
 	// Whether the target city's owner has Strategic Missile Defense.
 	public static bool IsDefended(Player attacker, Tile target) {
 		City city = target.cityAtTile;
-		return city != null && city.owner != attacker && city.owner.cities.Any(c => c.GetBuildings()
-			.Any(b => b.building.HasWonderFlag(Save.SaveBuilding.WonderFlag.DecreasesMissileSuccess)));
+		return city != null && city.owner != attacker && city.owner.OwnsBuilding(b => b.HasWonderFlag(Save.SaveBuilding.WonderFlag.DecreasesMissileSuccess));
 	}
 
 	public static async Task Launch(GameData gameData, MapUnit missile, Tile target, Random random) {

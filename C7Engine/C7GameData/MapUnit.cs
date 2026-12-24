@@ -485,7 +485,7 @@ namespace C7GameData {
 			City city = location.cityAtTile;
 			bool inFriendlyCity = (city != null) && (city != City.NONE) && owner.IsAtPeaceWith(city.owner);
 			if (inFriendlyCity) {
-				if (city.owner == owner && CityCanRepair(city)) {
+				if (city.owner == owner && city.HasTrainingFacility(this)) {
 					return maxHitPoints;
 				}
 				return gD.healRateInCity;
@@ -504,14 +504,6 @@ namespace C7GameData {
 				return gD.healRateInNeutralField;
 			}
 			return gD.healRateInHostileField;
-		}
-
-		// Whether the city has a building that fully repairs this kind of unit.
-		private bool CityCanRepair(City city) {
-			return city.GetBuildings().Any(cb => !cb.building.IsObsolete(owner)
-				&& ((IsLandUnit() && cb.building.providesVeteranGroundUnits)
-					|| (IsWaterUnit() && cb.building.providesVeteranSeaUnits)
-					|| (IsAirUnit() && cb.building.providesVeteranAirUnits)));
 		}
 
 		public enum Intent {
