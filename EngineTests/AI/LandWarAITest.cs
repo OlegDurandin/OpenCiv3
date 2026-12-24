@@ -148,6 +148,46 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		Assert.Equal(defender.maxHitPoints, defender.hitPointsRemaining);
 	}
 
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task LoneAttackerCannotClearTwoWeakCityDefenders(bool individualOrder) {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort");
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var soldier = Spawn(ai, "Swordsman", front);
+		Assert.True(LandWarAI.Attack(soldier) > LandWarAI.Resistance(ai, target, soldier));
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		if (individualOrder) {
+			var order = new CombatAIData { destination = target, path = new TilePath(target, new(new[] { target })) };
+			C7GameData.UnitAI combat = new CombatAI(order);
+			await combat.PlayTurn(ai, soldier);
+		} else {
+			await LandWarAI.Execute(ai);
+			Assert.True(soldier.isFortified);
+		}
+		Assert.False(soldier.hasAttackedThisTurn);
+		Assert.Equal(2, target.unitsOnTile.Count);
+	}
+
+	[Fact]
+	public async Task FailedFirstAttackLeavesTooFewOrdersToTakeTheCity() {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort");
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var first = Spawn(ai, "Swordsman", front);
+		var reserve = Spawn(ai, "Swordsman", front);
+		C7GameData.GameData.rng = new FixedRandom(0.999);
+		await LandWarAI.Execute(ai);
+		Assert.True(first.hasAttackedThisTurn);
+		Assert.True(LandWarAI.Attack(reserve) > LandWarAI.Resistance(ai, target, reserve));
+		Assert.False(reserve.hasAttackedThisTurn);
+		Assert.True(reserve.isFortified);
+	}
+
 	[Fact]
 	public async Task WaitsForTheSecondAttackNeededToClearTwoWeakDefenders() {
 		War();

@@ -197,13 +197,30 @@ internal sealed class LandWarAI {
 		}
 	}
 
-	internal static double Resistance(Player player, Tile target, MapUnit attacker) {
+	internal static double Resistance(Player player, Tile target, MapUnit attacker) =>
+		AssessDefense(player, target, attacker).strength;
+
+	private static (int count, double strength) AssessDefense(Player player, Tile target, MapUnit attacker) {
 		if (!player.tileKnowledge.isActiveTile(target)) {
-			return 6; // Assume one healthy early defender until we see the city.
+			return (1, 6); // Assume one healthy early defender until we see the city.
 		}
 		TileDirection? direction = attacker?.location.DistanceTo(target) == 1 ? attacker.location.DirectionTo(target) : null;
-		return target.UnitsVisibleTo(player).Where(u => AtWar(player, u.owner) && !u.IsLoaded() && u.CanDefendOnLand())
-			.Sum(u => u.DefensiveValue(attacker, direction));
+		int count = 0;
+		double strength = 0;
+		foreach (var defender in target.UnitsVisibleTo(player)) {
+			if (AtWar(player, defender.owner) && !defender.IsLoaded() && defender.CanDefendOnLand()) {
+				++count;
+				strength += defender.DefensiveValue(attacker, direction);
+			}
+		}
+		return (count, strength);
+	}
+
+	internal static bool CanPressAttack(Player player, Tile target, MapUnit attacker, int orders, double strength) {
+		var defense = AssessDefense(player, target, attacker);
+		// Each order can remove at most one defender. A full column can
+		// still wear down a garrison larger than our group limit.
+		return strength >= defense.strength && (!target.HasCity() || orders >= Math.Min(defense.count, MaxGroupSize));
 	}
 
 	private async Task Advance() {
@@ -374,15 +391,6 @@ internal sealed class LandWarAI {
 		var ready = group.Where(u => u.CombatHitPoints() > 0 && !Wounded(u) && u.movementPoints.canMove
 			&& u.CanAttackThisTurn() && u.location.DistanceTo(target) == 1 && u.CanEnter(target))
 			.OrderByDescending(Attack).ThenBy(u => target.HasRiverCrossing(target.DirectionTo(u.location))).ToList();
-		// Even an overwhelming attacker can only remove one defender per
-		// order. Let the rest of the column arrive before storming the city.
-		if (siege && ready.Count < group.Count && ready.Count < target.UnitsVisibleTo(player)
-			.Count(u => Enemy(u.owner) && !u.IsLoaded() && u.CanDefendOnLand())) {
-			foreach (var unit in ready) {
-				Hold(unit);
-			}
-			return;
-		}
 		for (int i = 0; i < ready.Count; ++i) {
 			MapUnit unit = ready[i];
 			if (siege ? !Enemy(target.cityAtTile?.owner) : !target.UnitsVisibleTo(player).Any(u => Enemy(u.owner))) {
@@ -390,7 +398,7 @@ internal sealed class LandWarAI {
 			}
 			// A defender can survive, retreat, or promote. Recheck the balance
 			// after every fight instead of sacrificing the rest of the stack.
-			if (ready.Skip(i).Sum(Attack) < Resistance(player, target, unit)) {
+			if (!CanPressAttack(player, target, unit, ready.Count - i, ready.Skip(i).Sum(Attack))) {
 				foreach (var reserve in ready.Skip(i)) {
 					Hold(reserve);
 				}
