@@ -79,13 +79,13 @@ public static class WarWeariness {
 
 	// The percent of each city's citizens that war weariness makes unhappy,
 	// before Police Stations and Universal Suffrage.
-	public static int UnhappyPercent(Player player) {
+	public static int UnhappyPercent(Player player, PlayerRelationship excluding = null) {
 		int level = player.government?.warWeariness ?? 0;
 		if (level <= 0) {
 			return 0;
 		}
 
-		int points = player.playerRelationships.Values.Where(r => r.AtWar()).Sum(r => r.warWearinessPoints);
+		int points = player.playerRelationships.Values.Where(r => r != excluding && r.AtWar()).Sum(r => r.warWearinessPoints);
 		int percent = (points - TOLERATED_POINTS) * UNHAPPY_PERCENT_PER_POINT * level;
 		return Math.Clamp(percent, 0, MAX_UNHAPPY_PERCENT);
 	}

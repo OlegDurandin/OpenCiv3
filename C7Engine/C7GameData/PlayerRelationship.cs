@@ -197,7 +197,8 @@ public class PlayerRelationship {
 		//
 		// The thinking is that if AI attacks a human, the human as a defender
 		// might try to talk to the AI aggressor earlier than an AI in it's place is programmed to do.
-		aggressorRelationshipToDefender.refuseContactUntilTurn = refuseContactUntilTurn / 2;
+		int refusalLength = Math.Max(0, refuseContactUntilTurn - currentTurn);
+		aggressorRelationshipToDefender.refuseContactUntilTurn = currentTurn + refusalLength / 2;
 
 		// Start counting this war's losses.
 		foreach (PlayerRelationship relationship in new[] { aggressorRelationshipToDefender, defenderRelationshipToAggressor }) {

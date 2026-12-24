@@ -104,9 +104,10 @@ public static class Treaties {
 	}
 
 	// Whether the player is allied with anyone against the enemy.
-	public static bool HasAllianceAgainst(Player p, Player enemy) {
+	public static bool HasAllianceAgainst(Player p, Player enemy, int? bindingOnTurn = null) {
 		return p.playerRelationships.Values.Any(r =>
-			r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MilitaryAlliance && d.againstPlayer == enemy.id));
+			r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MilitaryAlliance && d.againstPlayer == enemy.id
+				&& (!bindingOnTurn.HasValue || CancellingBreaksIt(d, bindingOnTurn.Value))));
 	}
 
 	// Treat a rival as a military leader only when it clearly outmatches
@@ -354,15 +355,13 @@ public static class Treaties {
 			}
 			Player ally = gameData.players.Find(p => p.id == allyId);
 			foreach (MultiTurnDeal alliance in alliances) {
-				r.multiTurnDeals.Remove(alliance);
-				if (ally != null && ally.playerRelationships.TryGetValue(traitor.id, out PlayerRelationship theirs)) {
-					theirs.multiTurnDeals.Remove(alliance);
+				if (ally == null) {
+					r.multiTurnDeals.Remove(alliance);
+				} else {
+					// Match both copies after a reload and penalize only an
+					// early exit, just as for an explicit cancellation.
+					Cancel(gameData, traitor, ally, alliance);
 				}
-			}
-			if (ally != null) {
-				Attitude.OnAgreementBroken(traitor, ally, gameData.players);
-				Reputation.OnWordBroken(traitor, $"separate peace with {enemy}");
-				log.Information($"{traitor} made a separate peace with {enemy}, breaking its alliance with {ally}");
 			}
 		}
 	}

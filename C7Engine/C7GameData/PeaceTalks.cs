@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace C7GameData;
 
@@ -21,6 +22,9 @@ public static class PeaceTalks {
 	// The price of peace in gold for the AI: positive when it wants paying,
 	// negative when it would pay, and null when it won't make peace yet.
 	public static int? Price(Player ai, Player enemy, GameData gameData) {
+		if (gameData.AreInLockedWar(ai, enemy)) {
+			return null;
+		}
 		if (!PlayerRelationship.TryGetRelationship(ai, enemy, out PlayerRelationship ours) || !ours.AtWar()) {
 			return 0;
 		}
@@ -33,13 +37,20 @@ public static class PeaceTalks {
 			s -= 0.5;
 		}
 
-		// An AI allied against the enemy doesn't make a separate peace unless
-		// it is losing badly.
-		if (Treaties.HasAllianceAgainst(ai, enemy) && s > -1.5) {
+		// Value only the unrest that ending this particular front can relieve.
+		int unrest = WarWeariness.UnhappyPercent(ai) - WarWeariness.UnhappyPercent(ai, excluding: ours);
+		int otherFronts = gameData.GetKnownRivals(ai).Count(p => p != enemy && p.isIncludedInGame && PlayerRelationship.AtWar(ai, p));
+		s -= Math.Min(1, unrest / 50.0) + 0.25 * Math.Min(2, otherFronts);
+
+		int turnsAtWar = gameData.turn - ours.warStartTurn;
+		int term = Trade.DealDuration(gameData);
+		// Honor the promised term even in an old war. After two terms an
+		// expired alliance alone should no longer prevent negotiations.
+		int? bindingOnTurn = turnsAtWar < 2 * term ? null : gameData.turn;
+		if (s > -1.5 && Treaties.HasAllianceAgainst(ai, enemy, bindingOnTurn)) {
 			return null;
 		}
 
-		int turnsAtWar = gameData.turn - ours.warStartTurn;
 		if (ours.startedCurrentWar && s >= 0 && turnsAtWar < MinimumWarTurns(ai)) {
 			return null;
 		}
@@ -48,6 +59,12 @@ public static class PeaceTalks {
 		double price = 0;
 		if (s > 0.5) {
 			price = (s - 0.5) * k;
+			// In a stalemate with no cities taken, gradually waive demands
+			// between the second and fourth treaty terms.
+			if (ours.citiesLostThisWar == 0 && PlayerRelationship.TryGetRelationship(enemy, ai, out var theirs)
+				&& theirs.citiesLostThisWar == 0) {
+				price *= Math.Clamp(2 - turnsAtWar / (2.0 * term), 0, 1);
+			}
 		} else if (s < -0.5) {
 			price = (s + 0.5) * k;
 		}

@@ -81,6 +81,9 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		long shortfall = 0, luxuryRates = 0, paidSupport = 0;
 		long support = 0, maintenance = 0, outputValue = 0, corruption = 0;
 		var goals = new Dictionary<VictoryAim, int>();
+		var wars = new HashSet<(Player, Player)>();
+		var alliances = new HashSet<(Player, Player, ID, int)>();
+		int declarations = 0, peaceTreaties = 0;
 		output.WriteLine($"Seed {save.Seed}, {landform}, {starts.Values.Distinct().Count()} starting landmasses");
 		TurnHandling.InitTurnData();
 		await TurnHandling.AdvanceTurn();
@@ -96,6 +99,21 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				output.WriteLine($"Victory on turn {game.turn}: {win.winner.civilization.name} ({win.victory.Header()})");
 			EngineStorage.messagesToUI.Clear();
 			Assert.Equal(turn, game.turn);
+			// Snapshot each living pair once. Elimination isn't a peace treaty.
+			for (int i = 0; i < players.Count; i++) {
+				Player a = players[i];
+				foreach (Player b in players.Skip(i + 1)) {
+					if (a.defeated || b.defeated || !PlayerRelationship.TryGetRelationship(a, b, out var relation))
+						continue;
+					if (relation.AtWar()) {
+						if (wars.Add((a, b))) declarations++;
+					} else if (wars.Remove((a, b))) {
+						peaceTreaties++;
+					}
+					foreach (var deal in relation.multiTurnDeals.Where(d => d.dealSubType == DealSubType.MilitaryAlliance))
+						alliances.Add((a, b, deal.againstPlayer, deal.turnStartDeal));
+				}
+			}
 			foreach (var p in players) {
 				if (p.LastSettlement is not { } payment) continue;
 				payments++;
@@ -219,6 +237,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		}
 		if (full)
 			Assert.NotNull(game.winner);
+		output.WriteLine($"Diplomacy: {declarations} wars, {peaceTreaties} peace treaties, {alliances.Count} military alliances (turn snapshots)");
 		foreach (var (goal, count) in goals)
 			output.WriteLine($"Goal {goal}: {count} observations (every ten turns)");
 		output.WriteLine($"Final turn {game.turn}: {game.cities.Count(c => c.ProductionMultiplier() > 1)} industrial cities, "

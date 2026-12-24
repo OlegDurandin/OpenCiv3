@@ -86,8 +86,7 @@ namespace C7Engine {
 		}
 
 		// AIs at war make peace once both are willing to talk and agree on
-		// the price (see PeaceTalks): when one wants paying, the other pays
-		// what it can.
+		// the price (see PeaceTalks). Check the treasury before signing.
 		public static void MaybeMakePeaceWithOtherAIs(Player us, GameData gameData) {
 			foreach (Player them in gameData.players) {
 				if (them == us || them.isHuman || them.isBarbarians || them.defeated || !them.isIncludedInGame) {
@@ -102,7 +101,8 @@ namespace C7Engine {
 
 				int? ourPrice = PeaceTalks.Price(us, them, gameData);
 				int? theirPrice = PeaceTalks.Price(them, us, gameData);
-				if (!ourPrice.HasValue || !theirPrice.HasValue || ourPrice.Value + theirPrice.Value > 0) {
+				if (!ourPrice.HasValue || !theirPrice.HasValue || ourPrice.Value + theirPrice.Value > 0
+					|| ourPrice.Value > Math.Max(0, them.gold) || theirPrice.Value > Math.Max(0, us.gold)) {
 					continue;
 				}
 
@@ -120,10 +120,9 @@ namespace C7Engine {
 		}
 
 		private static void PayForPeace(Player payer, Player receiver, int price) {
-			int paid = Math.Min(price, Math.Max(0, payer.gold));
-			payer.gold -= paid;
-			receiver.gold += paid;
-			log.Information($"{payer} paid {receiver} {paid} gold for peace");
+			payer.gold -= price;
+			receiver.gold += price;
+			log.Information($"{payer} paid {receiver} {price} gold for peace");
 		}
 
 		// How often an AI may offer a human peace.

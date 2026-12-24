@@ -276,6 +276,56 @@ public class DiplomacyTest {
 	}
 
 	[Fact]
+	public void RefusalWindowStartsOnTheActualTurnOfTheDeclaration() {
+		PlayerRelationship.DeclareWar(them, us, false, 100, 110);
+		Assert.False(them.WillAcceptCommunicationFrom(us, 104));
+		Assert.True(them.WillAcceptCommunicationFrom(us, 105));
+		Assert.False(us.WillAcceptCommunicationFrom(them, 109));
+		Assert.True(us.WillAcceptCommunicationFrom(them, 110));
+	}
+
+	[Fact]
+	public void WearinessAndAdditionalFrontsReducePeaceDemands() {
+		DeclareWar(them, us);
+		gameData.turn = 30;
+		Relationship(us, them).unitsLostThisWar = 10;
+		Relationship(them, us).warWearinessPoints = WarWeariness.TOLERATED_POINTS + 25;
+		Assert.Equal(150, PeaceTalks.Price(them, us, gameData));
+		them.government.warWeariness = 2;
+		int weary = PeaceTalks.Price(them, us, gameData).Value;
+		Assert.InRange(weary, 1, 149);
+		DeclareWar(bystander, them);
+		Assert.True(PeaceTalks.Price(them, us, gameData) < weary);
+	}
+
+	[Fact]
+	public void PennilessOpponentCannotGetUnpaidPeaceButStalematesEventuallyEnd() {
+		DeclareWar(them, us);
+		gameData.turn = 30;
+		Relationship(us, them).unitsLostThisWar = 10;
+		us.gold = 0;
+		them.gold = 20;
+		PlayerAI.MaybeMakePeaceWithOtherAIs(us, gameData);
+		Assert.True(PlayerRelationship.AtWar(us, them));
+		gameData.turn = 4 * Trade.DealDuration(gameData);
+		PlayerAI.MaybeMakePeaceWithOtherAIs(us, gameData);
+		Assert.True(PlayerRelationship.AtPeace(us, them));
+		Assert.Equal(20, them.gold);
+		Assert.Equal(0, us.gold);
+	}
+
+	[Fact]
+	public void LockedWarCannotBeNegotiatedAway() {
+		DeclareWar(them, us);
+		gameData.turn = 100;
+		us.alliance = new Alliance(1, "Left");
+		them.alliance = new Alliance(2, "Right");
+		gameData.allianceWars.Add(us.alliance, them.alliance);
+		Assert.Null(PeaceTalks.Price(them, us, gameData));
+		Assert.False(PeaceTalks.Accepts(them, us, gameData, 1000, 0));
+	}
+
+	[Fact]
 	public void AIsAgreeOnPeaceAndTheLoserPays() {
 		DeclareWar(them, us);
 		gameData.turn = 30;

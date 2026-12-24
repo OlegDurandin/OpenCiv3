@@ -323,6 +323,28 @@ public class TreatiesTest {
 	}
 
 	[Fact]
+	public void NewAllianceInAnOldWarStillBindsBothPartners() {
+		us.DeclareWarOn(enemy, gameData.turn);
+		gameData.turn = 3 * Trade.DealDuration(gameData);
+		Sign(new TradeOffer { allianceAgainst = enemy });
+		Assert.Null(PeaceTalks.Price(us, enemy, gameData));
+		Assert.Null(PeaceTalks.Price(them, enemy, gameData));
+	}
+
+	[Fact]
+	public void PeaceAfterAProlongedWarEndsAnExpiredCommitmentWithoutBetrayal() {
+		Sign(new TradeOffer { allianceAgainst = enemy });
+		gameData.turn = 2 * Trade.DealDuration(gameData);
+		int memory = them.playerRelationships[us.id].attitudeMemory;
+		Assert.NotNull(PeaceTalks.Price(us, enemy, gameData));
+		PlayerRelationship.SignPeaceAfterWar(us, enemy, gameData);
+		Assert.False(Treaties.AlliedAgainst(them, us, enemy));
+		Assert.Equal(0, us.dealsBroken);
+		Assert.Equal(memory, them.playerRelationships[us.id].attitudeMemory);
+		Assert.True(PlayerRelationship.AtWar(them, enemy));
+	}
+
+	[Fact]
 	public void ASeparatePeaceBreaksTheAlliance() {
 		Sign(new TradeOffer() { allianceAgainst = enemy });
 		int before = Points(them, us);
