@@ -287,10 +287,9 @@ public partial class Game : Node {
 
 		EmitSignal(SignalName.GameInitialized);
 
-		if (Global.LoadGamePath == null) {
-			Autosave.Clear();
-		}
-		PerformAutosave(EngineStorage.gameData);
+		campaignFolder = Autosave.CampaignFolder(SavePaths.AutosaveFolder, Global.LoadGamePath, controller);
+		if (!System.IO.Directory.Exists(campaignFolder))
+			PerformAutosave(EngineStorage.gameData);
 
 		if (Global.LoadGamePath == null) {
 			new MsgNewGame(controller.id).send();
@@ -300,8 +299,10 @@ public partial class Game : Node {
 		Global.ResetLoadGameFields();
 	}
 
+	private string campaignFolder;
+
 	private void PerformAutosave(GameData gameData) {
-		Autosave.Perform(gameData, controller, PreferencesSettings.GetAutosaveTurns());
+		Autosave.Perform(gameData, controller, PreferencesSettings.GetAutosaveTurns(), campaignFolder);
 	}
 
 	private GameParams CreateGameParams() {

@@ -13,14 +13,20 @@ namespace C7Engine {
 			return GenerateSaveFileName(player, gameData.turn, date);
 		}
 
-		public static string GenerateSaveFileName(Player player, int turn, string displayDate) {
+		internal static string CampaignName(Player player) {
 			string leader = player?.civilization?.leader ?? "Leader";
 			string noun = player?.civilization?.noun;
 			if (string.IsNullOrEmpty(noun)) {
 				noun = player?.civilization?.name ?? "People";
 			}
+			return Sanitize($"{leader} of the {noun}");
+		}
 
-			string name = $"{leader} of the {noun}-Turn {turn:000}-{displayDate}.json";
+		public static string GenerateSaveFileName(Player player, int turn, string displayDate) {
+			return Sanitize($"{CampaignName(player)}-Turn {turn:000}-{displayDate}.json");
+		}
+
+		private static string Sanitize(string name) {
 			return string.Join("_", name.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
 		}
 	}
