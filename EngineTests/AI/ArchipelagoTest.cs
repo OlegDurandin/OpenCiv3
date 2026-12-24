@@ -14,14 +14,7 @@ using Xunit.Abstractions;
 namespace EngineTests.AI;
 
 public class ArchipelagoTest(ITestOutputHelper output) {
-	// OC3_ARCHIPELAGO_SEED=4242 dotnet test EngineTests -c Release --filter ArchipelagoTest --logger "console;verbosity=detailed"
-	[SkippableFact]
-	public async Task EightPlayersCompleteFiveHundredTurns() {
-		Skip.IfNot(int.TryParse(Environment.GetEnvironmentVariable("OC3_ARCHIPELAGO_SEED"), out int seed),
-			"Set OC3_ARCHIPELAGO_SEED to run a long AI game.");
-		// Optional OC3_LANDFORM=Continents or Pangaea exercises land campaigns.
-		var landform = Enum.Parse<WorldCharacteristics.Landform>(
-			Environment.GetEnvironmentVariable("OC3_LANDFORM") ?? "Archipelago");
+	private static C7GameData.GameData CreateGame(int seed, WorldCharacteristics.Landform landform) {
 		var mode = GameMode.Load(PathUtils.GameModesDir, new GameMode.Config("civ3"));
 		var save = mode.GetSave();
 		save.Seed = seed;
@@ -48,7 +41,30 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		};
 		EngineStorage.behaviors = mode.behaviors;
 		setup.Populate(save);
-		var game = save.ToGameData(mode.behaviors);
+		return save.ToGameData(mode.behaviors);
+	}
+
+	[Fact]
+	public void StrategicDepositsSurviveLaterResourcePlacement() {
+		var game = CreateGame(4242, WorldCharacteristics.Landform.Pangaea);
+		// This crowded eight-player map has enough valid terrain for all
+		// eight strategic types. Previously it ended with just one aluminum.
+		foreach (var resource in game.Resources.Where(r => r.Category == ResourceCategory.STRATEGIC)) {
+			var deposits = game.map.tiles.Where(t => t.Resource == resource).ToList();
+			Assert.Equal(8 * resource.AppearanceRatio / 100, deposits.Count);
+			Assert.All(deposits, tile => Assert.Contains(resource.Key, tile.overlayTerrainType.allowedResources));
+		}
+	}
+
+	// OC3_ARCHIPELAGO_SEED=4242 dotnet test EngineTests -c Release --filter ArchipelagoTest --logger "console;verbosity=detailed"
+	[SkippableFact]
+	public async Task EightPlayersCompleteFiveHundredTurns() {
+		Skip.IfNot(int.TryParse(Environment.GetEnvironmentVariable("OC3_ARCHIPELAGO_SEED"), out int seed),
+			"Set OC3_ARCHIPELAGO_SEED to run a long AI game.");
+		// Optional OC3_LANDFORM=Continents or Pangaea exercises land campaigns.
+		var landform = Enum.Parse<WorldCharacteristics.Landform>(
+			Environment.GetEnvironmentVariable("OC3_LANDFORM") ?? "Archipelago");
+		var game = CreateGame(seed, landform);
 		EngineStorage.InitializeGameDataForTests(game);
 		EngineStorage.animationsEnabled = false;
 		var observer = game.players.Single(p => p.isHuman);
@@ -101,7 +117,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			if (milestones.Add((p, name)))
 				output.WriteLine($"Project turn {game.turn}: {p.civilization.name} {name}");
 		}
-		output.WriteLine($"Seed {save.Seed}, {landform}, {starts.Values.Distinct().Count()} starting landmasses");
+		output.WriteLine($"Seed {seed}, {landform}, {starts.Values.Distinct().Count()} starting landmasses");
 		TurnHandling.InitTurnData();
 		await TurnHandling.AdvanceTurn();
 		// Keep the 500-turn economic benchmark comparable. A full game

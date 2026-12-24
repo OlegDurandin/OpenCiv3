@@ -1113,7 +1113,7 @@ namespace C7Engine {
 				}
 
 				// Skip tiles that are already next to a resource.
-				if (IsNextToExistingResource(t)) {
+				if (!ResourceSlotFree(t) || IsNextToExistingResource(t)) {
 					continue;
 				}
 
@@ -1142,7 +1142,7 @@ namespace C7Engine {
 									&& x.overlayTerrainType.allowedResources.Contains(r.Key)
 									&& x.continent == t.continent)
 						.OrderBy(x => rand.Next()) // Shuffle the neighbors
-						.FirstOrDefault(Tile.NONE);
+						.FirstOrDefault(ResourceSlotFree, Tile.NONE);
 
 					if (neighbor == Tile.NONE) {
 						break;
@@ -1157,6 +1157,8 @@ namespace C7Engine {
 				log.Information($"Only placed {placed} of {targetCount} {r.Key}");
 			}
 		}
+
+		private static bool ResourceSlotFree(Tile tile) => tile.Resource == null || tile.Resource == Resource.NONE;
 
 		private static bool IsNextToExistingResource(Tile t) {
 			foreach (Tile neighbor in t.neighbors.Values) {
@@ -1213,28 +1215,20 @@ namespace C7Engine {
 			int targetCount = GetAppearance(mgd, rand, r, minCount:2);
 			int placed = 0;
 
-			for (int i = 0; placed < targetCount && i < tileIndicies.Count; ++i) {
-				Tile t = m.tiles[tileIndicies[i]];
-
-				// Skip tiles where we can't place this resource.
-				if (!t.overlayTerrainType.allowedResources.Contains(r.Key)) {
-					continue;
+			// Prefer isolated deposits. On crowded maps allow a different
+			// resource next door, keeping terrain, island and same-type spacing
+			// requirements in both passes. Never overwrite an earlier deposit.
+			for (int pass = 0; pass < 2 && placed < targetCount; ++pass) {
+				foreach (int index in tileIndicies) {
+					Tile tile = m.tiles[index];
+					if (!ResourceSlotFree(tile) || !tile.overlayTerrainType.allowedResources.Contains(r.Key)
+							|| (pass == 0 && IsNextToExistingResource(tile))
+							|| !IsValidForStrategicResourcePlacement(mgd, m, r, tile))
+						continue;
+					tile.Resource = r;
+					tile.ResourceKey = r.Key;
+					if (++placed == targetCount) break;
 				}
-
-				// Skip tiles that are already next to a resource.
-				if (IsNextToExistingResource(t)) {
-					continue;
-				}
-
-				// Skip tiles that don't need the strategic resource-specific criteria.
-				if (!IsValidForStrategicResourcePlacement(mgd, m, r, t)) {
-					continue;
-				}
-
-				// Place the resource.
-				++placed;
-				t.Resource = r;
-				t.ResourceKey = r.Key;
 			}
 
 			if (placed < targetCount) {
@@ -1325,8 +1319,7 @@ namespace C7Engine {
 					continue;
 				}
 
-				bool hasResource = !(t.Resource == Resource.NONE || t.Resource == null);
-				if (hasResource || IsNextToExistingResource(t)) {
+				if (!ResourceSlotFree(t) || IsNextToExistingResource(t)) {
 					continue;
 				}
 
