@@ -227,6 +227,9 @@ namespace C7GameData {
 		// How many times this player broke its word (see Reputation).
 		public int dealsBroken = 0;
 
+		// Passage abuse is remembered separately from temporary credit marks.
+		public bool abusedRightOfPassage;
+
 		// The cities this civ has lost to others, which ends it under
 		// elimination (see Regicide).
 		public int citiesLost = 0;
@@ -372,13 +375,14 @@ namespace C7GameData {
 			// use a higher upper bound.
 			int refuseContactUntilTurn = currentTurn + GameData.rng.Next(5, isSneakAttack ? 16 : 12);
 
-			int treatiesBroken = honoringTreaty ? 0 : Treaties.AgreementsBrokenByWar(this, other, currentTurn, isSneakAttack);
-			if (!honoringTreaty && Reputation.WarBreaksDeals(this, other, treatiesBroken)) {
+			var breaches = honoringTreaty ? default : Treaties.BreachesOnWar(this, other, currentTurn, isSneakAttack);
+			abusedRightOfPassage |= breaches.PassageAbuse;
+			if (!honoringTreaty && Reputation.WarBreaksDeals(this, other, breaches.Count)) {
 				Reputation.OnWordBroken(this, $"war on {other}");
 			}
 
 			DeclareWar(this, other, isSneakAttack, currentTurn, refuseContactUntilTurn);
-			Attitude.OnWarDeclared(this, other, treatiesBroken, honoringTreaty, EngineStorage.gameData?.players ?? new List<Player>());
+			Attitude.OnWarDeclared(this, other, breaches, honoringTreaty, EngineStorage.gameData?.players ?? new List<Player>());
 
 			// Those with a pact with the victim join in.
 			if (EngineStorage.gameData != null) {
@@ -393,21 +397,8 @@ namespace C7GameData {
 			other.turnsUntilPriorityReevaluation = 0;
 		}
 
-		private bool IsASneakAttackOn(Player other) {
-			foreach (Tile location in other.tileKnowledge.knownTiles) {
-				if (location.owningCity == null || location.owningCity.owner != other) {
-					continue;
-				}
-				if (location.unitsOnTile.Count == 0) {
-					continue;
-				}
-				if (location.unitsOnTile[0].owner == this) {
-					return true;
-				}
-			}
-
-			return false;
-		}
+		private bool IsASneakAttackOn(Player other) =>
+			units.Any(unit => unit.location?.owningCity?.owner == other);
 
 		public bool WillAcceptCommunicationFrom(Player other, int currentTurn) {
 			EnsureRelationshipExists(other);

@@ -41,16 +41,7 @@ namespace C7GameData {
 		// has to be per-player because tech costs vary based on how many civs
 		// a player have already researched the tech.
 		public int GoldEquivalentFor(GameData gameData, Player p) {
-			int result = 0;
-			if (gold.HasValue) {
-				result += gold.Value;
-			}
-			foreach (Tech t in techs) {
-				result += gameData.TechCostFor(t, p);
-			}
-			if (goldPerTurn.HasValue) {
-				result += goldPerTurn.Value * Trade.DealDuration(gameData);
-			}
+			int result = GoldAndTechValueFor(gameData, p);
 			foreach (Resource r in resources) {
 				result += Trade.ResourceValue(gameData, r, p);
 			}
@@ -67,7 +58,20 @@ namespace C7GameData {
 			foreach (MapUnit w in workers) {
 				result += Trade.WorkerValue(w);
 			}
+			return result;
+		}
 
+		internal int GoldAndTechValueFor(GameData gameData, Player p) {
+			int result = 0;
+			if (gold.HasValue) {
+				result += gold.Value;
+			}
+			foreach (Tech t in techs) {
+				result += gameData.TechCostFor(t, p);
+			}
+			if (goldPerTurn.HasValue) {
+				result += goldPerTurn.Value * Trade.DealDuration(gameData);
+			}
 			return result;
 		}
 

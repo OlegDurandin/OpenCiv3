@@ -69,6 +69,11 @@ public static class Attitude {
 			if (relationship.lastTradeTurn >= 0 && gameData.turn - relationship.lastTradeTurn <= RecentTradeTurns) {
 				points -= 1;
 			}
+			// Strategic resources and luxuries give one shared bonus while
+			// deliveries last, regardless of quantity or direction.
+			if (relationship.multiTurnDeals.Any(d => d.dealSubType is DealSubType.ResourcePerTurn or DealSubType.LuxuryPerTurn)) {
+				points -= 5;
+			}
 			if (relationship.multiTurnDeals.Any(d => d.dealSubType == DealSubType.RightOfPassage)) {
 				points -= 5;
 			}
@@ -143,10 +148,10 @@ public static class Attitude {
 	// everyone else who knows the aggressor holds the first two against it.
 	// Each agreement the war breaks costs more still, with everyone. A war
 	// a pact or an alliance obliges one to costs only the victim's memory.
-	public static void OnWarDeclared(Player aggressor, Player defender, int treatiesBroken, bool honoringTreaty, IEnumerable<Player> players) {
+	internal static void OnWarDeclared(Player aggressor, Player defender, Treaties.WarBreaches breaches, bool honoringTreaty, IEnumerable<Player> players) {
 		if (PlayerRelationship.TryGetRelationship(defender, aggressor, out PlayerRelationship victim)) {
 			victim.attitudeMemory += 4 * Math.Min(victim.warDeclarationCount, 3);
-			victim.attitudeMemory += 4 * treatiesBroken;
+			victim.attitudeMemory += breaches.VictimPenalty;
 		}
 		if (honoringTreaty) {
 			return;
@@ -158,17 +163,18 @@ public static class Attitude {
 			}
 			if (PlayerRelationship.TryGetRelationship(witness, aggressor, out PlayerRelationship seen)) {
 				seen.warDeclarationsWitnessed = Math.Min(seen.warDeclarationsWitnessed + 1, 2);
-				seen.attitudeMemory += treatiesBroken;
+				seen.attitudeMemory += breaches.WitnessPenalty;
 			}
 		}
 	}
 
 	// A separate peace that breaks a military alliance, or an agreement
 	// cancelled before its term is up.
-	public static void OnAgreementBroken(Player traitor, Player ally, IEnumerable<Player> players) {
+	public static void OnAgreementBroken(Player traitor, Player ally, DealSubType type, IEnumerable<Player> players) {
+		var breach = new Treaties.WarBreaches(1, type == DealSubType.MilitaryAlliance ? 1 : 0, false);
 		foreach (Player witness in players) {
 			if (witness != traitor && PlayerRelationship.TryGetRelationship(witness, traitor, out PlayerRelationship seen)) {
-				seen.attitudeMemory += witness == ally ? 4 : 1;
+				seen.attitudeMemory += witness == ally ? breach.VictimPenalty : breach.WitnessPenalty;
 			}
 		}
 	}
@@ -191,7 +197,7 @@ public static class Attitude {
 	public static void OnCityRazed(Player loser, Player razer, IEnumerable<Player> players) {
 		if (PlayerRelationship.TryGetRelationship(loser, razer, out PlayerRelationship relationship)) {
 			relationship.citiesLostThisWar++;
-			relationship.warGrievance += 12;
+			relationship.attitudeMemory += 12;
 		}
 		foreach (Player witness in players) {
 			if (witness != loser && witness != razer
@@ -201,8 +207,8 @@ public static class Attitude {
 		}
 	}
 
-	// Gifts warm the receiver up, for good once they reach 100 gold; any
-	// other deal warms both sides up for a while. aGets is what a receives
+	// Gifts warm the receiver up temporarily. Larger gifts extend the
+	// duration of the capped bonus. aGets is what a receives
 	// from b, bGets what b receives from a.
 	public static void OnDeal(GameData gameData, Player a, Player b, TradeOffer aGets, TradeOffer bGets) {
 		// Signing only agreements or a plain peace is no trade.
@@ -228,11 +234,9 @@ public static class Attitude {
 
 	private static void OnGift(GameData gameData, Player receiver, Player giver, TradeOffer gift) {
 		if (PlayerRelationship.TryGetRelationship(receiver, giver, out PlayerRelationship relationship)) {
-			int value = gift.GoldEquivalentFor(gameData, receiver);
-			relationship.giftGold += value;
-			if (value >= 100) {
-				relationship.attitudeMemory -= 1;
-			}
+			// Resource deliveries are already counted for the duration of the deal.
+			int value = gift.GoldAndTechValueFor(gameData, receiver);
+			relationship.giftGold = (int)Math.Min(int.MaxValue, (long)relationship.giftGold + value);
 		}
 	}
 

@@ -154,14 +154,49 @@ public class DiplomacyTest {
 		them.gold = 100;
 		us.ExecuteDeal(gameData, them, new TradeOffer() { gold = 100 }, new TradeOffer());
 
-		// 10 for the gift, and 1 for good since it was 100 gold.
-		Assert.Equal(-11, Points(us, them));
-		Assert.Equal(Attitude.Band.Gracious, Attitude.Of(us, them, gameData));
+		Assert.Equal(-10, Points(us, them));
+		Assert.Equal(Attitude.Band.Polite, Attitude.Of(us, them, gameData));
+		them.gold = 100;
+		us.ExecuteDeal(gameData, them, new TradeOffer { gold = 100 }, new TradeOffer());
+		Assert.Equal(-10, Points(us, them));
 
 		for (int turn = 0; turn < 10; ++turn) {
 			Attitude.DoTurn(us);
 		}
-		Assert.Equal(-1, Points(us, them));
+		Assert.Equal(-10, Points(us, them));
+		for (int turn = 0; turn < 10; ++turn)
+			Attitude.DoTurn(us);
+		Assert.Equal(0, Points(us, them));
+	}
+
+	[Fact]
+	public void ResourceDeliveriesWarmBothSidesOnlyOnceUntilTheyEnd() {
+		var supplies = new TradeOffer {
+			resources = [
+				new Resource { Key = "Iron", Category = ResourceCategory.STRATEGIC },
+				new Resource { Key = "Silks", Category = ResourceCategory.LUXURY }
+			]
+		};
+		us.ExecuteDeal(gameData, them, supplies, new TradeOffer());
+		Assert.Equal(-5, Points(us, them));
+		Assert.Equal(-5, Points(them, us));
+		Assert.Equal(0, Relationship(us, them).giftGold);
+		gameData.turn += Trade.DealDuration(gameData);
+		Trade.ExpireDeals(gameData);
+		Assert.Equal(0, Points(us, them));
+		Assert.Equal(0, Points(them, us));
+	}
+
+	[Fact]
+	public void DeliberateRazingIsRememberedAfterPeace() {
+		DeclareWar(them, us);
+		Attitude.OnCityRazed(us, them, gameData.players);
+		Assert.Equal(1, Relationship(us, them).citiesLostThisWar);
+		PlayerRelationship.SignPeaceAfterWar(us, them, gameData);
+		for (int i = 0; i < 20; i++)
+			Attitude.DoTurn(us);
+		Assert.Equal(12, Points(us, them));
+		Assert.Equal(1, Points(bystander, them));
 	}
 
 	[Fact]

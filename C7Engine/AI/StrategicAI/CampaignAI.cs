@@ -215,7 +215,7 @@ internal static class CampaignAI {
 	private static bool CanTarget(Player us, Player enemy, GameData game) =>
 		enemy.isIncludedInGame && !enemy.isBarbarians && TryGetRelationship(us, enemy, out var relation)
 		&& !relation.AtWar() && !game.AreInLockedPeace(us, enemy)
-		&& Treaties.AgreementsBrokenByWar(us, enemy, game.turn, false) == 0
+		&& Treaties.BreachesOnWar(us, enemy, game.turn, false).Count == 0
 		&& !relation.multiTurnDeals.Any(d => d.TurnsRemaining(game.turn) > 0)
 		&& Attitude.Of(us, enemy, game) != Attitude.Band.Gracious;
 

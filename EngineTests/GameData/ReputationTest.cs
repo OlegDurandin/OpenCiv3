@@ -102,9 +102,11 @@ public class ReputationTest : IClassFixture<SaveGameFixture> {
 	[Fact]
 	public void ReputationIsSaved() {
 		other.dealsBroken = 2;
+		other.abusedRightOfPassage = true;
 
 		C7GameData.GameData loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
 
 		Assert.Equal(2, loaded.players.Find(p => p.id == other.id).dealsBroken);
+		Assert.True(loaded.players.Find(p => p.id == other.id).abusedRightOfPassage);
 	}
 }

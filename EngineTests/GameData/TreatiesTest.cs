@@ -408,10 +408,28 @@ public class TreatiesTest {
 
 		Assert.False(Treaties.AlliedAgainst(us, them, enemy));
 		Assert.False(Treaties.HasAllianceAgainst(them, enemy));
-		// +4 for the betrayal, +2 for the alliance and +3 for the common
-		// enemy that are gone.
-		Assert.Equal(before + 4 + 2 + 3, Points(them, us));
-		Assert.Equal(bystanderBefore + 1, Points(bystander, us));
+		// The alliance and common enemy bonuses are also gone.
+		Assert.Equal(before + 12 + 2 + 3, Points(them, us));
+		Assert.Equal(bystanderBefore + 2, Points(bystander, us));
+	}
+
+	[Theory]
+	[InlineData(true, 6, 2)]
+	[InlineData(false, 4, 1)]
+	public void OnlyAStagedInvasionCostsFuturePassage(bool inside, int victim, int witness) {
+		Sign(new TradeOffer { rightOfPassage = true });
+		if (inside) {
+			Arm(us, 1);
+			us.units.Single().location = new Tile(ID.FromString("tile-1")) { owningCity = new City { owner = them } };
+		}
+		us.DeclareWarOn(them, gameData.turn);
+		Assert.Equal(4 + victim, Points(them, us));
+		Assert.Equal(1 + witness, Points(bystander, us));
+		gameData.turn += Reputation.MarkFadesAfterTurns;
+		Reputation.DoTurn(gameData);
+		Assert.True(Reputation.TrustedWithCredit(us));
+		bystander.playerRelationships[us.id].attitudeMemory = -100;
+		Assert.Equal(inside, Treaties.Price(bystander, us, new TradeOffer { rightOfPassage = true }, gameData) == null);
 	}
 
 	[Fact]

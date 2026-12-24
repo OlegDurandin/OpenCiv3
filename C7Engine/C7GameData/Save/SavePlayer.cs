@@ -82,6 +82,7 @@ namespace C7GameData.Save {
 		public int greatLeadersCreated;
 		public int scientificLeadersCreated;
 		public int dealsBroken;
+		public bool abusedRightOfPassage;
 		public int citiesLost;
 		public int victoryPoints;
 		public int lastWordBrokenTurn;
@@ -126,6 +127,7 @@ namespace C7GameData.Save {
 				greatLeadersCreated = greatLeadersCreated,
 				scientificLeadersCreated = scientificLeadersCreated,
 				dealsBroken = dealsBroken,
+				abusedRightOfPassage = abusedRightOfPassage,
 				citiesLost = citiesLost,
 				victoryPoints = victoryPoints,
 				lastWordBrokenTurn = lastWordBrokenTurn,
@@ -214,6 +216,7 @@ namespace C7GameData.Save {
 			greatLeadersCreated = player.greatLeadersCreated;
 			scientificLeadersCreated = player.scientificLeadersCreated;
 			dealsBroken = player.dealsBroken;
+			abusedRightOfPassage = player.abusedRightOfPassage;
 			citiesLost = player.citiesLost;
 			victoryPoints = player.victoryPoints;
 			lastWordBrokenTurn = player.lastWordBrokenTurn;
