@@ -88,6 +88,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int declarations = 0, peaceTreaties = 0;
 		int patrolTurns = 0, deckTurns = 0, peakArsenal = 0;
 		int carrierOrders = 0, carrierTurns = 0, eligiblePorts = 0, distantFronts = 0;
+		int screenedDecks = 0, inStrikeRange = 0;
 		var carrier = game.unitPrototypes.Single(u => u.name == "Carrier");
 		int noEscortHull = 0, distantCover = 0, nearbyCover = 0, grouped = 0;
 		int convoys = 0, escorted = 0, armedTransportCover = 0, militaryLandings = 0, portPressure = 0;
@@ -108,7 +109,12 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			EngineStorage.messagesToUI.Clear();
 			Assert.Equal(turn, game.turn);
 			patrolTurns += game.mapUnits.Count(u => u.onAirSuperiority);
-			deckTurns += game.mapUnits.Count(u => u.unitType.canCarryAircraft && u.location.IsWater() && !u.IsEmpty());
+			foreach (var ship in game.mapUnits.Where(u => u.unitType.canCarryAircraft && u.location.IsWater() && !u.IsEmpty())) {
+				deckTurns++;
+				if (ship.location.unitsOnTile.Any(u => u.owner == ship.owner && NavalWarAI.Warship(u.unitType))) screenedDecks++;
+				if (ship.location.unitsOnTile.Any(u => u.IsLoadedIn(ship) && ModernizationAI.Bomber(u.unitType)
+					&& NavalWarAI.KnownTargets(ship.owner).Any(u.InOperationalRange))) inStrikeRange++;
+			}
 			peakArsenal = Math.Max(peakArsenal, game.mapUnits.Count(u => u.unitType.nuclearWeapon));
 			carrierOrders += game.cities.Count(c => c.itemBeingProduced == carrier);
 			carrierTurns += game.mapUnits.Count(u => u.unitType.canCarryAircraft);
@@ -300,7 +306,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		output.WriteLine($"Air cover: {patrolTurns} fighter patrol turns, {deckTurns} loaded carrier turns at sea, "
 			+ $"{peakArsenal} peak nuclear weapons, {players.Count(p => p.usedNuclearWeapons)} powers used nuclear weapons");
 		output.WriteLine($"Carriers: {eligiblePorts} eligible port turns at war, {distantFronts} wanted, "
-			+ $"{carrierOrders} turns under construction, {carrierTurns} in service");
+			+ $"{carrierOrders} turns under construction, {carrierTurns} in service, "
+			+ $"{screenedDecks} loaded turns with warship, {inStrikeRange} in bomber range of enemy cities");
 		output.WriteLine($"Trade: {deliveries.Count(d => d.Item3 == DealSubType.ResourcePerTurn)} strategic deliveries, "
 			+ $"{deliveries.Count(d => d.Item3 == DealSubType.LuxuryPerTurn)} luxury deliveries, {embargoes.Count} embargoes (turn snapshots)");
 		foreach (var (goal, count) in goals)

@@ -135,19 +135,14 @@ namespace C7Engine {
 			return nukesToCarry > emptySubs;
 		}
 
-		// Whether the AI wants a carrier: at war, with bombers to put on it,
-		// none yet, and an enemy city out of their reach from our cities (our
-		// own rule).
+		// A single strike aircraft, ready or nearing completion, suffices.
+		// Check the sea lane separately when scoring a real ship design.
 		internal static bool WantsCarrier(Player player, City city, bool atWar) {
-			if (!atWar || !city.location.NeighborsOcean()) {
+			if (!atWar || !city.location.NeighborsOcean() || CountOwnedOrInProduction(player, city, u => u.canCarryAircraft) > 0) {
 				return false;
 			}
-			List<MapUnit> bombers = player.units.Where(u => ModernizationAI.Bomber(u.unitType)).ToList();
-			if (bombers.Count < 2 || CountOwnedOrInProduction(player, city, u => u.canCarryAircraft) > 0) {
-				return false;
-			}
-			int reach = bombers.Max(b => b.unitType.operationalRange);
-			return NavalWarAI.KnownTargets(player).Any(t => player.cities.All(c => c.location.DistanceTo(t) > reach));
+			int reach = NavalWarAI.CarrierReach(city);
+			return reach > 0 && NavalWarAI.KnownTargets(player).Any(t => player.cities.All(c => c.location.DistanceTo(t) > reach));
 		}
 
 		// Limit the fleet across all ports, including ships currently being built.
@@ -209,7 +204,6 @@ namespace C7Engine {
 			float nuclearWeaponBoost = 25;
 			float cruiseMissileBoost = 12;
 			float nukeCarrierBoost = 10;
-			float carrierBoost = 10;
 
 			float score = 0;
 
@@ -319,10 +313,13 @@ namespace C7Engine {
 				}
 				score += nukeCarrierBoost;
 			} else if (unit.canCarryAircraft) {
-				if (!WantsCarrier(player, city, atWar)) {
+				// Don't let a slow outpost reserve the only hull for the whole war.
+				var game = EngineStorage.gameData;
+				if (!cityGuarded || hasUnescortedSettler || turns > 30 || turns >= (game.timeOptions?.turnLimit ?? 540) - game.turn
+						|| !WantsCarrier(player, city, atWar) || !NavalWarAI.CanDeployCarrier(city, unit)) {
 					return int.MinValue;
 				}
-				score += carrierBoost;
+				score += 85;
 			} else if (unit.categories.Contains("Sea")) {
 				// Don't bother building naval units unless we border the ocean.
 				// This does mean that inland seas are excluded.
@@ -344,7 +341,7 @@ namespace C7Engine {
 					score += 38;
 				} else if (cityGuarded && (atWar || (preparing && plan.Overseas))
 						&& FirstEscort(player, city, unit, stats.canBuildWarship)) {
-					score += 32;
+					score += CountOwnedOrInProduction(player, city, u => u.canCarryAircraft) > 0 ? 65 : 32;
 				} else if (unit == stats.expeditionOrder) {
 					score += 40;
 				} else if (atWar && cityGuarded && WantsShip(player, city, unit)) {

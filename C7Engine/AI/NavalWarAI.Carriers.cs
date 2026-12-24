@@ -7,6 +7,44 @@ using C7GameData;
 namespace C7Engine.AI;
 
 internal sealed partial class NavalWarAI {
+	// Hull and wing can be built in parallel. Do not count the port's own
+	// order, which would be displaced by the carrier.
+	internal static int CarrierReach(City port) {
+		bool CanJoin(UnitPrototype type, Tile from) => ModernizationAI.Bomber(type)
+			&& type.actions.Contains(UnitAction.Rebase)
+			&& from.DistanceTo(port.location) <= MapUnit.RebaseRangeFactor * type.operationalRange;
+		var ready = port.owner.units.Where(u => !u.IsLoaded() && CanJoin(u.unitType, u.location))
+			.Select(u => u.unitType.operationalRange);
+		var inbound = port.owner.cities.Where(c => c != port && c.itemBeingProduced is UnitPrototype u
+			&& CanJoin(u, c.location) && c.TurnsUntilProductionFinished() <= 15)
+			.Select(c => ((UnitPrototype)c.itemBeingProduced).operationalRange);
+		return ready.Concat(inbound).DefaultIfEmpty().Max();
+	}
+
+	internal static void ExpediteCarrier(Player player, GameData game) {
+		if (player.isHuman || player.government?.hurryingType != Government.HurryProductionType.PaidLabor)
+			return;
+		foreach (var port in player.cities) {
+			if (port.itemBeingProduced is not UnitPrototype { canCarryAircraft: true } hull
+				|| port.shieldsStored <= 0 || port.TurnsUntilProductionFinished() <= 1
+				|| !ChooseProducible.WantsCarrier(player, port, PlayerRelationship.IsInAnyWar(player, game.players))
+				|| !hull.CanProduce(port, port.GetAccessibleResources(game)) || !CanDeployCarrier(port, hull)) continue;
+			// Keep the army reserve and cover ten turns of any deficit.
+			long surplus = DomesticAI.SpendableGold(player, game) + 10L * System.Math.Min(0, player.CalculateGoldPerTurn());
+			int cost = port.GetHurryProductionDetails().goldCost;
+			if (cost > 0 && cost <= surplus / 2) port.HurryProduction();
+		}
+	}
+
+	internal static bool CanDeployCarrier(City port, UnitPrototype type) {
+		int reach = CarrierReach(port);
+		if (reach == 0 || type.immobile || type.capacity < 1) return false;
+		var fleet = new NavalWarAI(port.owner, new());
+		fleet.targets.RemoveAll(t => port.owner.cities.Any(c => c.location.DistanceTo(t) <= reach));
+		var ship = type.GetInstance(ID.None(type.name), type, port.owner, location: port.location);
+		return fleet.StrikeRoute(ship, reach) != null;
+	}
+
 	internal static async Task<bool> MoveCarrier(Player player, MapUnit carrier) {
 		await new NavalWarAI(player, new()).DeployCarrier(carrier);
 		if (carrier.hitPointsRemaining <= 0) return false;

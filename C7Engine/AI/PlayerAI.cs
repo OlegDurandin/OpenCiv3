@@ -68,6 +68,7 @@ namespace C7Engine {
 			}
 
 			VictoryPlan.Evaluate(player, gameData).ScheduleLaunch(player, gameData);
+			NavalWarAI.ExpediteCarrier(player, gameData);
 			MaybeUpgradeUnits(player, gameData);
 			await DoUnitActions(player);
 			PillageEnemySquares(player);

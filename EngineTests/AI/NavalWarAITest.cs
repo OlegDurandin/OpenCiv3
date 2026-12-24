@@ -438,6 +438,72 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public void CarrierOrderNeedsAReadyWingAndAChartedSeaLane() {
+		var city = port.cityAtTile;
+		var hull = game.unitPrototypes.Single(u => u.name == "Carrier");
+		ai.government.allUnitsFree = true;
+		Spawn(ai, "Infantry", port);
+		city.SetStoredShields(ai.ShieldCost(hull) - 1);
+		Assert.False(ChooseProducible.WantsCarrier(ai, city, true));
+		var bomber = Spawn(ai, "Bomber", port);
+		bomber.unitType.operationalRange = 3;
+		Assert.True(ChooseProducible.WantsCarrier(ai, city, true));
+		Assert.True(ChooseProducible.Score(city, ai, hull) > ChooseProducible.Score(city, ai, bomber.unitType));
+		ai.tileKnowledge.knownTiles.Remove(channel);
+		Assert.True(ChooseProducible.Score(city, ai, hull) < -1000);
+		ai.tileKnowledge.AddTileToKnown(channel, false);
+		game.turn = game.timeOptions.turnLimit - 1;
+		Assert.True(ChooseProducible.Score(city, ai, hull) < -1000);
+	}
+
+	[Fact]
+	public void CarrierCanBeOrderedAlongsideAnotherCitysBomberButNotInsteadOfIt() {
+		var bomber = game.unitPrototypes.Single(u => u.name == "Bomber");
+		bomber.operationalRange = 3;
+		port.cityAtTile.SetItemBeingProduced(bomber);
+		port.cityAtTile.SetStoredShields(ai.ShieldCost(bomber) - 1);
+		Assert.False(ChooseProducible.WantsCarrier(ai, port.cityAtTile, true));
+		var factoryTile = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.HasCity()
+			&& !t.unitsOnTile.Any() && t.DistanceTo(port) is >= 4 and <= 12 && t.DistanceTo(target) > 4);
+		var factory = CityInteractions.BuildCity(factoryTile, ai, "Factory");
+		factory.SetItemBeingProduced(bomber);
+		factory.SetStoredShields(ai.ShieldCost(bomber) - 1);
+		Assert.True(ChooseProducible.WantsCarrier(ai, port.cityAtTile, true));
+		factory.SetItemBeingProduced(game.unitPrototypes.Single(u => u.name == "Carrier"));
+		Spawn(ai, "Bomber", port);
+		Assert.False(ChooseProducible.WantsCarrier(ai, port.cityAtTile, true));
+	}
+
+	[Fact]
+	public async Task CarrierRushUsesOnlySurplusGoldAndProducesAWorkingStrikeGroup() {
+		var city = port.cityAtTile;
+		var hull = game.unitPrototypes.Single(u => u.name == "Carrier");
+		ai.knownTechs.Add(hull.requiredTech.id);
+		hull.requiredResources.Clear();
+		ai.government.hurryingType = Government.HurryProductionType.PaidLabor;
+		var bomber = Spawn(ai, "Bomber", port);
+		bomber.unitType.operationalRange = 3;
+		var escort = Spawn(ai, "Destroyer", port);
+		city.SetItemBeingProduced(hull);
+		city.SetStoredShields(ai.ShieldCost(hull) - 20);
+		ai.gold = 10000;
+		int cost = city.GetHurryProductionDetails().goldCost;
+		Assert.True(cost > 0);
+		ai.gold = cost;
+		NavalWarAI.ExpediteCarrier(ai, game);
+		Assert.Equal(cost, ai.gold);
+		ai.gold = 10000;
+		NavalWarAI.ExpediteCarrier(ai, game);
+		Assert.Equal(10000 - cost, ai.gold);
+		city.HandleCityProduction(game);
+		var carrier = Assert.Single(ai.units, u => u.unitType == hull && u.location == port);
+		await Orders();
+		Assert.True(carrier.location.IsWater());
+		Assert.Same(escort.location, carrier.location);
+		Assert.True(bomber.IsLoadedIn(carrier));
+	}
+
+	[Fact]
 	public async Task CarrierReplacesLostWingAtSeaWithoutStrippingPortPatrol() {
 		var carrier = Spawn(ai, "Carrier", channel);
 		var bomber = Spawn(ai, "Bomber", port);
