@@ -135,45 +135,26 @@ public partial class DealScreen : TextureRect {
 			humanOfferUi.HandleClicks(opponentOfferUi, Edited);
 			opponentOfferUi.HandleClicks(humanOfferUi, Edited);
 
-			// Add the buttons at the bottom.
-			acceptDeal = new();
-			acceptDeal.Text = LeaderLines.Reply("USEROFFER", opponentPlayer, humanPlayer, gD, Tr("\"Will you accept this deal?\""));
-			acceptDeal.SetPosition(new Vector2(512 - 205, 650));
-			acceptDeal.Theme = fontTheme;
-			acceptDeal.Pressed += AttemptDeal;
-			AddChild(acceptDeal);
+			// On touch screens give each reply the full width, including long
+			// localized lines. Hidden actions take no space in the list.
+			var answers = TouchUI.Enabled ? Diplomacy.AddReplyList(this) : null;
+			Button AddAction(string text, int x, int y, System.Action action) {
+				if (answers != null) return Diplomacy.AddReply(answers, text, action);
+				var button = new Button { Text = text, Position = new Vector2(x, y), Theme = fontTheme };
+				button.Pressed += action;
+				AddChild(button);
+				return button;
+			}
 
-			// Asking for something while offering nothing can be a demand.
-			demandTribute = new();
-			demandTribute.Text = LeaderLines.Reply("USERTHREAT", opponentPlayer, humanPlayer, gD, Tr("\"Give us this, or else!\""));
-			demandTribute.SetPosition(new Vector2(512 + 25, 650));
-			demandTribute.Theme = fontTheme;
-			demandTribute.Pressed += DemandTribute;
-			demandTribute.Visible = false;
-			AddChild(demandTribute);
-
-			// Asking the opponent to fill in one side of the table.
-			whatWillYouGive = new();
-			whatWillYouGive.Text = Tr("\"What will you give us for this?\"");
-			whatWillYouGive.SetPosition(new Vector2(512 + 25, 650));
-			whatWillYouGive.Theme = fontTheme;
-			whatWillYouGive.Pressed += () => AskForCounterOffer(opponentFillsTheirSide: true);
-			whatWillYouGive.Visible = false;
-			AddChild(whatWillYouGive);
-
-			counterButton = new();
-			counterButton.SetPosition(new Vector2(512 + 25, 670));
-			counterButton.Theme = fontTheme;
-			counterButton.Pressed += () => AskForCounterOffer(opponentFillsTheirSide: false);
-			counterButton.Visible = false;
-			AddChild(counterButton);
-
-			Button goodbye = new();
-			goodbye.Text = LeaderLines.Reply("USERNEVERMIND", opponentPlayer, humanPlayer, gD, Tr("\"Never mind...\""));
-			goodbye.SetPosition(new Vector2(512 - 205, 670));
-			goodbye.Theme = fontTheme;
-			goodbye.Pressed += () => { GetParent<Diplomacy>().Hide(); };
-			AddChild(goodbye);
+			acceptDeal = AddAction(LeaderLines.Reply("USEROFFER", opponentPlayer, humanPlayer, gD,
+				Tr("\"Will you accept this deal?\"")), 307, 650, AttemptDeal);
+			demandTribute = AddAction(LeaderLines.Reply("USERTHREAT", opponentPlayer, humanPlayer, gD,
+				Tr("\"Give us this, or else!\"")), 537, 650, DemandTribute);
+			whatWillYouGive = AddAction(Tr("\"What will you give us for this?\""), 537, 650,
+				() => AskForCounterOffer(opponentFillsTheirSide: true));
+			counterButton = AddAction("", 537, 670, () => AskForCounterOffer(opponentFillsTheirSide: false));
+			AddAction(LeaderLines.Reply("USERNEVERMIND", opponentPlayer, humanPlayer, gD,
+				Tr("\"Never mind...\"")), 307, 670, () => GetParent<Diplomacy>().Hide());
 
 			// And the text from the opponent, if they reject a deal.
 			opponentResponse = new();

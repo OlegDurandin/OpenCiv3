@@ -15,7 +15,8 @@ internal static class TouchUI {
 				popup.AddThemeConstantOverride("v_separation", 20);
 				return;
 			case Tree tree:
-				tree.AddThemeConstantOverride("v_separation", 16);
+				if (!tree.HasThemeConstantOverride("v_separation"))
+					tree.AddThemeConstantOverride("v_separation", 16);
 				return;
 			case ItemList list:
 				list.AddThemeConstantOverride("v_separation", 16);

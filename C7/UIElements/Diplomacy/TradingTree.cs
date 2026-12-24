@@ -212,6 +212,7 @@ public partial class TradingTree : Tree {
 		tree.AddThemeColorOverride("parent_hl_line_color", transparent);
 		tree.AddThemeColorOverride("relationship_line_color", transparent);
 		tree.AddThemeColorOverride("guide_color", transparent);
-		tree.AddThemeConstantOverride("v_separation", 1);
+		// Keep the two offer columns and both inventories compact on iPad.
+		tree.AddThemeConstantOverride("v_separation", TouchUI.Enabled ? 2 : 1);
 	}
 }

@@ -94,6 +94,47 @@ public partial class Diplomacy : CenterContainer {
 		_ => "Furious",
 	};
 
+	internal static readonly Color ReplyLink = new("132fc7");
+
+	// The initial offer and counteroffer use the same area below the trade table.
+	internal static VBoxContainer AddReplyList(Control parent) {
+		var scroll = new ScrollContainer {
+			Position = new Vector2(304, 563), Size = new Vector2(424, 132),
+			HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+		};
+		// Four full-width replies share 132 px. Leave room for wrapping
+		// before scrolling becomes necessary in longer translations.
+		if (TouchUI.Enabled) TouchUI.SetRowHeight(scroll, 25);
+		parent.AddChild(scroll);
+		var answers = new VBoxContainer {
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			CustomMinimumSize = new Vector2(0, 116),
+			Alignment = TouchUI.Enabled ? BoxContainer.AlignmentMode.Center : BoxContainer.AlignmentMode.End,
+		};
+		answers.AddThemeConstantOverride("separation", 0);
+		scroll.AddChild(answers);
+		return answers;
+	}
+
+	internal static Button AddReply(Control parent, string text, System.Action action) {
+		var reply = new Button {
+			Text = text, Flat = true, Alignment = HorizontalAlignment.Left,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseDefaultCursorShape = CursorShape.PointingHand,
+		};
+		reply.AddThemeFontSizeOverride("font_size", 14);
+		reply.AddThemeColorOverride("font_color", Colors.Black);
+		reply.AddThemeColorOverride("font_disabled_color", new Color("786e5e"));
+		reply.AddThemeColorOverride("font_hover_color", ReplyLink);
+		reply.AddThemeColorOverride("font_focus_color", ReplyLink);
+		reply.AddThemeColorOverride("font_pressed_color", ReplyLink);
+		foreach (string state in new[] { "normal", "hover", "pressed", "focus", "disabled" }) {
+			reply.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+		}
+		reply.Pressed += action;
+		parent.AddChild(reply);
+		return reply;
+	}
+
 	public void AddPortrait(TextureRect node, Player player, Player human, GameData gameData) {
 		if (C7Settings.UseStandaloneMode()) {
 			// Standalone's leader sheet only contains placeholder text.
