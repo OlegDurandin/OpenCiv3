@@ -231,6 +231,8 @@ namespace C7Engine {
 				bool mobilizing = atWar || plan != null;
 				if (ModernizationAI.Fighter(unit)) {
 					int target = Math.Max(1, (player.cities.Count + (mobilizing ? 1 : 3)) / (mobilizing ? 2 : 4));
+					if (mobilizing)
+						target += CountOwnedOrInProduction(player, city, u => u.canCarryAircraft);
 					if (CountOwnedOrInProduction(player, city, ModernizationAI.Fighter) >= target)
 						return int.MinValue;
 					score += (mobilizing ? 44 : 28) + Math.Min(8, unit.operationalRange);
@@ -240,6 +242,11 @@ namespace C7Engine {
 					score += 40 + Math.Min(20, unit.bombard + unit.operationalRange);
 				}
 			}
+
+			if (!player.isHuman && atWar && cityGuarded && unit.IsLandUnit() && unit.airDefense > 0
+					&& !city.location.unitsOnTile.Any(u => u.owner == player && !u.IsLoaded() && u.unitType.airDefense > 0)
+					&& ModernizationAI.AirThreat(player, city.location) > 0)
+				score += 40 + Math.Min(10, unit.airDefense);
 
 			if (!player.isHuman && player.EraIndex() >= 2 && unit.IsLandUnit() && unit.defense > 0) {
 				if (unit.defense == stats.bestDefense && !cityGuarded)
@@ -562,6 +569,8 @@ namespace C7Engine {
 			var (taxes, science, shields) = city.ExtraOutput(building);
 			int upkeep = city.MaintenanceOf(building);
 			score += ModernizationAI.Industry(city, building, shields, EngineStorage.gameData);
+			if (!player.isHuman && atWar && building.airPower > 0 && ModernizationAI.AirThreat(player, city.location) > 0)
+				score += city.IsCapital() ? 55 : 40;
 			if (!player.isHuman && building.providesVeteranAirUnits && player.EraIndex() >= 2
 					&& city.CurrentProductionYield().useful >= 6 && !stats.RecruitmentStrainsBudget)
 				score += atWar ? 32 : 18;

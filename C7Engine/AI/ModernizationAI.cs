@@ -27,6 +27,16 @@ internal static class ModernizationAI {
 		type.IsAirUnit() && !Fighter(type) && type.actions.Contains(UnitAction.Bombing)
 		&& !type.nuclearWeapon && !type.cruiseMissile;
 
+	// Only spotted aircraft within mission range count. An enemy carrier
+	// signals danger at sea without revealing the composition of its wing.
+	internal static int AirThreat(Player player, Tile position) {
+		return EngineStorage.gameData.mapUnits.Count(u => u.owner != player
+			&& (u.HasAirMission(UnitAction.Bombing) && !u.IsLoaded() && u.InOperationalRange(position)
+				|| u.unitType.canCarryAircraft && u.location.DistanceTo(position) <= 6)
+			&& player.tileKnowledge.isActiveTile(u.location) && u.IsVisibleTo(player)
+			&& PlayerRelationship.AtWar(player, u.owner));
+	}
+
 	internal static bool MobileAssault(UnitPrototype type) =>
 		type.IsLandUnit() && type.movement > 1 && type.attack >= 10 && type.attack >= type.defense;
 

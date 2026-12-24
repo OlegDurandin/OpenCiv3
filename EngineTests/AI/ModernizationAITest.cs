@@ -69,6 +69,27 @@ public class ModernizationAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void AirThreatIncreasesAirDefensePriorityOnlyInRangeAndInSight() {
+		var enemy = game.players.Single(p => p.isHuman);
+		ai.EnsureRelationshipExists(enemy);
+		enemy.DeclareWarOn(ai, game.turn);
+		capital.AddUnit(Unit("Infantry"), game);
+		var baseTile = game.map.tiles.First(t => t.IsLand() && t.DistanceTo(capital.location) == 4);
+		var bomber = game.SpawnUnit(enemy, Unit("Bomber"), baseTile);
+		bomber.unitType.operationalRange = 4;
+		var battery = game.Buildings.First(b => b.airPower > 0);
+		var flak = Unit("Mobile SAM");
+		ai.tileKnowledge.activeTiles.Remove(baseTile);
+		var baseScore = ChooseProducible.Score(capital, ai, battery);
+		var mobileScore = ChooseProducible.Score(capital, ai, flak);
+		ai.tileKnowledge.activeTiles.Add(baseTile);
+		Assert.True(ChooseProducible.Score(capital, ai, battery) > baseScore);
+		Assert.True(ChooseProducible.Score(capital, ai, flak) > mobileScore);
+		bomber.unitType.operationalRange = 3;
+		Assert.Equal(baseScore, ChooseProducible.Score(capital, ai, battery));
+	}
+
+	[Fact]
 	public void MobileReservesMatterWhenWarBreaksOut() {
 		var tank = Unit("Tank");
 		var effects = new TechEffects(game, tank.requiredTech, ai.civilization);

@@ -19,6 +19,10 @@ internal sealed partial class NavalWarAI {
 		if (carrier.location.cityAtTile?.owner == player && targets.Count > 0) {
 			PrepareAirWing(carrier);
 		}
+		// A deck that lost its entire strike wing need not sail all the
+		// way home when a land-based replacement can reach it.
+		if (carrier.location.IsWater() && targets.Count > 0)
+			ReinforceAtSea(carrier);
 		var bombers = carrier.location.unitsOnTile.Where(u => u.IsLoadedIn(carrier)
 			&& ModernizationAI.Bomber(u.unitType)).ToList();
 		if (bombers.Count > 0 && StrikeRoute(carrier, bombers.Min(u => u.unitType.operationalRange)) is TilePath route) {
@@ -39,6 +43,30 @@ internal sealed partial class NavalWarAI {
 				Assign(plane);
 				plane.Rebase(carrier.location);
 			}
+		}
+	}
+
+	private void ReinforceAtSea(MapUnit carrier) {
+		Tile deck = carrier.location;
+		if (deck.unitsOnTile.FirstOrDefault(u => u.owner == player && u.unitType.canCarryAircraft && !u.IsFull()) != carrier)
+			return;
+		bool Aboard(System.Func<UnitPrototype, bool> role) =>
+			deck.unitsOnTile.Any(u => u.IsLoadedIn(carrier) && role(u.unitType));
+		var available = player.units.Where(u => !assigned.Contains(u) && !u.IsLoaded()
+			&& u.location.IsLand() && u.CanRebaseTo(deck)).OrderBy(u => u.location.DistanceTo(deck)).ToList();
+		void Transfer(MapUnit plane) {
+			if (plane == null) return;
+			Assign(plane);
+			plane.Rebase(deck);
+		}
+		if (!Aboard(ModernizationAI.Bomber)) {
+			Transfer(available.FirstOrDefault(u => ModernizationAI.Bomber(u.unitType)
+				&& !targets.Any(t => player.tileKnowledge.isActiveTile(t) && u.CanBombTile(t))));
+		}
+		if (!carrier.IsFull() && Aboard(ModernizationAI.Bomber) && !Aboard(ModernizationAI.Fighter)) {
+			Transfer(available.FirstOrDefault(u => ModernizationAI.Fighter(u.unitType)
+				&& u.location.unitsOnTile.Any(v => v != u && v.owner == player && !v.IsLoaded()
+					&& ModernizationAI.Fighter(v.unitType) && (v.CanFlyMission() || v.onAirSuperiority))));
 		}
 	}
 

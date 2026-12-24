@@ -438,6 +438,46 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public async Task CarrierReplacesLostWingAtSeaWithoutStrippingPortPatrol() {
+		var carrier = Spawn(ai, "Carrier", channel);
+		var bomber = Spawn(ai, "Bomber", port);
+		var guard = Spawn(ai, "Fighter", port);
+		await Orders();
+		Assert.True(carrier.location.IsWater());
+		Assert.True(bomber.IsLoadedIn(carrier));
+		Assert.False(bomber.CanFlyMission());
+		Assert.False(guard.IsLoaded());
+		var replacement = Spawn(ai, "Fighter", port);
+		await Orders();
+		Assert.True(carrier.location.IsWater());
+		Assert.Single(new[] { guard, replacement }, u => u.IsLoadedIn(carrier));
+		Assert.Single(new[] { guard, replacement }, u => u.location == port && !u.IsLoaded());
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task VisibleEnemyBombersChangeThePreferredCarrierEscort(bool spotted) {
+		var carrier = Spawn(ai, "Carrier", port);
+		Spawn(ai, "Bomber", port);
+		var detector = Spawn(ai, "Destroyer", port);
+		var flak = Spawn(ai, "Battleship", port);
+		detector.unitType.detectInvisible = true;
+		detector.unitType.airDefense = 0;
+		flak.unitType.detectInvisible = false;
+		flak.unitType.airDefense = 8;
+		var raid = Spawn(enemy, "Bomber", target);
+		raid.unitType.operationalRange = 12;
+		if (spotted) ai.tileKnowledge.activeTiles.Add(target);
+		else ai.tileKnowledge.activeTiles.Remove(target);
+		detector.movementPoints.reset(2);
+		flak.movementPoints.reset(2);
+		await NavalWarAI.Execute(ai, new());
+		Assert.True(carrier.location.IsWater());
+		Assert.Same(carrier.location, (spotted ? flak : detector).location);
+	}
+
+	[Fact]
 	public async Task CarrierEmbarksASpareFighterAndKeepsItsEscortThroughTheStrike() {
 		var carrier = Spawn(ai, "Carrier", port);
 		var bomber = Spawn(ai, "Bomber", port);

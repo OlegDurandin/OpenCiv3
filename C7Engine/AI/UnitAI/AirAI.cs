@@ -87,11 +87,8 @@ namespace C7Engine.AI.UnitAI {
 			bool Covered(Tile tile) => others.Any(u => u.location.DistanceTo(tile) <= u.InterceptRange());
 			if (!Covered(unit.location))
 				return null;
-			var threats = EngineStorage.gameData.mapUnits.Where(u => u.HasAirMission(UnitAction.Bombing)
-				&& PlayerRelationship.AtWar(player, u.owner) && player.tileKnowledge.isActiveTile(u.location)
-				&& u.IsVisibleTo(player)).ToList();
 			return player.cities.Where(c => !Covered(c.location) && unit.CanRebaseTo(c.location))
-				.OrderByDescending(c => threats.Count(u => u.InOperationalRange(c.location)))
+				.OrderByDescending(c => ModernizationAI.AirThreat(player, c.location))
 				.ThenByDescending(c => c.IsCapital())
 				.ThenByDescending(c => c.CurrentProductionYield().useful)
 				.Select(c => c.location).FirstOrDefault();

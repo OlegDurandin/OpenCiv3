@@ -211,6 +211,11 @@ internal sealed partial class LandWarAI {
 				desired--;
 				if (occupation > 0) occupation -= ResistanceRules.QuellingStrength(guard);
 			}
+			// A conventional garrison alone cannot turn back bombers.
+			if (war && guards.Any(u => u.unitType.airDefense > 0) && ModernizationAI.AirThreat(player, home) > 0) {
+				var flak = guards.MaxBy(u => u.unitType.airDefense);
+				if (!assigned.Contains(flak)) Hold(flak);
+			}
 			if (occupation > 0 || (war && desired > 0))
 				needs.Add((home, desired, occupation, nearby.Count > 0));
 		}

@@ -18,10 +18,12 @@ internal sealed partial class NavalWarAI {
 		&& (Warship(ship.unitType) || (Transport(ship.unitType) && ship.IsEmpty()));
 
 	private (MapUnit ship, TilePath route) FindEscort(IEnumerable<MapUnit> ships, Tile destination, bool immediate) {
+		bool airRaid = ModernizationAI.AirThreat(player, destination) > 0;
 		var candidates = ships.Where(AvailableEscort)
 			.Where(s => !immediate || s.location.DistanceTo(destination) <= Steps(s))
 			.OrderBy(s => s.location.DistanceTo(destination) > Steps(s))
 			.ThenByDescending(s => Warship(s.unitType))
+			.ThenByDescending(s => airRaid ? s.unitType.airDefense : 0)
 			.ThenByDescending(s => s.unitType.detectInvisible)
 			.ThenByDescending(s => s.unitType.hasRadar)
 			.ThenBy(s => s.location.DistanceTo(destination));
