@@ -61,6 +61,8 @@ internal sealed partial class LandWarAI {
 					}
 					TilePath path = PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, target, unit);
 					if (path.PathLength() <= 0) continue;
+					if (path.PathLength() == 2 && player.tileKnowledge.isActiveTile(target))
+						path = ChooseApproach(unit, target, path);
 					await March(unit, path, stopBefore: target);
 				}
 				Assign(unit);

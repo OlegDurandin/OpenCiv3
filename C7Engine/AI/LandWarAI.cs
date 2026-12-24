@@ -235,6 +235,16 @@ internal sealed partial class LandWarAI {
 			var candidates = troops.Where(Available).Where(u => u.location.DistanceTo(target) == 1
 				&& u.CanAttack() && u.CanAttackThisTurn() && u.CanEnter(target))
 				.OrderByDescending(Attack).ThenBy(u => target.HasRiverCrossing(target.DirectionTo(u.location))).ToList();
+			// A fortified field stack outside our territory should not pin
+			// down a column that can break through into a neighboring city.
+			if (candidates.Count > 0 && target.OwningPlayer() != player
+				&& !target.neighbors.Values.Any(t => t.cityAtTile?.owner == player)
+				&& !CanPressAttack(player, target, candidates[0], candidates.Count, candidates.Sum(Attack))
+				&& candidates.Any(u => u.location.neighbors.Values.Any(t => player.tileKnowledge.isActiveTile(t)
+					&& Enemy(player, t.cityAtTile?.owner) && u.CanEnter(t)
+					&& CanPressAttack(player, t, u, AttackOrders(u), Attack(u))))) {
+				continue;
+			}
 			// Don't divert armor from a city for a lone raider that a
 			// conventional unit can already defeat with a comfortable margin.
 			if (raid.Count() == 1 && candidates.FirstOrDefault() is MapUnit lead
@@ -447,20 +457,27 @@ internal sealed partial class LandWarAI {
 		bool siege = target.HasCity();
 		var ready = group.Where(u => ReadyToAttack(u, target))
 			.OrderByDescending(Attack).ThenBy(u => target.HasRiverCrossing(target.DirectionTo(u.location))).ToList();
+		bool attacked = false;
 		while (ready.Count > 0) {
-			MapUnit unit = ready[0];
 			if (siege ? !Enemy(player, target.cityAtTile?.owner) : !target.UnitsVisibleTo(player).Any(u => Enemy(player, u.owner))) {
 				break;
 			}
 			// A defender can survive, retreat, or promote. Recheck the balance
 			// after every fight. Extra attacks do not multiply a tank's HP.
-			if (!CanPressAttack(player, target, unit, ready.Sum(AttackOrders), ready.Sum(Attack))) {
-				foreach (var reserve in ready) {
+			int orders = ready.Sum(AttackOrders);
+			double strength = ready.Sum(Attack);
+			// The strongest unit might be facing a river. Try the other
+			// approaches before deciding the whole column must wait.
+			var unit = ready.FirstOrDefault(u => CanPressAttack(player, target, u, orders, strength));
+			if (unit == null) {
+				if (siege && !attacked) await Surround(player, target, ready);
+				foreach (var reserve in ready.Where(u => u.CombatHitPoints() > 0)) {
 					Fortify(reserve);
 				}
 				break;
 			}
-			ready.RemoveAt(0);
+			ready.Remove(unit);
+			attacked = true;
 			float before = unit.movementPoints.remaining;
 			bool survived = await unit.Move(unit.location.DirectionTo(target));
 			if (siege && target.cityAtTile?.owner == player) {

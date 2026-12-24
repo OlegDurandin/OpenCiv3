@@ -389,6 +389,60 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	}
 
 	[Fact]
+	public async Task BypassesAnOverwhelmingFieldStackToBreakIntoTheTown() {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Opening");
+		var flank = front.neighbors.Values.First(t => t.DistanceTo(target) == 2);
+		var fort = Spawn(enemy, "Infantry", flank);
+		var soldier = Spawn(ai, "Swordsman", front);
+		Assert.True(LandWarAI.Resistance(ai, flank, soldier) > LandWarAI.Attack(soldier));
+		await LandWarAI.Execute(ai);
+		Assert.Same(target, soldier.location);
+		Assert.False(soldier.hasAttackedThisTurn);
+		Assert.Equal(fort.maxHitPoints, fort.hitPointsRemaining);
+	}
+
+	[Fact]
+	public async Task ApproachingColumnChoosesTheDryBankBeforeAnAssault() {
+		War();
+		CityInteractions.BuildCity(target, enemy, "River");
+		var north = target.neighbors[TileDirection.NORTH];
+		var rear = north.neighbors[TileDirection.NORTHEAST];
+		var dry = target.neighbors[TileDirection.NORTHEAST];
+		target.riverNorth = true;
+		target.riverNortheast = false;
+		var plain = game.map.tiles.First(t => t.IsLand() && t.IsFlatLand() && t.IsAllowCities()).baseTerrainType;
+		foreach (var tile in new[] { north, rear, dry }) {
+			tile.baseTerrainType = tile.overlayTerrainType = plain;
+			tile.continent = target.continent;
+		}
+		var soldier = Spawn(ai, "Swordsman", rear);
+		ai.tileKnowledge.AddTileToKnown(target, true);
+		ai.tileKnowledge.activeTiles.Add(target);
+		await LandWarAI.Execute(ai);
+		Assert.Same(dry, soldier.location);
+		Assert.False(soldier.hasAttackedThisTurn);
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task StalledSiegeCoversVisibleRoadInPairsAndKeepsOriginalPosition(bool visible) {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fortress");
+		for (int i = 0; i < 5; i++) Spawn(enemy, "Infantry", target);
+		var soldiers = Enumerable.Range(0, 4).Select(_ => Spawn(ai, "Swordsman", front)).ToList();
+		var road = front.neighbors.Values.First(t => t.DistanceTo(target) == 1 && !t.HasGoodyHut());
+		road.overlays.Add(game.Terraforms.First(t => t.ProvidesRoad()).Improvement);
+		if (!visible) ai.tileKnowledge.activeTiles.Remove(road);
+		await LandWarAI.Execute(ai);
+		Assert.Equal(visible ? 2 : 0, soldiers.Count(u => u.location == road));
+		Assert.True(soldiers.Count(u => u.location == front) >= 2);
+		Assert.All(soldiers, u => Assert.False(u.hasAttackedThisTurn));
+		Assert.All(soldiers.GroupBy(u => u.location), stack => Assert.True(stack.Count() >= 2));
+	}
+
+	[Fact]
 	public async Task PrefersAnEqualAttackerOnTheSafeSideOfTheRiver() {
 		War();
 		CityInteractions.BuildCity(target, enemy, "Empty");
