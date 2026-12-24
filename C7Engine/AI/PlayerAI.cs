@@ -265,36 +265,11 @@ namespace C7Engine {
 			if (Attitude.Of(us, them, gameData) == Attitude.Band.Furious) {
 				return null;
 			}
-			Resource spare = Trade.ResourcesFor(gameData, us, them).FirstOrDefault();
-			if (spare == null) {
-				return null;
+			foreach (Resource spare in Trade.ResourcesFor(gameData, us, them)) {
+				var offer = EconomicAI.ResourceDeal(us, them, spare, gameData, proposal: true);
+				if (offer != null) return (offer.Value.payment, offer.Value.goods);
 			}
-
-			TradeOffer aiGives = new();
-			aiGives.resources.Add(spare);
-			TradeOffer aiWants = new();
-			// No payments over time from a civ that broke its word.
-			bool credit = Reputation.TrustedWithCredit(them);
-			Resource wanted = !credit ? null : Trade.ResourcesFor(gameData, them, us)
-				.OrderByDescending(r => r.Category == ResourceCategory.STRATEGIC)
-				.FirstOrDefault();
-			if (wanted != null) {
-				aiWants.resources.Add(wanted);
-			}
-
-			int shortfall = aiGives.GoldEquivalentFor(gameData, us) - aiWants.GoldEquivalentFor(gameData, us);
-			if (shortfall > 0) {
-				int duration = Trade.DealDuration(gameData);
-				int perTurn = (shortfall + duration - 1) / duration;
-				if (them.gold >= shortfall) {
-					aiWants.gold = shortfall;
-				} else if (credit && perTurn <= Trade.MaxGoldPerTurn(them)) {
-					aiWants.goldPerTurn = perTurn;
-				} else {
-					return null;
-				}
-			}
-			return (aiWants, aiGives);
+			return null;
 		}
 
 		private static async Task MaybeProposeToHumans(Player us, GameData gameData) {
@@ -353,37 +328,25 @@ namespace C7Engine {
 			}
 		}
 
-		// Gets a luxury or strategic resource we lack from another AI that has
-		// one to spare: for one of ours if we have one they lack, topped up
-		// with gold, or else for gold. One deal a turn.
+		// Buy at most one missing resource. Prefer immediate production
+		// needs, then barter and lower net cost among comparable sellers.
 		public static void AttemptResourceTrades(Player us, GameData gameData) {
+			if (us.isHuman) return;
 			var priorities = VictoryPlan.Evaluate(us, gameData).PriorityResources(us, gameData);
-			var offers = gameData.GetKnownRivals(us)
-				.Where(p => !p.isHuman && p.isIncludedInGame && !AtWar(us, p))
-				.SelectMany(p => Trade.ResourcesFor(gameData, p, us).Select(resource => (seller: p, resource)))
-				.OrderByDescending(pair => priorities.Contains(pair.resource))
-				.ThenByDescending(pair => pair.resource.Category == ResourceCategory.STRATEGIC);
-			foreach (var (them, wanted) in offers) {
-				TradeOffer weWant = new();
-				weWant.resources.Add(wanted);
-				TradeOffer weGive = new();
-				Resource swap = Trade.ResourcesFor(gameData, us, them).FirstOrDefault();
-				if (swap != null) {
-					weGive.resources.Add(swap);
-				}
-				int shortfall = weWant.GoldEquivalentFor(gameData, them) - weGive.GoldEquivalentFor(gameData, them);
-				if (shortfall > 0) {
-					if (DomesticAI.SpendableGold(us, gameData) < shortfall) {
-						continue;
-					}
-					weGive.gold = shortfall;
-				}
-
-				if (!them.WouldAcceptDealFrom(gameData, us, weGive, weWant)) {
-					continue;
-				}
-				us.ExecuteDeal(gameData, them, weWant, weGive);
-				return;
+			var offers = from seller in gameData.GetKnownRivals(us)
+				where !seller.isHuman && seller.isIncludedInGame && !AtWar(us, seller)
+				from resource in Trade.ResourcesFor(gameData, seller, us)
+				let quote = EconomicAI.ResourceDeal(seller, us, resource, gameData)
+				where quote.HasValue
+				let deal = quote.Value
+				orderby priorities.Contains(resource) descending,
+					EconomicAI.UnlocksProduction(us, resource, gameData) descending,
+					resource.Category == ResourceCategory.STRATEGIC descending,
+					deal.payment.resources.Count descending,
+					(deal.payment.gold ?? 0) + (deal.payment.goldPerTurn ?? 0) * Trade.DealDuration(gameData)
+				select (seller, deal.goods, deal.payment);
+			foreach (var (seller, goods, payment) in offers.Take(1)) {
+				us.ExecuteDeal(gameData, seller, goods, payment);
 			}
 		}
 

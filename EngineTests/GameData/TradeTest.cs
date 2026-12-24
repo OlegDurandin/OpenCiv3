@@ -480,6 +480,87 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		Assert.False(offer.IsEmpty());
 	}
 
+	private Resource StrategicSupply(Player consumer, City source) {
+		Resource input = new() { Key = "TEST_METAL", Name = "Metal", Category = ResourceCategory.STRATEGIC };
+		gameData.Resources.Add(input);
+		gameData.unitPrototypes.Add(new UnitPrototype {
+			name = "Armored guard", defense = 4, producibleBy = [consumer.civilization], requiredResources = [input],
+		});
+		GiveSources(source, input, 2);
+		return input;
+	}
+
+	[Fact]
+	public void ExclusiveSupplierChargesMoreOnlyForAUsableResource() {
+		var metal = StrategicSupply(buyer, sellerCapital);
+		int price = Trade.ResourceValue(gameData, metal, seller);
+		TradeOffer supply = new() { resources = { metal } };
+		TradeOffer cash = new() { gold = price };
+		buyer.gold = 500;
+		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, cash, supply));
+		var quote = Negotiation.CounterOffer(gameData, seller, buyer, cash, supply).Value;
+		Assert.Equal(price + Trade.DealDuration(gameData), quote.otherGives.gold);
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, quote.otherGives, quote.aiGives));
+		gameData.unitPrototypes.Last().requiredResources.Add(new Resource { Key = "TEST_FUEL" });
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, cash, supply));
+	}
+
+	[Fact]
+	public void AResourceSwapCompensatesTheMoreValuableSide() {
+		var metal = StrategicSupply(seller, buyerCapital);
+		GiveSources(sellerCapital, wine, 2);
+		seller.gold = 500;
+		buyer.gold = 0;
+		PlayerAI.AttemptResourceTrades(buyer, gameData);
+		Assert.True(Has(sellerCapital, metal));
+		Assert.True(Has(buyerCapital, wine));
+		Assert.Equal(40, buyer.gold);
+		Assert.Equal(460, seller.gold);
+	}
+
+	[Fact]
+	public void AIWillNotTradeAwayStrategicMetalForJustALuxury() {
+		var metal = StrategicSupply(seller, buyerCapital);
+		GiveSources(sellerCapital, wine, 2);
+		seller.gold = buyer.gold = 0;
+		seller.taxRate = 0;
+		seller.scienceRate = 10;
+		PlayerAI.AttemptResourceTrades(buyer, gameData);
+		Assert.False(Has(sellerCapital, metal));
+		Assert.False(Has(buyerCapital, wine));
+	}
+
+	[Fact]
+	public void APlannedOffensiveRulesOutSupplyCommitments() {
+		var metal = StrategicSupply(buyer, sellerCapital);
+		buyer.gold = 500;
+		seller.campaign = new CampaignPlan(buyer.id, buyerCapital.id, sellerCapital.id, gameData.turn, false);
+		PlayerAI.AttemptResourceTrades(buyer, gameData);
+		Assert.False(Has(buyerCapital, metal));
+		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, new TradeOffer { gold = 500 },
+			new TradeOffer { resources = { metal } }));
+		seller.campaign = null;
+		PlayerAI.AttemptResourceTrades(buyer, gameData);
+		Assert.True(Has(buyerCapital, metal));
+	}
+
+	[Fact]
+	public void ReliableBuyerCanFinanceAGapWithoutSpendingItsEntireSurplus() {
+		GiveSources(sellerCapital, wine, 2);
+		buyer.scienceRate = 0;
+		buyer.taxRate = 10;
+		buyer.gold = 20;
+		Assert.True(Trade.MaxGoldPerTurn(buyer) >= 2);
+		buyer.dealsBroken = 1;
+		PlayerAI.AttemptResourceTrades(buyer, gameData);
+		Assert.False(Has(buyerCapital, wine));
+		buyer.dealsBroken = 0;
+		PlayerAI.AttemptResourceTrades(buyer, gameData);
+		Assert.True(Has(buyerCapital, wine));
+		Assert.Equal(1, buyer.AggregateFlows().toOtherCivs);
+		Assert.Equal(0, buyer.gold);
+	}
+
 	[Fact]
 	public void AIsSwapResourcesTheyLack() {
 		GiveSources(sellerCapital, wine, 2);

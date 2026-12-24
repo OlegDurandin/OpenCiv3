@@ -21,6 +21,76 @@ internal static class EconomicAI {
 			&& Treaties.MilitaryLeader(game, seller, buyer);
 	}
 
+	// One missing input can complete a production chain. Do not pay a
+	// scarcity premium for oil if the tank still needs unavailable rubber.
+	internal static bool UnlocksProduction(Player buyer, Resource resource, GameData game) {
+		if (resource.Category != ResourceCategory.STRATEGIC) return false;
+		bool Ready(IProducible item) => item.requiredResources.Contains(resource)
+			&& buyer.HasRequiredTechnology(item) && item.requiredResources.All(r =>
+				r == resource || game.GetTradeNetwork().CapitalHasAccess(buyer, r));
+		return game.unitPrototypes.Any(u => !u.unproducible && u.producibleBy.Contains(buyer.civilization) && Ready(u))
+			|| game.Buildings.Any(b => Ready(b) && (b.spaceshipPart == null || !SpaceRace.HasPart(buyer, b)));
+	}
+
+	// Quote one extra gold per turn for a critical input with no competing
+	// supplier known to both parties and connected to the buyer.
+	internal static int ScarcityPremium(Player seller, Player buyer, Resource resource, GameData game) {
+		if (!UnlocksProduction(buyer, resource, game)) return 0;
+		var network = game.GetTradeNetwork();
+		bool alternative = game.GetKnownRivals(buyer).Any(p => p != seller && p.isIncludedInGame
+			&& seller.playerRelationships.ContainsKey(p.id) && p.KnowsAboutResource(resource)
+			&& !PlayerRelationship.AtWar(p, buyer) && !Treaties.Embargoed(p, buyer)
+			&& network.SurplusOf(p, resource) > 0 && network.CapitalsConnected(p, buyer));
+		return alternative ? 0 : Trade.DealDuration(game);
+	}
+
+	internal static IEnumerable<Resource> Imports(Player buyer, Player seller, GameData game, HashSet<Resource> priorities) =>
+		Trade.ResourcesFor(game, seller, buyer).OrderByDescending(r => priorities.Contains(r))
+			.ThenByDescending(r => UnlocksProduction(buyer, r, game))
+			.ThenByDescending(r => r.Category == ResourceCategory.STRATEGIC);
+
+	// Try barter first, then cash. Compare each side's minimum before
+	// moving money, including compensation for a more valuable export.
+	internal static (TradeOffer goods, TradeOffer payment)? ResourceDeal(Player seller, Player buyer,
+			Resource resource, GameData game, bool proposal = false) {
+		if (!Reputation.TrustedWithCredit(seller) || seller.campaign?.Enemy == buyer.id
+			|| (!proposal && buyer.campaign?.Enemy == seller.id)) return null;
+		var priorities = VictoryPlan.Evaluate(seller, game).PriorityResources(seller, game);
+		var swaps = Imports(seller, buyer, game, priorities);
+		foreach (var swap in swaps.Append(null)) {
+			TradeOffer goods = new() { resources = { resource } };
+			TradeOffer payment = new();
+			if (swap != null) payment.resources.Add(swap);
+			int? margin = Negotiation.RequiredMargin(game, seller, buyer, payment, goods);
+			if (margin == null) continue;
+			int due = goods.GoldEquivalentFor(game, seller) - payment.GoldEquivalentFor(game, seller) + margin.Value;
+			if (!proposal) {
+				int? reverse = Negotiation.RequiredMargin(game, buyer, seller, goods, payment);
+				if (reverse == null) continue;
+				int limit = goods.GoldEquivalentFor(game, buyer) - payment.GoldEquivalentFor(game, buyer) - reverse.Value;
+				if (due > limit) continue;
+				due = Math.Clamp(0, due, limit);
+			}
+			Player payer = due < 0 ? seller : buyer;
+			TradeOffer side = due < 0 ? goods : payment;
+			int price = Math.Abs(due);
+			if (price > 0) {
+				int cash = Math.Max(0, DomesticAI.SpendableGold(payer, game));
+				if (cash < price) {
+					int term = Trade.DealDuration(game);
+					int perTurn = (price - cash + term - 1) / term;
+					if (!Reputation.TrustedWithCredit(payer) || perTurn > Trade.MaxGoldPerTurn(payer) / 2
+						|| perTurn * term > price) continue;
+					side.goldPerTurn = perTurn;
+					price -= perTurn * term;
+				}
+				if (price > 0) side.gold = price;
+			}
+			return (goods, payment);
+		}
+		return null;
+	}
+
 	private record Advance(Tech Tech, int Price);
 
 	private static List<Advance> Purchases(Player buyer, Player seller, GameData game) {

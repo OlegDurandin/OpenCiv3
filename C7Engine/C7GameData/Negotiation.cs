@@ -29,8 +29,13 @@ public static class Negotiation {
 			|| aiGives.techs.Any(t => EconomicAI.WithholdTech(ai, other, t, game))) {
 			return null;
 		}
+		if (aiGives.resources.Count > 0 || otherGives.resources.Count > 0) {
+			if (ai.campaign?.Enemy == other.id || Treaties.Embargoed(ai, other)) return null;
+		}
 		TradeOffer terms = otherGives.HasAgreements() ? otherGives : aiGives;
-		return terms.HasAgreements() ? Treaties.Price(ai, other, terms, game) : 0;
+		int? margin = terms.HasAgreements() ? Treaties.Price(ai, other, terms, game) : 0;
+		return margin + aiGives.resources.Sum(r => EconomicAI.ScarcityPremium(ai, other, r, game))
+			- otherGives.resources.Sum(r => EconomicAI.ScarcityPremium(other, ai, r, game));
 	}
 
 	// Quote a price for the exact items on the table. The caller can
@@ -136,7 +141,8 @@ public static class Negotiation {
 
 		TradeOffer result = AgreementsOf(otherGives);
 		foreach (TradeOffer item in ItemsOf(gameData, ai, other).OrderByDescending(i => i.GoldEquivalentFor(gameData, ai))) {
-			int value = item.GoldEquivalentFor(gameData, ai);
+			int value = item.GoldEquivalentFor(gameData, ai)
+				+ item.resources.Sum(r => EconomicAI.ScarcityPremium(ai, other, r, gameData));
 			if (value <= budget) {
 				Add(result, item);
 				budget -= value;
@@ -154,7 +160,8 @@ public static class Negotiation {
 	// overshoot, then gold, then gold per turn, and if that is still not
 	// enough, the cheapest item that covers the rest.
 	public static TradeOffer WhatDoYouWant(GameData gameData, Player ai, Player other, TradeOffer aiGives) {
-		int need = aiGives.GoldEquivalentFor(gameData, ai);
+		int need = aiGives.GoldEquivalentFor(gameData, ai)
+			+ aiGives.resources.Sum(r => EconomicAI.ScarcityPremium(ai, other, r, gameData));
 		if (aiGives.HasAgreements()) {
 			int? price = Treaties.Price(ai, other, aiGives, gameData);
 			if (!price.HasValue) {
