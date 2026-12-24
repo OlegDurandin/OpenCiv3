@@ -373,6 +373,14 @@ public static class Treaties {
 				return null;
 			}
 			if (!PlayerRelationship.AtWar(ai, enemy)) {
+				// Joining under an alliance bypasses the normal reputation
+				// penalty. Don't use it to evade a truce or a live contract.
+				if (gameData.AreInLockedPeace(ai, enemy)
+					|| !PlayerRelationship.TryGetRelationship(ai, enemy, out var relation)
+					|| AgreementsBrokenByWar(ai, enemy, gameData.turn, false) > 0
+					|| relation.multiTurnDeals.Any(d => d.TurnsRemaining(gameData.turn) > 0)) {
+					return null;
+				}
 				double strength = Math.Log2(ai.CalculateMilitaryStrength() / enemy.CalculateMilitaryStrength());
 				if (strength < -1) {
 					return null;

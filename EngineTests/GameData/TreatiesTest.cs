@@ -53,6 +53,62 @@ public class TreatiesTest {
 		owner.playerRelationships[host.id].hasEmbassy = true;
 	}
 
+	private static void Arm(Player player, int attack) {
+		player.units.Add(new MapUnit(ID.FromString($"unit-{player.units.Count + 1}")) {
+			owner = player, unitType = new UnitPrototype { attack = attack, defense = 1 },
+			experienceLevel = new ExperienceLevel("regular", "Regular", 3, 0, 0),
+			location = Tile.NONE,
+		});
+	}
+
+	private void Invite(params Player[] partners) {
+		Know(us, writing);
+		us.DeclareWarOn(enemy, gameData.turn);
+		foreach (var partner in partners) {
+			Embassy(us, partner);
+			partner.playerRelationships[enemy.id].attitudeMemory = 20;
+			partner.playerRelationships[us.id].giftGold = 50;
+		}
+	}
+
+	[Fact]
+	public void RecruitmentPrefersAnEffectivePartnerOverTheFirstWillingOne() {
+		Invite(them, bystander);
+		Arm(bystander, 5);
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.True(Treaties.AlliedAgainst(us, bystander, enemy));
+		Assert.True(PlayerRelationship.AtPeace(them, enemy));
+	}
+
+	[Fact]
+	public void AllianceCannotBypassRecentPeaceEvenForAFuriousPartner() {
+		Invite(them);
+		enemy.DeclareWarOn(them, gameData.turn);
+		gameData.turn = 10;
+		PlayerRelationship.SignPeaceAfterWar(them, enemy, gameData);
+		TradeOffer join = new() { allianceAgainst = enemy };
+		Assert.Null(Treaties.Price(them, us, join, gameData));
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.True(PlayerRelationship.AtPeace(them, enemy));
+		gameData.turn += gameData.rules.DefaultDealDuration;
+		Assert.Equal(0, Treaties.Price(them, us, join, gameData));
+	}
+
+	[Fact]
+	public void RecruitmentRespectsMilitaryBudgetAndNeverEnlistsAHumanAutomatically() {
+		Invite(them, bystander);
+		bystander.isHuman = true;
+		them.playerRelationships[enemy.id].attitudeMemory = 5;
+		us.gold = 199;
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.True(PlayerRelationship.AtPeace(them, enemy));
+		Assert.True(PlayerRelationship.AtPeace(bystander, enemy));
+		us.gold = 200;
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.True(Treaties.AlliedAgainst(us, them, enemy));
+		Assert.Equal(100, us.gold);
+	}
+
 	private int Points(Player ai, Player other) => Attitude.Points(ai, other, gameData);
 
 	private void Sign(TradeOffer agreements) {

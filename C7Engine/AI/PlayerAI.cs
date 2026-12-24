@@ -508,31 +508,43 @@ namespace C7Engine {
 			return drafted;
 		}
 
-		// At war, looks for another AI to ally with against the enemy, paying
-		// what it asks if we can easily afford it.
+		// Compare all offers before paying anyone. A partner near the front
+		// can contribute more than a distant army already fighting other wars.
 		public static void MaybeRecruitAllies(Player us, GameData gameData) {
-			foreach (Player enemy in gameData.players) {
-				if (enemy == us || enemy.isBarbarians || enemy.defeated || !us.playerRelationships.ContainsKey(enemy.id)
-					|| !AtWar(us, enemy) || Treaties.HasAllianceAgainst(us, enemy)) {
+			var rivals = gameData.GetKnownRivals(us).Where(p => p.isIncludedInGame).ToList();
+			var enemies = rivals.Where(p => AtWar(us, p) && !Treaties.HasAllianceAgainst(us, p)).ToHashSet();
+			if (enemies.Count == 0) {
+				return;
+			}
+			int budget = DomesticAI.SpendableGold(us, gameData) / 2;
+			var offers = new List<(Player ally, Player enemy, int price, double score)>();
+			foreach (var ally in rivals.Where(p => !p.isHuman && !AtWar(us, p))) {
+				if (Attitude.Of(us, ally, gameData) == Attitude.Band.Furious) {
 					continue;
 				}
-				foreach (Player ally in gameData.players) {
-					if (ally == us || ally == enemy || ally.isHuman || ally.isBarbarians || ally.defeated || !ally.isIncludedInGame) {
+				foreach (var enemy in Treaties.Available(gameData, us, ally).allianceTargets.Where(enemies.Contains)) {
+					int? price = Treaties.Price(ally, us, new TradeOffer { allianceAgainst = enemy }, gameData);
+					if (price == null || price > budget) {
 						continue;
 					}
-					if (!Treaties.Available(gameData, us, ally).allianceTargets.Contains(enemy)) {
-						continue;
-					}
-					TradeOffer theirSide = new() { allianceAgainst = enemy };
-					int? price = Treaties.Price(ally, us, theirSide, gameData);
-					if (!price.HasValue || price.Value > DomesticAI.SpendableGold(us, gameData) / 2) {
-						continue;
-					}
-					TradeOffer ourSide = new() { allianceAgainst = enemy, gold = price.Value > 0 ? price.Value : null };
-					us.ExecuteDeal(gameData, ally, theirSide, ourSide);
-					return;
+					int fronts = rivals.Count(p => p != enemy && p != ally && AtWar(ally, p));
+					bool nearby = ally.cities.Where(c => us.tileKnowledge.isTileKnown(c.location))
+						.Any(c => enemy.cities.Any(t => us.tileKnowledge.isTileKnown(t.location)
+							&& c.location.continent == t.location.continent
+							&& c.location.DistanceTo(t.location) <= LandWarAI.OffensiveRadius));
+					double score = Math.Log2(ally.CalculateMilitaryStrength() / us.CalculateMilitaryStrength())
+						- PeaceTalks.Standing(us, enemy) + (nearby ? 2 : 0) - fronts
+						- (AtWar(ally, enemy) ? 1 : 0) - (double)price.Value / Math.Max(1, budget);
+					offers.Add((ally, enemy, price.Value, score));
 				}
 			}
+			if (offers.Count == 0) {
+				return;
+			}
+			var best = offers.OrderByDescending(o => o.score).ThenBy(o => o.price).First();
+			TradeOffer theirSide = new() { allianceAgainst = best.enemy };
+			TradeOffer ourSide = new() { allianceAgainst = best.enemy, gold = best.price > 0 ? best.price : null };
+			us.ExecuteDeal(gameData, best.ally, theirSide, ourSide);
 		}
 
 		// Our model of the agreements between AIs, one a call, with the first
