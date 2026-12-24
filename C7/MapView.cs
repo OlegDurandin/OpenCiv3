@@ -97,6 +97,7 @@ public partial class MapView : Node2D {
 	public override void _Ready() {
 		lowerRightInfoBox = GetNode<LowerRightInfoBox>("/root/C7Game/CanvasLayer/Control/GameStatus/LowerRightInfoBox");
 		lowerRightInfoBox.game = game;
+		lowerRightInfoBox.AddChild(new MapNavigation(this));
 		lowerRightInfoBox.CenterCameraOnActiveUnit += OnCenterCameraOnUnit;
 
 		cityScreen = GetNode<CityScreen>("/root/C7Game/CanvasLayer/CityScreen");

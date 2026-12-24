@@ -8,6 +8,8 @@ using Godot;
 // The Codex (Civilopedia) popup, opened from the top-left toolbar.
 // It reproduces the stock Civ3 Civilopedia's layout and navigation.
 public partial class CodexPopup : Popup {
+	public ID InitialTechnology { get; init; }
+
 	private const int WindowWidth = 1024;
 	private const int WindowHeight = 768;
 
@@ -124,20 +126,12 @@ public partial class CodexPopup : Popup {
 			AddFallbackBackground();
 		}
 
-		EngineStorage.ReadGameData(BuildUi);
-	}
-
-	private void BuildUi(GameData data) {
-		if (data == null) {
-			return;
-		}
-
-		foreach (CodexSection section in CodexCatalog.SectionOrder) {
-			articlesBySection[section] = CodexCatalog.Build(data, section);
-		}
-
 		CreateChrome();
-		Navigate(new Page(PageKind.Main, null, null, false));
+		CodexArticle technology = InitialTechnology == null ? null
+			: Articles(CodexSection.Technologies).Find(a => a.TechnologyId == InitialTechnology);
+		Navigate(technology == null
+			? new Page(PageKind.Main, null, null, false)
+			: new Page(PageKind.Entry, CodexSection.Technologies, technology, false));
 	}
 
 	private void CreateChrome() {
@@ -302,14 +296,17 @@ public partial class CodexPopup : Popup {
 	// ---- Navigation ----
 
 	private List<CodexArticle> Articles(CodexSection section) {
-		return articlesBySection.TryGetValue(section, out List<CodexArticle> articles)
-			? articles
-			: new List<CodexArticle>();
+		// Opening a technology from the advisor should not load every unit and building icon.
+		if (!articlesBySection.TryGetValue(section, out var articles)) {
+			EngineStorage.ReadGameData(data => articles = CodexCatalog.Build(data, section));
+			articlesBySection[section] = articles;
+		}
+		return articles;
 	}
 
 	private List<CodexArticle> AllArticles() {
-		return articlesBySection.Values
-			.SelectMany(articles => articles)
+		return CodexCatalog.SectionOrder
+			.SelectMany(Articles)
 			.OrderBy(article => article.Name, StringComparer.OrdinalIgnoreCase)
 			.ToList();
 	}

@@ -15,6 +15,7 @@ using Godot;
 public partial class Preferences : Control {
 	[Export] Civ3Checkbox promptForResearch;
 	[Export] Civ3Checkbox advancedUnitButtons;
+	[Export] Civ3Checkbox detailedUniqueUnits;
 
 	// TODO: Make an audio volume control scene
 
@@ -59,6 +60,10 @@ public partial class Preferences : Control {
 		advancedUnitButtons.Toggled += enabled => {
 			PreferencesSettings.SetAdvancedUnitButtons(enabled);
 		};
+
+		detailedUniqueUnits.Visible = !C7Engine.C7Settings.UseStandaloneMode();
+		detailedUniqueUnits.ButtonPressed = PreferencesSettings.GetDetailedUniqueUnits();
+		detailedUniqueUnits.Toggled += PreferencesSettings.SetDetailedUniqueUnits;
 
 		SetupAutosave();
 		SetupLanguageSelector();

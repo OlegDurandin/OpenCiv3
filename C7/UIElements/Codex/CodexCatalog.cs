@@ -24,6 +24,7 @@ public enum CodexSection {
 public class CodexArticle {
 	public CodexSection Section;
 	public string Key;
+	public ID TechnologyId;
 	public string Name;
 	public ImageTexture Icon;
 	public ImageTexture SmallIcon;
@@ -190,6 +191,7 @@ public static class CodexCatalog {
 
 	private static List<CodexArticle> BuildTechnologies(GameData gameData) {
 		List<CodexArticle> articles = new();
+		Player player = C7Engine.EngineStorage.GetUIController();
 		foreach (Tech tech in gameData.techs) {
 			if (string.IsNullOrEmpty(tech.Name)) {
 				continue;
@@ -203,17 +205,64 @@ public static class CodexCatalog {
 				() => LoadPediaSmallIcon(gameData, tech.CivilopediaEntry),
 				() => TextureLoader.Load("tech_icons.small", tech, useCache: true));
 
-			if (tech.Cost > 0) article.StatLines.Add(TrFormat("Cost: {0} beakers", tech.Cost));
-			if (!string.IsNullOrEmpty(tech.EraCivilopediaName)) article.StatLines.Add(TrFormat("Era: {0}", Tr(PrettifyKey(tech.EraCivilopediaName, "ERA_"))));
+			article.TechnologyId = tech.id;
+			TechEffects effects = new(gameData, tech, player?.civilization);
+			AddTechnologyEffects(article.StatLines, tech, effects);
+
 			if (tech.Prerequisites.Count > 0) article.StatLines.Add(TrFormat("Prerequisites: {0}", Join(tech.Prerequisites.Select(t => TrName(t.Name)))));
+			if (!string.IsNullOrEmpty(tech.EraCivilopediaName)) {
+				string era = EraUtils.GetEraIndex(tech.EraCivilopediaName) >= 0
+					? EraUtils.GetNiceEraName(tech.EraCivilopediaName)
+					: PrettifyKey(tech.EraCivilopediaName, "ERA_");
+				article.StatLines.Add(TrFormat("Era: {0}", Tr(era)));
+			}
 			if (tech.RequiredForEraAdvancement) article.StatLines.Add(Tr("Required for era advancement"));
-			if (tech.BonusTechToFirstCivThatResearches) article.StatLines.Add(Tr("Free tech for the first civ to research it"));
-			if (tech.EnablesBridges) article.StatLines.Add(Tr("Allows roads to act as bridges"));
-			if (tech.DoublesWealthProduction) article.StatLines.Add(Tr("Doubles wealth production"));
+			if (player != null && !player.HasTech(tech.id) && tech.Cost > 0) {
+				article.StatLines.Add(TrPlural("Research remaining — {0} beaker", "Research remaining — {0} beakers",
+					gameData.TechCostFor(tech, player)));
+			}
 
 			articles.Add(article);
 		}
 		return articles;
+	}
+
+	private static void AddTechnologyEffects(List<string> lines, Tech tech, TechEffects effects) {
+		void Group(string format, IEnumerable<string> names) {
+			string text = Join(names.Distinct());
+			if (text.Length > 0) lines.Add(TrFormat(format, text));
+		}
+
+		string WithResources(string name, IEnumerable<Resource> resources) {
+			string required = Join(resources.Select(r => TrName(r.Name)));
+			return required.Length == 0 ? TrName(name) : TrFormat("{0} (requires {1})", TrName(name), required);
+		}
+
+		Group("Reveals — {0}", effects.Resources.Select(r => TrName(r.Name)));
+		Group("Units — {0}", effects.Units.Select(u => WithResources(u.name, u.requiredResources)));
+		Group("Buildings — {0}", effects.Buildings.Where(b => !b.IsGreatWonder() && !b.isSmallWonder)
+			.Select(b => WithResources(b.name, b.requiredResources)));
+		Group("Wonders — {0}", effects.Buildings.Where(b => b.IsGreatWonder() || b.isSmallWonder)
+			.Select(b => WithResources(b.name, b.requiredResources)));
+		Group("Worker actions — {0}", effects.WorkerActions.Select(t => WithResources(t.Name, t.RequiredResources)));
+		Group("Governments — {0}", effects.Governments.Select(g => TrName(g.name)));
+
+		if (tech.BonusTechToFirstCivThatResearches) lines.Add(Tr("Free tech for the first civ to research it"));
+		if (tech.EnablesBridges) lines.Add(Tr("Allows roads to act as bridges"));
+		if (tech.DoublesWealthProduction) lines.Add(Tr("Doubles wealth production"));
+		if (tech.EnablesConscription) lines.Add(Tr("Allows drafting citizens into the army"));
+		if (tech.EnablesTradeOverSea) lines.Add(Tr("Enables trade across seas"));
+		if (tech.EnablesTradeOverOcean) lines.Add(Tr("Enables trade across oceans"));
+		if (tech.EnablesDiplomats) lines.Add(Tr("Allows establishing embassies"));
+		if (tech.EnablesMapTrading) lines.Add(Tr("Allows trading maps"));
+		if (tech.EnablesCommunicationTrading) lines.Add(Tr("Allows trading contacts"));
+		if (tech.EnablesRightOfPassage) lines.Add(Tr("Allows right of passage agreements"));
+		if (tech.EnablesMutualProtection) lines.Add(Tr("Allows mutual protection pacts"));
+		if (tech.EnablesMilitaryAlliances) lines.Add(Tr("Allows military alliances"));
+		if (tech.EnablesTradeEmbargoes) lines.Add(Tr("Allows trade embargoes"));
+
+		Group("Makes obsolete — {0}", effects.ObsoleteBuildings.Select(b => TrName(b.name)));
+		Group("Leads to — {0}", effects.LeadsTo.Select(t => TrName(t.Name)));
 	}
 
 	private static List<CodexArticle> BuildCivilizations(GameData gameData) {

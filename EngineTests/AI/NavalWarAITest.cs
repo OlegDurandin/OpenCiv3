@@ -1,0 +1,290 @@
+using System.Linq;
+using System.Threading.Tasks;
+using C7Engine;
+using C7Engine.AI;
+using C7GameData;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.AI;
+
+public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable {
+	private readonly C7GameData.GameData game;
+	private readonly Player ai;
+	private readonly Player enemy;
+	private readonly Tile port, channel, beach, target;
+
+	public NavalWarAITest(SaveGameFixture fixture) {
+		game = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(game);
+		EngineStorage.animationsEnabled = false;
+		ai = game.players.First(p => !p.isHuman && !p.isBarbarians);
+		enemy = game.players.Single(p => p.isHuman);
+
+		// Two islands separated by five coast squares, with a single landing beach.
+		channel = game.map.tiles.First(t => t.GetTilesWithinTileSquare(5).All(n => Tile.IsTileValid(n)
+			&& !n.HasCity() && !n.unitsOnTile.Any() && !n.HasBarbarianCamp() && !n.HasGoodyHut()));
+		var coast = game.map.tiles.First(t => t.IsCoast()).baseTerrainType;
+		var plain = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && t.IsFlatLand()).baseTerrainType;
+		foreach (Tile t in channel.GetTilesWithinTileSquare(5)) {
+			t.baseTerrainType = t.overlayTerrainType = coast;
+			t.continent = 100;
+			t.isFreshWater = false;
+		}
+		Tile Island(int offset, int continent) {
+			Tile t = game.map.tileAt(channel.XCoordinate + offset, channel.YCoordinate);
+			t.baseTerrainType = t.overlayTerrainType = plain;
+			t.continent = continent;
+			return t;
+		}
+		port = Island(-6, 101);
+		beach = Island(6, 102);
+		target = Island(8, 102);
+		CityInteractions.BuildCity(port, ai, "Port");
+		CityInteractions.BuildCity(target, enemy, "Island");
+		ai.EnsureRelationshipExists(enemy);
+		ai.playerRelationships[enemy.id].multiTurnDeals.Clear();
+		enemy.playerRelationships[ai.id].multiTurnDeals.Clear();
+		for (int offset = -6; offset <= 8; offset += 2) {
+			ai.tileKnowledge.AddTileToKnown(game.map.tileAt(channel.XCoordinate + offset, channel.YCoordinate), false);
+		}
+	}
+
+	public void Dispose() => EngineStorage.messagesToUI.Clear();
+
+	private MapUnit Spawn(Player owner, string name, Tile tile) {
+		var unit = game.SpawnUnit(owner, game.unitPrototypes.First(p => p.name == name), tile);
+		unit.OnBeginTurn();
+		owner.tileKnowledge.AddTileToKnown(tile, true);
+		return unit;
+	}
+
+	private async Task Orders() {
+		foreach (MapUnit unit in ai.units) {
+			unit.OnBeginTurn();
+		}
+		var assigned = await LandWarAI.Execute(ai);
+		await NavalWarAI.Execute(ai, assigned);
+	}
+
+	[Fact]
+	public async Task CrossesWithAnEscortThenHandsTheBeachheadToLandCommand() {
+		var guard = Spawn(ai, "Spearman", port);
+		var infantry = Spawn(ai, "Swordsman", port);
+		var ship = Spawn(ai, "Galley", port);
+		var escort = Spawn(ai, "Frigate", port);
+		await Orders();
+		Assert.True(infantry.IsLoadedIn(ship));
+		Assert.True(ship.location.IsWater());
+		Assert.Same(ship.location, infantry.location);
+		Assert.Same(ship.location, escort.location);
+		Assert.Same(port, guard.location);
+		Assert.False(guard.IsLoaded());
+		await Orders();
+		Assert.Same(beach, infantry.location);
+		Assert.False(infantry.IsLoaded());
+		Assert.True(ship.location.IsWater());
+		await Orders();
+		Assert.Same(target, infantry.location);
+		Assert.NotSame(enemy, target.cityAtTile?.owner);
+	}
+
+	[Fact]
+	public async Task OnlyMarinesAssaultAnIslandWithNoOpenBeach() {
+		beach.baseTerrainType = beach.overlayTerrainType = channel.baseTerrainType;
+		beach.continent = channel.continent;
+		Spawn(ai, "Infantry", port);
+		var soldier = Spawn(ai, "Swordsman", port);
+		var marine = Spawn(ai, "Marine", port);
+		var ship = Spawn(ai, "Galleon", port);
+		await Orders();
+		Assert.False(soldier.IsLoaded());
+		Assert.Same(port, soldier.location);
+		Assert.True(marine.IsLoadedIn(ship));
+		await Orders();
+		Assert.False(marine.IsLoaded());
+		Assert.Same(target, marine.location);
+		Assert.NotSame(enemy, target.cityAtTile?.owner);
+	}
+
+	[Fact]
+	public async Task FullTurnRespectsCapacityAndDoesNotMovePassengersTwice() {
+		Spawn(ai, "Spearman", port);
+		var ship = Spawn(ai, "Galley", port);
+		var soldiers = Enumerable.Range(0, 3).Select(_ => Spawn(ai, "Swordsman", port)).ToList();
+		await PlayerAI.DoUnitActions(ai);
+		Assert.Equal(2, soldiers.Count(u => u.IsLoadedIn(ship)));
+		Assert.True(ship.IsFull());
+		Assert.True(ship.location.IsWater());
+		Assert.All(soldiers.Where(u => u.IsLoaded()), u => Assert.Same(ship.location, u.location));
+		foreach (var unit in ai.units) {
+			unit.OnBeginTurn();
+		}
+		await PlayerAI.DoUnitActions(ai);
+		Assert.Equal(2, soldiers.Count(u => u.location == beach && !u.IsLoaded()));
+		Assert.Same(enemy, target.cityAtTile.owner);
+	}
+
+	[Fact]
+	public async Task WarshipApproachesAndBombardsACoastalGarrison() {
+		var ship = Spawn(ai, "Frigate", channel);
+		Spawn(enemy, "Spearman", target);
+		// The direct line from the channel ends on land. Chart the water around it.
+		ai.tileKnowledge.AddTilesToKnown(target.GetTilesWithinTileSquare(2), true);
+		for (int i = 0; i < 3 && !ship.hasAttackedThisTurn; ++i) {
+			await Orders();
+		}
+		Assert.True(ship.hasAttackedThisTurn);
+		Assert.True(ship.location.IsWater());
+		Assert.InRange(ship.location.DistanceTo(target), 1, ship.unitType.bombardRange);
+	}
+
+	[Fact]
+	public async Task RecruitsAnInlandUnitAndWaitsForItToBoard() {
+		Tile inland = port.neighbors[TileDirection.WEST];
+		inland.baseTerrainType = inland.overlayTerrainType = port.baseTerrainType;
+		inland.continent = port.continent;
+		Spawn(ai, "Spearman", port);
+		var soldier = Spawn(ai, "Swordsman", inland);
+		var ship = Spawn(ai, "Galley", port);
+		await Orders();
+		Assert.Same(port, soldier.location);
+		Assert.False(soldier.IsLoaded());
+		Assert.Same(port, ship.location);
+		await Orders();
+		Assert.True(soldier.IsLoadedIn(ship));
+		Assert.True(ship.location.IsWater());
+	}
+
+	[Fact]
+	public async Task DoesNotAttackNeutralShippingWhileAtWarElsewhere() {
+		var neutral = game.players.First(p => p != ai && !p.isHuman && !p.isBarbarians && !p.defeated);
+		ai.EnsureRelationshipExists(neutral);
+		var ship = Spawn(ai, "Frigate", channel);
+		var other = Spawn(neutral, "Galley", channel.neighbors[TileDirection.EAST]);
+		await Orders();
+		Assert.False(ship.hasAttackedThisTurn);
+		Assert.Equal(other.maxHitPoints, other.hitPointsRemaining);
+		Assert.True(ai.IsAtPeaceWith(neutral));
+	}
+
+	[Fact]
+	public async Task CivilianPassengersReturnToPortEvenDuringWar() {
+		var ship = Spawn(ai, "Galleon", channel);
+		var settler = Spawn(ai, "Settler", channel);
+		settler.BoardTransport(ship);
+		await Orders();
+		Assert.Same(port, settler.location);
+		Assert.False(settler.IsLoaded());
+	}
+
+	[Fact]
+	public async Task PeaceDuringTheVoyageReturnsPassengersToPort() {
+		Spawn(ai, "Spearman", port);
+		var soldier = Spawn(ai, "Swordsman", port);
+		var ship = Spawn(ai, "Galley", port);
+		await Orders();
+		Assert.True(soldier.IsLoadedIn(ship));
+		PlayerRelationship.SignPeaceAfterWar(ai, enemy, game);
+		await Orders();
+		Assert.Same(port, ship.location);
+		Assert.Same(port, soldier.location);
+		Assert.False(soldier.IsLoaded());
+	}
+
+	[Fact]
+	public async Task GalleyRefusesAnUnsafeCrossingButGalleonCanMakeIt() {
+		channel.baseTerrainType = channel.overlayTerrainType = game.map.tiles.First(t => t.IsOcean()).baseTerrainType;
+		Spawn(ai, "Spearman", port);
+		var infantry = Spawn(ai, "Swordsman", port);
+		var galley = Spawn(ai, "Galley", port);
+		await Orders();
+		Assert.False(infantry.IsLoaded());
+		Assert.Same(port, galley.location);
+		var galleon = Spawn(ai, "Galleon", port);
+		await Orders();
+		Assert.True(infantry.IsLoadedIn(galleon) || infantry.location == beach);
+	}
+
+	[Fact]
+	public async Task DoesNotSailWithoutIntelligenceOrStripTheLastGuard() {
+		var guard = Spawn(ai, "Spearman", port);
+		var ship = Spawn(ai, "Galley", port);
+		await Orders();
+		Assert.True(ship.IsEmpty());
+		ai.tileKnowledge.knownTiles.Remove(target);
+		Spawn(ai, "Swordsman", port);
+		await Orders();
+		Assert.Same(port, ship.location);
+		Assert.True(ship.IsEmpty());
+		Assert.Same(port, guard.location);
+	}
+
+	[Fact]
+	public async Task RechecksTheBeachOnArrivalAndDoesNotAttackFromTheShip() {
+		Spawn(ai, "Spearman", port);
+		var infantry = Spawn(ai, "Swordsman", port);
+		var ship = Spawn(ai, "Galley", port);
+		ship.movementPoints.reset(2);
+		await NavalWarAI.Execute(ai, await LandWarAI.Execute(ai));
+		Assert.True(infantry.IsLoadedIn(ship));
+		Assert.False(ai.tileKnowledge.isActiveTile(beach));
+		Spawn(enemy, "Spearman", beach);
+		await Orders();
+		Assert.True(infantry.IsLoadedIn(ship));
+		Assert.False(infantry.hasAttackedThisTurn);
+		Assert.True(ship.location.IsWater());
+	}
+
+	[Fact]
+	public async Task WarshipInterceptsOnlyVisibleHostileShips() {
+		var ship = Spawn(ai, "Frigate", channel);
+		ship.unitType.bombard = 0;
+		var victim = Spawn(enemy, "Galley", channel.neighbors[TileDirection.EAST]);
+		ai.tileKnowledge.activeTiles.Remove(victim.location);
+		await Orders();
+		Assert.False(ship.hasAttackedThisTurn);
+		Assert.Same(channel, ship.location);
+		ai.tileKnowledge.RecomputeActiveTiles();
+		await Orders();
+		Assert.True(ship.hasAttackedThisTurn);
+	}
+
+	[Fact]
+	public async Task BombardsAnEnemyShipWithoutEnteringItsTile() {
+		var ship = Spawn(ai, "Frigate", channel);
+		Spawn(enemy, "Galley", channel.neighbors[TileDirection.EAST]);
+		await Orders();
+		Assert.True(ship.hasAttackedThisTurn);
+		Assert.Same(channel, ship.location);
+	}
+
+	[Fact]
+	public void FirstScoutIsEncouragedWithoutReservingExplorationTargets() {
+		PlayerRelationship.SignPeaceAfterWar(ai, enemy, game);
+		var galley = game.unitPrototypes.First(p => p.name == "Galley");
+		Spawn(ai, "Spearman", port);
+		ai.tileKnowledge.borderTiles.Add(channel.neighbors[TileDirection.NORTH]);
+		var initialTargets = ai.tileKnowledge.aiExplorationTargets.ToList();
+		float first = ChooseProducible.Score(port.cityAtTile, ai, galley);
+		Assert.True(first > int.MinValue);
+		Assert.Equal(initialTargets, ai.tileKnowledge.aiExplorationTargets.ToList());
+		Spawn(ai, "Galley", port);
+		Assert.True(first > ChooseProducible.Score(port.cityAtTile, ai, galley));
+	}
+
+	[Fact]
+	public void OrdersTransportsAndEscortsWithinTheFleetBudget() {
+		var galley = game.unitPrototypes.First(p => p.name == "Galley");
+		var frigate = game.unitPrototypes.First(p => p.name == "Frigate");
+		Spawn(ai, "Spearman", port);
+		Spawn(ai, "Swordsman", port);
+		Assert.True(ChooseProducible.WantsShip(ai, port.cityAtTile, galley));
+		Assert.False(ChooseProducible.WantsShip(ai, port.cityAtTile, frigate));
+		Spawn(ai, "Galley", port);
+		Assert.False(ChooseProducible.WantsShip(ai, port.cityAtTile, galley));
+		Assert.True(ChooseProducible.WantsShip(ai, port.cityAtTile, frigate));
+		Spawn(ai, "Frigate", port);
+		Assert.False(ChooseProducible.WantsShip(ai, port.cityAtTile, frigate));
+	}
+}

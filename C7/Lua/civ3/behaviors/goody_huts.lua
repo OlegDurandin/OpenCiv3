@@ -363,7 +363,7 @@ goody_huts.outcomes.tech = {
     end
 
     context:GrantTech(best)
-    context:Notify("tech", string.format(context.gameData.Tr(goody_huts.config.messages.tech), context.gameData.Tr(best.Name)))
+    context:Notify("tech", string.format(context.gameData.Tr(goody_huts.config.messages.tech), context.gameData.Tr(best.Name)), best)
   end,
 }
 

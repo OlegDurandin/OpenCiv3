@@ -384,7 +384,10 @@ namespace C7Engine {
 		public string outcome;
 		public string message;
 
-		public MsgGoodyHutPopped(ID controllerId, Tile location, string outcome, string message) {
+		public Tech technology;
+
+		public MsgGoodyHutPopped(ID controllerId, Tile location, string outcome, string message, Tech technology = null) {
+			this.technology = technology;
 			this.controllerId = controllerId;
 			this.location = location;
 			this.outcome = outcome;

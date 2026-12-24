@@ -23,7 +23,7 @@ namespace C7Engine {
 			if (player.isHuman || player.isBarbarians || !player.isIncludedInGame) {
 				return;
 			}
-			List<Tech> techs = gameData.techs;
+			DomesticAI.FinishRevolution(player, gameData);
 
 			Stopwatch stopwatch = new Stopwatch();
 			stopwatch.Start();
@@ -58,7 +58,7 @@ namespace C7Engine {
 				MaybeMakeAgreementWithAIs(player, gameData);
 			}
 			MaybeDoPriorityReevaluation(player);
-			MaybePickTechToResearch(player, techs);
+			MaybePickTechToResearch(player, gameData.techs);
 
 			// Roughly every 4 turns, see if there are trades to be made.
 			if (GameData.rng.Next(100) < 25) {
@@ -73,7 +73,8 @@ namespace C7Engine {
 			// Before ending the turn, adjust our sliders. We do this after unit
 			// moves so that any worker moves that finished during the unit moves
 			// will be usable (like if a luxury got hooked up).
-			AdjustSliders(player);
+			int reserve = DomesticAI.ConsiderRevolution(player, gameData);
+			AdjustSliders(player, reserve);
 
 			log.Information("-> End " + player.civilization.cityNames[0] + $" turn {stopwatch.ElapsedMilliseconds} milliseconds");
 		}
@@ -190,6 +191,40 @@ namespace C7Engine {
 		// How often an AI may propose a human an agreement or a trade.
 		public const int TURNS_BETWEEN_PROPOSALS = 10;
 
+		private static bool ProposedRecently(PlayerRelationship relationship, int turn) {
+			return relationship.lastProposalTurn >= 0 && turn - relationship.lastProposalTurn < TURNS_BETWEEN_PROPOSALS;
+		}
+
+		// New voluntary proposals share a cooldown. Peace talks, demands and
+		// renewal of an expiring contract have their own timing.
+		private static async Task ProposeToHuman(Player us, Player human, GameData gameData, TradeOffer want, TradeOffer give) {
+			PlayerRelationship relationship = us.playerRelationships[human.id];
+			string techTrade = null;
+			if (want.techs.Count > 0 || give.techs.Count > 0) {
+				// Snapshot before the player can edit the offer. Other leaders may
+				// still propose different technologies or a different price.
+				static string Terms(TradeOffer side) =>
+					$"{side.gold ?? 0}:{string.Join(",", side.techs.Select(t => t.id.ToString()).Order(StringComparer.Ordinal))}";
+				techTrade = $"{Terms(want)}|{Terms(give)}";
+				if (gameData.players.Any(p => p.playerRelationships.TryGetValue(human.id, out var previous)
+						&& ProposedRecently(previous, gameData.turn) && previous.lastDeclinedTechTrade == techTrade)) {
+					return;
+				}
+			}
+
+			relationship.lastProposalTurn = gameData.turn;
+			relationship.lastDeclinedTechTrade = null;
+			// A previous deal this turn also sets lastTradeTurn. Check whether
+			// technology actually changed hands during this conversation.
+			int knownBefore = us.knownTechs.Count + human.knownTechs.Count;
+			log.Information($"{us} proposes {human}: wants {want}, gives {give}");
+			new MsgShowTradeOffer(us, human, want, give).send();
+			await EngineStorage.WaitForMessageToEngine<MsgDiplomacyCompleted>();
+			if (techTrade != null && us.knownTechs.Count + human.knownTechs.Count == knownBefore) {
+				relationship.lastDeclinedTechTrade = techTrade;
+			}
+		}
+
 		// What an AI at peace would propose another civ on its own, if
 		// anything (our model; the Civ3 manual only says rulers propose
 		// deals and may ask you to declare war on a third party). In order:
@@ -203,7 +238,7 @@ namespace C7Engine {
 			if (!PlayerRelationship.TryGetRelationship(us, them, out PlayerRelationship relationship) || relationship.AtWar()) {
 				return null;
 			}
-			if (relationship.lastProposalTurn >= 0 && gameData.turn - relationship.lastProposalTurn < TURNS_BETWEEN_PROPOSALS) {
+			if (ProposedRecently(relationship, gameData.turn)) {
 				return null;
 			}
 
@@ -269,10 +304,7 @@ namespace C7Engine {
 				if (proposal == null) {
 					continue;
 				}
-				us.playerRelationships[human.id].lastProposalTurn = gameData.turn;
-				log.Information($"{us} proposes {human}: wants {proposal.Value.aiWants}, gives {proposal.Value.aiGives}");
-				new MsgShowTradeOffer(us, human, proposal.Value.aiWants, proposal.Value.aiGives).send();
-				await EngineStorage.WaitForMessageToEngine<MsgDiplomacyCompleted>();
+				await ProposeToHuman(us, human, gameData, proposal.Value.aiWants, proposal.Value.aiGives);
 				return;
 			}
 		}
@@ -597,29 +629,40 @@ namespace C7Engine {
 		public static void MaybePickTechToResearch(Player player, List<Tech> techs) {
 			// AI players get no prompt, so they spend any free advances immediately.
 			while (!player.isHuman && player.freeTechsRemaining > 0) {
-				Tech freeTech = player.GetAvailableTechsToResearch(techs).FirstOrDefault();
+				Tech freeTech = DomesticAI.ChooseResearch(player, EngineStorage.gameData, techs, free: true);
 				if (freeTech == null || !player.ClaimFreeTech(EngineStorage.gameData, freeTech)) {
 					break;
 				}
 			}
 
-			while (player.currentlyResearchedTech == null || player.knownTechs.Contains(player.currentlyResearchedTech)) {
-				Tech toResearch = player.GetAvailableTechsToResearch(techs).FirstOrDefault();
-				if (toResearch == null) {
+			if (player.currentlyResearchedTech != null && !player.knownTechs.Contains(player.currentlyResearchedTech))
+				return;
+
+			while (player.ResearchQueue.TryPeek(out Tech queued) && player.knownTechs.Contains(queued.id))
+				player.ResearchQueue.Dequeue();
+
+			if (player.ResearchQueue.Count == 0) {
+				Tech next = DomesticAI.ChooseResearch(player, EngineStorage.gameData, techs);
+				if (next == null) {
 					log.Information($"Player {player.civilization.name} has no techs available to research.");
 					player.SetCurrentlyResearchedTech(null);
-					break;
+					return;
 				}
-
-				if (player.ResearchQueue.Count <= 0) {
-					player.AddTechItemToResearchQueue(toResearch);
-				}
-				player.SetCurrentlyResearchedTech(player.ResearchQueue.Peek().id);
-				log.Information($"Player {player.civilization.name} is researching {player.ResearchQueue.Peek().Name}.");
+				player.AddTechItemToResearchQueue(next);
 			}
+			player.SetCurrentlyResearchedTech(player.ResearchQueue.Peek().id);
+			log.Information($"Player {player.civilization.name} is researching {player.ResearchQueue.Peek().Name}.");
 		}
 
-		private static async Task DoUnitActions(Player player) {
+		internal static void AssignForTurn(MapUnit unit, HashSet<MapUnit> assigned) {
+			if (unit.currentAI is ExplorerAI explorer) {
+				unit.owner.tileKnowledge.aiExplorationTargets.Remove(explorer.data.destination);
+			}
+			assigned.Add(unit);
+			unit.currentAI = null;
+		}
+
+		internal static async Task DoUnitActions(Player player) {
 			// Reorder the list so that settlers are second to last, giving our escorts a
 			// chance to configure themselves without wasting a turn.
 			// Finally reorder so that the workers are last, so in case a settler builds a new city,
@@ -648,10 +691,12 @@ namespace C7Engine {
 				}
 			}
 
-			// Do things with units.
+			// Resolve coordinated orders before giving the remaining units individual jobs.
+			var assigned = await LandWarAI.Execute(player);
+			await NavalWarAI.Execute(player, assigned);
 			foreach (MapUnit unit in orderedUnits) {
 				// Units in an army move with it, and dead units don't move.
-				if (unit.IsInArmy() || !player.units.Contains(unit)) {
+				if (assigned.Contains(unit) || unit.IsInArmy() || !player.units.Contains(unit)) {
 					continue;
 				}
 
@@ -726,19 +771,19 @@ namespace C7Engine {
 				return new WorkerAI(WorkerAI.MakeAiData(unit, player));
 			} else if (unit.location.cityAtTile != null && unit.CanDefendOnLand() && unit.location.unitsOnTile.Count(u => u.CanDefendOnLand() && u != unit) == 0) {
 				return new DefenderAI(DefenderAI.MakeAiDataForDefendInPlace(unit, player));
+			} else if (LandWarAI.IsArtillery(unit.unitType)) {
+				// Guns without a target wait for a covered position next turn.
+				return new DefenderAI(DefenderAI.MakeAiDataForDefendInPlace(unit, player));
 			} else if (VictoryLocationAI.ShouldHold(unit, player)) {
 				return VictoryLocationAI.Hold(unit);
 			} else if (VictoryLocationAI.MaybeTake(unit, player) is VictoryLocationAI takeLocation) {
 				return takeLocation;
 			} else if (GetCombatAIIfUnitCanAttackNearbyBarbCamp(unit, player) is UnitAI unitAI && unitAI != null) {
 				return unitAI;
-			} else if (unit.unitType.name == "Catapult") {
-				//For now tell catapults to sit tight.  It's getting really annoying watching them pointlessly bombard barb camps forever
-				return new DefenderAI(DefenderAI.MakeAiDataForDefendInPlace(unit, player));
 			}
 
-			// Special case: we're at war.
-			if (IsInAnyWar(player, EngineStorage.gameData.players)) {
+			// Ships with no naval orders can keep charting the coast.
+			if (!unit.IsWaterUnit() && IsInAnyWar(player, EngineStorage.gameData.players)) {
 				// Priority 1: ensure we don't have any unguarded cities.
 				//
 				// If this is an offensive unit only go defend if there are
@@ -828,19 +873,15 @@ namespace C7Engine {
 			return null;
 		}
 
-		private static async Task AttemptTrading(Player us) {
+		internal static async Task AttemptTrading(Player us) {
 			GameData gD = EngineStorage.gameData;
 
 			log.Information($"{us} is checking for trading opportunities");
-			foreach (Player them in EngineStorage.gameData.players) {
-				// We can't trade with players we don't know or players we're at
-				// war with.
-				if (!us.playerRelationships.ContainsKey(them.id) || AtWar(us, them)) {
+			foreach (Player them in gD.players) {
+				if (!TryGetRelationship(us, them, out var relationship) || relationship.AtWar()) {
 					continue;
 				}
-
-				// Barbarians can't trade.
-				if (them.isBarbarians || us.isBarbarians) {
+				if (them.isHuman && ProposedRecently(relationship, gD.turn)) {
 					continue;
 				}
 
@@ -932,16 +973,14 @@ namespace C7Engine {
 				}
 
 				if (them.isHuman) {
-					new MsgShowTradeOffer(us, them, weWant, weGive).send();
-					await EngineStorage.WaitForMessageToEngine<MsgDiplomacyCompleted>();
+					await ProposeToHuman(us, them, gD, weWant, weGive);
 				} else {
 					us.ExecuteDeal(gD, them, weWant, weGive);
 				}
 			}
 		}
 
-		private static void AdjustSliders(Player player) {
-			const int MAX_SLIDER_VALUE = 10;
+		private static void AdjustSliders(Player player, int reserve) {
 			const int MAX_AI_LUXURY_SLIDER = 5;
 
 			// Start by zeroing out the sliders.
@@ -960,13 +999,7 @@ namespace C7Engine {
 			// Fix up any remaining unhappy cities.
 			FixRemainingUnhappyCities(player);
 
-			// Now max out the science slider and then decrease it (increasing
-			// the tax rate) until we're not losing money.
-			player.scienceRate = MAX_SLIDER_VALUE - player.luxuryRate;
-			while (player.scienceRate > 0 && !BudgetIsTolerable(player)) {
-				player.scienceRate--;
-				player.taxRate++;
-			}
+			DomesticAI.SetResearchBudget(player, EngineStorage.gameData, reserve);
 
 			log.Information($"{player} slider values: Science: {player.scienceRate}, Luxury: {player.luxuryRate}, Tax: {player.taxRate}");
 		}
@@ -990,12 +1023,6 @@ namespace C7Engine {
 			foreach (City city in player.cities) {
 				city.ReassignCitizens(EngineStorage.gameData, manageMoods: true);
 			}
-		}
-
-		public static bool BudgetIsTolerable(Player player) {
-			var gpt = player.CalculateGoldPerTurn();
-			var tolerableDeficit = gpt > player.gold * -0.1;
-			return gpt > 0 || tolerableDeficit;
 		}
 	}
 }

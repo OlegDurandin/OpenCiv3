@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using System.Threading.Tasks;
 using C7GameData;
 using C7Engine;
 using C7Engine.Lua;
@@ -12,13 +11,18 @@ using Serilog;
 using static Localization;
 
 public partial class PlayerSetup : Control {
-	private static ILogger log = LogManager.ForContext<PlayerSetup>();
+	private static readonly ILogger log = LogManager.ForContext<PlayerSetup>();
 
 	[Export] TextureRect background;
 
 	[Export] GridContainer playerListContainer;
 	ButtonGroup playerListButtonGroup = new();
 	TextureRect leaderHead = new();
+	Label country = new();
+	Label details = new();
+	Button descriptionButton;
+	Button limitsButton;
+	int aggressionOffset = GameSetup.AggressionFromSettings();
 	[Export] Label civLabel;
 
 	[Export] GridContainer opponentListContainer;
@@ -46,8 +50,10 @@ public partial class PlayerSetup : Control {
 		GlobalSingleton global = GetNode<GlobalSingleton>("/root/GlobalSingleton");
 		save = global.SaveGame;
 
-		// Set up buttons for the civs the player can play as.
-		playerListContainer.Columns = (int)Math.Ceiling(save.Civilizations.Count / 12.0);
+		FitBackground();
+		Resized += FitBackground;
+		playerListContainer.Columns = 2;
+		var choices = new List<Civ3MenuButton>();
 		string fallbackCiv = save.Civilizations.Any(x => x.name == "Netherlands") ? "Netherlands" : save.Civilizations[1].name;
 		string lastCiv = C7Settings.GetSettingsValueOrDefault(C7Settings.LastGame.SectionName, C7Settings.LastGame.Civilization, fallbackCiv);
 		string initiallySelectedCiv = save.Civilizations.Any(x => x.name == lastCiv) ? lastCiv : fallbackCiv;
@@ -58,7 +64,7 @@ public partial class PlayerSetup : Control {
 
 			Civ3MenuButton button = new() {
 				Text = civ.name,
-				FontSize = 12,
+				FontSize = 14,
 				textPosition = Civ3MenuButton.TextPosition.TextLeftOfIcon,
 				ButtonGroup = playerListButtonGroup,
 				ToggleMode = true,
@@ -69,14 +75,30 @@ public partial class PlayerSetup : Control {
 				DisplaySelectedLeader();
 			};
 			playerListContainer.AddChild(button);
+			choices.Add(button);
 
 			if (civ.name == initiallySelectedCiv) {
 				button.ButtonPressed = true;
 				selectedCivilization = civ;
 			}
 		}
-		FitPlayerList();
-		background.AddChild(leaderHead);
+		var random = new Civ3MenuButton(Civ3MenuButton.TextPosition.TextLeftOfIcon) {
+			Text = Tr("Random"), FontSize = 14, TooltipText = Tr("Pick a random civilization"),
+		};
+		random.Pressed += () => {
+			var rivals = CollectSelectedOpponents().Select(o => o.Name).ToHashSet();
+			var available = choices.Where(b => !rivals.Contains(b.Text) && !b.ButtonPressed).ToList();
+			if (available.Count > 0) {
+				var pick = available[Random.Shared.Next(available.Count)];
+				pick.ButtonPressed = true;
+				pick.EmitSignal(BaseButton.SignalName.Pressed);
+			}
+		};
+		playerListContainer.AddChild(random);
+		foreach (var choice in choices.Append(random)) {
+			FitName(choice, 155);
+		}
+		AddPortraitPanel();
 		DisplaySelectedLeader();
 
 		// Set up the options for opponents.
@@ -84,6 +106,7 @@ public partial class PlayerSetup : Control {
 
 		// Set up game rules
 		AddRules();
+		AddAggressionButtons();
 
 		// Set up the difficulty buttons
 		difficultyContainer.Columns = save.Difficulties.Count;
@@ -96,6 +119,7 @@ public partial class PlayerSetup : Control {
 
 			Civ3MenuButton button = new(Civ3MenuButton.TextPosition.TextAboveIcon) {
 				Text = difficulty.Name,
+				FontSize = 14,
 				ButtonGroup = difficultyButtonGroup,
 				ToggleMode = true,
 			};
@@ -105,92 +129,88 @@ public partial class PlayerSetup : Control {
 				button.ButtonPressed = true;
 				selectedDifficulty = difficulty;
 			}
-			container.CustomMinimumSize = new Vector2(843.0f / difficultyContainer.Columns, 0);
+			container.CustomMinimumSize = new Vector2(856 / difficultyContainer.Columns, 0);
 		}
 
 		confirm.Pressed += CreateGame;
 		cancel.Pressed += BackToMainMenu;
 	}
 
+	private void FitBackground() {
+		float scale = Math.Min(Size.X / background.Size.X, Size.Y / background.Size.Y);
+		if (scale <= 0) return;
+		// Avoid resampling the original artwork for just a few extra pixels.
+		if (scale >= 1 && scale < 1.08f) scale = 1;
+		background.Scale = Vector2.One * scale;
+		background.Position = ((Size - background.Size * scale) / 2).Round();
+	}
+
 	private void AddRules() {
 		victoryConditions = VictoryConditions.FromSettings();
-
-		rulesContainer.Columns = 2;
 		rulesContainer.AddThemeConstantOverride("v_separation", 0);
-
-		// TODO: Add Civ3Checkbox in rulesContainer for each victory condition, wire up to victoryConditions
-
-		var dominationVictory = new Civ3Checkbox() { Text = Tr("Allow Domination Victory") };
-		dominationVictory.SetPressed(victoryConditions.AllowDominationVictory);
-		dominationVictory.Toggled += (state) => { victoryConditions.AllowDominationVictory = state; };
-		rulesContainer.AddChild(dominationVictory);
-
-		var conquestVictory = new Civ3Checkbox() { Text = Tr("Allow Conquest Victory") };
-		conquestVictory.SetPressed(victoryConditions.AllowConquestVictory);
-		conquestVictory.Toggled += (state) => { victoryConditions.AllowConquestVictory = state; };
-		rulesContainer.AddChild(conquestVictory);
-
-		var diplomaticVictory = new Civ3Checkbox() { Text = Tr("Allow Diplomatic Victory") };
-		diplomaticVictory.SetPressed(victoryConditions.AllowDiplomaticVictory);
-		diplomaticVictory.Toggled += (state) => { victoryConditions.AllowDiplomaticVictory = state; };
-		rulesContainer.AddChild(diplomaticVictory);
-
-		var spaceRaceVictory = new Civ3Checkbox() { Text = Tr("Allow Space Race Victory") };
-		spaceRaceVictory.SetPressed(victoryConditions.AllowSpaceRaceVictory);
-		spaceRaceVictory.Toggled += (state) => { victoryConditions.AllowSpaceRaceVictory = state; };
-		rulesContainer.AddChild(spaceRaceVictory);
-
-		var culturalVictory = new Civ3Checkbox() { Text = Tr("Allow Cultural Victory") };
-		culturalVictory.SetPressed(victoryConditions.AllowCulturalVictory);
-		culturalVictory.Toggled += (state) => { victoryConditions.AllowCulturalVictory = state; };
-		rulesContainer.AddChild(culturalVictory);
-
-		var wonderVictory = new Civ3Checkbox() { Text = Tr("Allow Wonder Victory") };
-		wonderVictory.SetPressed(victoryConditions.AllowWonderVictory);
-		wonderVictory.Toggled += (state) => { victoryConditions.AllowWonderVictory = state; };
-		rulesContainer.AddChild(wonderVictory);
-
-		// Regicide and mass regicide exclude each other.
-		var regicide = new Civ3Checkbox() { Text = Tr("Regicide") };
-		var massRegicide = new Civ3Checkbox() { Text = Tr("Mass Regicide") };
-		regicide.SetPressed(victoryConditions.Regicide);
-		massRegicide.SetPressed(victoryConditions.MassRegicide);
-		regicide.Toggled += (state) => {
-			victoryConditions.Regicide = state;
-			if (state && victoryConditions.MassRegicide) {
-				victoryConditions.MassRegicide = false;
-				massRegicide.SetPressed(false);
-			}
+		var defaults = new List<(Civ3Checkbox button, bool enabled)>();
+		var standard = new Civ3MenuButton {
+			Text = Tr("Standard rules"), Position = new Vector2(286, 472), FontSize = 13, ToggleMode = true,
 		};
-		massRegicide.Toggled += (state) => {
-			victoryConditions.MassRegicide = state;
-			if (state && victoryConditions.Regicide) {
-				victoryConditions.Regicide = false;
-				regicide.SetPressed(false);
-			}
+		background.AddChild(standard);
+
+		void UpdateStandard() {
+			standard.ButtonPressed = defaults.All(x => x.button.ButtonPressed == x.enabled);
+		}
+
+		Civ3Checkbox Rule(string name, bool enabled, System.Action<bool> apply, bool defaultOn = false) {
+			var button = new Civ3Checkbox { Text = Tr(name), ButtonPressed = enabled };
+			rulesContainer.AddChild(button);
+			button.FontSize = 13;
+			button.CustomMinimumSize = new Vector2(301, 20);
+			defaults.Add((button, defaultOn));
+			button.Toggled += state => {
+				apply(state);
+				UpdateStandard();
+			};
+			return button;
+		}
+
+		var rules = victoryConditions;
+		Rule("Allow Domination Victory", rules.AllowDominationVictory, v => rules.AllowDominationVictory = v, true);
+		Rule("Elimination", rules.CityElimination, v => rules.CityElimination = v);
+		Rule("Allow Space Race Victory", rules.AllowSpaceRaceVictory, v => rules.AllowSpaceRaceVictory = v, true);
+		var regicide = Rule("Regicide", rules.Regicide, v => rules.Regicide = v);
+		Rule("Allow Diplomatic Victory", rules.AllowDiplomaticVictory, v => rules.AllowDiplomaticVictory = v, true);
+		var massRegicide = Rule("Mass Regicide", rules.MassRegicide, v => rules.MassRegicide = v);
+		regicide.Toggled += on => { if (on) massRegicide.ButtonPressed = false; };
+		massRegicide.Toggled += on => { if (on) regicide.ButtonPressed = false; };
+		Rule("Allow Conquest Victory", rules.AllowConquestVictory, v => rules.AllowConquestVictory = v, true);
+		Rule("Victory Point Scoring", rules.VictoryLocations, v => rules.VictoryLocations = v);
+		Rule("Allow Cultural Victory", rules.AllowCulturalVictory, v => rules.AllowCulturalVictory = v, true);
+		Rule("Respawn AI Players", rules.RespawnAI, v => rules.RespawnAI = v);
+		Rule("Allow Wonder Victory", rules.AllowWonderVictory, v => rules.AllowWonderVictory = v, true);
+		Rule("Preserve Random Seed", rules.PreserveRandomSeed, v => rules.PreserveRandomSeed = v, true);
+		standard.Pressed += () => {
+			foreach (var (button, enabled) in defaults) button.ButtonPressed = enabled;
+			UpdateStandard();
 		};
-		rulesContainer.AddChild(regicide);
-		rulesContainer.AddChild(massRegicide);
+		UpdateStandard();
+	}
 
-		var elimination = new Civ3Checkbox() { Text = Tr("Elimination") };
-		elimination.SetPressed(victoryConditions.CityElimination);
-		elimination.Toggled += (state) => { victoryConditions.CityElimination = state; };
-		rulesContainer.AddChild(elimination);
-
-		var victoryPoints = new Civ3Checkbox() { Text = Tr("Victory Point Scoring") };
-		victoryPoints.SetPressed(victoryConditions.VictoryLocations);
-		victoryPoints.Toggled += (state) => { victoryConditions.VictoryLocations = state; };
-		rulesContainer.AddChild(victoryPoints);
-
-		var respawn = new Civ3Checkbox() { Text = Tr("Respawn AI Players") };
-		respawn.SetPressed(victoryConditions.RespawnAI);
-		respawn.Toggled += (state) => { victoryConditions.RespawnAI = state; };
-		rulesContainer.AddChild(respawn);
-
-		var preserveSeed = new Civ3Checkbox() { Text = Tr("Preserve Random Seed") };
-		preserveSeed.SetPressed(victoryConditions.PreserveRandomSeed);
-		preserveSeed.Toggled += state => victoryConditions.PreserveRandomSeed = state;
-		rulesContainer.AddChild(preserveSeed);
+	private void AddAggressionButtons() {
+		var title = new Label {
+			Text = Tr("AI aggression"), Position = new Vector2(774, 471), Size = new Vector2(186, 21),
+			HorizontalAlignment = HorizontalAlignment.Center,
+		};
+		title.AddThemeFontSizeOverride("font_size", 15);
+		background.AddChild(title);
+		var group = new ButtonGroup();
+		string[] levels = ["Least aggressive", "Less aggressive", "Normal", "More aggressive", "Most aggressive"];
+		for (int i = 0; i < levels.Length; ++i) {
+			int offset = i - 2;
+			var choice = new Civ3MenuButton {
+				Text = Tr(levels[i]), Position = new Vector2(789, 510 + 23 * i),
+				FontSize = 13, ToggleMode = true, ButtonGroup = group, ButtonPressed = aggressionOffset == offset,
+			};
+			choice.Pressed += () => aggressionOffset = offset;
+			background.AddChild(choice);
+		}
 	}
 
 	private void BackToMainMenu() {
@@ -207,25 +227,12 @@ public partial class PlayerSetup : Control {
 		List<SelectedOpponent> lastOpponents = GameSetup.OpponentsFromSettings(save.Civilizations, numOpponents);
 
 		for (int i = 0; i < numOpponents; ++i) {
-			OptionButton optionButton = new();
-			StyleBoxFlat styleBox = new() {
-				BorderColor = Color.Color8(150, 150, 150, 220),
-				BgColor = Color.Color8(255, 255, 255, 0),
-				BorderWidthBottom = 2,
-				BorderWidthLeft = 2,
-				BorderWidthRight = 2,
-				BorderWidthTop = 2,
-				ContentMarginLeft = 4,
-				ContentMarginRight = 4,
-				ContentMarginTop = 4,
-				ContentMarginBottom = 4
+			var optionButton = new OptionButton {
+				Alignment = HorizontalAlignment.Center, FitToLongestItem = false,
+				ClipText = true, MouseDefaultCursorShape = CursorShape.PointingHand,
 			};
-			optionButton.AddThemeStyleboxOverride("normal", styleBox);
-			optionButton.AddThemeStyleboxOverride("hover", styleBox); ;
-			optionButton.AddThemeStyleboxOverride("pressed", styleBox);
-
-			PopupMenu popup = optionButton.GetPopup();
-			popup.AddThemeStyleboxOverride("panel", styleBox);
+			var popup = optionButton.GetPopup();
+			StyleRivalSelector(optionButton, columns);
 			popup.MaxSize = new Vector2I(popup.MaxSize.X, 300);
 			popup.SetTransparentBackground(false);
 			opponentSelectors.Add(optionButton);
@@ -234,8 +241,8 @@ public partial class PlayerSetup : Control {
 			opponentListContainer.AddChild(container);
 			container.AddChild(optionButton);
 
-			container.CustomMinimumSize = new Vector2(312.0f / columns, 312.0f / rows);
-			optionButton.CustomMinimumSize = new Vector2(290.0f / columns, optionButton.CustomMinimumSize.Y);
+			container.CustomMinimumSize = new Vector2(312 / columns, Math.Max(28, 312 / rows));
+			optionButton.CustomMinimumSize = new Vector2(columns == 1 ? 252 : 150, 24);
 
 			optionButton.AddItem(SelectedOpponent.NONE);
 			optionButton.AddItem(SelectedOpponent.RANDOM);
@@ -261,26 +268,82 @@ public partial class PlayerSetup : Control {
 				popup.SetItemAsCheckable(k, false);
 			}
 
-			optionButton.ItemSelected += (long i) => { UpdateOpponentSelectors(); };
+			optionButton.ItemSelected += _ => UpdateOpponentSelectors();
 		}
 
 		AddOpponentQuickButtons();
 		UpdateOpponentSelectors();
 	}
 
+	private static void StyleRivalSelector(OptionButton button, int columns) {
+		static StyleBoxFlat Frame(string fill, string dark, string light) {
+			var frame = new StyleBoxFlat {
+				BgColor = new Color(fill), BorderColor = new Color(dark),
+				ContentMarginLeft = 5, ContentMarginRight = 5, ContentMarginTop = 1, ContentMarginBottom = 1,
+				ShadowColor = new Color(light), ShadowSize = 1, ShadowOffset = Vector2.One,
+			};
+			frame.SetBorderWidthAll(1);
+			return frame;
+		}
+		// Inset fields with a shaded top edge, like the surrounding parchment.
+		static StyleBoxTexture Inset(string fill) {
+			var texture = new GradientTexture2D {
+				Width = 8, Height = 24, FillTo = Vector2.Down,
+				Gradient = new Gradient {
+					Offsets = [0f, .08f, .24f, .90f, 1f],
+					Colors = [new Color("554c38"), new Color("afa588"), new Color(fill),
+						new Color(fill), new Color("fff7de")],
+				},
+			};
+			return new StyleBoxTexture {
+				Texture = texture, ContentMarginLeft = 5, ContentMarginRight = 5,
+				ContentMarginTop = 1, ContentMarginBottom = 1,
+			};
+		}
+		var normal = Inset("e6ddbf");
+		var hover = Inset("fff1c8");
+		button.AddThemeStyleboxOverride("normal", normal);
+		foreach (string state in new[] { "pressed", "hover", "hover_pressed", "focus" })
+			button.AddThemeStyleboxOverride(state, hover);
+		foreach (string state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color" })
+			button.AddThemeColorOverride(state, new Color("302515"));
+		button.AddThemeFontSizeOverride("font_size", columns == 1 ? 14 : 12);
+		button.AddThemeConstantOverride("modulate_arrow", 1);
+		button.Draw += () => {
+			float h = button.Size.Y;
+			button.DrawLine(Vector2.Zero, new Vector2(0, h), new Color("8d8164"));
+			button.DrawLine(new Vector2(button.Size.X, 0), button.Size, new Color("8d8164"));
+			var arrow = new Rect2(button.Size.X - 21, (h - 18) / 2, 18, 18);
+			button.DrawRect(arrow, new Color("706850"));
+			button.DrawRect(arrow, new Color("b9aa81"), false);
+			var center = arrow.GetCenter();
+			button.DrawColoredPolygon([center + new Vector2(-6, -2), center + new Vector2(6, -2),
+				center + new Vector2(0, 4)], new Color("302719"));
+		};
+
+		var menu = button.GetPopup();
+		menu.AddThemeStyleboxOverride("panel", Frame("fff5d8", "806b44", "352b20"));
+		menu.AddThemeStyleboxOverride("hover", Frame("e6cf96", "9c783e", "fff5d8"));
+		menu.AddThemeColorOverride("font_color", new Color("332a18"));
+		menu.AddThemeColorOverride("font_hover_color", new Color("074f79"));
+		menu.AddThemeColorOverride("font_disabled_color", new Color("998e74"));
+		menu.AddThemeFontSizeOverride("font_size", 14);
+	}
+
 	private void AddOpponentQuickButtons() {
 		HBoxContainer container = new() {
-			Position = new Vector2(630, 437),
+			Position = new Vector2(630, 433),
 			Size = new Vector2(321, 24),
 			Alignment = BoxContainer.AlignmentMode.Center,
 		};
+		container.AddThemeConstantOverride("separation", 18);
 		background.AddChild(container);
 
-		Civ3MenuButton allNone = new() { Text = Tr("All NONE") };
+		Civ3MenuButton allNone = new() { Text = Tr("All NONE"), FontSize = 13 };
 		allNone.Pressed += () => SetAllOpponents(SelectedOpponent.NONE);
 		container.AddChild(allNone);
 
-		Civ3MenuButton allRandom = new() { Text = Tr("All Random") };
+		Civ3MenuButton allRandom = new() { Text = Tr("All Random"), FontSize = 13 };
 		allRandom.Pressed += () => SetAllOpponents(SelectedOpponent.RANDOM);
 		container.AddChild(allRandom);
 	}
@@ -302,81 +365,122 @@ public partial class PlayerSetup : Control {
 	}
 
 	private void UpdateOpponentSelectors() {
-		HashSet<string> civsTaken = new();
-		civsTaken.Add(selectedCivilization.name);
-
-		foreach (OptionButton ob in opponentSelectors) {
-			string selection = ob.GetItemText(ob.Selected);
-
-			// If the player decides to play as civ X and one of the opponent
-			// selectors has X selected, change it to random. Similarly if one
-			// of the previous option buttons has selected this civ.
-			if (civsTaken.Contains(selection)) {
-				ob.Select(ItemIndexOf(ob, SelectedOpponent.RANDOM));
-			} else if (selection != SelectedOpponent.RANDOM && selection != SelectedOpponent.NONE) {
-				civsTaken.Add(selection);
+		HashSet<string> taken = [selectedCivilization.name];
+		foreach (var selector in opponentSelectors) {
+			string name = selector.GetItemText(selector.Selected);
+			if (name != SelectedOpponent.NONE && name != SelectedOpponent.RANDOM && !taken.Add(name)) {
+				selector.Select(ItemIndexOf(selector, SelectedOpponent.RANDOM));
 			}
-
-			for (int i = 0; i < ob.GetPopup().ItemCount; ++i) {
-				ob.SetItemDisabled(i, civsTaken.Contains(ob.GetItemText(i)));
+		}
+		foreach (var selector in opponentSelectors) {
+			for (int i = 0; i < selector.ItemCount; ++i) {
+				selector.SetItemDisabled(i, i != selector.Selected && taken.Contains(selector.GetItemText(i)));
 			}
+			selector.TooltipText = Tr(selector.GetItemText(selector.Selected));
 		}
 	}
 
-	// The width of the panel the civilizations are listed in, left of the
-	// leader's portrait.
-	private const float PlayerListWidth = 314;
-
-	// Long names, as in the Russian edition ("Османская империя"), would push
-	// the columns under the portrait. Names of several words then go on two
-	// lines, and if that isn't enough the font gets smaller, until the laid
-	// out list fits. The list stays hidden while it is being fitted.
-	private async void FitPlayerList() {
-		List<Civ3MenuButton> buttons = playerListContainer.GetChildren().OfType<Civ3MenuButton>().ToList();
-		playerListContainer.Modulate = Colors.Transparent;
-		async Task<bool> Fits(int fontSize) {
-			foreach (Civ3MenuButton button in buttons) {
-				button.FontSize = fontSize;
-			}
-			await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-			return playerListContainer.GetCombinedMinimumSize().X <= PlayerListWidth;
+	// Fit only the long translated names. Every other row keeps the full font size.
+	private void FitName(Civ3MenuButton button, int width) {
+		var font = GetThemeFont("font", "Label");
+		while (button.FontSize > 10 && font.GetStringSize(Tr(button.Text), fontSize: button.FontSize).X > width - 25) {
+			button.FontSize--;
 		}
-		bool fits = await Fits(12);
-		if (!fits) {
-			foreach (Civ3MenuButton button in buttons) {
-				button.Text = OnTwoLines(button.Text);
-			}
-			for (int fontSize = 12; !fits && fontSize >= 9; --fontSize) {
-				fits = await Fits(fontSize);
-			}
-		}
-		if (!fits) {
-			playerListContainer.AddThemeConstantOverride("h_separation", 2);
-		}
-		log.Information($"Civilization list fitted to {playerListContainer.GetCombinedMinimumSize().X} at font size {buttons.FirstOrDefault()?.FontSize}");
-		playerListContainer.Modulate = Colors.White;
+		button.CustomMinimumSize = new Vector2(width, 20);
 	}
 
-	// Breaks a name of several words at the space nearest its middle.
-	private static string OnTwoLines(string name) {
-		int middle = name.Length / 2;
-		int space = Enumerable.Range(0, name.Length)
-			.Where(i => name[i] == ' ')
-			.OrderBy(i => Math.Abs(i - middle))
-			.DefaultIfEmpty(-1)
-			.First();
-		return space < 0 ? name : name[..space] + "\n" + name[(space + 1)..];
+	private void AddPortraitPanel() {
+		var frame = Popup.CreateBackground(200, 240);
+		frame.Position = new Vector2(414, 25);
+		background.AddChild(frame);
+
+		var medallion = new Control { Size = new Vector2(200, 210) };
+		frame.AddChild(medallion);
+		medallion.Draw += () => {
+			Vector2 center = new(100, 106);
+			medallion.DrawCircle(center + new Vector2(0, 2), 97, new Color("57472f"), true, -1, true);
+			medallion.DrawCircle(center, 96, new Color("d3b46e"), true, -1, true);
+			medallion.DrawCircle(center, 94, new Color("735a30"), true, -1, true);
+			medallion.DrawCircle(center, 92, new Color("ffedb9"), true, -1, true);
+			medallion.DrawCircle(center, 91, new Color("31271b"), true, -1, true);
+		};
+		leaderHead.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
+		leaderHead.Size = new Vector2(180, 180);
+		leaderHead.Position = new Vector2(10, 16);
+		leaderHead.TextureFilter = TextureFilterEnum.Linear;
+		medallion.AddChild(leaderHead);
+		country.Position = new Vector2(4, 206);
+		country.Size = new Vector2(192, 28);
+		country.HorizontalAlignment = HorizontalAlignment.Center;
+		country.VerticalAlignment = VerticalAlignment.Center;
+		country.AddThemeFontSizeOverride("font_size", 16);
+		country.AddThemeColorOverride("font_color", new Color("49351b"));
+		medallion.AddChild(country);
+
+		var scroll = new ScrollContainer {
+			Position = new Vector2(10, 10), Size = new Vector2(180, 220),
+			HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, Visible = false,
+		};
+		frame.AddChild(scroll);
+		details.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		details.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		details.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+		details.HorizontalAlignment = HorizontalAlignment.Center;
+		details.AddThemeFontSizeOverride("font_size", 13);
+		details.AddThemeConstantOverride("line_spacing", -2);
+		scroll.AddChild(details);
+
+		var tabs = new ButtonGroup { AllowUnpress = true };
+		Button Tab(string caption, int y) {
+			var button = new Button {
+				Text = Tr(caption), ButtonGroup = tabs, ToggleMode = true,
+				Position = new Vector2(461, y), Size = new Vector2(104, 20),
+				MouseDefaultCursorShape = CursorShape.PointingHand,
+			};
+			button.AddThemeStyleboxOverride("pressed", new StyleBoxEmpty());
+			button.AddThemeFontSizeOverride("font_size", 13);
+			button.Pressed += () => {
+				bool showDetails = tabs.GetPressedButton() != null;
+				medallion.Visible = !showDetails;
+				scroll.Visible = showDetails;
+				scroll.ScrollVertical = 0;
+				DisplaySelectedLeader();
+			};
+			background.AddChild(button);
+			return button;
+		}
+		descriptionButton = Tab("Description", 384);
+		limitsButton = Tab("Limits", 421);
 	}
 
 	private void DisplaySelectedLeader() {
-		Civilization civilization = selectedCivilization;
+		var civ = selectedCivilization;
+		leaderHead.Texture = TextureLoader.Load("leader_heads", civ, useCache: true);
+		country.Text = TrName(civ.name);
+		string traits = string.Join(", ", civ.traits.Select(t => Tr(t.ToString())));
+		civLabel.Text = TrFormat("{0} of the {1}\n({2})", TrName(civ.leader), TrNoun(civ), traits);
 
-		leaderHead.Texture = TextureLoader.Load("leader_heads", civilization);
-		leaderHead.Scale = new Vector2(1.7f, 1.7f);
-		leaderHead.SetPosition(new Vector2(414, 46));
-
-		string traits = string.Join(", ", civilization.traits.Select(t => Tr(t.ToString())));
-		civLabel.Text = TrFormat("{0} of the {1}\n({2})", TrName(civilization.leader), TrNoun(civilization), traits);
+		if (descriptionButton.ButtonPressed) {
+			var techs = save.Techs.Where(t => civ.startingTechs.Contains(t.id)).Select(t => TrName(t.Name));
+			var units = save.UnitPrototypes.Where(u => u.flags.Contains(SaveUnitPrototype.Flag.StartsGoldenAge)
+				&& u.producibleBy.Contains(civ.name)).Select(u => TrName(u.name));
+			details.Text = string.Join("\n\n", new[] {
+				TrName(civ.name),
+				Tr("Capital") + "\n" + TrName(civ.cityNames.FirstOrDefault()),
+				Tr("Starting technologies") + "\n" + string.Join(", ", techs),
+				Tr("Unique unit") + "\n" + string.Join(", ", units),
+			});
+		} else if (limitsButton.ButtonPressed) {
+			var rules = save.Rules;
+			int width = GetNode<GlobalSingleton>("/root/GlobalSingleton").WorldCharacteristics.worldSize.width;
+			long culture = (long)rules.AllCitiesCultureWin * width / CulturalVictory.StandardMapWidth;
+			details.Text = string.Join("\n\n", new[] {
+				TrFormat("Turn limit — {0}", save.TimeOptions.turnLimit),
+				TrFormat("Domination\n{0}% of land, {1}% of population", rules.DominationTerrainPercent, rules.DominationPopulationPercent),
+				TrFormat("Culture\n{0} in one city\n{1} nationwide", rules.OneCityCultureWin, culture),
+				TrFormat("Victory points — {0}", rules.VictoryPointLimit),
+			});
+		}
 	}
 
 	private List<SelectedOpponent> CollectSelectedOpponents() {
@@ -400,6 +504,8 @@ public partial class PlayerSetup : Control {
 
 		loadingLabel.Text = Tr("Loading...");
 		loadingLabel.Visible = true;
+		loadingLabel.MoveToFront();
+		confirm.Disabled = cancel.Disabled = true;
 
 		GlobalSingleton global = GetNode<GlobalSingleton>("/root/GlobalSingleton");
 
@@ -408,6 +514,7 @@ public partial class PlayerSetup : Control {
 			difficulty = selectedDifficulty,
 			worldCharacteristics = global.WorldCharacteristics,
 			opponents = opponents,
+			aggressionOffset = aggressionOffset,
 			victoryConditions = victoryConditions
 		};
 
@@ -437,6 +544,7 @@ public partial class PlayerSetup : Control {
 
 			C7Settings.SetValue(C7Settings.LastGame.SectionName, C7Settings.LastGame.BarbarianActivity, save.BarbarianInfo.barbarianActivity.ToString());
 
+			C7Settings.SetValue(C7Settings.LastGame.SectionName, C7Settings.LastGame.Aggression, gameSetup.aggressionOffset.ToString());
 			List<SelectedOpponent> ops = gameSetup.opponents;
 			string opponentsValue = string.Join("|", ops.Select(o => o switch {
 				{ isNone: true } => SelectedOpponent.NONE,

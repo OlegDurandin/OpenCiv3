@@ -331,6 +331,12 @@ public partial class Game {
 			return;
 		}
 
+		if (msg.technology != null) {
+			popupOverlay.ShowPopup(new VillageDiscovery(msg.technology, controller.EraIndex()), PopupOverlay.PopupCategory.Advisor);
+			return;
+		}
+
+		// Custom rules may supply only a message.
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(
 				controller.id,

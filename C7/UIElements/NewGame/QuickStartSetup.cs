@@ -43,6 +43,7 @@ public partial class QuickStartSetup : Node {
 			difficulty = difficulty,
 			worldCharacteristics = global.WorldCharacteristics,
 			opponents = opponents,
+			aggressionOffset = GameSetup.AggressionFromSettings(),
 			victoryConditions = VictoryConditions.FromSettings()
 		};
 

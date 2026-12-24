@@ -47,8 +47,7 @@ namespace C7Engine.AI.UnitAI {
 			// If there is a no longer an enemy on the tile we were heading
 			// towards, ensure we recalculate our plan.
 			Tile dest = data.destination;
-			bool destinationHasEnemyUnits = dest.unitsOnTile.Count > 0
-				&& !dest.unitsOnTile[0].owner.IsAtPeaceWith(unit.owner);
+			bool destinationHasEnemyUnits = HasVisibleEnemy(dest, player);
 			bool destinationHasEnemyCity = dest.cityAtTile != null
 				&& !data.destination.cityAtTile.owner.IsAtPeaceWith(unit.owner);
 			bool destinationHasBarbCamp = dest.HasBarbarianCamp();
@@ -63,7 +62,7 @@ namespace C7Engine.AI.UnitAI {
 			if (data.path.PathLength() > 1) {
 				foreach (Tile t in unit.location.neighbors.Values) {
 					bool nextToEnemyCity = t.cityAtTile != null && !t.cityAtTile.owner.IsAtPeaceWith(unit.owner);
-					bool nextToEnemyUnit = t.unitsOnTile.Count > 0 && !t.unitsOnTile[0].owner.IsAtPeaceWith(unit.owner);
+					bool nextToEnemyUnit = HasVisibleEnemy(t, player);
 					bool nextToBarbCamp = t.HasBarbarianCamp();
 
 					if (!nextToEnemyCity && !nextToEnemyUnit && !nextToBarbCamp) {
@@ -78,6 +77,15 @@ namespace C7Engine.AI.UnitAI {
 					}
 					break;
 				}
+			}
+
+			// A lone unit reaching a defended city after the group has acted
+			// can join the next turn's assault instead of throwing itself away.
+			Tile next = data.path.PeekNext();
+			if (!player.isBarbarians && unit.IsLandUnit() && next.HasCity()
+				&& PlayerRelationship.AtWar(player, next.cityAtTile.owner)
+				&& LandWarAI.Attack(unit) < LandWarAI.Resistance(player, next, unit)) {
+				return C7GameData.UnitAI.Result.Done;
 			}
 
 			// Move along the path, initiating combat if we reach our target.
@@ -113,9 +121,6 @@ namespace C7Engine.AI.UnitAI {
 		private static CombatAIData? GetBestTileToAttack(MapUnit unit, Player player, HashSet<ID> enemyIds) {
 			Dictionary<Tile, float> scoredTiles = new();
 
-			// First we want to check all the tiles in our visible knowledge for
-			// enemy units. As of 2025-03-09, we don't track known and visible
-			// tiles separately, so this should be updated in the future.
 			foreach (Tile t in player.tileKnowledge.knownTiles) {
 				// Barbarians don't have unified knowledge across their "empire",
 				// only local knowledge.
@@ -156,9 +161,15 @@ namespace C7Engine.AI.UnitAI {
 			return null;
 		}
 
+		private static bool HasVisibleEnemy(Tile tile, Player player) {
+			return (player.isBarbarians || player.tileKnowledge.isActiveTile(tile))
+				&& tile.unitsOnTile.Any(u => PlayerRelationship.AtWar(player, u.owner) && u.IsVisibleTo(player));
+		}
+
 		private static float ScoreTile(Tile t, MapUnit unit, Player player, HashSet<ID> enemyIds) {
 			bool hasEnemyCity = t.cityAtTile != null && enemyIds.Contains(t.cityAtTile.owner.id);
-			bool hasEnemyUnits = t.unitsOnTile.Any(u => enemyIds.Contains(u.owner.id) && u.IsVisibleTo(player));
+			bool hasEnemyUnits = (player.isBarbarians || player.tileKnowledge.isActiveTile(t))
+				&& t.unitsOnTile.Any(u => enemyIds.Contains(u.owner.id) && u.IsVisibleTo(player));
 			float score = 0;
 
 			// Ignore tiles without units or cities.
@@ -179,7 +190,10 @@ namespace C7Engine.AI.UnitAI {
 			//
 			// TODO: We should figure out how to incorporate this.
 			if (hasEnemyUnits && !hasEnemyCity) {
-				MapUnit defender = t.FindTopDefender(unit);
+				MapUnit defender = t.FindTopDefender(unit, t.UnitsVisibleTo(player));
+				if (defender == MapUnit.NONE) {
+					return int.MinValue;
+				}
 
 				// Units in our territory are a threat.
 				if (t.owningCity != null && t.owningCity.owner == player) {
@@ -203,14 +217,8 @@ namespace C7Engine.AI.UnitAI {
 			}
 
 			if (hasEnemyCity) {
-				// Unguarded cities are pretty tempting.
-				if (!hasEnemyUnits) {
-					score += 20;
-				} else {
-					// TODO: this should incorporate defender strength
-					// TODO: we really want stack attacks
-					score += 10;
-				}
+				double defense = LandWarAI.Resistance(player, t, unit);
+				score += defense == 0 ? 20 : 10 - (float)Math.Max(0, defense - LandWarAI.Attack(unit));
 			}
 
 			// Prefer to attack nearer targets.

@@ -86,9 +86,11 @@ public class PlayerRelationship {
 	// The last turn p1 demanded tribute from p2, or -1 (see Tribute).
 	public int lastTributeDemandTurn = -1;
 
-	// The last turn p1 proposed p2 an agreement or a trade, or -1 (see
-	// PlayerAI.ProposalFor).
+	// The last turn p1 proposed p2 an agreement or a trade, or -1.
 	public int lastProposalTurn = -1;
+
+	// Terms of that proposal if p2 declined a technology trade.
+	public string lastDeclinedTechTrade;
 
 	// The last turn p1 asked p2 to withdraw its troops from p1's territory,
 	// or -1 (see Trespass).

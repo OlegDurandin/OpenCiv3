@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace C7GameData.Save {
 	public class SaveCityResident {
@@ -37,6 +38,15 @@ namespace C7GameData.Save {
 
 	public enum ProducibleType { INFLOW, BUILDING, UNIT };
 
+	public record ProductionOrder(ProducibleType Type, string Name) {
+		public static ProductionOrder From(IProducible item) => new(item switch {
+			Inflow => ProducibleType.INFLOW,
+			UnitPrototype => ProducibleType.UNIT,
+			Building => ProducibleType.BUILDING,
+			_ => throw new System.ArgumentException("Unknown production type", nameof(item))
+		}, item.name);
+	}
+
 	public class SaveCity : IHasID {
 		public ID id { get; set; }
 		public ID owner;
@@ -44,6 +54,9 @@ namespace C7GameData.Save {
 		public TileLocation location;
 		public string producible;
 		public ProducibleType producibleType;
+		public List<ProductionOrder> productionQueue = [];
+		public GovernorFocus governor;
+		public TileLocation? rallyPoint;
 		public string name;
 		public int size;
 		public Dictionary<string, int> perPlayerCulture = new();
@@ -69,11 +82,11 @@ namespace C7GameData.Save {
 			location = new TileLocation(city.location);
 			name = city.name;
 			producible = city.itemBeingProduced.name;
-			producibleType = city.itemBeingProduced switch {
-				Inflow => ProducibleType.INFLOW,
-				UnitPrototype => ProducibleType.UNIT,
-				Building => ProducibleType.BUILDING,
-			};
+			producibleType = ProductionOrder.From(city.itemBeingProduced).Type;
+			productionQueue = city.ProductionQueue.Select(ProductionOrder.From).ToList();
+			governor = city.Governor;
+			if (city.RallyPoint != null)
+				rallyPoint = new TileLocation(city.RallyPoint);
 			shieldsStored = city.shieldsStored;
 			foodStored = city.foodStored;
 			turnsOfUnhappinessDueToPopRushing = city.turnsOfUnhappinessDueToPopRushing;
@@ -107,16 +120,20 @@ namespace C7GameData.Save {
 							List<Building> buildings,
 							List<CitizenType> citizenTypes,
 							List<Inflow> inflows) {
+			IProducible Resolve(ProducibleType type, string name) => type switch {
+				ProducibleType.INFLOW => inflows.Find(i => i.name == name),
+				ProducibleType.UNIT => unitPrototypes.Find(u => u.name == name),
+				ProducibleType.BUILDING => buildings.Find(b => b.name == name),
+				_ => null
+			};
 			City city = new City{
 				id = id,
 				location = gameMap.tileAt(location.X, location.Y),
 				owner = players.Find(p => p.id == owner),
 				name = name,
-				itemBeingProduced = producibleType switch {
-					ProducibleType.INFLOW => inflows.Find(inflow => inflow.name == producible),
-					ProducibleType.UNIT => unitPrototypes.Find(proto => proto.name == producible),
-					ProducibleType.BUILDING => buildings.Find(building => building.name == producible),
-				},
+				itemBeingProduced = Resolve(producibleType, producible),
+				Governor = governor,
+				RallyPoint = rallyPoint is TileLocation point ? gameMap.tileAt(point.X, point.Y) : null,
 				foodStored = foodStored,
 				turnsOfUnhappinessDueToPopRushing = turnsOfUnhappinessDueToPopRushing,
 				turnsOfUnhappinessDueToDrafting = turnsOfUnhappinessDueToDrafting,
@@ -130,6 +147,7 @@ namespace C7GameData.Save {
 				constructed_buildings = this.buildings.ConvertAll(building => building.ToCityBuilding(buildings, players)),
 			};
 
+			city.RestoreOrders(productionQueue.Select(order => Resolve(order.Type, order.Name)));
 			city.SetStoredShields(shieldsStored);
 
 			foreach (KeyValuePair<string, int> keyValuePair in perPlayerCulture) {

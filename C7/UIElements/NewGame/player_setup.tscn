@@ -20,7 +20,7 @@ events = [SubResource("InputEventKey_klcu1")]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ld2d8"]
 
-[node name="Control" type="CenterContainer" node_paths=PackedStringArray("background", "playerListContainer", "civLabel", "opponentListContainer", "rulesContainer", "difficultyContainer", "confirm", "cancel", "loadingLabel")]
+[node name="Control" type="Control" node_paths=PackedStringArray("background", "playerListContainer", "civLabel", "opponentListContainer", "rulesContainer", "difficultyContainer", "confirm", "cancel", "loadingLabel")]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -38,26 +38,28 @@ cancel = NodePath("Background/Cancel")
 loadingLabel = NodePath("Background/LoadingLabel")
 
 [node name="Background" type="TextureRect" parent="."]
-layout_mode = 2
+layout_mode = 0
+offset_right = 1024.0
+offset_bottom = 768.0
 script = ExtResource("2")
 textureConfigKey = "player_setup.background"
 
 [node name="Label" type="Label" parent="Background"]
 layout_mode = 0
-offset_left = 114.0
-offset_top = 25.0
-offset_right = 326.0
+offset_left = 44.0
+offset_top = 23.0
+offset_right = 338.0
 offset_bottom = 57.0
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 22
 text = "PLAYER SETUP"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="Label2" type="Label" parent="Background"]
 layout_mode = 0
-offset_left = 147.0
+offset_left = 94.0
 offset_top = 77.0
-offset_right = 294.0
+offset_right = 320.0
 offset_bottom = 99.0
 theme_override_font_sizes/font_size = 15
 text = "YOUR CIVILIZATION"
@@ -66,40 +68,44 @@ vertical_alignment = 1
 
 [node name="Label3" type="Label" parent="Background"]
 layout_mode = 0
-offset_left = 734.0
-offset_top = 78.0
-offset_right = 881.0
-offset_bottom = 100.0
+offset_left = 691.0
+offset_top = 77.0
+offset_right = 903.0
+offset_bottom = 99.0
 theme_override_font_sizes/font_size = 15
 text = "YOUR RIVALS"
 vertical_alignment = 1
+horizontal_alignment = 1
 
 [node name="Label4" type="Label" parent="Background"]
 layout_mode = 0
-offset_left = 110.0
+offset_left = 63.0
 offset_top = 642.0
-offset_right = 257.0
+offset_right = 227.0
 offset_bottom = 664.0
 theme_override_font_sizes/font_size = 15
 text = "DIFFICULTY"
 vertical_alignment = 1
+horizontal_alignment = 1
 
 [node name="Label5" type="Label" parent="Background"]
 layout_mode = 0
-offset_left = 110.0
-offset_top = 468.0
-offset_right = 257.0
-offset_bottom = 497.0
+offset_left = 63.0
+offset_top = 471.0
+offset_right = 188.0
+offset_bottom = 492.0
 theme_override_font_sizes/font_size = 15
 text = "RULES"
 vertical_alignment = 1
+horizontal_alignment = 1
 
 [node name="OpponentListScroller" type="ScrollContainer" parent="Background"]
 layout_mode = 0
-offset_left = 630.0
-offset_top = 120.0
-offset_right = 951.0
-offset_bottom = 434.0
+offset_left = 632.0
+offset_top = 119.0
+offset_right = 949.0
+offset_bottom = 431.0
+horizontal_scroll_mode = 0
 
 [node name="OpponentListContainer" type="GridContainer" parent="Background/OpponentListScroller"]
 layout_mode = 2
@@ -108,38 +114,39 @@ theme_override_constants/v_separation = 0
 [node name="CenterContainer" type="CenterContainer" parent="Background"]
 layout_mode = 0
 offset_left = 72.0
-offset_top = 122.0
-offset_right = 386.0
-offset_bottom = 460.0
+offset_top = 117.0
+offset_right = 390.0
+offset_bottom = 461.0
 
 [node name="PlayerListContainer" type="GridContainer" parent="Background/CenterContainer"]
 layout_mode = 2
-theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 10
-columns = 3
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 1
+columns = 2
 
 [node name="RulesContainer" type="GridContainer" parent="Background"]
 layout_mode = 2
-offset_left = 69.0
-offset_top = 511.0
-offset_right = 694.0
+offset_left = 77.0
+offset_top = 507.0
+offset_right = 701.0
 offset_bottom = 632.0
 columns = 2
 
 [node name="DifficultyContainer" type="GridContainer" parent="Background"]
 layout_mode = 0
-offset_left = 91.0
+offset_left = 84.0
 offset_top = 690.0
-offset_right = 934.0
-offset_bottom = 750.0
+offset_right = 940.0
+offset_bottom = 749.0
+theme_override_constants/h_separation = 0
 columns = 8
 
 [node name="CivLabel" type="Label" parent="Background"]
 layout_mode = 0
 offset_left = 421.0
-offset_top = 289.0
-offset_right = 608.0
-offset_bottom = 368.0
+offset_top = 286.0
+offset_right = 607.0
+offset_bottom = 373.0
 text = "Hannibal of the Carthaginians
 (Industrious, Seafaring)"
 horizontal_alignment = 1

@@ -517,7 +517,7 @@ public partial class MapUnit {
 				attackerOdds = OddsOfAttackerWinningRound(attackerFighter, defenderFighter, writeLog: false);
 			}
 
-			defender.animate(MapUnit.AnimatedAction.ATTACK1);
+			defender.animate(MapUnit.AnimatedAction.DEFEND);
 			await attacker.animateAsync(MapUnit.AnimatedAction.ATTACK1);
 			if (GameData.rng.NextDouble() < attackerOdds) {
 				// Nobody gets away from an opponent that is down to its last

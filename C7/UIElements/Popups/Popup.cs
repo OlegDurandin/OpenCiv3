@@ -28,7 +28,7 @@ public partial class Margins {
  * transparent region above the top of the popup background in which the advisor texture can be drawn.
  */
 public partial class Popup : TextureRect {
-	private ILogger log = LogManager.ForContext<Popup>();
+	private static readonly ILogger log = LogManager.ForContext<Popup>();
 
 	public BoxContainer.AlignmentMode alignment;
 	public Margins margins;
@@ -79,7 +79,7 @@ public partial class Popup : TextureRect {
 		AddChild(header);
 	}
 
-	private void DrawRow(Image image, int vOffset, int width, Image left, Image center, Image right) {
+	private static void DrawRow(Image image, int vOffset, int width, Image left, Image center, Image right) {
 
 		image.BlitRect(left, new Rect2I(new Vector2I(0, 0), new Vector2I(left.GetWidth(), left.GetHeight())), new Vector2I(0, vOffset));
 
@@ -104,7 +104,7 @@ public partial class Popup : TextureRect {
 		AddChild(background);
 	}
 
-	private TextureRect CreateBackground(int width, int height) {
+	internal static TextureRect CreateBackground(int width, int height) {
 		TextureRect rect = new TextureRect();
 
 		if (backgroundCache.ContainsKey((width, height))) {

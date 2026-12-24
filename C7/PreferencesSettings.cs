@@ -23,6 +23,8 @@ public static class PreferencesSettings {
 	// as in Civ3.
 	public const string AdvancedUnitButtons = nameof(AdvancedUnitButtons);
 	public const bool DefaultAdvancedUnitButtons = false;
+	public const string DetailedUniqueUnits = nameof(DetailedUniqueUnits);
+	public const bool DefaultDetailedUniqueUnits = true;
 	public const string Language = nameof(Language);
 	public const string DefaultLanguage = Localization.SystemLanguage;
 
@@ -41,6 +43,15 @@ public static class PreferencesSettings {
 
 	public static void SetAdvancedUnitButtons(bool value) {
 		C7Settings.SetBool(SectionName, AdvancedUnitButtons, value);
+		C7Settings.SaveSettings();
+	}
+
+	public static bool GetDetailedUniqueUnits() {
+		return C7Settings.GetBoolOrDefault(SectionName, DetailedUniqueUnits, DefaultDetailedUniqueUnits);
+	}
+
+	public static void SetDetailedUniqueUnits(bool value) {
+		C7Settings.SetBool(SectionName, DetailedUniqueUnits, value);
 		C7Settings.SaveSettings();
 	}
 

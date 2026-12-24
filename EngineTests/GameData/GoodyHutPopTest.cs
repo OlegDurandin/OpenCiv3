@@ -207,6 +207,8 @@ public class GoodyHutPopTest : IClassFixture<SaveGameFixture> {
 		Apply("tech", context);
 
 		Tech granted = gameData.techs.Single(t => human.knownTechs.Contains(t.id) && !knownBefore.Contains(t.id));
+		Assert.Contains(EngineStorage.messagesToUI, m => m is MsgGoodyHutPopped hut
+			&& hut.controllerId == human.id && hut.outcome == "tech" && hut.technology == granted);
 		Assert.True(Player.EraIndex(granted.EraCivilopediaName) <= 1);
 		Assert.All(granted.Prerequisites, p => Assert.Contains(p.id, knownBefore));
 	}

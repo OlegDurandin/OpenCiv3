@@ -11,6 +11,7 @@ using static C7GameData.EraUtils;
 public partial class ScienceAdvisor : Control {
 
 	[Export] public TextureRect background;
+	public event System.Action<Tech> TechnologyHelpRequested;
 
 	private ImageTexture AncientBackground;
 	private ImageTexture MiddleBackground;
@@ -158,6 +159,12 @@ public partial class ScienceAdvisor : Control {
 
 			TechBox techButton = new(tech, techState, queueNumber);
 			techButton.SetPosition(new Vector2(tech.X, tech.Y));
+			techButton.GuiInput += input => {
+				if (input is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) {
+					techButton.AcceptEvent();
+					TechnologyHelpRequested?.Invoke(tech);
+				}
+			};
 			techButton.Pressed += () => {
 				SelectionMode selection = Input.IsKeyPressed(Key.Shift) ? SelectionMode.Multi : SelectionMode.Single;
 				new MsgChooseResearch(tech, AdvisorState.Show, selection).send();

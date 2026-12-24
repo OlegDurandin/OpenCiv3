@@ -158,9 +158,9 @@ public class GoodyHutContext {
 
 	/// Shows an outcome's message to the player who popped the hut, if they
 	/// are human. The UI decides how to present it.
-	public void Notify(string outcome, string message) {
+	public void Notify(string outcome, string message, Tech technology = null) {
 		if (player.isHuman) {
-			new MsgGoodyHutPopped(player.id, tile, outcome, message).send();
+			new MsgGoodyHutPopped(player.id, tile, outcome, message, technology).send();
 		}
 	}
 }

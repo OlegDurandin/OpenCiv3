@@ -51,6 +51,7 @@ namespace C7GameData.Save {
 		// A value of 1 => 10%, a value of 10 => 100%.
 		//
 		// INVARIANT: LuxuryRate + ScienceRate + TaxRate = 10
+		public List<ProductionOrder> productionPlan = [];
 		public int luxuryRate = 0;
 		public int scienceRate = 5;
 		public int taxRate = 5;
@@ -109,6 +110,7 @@ namespace C7GameData.Save {
 				civilization = civilization is not null ? civilizations.Find(civ => civ.name == civilization) : null,
 				knownTechs = knownTechs,
 				eraCivilopediaName = eraCivilopediaName,
+				productionPlan = new(productionPlan),
 				luxuryRate = luxuryRate,
 				scienceRate = scienceRate,
 				taxRate = taxRate,
@@ -192,6 +194,7 @@ namespace C7GameData.Save {
 			usedNuclearWeapons = player.usedNuclearWeapons;
 			spaceshipParts = new List<string>(player.spaceshipParts);
 			eraCivilopediaName = player.eraCivilopediaName;
+			productionPlan = new(player.productionPlan);
 			luxuryRate = player.luxuryRate;
 			scienceRate = player.scienceRate;
 			taxRate = player.taxRate;

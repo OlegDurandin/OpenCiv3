@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using C7Engine;
 using C7GameData;
 using Godot;
@@ -10,14 +9,6 @@ using static Localization;
 public partial class TechBox : TextureButton {
 	private Tech tech;
 	private TechState techState;
-
-	private readonly Dictionary<ID, List<Building>> Buildings = new();
-	private readonly Dictionary<ID, List<Building>> ObsoleteBuildings = new();
-	private readonly Dictionary<ID, List<Terraform>> Terraforms = new();
-	private readonly Dictionary<ID, List<UnitPrototype>> Units = new();
-
-	private static readonly Dictionary<string, string> TruncatedToFullTechTextMap = new();
-	private static readonly Dictionary<string, ImageTexture> CachedObsoleteBuildingTextures = new();
 
 	private FontFile smallFont = new();
 	private Theme smallFontTheme = new();
@@ -53,15 +44,16 @@ public partial class TechBox : TextureButton {
 		if (!tech.RequiredForEraAdvancement)
 			smallFont = ResourceLoader.Load<FontFile>("res://Fonts/NotoSans-Italic.ttf");
 
-		if (tech.id == EngineStorage.gameData.GetFirstHumanPlayer().currentlyResearchedTech)
+		Player player = EngineStorage.GetUIController();
+		if (tech.id == player.currentlyResearchedTech)
 			smallFont = ResourceLoader.Load<FontFile>("res://Fonts/NotoSans-Bold.ttf");
 
 		smallFontTheme.DefaultFont = smallFont;
 		smallFontTheme.SetColor("font_color", "Label", Colors.Black);
 		smallFontTheme.SetFontSize("font_size", "Label", smallFontSize);
 
-
-		int techBoxSizeCost = CalculateTechBoxSizeCost(EngineStorage.gameData);
+		TechEffects effects = new(EngineStorage.gameData, tech, player.civilization);
+		int techBoxSizeCost = effects.Units.Count + effects.Buildings.Count + effects.WorkerActions.Count + effects.ObsoleteBuildings.Count;
 		string techBoxSize = CostToStringKey(techBoxSizeCost);
 		string era = CalculateTechEraTexture(tech.EraCivilopediaName);
 
@@ -80,7 +72,7 @@ public partial class TechBox : TextureButton {
 		};
 
 		ImageTexture techIconTexture = TextureLoader.Load("tech_icons.small", tech, useCache: true);
-		TextureRect icon = new() { Texture = techIconTexture };
+		TextureRect icon = new() { Texture = techIconTexture, MouseFilter = MouseFilterEnum.Ignore };
 		icon.SetPosition(new Vector2(12, 32));
 		AddChild(icon);
 
@@ -94,7 +86,7 @@ public partial class TechBox : TextureButton {
 		int boxBorderWidth = 16;
 		int charLimitOfCurrentBox = (int)((TextureNormal.GetWidth() - boxBorderWidth) / averageCharLength);
 
-		int estimatedTurns = EngineStorage.gameData.GetFirstHumanPlayer().EstimateTurnsToResearch(EngineStorage.gameData, tech);
+		int estimatedTurns = player.EstimateTurnsToResearch(EngineStorage.gameData, tech);
 		string estimatedTurnsString = estimatedTurns > 50 ? Tr("(-- turns)") : TrPlural("({0} turn)", "({0} turns)", estimatedTurns);
 
 		string techName = TrName(tech.Name);
@@ -111,23 +103,23 @@ public partial class TechBox : TextureButton {
 		UpdateLabelTheme();
 
 		techNameLabel = new() {
-			Text = TruncateAndCacheName(techName, charLimitOfCurrentBox),
+			Text = techName.Length > charLimitOfCurrentBox ? techName[..Math.Max(0, charLimitOfCurrentBox - 1)] + "…" : techName,
 			OffsetLeft = 12,
 			OffsetTop = 13,
 			Theme = smallFontTheme,
 		};
 
+		TooltipText = techName + "\n" + Tr("Right-click for technology details");
 		this.MouseEntered += ShowTooltip;
 		this.MouseExited += UpdateLabelTheme;
 
 		int offsetX = techIconTexture.GetWidth() + 7;
 		int offsetY = 0;
-		int counter = 0;
 
-		List<ImageTexture> techEffects = TechEffectTextures();
+		List<ImageTexture> techEffects = TechEffectTextures(effects);
 
 		for (int i = 0; i < techEffects.Count; i++) {
-			TextureRect tr = new() { Texture = techEffects.ElementAt(i), };
+			TextureRect tr = new() { Texture = techEffects[i], MouseFilter = MouseFilterEnum.Ignore };
 			tr.SetPosition(new Vector2(12 + offsetX, 32 + offsetY));
 			AddChild(tr);
 
@@ -144,7 +136,7 @@ public partial class TechBox : TextureButton {
 		AddChild(techNameLabel);
 
 		if (!tech.RequiredForEraAdvancement) {
-			TextureRect notRequired = new() { Texture = TextureLoader.Load("tech_boxes.non_required"), };
+			TextureRect notRequired = new() { Texture = TextureLoader.Load("tech_boxes.non_required"), MouseFilter = MouseFilterEnum.Ignore, };
 			notRequired.SetPosition(new Vector2(TextureNormal.GetWidth() - 20, 0));
 			AddChild(notRequired);
 		}
@@ -158,14 +150,11 @@ public partial class TechBox : TextureButton {
 		customTheme.SetColor("font_color", "TooltipLabel", Colors.Black);
 		customTheme.SetFontSize("font_size", "TooltipLabel", 12);
 		this.Theme = customTheme;
-
-		if (TruncatedToFullTechTextMap.TryGetValue(tech.Name, out string fullText))
-			this.TooltipText = $"{fullText}";
 	}
 
 	private void UpdateLabelTheme() {
 		Color color = Colors.Black;
-		bool isTechEraBeyondPlayerEra = GetEraIndex(tech.EraCivilopediaName) > GetEraIndex(EngineStorage.gameData.GetFirstHumanPlayer().eraCivilopediaName);
+		bool isTechEraBeyondPlayerEra = GetEraIndex(tech.EraCivilopediaName) > GetEraIndex(EngineStorage.GetUIController().eraCivilopediaName);
 
 		if (techState is TechState.kKnown)
 			color = Colors.MediumBlue;
@@ -179,91 +168,15 @@ public partial class TechBox : TextureButton {
 		smallFontTheme.SetColor("font_color", "Label", color);
 	}
 
-	private string TruncateAndCacheName(string input, int limit) {
-		if (input.Length > limit) {
-			if (TruncatedToFullTechTextMap.ContainsKey(tech.Name)) {
-				TruncatedToFullTechTextMap[tech.Name] = input;
-			} else {
-				TruncatedToFullTechTextMap.TryAdd(tech.Name, input);
-			}
-			return $"{input.Trim().Substring(0, limit - 1)}...";
+	private static List<ImageTexture> TechEffectTextures(TechEffects effects) {
+		List<ImageTexture> textures = new();
+		foreach (UnitPrototype unit in effects.Units) {
+			textures.Add(TextureLoader.LoadByPath(unit.art.pediaArt.small));
 		}
-		TruncatedToFullTechTextMap.Remove(tech.Name);
-		return input;
-	}
-
-	// TODO: When we figure out how to load the data, load the correct textures
-	private List<ImageTexture> TechEffectTextures() {
-		List<ImageTexture> textures = new ();
-
-		// Units
-		foreach (UnitPrototype unit in Units[tech.id]) {
-			ImageTexture texture = TextureLoader.LoadByPath(unit.art.pediaArt.small);
-			textures.Add(texture);
-		}
-
-		// Buildings
-		foreach (Building building in Buildings[tech.id]) {
-			// TODO : load the correct textures
-			// ImageTexture texture = ...
-			// textures.Add(texture);
-		}
-
-		// Terraforms
-		foreach (Terraform terraform in Terraforms[tech.id]) {
+		foreach (Terraform terraform in effects.WorkerActions) {
 			textures.Add(TextureLoader.Load($"{terraform.ButtonTexture}.normal"));
 		}
-
-		// Obsolete buildings
-		foreach (Building building in ObsoleteBuildings[tech.id]) {
-			// if (cachedObsoleteBuildingTextures.TryGetValue(building.name, out ImageTexture texture)) {
-			// 	textures.Add(texture);
-			// } else {
-			// 	// TODO : load the correct textures
-			// 	// Image rawImage = ...
-			// 	// Image xMarkedImage = DrawXOnImage(rawImage, new Color(1, 0, 0), 1);
-			// 	// ImageTexture obsoleteBuilding = ImageTexture.CreateFromImage(xMarkedImage);
-			// 	// cachedObsoleteBuildingTextures.TryAdd(building.name, obsoleteBuilding);
-			// 	// textures.Add(texture);
-			// }
-		}
-
 		return textures;
-	}
-
-	private int CalculateTechBoxSizeCost(GameData gameData) {
-		int cost = 0;
-
-		// List of building that require this tech to be built
-		List<Building> buildings = gameData.Buildings.Where(b => b.requiredTech == tech).ToList();
-		Buildings.TryAdd(tech.id, buildings);
-		cost += buildings.Count;
-
-		// List of Great Wonders this tech renders obsolete
-		List<Building> obsoleteGrWonders = gameData.Buildings.Where(b => b.renderedObsoleteBy == tech).ToList();
-		ObsoleteBuildings.TryAdd(tech.id, obsoleteGrWonders);
-		cost += obsoleteGrWonders.Count;
-
-		List<UnitPrototype> units = new();
-		// List of units that require this tech to be built, taking into account that some are unique
-		List<UnitPrototype> unitsRequiringTech = gameData.unitPrototypes.Where(u => u.requiredTech == tech).ToList();
-
-		// Then add the correct units to the list
-		foreach (UnitPrototype u in unitsRequiringTech) {
-			if (u.producibleBy.Contains(EngineStorage.gameData.GetFirstHumanPlayer().civilization)) {
-				units.Add(u);
-			}
-		}
-
-		Units.TryAdd(tech.id, units);
-		cost += units.Count;
-
-		// List of terraform actions that require this tech to be done
-		List<Terraform> terraforms = gameData.Terraforms.Where(t => t.RequiredTech == tech.id).ToList();
-		Terraforms.TryAdd(tech.id, terraforms);
-		cost += terraforms.Count;
-
-		return cost;
 	}
 
 	private string CostToStringKey(int cost) {
@@ -287,32 +200,5 @@ public partial class TechBox : TextureButton {
 			MODERN_ERA_CVLPD => "modern",
 			_ => "ancient"
 		};
-	}
-
-	private Image DrawXOnImage(Image image, Color color, int thickness) {
-		// draw line from top left, to bottom right  ╲
-		DrawLineOnImage(image, new Vector2I(0, 0), new Vector2I(image.GetSize().X, image.GetSize().Y), color, thickness);
-		// draw line from top right, to bottom left  ╱
-		DrawLineOnImage(image, new Vector2I(image.GetSize().X, 0), new Vector2I(0, image.GetSize().Y), color, thickness);
-		return image;
-	}
-
-	private void DrawLineOnImage(Image img, Vector2I start, Vector2I end, Color color, int thickness) {
-		Vector2 direction = new Vector2(end.X - start.X, end.Y - start.Y).Normalized();
-		float distance = start.DistanceTo(end);
-
-		for (int i = 0; i < distance; i++) {
-			Vector2 pos = new Vector2(start.X, start.Y) + direction * i;
-			Vector2I point = new Vector2I(Mathf.RoundToInt(pos.X), Mathf.RoundToInt(pos.Y));
-
-			for (int dx = -thickness / 2; dx <= thickness / 2; dx++) {
-				for (int dy = -thickness / 2; dy <= thickness / 2; dy++) {
-					Vector2I pixel = point + new Vector2I(dx, dy);
-					if (pixel.X >= 0 && pixel.X < img.GetWidth() && pixel.Y >= 0 && pixel.Y < img.GetHeight()) {
-						img.SetPixel(pixel.X, pixel.Y, color);
-					}
-				}
-			}
-		}
 	}
 }

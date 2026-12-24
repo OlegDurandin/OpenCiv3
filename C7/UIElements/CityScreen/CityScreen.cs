@@ -184,6 +184,7 @@ public partial class CityScreen : Control {
 		background.AddChild(draftButton);
 
 		TextureLoader.SetButtonTextures(productionButton, "city_screen.buttons.production");
+		productionButton.TooltipText = Tr("Production queue and governor");
 		productionButton.Pressed += () => { this.productionMenu.Visible = !this.productionMenu.Visible; };
 
 		shieldTexture = TextureLoader.Load("icons.good_shield");
@@ -228,8 +229,9 @@ public partial class CityScreen : Control {
 				GetViewport().SetInputAsHandled();
 				if (eventMouseButton.IsPressed()) {
 					EngineStorage.ReadGameData((GameData gameData) => {
-						if (productionMenu != null) {
-							productionMenu.Visible = false;
+						if (productionMenu.Visible) {
+							productionMenu.Hide();
+							return;
 						}
 
 						Tile tile = mapView.tileOnScreenAt(gameData.map, eventMouseButton.Position);
@@ -325,6 +327,8 @@ public partial class CityScreen : Control {
 	private void OnShowCityScreenLocked(GameData gameData, ParameterWrapper<City> city) {
 		this.Show();
 		lastInspectedCity = city.Value;
+		productionButton.Disabled = city.Value.owner != mapView.game.controller;
+		if (productionButton.Disabled) productionMenu.Hide();
 		mapView.centerCameraOnTile(city.Value.location.neighbors[TileDirection.SOUTH], MapView.CameraPosition.Absolute);
 		tileAssignmentLayer.city = city.Value;
 		cityName.Text = city.Value.name;
@@ -799,13 +803,25 @@ public partial class CityScreen : Control {
 		productionButtonLabel.SetPosition(new Vector2(0, 65));
 		productionButtonLabel.SetTextAndCenterLabel(TrName(city.itemBeingProduced.name));
 
-		productionMenu.AddItems(gameData, city, (IProducible p) => {
-			EngineStorage.ReadGameData((GameData gameData) => {
-				city.SetItemBeingProduced(p);
-				RenderProductionDetails(gameData, city);
-				RenderCulture(city);
-			});
+		productionMenu.AddItems(gameData, city, () => {
+			if (lastInspectedCity != city || !Visible) return;
+			city.RecalculateCitizenMoods(gameData);
+			RenderPopHeads(city);
+			RenderFoodDetails(city);
+			RenderCommerceDetails(city);
+			RenderProductionDetails(gameData, city);
+			RenderCulture(city);
 		});
+	}
+
+	public void ShowProductionMenu() {
+		if (!productionButton.Disabled) productionMenu.Show();
+	}
+
+	public bool CloseProductionMenu() {
+		if (!productionMenu.Visible) return false;
+		productionMenu.Hide();
+		return true;
 	}
 
 	private void RenderShieldRow(int goodShields, int corruptShields) {
@@ -976,6 +992,7 @@ public partial class CityScreen : Control {
 
 			int index = specialistTypes.FindIndex(x => x.Id == cr.citizenType.Id);
 			tb.Pressed += () => {
+				city.SetGovernor(EngineStorage.gameData, GovernorFocus.Manual);
 				cr.citizenType = specialistTypes[(index + 1) % specialistTypes.Count];
 				++index;
 				RenderPopHeads(city);

@@ -28,7 +28,7 @@ namespace C7Engine.AI {
 			Tile preferredTile = Tile.NONE;
 			foreach (Tile t in city.GetWorkableTiles()) {
 				if (t.personWorkingTile == null) {
-					double score = CalculateTileYieldScore(t, targetTileFoodAmount, city.owner);
+					double score = CalculateTileYieldScore(t, targetTileFoodAmount, city.owner, city.Governor);
 					log.Debug($"Tile {t} scored {score}");
 					if (score > maxScore) {
 						maxScore = score;
@@ -74,7 +74,7 @@ namespace C7Engine.AI {
 		private static CityResident FindLeastValuableWorker(City city, int targetFoodAmount) {
 			return city.residents
 				.Where(r => r.tileWorked != Tile.NONE)
-				.MinBy(r => CalculateTileYieldScore(r.tileWorked, targetFoodAmount, city.owner));
+				.MinBy(r => CalculateTileYieldScore(r.tileWorked, targetFoodAmount, city.owner, city.Governor));
 		}
 
 		private static void MakeEntertainer(GameData gameData, CityResident resident) {
@@ -85,10 +85,16 @@ namespace C7Engine.AI {
 			}
 		}
 
-		public static double CalculateTileYieldScore(Tile t, int targetFoodAmount, Player player) {
+		public static double CalculateTileYieldScore(Tile t, int targetFoodAmount, Player player, GovernorFocus focus = GovernorFocus.Manual) {
 			int score = t.FoodYield(player).yield * foodPriorityRate
 				+ t.ProductionYield(player).yield * productionPriorityRate
 				+ t.CommerceYield(player).yield * commercePriorityRate;
+			score += focus switch {
+				GovernorFocus.Growth => 80 * t.FoodYield(player).yield,
+				GovernorFocus.Production => 80 * t.ProductionYield(player).yield,
+				GovernorFocus.Commerce => 80 * t.CommerceYield(player).yield,
+				_ => 0
+			};
 			int penalty = (targetFoodAmount - t.FoodYield(player).yield);
 			if (penalty <= 0) {
 				return score;

@@ -1909,7 +1909,7 @@ msgstr "ОБЪЕКТЫ"
 
 #: res://UIElements/CityScreen/city_screen.tscn
 msgid "LUXURIES\n"
-msgstr "ПРЕДМЕТЫ РОСКОШИ\n"
+msgstr "РОСКОШЬ\n"
 
 #: res://UIElements/CityScreen/city_screen.tscn
 msgid "CULTURE"
@@ -3255,3 +3255,249 @@ msgstr "Казна пуста. Город {1} потерял постройку 
 
 msgid "Preserve Random Seed"
 msgstr "Сохранять случайные числа"
+
+msgid "What does this technology unlock?"
+msgstr "Что даёт технология?"
+
+msgid "Right-click for technology details"
+msgstr "Правая кнопка мыши — справка о технологии"
+
+msgid "Ancient Times"
+msgstr "Древний мир"
+
+msgid "Middle Ages"
+msgstr "Средние века"
+
+msgid "Industrial Age"
+msgstr "Индустриальная эпоха"
+
+msgid "Modern Era"
+msgstr "Современность"
+
+msgid "Research remaining — {0} beaker"
+msgid_plural "Research remaining — {0} beakers"
+msgstr[0] "До открытия осталась {0} колба"
+msgstr[1] "До открытия осталось {0} колбы"
+msgstr[2] "До открытия осталось {0} колб"
+
+msgid "{0} (requires {1})"
+msgstr "{0} (ресурсы — {1})"
+
+msgid "Reveals — {0}"
+msgstr "Показывает на карте — {0}"
+
+msgid "Units — {0}"
+msgstr "Юниты — {0}"
+
+msgid "Buildings — {0}"
+msgstr "Здания — {0}"
+
+msgid "Wonders — {0}"
+msgstr "Чудеса — {0}"
+
+msgid "Worker actions — {0}"
+msgstr "Задачи работников — {0}"
+
+msgid "Governments — {0}"
+msgstr "Формы правления — {0}"
+
+msgid "Allows drafting citizens into the army"
+msgstr "Можно призывать жителей в армию"
+
+msgid "Enables trade across seas"
+msgstr "Открывает торговлю через моря"
+
+msgid "Enables trade across oceans"
+msgstr "Открывает торговлю через океаны"
+
+msgid "Allows establishing embassies"
+msgstr "Можно открывать посольства"
+
+msgid "Allows trading maps"
+msgstr "Можно обмениваться картами"
+
+msgid "Allows trading contacts"
+msgstr "Можно обмениваться контактами"
+
+msgid "Allows right of passage agreements"
+msgstr "Можно заключать договоры об открытых границах"
+
+msgid "Allows mutual protection pacts"
+msgstr "Можно заключать пакты о взаимной обороне"
+
+msgid "Allows military alliances"
+msgstr "Можно заключать военные союзы"
+
+msgid "Allows trade embargoes"
+msgstr "Можно вводить торговое эмбарго"
+
+msgid "Makes obsolete — {0}"
+msgstr "Устаревают — {0}"
+
+msgid "Leads to — {0}"
+msgstr "Следующие технологии — {0}"
+
+msgid "Detailed unique units on the map"
+msgstr "Детализированные уникальные юниты на карте"
+
+msgid "Pick a random civilization"
+msgstr "Выбрать случайную державу"
+
+msgid "Standard rules"
+msgstr "Станд. правила"
+
+msgid "AI aggression"
+msgstr "Агрессивность ИИ"
+
+msgid "Least aggressive"
+msgstr "Миролюбивый"
+
+msgid "Less aggressive"
+msgstr "Сдержанный"
+
+msgid "More aggressive"
+msgstr "Агрессивный"
+
+msgid "Most aggressive"
+msgstr "Очень агрессивный"
+
+msgid "Limits"
+msgstr "Ограничения"
+
+msgid "Capital"
+msgstr "Столица"
+
+msgid "Starting technologies"
+msgstr "Начальные технологии"
+
+msgid "Unique unit"
+msgstr "Уникальный юнит"
+
+msgid "Turn limit — {0}"
+msgstr "Лимит ходов — {0}"
+
+msgid "Domination\n{0}% of land, {1}% of population"
+msgstr "Господство\n{0}% суши и {1}% населения"
+
+msgid "Culture\n{0} in one city\n{1} nationwide"
+msgstr "Культура\n{0} в одном городе\n{1} во всей державе"
+
+msgid "Victory points — {0}"
+msgstr "Очки победы — {0}"
+
+msgid "The villagers shared their knowledge with us."
+msgstr "В деревне нам передали знания."
+
+msgid "NONE"
+msgstr "Нет"
+
+msgid "Previous city"
+msgstr "Предыдущий город"
+
+msgid "Next city"
+msgstr "Следующий город"
+
+msgid "Open city screen"
+msgstr "Открыть экран города"
+
+msgid "Previous unit on this tile"
+msgstr "Предыдущий отряд на клетке"
+
+msgid "Next unit on this tile"
+msgstr "Следующий отряд на клетке"
+
+msgid "Previous available unit"
+msgstr "Предыдущий свободный отряд"
+
+msgid "Next available unit"
+msgstr "Следующий свободный отряд"
+
+msgid "Center on active unit"
+msgstr "Показать выбранный отряд"
+
+msgid "Build options"
+msgstr "Постройки и войска"
+
+msgid "+ Queue"
+msgstr "+ В очередь"
+
+msgid "Production queue"
+msgstr "Очередь строительства"
+
+msgid "Remove order"
+msgstr "Убрать"
+
+msgid "Save plan"
+msgstr "Запомнить"
+
+msgid "Load plan"
+msgstr "Применить"
+
+msgid "Governor"
+msgstr "Губернатор"
+
+msgid "Manual control"
+msgstr "Вручную"
+
+msgid "Balanced city"
+msgstr "Баланс"
+
+msgid "City growth"
+msgstr "Рост города"
+
+msgid "Shields"
+msgstr "Щиты"
+
+msgid "Trade income"
+msgstr "Торговля"
+
+msgid "The governor assigns citizens each turn. Your queue comes first."
+msgstr "Губернатор распределяет жителей каждый ход. Сначала город выполняет ваши заказы."
+
+msgid "Click to replace the current project. Shift + click adds an order. Save a plan to reuse it in another city."
+msgstr "Щелчок меняет текущий заказ. Shift + щелчок добавляет в очередь. Сохранённый план можно применить в другом городе."
+
+msgid "Current project — {0}"
+msgstr "Сейчас — {0}"
+
+msgid "Cannot add this order. Buildings cannot repeat and continuous projects must come last."
+msgstr "Здания нельзя повторять. Бессрочный проект должен быть последним в очереди."
+
+msgid "Saved the current project and queue for use in other cities."
+msgstr "Текущий заказ и очередь сохранены. План можно применить в других городах."
+
+msgid "No projects in this plan are available here."
+msgstr "В этом городе нет доступных заказов из сохранённого плана."
+
+msgid "Production queue and governor"
+msgstr "Очередь строительства и губернатор"
+
+msgid "Rally point"
+msgstr "Точка сбора"
+
+msgid "Set rally point"
+msgstr "Назначить точку сбора"
+
+msgid "Clear rally point"
+msgstr "Убрать точку сбора"
+
+msgid "Set for cities on this continent"
+msgstr "Назначить для всех городов континента"
+
+msgid "Clear for cities on this continent"
+msgstr "Убрать у всех городов континента"
+
+msgid "Choose a known friendly or neutral tile. Esc cancels."
+msgstr "Выберите разведанную свою или нейтральную клетку. Esc — отмена."
+
+msgid "Choose a rally point for this continent. Esc cancels."
+msgstr "Выберите точку сбора для городов континента. Esc — отмена."
+
+msgid "Choose a rally point for {0}. Esc cancels."
+msgstr "{0} — выберите точку сбора. Esc — отмена."
+
+msgid "{0} skipped {1} because it is no longer available."
+msgstr "{0} пропускает недоступный заказ «{1}»."
+
+msgid "Rally point set"
+msgstr "Точка сбора назначена"

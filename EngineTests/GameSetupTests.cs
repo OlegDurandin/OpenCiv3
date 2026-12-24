@@ -40,6 +40,24 @@ public class GameSetupTests {
 	}
 
 	[Fact]
+	public void SetupReservesNamedRivalsAndAdjustsOnlyAiAggression() {
+		(SaveGame save, WorldCharacteristics wc) = CreateTestWorld();
+		var civs = save.Civilizations.Where(c => !c.isBarbarian).Take(2).ToList();
+		civs[0].aggression = 0;
+		civs[1].aggression = 1;
+		var setup = new GameSetup {
+			playerCivilization = civs[0], difficulty = save.Difficulties.First(), worldCharacteristics = wc,
+			opponents = [new SelectedOpponent { isRandom = true }, new SelectedOpponent { Name = civs[1].name }],
+			aggressionOffset = 2,
+			victoryConditions = new VictoryConditions(),
+		};
+		setup.Populate(save);
+		Assert.Equal(civs[1].name, save.Players.Last().civilization);
+		Assert.Equal(0, civs[0].aggression);
+		Assert.Equal(2, civs[1].aggression);
+	}
+
+	[Fact]
 	public void NoneOpponentsDoNotBecomePlayers() {
 		(SaveGame save, WorldCharacteristics wc) = CreateTestWorld();
 

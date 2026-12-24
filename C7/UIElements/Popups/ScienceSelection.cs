@@ -22,7 +22,7 @@ public partial class ScienceSelection : Popup {
 		base._Ready();
 
 		int width = 390;
-		int height = 350;
+		int height = 380;
 
 		TextureRect advisorHead = new();
 		advisorHead.Texture = AdvisorHead.GetPopupImage(AdvisorHead.Advisor.Science, AdvisorHead.Mood.Happy, player.EraIndex());
@@ -47,7 +47,10 @@ public partial class ScienceSelection : Popup {
 		AddButton(Tr("OK. Sounds good."), 235, () => {
 			Choose(SelectedTech);
 		});
-		AddButton(Tr("What's the big picture?"), 265, () => {
+		AddButton(Tr("What does this technology unlock?"), 265, () => {
+			GetParent<PopupOverlay>().ShowTechnology(SelectedTech);
+		});
+		AddButton(Tr("What's the big picture?"), 295, () => {
 			if (claimingFreeTech) {
 				GetParent<PopupOverlay>().SetAdvisorCloseAction(ClaimFreeTechFromCurrentResearch);
 			}
@@ -103,7 +106,7 @@ public partial class ScienceSelection : Popup {
 
 	private void AddItem(GameData gameData, Tech tech, OptionButton optionButton) {
 		if (claimingFreeTech) {
-			optionButton.AddItem(tech.Name);
+			optionButton.AddItem(TrName(tech.Name));
 		} else {
 			int turns = player.EstimateTurnsToResearch(gameData, tech);
 			optionButton.AddItem(turns == int.MaxValue

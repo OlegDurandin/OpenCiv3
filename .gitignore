@@ -27,6 +27,7 @@ sav/
 *.flc
 *.mp4
 *.webp
+!/C7/Lua/civ3/unit-sprites/**/*.webp
 *.bin
 
 *.swp

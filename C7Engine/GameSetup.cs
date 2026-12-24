@@ -24,6 +24,12 @@ public class GameSetup {
 	public WorldCharacteristics worldCharacteristics { get; init; }
 	public List<SelectedOpponent> opponents { get; init; } = [];
 	public VictoryConditions victoryConditions { get; set; }
+	public int aggressionOffset { get; init; }
+
+	public static int AggressionFromSettings() {
+		string value = C7Settings.GetSettingsValueOrDefault(C7Settings.LastGame.SectionName, C7Settings.LastGame.Aggression, "0");
+		return int.TryParse(value, out int offset) ? Math.Clamp(offset, -2, 2) : 0;
+	}
 
 	ID.Factory ids;
 
@@ -127,6 +133,8 @@ public class GameSetup {
 		// Add the opponents.
 		HashSet<string> taken = new();
 		taken.Add(this.playerCivilization.name);
+		// An earlier random slot must not take a rival picked by name later.
+		var reserved = opponents.Where(o => !o.isRandom && !o.isNone).Select(o => o.Name).ToHashSet();
 
 		foreach (SelectedOpponent opponent in opponents) {
 			if (opponent.isNone) {
@@ -141,13 +149,25 @@ public class GameSetup {
 			}
 
 			if (isRandom) {
+				bool Available(Civilization c) => !c.isBarbarian && !taken.Contains(c.name) && !reserved.Contains(c.name);
+				if (!save.Civilizations.Any(Available)) continue;
+
+				// Keep the seeded sequence of draws for existing all-random games.
+				int start = save.Civilizations[0].isBarbarian ? 1 : 0;
+				Civilization pick;
 				do {
-					selectedName = save.Civilizations[rand.Next(1, save.Civilizations.Count)].name;
-				} while (taken.Contains(selectedName));
+					pick = save.Civilizations[rand.Next(start, save.Civilizations.Count)];
+				} while (!Available(pick));
+				selectedName = pick.name;
 			}
 			taken.Add(selectedName);
 
 			Civilization civ = save.Civilizations.Find(x => x.name == selectedName);
+			// Adjust only the new game's AI civilizations. Their individual
+			// personalities and the ruleset remain unchanged at the middle setting.
+			if (aggressionOffset != 0) {
+				civ.aggression = Math.Clamp(civ.aggression + aggressionOffset, -2, 2);
+			}
 			AddPlayer(save, civ, generatorData, isHuman: false);
 		}
 	}

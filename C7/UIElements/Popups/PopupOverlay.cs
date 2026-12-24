@@ -26,6 +26,7 @@ public partial class PopupOverlay : HBoxContainer {
 
 
 	Control currentChild = null;
+	private Popup suspendedPopup;
 
 	// Set when a popup defers its decision until an advisor screen is closed.
 	private Action advisorCloseAction;
@@ -41,11 +42,22 @@ public partial class PopupOverlay : HBoxContainer {
 	}
 
 	public void OnHidePopup() {
-		Reconnect();
 		if (currentChild != null) {
 			RemoveChild(currentChild);
+			if (currentChild is CodexPopup or VillageDiscovery) {
+				currentChild.QueueFree();
+			}
 			currentChild = null;
 		}
+		if (suspendedPopup != null) {
+			// Keep the original notice or research choice intact while browsing help.
+			ApplyLayout(suspendedPopup);
+			currentChild = suspendedPopup;
+			suspendedPopup = null;
+			currentChild.Show();
+			return;
+		}
+		Reconnect();
 		Hide();
 	}
 
@@ -61,6 +73,23 @@ public partial class PopupOverlay : HBoxContainer {
 		action?.Invoke();
 	}
 
+	public void ShowTechnology(Tech tech) {
+		if (tech == null || (currentChild != null && currentChild is not (ScienceSelection or VillageDiscovery))) {
+			return;
+		}
+		suspendedPopup = currentChild as Popup;
+		suspendedPopup?.Hide();
+		ShowPopup(new CodexPopup { InitialTechnology = tech.id }, PopupCategory.Info);
+	}
+
+	private void ApplyLayout(Popup child) {
+		Alignment = child.alignment;
+		OffsetTop = child.margins.top;
+		OffsetBottom = child.margins.bottom;
+		OffsetLeft = child.margins.left;
+		OffsetRight = child.margins.right;
+	}
+
 	public void ShowPopup(Popup child, PopupCategory category) {
 		if (child is null) {
 			// not necessary if we don't pass null?
@@ -68,12 +97,7 @@ public partial class PopupOverlay : HBoxContainer {
 			return;
 		}
 
-		Alignment = child.alignment;
-		OffsetTop = child.margins.top;
-		OffsetBottom = child.margins.bottom;
-		OffsetLeft = child.margins.left;
-		OffsetRight = child.margins.right;
-
+		ApplyLayout(child);
 		var soundFile = category switch {
 			PopupCategory.Advisor => "popups.advisor",
 			PopupCategory.Console => "popups.console",

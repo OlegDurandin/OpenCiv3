@@ -4,6 +4,7 @@ using System.Linq;
 using Serilog;
 using C7GameData;
 using C7GameData.Save;
+using C7Engine.AI;
 using C7Engine.AI.UnitAI;
 using static C7GameData.PlayerRelationship;
 
@@ -51,7 +52,14 @@ namespace C7Engine {
 			if (option is UnitPrototype unit) {
 				return ScoreUnit(stats, city, player, unit);
 			} else if (option is Building building) {
-				return ScoreBuilding(stats, city, player, building);
+				float score = ScoreBuilding(stats, city, player, building);
+				bool preferred = city.Governor switch {
+					GovernorFocus.Growth => building.doublesCityGrowthRate || building.allowsCitySize2 || building.allowsCitySize3,
+					GovernorFocus.Production => building.productionBonus > 0,
+					GovernorFocus.Commerce => building.commerceBonus > 0 || building.reducesCorruption,
+					_ => false
+				};
+				return preferred && score > 0 ? score * 2 : score;
 			} else if (option is Inflow inflow) {
 				return ScoreInflow(stats, city, player, inflow);
 			} else {
@@ -117,6 +125,25 @@ namespace C7Engine {
 				.Any(e => player.cities.All(c => c.location.DistanceTo(e.location) > reach));
 		}
 
+		// Limit the fleet across all ports, including ships currently being built.
+		internal static bool WantsShip(Player player, City city, UnitPrototype type) {
+			int transports = CountOwnedOrInProduction(player, city, NavalWarAI.Transport);
+			if (NavalWarAI.Transport(type)) {
+				int troops = player.units.Count(u => u.CanDefendOnLand() && u.CanAttack() && u.IsLoadable()
+					&& !u.IsLoaded() && !u.unitType.isKing && u.location.continent == city.location.continent);
+				return transports < Math.Min(3, troops / 2)
+					&& NavalWarAI.KnownTargets(player).Any(t => t.continent != city.location.continent);
+			}
+			int threats = player.tileKnowledge.activeTiles.Count(t => Tile.IsTileValid(t) && t.IsWater()
+				&& t.unitsOnTile.Any(u => u.IsWaterUnit() && !u.owner.isBarbarians && AtWar(player, u.owner) && u.IsVisibleTo(player)));
+			if (type.bombardRange > 0 && NavalWarAI.KnownTargets(player).Any(t =>
+				t.continent == city.location.continent && t.NeighborsOcean())) {
+				++threats;
+			}
+			return NavalWarAI.Warship(type) && CountOwnedOrInProduction(player, city, NavalWarAI.Warship)
+				< Math.Min(5, transports + threats);
+		}
+
 		private static int CountInProduction(Player player, City city, Func<UnitPrototype, bool> kind) {
 			return player.cities.Count(c => c != city && c.itemBeingProduced is UnitPrototype p && kind(p));
 		}
@@ -146,10 +173,6 @@ namespace C7Engine {
 
 			float score = 0;
 
-			// Create a fake version of this unit so we can check what AI we
-			// would give it.
-			MapUnit temp = unit.GetInstance(EngineStorage.gameData.GenerateID(unit.name), unit, player, location: city.location);
-
 			////////////////////////////////////////////////////////////////////
 			///
 			/// Raw score adjustments based on unit stats.
@@ -159,6 +182,16 @@ namespace C7Engine {
 			// best stat available.
 			score += unit.attack / stats.bestAttack * attackWeight;
 			score += unit.defense / stats.bestDefense * defenseWeight;
+
+			// Dedicated artillery has no melee stats. Budget one gun per four
+			// land units up to eight, including orders in other cities.
+			if (LandWarAI.IsArtillery(unit)) {
+				int troops = player.units.Count(u => u.CanDefendOnLand() && !u.IsLoaded() && !u.unitType.isKing);
+				if (!atWar || !cityGuarded || CountOwnedOrInProduction(player, city, LandWarAI.IsArtillery) >= Math.Min(8, troops / 4)) {
+					return int.MinValue;
+				}
+				score += 24 + Math.Min(6, unit.bombard);
+			}
 
 			// Penalize more expensive units.
 			score -= city.TurnsToProduce(unit);
@@ -207,10 +240,24 @@ namespace C7Engine {
 					return int.MinValue;
 				}
 
-				// Don't built a naval unit if we wouldn't explore with it. We
-				// don't yet handle using ships as transports or naval warfare.
-				if (!(PlayerAI.GetAIForUnit(temp, player) is ExplorerAI)) {
-					return int.MinValue;
+				if (atWar && cityGuarded && WantsShip(player, city, unit)) {
+					score += NavalWarAI.Transport(unit) ? 20 : 10;
+				} else {
+					// Chart the coast before an overseas target is known. Scoring a
+					// candidate must not reserve an exploration destination.
+					int ships = CountOwnedOrInProduction(player, city, u => u.IsSeaUnit());
+					if (!cityGuarded || ships >= 2 || !unit.actions.Contains(UnitAction.Explore)) {
+						return int.MinValue;
+					}
+					var scout = unit.GetInstance(ID.None(unit.name), unit, player, location: city.location);
+					if (!player.tileKnowledge.borderTiles.Any(t => Tile.IsTileValid(t) && t.IsWater()
+						&& !scout.RisksSinkingAt(t) && city.location.neighbors.Values.Any(n =>
+							Tile.IsTileValid(n) && n.IsWater() && n.continent == t.continent))) {
+						return int.MinValue;
+					}
+					if (ships == 0) {
+						score += 23;
+					}
 				}
 			}
 

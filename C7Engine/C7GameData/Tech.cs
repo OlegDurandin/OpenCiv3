@@ -1,7 +1,31 @@
 using System.Collections.Generic;
+using System.Linq;
 using C7GameData.Save;
 
 namespace C7GameData {
+	// Direct dependencies in the current ruleset. Other requirements such as
+	// resources and prerequisite buildings can still limit production.
+	public class TechEffects {
+		public List<UnitPrototype> Units { get; }
+		public List<Building> Buildings { get; }
+		public List<Building> ObsoleteBuildings { get; }
+		public List<Terraform> WorkerActions { get; }
+		public List<Resource> Resources { get; }
+		public List<Government> Governments { get; }
+		public List<Tech> LeadsTo { get; }
+
+		public TechEffects(GameData data, Tech tech, Civilization civ) {
+			Units = data.unitPrototypes.Where(u => u.requiredTech == tech && !u.unproducible
+				&& (civ == null || u.producibleBy.Contains(civ))).ToList();
+			Buildings = data.Buildings.Where(b => b.requiredTech == tech).ToList();
+			ObsoleteBuildings = data.Buildings.Where(b => b.renderedObsoleteBy == tech).ToList();
+			WorkerActions = data.Terraforms.Where(t => t.RequiredTech == tech.id).ToList();
+			Resources = data.Resources.Where(r => r.Prerequisite == tech.id && r.Key != "NONE").ToList();
+			Governments = data.governments.Where(g => g.prerequisiteTech == tech.id).ToList();
+			LeadsTo = data.techs.Where(t => t.Prerequisites.Contains(tech)).ToList();
+		}
+	}
+
 	// The in-game representation of a tech that can be researched.
 	public class Tech {
 		public ID id;

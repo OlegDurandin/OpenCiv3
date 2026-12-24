@@ -1,0 +1,195 @@
+using System.Linq;
+using System.Threading.Tasks;
+using C7Engine;
+using C7Engine.AI;
+using C7GameData;
+using C7GameData.Save;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+public class CityOrdersTest : IClassFixture<SaveGameFixture>, System.IDisposable {
+	private readonly SaveGameFixture fixture;
+	private readonly C7GameData.GameData game;
+	private readonly Player player;
+	private readonly City city;
+	private readonly UnitPrototype warrior;
+	private readonly Building improvement;
+	private readonly Tile target;
+
+	public CityOrdersTest(SaveGameFixture fixture) {
+		this.fixture = fixture;
+		game = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(game);
+		player = game.players.Single(p => p.isHuman);
+		Tile home = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any()
+			&& t.neighbors.Values.Any(n => Tile.IsTileValid(n) && n.IsLand() && !n.unitsOnTile.Any()));
+		city = CityInteractions.BuildCity(home, player, "Home");
+		target = home.neighbors.Values.First(t => Tile.IsTileValid(t) && t.IsLand() && !t.unitsOnTile.Any());
+		warrior = game.unitPrototypes.Single(u => u.name == "Warrior");
+		player.knownTechs.Add(game.Buildings.Single(b => b.name == "Granary").requiredTech.id);
+		improvement = city.ListProductionOptions(game).OfType<Building>().Single(b => b.name == "Granary");
+		city.SetItemBeingProduced(warrior);
+		EngineStorage.messagesToUI.Clear();
+	}
+
+	public void Dispose() => EngineStorage.messagesToUI.Clear();
+
+	private void Finish() {
+		city.SetStoredShields(player.ShieldCost(city.itemBeingProduced));
+		city.HandleCityProduction(game);
+	}
+
+	private City OtherCity() {
+		Tile tile = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any()
+			&& t.continent == city.location.continent && t.DistanceTo(city.location) >= 5);
+		return CityInteractions.BuildCity(tile, player, "Outpost");
+	}
+
+	[Fact]
+	public void OrdersTakePriorityAndRepeatedUnitsKeepTheirPosition() {
+		city.SetGovernor(game, GovernorFocus.Growth);
+		Assert.True(city.QueueProduction(game, improvement));
+		Assert.False(city.QueueProduction(game, improvement));
+		Assert.True(city.QueueProduction(game, warrior));
+		Assert.True(city.QueueProduction(game, warrior));
+		Finish();
+		Assert.Same(improvement, city.itemBeingProduced);
+		Assert.False(city.QueueProduction(game, improvement));
+		Finish();
+		Assert.Same(warrior, city.itemBeingProduced);
+		Assert.Same(warrior, Assert.Single(city.ProductionQueue));
+		Finish();
+		Assert.Same(warrior, city.itemBeingProduced);
+		Assert.Empty(city.ProductionQueue);
+	}
+
+	[Fact]
+	public void EditingTheQueuePreservesShieldsAndContinuousProductionStaysLast() {
+		city.SetStoredShields(4);
+		var wealth = game.Inflows.First();
+		city.QueueProduction(game, warrior);
+		city.QueueProduction(game, improvement);
+		city.MoveOrder(1, -1);
+		city.RemoveOrder(1);
+		Assert.True(city.QueueProduction(game, wealth));
+		Assert.False(city.QueueProduction(game, warrior));
+		city.MoveOrder(1, -1);
+		Assert.Same(improvement, city.ProductionQueue.First());
+		Assert.Same(wealth, city.ProductionQueue.Last());
+		Assert.Equal(4, city.shieldsStored);
+		city.SetItemBeingProduced(improvement);
+		Assert.Same(wealth, Assert.Single(city.ProductionQueue));
+		Finish();
+		Assert.Same(wealth, city.itemBeingProduced);
+		Assert.True(city.QueueProduction(game, warrior));
+		Assert.Same(warrior, city.itemBeingProduced);
+	}
+
+	[Fact]
+	public void SkipsAnOrderThatBecameUnavailable() {
+		city.QueueProduction(game, improvement);
+		city.QueueProduction(game, warrior);
+		city.AddBuilding(improvement);
+		Finish();
+		Assert.Same(warrior, city.itemBeingProduced);
+		Assert.Empty(city.ProductionQueue);
+	}
+
+	[Fact]
+	public void OrdersAndTemplateRoundTripAndResolveAgainstLoadedRules() {
+		city.QueueProduction(game, improvement);
+		city.QueueProduction(game, warrior);
+		city.SaveProductionPlan();
+		city.SetGovernor(game, GovernorFocus.Commerce);
+		Assert.True(city.SetRallyPoint(target));
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var restored = loaded.cities.Single(c => c.id == city.id);
+		Assert.Same(loaded.Buildings.Single(b => b.name == improvement.name), restored.ProductionQueue[0]);
+		Assert.Same(restored.itemBeingProduced, restored.ProductionQueue[1]);
+		Assert.Equal(GovernorFocus.Commerce, restored.Governor);
+		Assert.Same(loaded.map.tileAt(target.XCoordinate, target.YCoordinate), restored.RallyPoint);
+		restored.RemoveOrder(0);
+		Assert.True(restored.ApplyProductionPlan(loaded));
+		Assert.Equal(2, restored.ProductionQueue.Count);
+	}
+
+	[Fact]
+	public void OtherCitiesCanReuseAPlanAndSkipBuildingsTheyOwn() {
+		city.QueueProduction(game, improvement);
+		city.QueueProduction(game, warrior);
+		city.SaveProductionPlan();
+		City other = OtherCity();
+		other.AddBuilding(improvement);
+		Assert.True(other.ApplyProductionPlan(game));
+		Assert.Same(warrior, other.itemBeingProduced);
+		Assert.Same(warrior, Assert.Single(other.ProductionQueue));
+		Assert.Equal(2, city.ProductionQueue.Count);
+	}
+
+	[Fact]
+	public void CityTransferCancelsOrdersAndGovernorButKeepsTheOldOwnersTemplate() {
+		var other = OtherCity();
+		other.SetItemBeingProduced(warrior);
+		other.QueueProduction(game, warrior);
+		other.SaveProductionPlan();
+		other.SetGovernor(game, GovernorFocus.Balanced);
+		Assert.True(city.SetRallyPoint(target, wholeContinent: true));
+		Assert.Same(target, other.RallyPoint);
+		var buyer = game.players.First(p => !p.isHuman && !p.isBarbarians);
+		CityInteractions.TradeCity(other, buyer);
+		Assert.Empty(other.ProductionQueue);
+		Assert.Null(other.RallyPoint);
+		Assert.Equal(GovernorFocus.Manual, other.Governor);
+		Assert.Same(target, city.RallyPoint);
+		Assert.Empty(buyer.productionPlan);
+		Assert.Equal(2, player.productionPlan.Count);
+		city.SetRallyPoint(null, wholeContinent: true);
+		Assert.Null(city.RallyPoint);
+	}
+
+	[Fact]
+	public async Task NewlyProducedTroopsWalkToTheRallyPointOnTheirTurn() {
+		Assert.True(city.SetRallyPoint(target));
+		Finish();
+		var troop = player.units.Last();
+		Assert.Same(city.location, troop.location);
+		Assert.True(troop.IsBusy());
+		Assert.Same(target, troop.path.destination);
+		bool previous = EngineStorage.animationsEnabled;
+		try {
+			EngineStorage.animationsEnabled = false;
+			troop.OnBeginTurn();
+			await troop.PerformBusyAction();
+			Assert.Same(target, troop.location);
+		} finally {
+			EngineStorage.animationsEnabled = previous;
+		}
+	}
+
+	[Fact]
+	public void RallyOrdersAvoidUnknownAndHostileTiles() {
+		var unknown = game.map.tiles.First(t => !player.tileKnowledge.isTileKnown(t));
+		Assert.False(city.SetRallyPoint(unknown));
+		Assert.True(city.SetRallyPoint(target));
+		var foreign = game.players.First(p => !p.isHuman && !p.isBarbarians);
+		game.SpawnUnit(foreign, warrior, target);
+		Finish();
+		Assert.False(player.units.Last().IsBusy());
+	}
+
+	[Fact]
+	public void GovernorReassignsWorkersAndManualControlKeepsAssignments() {
+		city.SetGovernor(game, GovernorFocus.Production);
+		var worker = city.residents.First();
+		Assert.NotSame(Tile.NONE, worker.tileWorked);
+		Assert.Same(worker, worker.tileWorked.personWorkingTile);
+		var worked = worker.tileWorked;
+		Assert.True(CityTileAssignmentAI.CalculateTileYieldScore(worked, 0, player, GovernorFocus.Growth)
+			> CityTileAssignmentAI.CalculateTileYieldScore(worked, 0, player));
+		city.SetGovernor(game, GovernorFocus.Manual);
+		Assert.Same(worked, worker.tileWorked);
+	}
+}

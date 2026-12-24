@@ -77,6 +77,8 @@ namespace C7Engine {
 					WarWeariness.AccumulateTurn(player, gameData);
 					Attitude.DoTurn(player);
 					Resistance.DoTurn(player, gameData);
+					foreach (City city in player.cities.Where(c => c.Governor != GovernorFocus.Manual))
+						city.ReassignCitizens(gameData, manageMoods: true);
 					player.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
 					player.DoCorruptionCalculations(gameData);
 

@@ -10,6 +10,8 @@ namespace C7.Map;
 
 public partial class UnitLayer : LooseLayer {
 	private ImageTexture unitMovementIndicators;
+	private readonly UniqueUnitSprites uniqueSprites = new();
+	private bool useDetailedUnits;
 
 	// The unit animations, effect animations, and cursor are all drawn as children attached to the looseView but aren't created and attached in
 	// any particular order so we must use the ZIndex property to ensure they're properly layered.
@@ -44,6 +46,22 @@ public partial class UnitLayer : LooseLayer {
 		public AnimatedSprite2D sprite;
 		public AnimatedSprite2D spriteTint;
 		public ShaderMaterial material;
+		private ShaderMaterial detailedMaterial;
+
+		public void ShowDetailed(string animation, int frame, float scale, bool flip, Color color) {
+			detailedMaterial ??= new ShaderMaterial {
+				Shader = GD.Load<Shader>("res://DetailedUnit.gdshader")
+			};
+			detailedMaterial.SetShaderParameter("tintColor", new Vector3(color.R, color.G, color.B));
+			sprite.Material = detailedMaterial;
+			sprite.TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps;
+			sprite.Scale = Vector2.One * scale;
+			sprite.FlipH = flip;
+			sprite.Animation = animation;
+			sprite.Frame = frame;
+			sprite.Show();
+			spriteTint.Hide();
+		}
 
 		public void SetPosition(Vector2 position) {
 			this.sprite.Position = position;
@@ -78,6 +96,14 @@ public partial class UnitLayer : LooseLayer {
 		public void Hide() {
 			this.sprite.Hide();
 			this.spriteTint.Hide();
+			// This pair may next be used for a different unit or an effect.
+			sprite.ZIndex = spriteTint.ZIndex = unitAnimZIndex;
+			if (sprite.TextureFilter != CanvasItem.TextureFilterEnum.ParentNode) {
+				sprite.Material = null;
+				sprite.TextureFilter = CanvasItem.TextureFilterEnum.ParentNode;
+				sprite.Scale = Vector2.One;
+				sprite.FlipH = false;
+			}
 		}
 
 		public Vector2 FrameSize(string animation) {
@@ -117,24 +143,30 @@ public partial class UnitLayer : LooseLayer {
 		return inst;
 	}
 
-	public void drawUnitAnimFrame(LooseView looseView, MapUnit unit, MapUnit.Appearance appearance, Vector2 tileCenter) {
+	// Return the health bar offset relative to the moving tile center.
+	private Vector2 drawUnitAnimFrame(LooseView looseView, MapUnit unit, MapUnit.Appearance appearance, Vector2 tileCenter) {
 		AnimationInstance inst = getBlankAnimationInstance(looseView);
+		Color civColor = TextureLoader.LoadColor(unit.GetDisplayedColor(looseView.mapView.game.controller));
+		if (useDetailedUnits && uniqueSprites.TryDraw(looseView, inst, unit, appearance, tileCenter, civColor, out Vector2 barOffset)) {
+			return barOffset;
+		}
+
+		inst.material.SetShaderParameter("tintColor", new Vector3(civColor.R, civColor.G, civColor.B));
 		C7Animation unitAnimation = looseView.mapView.game.animationController.civ3AnimData.forUnit(unit, appearance.action);
 		unitAnimation.loadSpriteAnimation();
 
-		string animName = AnimationManager.AnimationKey(unit, appearance.action, appearance.direction);
+		string animName = AnimationManager.AnimationKey(unit, unitAnimation.MediaAction, appearance.direction);
 
 		Vector2 framePosition = GetFramePosition(appearance, unitAnimation, inst, animName, tileCenter);
 
 		inst.SetPosition(framePosition);
 
-		Color civColor = TextureLoader.LoadColor(unit.GetDisplayedColor(looseView.mapView.game.controller));
 		int nextFrame = inst.GetNextFrameByProgress(animName, appearance.progress);
-		inst.material.SetShaderParameter("tintColor", new Vector3(civColor.R, civColor.G, civColor.B));
 
 		inst.SetAnimation(animName);
 		inst.SetFrame(nextFrame);
 		inst.Show();
+		return new Vector2(-26, 0);
 	}
 
 	private Vector2 GetFramePosition(MapUnit.Appearance appearance, C7Animation unitAnimation, AnimationInstance inst, string animName, Vector2 tileCenter) {
@@ -217,6 +249,8 @@ public partial class UnitLayer : LooseLayer {
 	}
 
 	public override void onBeginDraw(LooseView looseView, GameData gameData) {
+		useDetailedUnits = !C7Engine.C7Settings.UseStandaloneMode() && PreferencesSettings.GetDetailedUniqueUnits();
+
 		// Reset animation instances
 		for (int n = 0; n < nextBlankAnimInst; n++) {
 			animInsts[n].Hide();
@@ -314,7 +348,7 @@ public partial class UnitLayer : LooseLayer {
 				drawCursor(looseView, tileCenter + animOffset);
 		}
 
-		drawUnitAnimFrame(looseView, unit, appearance, tileCenter);
+		Vector2 barOffset = drawUnitAnimFrame(looseView, unit, appearance, tileCenter);
 
 		// TODO: Figure out how we can draw the unit's HP bar above the unit and the cursor
 
@@ -325,8 +359,7 @@ public partial class UnitLayer : LooseLayer {
 		// At larger distances it stays relatively small, but at this point I don't think we need to see the HP
 		float cameraZoom = Math.Clamp(looseView.mapView.cameraZoom, 0.5f, 1.0f);
 
-		float offsetXFromCenter = 26;
-		Vector2 hpStartingLocation = tileCenter - new Vector2(offsetXFromCenter, 0) + animOffset;
+		Vector2 hpStartingLocation = tileCenter + barOffset + animOffset;
 
 		int maxHp = unit.maxHitPoints;
 		float hpIndHeight = GetHpFractionHeight(maxHp) / cameraZoom;
@@ -338,7 +371,7 @@ public partial class UnitLayer : LooseLayer {
 		float lineWidth = 1 / cameraZoom;
 
 		int offsetYFromCenter = 8;
-		Rect2 hpIndBackgroundRect = new Rect2(hpStartingLocation - new Vector2(0, offsetXFromCenter), Vector2.One);
+		Rect2 hpIndBackgroundRect = new Rect2(hpStartingLocation - new Vector2(0, 26), Vector2.One);
 		if (unit.unitType.attack > 0 || unit.unitType.defense > 0) {
 			hpIndBackgroundRect = new Rect2((hpStartingLocation - new Vector2(0, hpBarTotal) - new Vector2(0, offsetYFromCenter)), new Vector2(hpIndWidth, hpBarTotal));
 			float hpFraction = (float)unit.hitPointsRemaining / maxHp;

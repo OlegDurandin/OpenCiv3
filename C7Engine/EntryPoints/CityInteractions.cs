@@ -155,6 +155,7 @@ namespace C7Engine {
 
 			previousOwner.cities.Remove(city);
 			newOwner.cities.Add(city);
+			city.ClearOrders();
 			city.owner = newOwner;
 			city.perPlayerCulture.TryAdd(newOwner, 0);
 

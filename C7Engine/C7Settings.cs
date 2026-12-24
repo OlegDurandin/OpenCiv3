@@ -38,6 +38,7 @@ namespace C7Engine {
 			public const string Civilization = nameof(Civilization);
 			public const string Difficulty = nameof(Difficulty);
 			public const string Opponents = nameof(Opponents);
+			public const string Aggression = nameof(Aggression);
 			public const string LatestSave = nameof(LatestSave);
 			public const string LastWorldSave = "LastWorldSave";
 		}

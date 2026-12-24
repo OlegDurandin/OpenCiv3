@@ -1,0 +1,196 @@
+using System.Linq;
+using C7Engine;
+using C7Engine.AI;
+using C7GameData;
+using C7GameData.Save;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.AI;
+
+public class DomesticAITest : IClassFixture<SaveGameFixture> {
+	private readonly SaveGameFixture fixture;
+	private readonly C7GameData.GameData game;
+	private readonly Player ai;
+	private readonly City capital;
+
+	public DomesticAITest(SaveGameFixture fixture) {
+		this.fixture = fixture;
+		game = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(game);
+		ai = game.players.First(p => !p.isHuman && !p.isBarbarians);
+		ai.knownTechs.Clear();
+		ai.civilization.traits.Clear();
+		ai.civilization.favoriteGovernment = ai.civilization.shunnedGovernment = null;
+		ai.ResearchQueue.Clear();
+		ai.SetCurrentlyResearchedTech(null);
+		Tile tile = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any());
+		capital = CityInteractions.BuildCity(tile, ai, "Capital");
+		EngineStorage.messagesToUI.Clear();
+	}
+
+	private void StartWar() {
+		Player enemy = game.players.Single(p => p.isHuman);
+		ai.EnsureRelationshipExists(enemy);
+		ai.playerRelationships[enemy.id].multiTurnDeals.Clear();
+		enemy.playerRelationships[ai.id].multiTurnDeals.Clear();
+	}
+
+	private static Tech Advance(int id, int cost = 5) => new() {
+		id = ID.FromString($"tech-{id}"), Name = $"Advance {id}",
+		Cost = cost, EraCivilopediaName = EraUtils.ANCIENT_TIMES_CVLPD,
+	};
+
+	[Fact]
+	public void WarFavorsMilitaryResearchButOnlyForUnitsWeCanBuild() {
+		var science = Advance(501);
+		var defense = Advance(502, 6);
+		game.Buildings.First(b => b.researchBonus > 0).requiredTech = science;
+		var unit = new UnitPrototype { requiredTech = defense, defense = 3, producibleBy = [ai.civilization] };
+		game.unitPrototypes.Add(unit);
+		Assert.Same(science, DomesticAI.ChooseResearch(ai, game, [science, defense]));
+		StartWar();
+		Assert.Same(defense, DomesticAI.ChooseResearch(ai, game, [science, defense]));
+		unit.producibleBy.Clear();
+		Assert.Same(science, DomesticAI.ChooseResearch(ai, game, [science, defense]));
+	}
+
+	[Fact]
+	public void FreeAdvancesPreferTheCostlierOfTwoEquivalentOptions() {
+		var cheap = Advance(501);
+		var expensive = Advance(502, 12);
+		var locked = Advance(503, 50);
+		locked.Prerequisites.Add(cheap);
+		Assert.Same(cheap, DomesticAI.ChooseResearch(ai, game, [cheap, expensive, locked]));
+		Assert.Same(expensive, DomesticAI.ChooseResearch(ai, game, [cheap, expensive, locked], free: true));
+	}
+
+	[Fact]
+	public void ExistingResearchAndQueuedChoicesArePreserved() {
+		var queued = game.techs.Last(t => t.Prerequisites.Count == 0);
+		ai.AddTechItemToResearchQueue(queued);
+		PlayerAI.MaybePickTechToResearch(ai, game.techs);
+		ai.beakers = 11;
+		PlayerAI.MaybePickTechToResearch(ai, game.techs);
+		Assert.Equal(queued.id, ai.currentlyResearchedTech);
+		Assert.Equal(11, ai.beakers);
+		Assert.Same(queued, Assert.Single(ai.ResearchQueue));
+	}
+
+	private void UnlockGovernments() {
+		foreach (var g in game.governments.Where(g => g.name is "Republic" or "Monarchy"))
+			ai.knownTechs.Add(g.prerequisiteTech);
+		ai.gold = 500;
+	}
+
+	[Theory]
+	[InlineData(false, "Republic")]
+	[InlineData(true, "Monarchy")]
+	public void AnarchySurvivesReloadAndEndsAccordingToCurrentWarStatus(bool war, string expected) {
+		UnlockGovernments();
+		DomesticAI.ConsiderRevolution(ai, game);
+		Assert.True(ai.government.transitionType);
+		if (war) StartWar();
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		Player ruler = loaded.GetPlayer(ai.id);
+		loaded.turn = ai.inAnarchyUntilTurn - 1;
+		DomesticAI.FinishRevolution(ruler, loaded);
+		Assert.True(ruler.government.transitionType);
+		loaded.turn++;
+		DomesticAI.FinishRevolution(ruler, loaded);
+		Assert.Equal(expected, ruler.government.name);
+	}
+
+	[Fact]
+	public void ARecentRevolutionPreventsSwitchingRightBack() {
+		UnlockGovernments();
+		ai.government = game.governments.Single(g => g.name == "Monarchy");
+		ai.inAnarchyUntilTurn = 10;
+		game.turn = 29;
+		DomesticAI.ConsiderRevolution(ai, game);
+		Assert.Equal("Monarchy", ai.government.name);
+		game.turn++;
+		DomesticAI.ConsiderRevolution(ai, game);
+		Assert.True(ai.government.transitionType);
+	}
+
+	[Fact]
+	public void RevolutionWaitsForFundsAndDoesNotInterruptAGoldenAge() {
+		UnlockGovernments();
+		ai.gold = 0;
+		capital.AddBuilding(game.Buildings.Single(b => b.name == "Temple"));
+		int needed = DomesticAI.ConsiderRevolution(ai, game);
+		Assert.True(needed > 0);
+		Assert.False(ai.government.transitionType);
+		ai.SetCurrentlyResearchedTech(game.techs.First().id);
+		DomesticAI.SetResearchBudget(ai, game, needed);
+		Assert.True(ai.CalculateGoldPerTurn() > 0);
+		ai.gold = needed;
+		ai.goldenAgeEnds = game.turn + 5;
+		DomesticAI.ConsiderRevolution(ai, game);
+		Assert.False(ai.government.transitionType);
+		game.turn += 5;
+		DomesticAI.ConsiderRevolution(ai, game);
+		Assert.True(ai.government.transitionType);
+	}
+
+	[Fact]
+	public void AnExpensiveArmyCanOutweighTradeBonuses() {
+		UnlockGovernments();
+		game.gameDifficulty = game.difficulties[2];
+		var warrior = game.unitPrototypes.Single(u => u.name == "Warrior");
+		for (int i = 0; i < 10; ++i)
+			capital.AddUnit(warrior, game);
+		ai.government = game.governments.Single(g => g.transitionType);
+		DomesticAI.FinishRevolution(ai, game);
+		Assert.Equal("Monarchy", ai.government.name);
+	}
+
+	[Fact]
+	public void ScientificCivilizationsPrioritizeResearchBuildings() {
+		var unlock = Advance(501, 10);
+		var cheap = Advance(502, 4);
+		game.Buildings.First(b => b.researchBonus > 0).requiredTech = unlock;
+		cheap.RequiredForEraAdvancement = true;
+		Assert.Same(cheap, DomesticAI.ChooseResearch(ai, game, [cheap, unlock]));
+		ai.civilization.traits.Add(Civilization.Trait.Scientific);
+		Assert.Same(unlock, DomesticAI.ChooseResearch(ai, game, [cheap, unlock]));
+	}
+
+	[Fact]
+	public void EmptyTreasuryCanFundScienceAtBreakEvenAndCoversMaintenanceFirst() {
+		ai.gold = 0;
+		ai.SetCurrentlyResearchedTech(game.techs.First().id);
+		DomesticAI.SetResearchBudget(ai, game, 0);
+		Assert.True(ai.AggregateFlows().beakers > 0);
+		capital.AddBuilding(game.Buildings.Single(b => b.name == "Temple"));
+		DomesticAI.SetResearchBudget(ai, game, 0);
+		Assert.True(ai.CalculateGoldPerTurn() >= 0);
+		Assert.True(ai.taxRate > 0);
+		Assert.Equal(10, ai.scienceRate + ai.luxuryRate + ai.taxRate);
+	}
+
+	[Fact]
+	public void ScienceSpendingDropsIfItCannotFinishTheAdvanceAnyEarlier() {
+		var tech = game.techs.First();
+		ai.SetCurrentlyResearchedTech(tech.id);
+		ai.turnsResearched = ai.rules.MinimumResearchTime - 1;
+		ai.beakers = game.TechCostFor(tech, ai) - 1;
+		ai.scienceRate = 10;
+		ai.taxRate = 0;
+		int before = ai.CalculateGoldPerTurn();
+		DomesticAI.SetResearchBudget(ai, game, 0);
+		Assert.Equal(1, ai.EstimateTurnsToResearch(game, tech));
+		Assert.True(ai.CalculateGoldPerTurn() > before);
+	}
+
+	[Fact]
+	public void NoResearchLeavesTheRemainingCommerceForTaxes() {
+		ai.luxuryRate = 2;
+		DomesticAI.SetResearchBudget(ai, game, 0);
+		Assert.Equal(0, ai.scienceRate);
+		Assert.Equal(8, ai.taxRate);
+		Assert.Equal(2, ai.luxuryRate);
+	}
+}

@@ -19,8 +19,8 @@ namespace C7Engine.AI.UnitAI {
 		}
 
 		public static DefenderAIData? MakeAiDataForDefendAtRiskCity(MapUnit unit, Player player, int minDefenders) {
-			if (!unit.CanDefendOnLand()) {
-				// Just fortify in place if we can't defend on land.
+			if (!unit.CanDefendOnLand() || player.cities.Count == 0) {
+				// A player can survive with a settler after losing the last city.
 				return MakeAiDataForDefendInPlace(unit, player);
 			}
 
@@ -52,6 +52,9 @@ namespace C7Engine.AI.UnitAI {
 				}
 				return C7GameData.UnitAI.Result.Done;
 			} else {
+				// A garrison order can outlive the city or a change of ownership.
+				if (data.destination.cityAtTile?.owner != player)
+					return C7GameData.UnitAI.Result.Done;
 				log.Debug("Moving defender towards " + data.destination);
 				return this.TryToMoveAlongPath(unit, ref data.pathToDestination);
 			}
@@ -70,10 +73,6 @@ namespace C7Engine.AI.UnitAI {
 		 * city needs more defenders, or if the units present are defenders.
 		 */
 		private static City FindAtRiskCityToDefend(MapUnit unit, Player player, int minDefenders) {
-			if (player.cities.Count == 0) {
-				return City.NONE;
-			}
-
 			// Assign a score to each city, where the highest score is the city
 			// we want to send our unit to.
 			Dictionary<City, float> cityScores = new();
@@ -95,10 +94,9 @@ namespace C7Engine.AI.UnitAI {
 			// Make the city less important if there are already units on the
 			// way.
 			foreach (MapUnit u in player.units) {
-				if (u.currentAI is DefenderAI defenderAi) {
-					if (defenderAi.data.destination.cityAtTile != null) {
-						cityScores[defenderAi.data.destination.cityAtTile] -= 3f;
-					}
+				if (u.currentAI is DefenderAI defenderAi && defenderAi.data.destination.cityAtTile is City target
+						&& cityScores.TryGetValue(target, out float score)) {
+					cityScores[target] = score - 3f;
 				}
 			}
 

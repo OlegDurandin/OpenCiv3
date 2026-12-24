@@ -1,0 +1,343 @@
+{
+  "PRTO_Legionary": {"Sheet": "infantry-cavalry.png", "X": 120, "Y": 96, "Width": 106, "Height": 200, "Size": 49, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Frames": 16, "AnchorX": 76, "AnchorY": 148, "Folder": "legionary/idle"},
+      "RUN": {"Frames": 12, "AnchorX": 92, "AnchorY": 148, "Folder": "legionary/run"},
+      "ATTACK1": {"Frames": 30, "AnchorX": 120, "AnchorY": 188, "Lunge": 0.62, "Folder": "legionary/strike"},
+      "DEFEND": {"Frames": 16, "AnchorX": 88, "AnchorY": 148, "Folder": "legionary/guard"},
+      "FORTIFY": {"Frames": 10, "AnchorX": 84, "AnchorY": 144, "Folder": "legionary/fortify"},
+      "VICTORY": {"Frames": 16, "AnchorX": 92, "AnchorY": 192, "Folder": "legionary/victory"},
+      "DEATH": {"Frames": 18, "AnchorX": 120, "AnchorY": 144, "Folder": "legionary/fall"}
+    }
+  },
+  "PRTO_Hoplite": {"Sheet": "infantry-cavalry.png", "X": 409, "Y": 45, "Width": 120, "Height": 249, "Size": 61, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "hoplite/idle", "Frames": 16, "AnchorX": 68, "AnchorY": 178},
+      "RUN": {"Folder": "hoplite/run", "Frames": 12, "AnchorX": 72, "AnchorY": 182},
+      "ATTACK1": {"Folder": "hoplite/strike", "Frames": 30, "AnchorX": 164, "AnchorY": 182, "Lunge": 0.51},
+      "DEFEND": {"Folder": "hoplite/guard", "Frames": 16, "AnchorX": 116, "AnchorY": 186},
+      "FORTIFY": {"Folder": "hoplite/fortify", "Frames": 10, "AnchorX": 112, "AnchorY": 182},
+      "VICTORY": {"Folder": "hoplite/victory", "Frames": 16, "AnchorX": 68, "AnchorY": 198},
+      "DEATH": {"Folder": "hoplite/fall", "Frames": 18, "AnchorX": 116, "AnchorY": 178}
+    }
+  },
+  "PRTO_Immortals": {"Sheet": "infantry-cavalry.png", "X": 720, "Y": 68, "Width": 104, "Height": 230, "Size": 56, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "immortals/idle", "Frames": 16, "AnchorX": 60, "AnchorY": 178},
+      "RUN": {"Folder": "immortals/run", "Frames": 12, "AnchorX": 64, "AnchorY": 182},
+      "ATTACK1": {"Folder": "immortals/strike", "Frames": 30, "AnchorX": 164, "AnchorY": 182, "Lunge": 0.51},
+      "DEFEND": {"Folder": "immortals/guard", "Frames": 16, "AnchorX": 116, "AnchorY": 186},
+      "FORTIFY": {"Folder": "immortals/fortify", "Frames": 10, "AnchorX": 112, "AnchorY": 182},
+      "VICTORY": {"Folder": "immortals/victory", "Frames": 16, "AnchorX": 64, "AnchorY": 198},
+      "DEATH": {"Folder": "immortals/fall", "Frames": 18, "AnchorX": 120, "AnchorY": 178}
+    }
+  },
+  "PRTO_Bowman": {"Sheet": "infantry-cavalry.png", "X": 1014, "Y": 103, "Width": 113, "Height": 195, "Size": 48, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "bowman/idle", "Frames": 16, "AnchorX": 88, "AnchorY": 142},
+      "RUN": {"Folder": "bowman/run", "Frames": 12, "AnchorX": 92, "AnchorY": 138},
+      "ATTACK1": {"Folder": "bowman/strike", "Frames": 30, "AnchorX": 88, "AnchorY": 154, "Shot": "Arrow"},
+      "DEFEND": {"Folder": "bowman/guard", "Frames": 16, "AnchorX": 88, "AnchorY": 138},
+      "FORTIFY": {"Folder": "bowman/fortify", "Frames": 10, "AnchorX": 84, "AnchorY": 138},
+      "VICTORY": {"Folder": "bowman/victory", "Frames": 16, "AnchorX": 84, "AnchorY": 142},
+      "DEATH": {"Folder": "bowman/fall", "Frames": 18, "AnchorX": 140, "AnchorY": 138}
+    }
+  },
+  "PRTO_Samurai": {"Sheet": "infantry-cavalry.png", "X": 97, "Y": 387, "Width": 142, "Height": 202, "Size": 50, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "samurai/idle", "Frames": 16, "AnchorX": 88, "AnchorY": 146},
+      "RUN": {"Folder": "samurai/run", "Frames": 12, "AnchorX": 92, "AnchorY": 142},
+      "ATTACK1": {"Folder": "samurai/strike", "Frames": 30, "AnchorX": 124, "AnchorY": 190, "Lunge": 0.68},
+      "DEFEND": {"Folder": "samurai/guard", "Frames": 16, "AnchorX": 96, "AnchorY": 146},
+      "FORTIFY": {"Folder": "samurai/fortify", "Frames": 10, "AnchorX": 92, "AnchorY": 142},
+      "VICTORY": {"Folder": "samurai/victory", "Frames": 16, "AnchorX": 92, "AnchorY": 186},
+      "DEATH": {"Folder": "samurai/fall", "Frames": 18, "AnchorX": 108, "AnchorY": 142}
+    }
+  },
+  "PRTO_Jaguar_Warrior": {"Sheet": "infantry-cavalry.png", "X": 404, "Y": 378, "Width": 116, "Height": 210, "Size": 52, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "jaguar-warrior/idle", "Frames": 16, "AnchorX": 72, "AnchorY": 162},
+      "RUN": {"Folder": "jaguar-warrior/run", "Frames": 12, "AnchorX": 88, "AnchorY": 154},
+      "ATTACK1": {"Folder": "jaguar-warrior/strike", "Frames": 30, "AnchorX": 120, "AnchorY": 182, "Lunge": 0.63},
+      "DEFEND": {"Folder": "jaguar-warrior/guard", "Frames": 16, "AnchorX": 84, "AnchorY": 162},
+      "FORTIFY": {"Folder": "jaguar-warrior/fortify", "Frames": 10, "AnchorX": 80, "AnchorY": 158},
+      "VICTORY": {"Folder": "jaguar-warrior/victory", "Frames": 16, "AnchorX": 88, "AnchorY": 190},
+      "DEATH": {"Folder": "jaguar-warrior/fall", "Frames": 18, "AnchorX": 124, "AnchorY": 158}
+    }
+  },
+  "PRTO_Impi": {"Sheet": "infantry-cavalry.png", "X": 683, "Y": 379, "Width": 141, "Height": 210, "Size": 51, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "impi/idle", "Frames": 16, "AnchorX": 68, "AnchorY": 154},
+      "RUN": {"Folder": "impi/run", "Frames": 12, "AnchorX": 72, "AnchorY": 150},
+      "ATTACK1": {"Folder": "impi/strike", "Frames": 30, "AnchorX": 124, "AnchorY": 154, "Lunge": 0.61},
+      "DEFEND": {"Folder": "impi/guard", "Frames": 16, "AnchorX": 84, "AnchorY": 154},
+      "FORTIFY": {"Folder": "impi/fortify", "Frames": 10, "AnchorX": 84, "AnchorY": 154},
+      "VICTORY": {"Folder": "impi/victory", "Frames": 16, "AnchorX": 80, "AnchorY": 158},
+      "DEATH": {"Folder": "impi/fall", "Frames": 18, "AnchorX": 120, "AnchorY": 154}
+    }
+  },
+  "PRTO_Berserk": {"Sheet": "infantry-cavalry.png", "X": 1006, "Y": 392, "Width": 152, "Height": 197, "Size": 48, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "berserk/idle", "Frames": 16, "AnchorX": 88, "AnchorY": 134},
+      "RUN": {"Folder": "berserk/run", "Frames": 12, "AnchorX": 88, "AnchorY": 134},
+      "ATTACK1": {"Folder": "berserk/strike", "Frames": 30, "AnchorX": 108, "AnchorY": 178, "Lunge": 0.69},
+      "DEFEND": {"Folder": "berserk/guard", "Frames": 16, "AnchorX": 88, "AnchorY": 138},
+      "FORTIFY": {"Folder": "berserk/fortify", "Frames": 10, "AnchorX": 88, "AnchorY": 134},
+      "VICTORY": {"Folder": "berserk/victory", "Frames": 16, "AnchorX": 88, "AnchorY": 174},
+      "DEATH": {"Folder": "berserk/fall", "Frames": 18, "AnchorX": 100, "AnchorY": 130}
+    }
+  },
+  "PRTO_Cossack": {"Sheet": "infantry-cavalry.png", "X": 74, "Y": 648, "Width": 181, "Height": 244, "Size": 60, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "cossack/idle", "Frames": 16, "AnchorX": 100, "AnchorY": 236},
+      "RUN": {"Folder": "cossack/run", "Frames": 16, "AnchorX": 108, "AnchorY": 232, "SingleStride": true},
+      "ATTACK1": {"Folder": "cossack/strike", "Frames": 30, "AnchorX": 152, "AnchorY": 260, "Lunge": 0.52},
+      "DEFEND": {"Folder": "cossack/guard", "Frames": 16, "AnchorX": 100, "AnchorY": 244},
+      "FORTIFY": {"Folder": "cossack/fortify", "Frames": 10, "AnchorX": 108, "AnchorY": 232},
+      "VICTORY": {"Folder": "cossack/victory", "Frames": 16, "AnchorX": 100, "AnchorY": 264},
+      "DEATH": {"Folder": "cossack/fall", "Frames": 18, "AnchorX": 120, "AnchorY": 232}
+    }
+  },
+  "PRTO_Keshik": {"Sheet": "infantry-cavalry.png", "X": 372, "Y": 662, "Width": 193, "Height": 232, "Size": 58, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "keshik/idle", "Frames": 16, "AnchorX": 100, "AnchorY": 184},
+      "RUN": {"Folder": "keshik/run", "Frames": 16, "AnchorX": 108, "AnchorY": 192, "SingleStride": true},
+      "ATTACK1": {"Folder": "keshik/strike", "Frames": 30, "AnchorX": 100, "AnchorY": 200, "Shot": "Arrow", "ShotHeight": 46, "ShotReach": 27},
+      "DEFEND": {"Folder": "keshik/guard", "Frames": 16, "AnchorX": 100, "AnchorY": 188},
+      "FORTIFY": {"Folder": "keshik/fortify", "Frames": 10, "AnchorX": 104, "AnchorY": 180},
+      "VICTORY": {"Folder": "keshik/victory", "Frames": 16, "AnchorX": 100, "AnchorY": 212},
+      "DEATH": {"Folder": "keshik/fall", "Frames": 18, "AnchorX": 120, "AnchorY": 180}
+    }
+  },
+  "PRTO_Ansar_Warrior": {"Sheet": "infantry-cavalry.png", "X": 665, "Y": 655, "Width": 191, "Height": 242, "Size": 60, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "ansar-warrior/idle", "Frames": 16, "AnchorX": 100, "AnchorY": 236},
+      "RUN": {"Folder": "ansar-warrior/run", "Frames": 16, "AnchorX": 108, "AnchorY": 232, "SingleStride": true},
+      "ATTACK1": {"Folder": "ansar-warrior/strike", "Frames": 30, "AnchorX": 152, "AnchorY": 260, "Lunge": 0.52},
+      "DEFEND": {"Folder": "ansar-warrior/guard", "Frames": 16, "AnchorX": 100, "AnchorY": 244},
+      "FORTIFY": {"Folder": "ansar-warrior/fortify", "Frames": 10, "AnchorX": 108, "AnchorY": 232},
+      "VICTORY": {"Folder": "ansar-warrior/victory", "Frames": 16, "AnchorX": 100, "AnchorY": 264},
+      "DEATH": {"Folder": "ansar-warrior/fall", "Frames": 18, "AnchorX": 120, "AnchorY": 232}
+    }
+  },
+  "PRTO_Sipahi": {"Sheet": "infantry-cavalry.png", "X": 968, "Y": 657, "Width": 227, "Height": 238, "Size": 60, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "sipahi/idle", "Frames": 16, "AnchorX": 132, "AnchorY": 276},
+      "RUN": {"Folder": "sipahi/run", "Frames": 16, "AnchorX": 152, "AnchorY": 264, "SingleStride": true},
+      "ATTACK1": {"Folder": "sipahi/strike", "Frames": 30, "AnchorX": 208, "AnchorY": 300, "Lunge": 0.39},
+      "DEFEND": {"Folder": "sipahi/guard", "Frames": 16, "AnchorX": 148, "AnchorY": 284},
+      "FORTIFY": {"Folder": "sipahi/fortify", "Frames": 10, "AnchorX": 160, "AnchorY": 272},
+      "VICTORY": {"Folder": "sipahi/victory", "Frames": 16, "AnchorX": 132, "AnchorY": 312},
+      "DEATH": {"Folder": "sipahi/fall", "Frames": 18, "AnchorX": 136, "AnchorY": 272}
+    }
+  },
+  "PRTO_Musketeer": {"Sheet": "infantry-cavalry.png", "X": 107, "Y": 976, "Width": 141, "Height": 198, "Size": 49, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "musketeer/idle", "Frames": 16, "AnchorX": 84, "AnchorY": 150},
+      "RUN": {"Folder": "musketeer/run", "Frames": 12, "AnchorX": 88, "AnchorY": 150},
+      "ATTACK1": {"Folder": "musketeer/strike", "Frames": 30, "AnchorX": 120, "AnchorY": 190},
+      "DEFEND": {"Folder": "musketeer/guard", "Frames": 16, "AnchorX": 88, "AnchorY": 150},
+      "FORTIFY": {"Folder": "musketeer/fortify", "Frames": 10, "AnchorX": 88, "AnchorY": 150},
+      "VICTORY": {"Folder": "musketeer/victory", "Frames": 16, "AnchorX": 80, "AnchorY": 154},
+      "DEATH": {"Folder": "musketeer/fall", "Frames": 18, "AnchorX": 104, "AnchorY": 150}
+    }
+  },
+  "PRTO_Swiss_Mercenary": {"Sheet": "infantry-cavalry.png", "X": 394, "Y": 952, "Width": 166, "Height": 224, "Size": 56, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "swiss-mercenary/idle", "Frames": 16, "AnchorX": 96, "AnchorY": 182},
+      "RUN": {"Folder": "swiss-mercenary/run", "Frames": 12, "AnchorX": 104, "AnchorY": 182},
+      "ATTACK1": {"Folder": "swiss-mercenary/strike", "Frames": 30, "AnchorX": 164, "AnchorY": 178, "Lunge": 0.48},
+      "DEFEND": {"Folder": "swiss-mercenary/guard", "Frames": 16, "AnchorX": 116, "AnchorY": 178},
+      "FORTIFY": {"Folder": "swiss-mercenary/fortify", "Frames": 10, "AnchorX": 112, "AnchorY": 174},
+      "VICTORY": {"Folder": "swiss-mercenary/victory", "Frames": 16, "AnchorX": 92, "AnchorY": 202},
+      "DEATH": {"Folder": "swiss-mercenary/fall", "Frames": 18, "AnchorX": 112, "AnchorY": 174}
+    }
+  },
+  "PRTO_Gallic_Swordsman": {"Sheet": "infantry-cavalry.png", "X": 678, "Y": 991, "Width": 148, "Height": 186, "Size": 47, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "gallic-swordsman/idle", "Frames": 16, "AnchorX": 84, "AnchorY": 130},
+      "RUN": {"Folder": "gallic-swordsman/run", "Frames": 12, "AnchorX": 104, "AnchorY": 130},
+      "ATTACK1": {"Folder": "gallic-swordsman/strike", "Frames": 30, "AnchorX": 136, "AnchorY": 198, "Lunge": 0.6},
+      "DEFEND": {"Folder": "gallic-swordsman/guard", "Frames": 16, "AnchorX": 96, "AnchorY": 158},
+      "FORTIFY": {"Folder": "gallic-swordsman/fortify", "Frames": 10, "AnchorX": 96, "AnchorY": 154},
+      "VICTORY": {"Folder": "gallic-swordsman/victory", "Frames": 16, "AnchorX": 100, "AnchorY": 206},
+      "DEATH": {"Folder": "gallic-swordsman/fall", "Frames": 18, "AnchorX": 108, "AnchorY": 130}
+    }
+  },
+  "PRTO_Javelin_Thrower": {"Sheet": "infantry-cavalry.png", "X": 980, "Y": 979, "Width": 151, "Height": 193, "Size": 48, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "javelin-thrower/idle", "Frames": 16, "AnchorX": 100, "AnchorY": 154},
+      "RUN": {"Folder": "javelin-thrower/run", "Frames": 12, "AnchorX": 116, "AnchorY": 150},
+      "ATTACK1": {"Folder": "javelin-thrower/strike", "Frames": 30, "AnchorX": 108, "AnchorY": 154, "Shot": "Javelin"},
+      "DEFEND": {"Folder": "javelin-thrower/guard", "Frames": 16, "AnchorX": 104, "AnchorY": 154},
+      "FORTIFY": {"Folder": "javelin-thrower/fortify", "Frames": 10, "AnchorX": 104, "AnchorY": 154},
+      "VICTORY": {"Folder": "javelin-thrower/victory", "Frames": 16, "AnchorX": 96, "AnchorY": 174},
+      "DEATH": {"Folder": "javelin-thrower/fall", "Frames": 18, "AnchorX": 120, "AnchorY": 154}
+    }
+  },
+  "PRTO_Libyan_Mercenary": {"Sheet": "combined-arms.png", "X": 112, "Y": 35, "Width": 154, "Height": 270, "Size": 50, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "numidian-mercenary/idle", "Frames": 16, "AnchorX": 64, "AnchorY": 158},
+      "RUN": {"Folder": "numidian-mercenary/run", "Frames": 12, "AnchorX": 64, "AnchorY": 162},
+      "ATTACK1": {"Folder": "numidian-mercenary/strike", "Frames": 30, "AnchorX": 104, "AnchorY": 170, "Shot": "Javelin"},
+      "DEFEND": {"Folder": "numidian-mercenary/guard", "Frames": 16, "AnchorX": 64, "AnchorY": 166},
+      "FORTIFY": {"Folder": "numidian-mercenary/fortify", "Frames": 10, "AnchorX": 64, "AnchorY": 162},
+      "VICTORY": {"Folder": "numidian-mercenary/victory", "Frames": 16, "AnchorX": 64, "AnchorY": 190},
+      "DEATH": {"Folder": "numidian-mercenary/fall", "Frames": 18, "AnchorX": 116, "AnchorY": 154}
+    }
+  },
+  "PRTO_Enkidu_Warrior": {"Sheet": "combined-arms.png", "X": 420, "Y": 12, "Width": 159, "Height": 294, "Size": 56, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "enkidu-warrior/idle", "Frames": 16, "AnchorX": 60, "AnchorY": 178},
+      "RUN": {"Folder": "enkidu-warrior/run", "Frames": 12, "AnchorX": 64, "AnchorY": 182},
+      "ATTACK1": {"Folder": "enkidu-warrior/strike", "Frames": 30, "AnchorX": 164, "AnchorY": 182, "Lunge": 0.51},
+      "DEFEND": {"Folder": "enkidu-warrior/guard", "Frames": 16, "AnchorX": 116, "AnchorY": 186},
+      "FORTIFY": {"Folder": "enkidu-warrior/fortify", "Frames": 10, "AnchorX": 112, "AnchorY": 182},
+      "VICTORY": {"Folder": "enkidu-warrior/victory", "Frames": 16, "AnchorX": 64, "AnchorY": 198},
+      "DEATH": {"Folder": "enkidu-warrior/fall", "Frames": 18, "AnchorX": 120, "AnchorY": 178}
+    }
+  },
+  "PRTO_Chasquis_Scout": {"Sheet": "combined-arms.png", "X": 705, "Y": 50, "Width": 187, "Height": 255, "Size": 48, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "chasqui-scout/idle", "Frames": 16, "AnchorX": 52, "AnchorY": 154},
+      "RUN": {"Folder": "chasqui-scout/run", "Frames": 12, "AnchorX": 60, "AnchorY": 150},
+      "ATTACK1": {"Folder": "chasqui-scout/strike", "Frames": 30, "AnchorX": 76, "AnchorY": 174, "Shot": "Stone"},
+      "DEFEND": {"Folder": "chasqui-scout/guard", "Frames": 16, "AnchorX": 56, "AnchorY": 154},
+      "FORTIFY": {"Folder": "chasqui-scout/fortify", "Frames": 10, "AnchorX": 56, "AnchorY": 150},
+      "VICTORY": {"Folder": "chasqui-scout/victory", "Frames": 16, "AnchorX": 56, "AnchorY": 150},
+      "DEATH": {"Folder": "chasqui-scout/fall", "Frames": 18, "AnchorX": 120, "AnchorY": 150}
+    }
+  },
+  "PRTO_Mounted_Warrior": {"Sheet": "combined-arms.png", "X": 1004, "Y": 27, "Width": 233, "Height": 283, "Size": 60, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "mounted-warrior/idle", "Frames": 16, "AnchorX": 100, "AnchorY": 196},
+      "RUN": {"Folder": "mounted-warrior/run", "Frames": 16, "AnchorX": 108, "AnchorY": 196, "SingleStride": true},
+      "ATTACK1": {"Folder": "mounted-warrior/strike", "Frames": 30, "AnchorX": 100, "AnchorY": 200, "Shot": "Arrow", "ShotHeight": 46, "ShotReach": 27},
+      "DEFEND": {"Folder": "mounted-warrior/guard", "Frames": 16, "AnchorX": 100, "AnchorY": 200},
+      "FORTIFY": {"Folder": "mounted-warrior/fortify", "Frames": 10, "AnchorX": 104, "AnchorY": 192},
+      "VICTORY": {"Folder": "mounted-warrior/victory", "Frames": 16, "AnchorX": 100, "AnchorY": 212},
+      "DEATH": {"Folder": "mounted-warrior/fall", "Frames": 18, "AnchorX": 120, "AnchorY": 192}
+    }
+  },
+  "PRTO_Conquistador": {"Sheet": "combined-arms.png", "X": 1329, "Y": 36, "Width": 214, "Height": 269, "Size": 59, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "conquistador/idle", "Frames": 16, "AnchorX": 100, "AnchorY": 232},
+      "RUN": {"Folder": "conquistador/run", "Frames": 16, "AnchorX": 108, "AnchorY": 236, "SingleStride": true},
+      "ATTACK1": {"Folder": "conquistador/strike", "Frames": 30, "AnchorX": 156, "AnchorY": 256, "Lunge": 0.52},
+      "DEFEND": {"Folder": "conquistador/guard", "Frames": 16, "AnchorX": 100, "AnchorY": 244},
+      "FORTIFY": {"Folder": "conquistador/fortify", "Frames": 10, "AnchorX": 104, "AnchorY": 232},
+      "VICTORY": {"Folder": "conquistador/victory", "Frames": 16, "AnchorX": 100, "AnchorY": 260},
+      "DEATH": {"Folder": "conquistador/fall", "Frames": 18, "AnchorX": 120, "AnchorY": 232}
+    }
+  },
+  "PRTO_War_Chariot": {"Sheet": "combined-arms.png", "X": 48, "Y": 347, "Width": 268, "Height": 250, "Size": 61, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "war-chariot/idle", "Frames": 16, "AnchorX": 96, "AnchorY": 136},
+      "RUN": {"Folder": "war-chariot/run", "Frames": 16, "AnchorX": 100, "AnchorY": 136, "SingleStride": true},
+      "ATTACK1": {"Folder": "war-chariot/strike", "Frames": 30, "AnchorX": 96, "AnchorY": 136, "Shot": "Arrow", "ShotHeight": 26, "ShotReach": 0},
+      "DEFEND": {"Folder": "war-chariot/guard", "Frames": 16, "AnchorX": 96, "AnchorY": 136},
+      "FORTIFY": {"Folder": "war-chariot/fortify", "Frames": 10, "AnchorX": 96, "AnchorY": 136},
+      "VICTORY": {"Folder": "war-chariot/victory", "Frames": 16, "AnchorX": 96, "AnchorY": 144},
+      "DEATH": {"Folder": "war-chariot/fall", "Frames": 18, "AnchorX": 120, "AnchorY": 136}
+    }
+  },
+  "PRTO_Three_Man_Chariot": {"Sheet": "combined-arms.png", "X": 361, "Y": 345, "Width": 280, "Height": 254, "Size": 62, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "three-man-chariot/idle", "Frames": 16, "AnchorX": 108, "AnchorY": 228},
+      "RUN": {"Folder": "three-man-chariot/run", "Frames": 16, "AnchorX": 124, "AnchorY": 212, "SingleStride": true},
+      "ATTACK1": {"Folder": "three-man-chariot/strike", "Frames": 30, "AnchorX": 144, "AnchorY": 248, "Lunge": 0.49},
+      "DEFEND": {"Folder": "three-man-chariot/guard", "Frames": 16, "AnchorX": 124, "AnchorY": 240},
+      "FORTIFY": {"Folder": "three-man-chariot/fortify", "Frames": 10, "AnchorX": 136, "AnchorY": 228},
+      "VICTORY": {"Folder": "three-man-chariot/victory", "Frames": 16, "AnchorX": 108, "AnchorY": 260},
+      "DEATH": {"Folder": "three-man-chariot/fall", "Frames": 18, "AnchorX": 120, "AnchorY": 228}
+    }
+  },
+  "PRTO_Rider": {"Sheet": "combined-arms.png", "X": 691, "Y": 335, "Width": 239, "Height": 267, "Size": 60, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "rider/idle", "Frames": 16, "AnchorX": 136, "AnchorY": 296},
+      "RUN": {"Folder": "rider/run", "Frames": 16, "AnchorX": 156, "AnchorY": 284, "SingleStride": true},
+      "ATTACK1": {"Folder": "rider/strike", "Frames": 30, "AnchorX": 228, "AnchorY": 320, "Lunge": 0.38},
+      "DEFEND": {"Folder": "rider/guard", "Frames": 16, "AnchorX": 152, "AnchorY": 304},
+      "FORTIFY": {"Folder": "rider/fortify", "Frames": 10, "AnchorX": 172, "AnchorY": 296},
+      "VICTORY": {"Folder": "rider/victory", "Frames": 16, "AnchorX": 136, "AnchorY": 328},
+      "DEATH": {"Folder": "rider/fall", "Frames": 18, "AnchorX": 148, "AnchorY": 296}
+    }
+  },
+  "PRTO_War_Elephant": {"Sheet": "combined-arms.png", "X": 992, "Y": 319, "Width": 249, "Height": 290, "Size": 66, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "war-elephant/idle", "Frames": 16, "AnchorX": 124, "AnchorY": 208},
+      "RUN": {"Folder": "war-elephant/run", "Frames": 16, "AnchorX": 124, "AnchorY": 208, "SingleStride": true},
+      "ATTACK1": {"Folder": "war-elephant/strike", "Frames": 30, "AnchorX": 140, "AnchorY": 204, "Shot": "Arrow", "ShotHeight": 56, "ShotReach": 12},
+      "DEFEND": {"Folder": "war-elephant/guard", "Frames": 16, "AnchorX": 124, "AnchorY": 204},
+      "FORTIFY": {"Folder": "war-elephant/fortify", "Frames": 10, "AnchorX": 124, "AnchorY": 204},
+      "VICTORY": {"Folder": "war-elephant/victory", "Frames": 16, "AnchorX": 144, "AnchorY": 212},
+      "DEATH": {"Folder": "war-elephant/fall", "Frames": 18, "AnchorX": 160, "AnchorY": 204}
+    }
+  },
+  "PRTO_Hwacha": {"Sheet": "combined-arms.png", "X": 1317, "Y": 369, "Width": 249, "Height": 222, "Size": 56, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "hwacha/idle", "Frames": 16, "AnchorX": 116, "AnchorY": 176},
+      "RUN": {"Folder": "hwacha/run", "Frames": 16, "AnchorX": 136, "AnchorY": 176, "SingleStride": true},
+      "ATTACK1": {"Folder": "hwacha/strike", "Frames": 30, "AnchorX": 192, "AnchorY": 268},
+      "DEFEND": {"Folder": "hwacha/guard", "Frames": 16, "AnchorX": 116, "AnchorY": 172},
+      "FORTIFY": {"Folder": "hwacha/fortify", "Frames": 10, "AnchorX": 116, "AnchorY": 172},
+      "VICTORY": {"Folder": "hwacha/victory", "Frames": 16, "AnchorX": 116, "AnchorY": 176},
+      "DEATH": {"Folder": "hwacha/fall", "Frames": 18, "AnchorX": 124, "AnchorY": 260}
+    }
+  },
+  "PRTO_Dromon": {"Sheet": "combined-arms.png", "X": 26, "Y": 658, "Width": 271, "Height": 261, "Size": 71, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "dromon/idle", "Frames": 16, "AnchorX": 128, "AnchorY": 188},
+      "RUN": {"Folder": "dromon/run", "Frames": 16, "AnchorX": 180, "AnchorY": 188, "SingleStride": true},
+      "ATTACK1": {"Folder": "dromon/strike", "Frames": 30, "AnchorX": 240, "AnchorY": 188, "Lunge": 0.22},
+      "DEFEND": {"Folder": "dromon/guard", "Frames": 16, "AnchorX": 128, "AnchorY": 188},
+      "FORTIFY": {"Folder": "dromon/fortify", "Frames": 10, "AnchorX": 128, "AnchorY": 188},
+      "VICTORY": {"Folder": "dromon/victory", "Frames": 16, "AnchorX": 128, "AnchorY": 192},
+      "DEATH": {"Folder": "dromon/fall", "Frames": 18, "AnchorX": 148, "AnchorY": 184}
+    }
+  },
+  "PRTO_Carrack": {"Sheet": "combined-arms.png", "X": 367, "Y": 638, "Width": 265, "Height": 269, "Size": 68, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "carrack/idle", "Frames": 16, "AnchorX": 128, "AnchorY": 220},
+      "RUN": {"Folder": "carrack/run", "Frames": 16, "AnchorX": 180, "AnchorY": 220, "SingleStride": true},
+      "ATTACK1": {"Folder": "carrack/strike", "Frames": 30, "AnchorX": 128, "AnchorY": 216},
+      "DEFEND": {"Folder": "carrack/guard", "Frames": 16, "AnchorX": 128, "AnchorY": 220},
+      "FORTIFY": {"Folder": "carrack/fortify", "Frames": 10, "AnchorX": 128, "AnchorY": 216},
+      "VICTORY": {"Folder": "carrack/victory", "Frames": 16, "AnchorX": 128, "AnchorY": 224},
+      "DEATH": {"Folder": "carrack/fall", "Frames": 18, "AnchorX": 156, "AnchorY": 216}
+    }
+  },
+  "PRTO_Man-O-War": {"Sheet": "combined-arms.png", "X": 667, "Y": 635, "Width": 301, "Height": 281, "Size": 76, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "man-o-war/idle", "Frames": 16, "AnchorX": 144, "AnchorY": 220},
+      "RUN": {"Folder": "man-o-war/run", "Frames": 16, "AnchorX": 180, "AnchorY": 220, "SingleStride": true},
+      "ATTACK1": {"Folder": "man-o-war/strike", "Frames": 30, "AnchorX": 144, "AnchorY": 216},
+      "DEFEND": {"Folder": "man-o-war/guard", "Frames": 16, "AnchorX": 144, "AnchorY": 220},
+      "FORTIFY": {"Folder": "man-o-war/fortify", "Frames": 10, "AnchorX": 144, "AnchorY": 216},
+      "VICTORY": {"Folder": "man-o-war/victory", "Frames": 16, "AnchorX": 144, "AnchorY": 224},
+      "DEATH": {"Folder": "man-o-war/fall", "Frames": 18, "AnchorX": 156, "AnchorY": 216}
+    }
+  },
+  "PRTO_F-15": {"Sheet": "combined-arms.png", "X": 991, "Y": 696, "Width": 280, "Height": 163, "Size": 71, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "f-15/idle", "Frames": 16, "AnchorX": 124, "AnchorY": 108},
+      "RUN": {"Folder": "f-15/run", "Frames": 16, "AnchorX": 136, "AnchorY": 172, "SingleStride": true},
+      "ATTACK1": {"Folder": "f-15/strike", "Frames": 30, "AnchorX": 164, "AnchorY": 164, "Lunge": 0.39},
+      "DEFEND": {"Folder": "f-15/guard", "Frames": 16, "AnchorX": 140, "AnchorY": 160},
+      "FORTIFY": {"Folder": "f-15/fortify", "Frames": 10, "AnchorX": 124, "AnchorY": 116},
+      "VICTORY": {"Folder": "f-15/victory", "Frames": 16, "AnchorX": 140, "AnchorY": 164},
+      "DEATH": {"Folder": "f-15/fall", "Frames": 18, "AnchorX": 124, "AnchorY": 228}
+    }
+  },
+  "PRTO_Panzer": {"Sheet": "combined-arms.png", "X": 1325, "Y": 717, "Width": 263, "Height": 175, "Size": 62, "PixelsPerMapPixel": 3,
+    "Animations": {
+      "DEFAULT": {"Folder": "panzer/idle", "Frames": 16, "AnchorX": 124, "AnchorY": 144},
+      "RUN": {"Folder": "panzer/run", "Frames": 16, "AnchorX": 128, "AnchorY": 148, "SingleStride": true},
+      "ATTACK1": {"Folder": "panzer/strike", "Frames": 30, "AnchorX": 188, "AnchorY": 188},
+      "DEFEND": {"Folder": "panzer/guard", "Frames": 16, "AnchorX": 128, "AnchorY": 144},
+      "FORTIFY": {"Folder": "panzer/fortify", "Frames": 10, "AnchorX": 124, "AnchorY": 144},
+      "VICTORY": {"Folder": "panzer/victory", "Frames": 16, "AnchorX": 124, "AnchorY": 144},
+      "DEATH": {"Folder": "panzer/fall", "Frames": 18, "AnchorX": 128, "AnchorY": 284}
+    }
+  }
+}

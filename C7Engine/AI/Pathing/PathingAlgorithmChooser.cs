@@ -5,7 +5,7 @@ namespace C7Engine.Pathing {
 	 * Returns a pathing algorithm to use.
 	 */
 	public class PathingAlgorithmChooser {
-		public static PathingAlgorithm GetAlgorithm(MapUnit unit) {
+		public static PathingAlgorithm GetAlgorithm(MapUnit unit, bool rally = false) {
 			// The AI keeps its troops out of the land of those it is at peace
 			// with, unless they have a right of passage (see Trespass); troops
 			// already in such land may still walk out of it.
@@ -39,6 +39,12 @@ namespace C7Engine.Pathing {
 					return from.DistanceTo(to);
 				},
 				(Tile neighbor, Tile destination) => {
+					if (rally) {
+						return unit.owner.tileKnowledge.isTileKnown(neighbor)
+							&& (neighbor.OwningPlayer() is not Player owner || owner == unit.owner)
+							&& unit.CanEnterPeacefully(neighbor, out var intent) && intent == MapUnit.Intent.MoveFreely
+							&& !unit.RisksSinkingAt(neighbor);
+					}
 					if (KeepsOut(neighbor)) {
 						return false;
 					}

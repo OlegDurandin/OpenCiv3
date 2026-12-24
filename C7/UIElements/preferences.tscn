@@ -6,7 +6,7 @@
 [ext_resource type="Script" uid="uid://clv4mgavtlrul" path="res://UIElements/Civ3HSlider.cs" id="4_slider"]
 [ext_resource type="Script" uid="uid://dcrdcjop64t6t" path="res://UIElements/Civ3TextureButton.cs" id="5_close"]
 
-[node name="Preferences" type="CenterContainer" node_paths=PackedStringArray("promptForResearch", "advancedUnitButtons", "masterVolume", "musicVolume", "sfxVolume", "uiVolume", "ambienceVolume", "masterVolumeLabel", "musicVolumeLabel", "sfxVolumeLabel", "uiVolumeLabel", "ambienceVolumeLabel", "masterVolumeRow", "musicVolumeRow", "sfxVolumeRow", "uiVolumeRow", "ambienceVolumeRow", "autosaveToggle", "autosaveCount", "autosaveRow", "languageSelector", "close", "background")]
+[node name="Preferences" type="CenterContainer" node_paths=PackedStringArray("promptForResearch", "advancedUnitButtons", "detailedUniqueUnits", "masterVolume", "musicVolume", "sfxVolume", "uiVolume", "ambienceVolume", "masterVolumeLabel", "musicVolumeLabel", "sfxVolumeLabel", "uiVolumeLabel", "ambienceVolumeLabel", "masterVolumeRow", "musicVolumeRow", "sfxVolumeRow", "uiVolumeRow", "ambienceVolumeRow", "autosaveToggle", "autosaveCount", "autosaveRow", "languageSelector", "close", "background")]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -16,6 +16,7 @@ mouse_filter = 0
 script = ExtResource("1_prefs")
 promptForResearch = NodePath("Background/Rows/GameSection/GameGrid/GameFirstCol/PromptForResearch")
 advancedUnitButtons = NodePath("Background/Rows/UnitsSection/UnitsGrid/AdvancedUnitButtons")
+detailedUniqueUnits = NodePath("Background/Rows/UnitsSection/UnitsGrid/DetailedUniqueUnits")
 masterVolume = NodePath("Background/Rows/AudioSection/MasterVolumeRow/MasterVolume")
 musicVolume = NodePath("Background/Rows/AudioSection/MusicVolumeRow/MusicVolume")
 sfxVolume = NodePath("Background/Rows/AudioSection/SfxVolumeRow/SfxVolume")
@@ -149,6 +150,14 @@ layout_mode = 2
 size_flags_horizontal = 0
 script = ExtResource("3_checkbox")
 Text = "Advanced unit action buttons"
+FontSize = 11
+
+[node name="DetailedUniqueUnits" type="CheckBox" parent="Background/Rows/UnitsSection/UnitsGrid"]
+custom_minimum_size = Vector2(212, 18)
+layout_mode = 2
+size_flags_horizontal = 0
+script = ExtResource("3_checkbox")
+Text = "Detailed unique units on the map"
 FontSize = 11
 
 [node name="AudioSection" type="VBoxContainer" parent="Background/Rows"]

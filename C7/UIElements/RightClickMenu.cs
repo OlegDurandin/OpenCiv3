@@ -80,6 +80,18 @@ public partial class RightClickMenu : VBoxContainer {
 		return button;
 	}
 
+	protected void AddCityOrders(City city) {
+		AddItem(Tr("Production queue and governor"), () => {
+			CloseAndDelete();
+			game.ShowCityOrders(city);
+		});
+		string point = city.RallyPoint == null ? "" : $" ({city.RallyPoint.XCoordinate}, {city.RallyPoint.YCoordinate})";
+		AddItem(Tr("Rally point") + point + "  ›", () => {
+			CloseAndDelete();
+			new RallyPointMenu(game, city).Open(position);
+		});
+	}
+
 	protected void AddTreeSeparator() {
 		var background = new ColorRect();
 		background.Color = Color.Color8(255, 247, 222, 255);
@@ -231,11 +243,7 @@ public partial class RightClickTileMenu : RightClickMenu {
 					new MsgDisplayHurryProductionPopup(tile.cityAtTile, details).send();
 				});
 			});
-			// TODO: Contact Governor
-			// TODO: Set Rally Point
-			// TODO: Set Continental Rally Point
-			// TODO: Clear Continental Rally Point
-
+			AddCityOrders(tile.cityAtTile);
 			AddItem(Tr("Abandon City"), () => {
 				this.CloseAndDelete();
 				EngineStorage.ReadGameData((GameData gameData) => {
@@ -372,6 +380,7 @@ public partial class RightClickCityMenu : RightClickMenu {
 					new MsgDisplayHurryProductionPopup(tile.cityAtTile, details).send();
 				});
 			});
+			AddCityOrders(tile.cityAtTile);
 			AddItem(Tr("Abandon City"), () => {
 				this.CloseAndDelete();
 				EngineStorage.ReadGameData((GameData gameData) => {
@@ -381,6 +390,23 @@ public partial class RightClickCityMenu : RightClickMenu {
 				});
 			});
 		}
+	}
+}
+
+public partial class RallyPointMenu : RightClickMenu {
+	public RallyPointMenu(Game game, City city) : base(game) {
+		void Set(bool continent, bool clear) {
+			CloseAndDelete();
+			if (clear) city.SetRallyPoint(null, continent);
+			else game.PickRallyPoint(city, continent);
+		}
+		AddItem(Tr("Set rally point"), () => Set(false, false));
+		if (city.RallyPoint != null)
+			AddItem(Tr("Clear rally point"), () => Set(false, true));
+		AddTreeSeparator();
+		AddItem(Tr("Set for cities on this continent"), () => Set(true, false));
+		if (city.owner.cities.Any(c => city.IsOnSameContinentAs(c) && c.RallyPoint != null))
+			AddItem(Tr("Clear for cities on this continent"), () => Set(true, true));
 	}
 }
 

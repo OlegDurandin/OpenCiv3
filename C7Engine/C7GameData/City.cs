@@ -50,7 +50,7 @@ namespace C7GameData {
 		}
 	}
 
-	public class City {
+	public partial class City {
 		private static ILogger log = Log.ForContext<City>();
 
 		public ID id { get; set; }
@@ -142,6 +142,10 @@ namespace C7GameData {
 
 		public void SetItemBeingProduced(IProducible producible) {
 			this.itemBeingProduced = producible;
+			if (producible is Inflow)
+				pendingProduction.Clear();
+			else if (producible is Building)
+				pendingProduction.Remove(producible);
 		}
 
 		public bool IsCapital() {
@@ -435,7 +439,7 @@ namespace C7GameData {
 
 						foreach (City c in p.cities) {
 							if (c.itemBeingProduced.name == building.name) {
-								c.SetItemBeingProduced(c.GetMostExpensiveItemToProduce());
+								c.SetItemBeingProduced(c.NextOrder(gameData) ?? c.GetMostExpensiveItemToProduce());
 							}
 						}
 					}
@@ -452,7 +456,7 @@ namespace C7GameData {
 				return;
 			}
 
-			SetItemBeingProduced(ChooseProducible.Choose(this, owner));
+			SetItemBeingProduced(NextOrder(gameData) ?? ChooseProducible.Choose(this, owner));
 		}
 
 		private IProducible GetMostExpensiveItemToProduce() {
@@ -1002,6 +1006,7 @@ namespace C7GameData {
 
 			// TODO: Skip obsolete buildings (see Building.IsObsolete).
 			GetBuildings().ForEach(b => b.building.onFinishedUnitProduction?.Invoke(newUnit));
+			RallyNewUnit(newUnit);
 		}
 
 		// The list of tiles that could be worked by this city.

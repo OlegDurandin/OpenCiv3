@@ -1,0 +1,108 @@
+using System;
+using System.Threading.Tasks;
+using C7Engine;
+using C7GameData;
+using C7GameData.Save;
+using Xunit;
+
+namespace EngineTests.AI;
+
+public class TradeProposalTest {
+	private readonly C7GameData.GameData game = new() {
+		map = new GameMap { techRate = 100 },
+		gameDifficulty = new Difficulty { AiCostFactor = 10 },
+	};
+	private readonly Player human = MakePlayer(1);
+	private readonly Player first = MakePlayer(2);
+	private readonly Player second = MakePlayer(3);
+	private readonly Tech writing = new() { id = ID.FromString("tech-1"), Name = "Writing", Cost = 10 };
+
+	private static Player MakePlayer(int number) => new() {
+		id = ID.FromString($"Player-{number}"),
+		civilization = new Civilization($"Nation {number}"),
+		gold = 200,
+	};
+
+	public TradeProposalTest() {
+		EngineStorage.InitializeGameDataForTests(game);
+		EngineStorage.messagesToUI.Clear();
+		EngineStorage.pendingMessages.Clear();
+		game.players.AddRange([human, first, second]);
+		game.techs.Add(writing);
+		human.isHuman = true;
+		human.gold = 0;
+		human.knownTechs.Add(writing.id);
+		first.EnsureRelationshipExists(human);
+		second.EnsureRelationshipExists(human);
+	}
+
+	// Run the actual trading pass and close the diplomacy screen, with or
+	// without executing the offer, just as the UI would.
+	private async Task<MsgShowTradeOffer> Attempt(Player ai, bool accept = false) {
+		Task trading = PlayerAI.AttemptTrading(ai);
+		MsgShowTradeOffer offer = null;
+		if (EngineStorage.TryDequeueNextMessageToUI(out var message)) {
+			offer = Assert.IsType<MsgShowTradeOffer>(message);
+			if (accept) {
+				ai.ExecuteDeal(game, human, offer.aiWant, offer.aiGive);
+			}
+			new MsgDiplomacyCompleted().send();
+			EngineStorage.ProcessNextMessageToEngine();
+		}
+		await trading.WaitAsync(TimeSpan.FromSeconds(2));
+		return offer;
+	}
+
+	[Fact]
+	public async Task DeclinedOfferIsRememberedAcrossSaveAndReloadUntilTurnTen() {
+		var offer = await Attempt(first);
+		Assert.Equal(writing, Assert.Single(offer.aiWant.techs));
+		Assert.True(offer.aiGive.gold > 0);
+
+		SaveGame save = new();
+		save.Players.Add(new SavePlayer { playerRelationships = { [human.id.ToString()] = first.playerRelationships[human.id] } });
+		first.playerRelationships[human.id] = save.Clone().Players[0].playerRelationships[human.id.ToString()];
+
+		game.turn = 1;
+		Assert.Null(await Attempt(first));
+		Assert.Null(await Attempt(second));
+		game.turn = 9;
+		Assert.Null(await Attempt(first));
+		game.turn = 10;
+		Assert.NotNull(await Attempt(first));
+	}
+
+	[Fact]
+	public async Task EarlierTradeThisTurnDoesNotHideARefusal() {
+		first.playerRelationships[human.id].lastTradeTurn = game.turn;
+		Assert.NotNull(await Attempt(first));
+		Assert.Null(await Attempt(second));
+		game.turn++;
+		Assert.Null(await Attempt(second));
+	}
+
+	[Fact]
+	public async Task DifferentTermsFromAnotherLeaderAreStillShown() {
+		Assert.NotNull(await Attempt(first));
+		game.turn++;
+		Tech wheel = new() { id = ID.FromString("tech-2"), Name = "Wheel", Cost = 5 };
+		game.techs.Add(wheel);
+		human.knownTechs.Add(wheel.id);
+		Assert.Contains(wheel, (await Attempt(second)).aiWant.techs);
+	}
+
+	[Fact]
+	public async Task AcceptedSaleDoesNotPreventAnotherBuyerFromMakingAnOffer() {
+		Assert.NotNull(await Attempt(first, accept: true));
+		Assert.Contains(writing.id, first.knownTechs);
+		Assert.NotNull(await Attempt(second));
+	}
+
+	[Fact]
+	public async Task TechnologyTradesRespectAnEarlierTreatyProposal() {
+		first.playerRelationships[human.id].lastProposalTurn = 0;
+		game.turn = 1;
+		Assert.Null(await Attempt(first));
+		Assert.NotNull(await Attempt(second));
+	}
+}

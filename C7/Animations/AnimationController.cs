@@ -29,7 +29,7 @@ public partial class AnimationController : Node {
 					// TODO: This needs to be extended so that the player is shown when AIs found cities, when they move units
 					// (optionally, depending on preferences) and generalized so that modders can specify whether custom
 					// animations should be shown to the player.
-					if (mSUA.action == MapUnit.AnimatedAction.ATTACK1)
+					if (mSUA.action is MapUnit.AnimatedAction.ATTACK1 or MapUnit.AnimatedAction.DEFEND)
 						game.ensureLocationIsInView(unit.location);
 
 					animTracker.startAnimation(unit, mSUA.action, mSUA.markCompleted, mSUA.ending);

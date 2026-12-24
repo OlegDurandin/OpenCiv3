@@ -269,6 +269,11 @@ public partial class C7Animation {
 	public AnimatedEffect effect;
 	public MapUnit.AnimatedAction action { get; private set; }
 
+	// Both sides of a melee round use the attack timing and sound. Keep the
+	// defender's role available to sprite sets with a separate guard pose.
+	public MapUnit.AnimatedAction MediaAction => action == MapUnit.AnimatedAction.DEFEND
+		? MapUnit.AnimatedAction.ATTACK1 : action;
+
 	public C7Animation(AnimationManager civ3AnimData, MapUnit unit, MapUnit.AnimatedAction action) {
 		this.animationManager = civ3AnimData;
 		this.folderPath = "Art/Units/" + unit.GetArtName();
@@ -327,11 +332,11 @@ public partial class C7Animation {
 	}
 
 	public Util.FlicSheet getFlicSheet() {
-		return animationManager.getFlicSheet(folderPath, getINIData(), action);
+		return animationManager.getFlicSheet(folderPath, getINIData(), MediaAction);
 	}
 
 	public void loadSpriteAnimation() {
-		this.animationManager.LoadAnimation(this.unit, this.action);
+		this.animationManager.LoadAnimation(this.unit, MediaAction);
 	}
 
 	public void loadEffectAnimation() {
@@ -340,7 +345,7 @@ public partial class C7Animation {
 	}
 
 	public void playSound() {
-		animationManager.playSound(folderPath, getINIData(), action);
+		animationManager.playSound(folderPath, getINIData(), MediaAction);
 	}
 
 	public double getDuration() {

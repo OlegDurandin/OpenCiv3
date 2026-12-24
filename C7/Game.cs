@@ -157,6 +157,10 @@ public partial class Game : Node {
 	Control Toolbar;
 	private bool IsMovingCamera;
 	private Vector2 OldPosition;
+	private const float CameraScrollSpeed = 600f;
+	private const float ScrollEdgeWidth = 10f;
+	private readonly HashSet<Key> cameraKeys = [];
+	private Vector2? mapPointer;
 
 	[Export]
 	private PopupOverlay popupOverlay;
@@ -404,8 +408,9 @@ public partial class Game : Node {
 			cityScreen.mapView = mapView;
 			cityScreen.citizenTypes = gameData.citizenTypes;
 
-			// Allow the domestic advisor to trigger popups.
+			// Allow the advisors to trigger popups.
 			advisor.domesticAdvisor.SetPopupOverlay(popupOverlay);
+			advisor.scienceAdvisor.TechnologyHelpRequested += popupOverlay.ShowTechnology;
 		});
 	}
 
@@ -673,6 +678,9 @@ public partial class Game : Node {
 
 	public override void _Process(double delta) {
 		ProcessActions();
+		ProcessCameraScrolling(delta);
+		if (rallyCity != null && (HasVisibleModal() || CurrentState != GameState.PlayerTurn || rallyCity.owner != controller))
+			CancelRallyPoint();
 
 		if (!EngineStorage.HasPendingAnimations())
 			EngineStorage.ProcessNextMessageToEngine();
@@ -846,12 +854,79 @@ public partial class Game : Node {
 		mapView.setCameraZoomFromMiddle(value);
 	}
 
+	public override void _Notification(int what) {
+		if (what == NotificationWMMouseExit || what == NotificationWMWindowFocusOut)
+			mapPointer = null;
+		if (what == NotificationWMWindowFocusOut) {
+			cameraKeys.Clear();
+			IsMovingCamera = false;
+		}
+	}
+
+	private void ProcessCameraScrolling(double delta) {
+		if (mapPointer == null && cameraKeys.Count == 0)
+			return;
+
+		Viewport viewport = GetViewport();
+		if (CurrentState != GameState.PlayerTurn || HasVisibleModal() || !GetWindow().HasFocus()
+				|| viewport.GuiGetFocusOwner() is LineEdit or TextEdit) {
+			cameraKeys.Clear();
+			mapPointer = null;
+			return;
+		}
+
+		if (IsMovingCamera || Input.GetMouseButtonMask() != 0)
+			return;
+
+		Vector2 pointer = mapPointer ?? viewport.GetMousePosition();
+		Vector2 direction = Vector2.Zero;
+		if (cameraKeys.Count > 0) {
+			if (cameraKeys.Contains(Key.Left)) direction.X--;
+			if (cameraKeys.Contains(Key.Right)) direction.X++;
+			if (cameraKeys.Contains(Key.Up)) direction.Y--;
+			if (cameraKeys.Contains(Key.Down)) direction.Y++;
+		} else {
+			Rect2 bounds = viewport.GetVisibleRect();
+			if (!bounds.HasPoint(pointer))
+				return;
+			if (pointer.X < bounds.Position.X + ScrollEdgeWidth) direction.X--;
+			if (pointer.X >= bounds.End.X - ScrollEdgeWidth) direction.X++;
+			if (pointer.Y < bounds.Position.Y + ScrollEdgeWidth) direction.Y--;
+			if (pointer.Y >= bounds.End.Y - ScrollEdgeWidth) direction.Y++;
+		}
+
+		if (direction == Vector2.Zero)
+			return;
+
+		Vector2 before = mapView.cameraLocation;
+		mapView.moveCamera(direction.Normalized() * CameraScrollSpeed * (float)Math.Min(delta, 0.05));
+		if (before != mapView.cameraLocation)
+			UpdatePointerTarget(pointer);
+	}
+
 	public override void _Input(InputEvent @event) {
+		// Only motion that reaches the map in _UnhandledInput can start edge scrolling.
+		if (@event is InputEventMouseMotion)
+			mapPointer = null;
+		if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false })
+			IsMovingCamera = false;
+		if (@event is InputEventKey { Pressed: false } released)
+			cameraKeys.Remove(released.Keycode);
+
 		if ((HasVisibleModal() && !IsModalSwitchEvent(@event)) || CurrentState == GameState.ComputerTurn) {
 			return;
 		}
 
 		if (@event is InputEventKey e && e.Pressed && !e.IsAction(C7Action.UnitGoto)) {
+			if (e.Keycode is Key.Left or Key.Right or Key.Up or Key.Down
+					&& !e.ShiftPressed && !e.CtrlPressed && !e.AltPressed && !e.MetaPressed) {
+				if (GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit)) {
+					if (!e.Echo)
+						cameraKeys.Add(e.Keycode);
+					GetViewport().SetInputAsHandled();
+				}
+				return;
+			}
 			this.SetGotoMode(false);
 		}
 	}
@@ -875,6 +950,7 @@ public partial class Game : Node {
 		if (@event is InputEventMouseButton eventMouseButton) {
 			HandleMouseButtonInput(eventMouseButton);
 		} else if (@event is InputEventMouseMotion eventMouseMotion) {
+			mapPointer = eventMouseMotion.Position;
 			HandleMouseMotionInput(eventMouseMotion);
 		} else if (@event is InputEventKey eventKeyDown && eventKeyDown.Pressed) {
 			HandleKeyboardInput(eventKeyDown);
@@ -906,6 +982,18 @@ public partial class Game : Node {
 
 	private void HandleLeftMouseButton(InputEventMouseButton eventMouseButton) {
 		GetViewport().SetInputAsHandled();
+		if (rallyCity != null) {
+			if (eventMouseButton.Pressed) {
+				Tile target = PositionToTile(eventMouseButton.Position);
+				if (Tile.IsTileValid(target) && rallyCity.SetRallyPoint(target, rallyContinent)) {
+					new MsgShowTemporaryPopup(controller.id, Tr("Rally point set"), target).send();
+					CancelRallyPoint();
+				} else {
+					rallyHint.Text = Tr("Choose a known friendly or neutral tile. Esc cancels.");
+				}
+			}
+			return;
+		}
 		Control uiHover = GetViewport().GuiGetHoveredControl();
 		// Can't drag the map when the mouse is over a ui element
 		if (eventMouseButton.IsPressed() && uiHover is not TextureButton) {
@@ -1000,7 +1088,50 @@ public partial class Game : Node {
 		SelectUnit(unit, screenPos);
 	}
 
+	private City rallyCity;
+	private bool rallyContinent;
+	private Label rallyHint;
+
+	public void ShowCityOrders(City city) {
+		ShowCityScreenForCity(EngineStorage.gameData, city);
+		cityScreen.ShowProductionMenu();
+	}
+
+	public void PickRallyPoint(City city, bool continent) {
+		CancelRallyPoint();
+		SetGotoMode(false);
+		setBombard(null);
+		IsMovingCamera = false;
+		rallyCity = city;
+		rallyContinent = continent;
+		rallyHint = new Label {
+			Text = continent ? Tr("Choose a rally point for this continent. Esc cancels.")
+				: TrFormat("Choose a rally point for {0}. Esc cancels.", city.name),
+			HorizontalAlignment = HorizontalAlignment.Center,
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		var box = new StyleBoxFlat { BgColor = new Color("fff0cb"), BorderColor = new Color("8c794f") };
+		box.SetBorderWidthAll(2);
+		box.SetContentMarginAll(8);
+		rallyHint.AddThemeStyleboxOverride("normal", box);
+		rallyHint.AddThemeColorOverride("font_color", new Color("372c1e"));
+		GetNode("CanvasLayer").AddChild(rallyHint);
+		rallyHint.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+		rallyHint.GrowHorizontal = Control.GrowDirection.Both;
+		rallyHint.Position += new Vector2(0, 68);
+	}
+
+	private void CancelRallyPoint() {
+		rallyCity = null;
+		rallyHint?.QueueFree();
+		rallyHint = null;
+	}
+
 	private void HandleRightMouseButton(InputEventMouseButton eventMouseButton) {
+		if (rallyCity != null) {
+			CancelRallyPoint();
+			return;
+		}
 		this.SetGotoMode(false);
 
 		Tile tile = PositionToTile(eventMouseButton.Position);
@@ -1080,10 +1211,16 @@ public partial class Game : Node {
 			GetViewport().SetInputAsHandled();
 			mapView.cameraLocation += OldPosition - eventMouseMotion.Position;
 			OldPosition = eventMouseMotion.Position;
-		} else if (gotoInfo != null) {
-			gotoInfo = GetGotoInfo(eventMouseMotion.Position);
+		} else {
+			UpdatePointerTarget(eventMouseMotion.Position);
+		}
+	}
+
+	private void UpdatePointerTarget(Vector2 position) {
+		if (gotoInfo != null) {
+			gotoInfo = GetGotoInfo(position);
 		} else if (bombardInfo != null) {
-			bombardInfo.mouseTile = PositionToTile(eventMouseMotion.Position);
+			bombardInfo.mouseTile = PositionToTile(position);
 		}
 	}
 
@@ -1315,6 +1452,11 @@ public partial class Game : Node {
 	}
 
 	private void ProcessAction(string currentAction) {
+		if (rallyCity != null) {
+			if (currentAction == C7Action.Escape) CancelRallyPoint();
+			return;
+		}
+
 		if (currentAction == C7Action.Escape && interactablePopUpController.Visible) {
 			interactablePopUpController.Visible = false;
 			return;
@@ -1335,7 +1477,7 @@ public partial class Game : Node {
 		}
 
 		if (currentAction == C7Action.Escape && cityScreen.Visible) {
-			cityScreen.Hide();
+			if (!cityScreen.CloseProductionMenu()) cityScreen.Hide();
 			return;
 		}
 

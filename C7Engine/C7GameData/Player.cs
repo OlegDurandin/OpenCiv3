@@ -102,6 +102,8 @@ namespace C7GameData {
 		// The tech the player is currently researching.
 		public ID currentlyResearchedTech { get; private set; }
 
+		public List<ProductionOrder> productionPlan = [];
+
 		// A queue of technologies the player has specified they want to research
 		public Queue<Tech> ResearchQueue { get; private set; } = new();
 
@@ -606,6 +608,10 @@ namespace C7GameData {
 				beakersPerTurn += city.CurrentCommerceYield().beakers;
 			}
 
+			return EstimateTurnsToResearch(gameData, tech, beakersPerTurn);
+		}
+
+		internal int EstimateTurnsToResearch(GameData gameData, Tech tech, int beakersPerTurn) {
 			if (beakersPerTurn == 0) {
 				// No research is happening.
 				return int.MaxValue;
@@ -794,7 +800,7 @@ namespace C7GameData {
 		//    and Play the World, and 2 turns in Conquests. For non-Religious
 		//    civilizations, the formula is: 1 (2 for Conquests) + random number
 		//    between 1-4 + number between 0-3 depending on size of your empire.
-		public int GetTurnsOfAnarchyForTransition(GameData gameData) {
+		public int GetTurnsOfAnarchyForTransition(GameData gameData, bool longest = false) {
 			if (IsReligious()) {
 				return 2;
 			}
@@ -802,7 +808,7 @@ namespace C7GameData {
 			// We add Next(3)+Next(3) to roughly approximate a normal
 			// distribution. With the base of 2, this gets us a random value
 			// between 2 and 6.
-			int randomPortion = 2 + GameData.rng.Next(3) + GameData.rng.Next(3);
+			int randomPortion = longest ? 6 : 2 + GameData.rng.Next(3) + GameData.rng.Next(3);
 
 			// Now we use the OCN to determine the city factor, which is between
 			// 0 and 3. This means that sprawling empires will have longer
@@ -1065,7 +1071,10 @@ namespace C7GameData {
 			return true;
 		}
 
-		public (int, int, int) TotalUnitsAllowedUnitsAndSupportCostRaw() {
+		public (int, int, int) TotalUnitsAllowedUnitsAndSupportCostRaw() => TotalUnitsAllowedUnitsAndSupportCostRaw(government);
+
+		// Compare governments without changing the player's actual government.
+		internal (int, int, int) TotalUnitsAllowedUnitsAndSupportCostRaw(Government government) {
 			int freeUnits = 0;
 
 			Difficulty difficulty = EngineStorage.gameData.gameDifficulty;

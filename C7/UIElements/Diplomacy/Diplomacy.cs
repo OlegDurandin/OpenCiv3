@@ -26,10 +26,12 @@ public partial class Diplomacy : CenterContainer {
 	private void RemoveOtherScreens() {
 		if (talkScreen != null) {
 			RemoveChild(talkScreen);
+			talkScreen.QueueFree();
 			talkScreen = null;
 		}
 		if (dealScreen != null) {
 			RemoveChild(dealScreen);
+			dealScreen.QueueFree();
 			dealScreen = null;
 		}
 	}
