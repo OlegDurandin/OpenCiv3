@@ -470,6 +470,9 @@ namespace C7Engine {
 		}
 
 		private static float ScoreBuilding(ProducibleStats stats, City city, Player player, Building building) {
+			// A routine local build choice must not move the empire's capital.
+			if (building.isCenterOfEmpire && player.cities.Any(c => c.IsCapital()))
+				return int.MinValue;
 			if (Forbidden(player, building)) {
 				return int.MinValue;
 			}

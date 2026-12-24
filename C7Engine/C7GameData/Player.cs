@@ -1170,19 +1170,18 @@ namespace C7GameData {
 			citiesWithCorruptionWonders.Clear();
 			citiesWithCorruptionWonders.AddRange(CorruptionCenters(government));
 
-			// Order the cities by distance to the capital, using OrderBy to get
-			// a stable sort (https://stackoverflow.com/a/148123). We want a
-			// stable sort, because if two cities are the same distance from the
-			// capital, the tiebreaker is city age (which we don't track yet) and
-			// then order in the database, which a stable sort gives us.
-			//
-			// TODO: track city age.
+			// Conquests breaks distance ties by date of founding, then database
+			// order. Acquired cities are appended to the owner's list, so its
+			// order can differ from both. Undated scenario towns predate play.
 			City capital = cities.Find(x => x.IsCapital());
 			if (capital == null) {
 				capital = cities[0];
 			}
 			float empireOptimalCities = GetAdjustedOptimalCityNumber(gameData);
-			List<City> citiesInRankOrdering = cities.OrderBy(x => x.location.RankDistanceTo(capital.location)).ToList();
+			List<City> citiesInRankOrdering = cities.OrderBy(x => x.location.RankDistanceTo(capital.location))
+				.ThenBy(x => x.foundedTurn ?? int.MinValue)
+				.ThenBy(x => x.id.GetN)
+				.ToList();
 			for (int i = 0; i < citiesInRankOrdering.Count; ++i) {
 				citiesInRankOrdering[i].rankIndex = i;
 

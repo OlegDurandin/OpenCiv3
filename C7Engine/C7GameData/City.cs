@@ -406,6 +406,21 @@ namespace C7GameData {
 				SpaceRace.OnPartBuilt(gameData, this, part);
 			} else if (producedItem is Building building) {
 				AddBuilding(building);
+				if (building.isCenterOfEmpire) {
+					// Completing a Palace relocates the capital. The old city's
+					// accumulated culture stays there, as do any small wonders.
+					foreach (City other in owner.cities.Where(c => c != this)) {
+						other.capital = false;
+						foreach (CityBuilding old in other.constructed_buildings.Where(cb => cb.building.isCenterOfEmpire).ToList())
+							other.RemoveBuilding(old);
+					}
+					capital = true;
+					gameData.InvalidateCachedTradeNetwork();
+				}
+				if (building.isCenterOfEmpire || building.IsActiveCorruptionWonder(owner, owner.government))
+					owner.DoCorruptionCalculations(gameData);
+				else if (building.reducesCorruption && owner.citiesWithCorruptionWonders.Count > 0)
+					CalculateCorruption(gameData);
 
 				// If we completed a great wonder, mark it as completed so no
 				// other civ can build it. If any other cities are building the

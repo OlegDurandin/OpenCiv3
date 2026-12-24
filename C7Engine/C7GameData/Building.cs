@@ -360,7 +360,7 @@ namespace C7GameData {
 				return false;
 			}
 
-			if (isCenterOfEmpire && city.IsCapital()) {
+			if (isCenterOfEmpire && (city.IsCapital() || city.owner.IsProducing(this, excludedCity: city))) {
 				return false;
 			}
 
