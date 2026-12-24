@@ -21,6 +21,7 @@ namespace C7Engine {
 			bool inExpansionPhase,
 			PlayerCommerceBreakdown budget,
 			CityRole role,
+			VictoryPlan victory,
 			int projectedSupport,
 			bool needsReinforcements,
 			bool crowdsOutResearch
@@ -240,6 +241,14 @@ namespace C7Engine {
 				&& !unit.isWorker && !unit.isSettler && !unit.isKing && !unit.isLeader
 				&& (!plan.Overseas || unit.actions.Contains(UnitAction.Load))) {
 				score += 16;
+			}
+
+			if (cityGuarded && !isSettler && !isWorker && unit != stats.expeditionOrder && !hasUnescortedSettler) {
+				if (stats.victory.Aim == VictoryAim.Military && unit.IsLandUnit()
+						&& unit.attack == stats.bestAttack && unit.attack >= unit.defense)
+					score += 14;
+				if (stats.victory.ProtectLead && !atWar && !stats.needsReinforcements)
+					score -= 20;
 			}
 
 			// Dedicated artillery has no melee stats. Budget one gun per four
@@ -519,6 +528,7 @@ namespace C7Engine {
 				score += (city.residents.Count / 5) * (atWar ? 3 : 1);
 			}
 
+			score += stats.victory.BuildingBonus(city, building);
 			score += CultureScore(city, player, building);
 			score += SpaceRaceScore(player, building);
 
@@ -627,6 +637,7 @@ namespace C7Engine {
 			int recruits = 1 + CountInProduction(player, city, _ => true);
 			ProducibleStats stats = new() {
 				role = DomesticAI.RoleFor(city),
+				victory = VictoryPlan.Evaluate(player, EngineStorage.gameData),
 				projectedSupport = player.TotalUnitsAllowedUnitsAndSupportCostRaw(player.government, recruits).Item3,
 				numberOfReachableOpenCitySpots = NumberOfReachableOpenCitySpots(city),
 				budget = city.owner.AggregateFlows(),

@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 using C7Engine;
+using C7Engine.AI;
 using C7Engine.AI.StrategicAI;
 using C7GameData;
 using C7GameData.AIData;
@@ -61,6 +62,44 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.Equal(objective.id, us.campaign.Objective);
 		Assert.Equal(home.id, us.campaign.Muster);
 		Assert.True(us.IsAtPeaceWith(enemy));
+	}
+
+	[Fact]
+	public void CulturalFinishCancelsPreparationsWithoutDeclaringWar() {
+		Prepare();
+		game.victoryConditions.AllowCulturalVictory = true;
+		if (!game.victories.Any(v => v is CulturalVictory))
+			game.victories.Add(new CulturalVictory());
+		home.perPlayerCulture[us] = game.rules.OneCityCultureWin - 1;
+		var plan = VictoryPlan.Evaluate(us, game);
+		Assert.Equal(VictoryAim.Culture, plan.Aim);
+		Assert.Same(home, plan.Focus);
+		Assert.True(plan.ProtectLead);
+		var temple = game.Buildings.Single(b => b.name == "Temple");
+		Assert.True(plan.BuildingBonus(home, temple) > plan.BuildingBonus(rear, temple));
+		game.turn += 6;
+		CampaignAI.Review(us, game);
+		Assert.Null(us.campaign);
+		Assert.True(us.IsAtPeaceWith(enemy));
+		home.UpdateCultureAndCheckForExpansion();
+		TurnHandling.CheckVictory(game);
+		Assert.Same(us, game.winner);
+		Assert.Contains(EngineStorage.messagesToUI, m => m is MsgVictory v && v.victory is CulturalVictory);
+	}
+
+	[Fact]
+	public void MilitaryGoalRequiresAnEnabledVictoryAndAContact() {
+		us.eraCivilopediaName = EraUtils.MODERN_ERA_CVLPD;
+		game.victoryConditions = new VictoryConditions { AllowConquestVictory = true };
+		Assert.Equal(VictoryAim.Military, VictoryPlan.Evaluate(us, game).Aim);
+		Prepare();
+		Assert.False(us.campaign.Launched);
+		us.campaign = null;
+		game.victoryConditions.AllowConquestVictory = false;
+		Assert.Equal(VictoryAim.Balanced, VictoryPlan.Evaluate(us, game).Aim);
+		game.victoryConditions.AllowConquestVictory = true;
+		us.playerRelationships.Clear();
+		Assert.Equal(VictoryAim.Balanced, VictoryPlan.Evaluate(us, game).Aim);
 	}
 
 	[Fact]

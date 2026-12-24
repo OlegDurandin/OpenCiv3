@@ -18,6 +18,9 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 	public async Task EightPlayersCompleteFiveHundredTurns() {
 		Skip.IfNot(int.TryParse(Environment.GetEnvironmentVariable("OC3_ARCHIPELAGO_SEED"), out int seed),
 			"Set OC3_ARCHIPELAGO_SEED to run a long AI game.");
+		// Optional OC3_LANDFORM=Continents or Pangaea exercises land campaigns.
+		var landform = Enum.Parse<WorldCharacteristics.Landform>(
+			Environment.GetEnvironmentVariable("OC3_LANDFORM") ?? "Archipelago");
 		var mode = GameMode.Load(PathUtils.GameModesDir, new GameMode.Config("civ3"));
 		var save = mode.GetSave();
 		save.Seed = seed;
@@ -26,7 +29,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			playerCivilization = save.Civilizations.First(c => !c.isBarbarian),
 			difficulty = save.Difficulties[2],
 			worldCharacteristics = new WorldCharacteristics {
-				landform = WorldCharacteristics.Landform.Archipelago,
+				landform = landform,
 				oceanCoverage = WorldCharacteristics.OceanCoverage.Percent_70,
 				age = WorldCharacteristics.Age.Billion_4,
 				climate = WorldCharacteristics.Climate.Normal,
@@ -77,7 +80,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		var governments = new Dictionary<Government, (int turns, int deficits, long support, long research)>();
 		long shortfall = 0, luxuryRates = 0, paidSupport = 0;
 		long support = 0, maintenance = 0, outputValue = 0, corruption = 0;
-		output.WriteLine($"Seed {save.Seed}, {starts.Values.Distinct().Count()} starting landmasses");
+		var goals = new Dictionary<VictoryAim, int>();
+		output.WriteLine($"Seed {save.Seed}, {landform}, {starts.Values.Distinct().Count()} starting landmasses");
 		TurnHandling.InitTurnData();
 		await TurnHandling.AdvanceTurn();
 		// Keep the 500-turn economic benchmark comparable. A full game
@@ -111,6 +115,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				var network = game.GetTradeNetwork();
 				foreach (var p in players) {
 					if (p.cities.Count == 0) continue;
+					var goal = VictoryPlan.Evaluate(p, game).Aim;
+					goals[goal] = goals.GetValueOrDefault(goal) + 1;
 					var flows = p.AggregateFlows();
 					budgets++;
 					if (p.gold + flows.Netflows() < 0) insolvent++;
@@ -213,6 +219,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		}
 		if (full)
 			Assert.NotNull(game.winner);
+		foreach (var (goal, count) in goals)
+			output.WriteLine($"Goal {goal}: {count} observations (every ten turns)");
 		output.WriteLine($"Final turn {game.turn}: {game.cities.Count(c => c.ProductionMultiplier() > 1)} industrial cities, "
 			+ $"{game.mapUnits.Count(u => ModernizationAI.Fighter(u.unitType))} fighters, "
 			+ $"{game.mapUnits.Count(u => ModernizationAI.Bomber(u.unitType))} bombers, "

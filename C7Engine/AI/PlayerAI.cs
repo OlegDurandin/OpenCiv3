@@ -67,6 +67,7 @@ namespace C7Engine {
 				AttemptResourceTrades(player, gameData);
 			}
 
+			VictoryPlan.Evaluate(player, gameData).ScheduleLaunch(player, gameData);
 			MaybeUpgradeUnits(player, gameData);
 			await DoUnitActions(player);
 			PillageEnemySquares(player);
@@ -358,21 +359,13 @@ namespace C7Engine {
 		// one to spare: for one of ours if we have one they lack, topped up
 		// with gold, or else for gold. One deal a turn.
 		public static void AttemptResourceTrades(Player us, GameData gameData) {
-			foreach (Player them in gameData.players) {
-				if (them == us || them.isHuman || them.isBarbarians || them.defeated || !them.isIncludedInGame) {
-					continue;
-				}
-				if (!us.playerRelationships.ContainsKey(them.id) || AtWar(us, them)) {
-					continue;
-				}
-
-				Resource wanted = Trade.ResourcesFor(gameData, them, us)
-					.OrderByDescending(r => r.Category == ResourceCategory.STRATEGIC)
-					.FirstOrDefault();
-				if (wanted == null) {
-					continue;
-				}
-
+			var priorities = VictoryPlan.Evaluate(us, gameData).PriorityResources(us, gameData);
+			var offers = gameData.GetKnownRivals(us)
+				.Where(p => !p.isHuman && p.isIncludedInGame && !AtWar(us, p))
+				.SelectMany(p => Trade.ResourcesFor(gameData, p, us).Select(resource => (seller: p, resource)))
+				.OrderByDescending(pair => priorities.Contains(pair.resource))
+				.ThenByDescending(pair => pair.resource.Category == ResourceCategory.STRATEGIC);
+			foreach (var (them, wanted) in offers) {
 				TradeOffer weWant = new();
 				weWant.resources.Add(wanted);
 				TradeOffer weGive = new();

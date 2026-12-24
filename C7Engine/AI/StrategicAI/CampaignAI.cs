@@ -24,6 +24,13 @@ internal static class CampaignAI {
 		if (plan == null && us.turnsUntilPriorityReevaluation > 0) {
 			return;
 		}
+		var victory = VictoryPlan.Evaluate(us, game);
+		// Avoid opening a new front near a launch or a cultural victory.
+		// Existing wars continue to receive normal combat orders.
+		if (victory.ProtectLead && plan?.Launched != true) {
+			us.campaign = null;
+			return;
+		}
 		if (plan != null) {
 			Player enemy = game.GetPlayer(plan.Enemy);
 			City target = enemy?.cities.Find(c => c.id == plan.Objective);
@@ -67,7 +74,7 @@ internal static class CampaignAI {
 		if (game.turn < 100 - 15 * us.civilization.aggression && UtilityCalculations.CalculateAvailableLandScore(us) > 0) {
 			return;
 		}
-		us.campaign = Choose(us, game);
+		us.campaign = Choose(us, game, victory.Aim == VictoryAim.Military);
 		if (us.campaign != null) {
 			Log.Information("{Player} prepares for war against {Enemy} from {Muster} to take {Objective}",
 				us, us.campaign.Enemy, us.campaign.Muster, us.campaign.Objective);
@@ -100,7 +107,7 @@ internal static class CampaignAI {
 
 	private static double RequiredOdds(Player us) => 1.15 - 0.1 * us.civilization.aggression;
 
-	private static CampaignPlan Choose(Player us, GameData game) {
+	private static CampaignPlan Choose(Player us, GameData game, bool militaryVictory) {
 		var options = new List<(City muster, City target, double score, bool overseas)>();
 		foreach (Player enemy in game.GetKnownRivals(us).Where(p => CanTarget(us, p, game))) {
 			double odds = Odds(us, enemy, game);
@@ -111,6 +118,10 @@ internal static class CampaignAI {
 				+ Math.Clamp(Attitude.Points(us, enemy, game), -8, 8) + 2 * us.civilization.aggression;
 			foreach (var target in enemy.cities.Where(c => us.tileKnowledge.isTileKnown(c.location))) {
 				double value = appeal + (target.capital ? 3 : 0) - LandWarAI.Resistance(us, target.location, null) / 4;
+				// Favor visible population centers and known capitals, while
+				// retaining the diplomatic, strength and route checks.
+				if (militaryVictory && us.tileKnowledge.isActiveTile(target.location))
+					value += Math.Min(8, target.residents.Count) + (target.capital ? 4 : 0);
 				foreach (City muster in us.cities) {
 					bool overseas = target.location.continent != muster.location.continent;
 					int distance = muster.location.DistanceTo(target.location);

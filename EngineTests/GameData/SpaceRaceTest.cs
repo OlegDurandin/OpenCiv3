@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using C7Engine;
 using C7Engine.AI;
+using C7Engine.AI;
 using C7GameData;
 using C7GameData.Save;
 using EngineTests.Utils;
@@ -60,6 +61,80 @@ public class SpaceRaceTest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		city.itemBeingProduced = building;
 		city.SetStoredShields(city.owner.ShieldCost(building));
 		city.HandleCityProduction(gameData);
+	}
+
+	[Fact]
+	public void TheAiResearchesAnIndirectPrerequisiteOfItsLastPart() {
+		racer.isHuman = false;
+		racer.eraCivilopediaName = EraUtils.MODERN_ERA_CVLPD;
+		var part = Parts.Single(p => p.requiredTech.Name == "Robotics");
+		racer.spaceshipParts.AddRange(Parts.Where(p => p != part).Select(p => p.name));
+		var prerequisite = part.requiredTech.Prerequisites.First();
+		var unrelated = gameData.techs.Single(t => t.Name == "Free Artistry");
+		racer.knownTechs.Remove(part.requiredTech.id);
+		racer.knownTechs.Remove(prerequisite.id);
+		racer.knownTechs.Remove(unrelated.id);
+		var plan = VictoryPlan.Evaluate(racer, gameData);
+		Assert.Equal(VictoryAim.Space, plan.Aim);
+		Assert.True(plan.ProtectLead);
+		Assert.Contains(prerequisite, plan.ResearchPath(racer, gameData));
+		Assert.DoesNotContain(unrelated, plan.ResearchPath(racer, gameData));
+		Assert.Same(prerequisite, DomesticAI.ChooseResearch(racer, gameData, [unrelated, prerequisite]));
+		gameData.victoryConditions.AllowSpaceRaceVictory = false;
+		Assert.Equal(VictoryAim.Balanced, VictoryPlan.Evaluate(racer, gameData).Aim);
+	}
+
+	[Fact]
+	public void TradePrioritiesFollowUnfinishedComponentsAndIgnoreHumanOrders() {
+		var last = Parts.Single(p => p.name == "SS Exterior Casing");
+		racer.spaceshipParts.AddRange(Parts.Where(p => p != last).Select(p => p.name));
+		Assert.Equal(VictoryAim.Balanced, VictoryPlan.Evaluate(racer, gameData).Aim);
+		racer.isHuman = false;
+		var plan = VictoryPlan.Evaluate(racer, gameData);
+		Assert.True(plan.PriorityResources(racer, gameData).SetEquals(last.requiredResources));
+		racer.spaceshipParts.Add(last.name);
+		Assert.Empty(plan.PriorityResources(racer, gameData));
+	}
+
+	[Fact]
+	public void ParallelConstructionRespectsOrdersAndDoesNotDuplicateParts() {
+		racer.isHuman = false;
+		racer.gold = 1000;
+		var aluminum = gameData.Resources.Single(r => r.Key == "Aluminum");
+		foreach (var city in racer.cities) {
+			city.location.Resource = aluminum;
+			city.AddUnit(gameData.unitPrototypes.Single(t => t.name == "Infantry"), gameData);
+			city.SetItemBeingProduced(gameData.Inflows.First());
+		}
+		gameData.InvalidateCachedTradeNetwork();
+		capital.SetStoredShields(5);
+		var plan = VictoryPlan.Evaluate(racer, gameData);
+		plan.ScheduleLaunch(racer, gameData);
+		Assert.IsType<Inflow>(capital.itemBeingProduced);
+		Assert.NotNull(Assert.IsType<Building>(factory.itemBeingProduced).spaceshipPart);
+		capital.SetStoredShields(0);
+		plan.ScheduleLaunch(racer, gameData);
+		Assert.NotNull(Assert.IsType<Building>(capital.itemBeingProduced).spaceshipPart);
+		Assert.NotSame(factory.itemBeingProduced, capital.itemBeingProduced);
+	}
+
+	[Fact]
+	public void AiPaysForTheLastLegalComponentAndLaunches() {
+		racer.isHuman = false;
+		racer.government = gameData.governments.Single(g => g.name == "Republic");
+		racer.gold = 5000;
+		var part = Parts.First();
+		racer.spaceshipParts.AddRange(Parts.Skip(1).Select(p => p.name));
+		capital.SetItemBeingProduced(part);
+		capital.SetStoredShields(10);
+		capital.location.Resource = Assert.Single(part.requiredResources);
+		gameData.InvalidateCachedTradeNetwork();
+		int price = capital.GetHurryProductionDetails().goldCost;
+		Assert.True(price > 0);
+		VictoryPlan.Evaluate(racer, gameData).ScheduleLaunch(racer, gameData);
+		Assert.Equal(5000 - price, racer.gold);
+		capital.HandleCityProduction(gameData);
+		Assert.Same(racer, gameData.winner);
 	}
 
 	[Fact]

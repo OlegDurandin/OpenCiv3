@@ -45,6 +45,8 @@ internal static class DomesticAI {
 
 		bool war = player.campaign != null || PlayerRelationship.IsInAnyWar(player, game.players);
 		bool treasuryLow = player.gold < player.cities.Count * 5;
+		var victory = VictoryPlan.Evaluate(player, game);
+		var path = victory.ResearchPath(player, game);
 		double Score(Tech tech) {
 			var effects = new TechEffects(game, tech, player.civilization);
 			double value = tech.RequiredForEraAdvancement ? 10 : 6;
@@ -75,6 +77,7 @@ internal static class DomesticAI {
 			if (effects.Buildings.Any(b => b.spaceshipPart != null) && SpaceRace.Enabled(game))
 				value += 12;
 			value += ModernizationAI.Research(player, effects, war);
+			value += victory.ResearchBonus(tech, effects, path);
 			if (effects.Governments.Any(g => !g.transitionType && !g.hasTilePenalty))
 				value += player.government?.hasTilePenalty == true ? 14 : 4;
 
