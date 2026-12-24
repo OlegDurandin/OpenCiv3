@@ -54,7 +54,12 @@ internal sealed partial class NavalWarAI {
 			if (CanInvade(port, target, ship.unitType) && fleet.Route(ship, [port.location]) is TilePath route) {
 				await fleet.Sail(ship, route);
 				seats -= ship.FreeCapacity();
-				if (seats <= 0) return true;
+				if (seats <= 0) {
+					// Bring protection to the embarkation port during preparation.
+					// Do not delay a viable invasion for a ship we don't have.
+					await fleet.SendEscort(port.owner.units, port.location, preparing: true);
+					return true;
+				}
 			}
 		}
 		return false;
@@ -71,7 +76,9 @@ internal sealed partial class NavalWarAI {
 		if (!war && player.campaign == null) {
 			await plan.DispatchSettlers(ships);
 		}
-		foreach (var ship in ships.Where(s => Transport(s.unitType) && !assigned.Contains(s) && (war || !s.IsEmpty()))
+		// Empty ships at sea can cover a convoy before returning for more troops.
+		foreach (var ship in ships.Where(s => Transport(s.unitType) && !assigned.Contains(s)
+				&& (!s.IsEmpty() || (war && s.location.cityAtTile?.owner == player)))
 				.OrderByDescending(s => s.unitType.canCarryFootUnitsOnly)) {
 			await plan.TransportTroops(ship);
 		}
@@ -127,9 +134,9 @@ internal sealed partial class NavalWarAI {
 		return null;
 	}
 
-	private async Task Sail(MapUnit ship, TilePath path, bool attack = false) {
+	private async Task Sail(MapUnit ship, TilePath path, bool attack = false, int maxSteps = int.MaxValue) {
 		Assign(ship);
-		foreach (Tile step in path.path) {
+		foreach (Tile step in path.path.Take(maxSteps)) {
 			if (!ship.movementPoints.canMove || ship.RisksSinkingAt(step)) {
 				break;
 			}
@@ -277,7 +284,14 @@ internal sealed partial class NavalWarAI {
 		if (cargo.Count == 0) {
 			return;
 		}
-		await Sail(ship, path);
+		// Keep a faster transport within reach of its escort. Only slow
+		// down for a warship sharing the route, never for a stranded ship.
+		int pace = ship.location.unitsOnTile.Where(u => u.owner == player && Warship(u.unitType)
+				&& !u.IsLoaded() && !u.unitType.immobile && !assigned.Contains(u) && u.movementPoints.canMove
+				&& path.path.Take((int)System.Math.Ceiling(u.movementPoints.remaining))
+					.All(t => !t.IsImpassableTo(u.unitType) && !u.RisksSinkingAt(t)))
+			.Select(u => (int)System.Math.Ceiling(u.movementPoints.remaining)).DefaultIfEmpty(int.MaxValue).Max();
+		await Sail(ship, path, maxSteps: pace);
 		if (ship.location == path.destination && player.tileKnowledge.isActiveTile(beach)
 			&& (beach.HasCity() || OpenBeach(beach)) && cargo.Any(u => u.movementPoints.canMove)) {
 			landings.Add((ship, beach, objective));
@@ -312,19 +326,21 @@ internal sealed partial class NavalWarAI {
 		city.neighbors.Values.Where(t => Tile.IsTileValid(t) && t.IsWater() && !t.isFreshWater
 			&& player.tileKnowledge.isTileKnown(t));
 
-	private async Task EscortConvoys(List<MapUnit> ships, List<MapUnit> escorts) {
-		// One escort per convoy, not one per transport. A decoy must not
-		// pull the whole screen away from a loaded invasion fleet.
-		var convoys = ships.Where(s => Transport(s.unitType) && !s.IsEmpty() && s.location.IsWater())
-			.GroupBy(s => s.location).OrderByDescending(g => g.Count());
-		foreach (var convoy in convoys) {
-			foreach (var escort in escorts.Where(s => !assigned.Contains(s)).OrderBy(s => s.location.DistanceTo(convoy.Key))) {
-				if (Route(escort, [convoy.Key]) is TilePath route) {
-					await Sail(escort, route);
-					await Fire(escort);
-					break;
-				}
-			}
+	private async Task SendEscort(IEnumerable<MapUnit> ships, Tile destination, bool preparing) {
+		// Prefer a dedicated warship that can reach the convoy this turn.
+		// An idle armed galley is useful before frigates are available.
+		var candidates = ships.Where(s => !assigned.Contains(s) && !s.IsLoaded() && !s.unitType.immobile
+				&& s.movementPoints.canMove && s.CanAttack()
+				&& (Warship(s.unitType) || (Transport(s.unitType) && s.IsEmpty())))
+			.OrderBy(s => s.location.DistanceTo(destination) > s.movementPoints.remaining)
+			.ThenByDescending(s => Warship(s.unitType))
+			.ThenBy(s => s.location.DistanceTo(destination));
+		foreach (var ship in candidates) {
+			if (Route(ship, [destination]) is not TilePath route) continue;
+			if (!preparing && Transport(ship.unitType) && route.PathLength() > ship.movementPoints.remaining) continue;
+			await Sail(ship, route);
+			if (!preparing) await Fire(ship);
+			break;
 		}
 	}
 
@@ -347,7 +363,20 @@ internal sealed partial class NavalWarAI {
 
 	private async Task DeployFleet(List<MapUnit> ships) {
 		var escorts = ships.Where(s => Warship(s.unitType) && !assigned.Contains(s) && s.movementPoints.canMove).ToList();
-		await EscortConvoys(ships, escorts);
+		var convoys = ships.Where(s => Transport(s.unitType) && !s.IsEmpty() && s.location.IsWater())
+			.GroupBy(s => s.location).OrderByDescending(g => g.Count());
+		foreach (var convoy in convoys) {
+			await SendEscort(ships, convoy.Key, preparing: false);
+		}
+		// Return unneeded transports for the next wave. Prefer the
+		// original staging port when it still serves the active campaign.
+		var pickups = ports.Where(p => targets.Any(t => t.continent != p.continent)).ToHashSet();
+		var muster = pickups.FirstOrDefault(p => p.cityAtTile.id == player.campaign?.Muster);
+		foreach (var ship in ships.Where(s => Transport(s.unitType) && s.IsEmpty() && !assigned.Contains(s)
+				&& s.location.IsWater() && s.movementPoints.canMove)) {
+			var home = (muster == null ? null : Route(ship, [muster])) ?? Route(ship, pickups);
+			if (home != null) await Sail(ship, home);
+		}
 		// Early fleets may only have galleys. Keep idle armed transports
 		// available for local interception without risking their passengers.
 		foreach (var ship in ships.Where(s => Transport(s.unitType) && s.IsEmpty() && !assigned.Contains(s)

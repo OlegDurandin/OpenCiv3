@@ -280,6 +280,58 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public async Task MobilizationRecallsAnEscortBeforeWarAndKeepsItAtThePort() {
+		PrepareCampaign();
+		Spawn(ai, "Galley", port);
+		Spawn(ai, "Swordsman", port);
+		Spawn(ai, "Swordsman", port);
+		ai.campaign = new(enemy.id, target.cityAtTile.id, port.cityAtTile.id, game.turn, true);
+		var frigate = game.unitPrototypes.First(p => p.name == "Frigate");
+		float before = ChooseProducible.Score(port.cityAtTile, ai, frigate);
+		var escort = Spawn(ai, "Frigate", channel);
+		Assert.True(before > ChooseProducible.Score(port.cityAtTile, ai, frigate));
+		var assigned = new System.Collections.Generic.HashSet<MapUnit>();
+		await CampaignAI.Muster(ai, assigned);
+		Assert.Same(port, escort.location);
+		Assert.Contains(escort, assigned);
+		Assert.True(ai.IsAtPeaceWith(enemy));
+	}
+
+	[Fact]
+	public async Task AnIdleArmedGalleyEscortsTheConvoyForSeveralTurns() {
+		Spawn(ai, "Spearman", port);
+		Spawn(ai, "Swordsman", port);
+		var loaded = Spawn(ai, "Galley", port);
+		var escort = Spawn(ai, "Galley", port);
+		for (int i = 0; i < 2; i++) {
+			loaded.OnBeginTurn();
+			escort.OnBeginTurn();
+			loaded.movementPoints.reset(2);
+			escort.movementPoints.reset(2);
+			await NavalWarAI.Execute(ai, await LandWarAI.Execute(ai));
+			Assert.False(loaded.IsEmpty());
+			Assert.True(escort.IsEmpty());
+			Assert.True(loaded.location.IsWater());
+			Assert.Same(loaded.location, escort.location);
+		}
+		await Orders();
+		Assert.True(loaded.IsEmpty());
+	}
+
+	[Fact]
+	public async Task ATransportDoesNotOutrunItsEscort() {
+		Spawn(ai, "Spearman", port);
+		Spawn(ai, "Swordsman", port);
+		var transport = Spawn(ai, "Galleon", port);
+		var escort = Spawn(ai, "Frigate", port);
+		escort.movementPoints.reset(2);
+		await NavalWarAI.Execute(ai, await LandWarAI.Execute(ai));
+		Assert.True(transport.location.IsWater());
+		Assert.Same(transport.location, escort.location);
+		Assert.Equal(2, transport.location.DistanceTo(port));
+	}
+
+	[Fact]
 	public async Task CrossesWithAnEscortThenHandsTheBeachheadToLandCommand() {
 		var guard = Spawn(ai, "Spearman", port);
 		var infantry = Spawn(ai, "Swordsman", port);

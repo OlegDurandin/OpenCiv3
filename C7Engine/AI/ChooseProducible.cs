@@ -320,6 +320,12 @@ namespace C7Engine {
 					&& EngineStorage.gameData.GetPlayer(plan.Enemy)?.cities.Find(c => c.id == plan.Objective) is City target
 					&& NavalWarAI.CanInvade(city, target.location, unit)) {
 					score += 38;
+				} else if (cityGuarded && NavalWarAI.Warship(unit) && !unit.immobile
+						&& (atWar || (preparing && plan.Overseas))
+						&& CountOwnedOrInProduction(player, city, NavalWarAI.Transport) > 0
+						&& CountOwnedOrInProduction(player, city, NavalWarAI.Warship) == 0) {
+					// Field the first escort before expanding an unprotected transport fleet.
+					score += 32;
 				} else if (unit == stats.expeditionOrder) {
 					score += 40;
 				} else if (atWar && cityGuarded && WantsShip(player, city, unit)) {

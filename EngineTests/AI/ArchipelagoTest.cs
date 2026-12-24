@@ -84,7 +84,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		var wars = new HashSet<(Player, Player)>();
 		var alliances = new HashSet<(Player, Player, ID, int)>();
 		int declarations = 0, peaceTreaties = 0;
-		int convoys = 0, escorted = 0, militaryLandings = 0, portPressure = 0;
+		int convoys = 0, escorted = 0, armedTransportCover = 0, militaryLandings = 0, portPressure = 0;
 		var embarked = new HashSet<ID>();
 		output.WriteLine($"Seed {save.Seed}, {landform}, {starts.Values.Distinct().Count()} starting landmasses");
 		TurnHandling.InitTurnData();
@@ -117,6 +117,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				embarked.UnionWith(cargo.Select(u => u.id));
 				convoys++;
 				if (tile.unitsOnTile.Any(u => u.owner == ship.owner && NavalWarAI.Warship(u.unitType))) escorted++;
+				else if (tile.unitsOnTile.Any(u => u.owner == ship.owner && NavalWarAI.Transport(u.unitType)
+					&& u.IsEmpty() && u.CanAttack())) armedTransportCover++;
 			}
 			// Snapshot each living pair once. Elimination isn't a peace treaty.
 			for (int i = 0; i < players.Count; i++) {
@@ -256,7 +258,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		}
 		if (full)
 			Assert.NotNull(game.winner);
-		output.WriteLine($"Fleet snapshots: {convoys} military transport turns, {escorted} escorted, "
+		output.WriteLine($"Fleet snapshots: {convoys} military transport turns, {escorted} with warships, {armedTransportCover} with spare armed transports, "
 			+ $"{militaryLandings} troops observed going ashore outside friendly cities, {portPressure} warship turns off enemy cities");
 		output.WriteLine($"Diplomacy: {declarations} wars, {peaceTreaties} peace treaties, {alliances.Count} military alliances (turn snapshots)");
 		foreach (var (goal, count) in goals)
