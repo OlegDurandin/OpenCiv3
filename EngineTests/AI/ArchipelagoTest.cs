@@ -62,6 +62,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int changes = 0;
 		int cityTurns = 0, hunger = 0, disorder = 0, wealth = 0;
 		int atRisk = 0, insufficientTiles = 0, withEntertainers = 0;
+		int towns = 0, connected = 0, sources = 0, linked = 0, irrigated = 0;
 		long population = 0, production = 0, research = 0;
 		output.WriteLine($"Seed {save.Seed}, {starts.Values.Distinct().Count()} starting landmasses");
 		TurnHandling.InitTurnData();
@@ -72,6 +73,25 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			await TurnHandling.AdvanceTurn();
 			EngineStorage.messagesToUI.Clear();
 			Assert.Equal(turn, game.turn);
+			// Count actual network access, not just roads on the destination.
+			if (turn % 10 == 0) {
+				var network = game.GetTradeNetwork();
+				foreach (var p in players) {
+					var capital = p.cities.Find(c => c.IsCapital());
+					foreach (var c in p.cities) {
+						irrigated += c.residents.Count(r => r.tileWorked != Tile.NONE && r.tileWorked.HasIrrigation());
+						if (capital == null || c == capital || !c.IsOnSameContinentAs(capital)) continue;
+						towns++;
+						if (network.ConnectedToCapital(p, c)) connected++;
+					}
+				}
+				foreach (var t in game.map.tiles) {
+					if (t.Resource.Category is not (ResourceCategory.LUXURY or ResourceCategory.STRATEGIC)
+						|| !t.IsLand() || t.OwningPlayer() is not Player p || !players.Contains(p) || !p.KnowsAboutResource(t.Resource)) continue;
+					sources++;
+					if (network.HasTradeAccess(t, p, t.Resource)) linked++;
+				}
+			}
 			foreach (var city in game.cities) {
 				cityTurns++;
 				int surplus = city.FoodGrowthPerTurn();
@@ -118,6 +138,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			+ $"{population} residents, {production} useful shields, {research} beakers (summed across snapshots)");
 		output.WriteLine($"Shortages: {atRisk} without reserves, {insufficientTiles} without enough farmland, "
 			+ $"{withEntertainers} with entertainers (overlapping groups)");
+		output.WriteLine($"Infrastructure: {connected}/{towns} towns linked to capital on same landmass, "
+			+ $"{linked}/{sources} owned sources in trade networks, {irrigated} worked irrigated tiles (every ten turns)");
 		foreach (var p in players)
 			output.WriteLine($"{p.civilization.name}: {p.cities.Count} cities, {colonies[p]} founded abroad, {p.gold} gold, {p.knownTechs.Count} techs, {p.units.Count} units");
 		output.WriteLine($"Winner: {game.winner?.civilization.name ?? "none"}");

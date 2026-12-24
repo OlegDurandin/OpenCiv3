@@ -510,6 +510,7 @@ namespace C7Engine {
 		public override void process() {
 			this.worker.resetWorkerJob();
 			this.worker.isAutomated = false;
+			this.worker.currentAI = null;
 			if (!this.worker.movementPoints.canMove)
 				new MsgShowTemporaryPopup(this.worker.owner.id, Translation.Tr("This unit has already moved."), this.worker.location).send();
 		}

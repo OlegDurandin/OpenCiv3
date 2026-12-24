@@ -103,10 +103,12 @@ public class Terraform {
 				throw new InvalidOperationException($"Cannot add {Improvement.key} to the tile {tile}");
 			tile.overlays.Add(Improvement);
 
-			var cityTile = tile.neighbors.FirstOrDefault(n => n.Value.HasCity()).Value;
-			if (Improvement.layer == TerrainImprovement.Layer.Roads && cityTile != null) {
-				if (this.MeetsRequirements(cityTile.cityAtTile.owner, cityTile))
-					cityTile.overlays.Add(Improvement);
+			// A single road can be the first connection for two towns.
+			if (Improvement.layer == TerrainImprovement.Layer.Roads) {
+				foreach (var cityTile in tile.neighbors.Values.Where(t => t.HasCity())) {
+					if (MeetsRequirements(cityTile.cityAtTile.owner, cityTile))
+						cityTile.overlays.Add(Improvement);
+				}
 			}
 
 			// update all the players' knowledge that can actively see this tile

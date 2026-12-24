@@ -245,5 +245,9 @@ namespace C7Engine.Pathing {
 			}
 			return citySegment == capitalSegment;
 		}
+
+		internal bool ConnectedToCity(City city, Tile tile) =>
+			segments.TryGetValue(city.owner, out var networks) && networks.TryGetValue(city, out var network)
+			&& network.tiles.Contains(tile);
 	}
 }

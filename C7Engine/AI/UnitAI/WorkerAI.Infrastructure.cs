@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using C7Engine.Pathing;
+using C7GameData;
+using C7GameData.AIData;
+
+namespace C7Engine;
+
+public partial class WorkerAI {
+	// Derive reservations from live orders so death, cancellation and capture
+	// release them without another registry or a change to the save format.
+	private static HashSet<Tile> ReservedByOthers(MapUnit worker) {
+		HashSet<Tile> reserved = [];
+		foreach (var other in worker.owner.units) {
+			if (other == worker)
+				continue;
+			if (other.WorkerJob != null)
+				reserved.Add(other.location);
+			if (other.currentAI is WorkerAI { data: { destination: not null } plan }) {
+				reserved.Add(plan.destination);
+				if (plan.irrigationChain != null)
+					reserved.UnionWith(plan.irrigationChain);
+			}
+		}
+		return reserved;
+	}
+
+	private static bool Accessible(MapUnit worker, Tile tile) =>
+		Tile.IsTileValid(tile) && tile.IsLand() && tile.continent == worker.location.continent
+		&& worker.owner.tileKnowledge.isTileKnown(tile)
+		&& (tile.OwningPlayer() == null || tile.OwningPlayer() == worker.owner)
+		&& (tile == worker.location || (worker.CanEnterPeacefully(tile, out var intent) && intent == MapUnit.Intent.MoveFreely));
+
+	private static WorkerAIData RouteJob(MapUnit worker, Terraform job, Tile tile, List<Tile> chain = null) {
+		var path = tile == worker.location ? TilePath.EmptyPath(tile)
+			: PathingAlgorithmChooser.GetAlgorithm(worker, rally: true).PathFrom(worker.location, tile, worker);
+		if (tile != worker.location && path.PathLength() <= 0)
+			return null;
+		return new WorkerAIData {
+			destination = tile, workerMove = job, pathToDestination = path,
+			irrigationChain = chain, connectingRoad = chain == null
+		};
+	}
+
+	// Search backwards from a dry field. Only the square at the water end
+	// needs to be irrigable *now*. The others need water from their predecessor.
+	private static WorkerAIData Irrigate(MapUnit worker, IEnumerable<Tile> fields, HashSet<Tile> reserved) {
+		var job = worker.unitType.terraformActions.FirstOrDefault(t => t.Improvement?.key == Tile.TileOverlays.IRRIGATION);
+		if (job == null || !worker.owner.HasTech(job.RequiredTech))
+			return null;
+		foreach (var field in fields.OrderBy(t => t.DistanceTo(worker.location))) {
+			if (reserved.Contains(field) || !Accessible(worker, field) || field.HasIrrigation()
+					|| job.Improvement.GetYieldBonus(field.overlayTerrainType, Tile.YieldType.Food) <= 0
+					|| field.CanBeIrrigated(job.Improvement, worker.owner) || job.CalculateAIScore(worker.owner, field) <= 0)
+				continue;
+
+			Queue<Tile> queue = new();
+			Dictionary<Tile, Tile> downstream = new() { [field] = null };
+			queue.Enqueue(field);
+			while (queue.TryDequeue(out var current)) {
+				foreach (Tile next in current.neighbors.Values) {
+					if (downstream.ContainsKey(next) || reserved.Contains(next) || !Accessible(worker, next)
+							|| next.OwningPlayer() != worker.owner)
+						continue;
+					// A town relays water from an adjacent irrigated square.
+					if (!next.HasCity() && (next.overlays.ImprovementAtLayer(TerrainImprovement.Layer.ResourceDevelopment) != null
+							|| job.Improvement.GetYieldBonus(next.overlayTerrainType, Tile.YieldType.Food) <= 0))
+						continue;
+					downstream[next] = current;
+					if (!next.HasCity() && worker.CanPerformTerraformAction(job, next)) {
+						List<Tile> chain = [];
+						for (Tile t = next; t != null; t = downstream[t])
+							if (!t.HasCity())
+								chain.Add(t);
+						var plan = RouteJob(worker, job, next, chain);
+						if (plan != null)
+							return plan;
+					}
+					queue.Enqueue(next);
+				}
+			}
+		}
+		return null;
+	}
+
+	// Start at every town for resources. For disconnected towns, expand
+	// from the local hub's network, even on islands without the capital.
+	private static WorkerAIData Connect(MapUnit worker, IEnumerable<Tile> resources, HashSet<Tile> reserved) {
+		var road = worker.unitType.terraformActions.FirstOrDefault(t => t.ProvidesRoad());
+		var player = worker.owner;
+		if (road == null || !player.HasTech(road.RequiredTech))
+			return null;
+		var towns = player.cities.Where(c => c.location.continent == worker.location.continent).ToList();
+		if (towns.Count == 0)
+			return null;
+		var network = EngineStorage.gameData.GetTradeNetwork();
+		var missing = resources.Where(t => t.continent == worker.location.continent
+			&& !towns.Any(c => network.ConnectedToCity(c, t))).ToHashSet();
+		if (missing.Count > 0) {
+			var plan = RoadTo(worker, road, towns, missing, reserved);
+			if (plan != null)
+				return plan;
+		}
+
+		var hub = towns.FirstOrDefault(c => c.IsCapital()) ?? towns.FirstOrDefault(c => network.ConnectedToCapital(player, c)) ?? towns[0];
+		var isolated = towns.Where(c => !network.ConnectedToCity(hub, c.location)).Select(c => c.location).ToHashSet();
+		return isolated.Count == 0 ? null : RoadTo(worker, road, towns.Where(c => !isolated.Contains(c.location)), isolated, reserved);
+	}
+
+	// Prefer a short stretch of new road over an expensive shortcut across
+	// mountains. Break equal construction costs by route length and FIFO order.
+	private static WorkerAIData RoadTo(MapUnit worker, Terraform road, IEnumerable<City> starts,
+			HashSet<Tile> targets, HashSet<Tile> reserved) {
+		PriorityQueue<Tile, (int work, int steps, int order)> queue = new();
+		Dictionary<Tile, Tile> parent = [];
+		int order = 0;
+		foreach (City town in starts.OrderBy(c => c.location.DistanceTo(worker.location))) {
+			parent[town.location] = null;
+			queue.Enqueue(town.location, (0, 0, order++));
+		}
+		while (queue.TryDequeue(out Tile tile, out var cost)) {
+			if (targets.Remove(tile)) {
+				List<Tile> gaps = [];
+				for (Tile t = tile; t != null; t = parent[t])
+					if (!t.HasCity() && !t.IsRoaded() && !reserved.Contains(t))
+						gaps.Add(t);
+				foreach (var gap in gaps.OrderBy(t => t.DistanceTo(worker.location))) {
+					var plan = RouteJob(worker, road, gap);
+					if (plan != null)
+						return plan;
+				}
+				if (targets.Count == 0)
+					break;
+			}
+			foreach (Tile next in tile.neighbors.Values) {
+				// The cost of entering a square is independent of its parent,
+				// so its first popped predecessor is already the cheapest.
+				if (parent.ContainsKey(next) || !Accessible(worker, next))
+					continue;
+				int work = 0;
+				if (!next.IsRoaded() && !next.HasCity()) {
+					if (!worker.CanPerformTerraformAction(road, next))
+						continue;
+					work = Math.Max(1, next.overlayTerrainType.movementCost);
+				}
+				parent[next] = tile;
+				queue.Enqueue(next, (cost.work + work, cost.steps + 1, order++));
+			}
+		}
+		return null;
+	}
+}

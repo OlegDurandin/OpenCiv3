@@ -136,6 +136,7 @@ public partial class MapUnit {
 		if (maybeAiData == null) {
 			log.Information($"Could not find anything to automate for {this} owned by {owner}");
 			isAutomated = false;
+			currentAI = null;
 			return;
 		}
 		currentAI = new WorkerAI(maybeAiData);
@@ -155,6 +156,7 @@ public partial class MapUnit {
 		if (maybeAiData == null) {
 			log.Information($"No pollution for {this} owned by {owner} to clean up");
 			isAutomated = false;
+			currentAI = null;
 			return;
 		}
 		currentAI = new WorkerAI(maybeAiData);

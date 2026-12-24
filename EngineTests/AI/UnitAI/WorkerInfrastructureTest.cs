@@ -1,0 +1,233 @@
+using System.Linq;
+using System.Threading.Tasks;
+using C7Engine;
+using C7GameData;
+using C7GameData.AIData;
+using C7GameData.Save;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.AI.UnitAI;
+
+// A known strip of land. The only possible route runs east from the town.
+public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
+	private readonly C7GameData.GameData game;
+	private readonly SaveGameFixture fixture;
+	private readonly Player player;
+	private readonly City town;
+	private readonly Tile[] strip = new Tile[5];
+	private readonly Terraform road;
+	private readonly Terraform irrigation;
+
+	public WorkerInfrastructureTest(SaveGameFixture fixture) {
+		this.fixture = fixture;
+		EngineStorage.animationsEnabled = false;
+		EngineStorage.messagesToUI.Clear();
+		game = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(game);
+		player = game.players.First(p => p.isHuman);
+		player.civilization.traits.Clear();
+		player.government = game.governments.First(g => g.hasTilePenalty && !g.transitionType);
+		road = game.Terraforms.First(t => t.ProvidesRoad());
+		irrigation = game.Terraforms.First(t => t.Improvement?.key == Tile.TileOverlays.IRRIGATION);
+		strip[0] = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && t.YCoordinate > 8
+			&& t.GetTilesWithinRankDistance(6).All(n => Tile.IsTileValid(n) && !n.HasCity() && !n.unitsOnTile.Any()));
+		for (int i = 1; i < strip.Length; i++)
+			strip[i] = strip[i - 1].neighbors[TileDirection.EAST];
+		foreach (Tile t in strip.SelectMany(t => t.neighbors.Values).Distinct()) {
+			t.baseTerrainType = t.overlayTerrainType = game.terrainTypes.First(x => x.Key == (strip.Contains(t) ? "plains" : "mountains"));
+			t.continent = strip[0].continent;
+			t.riverNortheast = t.riverNorthwest = t.riverSoutheast = t.riverSouthwest = false;
+			t.riverNorth = t.riverSouth = t.riverEast = t.riverWest = false;
+			t.Resource = Resource.NONE;
+			t.overlays.Clear();
+		}
+		town = CityInteractions.BuildCity(strip[0], player, "Headwaters");
+		RevealStrip();
+	}
+
+	private void RevealStrip() {
+		player.tileKnowledge.knownTiles.Clear();
+		player.tileKnowledge.knownTiles.UnionWith(strip);
+		game.InvalidateCachedTradeNetwork();
+	}
+
+	private MapUnit Worker(Tile tile) {
+		game.SpawnUnit(player, game.unitPrototypes.First(u => u.name == "Worker"), tile);
+		RevealStrip();
+		var worker = player.units.Last();
+		worker.OnBeginTurn();
+		return worker;
+	}
+
+	private void DryFarm() {
+		var farmer = town.residents.Single();
+		if (farmer.tileWorked != Tile.NONE)
+			farmer.tileWorked.personWorkingTile = null;
+		farmer.tileWorked = strip[1];
+		strip[1].personWorkingTile = farmer;
+		town.AddDefaultCitizen(game);
+		var other = town.residents.Last();
+		if (other.tileWorked != Tile.NONE)
+			other.tileWorked.personWorkingTile = null;
+		other.tileWorked = town.location.neighbors[TileDirection.WEST];
+		other.tileWorked.personWorkingTile = other;
+		strip[2].owningCity = strip[3].owningCity = town;
+		strip[2].baseTerrainType = strip[2].overlayTerrainType = game.terrainTypes.First(t => t.Key == "grassland");
+		Assert.Equal(-1, town.FoodGrowthPerTurn());
+		Assert.False(strip[1].CanBeIrrigated(irrigation.Improvement, player));
+	}
+
+	private async Task CompleteJob(MapUnit worker, WorkerAIData plan) {
+		worker.currentAI = new WorkerAI(plan);
+		for (int turn = 0; turn < 20; turn++) {
+			worker.OnBeginTurn();
+			await worker.currentAI.PlayTurn(player, worker);
+			await worker.PerformEndOfTurnAction();
+			if (plan.destination.overlays.HasImprovement(plan.workerMove.Improvement))
+				return;
+		}
+		Assert.Fail($"Worker never completed {plan}");
+	}
+
+	[Theory]
+	[InlineData(false, false)]
+	[InlineData(true, false)]
+	[InlineData(false, true)]
+	public async Task CarriesWaterAcrossAZeroGainSquareFromRiverOrLake(bool lake, bool replaceMine) {
+		DryFarm();
+		if (replaceMine) {
+			player.isHuman = false;
+			strip[1].overlays.Add(game.terrainImprovements.First(i => i.key == Tile.TileOverlays.MINE));
+		}
+		if (lake) {
+			strip[4].baseTerrainType = strip[4].overlayTerrainType = game.terrainTypes.First(t => t.isWater());
+			strip[4].isFreshWater = true;
+		} else {
+			strip[3].riverNortheast = true;
+		}
+		var worker = Worker(strip[0]);
+		Assert.Equal(0, irrigation.CalculateAIScore(player, strip[2]));
+		for (int i = 3; i >= 1; i--) {
+			var plan = WorkerAI.MakeAiData(worker, player);
+			Assert.Same(strip[i], plan.destination);
+			Assert.Same(irrigation, plan.workerMove);
+			await CompleteJob(worker, plan);
+		}
+		Assert.Equal(0, town.FoodGrowthPerTurn());
+	}
+
+	[Fact]
+	public void DoesNotDigThroughAnExistingMine() {
+		DryFarm();
+		strip[3].riverNortheast = true;
+		strip[2].overlays.Add(game.terrainImprovements.First(i => i.key == Tile.TileOverlays.MINE));
+		var plan = WorkerAI.MakeAiData(Worker(strip[0]), player);
+		Assert.Null(plan?.irrigationChain);
+	}
+
+	[Fact]
+	public async Task WorkersSplitRoadGapsAndJoinTheTwoTowns() {
+		var other = CityInteractions.BuildCity(strip[4], player, "Terminus");
+		strip[2].overlays.Add(road.Improvement);
+		Assert.False(game.GetTradeNetwork().ConnectedToCapital(player, other));
+		var first = Worker(strip[0]);
+		var second = Worker(strip[0]);
+		var near = WorkerAI.MakeAiData(first, player);
+		Assert.True(near.connectingRoad);
+		Assert.Same(strip[1], near.destination);
+		first.currentAI = new WorkerAI(near);
+		var far = WorkerAI.MakeAiData(second, player);
+		Assert.True(far.connectingRoad);
+		Assert.Same(strip[3], far.destination);
+		await CompleteJob(first, near);
+		await CompleteJob(second, far);
+		Assert.True(game.GetTradeNetwork().ConnectedToCapital(player, other));
+	}
+
+	[Fact]
+	public void CancellingAnOrderReleasesTheGapForAnotherWorker() {
+		CityInteractions.BuildCity(strip[2], player, "Twin");
+		var first = Worker(strip[1]);
+		var second = Worker(strip[0]);
+		first.Automate();
+		Assert.Same(road, first.WorkerJob);
+		Assert.False(WorkerAI.MakeAiData(second, player)?.connectingRoad ?? false);
+		new MsgDoStopWorkerAction(first).process();
+		Assert.True(WorkerAI.MakeAiData(second, player).connectingRoad);
+	}
+
+	[Fact]
+	public void BuildingTheSharedRoadConnectsBothCityCentres() {
+		var other = CityInteractions.BuildCity(strip[2], player, "Twin");
+		road.OnComplete(player, strip[1]);
+		Assert.True(town.location.IsRoaded());
+		Assert.True(other.location.IsRoaded());
+		Assert.True(game.GetTradeNetwork().ConnectedToCapital(player, other));
+	}
+
+	[Theory]
+	[InlineData(ResourceCategory.LUXURY)]
+	[InlineData(ResourceCategory.STRATEGIC)]
+	public async Task FillsGapToARoadedResource(ResourceCategory category) {
+		town.perPlayerCulture[player] = 100;
+		game.UpdateTileOwners();
+		var resource = game.Resources.First(r => r.Category == category);
+		if (resource.Prerequisite != null)
+			player.knownTechs.Add(resource.Prerequisite);
+		strip[2].Resource = resource;
+		strip[2].overlays.Add(road.Improvement);
+		var worker = Worker(strip[0]);
+		Assert.DoesNotContain(resource, town.GetAccessibleResources(game));
+		var plan = WorkerAI.MakeAiData(worker, player);
+		Assert.True(plan.connectingRoad);
+		Assert.Same(strip[1], plan.destination);
+		await CompleteJob(worker, plan);
+		Assert.Contains(resource, town.GetAccessibleResources(game));
+	}
+
+	[Fact]
+	public async Task FinishesWorkInProgressAfterReloadBeforePlanningARoute() {
+		CityInteractions.BuildCity(strip[4], player, "Terminus");
+		var worker = Worker(strip[1]);
+		var mine = game.Terraforms.First(t => t.Improvement?.key == Tile.TileOverlays.MINE);
+		worker.PerformTerraformAction(mine);
+		await worker.PerformEndOfTurnAction();
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var builder = loaded.GetUnit(worker.id);
+		Assert.Null(builder.currentAI);
+		Assert.True(builder.WorkerProgressTowardsJob > 0);
+		var plan = WorkerAI.MakeAiData(builder, builder.owner);
+		Assert.Same(builder.location, plan.destination);
+		Assert.Equal(mine.Id, plan.workerMove.Id);
+		await CompleteJob(builder, plan);
+		Assert.True(WorkerAI.MakeAiData(builder, builder.owner).connectingRoad);
+	}
+
+	[Fact]
+	public async Task RepairsMissingRoadToAnExistingColony() {
+		var resource = game.Resources.First(r => r.Category == ResourceCategory.LUXURY && r.Prerequisite == null);
+		strip[2].Resource = resource;
+		strip[2].overlays.Add(road.Improvement);
+		Assert.True(Colonies.BuildColony(Worker(strip[2])));
+		var worker = Worker(strip[0]);
+		var plan = WorkerAI.MakeAiData(worker, player);
+		Assert.True(plan.connectingRoad);
+		Assert.Same(strip[1], plan.destination);
+		await CompleteJob(worker, plan);
+		Assert.Contains(resource, town.GetAccessibleResources(game));
+	}
+
+	[Fact]
+	public void DoesNotPlanAcrossUnknownOrForeignLand() {
+		CityInteractions.BuildCity(strip[4], player, "Terminus");
+		var worker = Worker(strip[0]);
+		player.tileKnowledge.knownTiles.Remove(strip[2]);
+		Assert.False(WorkerAI.MakeAiData(worker, player)?.connectingRoad ?? false);
+		player.tileKnowledge.knownTiles.Add(strip[2]);
+		strip[2].owningCity = CityInteractions.BuildCity(strip[2], game.players.First(p => !p.isHuman && !p.isBarbarians), "Foreign");
+		RevealStrip();
+		Assert.False(WorkerAI.MakeAiData(worker, player)?.connectingRoad ?? false);
+	}
+}

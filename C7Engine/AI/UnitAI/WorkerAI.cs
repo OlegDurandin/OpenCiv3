@@ -7,7 +7,7 @@ using C7Engine.AI;
 using Serilog;
 
 namespace C7Engine {
-	public class WorkerAI : UnitAI {
+	public partial class WorkerAI : UnitAI {
 		private static ILogger log = Log.ForContext<WorkerAI>();
 		private WorkerAIData data;
 
@@ -18,9 +18,19 @@ namespace C7Engine {
 		public bool PollutionOnly => data?.pollutionOnly ?? false;
 
 		public static WorkerAIData MakeAiData(MapUnit unit, Player player, bool pollutionOnly = false) {
+			// Saved games retain the work in progress, not the route that led
+			// here. Finish this job before choosing the next stretch.
+			if (unit.WorkerJob is Terraform started && (!pollutionOnly || started.CleansPollution())
+					&& unit.CanPerformTerraformAction(started)) {
+				return new WorkerAIData {
+					destination = unit.location, pathToDestination = TilePath.EmptyPath(unit.location),
+					workerMove = started, pollutionOnly = pollutionOnly
+				};
+			}
+			var reserved = ReservedByOthers(unit);
 			if (pollutionOnly) {
 				List<Tile> polluted = EngineStorage.gameData.map.tiles
-					.Where(t => t.HasPollution() && t.OwningPlayer() == player)
+					.Where(t => t.HasPollution() && t.OwningPlayer() == player && !reserved.Contains(t))
 					.ToList();
 				return GetPlanToImproveNearestUnimproved(unit, player, polluted, pollutionOnly: true);
 			}
@@ -29,29 +39,46 @@ namespace C7Engine {
 			// improve.
 			List<Tile> highPriorityTiles = new();
 			List<Tile> foodShortages = new();
+			List<Tile> slowGrowth = new();
 			foreach (City city in player.cities) {
-				bool hungry = city.FoodGrowthPerTurn() < 0;
+				if (city.location.continent != unit.location.continent)
+					continue;
+				int food = city.FoodGrowthPerTurn();
+				bool needsWater = food < 2 && city.CanGrowPopulationBy(1, EngineStorage.gameData)
+					&& city.Governor != GovernorFocus.Production;
 				foreach (CityResident cr in city.residents) {
-					if (cr.tileWorked != Tile.NONE) {
+					if (cr.tileWorked != Tile.NONE && !reserved.Contains(cr.tileWorked)) {
 						highPriorityTiles.Add(cr.tileWorked);
-						if (hungry && cr.tileWorked.DistanceTo(unit.location) <= 4)
-							foodShortages.Add(cr.tileWorked);
+						if (cr.tileWorked.DistanceTo(unit.location) <= 4) {
+							if (food < 0)
+								foodShortages.Add(cr.tileWorked);
+							else if (needsWater)
+								slowGrowth.Add(cr.tileWorked);
+						}
 					}
 				}
 			}
-			var urgent = GetPlanToImproveNearestUnimproved(unit, player, foodShortages, relieveShortage: true);
+			var urgent = GetPlanToImproveNearestUnimproved(unit, player, foodShortages, relieveShortage: true)
+				?? Irrigate(unit, foodShortages, reserved);
 			if (urgent != null)
 				return urgent;
 
 			// Owned tiles that aren't worked are lower priority, but if they
 			// have a resource they're a higher priority.
 			List<Tile> lowPriorityTiles = new();
+			var resources = player.tileKnowledge.knownTiles.Where(t =>
+				t.Resource.Category is ResourceCategory.LUXURY or ResourceCategory.STRATEGIC
+				&& t.continent == unit.location.continent && t.IsLand()
+				&& (t.OwningPlayer() == player || t.IsColonyOf(player)) && player.KnowsAboutResource(t.Resource)).ToHashSet();
 			foreach (City city in player.cities) {
+				if (city.location.continent != unit.location.continent)
+					continue;
 				foreach (Tile t in city.GetTilesWithinBorders()) {
-					if (t.OwningPlayer() != player || t.personWorkingTile != null)
+					if (t.OwningPlayer() != player || !t.IsLand())
 						continue;
-					bool tradeResource = t.Resource.Category == ResourceCategory.LUXURY || t.Resource.Category == ResourceCategory.STRATEGIC;
-					if (t.HasPollution() || (tradeResource && player.KnowsAboutResource(t.Resource))) {
+					if (t.personWorkingTile != null || reserved.Contains(t))
+						continue;
+					if (t.HasPollution() || resources.Contains(t)) {
 						highPriorityTiles.Add(t);
 					} else {
 						lowPriorityTiles.Add(t);
@@ -59,14 +86,16 @@ namespace C7Engine {
 				}
 			}
 
-			WorkerAIData? result = GetPlanToImproveNearestUnimproved(unit, player, highPriorityTiles);
+			var result = Connect(unit, resources, reserved)
+				?? Irrigate(unit, slowGrowth, reserved)
+				?? GetPlanToImproveNearestUnimproved(unit, player, highPriorityTiles);
 			if (result != null) {
 				return result;
 			}
 
 			// A trade resource outside everyone's borders that we can't get
 			// yet is worth a colony.
-			result = GetPlanToFoundColony(unit, player);
+			result = GetPlanToFoundColony(unit, player, reserved);
 			if (result != null) {
 				return result;
 			}
@@ -88,7 +117,7 @@ namespace C7Engine {
 			}
 
 			// A colony needs a road to carry its resource home.
-			if (!data.pollutionOnly && unit.location.IsRoaded() && IsWorthAColony(unit, player, unit.location)
+			if (!data.pollutionOnly && !data.IsRoute && unit.location.IsRoaded() && IsWorthAColony(unit, player, unit.location)
 				&& Colonies.BuildColony(unit)) {
 				return UnitAI.Result.Done;
 			}
@@ -97,16 +126,30 @@ namespace C7Engine {
 			if (unit.location == data.destination) {
 				// Recheck before breaking ground. The city may have lost the
 				// square or recovered while this worker was travelling.
-				if (unit.WorkerJob == null && data.workerMove.Improvement?.layer == TerrainImprovement.Layer.ResourceDevelopment
+				if (unit.WorkerJob == null && data.irrigationChain is { } chain) {
+					// A link may give no local food under despotism. Its value
+					// comes from the field downstream, not its own yield.
+					Tile field = chain[^1];
+					if (chain.Any(t => t.OwningPlayer() != player || (t != field && t.overlays.GetReplacementTarget(data.workerMove) != null))
+						|| field.personWorkingTile == null || data.workerMove.CalculateAIScore(player, field) <= 0)
+						return UnitAI.Result.Done;
+				} else if (unit.WorkerJob == null && data.workerMove.Improvement?.layer == TerrainImprovement.Layer.ResourceDevelopment
 					&& (unit.location.OwningPlayer() != player || data.workerMove.CalculateAIScore(player, unit.location) <= 0))
+					return UnitAI.Result.Done;
+				if (data.connectingRoad && unit.location.OwningPlayer() is Player owner && owner != player)
 					return UnitAI.Result.Done;
 				return PerformWorkerMove(unit, data.workerMove);
 			}
 
+			// Borders and unit positions can change during the journey.
+			if (data.IsRoute && !Accessible(unit, data.pathToDestination.PeekNext()))
+				return UnitAI.Result.Done;
+
 			// Connect cities as we travel, but don't spend several turns
 			// mining intermediate squares or delay emergency work.
-			if (!data.pollutionOnly && !data.relieveShortage && !data.workerMove.CleansPollution()
-					&& unit.location.IsLand() && (unit.location.OwningPlayer() == null || unit.location.OwningPlayer() == player)) {
+			if (!data.IsRoute && !data.pollutionOnly && !data.relieveShortage && !data.workerMove.CleansPollution()
+					&& unit.location.IsLand() && (unit.location.OwningPlayer() == null || unit.location.OwningPlayer() == player)
+					&& !ReservedByOthers(unit).Contains(unit.location)) {
 				var road = unit.unitType.terraformActions.FirstOrDefault(t => t.ProvidesRoad() && unit.CanPerformTerraformAction(t));
 				if (road != null)
 					return PerformWorkerMove(unit, road);
@@ -165,13 +208,13 @@ namespace C7Engine {
 			return !player.cities.Any(c => c.GetAccessibleResources(EngineStorage.gameData).Contains(tile.Resource));
 		}
 
-		internal static WorkerAIData? GetPlanToFoundColony(MapUnit unit, Player player) {
+		internal static WorkerAIData? GetPlanToFoundColony(MapUnit unit, Player player, HashSet<Tile> reserved = null) {
 			Terraform? road = EngineStorage.gameData.Terraforms.FirstOrDefault(tf => tf.ProvidesRoad());
 			if (road == null) {
 				return null;
 			}
 			IEnumerable<Tile> sites = EngineStorage.gameData.map.tiles
-				.Where(t => t.continent == unit.location.continent && IsWorthAColony(unit, player, t))
+				.Where(t => t.continent == unit.location.continent && reserved?.Contains(t) != true && IsWorthAColony(unit, player, t))
 				.OrderBy(t => t.DistanceTo(unit.location));
 			foreach (Tile site in sites) {
 				PathingAlgorithm algorithm = PathingAlgorithmChooser.GetAlgorithm(unit);
