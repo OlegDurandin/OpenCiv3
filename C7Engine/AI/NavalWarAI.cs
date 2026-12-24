@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using C7Engine.AI.UnitAI;
 using C7Engine.Pathing;
 using C7GameData;
 using static C7GameData.PlayerRelationship;
@@ -15,7 +16,7 @@ internal sealed partial class NavalWarAI {
 	private readonly List<Tile> ports;
 	private readonly List<Tile> targets;
 	private readonly Player prospectiveEnemy;
-	private readonly List<(MapUnit ship, Tile beach)> landings = new();
+	private readonly List<(MapUnit ship, Tile beach, Tile objective)> landings = new();
 
 	internal static bool Transport(UnitPrototype type) => type.IsSeaUnit() && type.capacity > 0
 		&& type.actions.Contains(UnitAction.Unload) && !type.canCarryAircraft && !type.canCarryTacticalMissiles;
@@ -75,9 +76,11 @@ internal sealed partial class NavalWarAI {
 			foreach (var ship in ships.Where(s => !assigned.Contains(s) && s.CanAttack() && s.movementPoints.canMove)) {
 				await plan.Patrol(ship, ships);
 			}
-			// Give the escorts a chance to fire before committing the troops.
-			foreach (var (ship, beach) in plan.landings) {
-				await plan.Disembark(ship, beach);
+			// Escorts fire first. Remaining bombers can then support the
+			// landing before we assess the surviving defenders as one wave.
+			await AirAI.SupportAssaults(player, assigned, plan.landings.Select(l => l.objective));
+			foreach (var wave in plan.landings.GroupBy(l => l.beach, l => l.ship)) {
+				await plan.Disembark(wave.Key, wave);
 			}
 		}
 	}
@@ -145,8 +148,8 @@ internal sealed partial class NavalWarAI {
 		&& tile.IsLand() && !tile.HasCity() && !tile.HasBarbarianCamp() && MayEnter(tile)
 		&& (!player.tileKnowledge.isActiveTile(tile) || !tile.UnitsVisibleTo(player).Any(u => u.owner != player));
 
-	private (TilePath path, Tile beach) Landing(MapUnit ship, List<MapUnit> cargo) {
-		var stations = new Dictionary<Tile, Tile>();
+	private (TilePath path, Tile beach, Tile objective) Landing(MapUnit ship, List<MapUnit> cargo) {
+		var stations = new Dictionary<Tile, (Tile beach, Tile objective)>();
 		var assaults = new Dictionary<Tile, Tile>();
 		bool marines = cargo.Count == 0
 			? player.units.Any(u => u.unitType.amphibious && !assigned.Contains(u) && LandWarAI.CanMobilize(u))
@@ -167,21 +170,22 @@ internal sealed partial class NavalWarAI {
 				.Where(t => t.continent == city.continent && cargo.All(u => !t.IsImpassableTo(u.unitType)))
 				.OrderBy(t => t.DistanceTo(city))) {
 				foreach (Tile water in beach.neighbors.Values.Where(t => Tile.IsTileValid(t) && t.IsWater())) {
-					stations.TryAdd(water, beach);
+					stations.TryAdd(water, (beach, city));
 				}
 			}
 			if (city.cityAtTile.id == player.campaign?.Objective && stations.Count > 0
 				&& Route(ship, stations.Keys.ToHashSet()) is TilePath priority) {
-				return (priority, stations[priority.destination]);
+				return (priority, stations[priority.destination].beach, city);
 			}
 		}
 		TilePath path = Route(ship, stations.Keys.ToHashSet());
 		if (path != null) {
-			return (path, stations[path.destination]);
+			var station = stations[path.destination];
+			return (path, station.beach, station.objective);
 		}
 		// A one-tile island may have no open beach at all.
 		path = Route(ship, assaults.Keys.ToHashSet());
-		return path == null ? (null, null) : (path, assaults[path.destination]);
+		return path == null ? (null, null, null) : (path, assaults[path.destination], assaults[path.destination]);
 	}
 
 	private static bool LandingTroop(MapUnit unit) => unit.CanAttack() && unit.CanDefendOnLand()
@@ -237,7 +241,7 @@ internal sealed partial class NavalWarAI {
 			return;
 		}
 
-		var (path, beach) = cargo.All(LandingTroop) ? Landing(ship, cargo) : (null, null);
+		var (path, beach, objective) = cargo.All(LandingTroop) ? Landing(ship, cargo) : (null, null, null);
 		if (path == null) {
 			if (cargo.Count == 0) {
 				return;
@@ -262,32 +266,26 @@ internal sealed partial class NavalWarAI {
 			return;
 		}
 		await Sail(ship, path);
-		if (ship.location == path.destination) {
-			landings.Add((ship, beach));
+		if (ship.location == path.destination && player.tileKnowledge.isActiveTile(beach)
+			&& (beach.HasCity() || OpenBeach(beach)) && cargo.Any(u => u.movementPoints.canMove)) {
+			landings.Add((ship, beach, objective));
 		}
 	}
 
-	private async Task Disembark(MapUnit ship, Tile beach) {
-		if (!player.tileKnowledge.isActiveTile(beach) || ship.location.DistanceTo(beach) != 1) {
+	private async Task Disembark(Tile beach, IEnumerable<MapUnit> ships) {
+		if (!player.tileKnowledge.isActiveTile(beach)) {
 			return;
 		}
-		var troops = ship.location.unitsOnTile.Where(u => u.IsLoadedIn(ship) && u.movementPoints.canMove)
+		var troops = ships.Where(s => s.location.DistanceTo(beach) == 1)
+			.SelectMany(s => s.location.unitsOnTile.Where(u => u.IsLoadedIn(s) && u.movementPoints.canMove))
 			.OrderByDescending(LandWarAI.Attack).ToList();
 		if (beach.HasCity()) {
-			troops.RemoveAll(u => !u.unitType.amphibious || !u.CanAttackThisTurn() || !u.CanEnter(beach));
-			if (troops.Count == 0 || troops.Sum(LandWarAI.Attack) < LandWarAI.Resistance(player, beach, troops[0])) {
-				return;
-			}
-			foreach (var marine in troops) {
-				if (!beach.HasCity() || !AtWar(player, beach.cityAtTile.owner)) {
-					break;
-				}
-				await marine.Move(ship.location.DirectionTo(beach));
-			}
+			troops.RemoveAll(u => !u.unitType.amphibious);
+			await LandWarAI.Assault(player, beach, troops);
 		} else if (OpenBeach(beach)) {
 			foreach (var soldier in troops) {
 				if (soldier.CanEnterPeacefully(beach, out var intent) && intent == MapUnit.Intent.MoveFreely) {
-					await soldier.Move(ship.location.DirectionTo(beach));
+					await soldier.Move(soldier.location.DirectionTo(beach));
 				}
 			}
 		}
@@ -332,7 +330,8 @@ internal sealed partial class NavalWarAI {
 		}
 		foreach (Tile tile in ship.location.GetTilesWithinTileSquare(ship.unitType.bombardRange)
 			.Where(t => player.tileKnowledge.isActiveTile(t) && t.unitsOnTile.Count > 0)
-			.OrderByDescending(EnemyShip).ThenBy(t => ship.location.DistanceTo(t))) {
+			.OrderByDescending(t => landings.Any(l => l.objective == t))
+			.ThenByDescending(EnemyShip).ThenBy(t => ship.location.DistanceTo(t))) {
 			if ((tile.HasCity() && !AtWar(player, tile.cityAtTile.owner))
 				|| !ship.CanBombardTile(tile, out var kind) || kind != MapUnit.BombardTarget.Unit) {
 				continue;

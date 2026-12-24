@@ -37,7 +37,7 @@ internal sealed class LandWarAI {
 		var free = player.units.Where(CanMobilize).ToList();
 		guns = free.Where(u => IsArtillery(u.unitType)).ToList();
 		troops = free.Where(u => u.CanDefendOnLand() && !IsArtillery(u.unitType)).ToList();
-		threats = player.tileKnowledge.activeTiles.SelectMany(t => t.unitsOnTile).Where(VisibleThreat).ToList();
+		threats = player.tileKnowledge.activeTiles.SelectMany(t => t.unitsOnTile).Where(u => VisibleThreat(player, u)).ToList();
 	}
 
 	internal static async Task<HashSet<MapUnit>> Execute(Player player) {
@@ -54,7 +54,7 @@ internal sealed class LandWarAI {
 		await AirAI.SupportAssaults(player, plan.assigned, plan.assaults
 			.Where(a => a.group.Any(u => ReadyToAttack(u, a.target))).Select(a => a.target));
 		foreach (var (target, group) in plan.assaults) {
-			await plan.Assault(target, group);
+			await Assault(player, target, group);
 		}
 		return plan.assigned;
 	}
@@ -63,6 +63,10 @@ internal sealed class LandWarAI {
 
 	private void Hold(MapUnit unit) {
 		Assign(unit);
+		Fortify(unit);
+	}
+
+	private static void Fortify(MapUnit unit) {
 		if (!unit.isFortified && unit.movementPoints.canMove) {
 			unit.Fortify();
 		}
@@ -71,9 +75,9 @@ internal sealed class LandWarAI {
 	private bool Available(MapUnit unit) => !assigned.Contains(unit) && !unit.unitType.immobile
 		&& unit.movementPoints.canMove && unit.CombatHitPoints() > 0;
 
-	private bool Enemy(Player other) => other != null && !other.isBarbarians && AtWar(player, other);
+	private static bool Enemy(Player player, Player other) => other != null && !other.isBarbarians && AtWar(player, other);
 
-	private bool VisibleThreat(MapUnit u) => Enemy(u.owner) && u.IsLandUnit()
+	private static bool VisibleThreat(Player player, MapUnit u) => Enemy(player, u.owner) && u.IsLandUnit()
 		&& !u.IsLoaded() && u.CanAttack() && u.IsVisibleTo(player);
 
 	internal static double Attack(MapUnit unit) =>
@@ -87,7 +91,7 @@ internal sealed class LandWarAI {
 			return false;
 		}
 		foreach (Tile via in tile.neighbors.Values) {
-			if (player.tileKnowledge.isActiveTile(via) && via.unitsOnTile.Any(VisibleThreat)) {
+			if (player.tileKnowledge.isActiveTile(via) && via.unitsOnTile.Any(u => VisibleThreat(player, u))) {
 				return true;
 			}
 			// Look one step beyond the perimeter. A raider only needs a
@@ -100,7 +104,7 @@ internal sealed class LandWarAI {
 					continue;
 				}
 				foreach (var raider in origin.unitsOnTile) {
-					if (VisibleThreat(raider) && CanRaidThrough(raider, via, tile, leaving)) {
+					if (VisibleThreat(player, raider) && CanRaidThrough(raider, via, tile, leaving)) {
 						return true;
 					}
 				}
@@ -236,7 +240,7 @@ internal sealed class LandWarAI {
 			if (raid.Count() == 1 && candidates.FirstOrDefault() is MapUnit lead
 				&& ModernizationAI.MobileAssault(lead.unitType)
 				&& lead.location.neighbors.Values.Any(t => player.tileKnowledge.isActiveTile(t)
-					&& Enemy(t.cityAtTile?.owner) && lead.CanEnter(t))) {
+					&& Enemy(player, t.cityAtTile?.owner) && lead.CanEnter(t))) {
 				var substitute = candidates.FirstOrDefault(u => !ModernizationAI.MobileAssault(u.unitType)
 					&& Attack(u) >= 1.5 * Resistance(player, target, u));
 				if (substitute != null) {
@@ -292,7 +296,7 @@ internal sealed class LandWarAI {
 		}
 		// Prefer a nearby weak city. Limit long path searches and leave distant
 		// units available for field combat and other fronts.
-		var targets = player.tileKnowledge.knownTiles.Where(t => Enemy(t.cityAtTile?.owner))
+		var targets = player.tileKnowledge.knownTiles.Where(t => Enemy(player, t.cityAtTile?.owner))
 			.Select(t => (tile: t, distance: attackers.Min(u => u.location.DistanceTo(t))))
 			.Where(t => t.distance <= OffensiveRadius)
 			.OrderByDescending(t => t.tile.cityAtTile.id == player.campaign?.Objective)
@@ -355,11 +359,11 @@ internal sealed class LandWarAI {
 	}
 
 	private bool CanFire(MapUnit gun, Tile tile) {
-		if (!player.tileKnowledge.isActiveTile(tile) || (tile.HasCity() && !Enemy(tile.cityAtTile.owner))) {
+		if (!player.tileKnowledge.isActiveTile(tile) || (tile.HasCity() && !Enemy(player, tile.cityAtTile.owner))) {
 			return false;
 		}
 		return gun.CanBombardTile(tile, out var kind) && kind == MapUnit.BombardTarget.Unit
-			&& Enemy(tile.FindTopDefenderForBombard(gun).owner);
+			&& Enemy(player, tile.FindTopDefenderForBombard(gun).owner);
 	}
 
 	private async Task FireArtillery() {
@@ -471,7 +475,8 @@ internal sealed class LandWarAI {
 		return orders;
 	}
 
-	private async Task Assault(Tile target, List<MapUnit> group) {
+	// Both land columns and amphibious waves have already reserved their units.
+	internal static async Task Assault(Player player, Tile target, List<MapUnit> group) {
 		if (!player.tileKnowledge.isActiveTile(target)) {
 			return;
 		}
@@ -480,14 +485,14 @@ internal sealed class LandWarAI {
 			.OrderByDescending(Attack).ThenBy(u => target.HasRiverCrossing(target.DirectionTo(u.location))).ToList();
 		while (ready.Count > 0) {
 			MapUnit unit = ready[0];
-			if (siege ? !Enemy(target.cityAtTile?.owner) : !target.UnitsVisibleTo(player).Any(u => Enemy(u.owner))) {
+			if (siege ? !Enemy(player, target.cityAtTile?.owner) : !target.UnitsVisibleTo(player).Any(u => Enemy(player, u.owner))) {
 				break;
 			}
 			// A defender can survive, retreat, or promote. Recheck the balance
 			// after every fight. Extra attacks do not multiply a tank's HP.
 			if (!CanPressAttack(player, target, unit, ready.Sum(AttackOrders), ready.Sum(Attack))) {
 				foreach (var reserve in ready) {
-					Hold(reserve);
+					Fortify(reserve);
 				}
 				break;
 			}
@@ -497,13 +502,13 @@ internal sealed class LandWarAI {
 			if (siege && target.cityAtTile?.owner == player) {
 				// Don't leave the (often wounded) victor alone until next
 				// turn. Only use fresh members of this assault, never escorts.
-				int reinforcements = target.neighbors.Values.Count(t => player.tileKnowledge.isActiveTile(t)
-					&& t.unitsOnTile.Any(VisibleThreat)) > 0 ? 2 : 1;
+				int reinforcements = target.neighbors.Values.Any(t => player.tileKnowledge.isActiveTile(t)
+					&& t.unitsOnTile.Any(u => VisibleThreat(player, u))) ? 2 : 1;
 				foreach (var reserve in ready.OrderByDescending(u => u.DefensiveValue(null))
 					.ThenBy(Attack).Take(reinforcements)) {
 					if (reserve.CanEnterPeacefully(target)) {
 						await reserve.Move(reserve.location.DirectionTo(target));
-						Hold(reserve);
+						Fortify(reserve);
 					}
 				}
 				break;

@@ -52,7 +52,15 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		}
 	}
 
-	public void Dispose() => EngineStorage.messagesToUI.Clear();
+	private readonly System.Random originalRng = C7GameData.GameData.rng;
+	private sealed class AlwaysHit : System.Random {
+		public override double NextDouble() => 0;
+	}
+
+	public void Dispose() {
+		C7GameData.GameData.rng = originalRng;
+		EngineStorage.messagesToUI.Clear();
+	}
 
 	private MapUnit Spawn(Player owner, string name, Tile tile) {
 		var unit = game.SpawnUnit(owner, game.unitPrototypes.First(p => p.name == name), tile);
@@ -241,6 +249,95 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		await Orders();
 		Assert.Same(target, infantry.location);
 		Assert.NotSame(enemy, target.cityAtTile?.owner);
+	}
+
+	[Fact]
+	public async Task LoneMarineWaitsForSecondTransportToClearTheGarrison() {
+		PrepareIslandAssault();
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var first = MarineAboard();
+		await Orders();
+		Assert.False(first.hasAttackedThisTurn);
+		Assert.True(first.IsLoaded());
+		var second = MarineAboard();
+		await Orders();
+		Assert.True(first.hasAttackedThisTurn);
+		Assert.True(second.hasAttackedThisTurn);
+		Assert.Same(ai, target.cityAtTile.owner);
+	}
+
+	private void PrepareIslandAssault() {
+		beach.baseTerrainType = beach.overlayTerrainType = channel.baseTerrainType;
+		beach.continent = channel.continent;
+		target.cityAtTile.perPlayerCulture[enemy] = 10;
+		Spawn(ai, "Infantry", port);
+		C7GameData.GameData.rng = new AlwaysHit();
+	}
+
+	private MapUnit MarineAboard() {
+		var ship = Spawn(ai, "Galleon", beach);
+		var marine = Spawn(ai, "Marine", beach);
+		marine.BoardTransport(ship);
+		return marine;
+	}
+
+	[Fact]
+	public async Task TwoTransportsPoolStrengthAndReinforceTheCapturedIsland() {
+		PrepareIslandAssault();
+		var defender = Spawn(enemy, "Spearman", target);
+		defender.unitType.defense = 13;
+		var first = MarineAboard();
+		var second = MarineAboard();
+		double defense = LandWarAI.Resistance(ai, target, first);
+		Assert.True(defense > LandWarAI.Attack(first));
+		Assert.True(defense <= LandWarAI.Attack(first) + LandWarAI.Attack(second));
+		await Orders();
+		Assert.Same(ai, target.cityAtTile.owner);
+		Assert.Same(target, first.location);
+		Assert.Same(target, second.location);
+		Assert.False(second.IsLoaded());
+	}
+
+	[Fact]
+	public async Task EscortAndBomberSoftenTheLandingBeforeMarinesGoIn() {
+		PrepareIslandAssault();
+		var defender = Spawn(enemy, "Spearman", target);
+		defender.unitType.defense = 11;
+		defender.hitPointsRemaining = 3;
+		var marine = MarineAboard();
+		marine.unitType.attack = 6;
+		var frigate = Spawn(ai, "Frigate", beach);
+		var bomber = Spawn(ai, "Bomber", port);
+		frigate.unitType.rateOfFire = bomber.unitType.rateOfFire = 1;
+		var decoy = Spawn(enemy, "Galley", beach.neighbors[TileDirection.NORTH]);
+		await Orders();
+		Assert.True(frigate.hasAttackedThisTurn);
+		Assert.True(bomber.hasAttackedThisTurn);
+		Assert.Equal(decoy.maxHitPoints, decoy.hitPointsRemaining);
+		Assert.True(marine.hasAttackedThisTurn);
+		Assert.Same(ai, target.cityAtTile.owner);
+	}
+
+	[Fact]
+	public async Task BomberSupportsTankLandingAgainstVisibleCityBehindTheBeach() {
+		C7GameData.GameData.rng = new AlwaysHit();
+		Spawn(ai, "Infantry", port);
+		var bomber = Spawn(ai, "Bomber", port);
+		bomber.unitType.rateOfFire = 1;
+		var defender = Spawn(enemy, "Spearman", target);
+		var station = beach.neighbors[TileDirection.WEST];
+		var ship = Spawn(ai, "Galleon", station);
+		var tank = Spawn(ai, "Tank", station);
+		tank.BoardTransport(ship);
+		ai.tileKnowledge.activeTiles.Add(target);
+
+		await Orders();
+		Assert.True(bomber.hasAttackedThisTurn);
+		Assert.Equal(defender.maxHitPoints - 1, defender.hitPointsRemaining);
+		Assert.False(tank.IsLoaded());
+		Assert.Same(beach, tank.location);
+		Assert.Same(enemy, target.cityAtTile.owner);
 	}
 
 	[Fact]
