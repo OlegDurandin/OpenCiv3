@@ -162,7 +162,8 @@ namespace C7GameData.Save {
 					citizenType = citizenTypes.Find(x => x.Id == resident.citizenType),
 					// Cities founded before founding citizens got a nationality saved none.
 					nationality = civilizations.Find(civ => civ.name == resident.nationality) ?? city.owner.civilization,
-					tileWorked = gameMap.tileAt(resident.tileWorked.X, resident.tileWorked.Y),
+					tileWorked = resident.resisting || resident.tileWorked is { X: -1, Y: -1 }
+							? Tile.NONE : gameMap.tileAt(resident.tileWorked.X, resident.tileWorked.Y),
 					city = city,
 					isResisting = resident.resisting,
 				};
@@ -170,7 +171,8 @@ namespace C7GameData.Save {
 
 			// Fill in the back pointers.
 			foreach (CityResident cr in city.residents) {
-				cr.tileWorked.personWorkingTile = cr;
+				if (!cr.IsLaborer) cr.tileWorked = Tile.NONE;
+				if (cr.tileWorked != Tile.NONE) cr.tileWorked.personWorkingTile = cr;
 			}
 
 			// Scenarios don't specify the citizens of each city, only the city

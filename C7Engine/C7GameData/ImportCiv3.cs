@@ -1462,15 +1462,13 @@ namespace C7GameData {
 				QueryCiv3.Sav.CITY city = savData.City[i];
 				SavePlayer owner = save.Players[city.Owner];
 
-				var (producible, producibleType) = CityToProducible(city);
-
 				SaveCity saveCity = new SaveCity{
 					id = ids.CreateID("city"),
 					owner = owner.id,
 					location = new TileLocation(city.X, city.Y),
-					capital = i == savData.Lead[city.Owner].CapitalCity,
-					producible = producible,
-					producibleType = producibleType,
+					capital = city.ID == savData.Lead[city.Owner].CapitalCity,
+					foundedTurn = FoundingTurn(city.Date, save.TimeOptions, save.TurnNumber),
+					turnsInCivilDisorder = city.CivilDisorder ? 1 : 0,
 					name = city.Name,
 					size = city.Popd.CitizenCount,
 					shieldsStored = city.ShieldsCollected,
@@ -1482,6 +1480,7 @@ namespace C7GameData {
 					celebratingWeLoveTheKingDay = city.WeLoveTheKingDay,
 				};
 
+				ImportProduction(saveCity, city, biq.Prto, biq.Bldg);
 				List<int> culturePerLeader = city.GetCulturePerLeader();
 				for (int j = 0; j < 32; ++j) {
 					if (culturePerLeader[j] > 0 || j == city.Owner) {
@@ -1490,29 +1489,18 @@ namespace C7GameData {
 				}
 
 				foreach (QueryCiv3.Sav.CTZN ctzn in savData.CityCtzn[i]) {
-					if (ctzn.Type == 4) {  // Specialist
-						SaveCityResident scr = new();
-						scr.city = saveCity.id;
-						scr.nationality = save.Civilizations[ctzn.Nationality].name;
-						scr.citizenType = save.CitizenTypes.Find(x => x.SpecialistIndex == ctzn.SpecialistType).Id;
-						saveCity.residents.Add(scr);
-					} else if (ctzn.Type == 3) {  // Resistor
-						SaveCityResident scr = new();
-						scr.city = saveCity.id;
-						scr.nationality = save.Civilizations[ctzn.Nationality].name;
-						scr.citizenType = save.CitizenTypes.Find(x => x.IsDefaultCitizen).Id;
-						scr.resisting = true;
-						saveCity.residents.Add(scr);
-					} else if (ctzn.TileWorked == 0) {
-						// TODO: handle citizens working no tile
-					} else {
-						SaveCityResident scr = new();
-						scr.city = saveCity.id;
-						scr.tileWorked = GetTileFromSpiral(saveCity.location, ctzn.TileWorked);
-						scr.nationality = save.Civilizations[ctzn.Nationality].name;
-						scr.citizenType = save.CitizenTypes.Find(x => x.IsDefaultCitizen).Id;
-						saveCity.residents.Add(scr);
-					}
+					var citizen = ctzn.Type == 4
+						? save.CitizenTypes.Find(x => x.SpecialistIndex == ctzn.SpecialistType)
+						: save.CitizenTypes.Find(x => x.IsDefaultCitizen);
+					saveCity.residents.Add(new SaveCityResident {
+						city = saveCity.id,
+						nationality = save.Civilizations[ctzn.Nationality].name,
+						citizenType = citizen.Id,
+						resisting = ctzn.Type == 3,
+						// Unassigned laborers are assigned after borders are restored.
+						tileWorked = ctzn.Type is 3 or 4 || ctzn.TileWorked == 0
+							? new TileLocation() : GetTileFromSpiral(saveCity.location, ctzn.TileWorked),
+					});
 				}
 				save.Cities.Add(saveCity);
 			}
@@ -1569,21 +1557,33 @@ namespace C7GameData {
 			return res;
 		}
 
-		private (string, ProducibleType) CityToProducible(QueryCiv3.Sav.CITY city) {
-			PRTO[] unitPrototypes = biq.Prto ?? defaultBiq.Prto;
-			BiqData theBiq = biq.Bldg is null ? defaultBiq : biq;
+		internal static int? FoundingTurn(QueryCiv3.Sav.DATE date, TimeOptions calendar, int currentTurn) {
+			// CITY.Date records the founding year. Do not treat a year as a
+			// month or week in scenarios that use shorter turns.
+			if (calendar.baseUnit != TimeUnit.Years || date.BaseUnit != (int)TimeUnit.Years) return null;
+			int? turn = calendar.FindTurnFromRaw(date.Year);
+			return turn <= currentTurn ? turn : null;
+		}
 
-			// 29 is the wealth code
-			// In .sav files wealth is ConstructingType 1, but we want to translate it differently
-			if (city is { ConstructingType: 1, Constructing: 29 })
-				city.ConstructingType = 0;
+		internal static void ImportProduction(SaveCity target, QueryCiv3.Sav.CITY city, PRTO[] units, BLDG[] buildings) {
+			ProductionOrder Resolve(int index, int type) {
+				if (type == 2 && (uint)index < units.Length)
+					return new(ProducibleType.UNIT, units[index].Name);
+				if (type is not (0 or 1) || (uint)index >= buildings.Length) return null;
+				// Wealth is a building in a SAV, but its index varies by scenario.
+				var building = buildings[index];
+				bool wealth = type == 0 || building.CivilopediaEntry == "BLDG_Wealth";
+				return new(wealth ? ProducibleType.INFLOW : ProducibleType.BUILDING, building.Name);
+			}
 
-			return city.ConstructingType switch {
-				0 => (theBiq.Bldg[city.Constructing].Name, ProducibleType.INFLOW),
-				1 => (theBiq.Bldg[city.Constructing].Name, ProducibleType.BUILDING),
-				2 => (unitPrototypes[city.Constructing].Name, ProducibleType.UNIT),
-				_ => throw new NotImplementedException()
-			};
+			var active = Resolve(city.Constructing, city.ConstructingType)
+				?? throw new System.IO.InvalidDataException($"Invalid production in city {city.ID}: {city.ConstructingType}/{city.Constructing}");
+			target.producible = active.Name;
+			target.producibleType = active.Type;
+			foreach (var (index, type) in city.GetProductionQueue()) {
+				var order = Resolve(index, type);
+				if (order != null) target.productionQueue.Add(order);
+			}
 		}
 
 		// What a scenario's city starts building: a worker, known by what it

@@ -111,6 +111,14 @@ namespace QueryCiv3.Sav {
 		public int QueueSlotsUsed;
 		public fixed int Queue[18]; // Indexes 0,2,4... are BLDG or UNIT index, Indexes 1,3,5... are types
 
+		// The active project is separate from the nine pending orders.
+		public (int index, int type)[] GetProductionQueue() {
+			var orders = new (int, int)[Math.Clamp(QueueSlotsUsed, 0, 9)];
+			for (int i = 0; i < orders.Length; i++)
+				orders[i] = (Queue[2 * i], Queue[2 * i + 1]);
+			return orders;
+		}
+
 		public int FoodPerTurnForPopulation;
 		public int CorruptShieldsPerTurn;
 		public int CorruptGoldPerTurn;

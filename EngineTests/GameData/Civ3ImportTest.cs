@@ -1,3 +1,6 @@
+using System;
+using System.Runtime.InteropServices;
+using QueryCiv3.Biq;
 using C7GameData;
 using C7GameData.Save;
 using Xunit;
@@ -25,5 +28,44 @@ public class Civ3ImportTest {
 		var tile = new SaveTile();
 		ImportCiv3.AddHolding(tile, new(), true, true, []);
 		Assert.Equal(BARRICADE, Assert.Single(tile.overlays));
+	}
+
+	[Fact]
+	public void CityQueuePreservesMixedOrdersAndUsesScenarioWealthIndex() {
+		// The CITY record stores nine (index, type) pairs starting at byte 420.
+		var city = new QueryCiv3.Sav.CITY { Constructing = 0, ConstructingType = 2, QueueSlotsUsed = 5 };
+		var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref city, 1));
+		int[] queue = [0, 1, 0, 2, 0, 2, 999, 1, 1, 1, 0, 1];
+		MemoryMarshal.AsBytes(queue.AsSpan()).CopyTo(bytes[420..]);
+		PRTO[] units = new PRTO[1];
+		"Worker"u8.CopyTo(MemoryMarshal.AsBytes(units.AsSpan())[8..]);
+		BLDG[] buildings = new BLDG[2];
+		"Granary"u8.CopyTo(MemoryMarshal.AsBytes(buildings.AsSpan())[68..]);
+		var wealth = MemoryMarshal.AsBytes(buildings.AsSpan(1));
+		"Wealth"u8.CopyTo(wealth[68..]);
+		"BLDG_Wealth"u8.CopyTo(wealth[100..]);
+
+		SaveCity result = new() { shieldsStored = 7 };
+		ImportCiv3.ImportProduction(result, city, units, buildings);
+		Assert.Equal("Worker", result.producible);
+		Assert.Equal(ProducibleType.UNIT, result.producibleType);
+		Assert.Equal(7, result.shieldsStored);
+		Assert.Equal(new ProductionOrder[] {
+			new(ProducibleType.BUILDING, "Granary"),
+			new(ProducibleType.UNIT, "Worker"),
+			new(ProducibleType.UNIT, "Worker"),
+			new(ProducibleType.INFLOW, "Wealth")
+		}, result.productionQueue);
+	}
+
+	[Theory]
+	[InlineData(-4000, 0)]
+	[InlineData(-2710, 26)]
+	[InlineData(-2745, null)]
+	[InlineData(-2630, null)]
+	public void FoundingDateMustMatchAnElapsedTurn(int year, int? expected) {
+		var date = new QueryCiv3.Sav.DATE { Year = year };
+		Assert.Equal(expected, ImportCiv3.FoundingTurn(date, new TimeOptions(), 27));
+		Assert.Null(ImportCiv3.FoundingTurn(date, new TimeOptions { baseUnit = TimeUnit.Months }, 27));
 	}
 }
