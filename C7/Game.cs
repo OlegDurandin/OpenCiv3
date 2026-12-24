@@ -1,4 +1,5 @@
 using Godot;
+using C7.Map;
 using System;
 using System.Diagnostics;
 using C7Engine;
@@ -852,7 +853,8 @@ public partial class Game : Node {
 	public override void _Notification(int what) {
 		if (what == NotificationWMMouseExit || what == NotificationWMWindowFocusOut)
 			mapPointer = null;
-		if (what == NotificationWMWindowFocusOut) {
+		if (what == NotificationWMWindowFocusOut || what == NotificationApplicationPaused) {
+			mapGesture.Cancel();
 			cameraKeys.Clear();
 			IsMovingCamera = false;
 		}
@@ -899,7 +901,44 @@ public partial class Game : Node {
 			UpdatePointerTarget(pointer);
 	}
 
+	private readonly MapGesture mapGesture = new();
+
+	// The GUI gets first refusal on contact down. Once a drag starts on the
+	// map, keep tracking it even when the finger crosses the HUD.
+	private void ContinueMapGesture(InputEvent input) {
+		if (CurrentState != GameState.PlayerTurn || HasVisibleModal()) {
+			mapGesture.Cancel();
+			return;
+		}
+		if (input is InputEventScreenDrag drag && mapGesture.Owns(drag.Index)) {
+			GetViewport().SetInputAsHandled();
+			if (mapGesture.Drag(drag.Index, new(drag.Position.X, drag.Position.Y)) is { } motion) {
+				mapView.moveCamera(new Vector2(motion.Pan.X, motion.Pan.Y));
+				if (motion.Scale != 1)
+					mapView.setCameraZoom(mapView.cameraZoom * motion.Scale, new Vector2(motion.Anchor.X, motion.Anchor.Y));
+			}
+		} else if (input is InputEventScreenTouch { Pressed: false } up && mapGesture.Owns(up.Index)) {
+			GetViewport().SetInputAsHandled();
+			var command = mapGesture.End(up.Index, new(up.Position.X, up.Position.Y), Time.GetTicksMsec(), up.Canceled);
+			if (command == MapGesture.Command.None || !Tile.IsTileValid(PositionToTile(up.Position)))
+				return;
+			if (command == MapGesture.Command.Context) {
+				HandleRightMouseButton(new InputEventMouseButton { Position = up.Position, ButtonIndex = MouseButton.Right });
+			} else if (command == MapGesture.Command.Tap) {
+				// There is no hover event before a touch order.
+				UpdatePointerTarget(up.Position);
+				HandleLeftMouseButton(new InputEventMouseButton { Position = up.Position, ButtonIndex = MouseButton.Left, Pressed = true });
+				IsMovingCamera = false;
+			}
+		}
+	}
+
 	public override void _Input(InputEvent @event) {
+		if (@event is InputEventScreenTouch or InputEventScreenDrag) {
+			mapPointer = null;
+			ContinueMapGesture(@event);
+			return;
+		}
 		// Only motion that reaches the map in _UnhandledInput can start edge scrolling.
 		if (@event is InputEventMouseMotion)
 			mapPointer = null;
@@ -939,6 +978,18 @@ public partial class Game : Node {
 			if (focusOwner is LineEdit || focusOwner is TextEdit) {
 				return;
 			}
+		}
+
+		// Godot also creates mouse events for GUI controls. Do not execute
+		// the same command twice or start desktop edge scrolling from a tap.
+		if (@event is InputEventMouse && @event.Device == InputEvent.DeviceIdEmulation)
+			return;
+		if (@event is InputEventScreenTouch { Pressed: true, Canceled: false } down) {
+			if (GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit)) {
+				mapGesture.Begin(down.Index, new(down.Position.X, down.Position.Y), Time.GetTicksMsec());
+				GetViewport().SetInputAsHandled();
+			}
+			return;
 		}
 
 		// Control node must not be in the way and/or have mouse pass enabled
@@ -1130,7 +1181,7 @@ public partial class Game : Node {
 		this.SetGotoMode(false);
 
 		Tile tile = PositionToTile(eventMouseButton.Position);
-		if (tile != null) {
+		if (Tile.IsTileValid(tile)) {
 			HandleRightClickOnTile(tile, eventMouseButton);
 		} else {
 			log.Debug("Didn't click on any tile");

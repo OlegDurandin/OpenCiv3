@@ -1,0 +1,47 @@
+using C7.Map;
+using System.Numerics;
+using Xunit;
+
+namespace EngineTests;
+
+public class MapGestureTest {
+	[Fact]
+	public void TapAndHoldAreExclusiveAndCancellationIsSilent() {
+		var gesture = new MapGesture();
+		gesture.Begin(7, new(5, 6), 100);
+		Assert.Null(gesture.Drag(7, new(6, 8)));
+		Assert.Equal(MapGesture.Command.Tap, gesture.End(7, new(6, 8), 290, false));
+		gesture.Begin(7, Vector2.Zero, 400);
+		Assert.Equal(MapGesture.Command.Context, gesture.End(7, Vector2.Zero, 930, false));
+		gesture.Begin(7, Vector2.Zero, 1000);
+		Assert.Equal(MapGesture.Command.None, gesture.End(7, Vector2.Zero, 1900, true));
+		gesture.Begin(7, Vector2.Zero, 2000);
+		gesture.Cancel();
+		Assert.False(gesture.Owns(7));
+		Assert.Equal(MapGesture.Command.None, gesture.End(7, Vector2.Zero, 2600, false));
+	}
+
+	[Fact]
+	public void SlowDragDoesNotOrderAUnitEvenAfterReturningToTheStart() {
+		var gesture = new MapGesture();
+		gesture.Begin(1, Vector2.Zero, 100);
+		Assert.Null(gesture.Drag(1, new(8, 0)));
+		Assert.Equal(new Vector2(-14, 0), gesture.Drag(1, new(14, 0)).Value.Pan);
+		gesture.Drag(1, Vector2.Zero);
+		Assert.Equal(MapGesture.Command.None, gesture.End(1, Vector2.Zero, 800, false));
+	}
+
+	[Fact]
+	public void PinchTracksTheMidpointAndConsumesBothReleases() {
+		var gesture = new MapGesture();
+		gesture.Begin(9, new(20, 20), 0);
+		gesture.Begin(4, new(60, 20), 40);
+		var motion = gesture.Drag(4, new(100, 20)).Value;
+		Assert.Equal(new Vector2(-20, 0), motion.Pan);
+		Assert.Equal(new Vector2(60, 20), motion.Anchor);
+		Assert.Equal(2f, motion.Scale);
+		Assert.Equal(MapGesture.Command.None, gesture.End(4, new(100, 20), 100, false));
+		Assert.Equal(new Vector2(0, -5), gesture.Drag(9, new(20, 25)).Value.Pan);
+		Assert.Equal(MapGesture.Command.None, gesture.End(9, new(20, 25), 140, false));
+	}
+}

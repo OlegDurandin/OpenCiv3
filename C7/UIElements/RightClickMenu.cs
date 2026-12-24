@@ -39,7 +39,7 @@ public partial class RightClickMenu : VBoxContainer {
 		this.Show();
 
 		// Move "position" if the menu would extend past the right or bottom edges of the screen
-		Vector2 offScreen = position + this.Size - DisplayServer.WindowGetSize();
+		Vector2 offScreen = position + this.Size - GetViewportRect().Size;
 		if (offScreen.X > 0) {
 			position.X = Mathf.Max(0, position.X - offScreen.X);
 		}

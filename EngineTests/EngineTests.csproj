@@ -30,6 +30,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../C7/Map/MapGesture.cs" Link="Map/MapGesture.cs" />
     <None Remove="Microsoft.TestPlatform.ObjectModel" />
   </ItemGroup>
 </Project>
