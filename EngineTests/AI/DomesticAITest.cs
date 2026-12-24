@@ -193,6 +193,37 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void CatchUpUsesKnownPricesAndPrioritizesAdvancingAnEra() {
+		var optional = Advance(501, 10);
+		var common = Advance(502, 10);
+		var required = Advance(503, 28);
+		required.RequiredForEraAdvancement = true;
+		var rival = game.players.Single(p => p.isHuman);
+		rival.knownTechs.Clear();
+		rival.knownTechs.Add(common.id);
+		ai.playerRelationships.Remove(rival.id);
+		Assert.Same(optional, DomesticAI.ChooseResearch(ai, game, [optional, common]));
+		ai.EnsureRelationshipExists(rival);
+		Assert.Same(common, DomesticAI.ChooseResearch(ai, game, [optional, common]));
+		Assert.Same(common, DomesticAI.ChooseResearch(ai, game, [common, required]));
+		rival.eraCivilopediaName = EraUtils.MIDDLE_AGES_CVLPD;
+		Assert.Same(required, DomesticAI.ChooseResearch(ai, game, [common, required]));
+	}
+
+	[Fact]
+	public void IndustrialResearchFollowsAircraftPrerequisitesUntilFlightIsKnown() {
+		var bomber = game.unitPrototypes.Single(u => u.name == "Bomber");
+		var flight = bomber.requiredTech;
+		Assert.Empty(ModernizationAI.AviationPath(ai, game));
+		ai.eraCivilopediaName = EraUtils.INDUSTRIAL_AGE_CVLPD;
+		var path = ModernizationAI.AviationPath(ai, game);
+		Assert.Contains(flight, path);
+		Assert.All(flight.Prerequisites, tech => Assert.Contains(tech, path));
+		ai.knownTechs.Add(flight.id);
+		Assert.Empty(ModernizationAI.AviationPath(ai, game));
+	}
+
+	[Fact]
 	public void FreeAdvancesPreferTheCostlierOfTwoEquivalentOptions() {
 		var cheap = Advance(501);
 		var expensive = Advance(502, 12);

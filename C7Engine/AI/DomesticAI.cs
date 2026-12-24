@@ -52,9 +52,16 @@ internal static class DomesticAI {
 		bool treasuryLow = player.gold < player.cities.Count * 5;
 		var victory = VictoryPlan.Evaluate(player, game);
 		var path = victory.ResearchPath(player, game);
+		var aviation = ModernizationAI.AviationPath(player, game);
+		bool catchingUp = game.GetKnownRivals(player).Any(p => p.isIncludedInGame
+			&& (p.EraIndex() > player.EraIndex() || p.knownTechs.Count >= player.knownTechs.Count + 5));
 		double Score(Tech tech) {
 			var effects = new TechEffects(game, tech, player.civilization);
 			double value = tech.RequiredForEraAdvancement ? 10 : 6;
+			if (catchingUp && tech.RequiredForEraAdvancement && tech.EraCivilopediaName == player.eraCivilopediaName)
+				value += 8;
+			if (aviation.Contains(tech))
+				value += war ? 15 : 9;
 			value += Math.Min(4, effects.LeadsTo.Count);
 			if (tech.BonusTechToFirstCivThatResearches && !game.players.Any(p =>
 					player.playerRelationships.ContainsKey(p.id) && p.knownTechs.Contains(tech.id)))
@@ -88,7 +95,8 @@ internal static class DomesticAI {
 
 			// A free advance saves more time on expensive technologies. For paid
 			// research prefer quicker returns, without always taking the cheapest.
-			double cost = Math.Max(1, tech.Cost);
+			// The actual price already discounts advances known to our contacts.
+			double cost = Math.Max(1, game.TechCostFor(tech, player));
 			return free ? value * Math.Sqrt(cost) : value / Math.Sqrt(cost);
 		}
 		return Score;

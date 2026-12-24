@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using C7GameData;
 
@@ -26,6 +27,27 @@ internal static class ModernizationAI {
 	internal static bool Bomber(UnitPrototype type) =>
 		type.IsAirUnit() && !Fighter(type) && type.actions.Contains(UnitAction.Bombing)
 		&& !type.nuclearWeapon && !type.cruiseMissile;
+
+	// Follow the prerequisites of the first strike aircraft. Avoid chasing
+	// upgrades or a naval branch that an inland empire cannot use.
+	internal static HashSet<Tech> AviationPath(Player player, GameData game) {
+		HashSet<Tech> path = [];
+		if (player.EraIndex() < 2) return path;
+		void Visit(Tech tech) {
+			if (tech == null || player.HasTech(tech.id) || !path.Add(tech)) return;
+			foreach (var prerequisite in tech.Prerequisites) Visit(prerequisite);
+		}
+		void PlanFor(Func<UnitPrototype, bool> role) {
+			var choices = game.unitPrototypes.Where(u => !u.unproducible && u.producibleBy.Contains(player.civilization)
+				&& role(u) && (u.requiredTech == null || EraUtils.GetEraIndex(u.requiredTech.EraCivilopediaName) <= player.EraIndex())).ToList();
+			if (!choices.Any(player.HasRequiredTechnology))
+				Visit(choices.MinBy(u => u.requiredTech.Cost)?.requiredTech);
+		}
+		PlanFor(Bomber);
+		if (player.campaign?.Overseas == true && player.cities.Any(c => c.location.NeighborsOcean()))
+			PlanFor(u => u.canCarryAircraft);
+		return path;
+	}
 
 	// Only spotted aircraft within mission range count. An enemy carrier
 	// signals danger at sea without revealing the composition of its wing.
