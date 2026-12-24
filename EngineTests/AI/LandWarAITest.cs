@@ -87,6 +87,55 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	}
 
 	[Fact]
+	public async Task TwoOpenFrontsReceiveSeparateAssaultsAndOccupationGuards() {
+		War();
+		var other = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities());
+		var west = CityInteractions.BuildCity(target, enemy, "West");
+		var east = CityInteractions.BuildCity(other, enemy, "East");
+		west.perPlayerCulture[enemy] = east.perPlayerCulture[enemy] = 10;
+		var soldiers = Enumerable.Range(0, 4).Select(_ => Spawn(ai, "Swordsman", front)).ToList();
+		await LandWarAI.Execute(ai);
+		Assert.Same(ai, west.owner);
+		Assert.Same(ai, east.owner);
+		Assert.Equal(2, soldiers.Count(u => u.location == target));
+		Assert.Equal(2, soldiers.Count(u => u.location == other));
+	}
+
+	[Fact]
+	public async Task ConcentratesEnoughOrdersOnTheCampaignBeforeTakingASecondTown() {
+		War();
+		var other = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities());
+		var city = CityInteractions.BuildCity(target, enemy, "Objective");
+		CityInteractions.BuildCity(other, enemy, "Open");
+		city.perPlayerCulture[enemy] = 10;
+		ai.campaign = new(enemy.id, city.id, city.id, game.turn, false, true);
+		for (int i = 0; i < 2; i++) Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var soldiers = Enumerable.Range(0, 4).Select(_ => Spawn(ai, "Swordsman", front)).ToList();
+		C7GameData.GameData.rng = new FixedRandom(0);
+		await LandWarAI.Execute(ai);
+		Assert.Same(ai, city.owner);
+		Assert.NotSame(enemy, other.cityAtTile?.owner);
+		Assert.Equal(2, soldiers.Count(u => u.hasAttackedThisTurn));
+		Assert.Contains(soldiers, u => u.location == other);
+	}
+
+	[Fact]
+	public async Task BypassesNearbyStackWhenOnlyTheSecondCityCanBeTaken() {
+		War();
+		var other = target.GetTilesWithinRankDistance(3).First(t => t.DistanceTo(front) >= 3 && t.IsAllowCities());
+		CityInteractions.BuildCity(target, enemy, "Stack");
+		CityInteractions.BuildCity(other, enemy, "Opening");
+		for (int i = 0; i < 2; i++) Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var attacker = Spawn(ai, "Swordsman", front);
+		ai.tileKnowledge.AddTilesToKnown(target.GetTilesWithinRankDistance(3), false);
+		ai.tileKnowledge.activeTiles.Add(other);
+		await LandWarAI.Execute(ai);
+		Assert.NotSame(front, attacker.location);
+		Assert.True(attacker.location.DistanceTo(other) < front.DistanceTo(other));
+		Assert.False(attacker.hasAttackedThisTurn);
+	}
+
+	[Fact]
 	public async Task WoundedUnitWithdrawsToCityAndRestsWithoutSpendingMoves() {
 		War();
 		CityInteractions.BuildCity(target, enemy, "Fort");

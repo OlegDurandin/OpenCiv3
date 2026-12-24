@@ -11,7 +11,7 @@ namespace C7Engine.AI;
 
 // A one-turn plan. Rebuild it after diplomacy each turn so a peace treaty,
 // a lost city or a newly spotted stack changes orders immediately.
-internal sealed class LandWarAI {
+internal sealed partial class LandWarAI {
 	internal const int OffensiveRadius = 12;
 	private const int ReinforcementRadius = 6;
 	private const int MaxGroupSize = 8;
@@ -300,56 +300,6 @@ internal sealed class LandWarAI {
 				&& t.unitsOnTile.Any(u => u.owner != player && u.IsLandUnit() && !u.IsLoaded()
 					&& u.CanAttack() && u.IsVisibleTo(player) && AtWar(u.owner, enemy)
 					&& Treaties.AlliedAgainst(player, u.owner, enemy)));
-	}
-
-	private async Task Advance() {
-		var attackers = troops.Where(Available).Where(u => u.CanAttack()
-			&& (u.IsArmy() || u.unitType.attack >= u.unitType.defense)).ToList();
-		if (attackers.Count == 0) {
-			return;
-		}
-		// Prefer a nearby weak city. Limit long path searches and leave distant
-		// units available for field combat and other fronts.
-		var targets = player.tileKnowledge.knownTiles.Where(t => Enemy(player, t.cityAtTile?.owner))
-			.Select(t => (tile: t, distance: attackers.Min(u => u.location.DistanceTo(t))))
-			.Where(t => t.distance <= OffensiveRadius)
-			.OrderByDescending(t => t.tile.cityAtTile.id == player.campaign?.Objective)
-			.ThenBy(t => t.distance + Resistance(player, t.tile, null) / 6 - (AlliedSiege(t.tile) ? 2 : 0))
-			.ThenBy(t => t.tile.XCoordinate).ThenBy(t => t.tile.YCoordinate).ToList();
-
-		foreach (var (target, _) in targets) {
-			var group = new List<MapUnit>();
-			foreach (MapUnit unit in attackers.Where(Available)
-				.Where(u => u.location.continent == target.continent && u.location.DistanceTo(target) <= OffensiveRadius)
-				.OrderBy(u => u.location.DistanceTo(target)).ThenByDescending(Attack).Take(12)) {
-				if (unit.location.DistanceTo(target) == 1) {
-					if (!unit.CanEnter(target)) {
-						continue;
-					}
-				} else {
-					// CoverArtillery can cancel an attack but cannot recall a
-					// marching escort that has already spent its movement.
-					if (guns.Any(g => g.location == unit.location) && Exposed(unit.location)
-						&& !unit.location.unitsOnTile.Any(u => u != unit && troops.Contains(u) && !Wounded(u))) {
-						Hold(unit);
-						continue;
-					}
-					TilePath path = PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, target, unit);
-					if (path.PathLength() <= 0) {
-						continue;
-					}
-					await March(unit, path, stopBefore: target);
-				}
-				Assign(unit);
-				group.Add(unit);
-				if (group.Count == MaxGroupSize) {
-					break;
-				}
-			}
-			if (group.Count > 0) {
-				assaults.Add((target, group));
-			}
-		}
 	}
 
 	// Marching must never initiate combat. Save the last step for the
