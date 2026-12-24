@@ -186,7 +186,7 @@ internal sealed partial class LandWarAI {
 	// occupation duty so one large conquest cannot drain the entire front.
 	private static int OccupationDemand(City city) {
 		int rate = ResistanceRules.ResidentsPerUnit(EngineStorage.gameData);
-		return Math.Min(4, (city.ResisterCount() + rate - 1) / rate);
+		return rate == 0 ? 0 : Math.Min(4, (city.ResisterCount() + rate - 1) / rate);
 	}
 
 	private async Task DefendCities(bool war) {

@@ -1056,7 +1056,7 @@ namespace C7GameData {
 		// Keep other assignments (including manual specialists) intact.
 		internal void RelocateBlockedWorker(CityResident worker, GameData game) {
 			Tile tile = worker.tileWorked;
-			if (tile == Tile.NONE || !MapUnit.HasHostileUnits(tile, owner)) return;
+			if (tile == Tile.NONE || (!tile.HasCity() && tile.owningCity?.owner == owner && !MapUnit.HasHostileUnits(tile, owner))) return;
 			tile.personWorkingTile = null;
 			worker.tileWorked = Tile.NONE;
 			C7Engine.AI.CityTileAssignmentAI.AssignNewCitizenToTile(game, worker);
@@ -1298,7 +1298,7 @@ namespace C7GameData {
 		public int MilitaryPoliceCount() => MilitaryPoliceCount(owner.government);
 
 		internal int MilitaryPoliceCount(Government government) {
-			int eligible = location.unitsOnTile.Count(u => u.owner == owner && u.IsLandUnit() && u.unitType.attack > 0);
+			int eligible = Resistance.QuellingUnits(this);
 			return Math.Min(government.militaryPoliceLimit, eligible);
 		}
 

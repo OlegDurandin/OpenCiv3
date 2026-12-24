@@ -97,7 +97,7 @@ namespace C7Engine {
 		// unit, and only when it has units in it.
 		public static int Garrison(City city) {
 			return city.location.unitsOnTile.Count(u =>
-				u.owner == city.owner && u.IsLandUnit() && !u.IsInArmy()
+				u.owner == city.owner && u.IsLandUnit() && !u.IsLoaded()
 				&& (u.IsArmy() ? u.IsCombatUnit() : u.unitType.attack >= 1 && u.unitType.defense >= 1));
 		}
 

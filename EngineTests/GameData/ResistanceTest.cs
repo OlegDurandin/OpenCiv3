@@ -210,6 +210,39 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.Equal(0, target.ResisterCount());
 	}
 
+	[Theory]
+	[InlineData(0, 3)]
+	[InlineData(1, 2)]
+	[InlineData(2, 1)]
+	public void ScenarioControlsHowManyResistersOneGuardCanQuell(int rate, int remaining) {
+		CityInteractions.CaptureCity(us, target);
+		Grow(target, them, 2);
+		MakeResisters(target, 3);
+		Spawn(us, "Spearman", target.location);
+		gameData.gameDifficulty.MilitaryLaw = rate;
+		Roll(0.999);
+		Resistance.QuellResisters(target, gameData);
+		Assert.Equal(remaining, target.ResisterCount());
+	}
+
+	[Fact]
+	public void TroopsInPortMustDisembarkBeforeServingAsAGarrison() {
+		CityInteractions.CaptureCity(us, target);
+		MakeResisters(target, 1);
+		var ship = Spawn(us, "Galley", target.location);
+		var guard = Spawn(us, "Spearman", target.location);
+		guard.loadedOnUnitId = ship.id;
+		Roll(0.999);
+		Resistance.QuellResisters(target, gameData);
+		Assert.Equal(1, target.ResisterCount());
+		Assert.Equal(0, CultureFlip.Garrison(target));
+		Assert.Equal(0, target.MilitaryPoliceCount());
+		guard.loadedOnUnitId = null;
+		Resistance.QuellResisters(target, gameData);
+		Assert.Equal(0, target.ResisterCount());
+		Assert.Equal(1, CultureFlip.Garrison(target));
+	}
+
 	[Fact]
 	public void EachUnitQuellsAtMostOneResister() {
 		CityInteractions.CaptureCity(us, target);

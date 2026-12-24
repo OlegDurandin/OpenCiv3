@@ -41,6 +41,6 @@ namespace C7GameData {
 		// See https://www.civfanatics.com/civ3/strategy/game-mechanics/the-inner-workings-of-resistance-revealed/
 		// for details on how this is used - even though it appears to always be
 		// 1 in the default game and scenarios, it is moddable.
-		public int MilitaryLaw;
+		public int MilitaryLaw = 1;
 	}
 }

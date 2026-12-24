@@ -751,7 +751,7 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 
 		await LandWarAI.Execute(ai);
 
-		Assert.Single(new[] { gun, spare }.Where(g => g.hasAttackedThisTurn));
+		Assert.Single(new[] { gun, spare }, g => g.hasAttackedThisTurn);
 		Assert.False(city.HasWalls());
 		Assert.Equal(1, guard.hitPointsRemaining);
 		Assert.Single(city.residents);

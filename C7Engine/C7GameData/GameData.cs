@@ -265,10 +265,11 @@ namespace C7GameData {
 			winnerCity.owner.tileKnowledge.AddTileToKnown(t, recomputeActiveTiles: true);
 		}
 
-		public void UpdateTileOwnersOnCityDestruction(City city) {
+		public void UpdateTileOwnersOnCityDestruction(City city, List<Tile> previousBorders = null) {
 			city.location.owningCity = null;
 
-			var borderTiles = city.GetTilesWithinBorders();
+			// A transfer can shrink the cultural radius by several rings.
+			var borderTiles = previousBorders ?? city.GetTilesWithinBorders();
 			var borderTileIds = borderTiles.Select(x => x.Id).ToHashSet();
 
 			foreach (Tile tile in borderTiles) {
