@@ -29,6 +29,29 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 		this.fixture = fixture;
 	}
 
+	[Theory]
+	[InlineData("inflows.result.wealth.commerce")]
+	[InlineData("inflows.result.обогащение.commerce")]
+	public void LocalizedWealthRetainsItsLuaFunctionAcrossSaves(string path) {
+		var saved = new SaveInflow {
+			name = "Обогащение",
+			localYield = [new(InflowYield.commerce, path)]
+		};
+		var next = new SaveInflow(new Inflow(saved, fixture.behaviors));
+		Assert.Equal("Обогащение", next.name);
+		Assert.Equal("inflows.result.wealth.commerce", Assert.Single(next.localYield).yieldCalculation);
+		Assert.NotNull(new Inflow(next, fixture.behaviors).GetInflowYieldFunc(InflowYield.commerce));
+	}
+
+	[Fact]
+	public void BrokenCustomYieldDoesNotSilentlyTurnIntoWealth() {
+		var saved = new SaveInflow {
+			name = "Обогащение",
+			localYield = [new(InflowYield.commerce, "custom.missing")]
+		};
+		Assert.Throws<ArgumentException>(() => new Inflow(saved, fixture.behaviors));
+	}
+
 	[Fact]
 	public void NativeSaveFormatMatchesDesktop() {
 		var save = fixture.standaloneSaveGame;
