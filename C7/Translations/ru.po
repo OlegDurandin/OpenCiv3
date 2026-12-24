@@ -12,6 +12,18 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+#: res://UIElements/Advisors/ScienceAdvisor.cs
+msgid "Queue on"
+msgstr "Очередь вкл."
+
+#: res://UIElements/Advisors/ScienceAdvisor.cs
+msgid "Tap to research. Hold a technology for help."
+msgstr "Нажмите на технологию, чтобы изучить её. Удерживайте для справки."
+
+#: res://UIElements/Advisors/ScienceAdvisor.cs
+msgid "Tap to add to the queue. Hold a technology for help."
+msgstr "Касание добавит технологию в очередь. Удерживайте для справки."
+
 #: res://UIElements/MainMenu/MainMenu.cs
 msgid "Continue game"
 msgstr "Продолжить"

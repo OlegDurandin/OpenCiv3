@@ -25,6 +25,7 @@ public partial class ScienceAdvisor : Control {
 
 	private TextureButton nextEra;
 	private TextureButton previousEra;
+	private TextureButton queueMode;
 	private List<TechBox> techBoxes = new();
 
 	// Stored separately so we can modify this without mutating the player.
@@ -58,6 +59,37 @@ public partial class ScienceAdvisor : Control {
 
 		CreatePreviousEraButton();
 		CreateNextEraButton();
+		if (OS.HasFeature("ios"))
+			CreateTouchControls();
+	}
+
+	private void CreateTouchControls() {
+		queueMode = new TextureButton {
+			Position = new Vector2(448, 714),
+			Size = new Vector2(129, 44),
+			StretchMode = TextureButton.StretchModeEnum.Scale,
+			ToggleMode = true,
+		};
+		TextureLoader.SetButtonTextures(queueMode, "advisors.science.navigation.button");
+		background.AddChild(queueMode);
+		var title = new Label {
+			HorizontalAlignment = HorizontalAlignment.Center,
+			VerticalAlignment = VerticalAlignment.Center,
+			MouseFilter = MouseFilterEnum.Ignore,
+		};
+		queueMode.AddChild(title);
+		title.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		_dialogBoxLabel.Size = new Vector2(185, 110);
+		_dialogBoxLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		_dialogBoxLabel.AddThemeFontSizeOverride("font_size", 14);
+		void ShowMode(bool append) {
+			title.Text = append ? Tr("Queue on") : Tr("+ Queue");
+			_dialogBoxLabel.Text = append
+				? Tr("Tap to add to the queue. Hold a technology for help.")
+				: Tr("Tap to research. Hold a technology for help.");
+		}
+		queueMode.Toggled += ShowMode;
+		ShowMode(false);
 	}
 
 	private void CreatePreviousEraButton() {
@@ -159,6 +191,10 @@ public partial class ScienceAdvisor : Control {
 
 			TechBox techButton = new(tech, techState, queueNumber);
 			techButton.SetPosition(new Vector2(tech.X, tech.Y));
+			// Use a single release event so a hold never also selects research.
+			ulong pressedAt = 0;
+			if (queueMode != null)
+				techButton.ButtonDown += () => pressedAt = Time.GetTicksMsec();
 			techButton.GuiInput += input => {
 				if (input is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) {
 					techButton.AcceptEvent();
@@ -166,7 +202,12 @@ public partial class ScienceAdvisor : Control {
 				}
 			};
 			techButton.Pressed += () => {
-				SelectionMode selection = Input.IsKeyPressed(Key.Shift) ? SelectionMode.Multi : SelectionMode.Single;
+				if (pressedAt != 0 && Time.GetTicksMsec() - pressedAt >= 500) {
+					TechnologyHelpRequested?.Invoke(tech);
+					return;
+				}
+				bool append = queueMode?.ButtonPressed == true || Input.IsKeyPressed(Key.Shift);
+				SelectionMode selection = append ? SelectionMode.Multi : SelectionMode.Single;
 				new MsgChooseResearch(tech, AdvisorState.Show, selection).send();
 			};
 			background.AddChild(techButton);
