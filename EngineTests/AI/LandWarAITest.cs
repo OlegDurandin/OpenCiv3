@@ -435,6 +435,57 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		Assert.Same(front, second.location);
 	}
 
+	private (MapUnit soldier, MapUnit bomber, MapUnit defender) PrepareAirSupport() {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort");
+		var defender = Spawn(enemy, "Spearman", target);
+		defender.unitType.defense = 4;
+		var airbase = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities());
+		CityInteractions.BuildCity(airbase, ai, "Airfield");
+		Spawn(ai, "Spearman", airbase);
+		Spawn(ai, "Spearman", airbase);
+		var soldier = Spawn(ai, "Swordsman", front);
+		var bomber = Spawn(ai, "Bomber", airbase);
+		return (soldier, bomber, defender);
+	}
+
+	[Fact]
+	public async Task BomberWeakensGarrisonBeforeAssaultAndSparePlaneKeepsItsTurn() {
+		var (soldier, bomber, _) = PrepareAirSupport();
+		bomber.unitType.isLandBombardmentLethal = false;
+		bomber.unitType.rateOfFire = 5;
+		var spare = Spawn(ai, "Bomber", bomber.location);
+		var fighter = Spawn(ai, "Fighter", bomber.location);
+		Assert.True(LandWarAI.Attack(soldier) < LandWarAI.Resistance(ai, target, soldier));
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		var assigned = await LandWarAI.Execute(ai);
+		Assert.Contains(bomber, assigned);
+		Assert.True(bomber.hasAttackedThisTurn);
+		Assert.False(bomber.movementPoints.canMove);
+		Assert.True(soldier.hasAttackedThisTurn);
+		Assert.Same(target, soldier.location);
+		Assert.DoesNotContain(spare, assigned);
+		Assert.True(spare.CanFlyMission());
+		Assert.True(fighter.CanFlyMission());
+	}
+
+	[Theory]
+	[InlineData(false, 10)]
+	[InlineData(true, 1)]
+	public async Task NoAirSupportThroughFogOrBeyondRange(bool visible, int range) {
+		var (_, bomber, defender) = PrepareAirSupport();
+		bomber.unitType.operationalRange = range;
+		if (!visible) {
+			ai.tileKnowledge.activeTiles.Remove(target);
+		}
+		var assigned = await LandWarAI.Execute(ai);
+		Assert.DoesNotContain(bomber, assigned);
+		Assert.True(bomber.CanFlyMission());
+		Assert.Equal(defender.maxHitPoints, defender.hitPointsRemaining);
+		Assert.Null(AirAI.BombingTarget(game, ai, bomber, [enemy]));
+	}
+
 	[Fact]
 	public async Task BombardsDuringASiegeEvenWhileTheAssaultIsTooWeak() {
 		War();

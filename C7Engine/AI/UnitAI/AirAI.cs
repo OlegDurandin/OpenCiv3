@@ -92,6 +92,33 @@ namespace C7Engine.AI.UnitAI {
 			return unit.hitPointsRemaining > 0;
 		}
 
+		// Commit short-range bombers first. Recheck each target after every
+		// sortie so spare aircraft can support another front or rebase.
+		internal static async Task SupportAssaults(Player player, HashSet<MapUnit> assigned, IEnumerable<Tile> objectives) {
+			var targets = objectives.Distinct().Where(player.tileKnowledge.isActiveTile)
+				.Where(t => !t.HasCity() || PlayerRelationship.AtWar(player, t.cityAtTile.owner)).ToList();
+			if (targets.Count == 0) {
+				return;
+			}
+			var bombers = player.units.Where(u => ModernizationAI.Bomber(u.unitType) && u.CanFlyMission()
+				&& !assigned.Contains(u)).OrderBy(u => u.unitType.operationalRange).ToList();
+			foreach (var bomber in bombers) {
+				foreach (Tile tile in targets) {
+					if (!player.tileKnowledge.isActiveTile(tile) || !bomber.CanBombardTile(tile, out var kind)
+						|| kind != MapUnit.BombardTarget.Unit) {
+						continue;
+					}
+					MapUnit defender = tile.FindTopDefenderForBombard(bomber);
+					if (defender.owner.isBarbarians || !PlayerRelationship.AtWar(player, defender.owner)) {
+						continue;
+					}
+					PlayerAI.AssignForTurn(bomber, assigned);
+					await bomber.Bombard(tile);
+					break;
+				}
+			}
+		}
+
 		public static Tile BombingTarget(GameData gameData, Player player, MapUnit unit, List<Player> enemies) {
 			if (!unit.HasAirMission(UnitAction.Bombing)) {
 				return null;
@@ -101,7 +128,7 @@ namespace C7Engine.AI.UnitAI {
 				.Select(u => u.location);
 			IEnumerable<Tile> cityTiles = enemies.SelectMany(e => e.cities).Select(c => c.location);
 			return unitTiles.Concat(cityTiles).Distinct()
-				.Where(t => unit.CanBombTile(t))
+				.Where(t => player.tileKnowledge.isActiveTile(t) && unit.CanBombTile(t))
 				.OrderBy(t => t.HasCity() ? 1 : 0)
 				.ThenBy(t => player.cities.Count == 0 ? 0 : player.cities.Min(c => c.location.DistanceTo(t)))
 				.FirstOrDefault();

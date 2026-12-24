@@ -51,6 +51,8 @@ internal sealed class LandWarAI {
 		await plan.Advance();
 		await plan.FireArtillery();
 		await plan.CoverArtillery();
+		await AirAI.SupportAssaults(player, plan.assigned, plan.assaults
+			.Where(a => a.group.Any(u => ReadyToAttack(u, a.target))).Select(a => a.target));
 		foreach (var (target, group) in plan.assaults) {
 			await plan.Assault(target, group);
 		}
@@ -438,13 +440,16 @@ internal sealed class LandWarAI {
 		}
 	}
 
+	private static bool ReadyToAttack(MapUnit unit, Tile target) =>
+		unit.CombatHitPoints() > 0 && !Wounded(unit) && unit.movementPoints.canMove
+		&& unit.CanAttackThisTurn() && unit.location.DistanceTo(target) == 1 && unit.CanEnter(target);
+
 	private async Task Assault(Tile target, List<MapUnit> group) {
 		if (!player.tileKnowledge.isActiveTile(target)) {
 			return;
 		}
 		bool siege = target.HasCity();
-		var ready = group.Where(u => u.CombatHitPoints() > 0 && !Wounded(u) && u.movementPoints.canMove
-			&& u.CanAttackThisTurn() && u.location.DistanceTo(target) == 1 && u.CanEnter(target))
+		var ready = group.Where(u => ReadyToAttack(u, target))
 			.OrderByDescending(Attack).ThenBy(u => target.HasRiverCrossing(target.DirectionTo(u.location))).ToList();
 		for (int i = 0; i < ready.Count; ++i) {
 			MapUnit unit = ready[i];
