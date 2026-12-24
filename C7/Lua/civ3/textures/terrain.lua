@@ -20,7 +20,7 @@ terrain.base = {
 }
 
 function terrain.base:map_object_to_sprite(tile)
-  if tile:GetType().Name ~= "Tile" then
+  if GAME_TYPE_NAME(tile) ~= "Tile" then
     error "Expected a Tile object"
   end
 

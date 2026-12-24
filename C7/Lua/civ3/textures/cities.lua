@@ -9,7 +9,7 @@ local cities = {
 }
 
 function cities:map_object_to_sprite(city_graphics_details)
-  if (city_graphics_details:GetType().Name ~= "CityGraphicsDetails") then
+  if (GAME_TYPE_NAME(city_graphics_details) ~= "CityGraphicsDetails") then
     error "Expected a CityGraphicsDetails object"
   end
 

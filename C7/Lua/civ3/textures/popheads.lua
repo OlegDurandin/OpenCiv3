@@ -13,7 +13,7 @@ local function validate_input(pair)
   local resident = pair.cityResident
   local era_num = pair.eraNum
 
-  if resident:GetType().Name ~= "CityResident" then
+  if GAME_TYPE_NAME(resident) ~= "CityResident" then
     error "Expected a CityResident object"
   end
 

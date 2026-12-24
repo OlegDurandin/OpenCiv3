@@ -22,6 +22,19 @@ public class GameSetupTests {
 		Assert.True(mode.behaviors.ImportFunc<System.Func<int>>("gameplay.golden_age.duration")() > 0);
 	}
 
+	[Fact]
+	public void StandaloneTerrainMapperResolvesTileSpriteWithoutConsoleStreams() {
+		GameMode.Config config = new("civ3", ["standalone"]);
+		var mode = new GameModeLoader(PathUtils.GameModesDir, config, enableIO: false).Load();
+		var (script, textures) = mode.textures;
+		var terrain = textures.Get("terrain").Table.Get("base").Table;
+		var tile = new Tile(ID.None("tile")) { ExtraInfo = new() };
+
+		var sprite = script.Call(terrain.Get("map_object_to_sprite"), terrain, tile).Table;
+
+		Assert.Equal("Art/Terrain/xtgc.png", sprite.Get("path").String);
+	}
+
 	private static (SaveGame save, WorldCharacteristics wc) CreateTestWorld() {
 		GameMode.Config config = new("civ3");
 		SaveGame save = GameMode.Load(PathUtils.GameModesDir, config).GetSave();

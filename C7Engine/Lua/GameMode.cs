@@ -263,6 +263,14 @@ internal class ScriptInitializer {
 	static void RegisterGlobals(Script script) {
 		script.Globals["GAME_DATA"] = () => DynValue.FromObject(script, EngineStorage.gameData);
 
+		// NativeAOT doesn't expose Object.GetType to MoonSharp. Sprite mappers
+		// only need a type name, without reflecting over System.Type in Lua.
+		script.Globals["GAME_TYPE_NAME"] = DynValue.NewCallback((_, args) => {
+			var value = args[0];
+			var obj = value.Type == DataType.UserData ? value.UserData.Object : null;
+			return DynValue.NewString(obj?.GetType().Name ?? value.Type.ToString());
+		});
+
 		// RNG(n) returns an integer in [0, n) from the game's RNG. Gameplay
 		// scripts must use this instead of math.random, so that results stay
 		// reproducible from the game seed.
