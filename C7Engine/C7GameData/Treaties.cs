@@ -135,6 +135,24 @@ public static class Treaties {
 			< enemy.CalculateMilitaryStrength();
 	}
 
+	// Waive the normal fee for a first defensive pact. Each AI evaluates
+	// aggression from its own diplomatic history, independently of its partner.
+	private static bool NeedsProtection(GameData game, Player us, Player partner) {
+		if (us.dealsBroken > 0 || partner.dealsBroken > 0 || us.campaign != null
+				|| PlayerRelationship.IsInAnyWar(us, game.players) || PlayerRelationship.IsInAnyWar(partner, game.players)
+				|| us.playerRelationships.Values.Any(r => r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MutualProtectionPact)))
+			return false;
+		foreach (var rival in game.GetKnownRivals(us)) {
+			if (rival == partner || !rival.isIncludedInGame) continue;
+			var history = us.playerRelationships[rival.id];
+			if (history.warDeclarationCount == 0 && history.warDeclarationsWitnessed == 0) continue;
+			if (CanThreatenWar(game, us, rival) && CanThreatenWar(game, partner, rival)
+					&& MilitaryLeader(game, us, rival))
+				return true;
+		}
+		return false;
+	}
+
 	public static bool HasEmbargoAgainst(Player p, Player target) {
 		return p.playerRelationships.Values.Any(r =>
 			r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.TradeEmbargo && d.againstPlayer == target.id));
@@ -400,7 +418,7 @@ public static class Treaties {
 			if (!friendly) {
 				return null;
 			}
-			price += towardsThem == Attitude.Band.Gracious ? 0 : k;
+			price += towardsThem == Attitude.Band.Gracious || NeedsProtection(gameData, ai, other) ? 0 : k;
 		}
 
 		if (offer.allianceAgainst is Player enemy) {

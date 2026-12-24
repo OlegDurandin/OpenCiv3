@@ -55,6 +55,41 @@ public class AIAgreementsTest : IClassFixture<SaveGameFixture> {
 		Assert.True(Treaties.Has(us, partner, DealSubType.MutualProtectionPact));
 	}
 
+	[Theory]
+	[InlineData("witnesses", true)]
+	[InlineData("only one witness", false)]
+	[InlineData("no military lead", false)]
+	[InlineData("unreliable", false)]
+	[InlineData("truce", false)]
+	[InlineData("human partner", false)]
+	public void PoliteNeighborsPrepareForADominantAggressor(string reason, bool expected) {
+		if (reason != "no military lead") {
+			var tank = gameData.unitPrototypes.Single(t => t.name == "Tank");
+			gameData.SpawnUnit(enemy, tank, enemy.cities.Single().location);
+		}
+		if (reason == "truce") {
+			enemy.DeclareWarOn(partner, gameData.turn);
+			PlayerRelationship.SignPeaceAfterWar(partner, enemy, gameData);
+		}
+		if (reason == "human partner") partner.isHuman = true;
+		if (reason == "unreliable") partner.dealsBroken = 1;
+		foreach (var (a, b) in new[] { (us, partner), (partner, us) }) {
+			var relation = a.playerRelationships[b.id];
+			relation.attitudeMemory += -3 - Attitude.Points(a, b, gameData);
+			Assert.Equal(Attitude.Band.Polite, Attitude.Of(a, b, gameData));
+			if (reason != "only one witness" || a == us)
+				a.playerRelationships[enemy.id].warDeclarationsWitnessed = 1;
+		}
+		PlayerAI.MaybeMakeAgreementWithAIs(us, gameData);
+		Assert.Equal(expected, Treaties.Has(us, partner, DealSubType.MutualProtectionPact));
+		Assert.True(us.IsAtPeaceWith(enemy));
+		Assert.True(partner.IsAtPeaceWith(enemy));
+		if (expected) {
+			enemy.DeclareWarOn(us, gameData.turn);
+			Assert.True(PlayerRelationship.AtWar(partner, enemy));
+		}
+	}
+
 	[Fact]
 	public void AtWarAnAIGetsPassageTowardsItsEnemy() {
 		Assert.False(PlayerAI.LeadsToAnEnemy(us, partner, gameData));

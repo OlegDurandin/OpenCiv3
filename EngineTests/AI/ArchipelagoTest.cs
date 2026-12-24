@@ -100,6 +100,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		var goals = new Dictionary<VictoryAim, int>();
 		var wars = new HashSet<(Player, Player)>();
 		var alliances = new HashSet<(Player, Player, ID, int)>();
+		var defensivePacts = new HashSet<(Player, Player, int)>();
 		var embargoes = new HashSet<(Player, Player, ID, int)>();
 		int launchAlliances = 0, launchEmbargoes = 0;
 		var deliveries = new HashSet<(Player, Player, DealSubType, string, int)>();
@@ -205,6 +206,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 						peaceTreaties++;
 					}
 					foreach (var deal in relation.multiTurnDeals) {
+						if (deal.dealSubType == DealSubType.MutualProtectionPact)
+							defensivePacts.Add((a, b, deal.turnStartDeal));
 						if (deal.dealSubType is DealSubType.MilitaryAlliance or DealSubType.TradeEmbargo) {
 							bool alliance = deal.dealSubType == DealSubType.MilitaryAlliance;
 							var seenDeals = alliance ? alliances : embargoes;
@@ -347,7 +350,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			+ $"{militaryLandings} troops observed going ashore outside friendly cities, {portPressure} warship turns off enemy cities");
 		output.WriteLine($"Convoy coverage: {grouped} in multi-transport groups, {noEscortHull} without an escort hull, "
 			+ $"{distantCover} with only distant cover, {nearbyCover} with nearby cover off station");
-		output.WriteLine($"Diplomacy: {declarations} wars, {peaceTreaties} peace treaties, {alliances.Count} military alliances (turn snapshots)");
+		output.WriteLine($"Diplomacy: {declarations} wars, {peaceTreaties} peace treaties, {alliances.Count} military alliances, "
+			+ $"{defensivePacts.Count} mutual protection pacts (turn snapshots)");
 		output.WriteLine($"Against a leading ship at signing: {launchAlliances} alliances, {launchEmbargoes} embargoes");
 		output.WriteLine($"Air cover: {patrolTurns} fighter patrol turns, {deckTurns} loaded carrier turns at sea, "
 			+ $"{peakArsenal} peak nuclear weapons, {players.Count(p => p.usedNuclearWeapons)} powers used nuclear weapons");
