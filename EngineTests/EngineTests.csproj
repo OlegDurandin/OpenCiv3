@@ -31,6 +31,7 @@
 
   <ItemGroup>
     <Compile Include="../C7/Map/MapGesture.cs" Link="Map/MapGesture.cs" />
+    <Compile Include="../C7/UIElements/ListTap.cs" Link="UIElements/ListTap.cs" />
     <None Remove="Microsoft.TestPlatform.ObjectModel" />
   </ItemGroup>
 </Project>

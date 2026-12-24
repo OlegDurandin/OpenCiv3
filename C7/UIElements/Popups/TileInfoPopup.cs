@@ -13,7 +13,7 @@ public partial class TileInfoPopup : Popup {
 	private readonly float _zoom;
 
 	private TextureRect boxTextureRect = new();
-	private TextureButton closeButton = new();
+	private TextureButton closeButton = new Civ3TextureButton();
 
 	private Label terrainLabel = new();
 	private Label overlayLabel = new();

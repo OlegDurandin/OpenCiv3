@@ -250,7 +250,7 @@ public partial class CodexPopup : Popup {
 	}
 
 	private TextureButton MakeArrowButton(string configKey, Vector2 position, Vector2 size, string tooltip, Action action) {
-		TextureButton button = new() {
+		TextureButton button = new Civ3TextureButton() {
 			Position = position,
 			Size = size,
 			IgnoreTextureSize = true,

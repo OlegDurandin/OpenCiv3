@@ -21,11 +21,11 @@ public partial class ForeignAdvisor : Control {
 	[Export] public TextureRect background;
 
 	private TextureRect treaties = new();
-	private TextureButton treatiesButton = new();
+	private TextureButton treatiesButton = new Civ3TextureButton();
 	private TextureRect trades = new();
-	private TextureButton tradesButton = new();
+	private TextureButton tradesButton = new Civ3TextureButton();
 	private TextureRect details = new();
-	private TextureButton detailsButton = new();
+	private TextureButton detailsButton = new Civ3TextureButton();
 
 	private TextureButton _close;
 	private TextureRect _advisorHead;

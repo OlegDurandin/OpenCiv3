@@ -139,7 +139,7 @@ public partial class CityScreen : Control {
 			draftButton = new Button { Text = "+", Size = new Vector2(19, 19) };
 			draftButton.AddThemeFontSizeOverride("font_size", 12);
 		} else {
-			var classicDraft = new TextureButton();
+			var classicDraft = new Civ3TextureButton();
 			TextureLoader.SetButtonTextures(classicDraft, "city_screen.buttons.draft");
 			draftButton = classicDraft;
 		}
@@ -1033,7 +1033,7 @@ public partial class CityScreen : Control {
 		// TODO: Render the specialist effect (like a smiley for entertainers)
 		// in the corner of the head.
 		foreach (CityResident cr in specialists) {
-			TextureButton tb = new();
+			TextureButton tb = new Civ3TextureButton();
 			tb.TextureNormal = PopHead.GetTexture(cr, eraNum);
 			tb.SetPosition(new Vector2(xPos, POP_HEAD_OFFSET_Y));
 
@@ -1103,7 +1103,7 @@ public partial class CityScreen : Control {
 	}
 
 	private int AddDefaultCitizen(CityResident cr, int xPos, int eraNum) {
-		TextureButton tb = new();
+		TextureButton tb = new Civ3TextureButton();
 		tb.TextureNormal = PopHead.GetTexture(cr, eraNum);
 		tb.SetPosition(new Vector2(xPos, POP_HEAD_OFFSET_Y));
 		background.AddChild(tb);

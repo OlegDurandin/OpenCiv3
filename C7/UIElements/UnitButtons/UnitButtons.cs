@@ -115,6 +115,10 @@ public partial class UnitButtons : VBoxContainer {
 		TextureButton button = new();
 		button.Hide();
 		TextureLoader.SetButtonTextures(button, "ui.unit_control." + action);
+		if (TouchUI.Enabled) {
+			button.CustomMinimumSize = new Vector2(42, 44);
+			button.StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered;
+		}
 		button.Pressed += () => {
 			EmitSignal(SignalName.ActionRequested, action);
 			button.ReleaseFocus();

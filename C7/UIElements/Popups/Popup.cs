@@ -157,7 +157,7 @@ public partial class Popup : TextureRect {
 		ImageTexture circleTexture= TextureLoader.Load("ui.confirm.normal");
 		ImageTexture circleHover = TextureLoader.Load("ui.confirm.hover");
 		ImageTexture circlePressed = TextureLoader.Load("ui.confirm.pressed");
-		TextureButton confirmButton = new TextureButton();
+		TextureButton confirmButton = new Civ3TextureButton();
 		confirmButton.TextureNormal = circleTexture;
 		confirmButton.TextureHover = circleHover;
 		confirmButton.TexturePressed = circlePressed;
@@ -170,7 +170,7 @@ public partial class Popup : TextureRect {
 		ImageTexture xTexture = TextureLoader.Load("ui.cancel.normal");
 		ImageTexture xHover = TextureLoader.Load("ui.cancel.hover");
 		ImageTexture xPressed = TextureLoader.Load("ui.cancel.pressed");
-		TextureButton cancelButton = new TextureButton();
+		TextureButton cancelButton = new Civ3TextureButton();
 		cancelButton.TextureNormal = xTexture;
 		cancelButton.TextureHover = xHover;
 		cancelButton.TexturePressed = xPressed;

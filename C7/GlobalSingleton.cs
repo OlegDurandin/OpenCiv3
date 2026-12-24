@@ -45,6 +45,7 @@ public partial class GlobalSingleton : Node {
 	}
 
 	public override void _Ready() {
+		if (TouchUI.Enabled) GetTree().NodeAdded += TouchUI.Configure;
 		Localization.ConnectEngine();
 		Localization.ApplyLanguagePreference();
 	}

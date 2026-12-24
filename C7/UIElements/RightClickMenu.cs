@@ -9,6 +9,7 @@ using static Localization;
 public partial class RightClickMenu : VBoxContainer {
 	protected Game game;
 	protected Vector2 position;
+	private readonly Control frame;
 
 	protected RightClickMenu(Game game) : base() {
 		this.game = game;
@@ -31,29 +32,44 @@ public partial class RightClickMenu : VBoxContainer {
 
 		// Add the menu as a child of "CanvasLayer" to ensure it's drawn overtop of the game map. "CanvasLayer" should have been named
 		// something like "UILayer" since it's the layer that contains all UI elements. "CanvasLayer" is actually its type.
-		game.GetNode("CanvasLayer").AddChild(this);
+		var layer = game.GetNode("CanvasLayer");
+		if (TouchUI.Enabled) {
+			frame = new ScrollContainer { Visible = false, MouseForcePassScrollEvents = false };
+			layer.AddChild(frame);
+			frame.AddChild(this);
+		} else {
+			frame = this;
+			layer.AddChild(this);
+		}
 	}
 
 	public void Open(Vector2 position) {
 		// Must show the container first in order to update its RectSize
 		this.Show();
+		if (frame != this) {
+			frame.Show();
+			// A long list of units or build choices must fit above the home indicator.
+			frame.Size = (GetCombinedMinimumSize() + new Vector2(18, 0)).Min(GetViewportRect().Size - new Vector2(24, 40));
+		}
 
 		// Move "position" if the menu would extend past the right or bottom edges of the screen
-		Vector2 offScreen = position + this.Size - GetViewportRect().Size;
+		Vector2 offScreen = position + frame.Size - GetViewportRect().Size;
 		if (offScreen.X > 0) {
 			position.X = Mathf.Max(0, position.X - offScreen.X);
 		}
 		if (offScreen.Y > 0) {
 			position.Y = Mathf.Max(0, position.Y - offScreen.Y);
 		}
-		this.SetPosition(position);
+		if (frame != this)
+			position = position.Clamp(new Vector2(12, 12), GetViewportRect().Size - frame.Size - new Vector2(12, 28));
+		frame.SetPosition(position);
 
 		// Godot 4.2.1 does not have an accessor for the position, so store it ourselves.
 		this.position = position;
 	}
 
 	public void CloseAndDelete() {
-		this.QueueFree();
+		frame.QueueFree();
 	}
 
 	private static StyleBoxFlat GetItemStyleBox(Color color) {
@@ -127,7 +143,15 @@ public partial class RightClickMenu : VBoxContainer {
 	}
 
 	public override void _Input(InputEvent @event) {
-		bool mouseOverMenu = new Rect2(Vector2.Zero, this.Size).HasPoint(this.GetLocalMousePosition());
+		if (@event is InputEventScreenTouch touch) {
+			if (touch.Pressed && !frame.GetGlobalRect().HasPoint(touch.Position)) {
+				GetViewport().SetInputAsHandled();
+				CloseAndDelete();
+			}
+			return;
+		}
+		if (@event is InputEventScreenDrag) return;
+		bool mouseOverMenu = new Rect2(Vector2.Zero, frame.Size).HasPoint(frame.GetLocalMousePosition());
 		bool escapeKeyWasPressed = (@event is InputEventKey keyEvent) && keyEvent.Pressed && keyEvent.Keycode == Godot.Key.Escape;
 		bool mouseClickedOutsideMenu = (@event is InputEventMouseButton mouseButtonEvent) && mouseButtonEvent.IsPressed() && !mouseOverMenu;
 

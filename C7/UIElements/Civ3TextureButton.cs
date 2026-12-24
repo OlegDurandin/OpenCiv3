@@ -3,6 +3,7 @@ using Godot;
 [GlobalClass]
 [Tool]
 public partial class Civ3TextureButton : TextureButton {
+	public override bool _HasPoint(Vector2 point) => TouchUI.Contains(this, point);
 	[Export] string textureConfigKey;
 
 	public override void _Ready() {

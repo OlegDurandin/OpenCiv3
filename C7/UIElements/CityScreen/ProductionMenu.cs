@@ -62,10 +62,20 @@ public partial class ProductionMenu : Civ3TextureRect {
 		popup.AddThemeColorOverride("font_disabled_color", new Color("937f65"));
 		popup.AddThemeColorOverride("font_separator_color", Green);
 
-		orderScroll = MakeList(29, 61, out orders);
-		for (int y = 93; y <= 95; y += 2)
+		bool touch = TouchUI.Enabled;
+		if (touch) {
+			heading.Position = new(4, 2);
+			heading.Size = new(150, 40);
+			heading.ClipText = true;
+			tools.Position = new(156, 2);
+			tools.Size = new(44, 40);
+			tools.AddThemeFontSizeOverride("font_size", 20);
+		}
+		orderScroll = touch ? MakeList(44, 78, out orders) : MakeList(29, 61, out orders);
+		int divider = touch ? 124 : 93;
+		for (int y = divider; y <= divider + 2; y += 2)
 			AddChild(new ColorRect { Color = Green, Position = new(2, y), Size = new(199, 1), MouseFilter = MouseFilterEnum.Ignore });
-		MakeList(99, 254, out choices);
+		MakeList(divider + 6, 347 - divider, out choices);
 		notice = new Label {
 			Position = new(4, 277), Size = new(195, 78), AutowrapMode = TextServer.AutowrapMode.WordSmart,
 			HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
@@ -258,7 +268,7 @@ public partial class ProductionMenu : Civ3TextureRect {
 		menu.Clear();
 		bool empty = selected >= city.ProductionQueue.Count;
 		void Entry(Command command, string label, bool disabled) {
-			menu.AddItem(label, (int)command);
+			menu.AddItem(TouchUI.Enabled ? label.Split("   ")[0] : label, (int)command);
 			menu.SetItemDisabled(menu.ItemCount - 1, disabled);
 		}
 		Entry(Command.Up, "↑  " + Tr("Move up"), empty || selected == 0 || city.ProductionQueue[selected] is Inflow);

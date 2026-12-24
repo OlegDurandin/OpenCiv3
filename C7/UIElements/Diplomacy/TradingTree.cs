@@ -118,8 +118,10 @@ public partial class TradingTree : Tree {
 	}
 
 	public void HandleClicks(TradingTree other, Action offerUpdated) {
-		this.ItemSelected += () => {
-			TreeItem ti = this.GetSelected();
+		if (TouchUI.Enabled) TouchUI.TradeTaps(this, (item, _) => SelectItem(item));
+		else ItemSelected += () => SelectItem(GetSelected());
+
+		void SelectItem(TreeItem ti) {
 
 			// Implement header collapsing.
 			ti.Collapsed = !ti.Collapsed;
@@ -162,7 +164,7 @@ public partial class TradingTree : Tree {
 
 			offerUpdated();
 			RefreshUiForOffer();
-		};
+		}
 	}
 
 	public void RefreshUiForOffer() {

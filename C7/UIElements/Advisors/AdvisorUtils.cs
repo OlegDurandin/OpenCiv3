@@ -5,7 +5,7 @@ public static class AdvisorUtils {
 	public static TextureButton CreateExitButton(Control parent, Vector2? position = null) {
 		Vector2 buttonPosition = position ?? new Vector2(952, 720);
 
-		TextureButton btn = new();
+		TextureButton btn = new Civ3TextureButton();
 		TextureLoader.SetButtonTextures(btn, "ui.exit");
 		btn.SetPosition(buttonPosition);
 		parent.AddChild(btn);

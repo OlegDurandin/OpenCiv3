@@ -73,3 +73,7 @@ Rules-only BIQs without a playable map are unsupported. Back up any edited files
 Tap to select or to confirm the destination of a move order. Double-tap a friendly city to open it. Drag to pan and pinch to zoom. Hold for half a second and release to open the context menu or inspect a tile. A drag or pinch cancels the tap.
 
 On the science screen, tap a technology to research it. Hold for half a second and release for help. Tap **+ Queue** between the era controls to append research choices. Tap it again to return to single selection.
+
+Drag directly on rows to scroll lists, including city orders, production choices, advisor lists and long context menus. Tap the production heading to switch between replacing production and queuing orders. The **…** menu moves or removes orders and manages production plans.
+
+On the trade screen, release on the same row to add or remove a term. Hold an offered gold amount for half a second to edit it. Dragging cancels the selection. Use the same gestures for Apple Pencil contacts delivered as touch events.

@@ -128,25 +128,25 @@ public partial class DomesticAdvisor : Control {
 		var plusConfigKey = "advisors.domestic.plus";
 		var minusConfigKey = "advisors.domestic.minus";
 
-		TextureButton moreScience = new();
+		TextureButton moreScience = new Civ3TextureButton();
 		TextureLoader.SetButtonTextures(moreScience, plusConfigKey);
 		moreScience.SetPosition(new Vector2(732, scienceSliderY + 27));
 		moreScience.Pressed += MoreScience;
 		background.AddChild(moreScience);
 
-		TextureButton lessScience = new();
+		TextureButton lessScience = new Civ3TextureButton();
 		TextureLoader.SetButtonTextures(lessScience, minusConfigKey);
 		lessScience.SetPosition(new Vector2(562, scienceSliderY + 29));
 		lessScience.Pressed += LessScience;
 		background.AddChild(lessScience);
 
-		TextureButton moreLuxury = new();
+		TextureButton moreLuxury = new Civ3TextureButton();
 		TextureLoader.SetButtonTextures(moreLuxury, plusConfigKey);
 		moreLuxury.SetPosition(new Vector2(732, luxurySliderY - 5));
 		moreLuxury.Pressed += MoreLuxury;
 		background.AddChild(moreLuxury);
 
-		TextureButton lessLuxury = new();
+		TextureButton lessLuxury = new Civ3TextureButton();
 		TextureLoader.SetButtonTextures(lessLuxury, minusConfigKey);
 		lessLuxury.SetPosition(new Vector2(562, luxurySliderY - 3));
 		lessLuxury.Pressed += LessLuxury;

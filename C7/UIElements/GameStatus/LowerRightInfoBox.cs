@@ -18,7 +18,7 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 	private TextureRect boxRightRectangle = new();
 	private TextureButton boxRightRectangleButton = new();
 
-	private TextureButton nextTurnButton = new();
+	private TextureButton nextTurnButton = new Civ3TextureButton();
 	private ImageTexture nextTurnOnTexture;
 	private ImageTexture nextTurnOffTexture;
 	private ImageTexture nextTurnBlinkTexture;

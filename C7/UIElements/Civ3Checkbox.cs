@@ -5,6 +5,7 @@ using System;
 [GlobalClass]
 [Tool]
 public partial class Civ3Checkbox : CheckBox {
+	public override bool _HasPoint(Vector2 point) => TouchUI.Contains(this, point);
 	public enum TextPosition {
 		TextLeftOfIcon,
 		TextRightOfIcon,

@@ -44,13 +44,15 @@ public partial class TradeOfferUi : Tree {
 	}
 
 	public void HandleClicks(TradeOfferUi other, Action offerUpdated) {
-		this.ItemMouseSelected += (Vector2 mousePos, long mouseButtonIndex) => {
-			TreeItem ti = this.GetSelected();
+		if (TouchUI.Enabled) TouchUI.TradeTaps(this, SelectItem);
+		else ItemMouseSelected += (_, button) => SelectItem(GetSelected(), button == 2);
+
+		void SelectItem(TreeItem ti, bool edit) {
 			ti.Deselect(0);
 
 			if (itemKeys.TryGetValue(ti, out string key)) {
 				bool isGold = key == TradeItems.GoldKey || key == TradeItems.GoldPerTurnKey;
-				if (isGold && mouseButtonIndex == 2) {
+				if (isGold && edit) {
 					// Allow right clicking the gold amount to change it.
 					bool perTurn = key == TradeItems.GoldPerTurnKey;
 					int current = (perTurn ? currentOffer.goldPerTurn : currentOffer.gold) ?? 0;
@@ -85,7 +87,7 @@ public partial class TradeOfferUi : Tree {
 
 			offerUpdated();
 			RefreshUiForOffer();
-		};
+		}
 	}
 
 	public void RefreshUiForOffer() {

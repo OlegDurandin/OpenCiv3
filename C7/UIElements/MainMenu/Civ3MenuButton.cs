@@ -7,6 +7,7 @@ using System;
 [GlobalClass]
 [Tool]
 public partial class Civ3MenuButton : BaseButton {
+	public override bool _HasPoint(Vector2 point) => TouchUI.Contains(this, point);
 	public enum TextPosition {
 		TextLeftOfIcon,
 		TextRightOfIcon,
