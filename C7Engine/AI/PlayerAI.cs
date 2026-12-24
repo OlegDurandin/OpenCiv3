@@ -335,7 +335,7 @@ namespace C7Engine {
 		// AI withdraws or declares war on its own terms.
 		public static async Task MaybeAskTrespassersToLeave(Player us, GameData gameData) {
 			foreach (Player guest in gameData.players.Where(p => p != us && !p.defeated && !p.isBarbarians).ToList()) {
-				List<MapUnit> trespassers = Trespass.Trespassers(us, guest);
+				List<MapUnit> trespassers = Trespass.VisibleTrespassers(us, guest);
 				if (trespassers.Count == 0) {
 					continue;
 				}
@@ -344,10 +344,15 @@ namespace C7Engine {
 					&& gameData.turn - relationship.lastTrespassRequestTurn < Trespass.TurnsBetweenRequests) {
 					continue;
 				}
+				bool repeated = relationship.lastTrespassRequestTurn >= 0
+					&& gameData.turn - relationship.lastTrespassRequestTurn < Trade.DealDuration(gameData);
+				if (repeated) {
+					relationship.attitudeMemory++;
+				}
 				relationship.lastTrespassRequestTurn = gameData.turn;
 				log.Information($"{us} asks {guest} to withdraw {trespassers.Count} units from its territory");
 				if (guest.isHuman) {
-					new MsgLeaveTerritoryDemand(us, guest, trespassers[0].location).send();
+					new MsgLeaveTerritoryDemand(us, guest, trespassers[0].location, repeated).send();
 					MsgLeaveTerritoryAnswer answer = await EngineStorage.WaitForMessageToEngine<MsgLeaveTerritoryAnswer>();
 					Trespass.Answer(gameData, us, guest, answer.withdraw);
 				} else {

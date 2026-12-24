@@ -41,33 +41,37 @@ public static class Trespass {
 		return guest.units.Where(u => u.location.OwningPlayer() == host && u.IsCombatUnit() && !u.IsInArmy()).ToList();
 	}
 
-	// What an AI asked by the host does: withdraw (true) or go to war.
-	public static bool AIWithdraws(Player ai, Player host, GameData gameData) {
-		return Attitude.Of(ai, host, gameData) != Attitude.Band.Furious || Tribute.StrengthRatio(ai, host) < 0;
+	// Only visible units can prompt a demand. A transport is one stack,
+	// regardless of what it carries. Peace settlements still clear all troops.
+	public static List<MapUnit> VisibleTrespassers(Player host, Player guest) {
+		return Trespassers(host, guest).Select(TopCarrier).Distinct()
+			.Where(u => host.tileKnowledge.isActiveTile(u.location) && u.IsVisibleTo(host)).ToList();
 	}
 
-	// The host asks an AI to withdraw: it does, or declares war. Returns
-	// whether it withdrew.
+	public static bool AIWithdraws(Player ai, Player host, GameData gameData) {
+		return !Treaties.CanThreatenWar(gameData, ai, host)
+			|| Attitude.Of(ai, host, gameData) != Attitude.Band.Furious || Tribute.StrengthRatio(ai, host) < 0;
+	}
+
 	public static bool AskAIToLeave(GameData gameData, Player host, Player ai) {
-		if (AIWithdraws(ai, host, gameData)) {
-			Withdraw(gameData, host, ai);
+		return Answer(gameData, host, ai, AIWithdraws(ai, host, gameData));
+	}
+
+	// Recheck the border and the treaties when the reply arrives. Only a
+	// current, visible incursion can escalate into war.
+	public static bool Answer(GameData gameData, Player host, Player guest, bool withdraw) {
+		var units = VisibleTrespassers(host, guest);
+		if (units.Count == 0) {
 			return true;
 		}
-		log.Information($"{ai} refuses to withdraw from {host}'s territory and declares war");
-		ai.DeclareWarOn(host, gameData.turn);
-		new MsgWarDeclarationNotification(ai, host).send();
-		return false;
-	}
-
-	// A human asked by the host either withdraws or declares war.
-	public static void Answer(GameData gameData, Player host, Player human, bool withdraw) {
-		if (withdraw) {
-			Withdraw(gameData, host, human);
-			return;
+		if (withdraw || !Treaties.CanThreatenWar(gameData, guest, host)) {
+			MoveOut(gameData, host, units);
+			return true;
 		}
-		log.Information($"{human} refuses to withdraw from {host}'s territory and declares war");
-		human.DeclareWarOn(host, gameData.turn);
-		new MsgWarDeclarationNotification(human, host).send();
+		log.Information($"{guest} refuses to withdraw from {host}'s territory and declares war");
+		guest.DeclareWarOn(host, gameData.turn);
+		new MsgWarDeclarationNotification(guest, host).send();
+		return false;
 	}
 
 	// Moves the guest's trespassing units, with whatever they carry, out of
