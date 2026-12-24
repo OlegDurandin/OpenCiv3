@@ -43,6 +43,11 @@ internal static class DomesticAI {
 		if (player.isHuman || options.Count <= 1)
 			return options.FirstOrDefault();
 
+		return options.MaxBy(ResearchPriority(player, game, free));
+	}
+
+	// Buying an advance and researching it ourselves serve the same goals.
+	internal static Func<Tech, double> ResearchPriority(Player player, GameData game, bool free = false) {
 		bool war = player.campaign != null || PlayerRelationship.IsInAnyWar(player, game.players);
 		bool treasuryLow = player.gold < player.cities.Count * 5;
 		var victory = VictoryPlan.Evaluate(player, game);
@@ -86,7 +91,7 @@ internal static class DomesticAI {
 			double cost = Math.Max(1, tech.Cost);
 			return free ? value * Math.Sqrt(cost) : value / Math.Sqrt(cost);
 		}
-		return options.MaxBy(Score);
+		return Score;
 	}
 
 	// The zero-science balance is the limit of what taxes can pay for.

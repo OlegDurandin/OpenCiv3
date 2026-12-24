@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using C7Engine.AI;
 
 namespace C7GameData;
 
@@ -24,7 +25,8 @@ public static class Negotiation {
 			return otherGives.partOfPeaceTreaty && aiGives.partOfPeaceTreaty && PlayerRelationship.AtWar(ai, other)
 				? PeaceTalks.Price(ai, other, game) : null;
 		}
-		if (aiGives.cities.Count > 0 || Reputation.RefusesCredit(other, otherGives)) {
+		if (aiGives.cities.Count > 0 || Reputation.RefusesCredit(other, otherGives)
+			|| aiGives.techs.Any(t => EconomicAI.WithholdTech(ai, other, t, game))) {
 			return null;
 		}
 		TradeOffer terms = otherGives.HasAgreements() ? otherGives : aiGives;
@@ -87,7 +89,8 @@ public static class Negotiation {
 	private static List<TradeOffer> ItemsOf(GameData gameData, Player giver, Player receiver) {
 		List<TradeOffer> items = new();
 		items.AddRange(gameData.techs
-			.Where(t => giver.knownTechs.Contains(t.id) && !receiver.knownTechs.Contains(t.id))
+			.Where(t => giver.knownTechs.Contains(t.id) && !receiver.knownTechs.Contains(t.id)
+				&& !EconomicAI.WithholdTech(giver, receiver, t, gameData))
 			.Select(t => new TradeOffer { techs = { t } }));
 		items.AddRange(Trade.ResourcesFor(gameData, giver, receiver).Select(r => new TradeOffer { resources = { r } }));
 		if (Trade.CanGiveWorldMap(giver, receiver)) {

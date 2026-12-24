@@ -892,101 +892,16 @@ namespace C7Engine {
 			GameData gD = EngineStorage.gameData;
 
 			log.Information($"{us} is checking for trading opportunities");
-			foreach (Player them in gD.players) {
-				if (!TryGetRelationship(us, them, out var relationship) || relationship.AtWar()) {
-					continue;
-				}
-				if (them.isHuman && ProposedRecently(relationship, gD.turn)) {
-					continue;
-				}
-
-				// Figure out what techs are available for trading.
-				List<Tech> techsTheyCanTrade = gD.techs.FindAll(x => {
-					return them.knownTechs.Contains(x.id) && !us.knownTechs.Contains(x.id);
-				});
-				techsTheyCanTrade.Sort((a, b) => { return gD.TechCostFor(b, us).CompareTo(gD.TechCostFor(a, us)); });
-
-				List<Tech> techsWeCanTrade = gD.techs.FindAll(x => {
-					return us.knownTechs.Contains(x.id) && !them.knownTechs.Contains(x.id);
-				});
-				techsWeCanTrade.Sort((a, b) => { return gD.TechCostFor(b, them).CompareTo(gD.TechCostFor(a, them)); });
-
-				// If we can't trade techs there's no point in continuing - we
-				// can't yet trade anything else interesting.
-				if (techsWeCanTrade.Count == 0 && techsTheyCanTrade.Count == 0) {
+			if (us.isHuman) return;
+			foreach (Player them in gD.GetKnownRivals(us)) {
+				if (!them.isIncludedInGame || AtWar(us, them)
+					|| (them.isHuman && ProposedRecently(us.playerRelationships[them.id], gD.turn))) {
 					continue;
 				}
 
-				TradeOffer weGive = new();
-				Func<int> CalculateWeGiveValue = () => {
-					return Math.Max(weGive.GoldEquivalentFor(gD, them), weGive.GoldEquivalentFor(gD, us));
-				};
-				TradeOffer weWant = new();
-				Func<int> CalculateWeWantValue = () => {
-					return Math.Min(weWant.GoldEquivalentFor(gD, them), weWant.GoldEquivalentFor(gD, us));
-				};
-
-				// Figure out the value of what we have available to trade.
-				weGive.gold = DomesticAI.SpendableGold(us, gD);
-				foreach (Tech t in techsWeCanTrade) {
-					weGive.techs.Add(t);
-				}
-				int ourMaxPossibleOffer = CalculateWeGiveValue();
-
-				// Going from the most to the least valuable valuable techs, see
-				// if we can afford them. This greedy algorithm should be good
-				// enough - we don't need perfect binpacking.
-				foreach (Tech t in techsTheyCanTrade) {
-					int cost = gD.TechCostFor(t, us);
-					if (cost < ourMaxPossibleOffer) {
-						weWant.techs.Add(t);
-						ourMaxPossibleOffer -= cost;
-					}
-				}
-
-				// Also ask for any gold we can get.
-				weWant.gold = Math.Min(ourMaxPossibleOffer, DomesticAI.SpendableGold(them, gD));
-
-				// At this point we are getting as much as we possibly can get
-				// from the opponent. However, we might be overpaying, possibly
-				// by a significant amount. Keep removing techs from our offer
-				// as long as it doesn't make our offer worse than theirs.
-				int theirOfferValue = CalculateWeWantValue();
-				for (int i = 0; i < weGive.techs.Count;) {
-					if (CalculateWeGiveValue() - gD.TechCostFor(weGive.techs[i], them) >= theirOfferValue) {
-						weGive.techs.RemoveAt(0);
-					} else {
-						++i;
-					}
-				}
-
-				// Now use any gold to even things out, if possible.
-				int remainingDelta = Math.Max(0, CalculateWeGiveValue() - theirOfferValue);
-				weGive.gold -= Math.Min(remainingDelta, weGive.gold.Value);
-
-				// And ensure we minimize the total gold traded, to keep the
-				// logs cleaner.
-				int redundantGold = Math.Min(weGive.gold.Value, weWant.gold.Value);
-				weGive.gold -= redundantGold;
-				weWant.gold -= redundantGold;
-				if (weGive.gold == 0) {
-					weGive.gold = null;
-				}
-				if (weWant.gold == 0) {
-					weWant.gold = null;
-				}
-
-				// Finally if the deal is too mismatched or only contains a swap
-				// of gold, abandon it. Otherwise we can execute the deal.
-
-				float tradeFactor = them.isHuman ? 1.0f : gD.gameDifficulty.AIToAITradeRate / 100.0f;
-				if (CalculateWeGiveValue() > tradeFactor * CalculateWeWantValue()) {
-					continue;
-				}
-				if (weGive.techs.Count == 0 && weWant.techs.Count == 0) {
-					continue;
-				}
-
+				var offer = EconomicAI.TechnologyExchange(us, them, gD);
+				if (offer == null) continue;
+				var (weWant, weGive) = offer.Value;
 				if (them.isHuman) {
 					await ProposeToHuman(us, them, gD, weWant, weGive);
 				} else {
