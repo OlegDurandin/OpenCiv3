@@ -89,7 +89,7 @@ public partial class ProductionMenu : Civ3TextureRect {
 	private ScrollContainer MakeList(int y, int height, out VBoxContainer rows) {
 		var scroll = new ScrollContainer {
 			Position = new(7, y), Size = new(190, height), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-			MouseForcePassScrollEvents = false
+			MouseForcePassScrollEvents = false, ScrollDeadzone = 8
 		};
 		AddChild(scroll);
 		var bar = scroll.GetVScrollBar();
@@ -115,9 +115,11 @@ public partial class ProductionMenu : Civ3TextureRect {
 	}
 
 	private static Button Row(VBoxContainer parent, int height) {
+		// Let the enclosing ScrollContainer track drags starting on a row.
+		// Godot cancels the button press when the touch becomes a scroll.
 		var button = new Button {
 			Flat = true, FocusMode = FocusModeEnum.None, CustomMinimumSize = new(0, height),
-			Alignment = HorizontalAlignment.Left, ClipText = true
+			Alignment = HorizontalAlignment.Left, ClipText = true, MouseFilter = MouseFilterEnum.Pass
 		};
 		foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
 			button.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
