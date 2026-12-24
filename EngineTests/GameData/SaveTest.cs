@@ -622,6 +622,19 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			Assert.Equal(game.WorldCharacteristics.temperature, gd.worldCharacteristics.temperature);
 			Assert.Equal(game.WorldCharacteristics.age, gd.worldCharacteristics.age);
 
+			if (name == "3 Fall of Rome.biq") {
+				Assert.Equal(34, gd.map.tiles.Count(t => t.HasFortress));
+				var colony = Assert.Single(gd.map.tiles, t => t.HasColony);
+				Assert.Equal(game.Players[5].id, colony.colonyOwner);
+			}
+			if (name == "9 WWII in the Pacific.biq") {
+				Assert.Equal(2, gd.map.tiles.Count(t => t.HasAirfield));
+				Assert.Equal(7, gd.map.tiles.Count(t => t.HasRadarTower));
+				Assert.Equal(4, game.Map.tiles.Count(t => t.overlays.Contains(Tile.TileOverlays.BARRICADE)));
+				Assert.Equal(game.Players[1].id, gd.map.tileAt(4, 40).airfieldOwner);
+				Assert.Equal(game.Players[2].id, gd.map.tileAt(80, 34).radarTowerOwner);
+			}
+
 			CheckPlayableCivs(name, game);
 			CheckAlliances(name, gd);
 			CheckStartingUnits(name, game);

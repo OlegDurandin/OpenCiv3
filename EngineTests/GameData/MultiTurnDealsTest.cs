@@ -39,6 +39,10 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 		Assert.NotNull(game);
 		Assert.True(File.Exists(savePath));
 
+		Assert.Equal(600, game.Players[1].victoryPoints);
+		Assert.Equal(960, game.Players[2].victoryPoints);
+		Assert.Equal(16, game.Map.tiles.FindAll(t => t.overlays.Contains(Tile.TileOverlays.VICTORY_LOCATION)).Count);
+
 		// Active peace that has is still active and has never been broken
 		Assert.Contains(game.Players[1].playerRelationships["player-3"].multiTurnDeals, d => {
 			return d.dealType == DealType.DiplomaticAgreement

@@ -122,6 +122,9 @@ namespace C7GameData {
 			SetBarbarianActivity(savData, save);
 			SetWorldCharacteristics(savData, save);
 
+			var holdings = SavHoldings(savData);
+			var locations = (savData.Vloc ?? []).Select(v => (v.XCoordinate, v.YCoordinate)).ToHashSet();
+
 			// Import tiles.  This is similar to, but different from the BIQ version as tile contents may have changed in-game.
 			int i = 0;
 			foreach (QueryCiv3.Sav.TILE civ3Tile in savData.Tile) {
@@ -142,6 +145,9 @@ namespace C7GameData {
 					baseTerrain = save.TerrainTypes[civ3Tile.BaseTerrain].Key,
 					overlayTerrain = save.TerrainTypes[civ3Tile.OverlayTerrain].Key,
 				};
+				string holding = AddHolding(tile, holdings, civ3Tile.Fortress, civ3Tile.Barricade, save.Players);
+				bool victoryLocation = locations.Contains((X, Y));
+				if (victoryLocation) tile.overlays.Add(VICTORY_LOCATION);
 				if (civ3Tile.BarbarianCamp) {
 					tile.overlays.Add(BARBARIAN_CAMP);
 				}
@@ -216,7 +222,10 @@ namespace C7GameData {
 						if (civ3Tile.OverlayKnowledge[playerIndex, 1]) knownImprovements.Add(RAILROAD);
 						if (civ3Tile.OverlayKnowledge[playerIndex, 2]) knownImprovements.Add(MINE);
 						if (civ3Tile.OverlayKnowledge[playerIndex, 3]) knownImprovements.Add(IRRIGATION);
-						if (civ3Tile.OverlayKnowledge[playerIndex, 4]) knownImprovements.Add(FORTRESS);
+						if (civ3Tile.OverlayKnowledge[playerIndex, 4] && holding != BARRICADE) knownImprovements.Add(FORTRESS);
+						// Only the basic fortress has its own remembered bit.
+						if (holding != null && holding != FORTRESS) knownImprovements.Add(holding);
+						if (victoryLocation) knownImprovements.Add(VICTORY_LOCATION);
 						if (civ3Tile.OverlayKnowledge[playerIndex, 5]) knownImprovements.Add(GOODY_HUT);
 						if (civ3Tile.OverlayKnowledge[playerIndex, 6]) knownImprovements.Add(POLLUTION);
 						if (civ3Tile.OverlayKnowledge[playerIndex, 7]) knownImprovements.Add(BARBARIAN_CAMP);
@@ -301,6 +310,7 @@ namespace C7GameData {
 			SetWorldWrap(biq, save);
 			SetWorldCharacteristics(biq, save);
 
+			var holdings = BiqHoldings(biq);
 			// Import tiles
 			int i = 0;
 			foreach (QueryCiv3.Biq.TILE civ3Tile in biq.Tile) {
@@ -319,46 +329,36 @@ namespace C7GameData {
 					baseTerrain = save.TerrainTypes[civ3Tile.BaseTerrain].Key,
 					overlayTerrain = save.TerrainTypes[civ3Tile.OverlayTerrain].Key,
 				};
-				var knownImprovements = new List<string>();
+				AddHolding(tile, holdings, civ3Tile.Fortress, civ3Tile.Barricade, save.Players);
 				if (civ3Tile.Road) {
 					tile.overlays.Add(ROAD);
-					knownImprovements.Add(ROAD);
 				}
 				if (civ3Tile.Railroad) {
 					tile.overlays.Add(RAILROAD);
-					knownImprovements.Add(RAILROAD);
 				}
 				if (civ3Tile.Mine) {
 					tile.overlays.Add(MINE);
-					knownImprovements.Add(MINE);
 				}
 				if (civ3Tile.Irrigation) {
 					tile.overlays.Add(IRRIGATION);
-					knownImprovements.Add(IRRIGATION);
 				}
 				if (civ3Tile.BarbarianCamp) {
 					tile.overlays.Add(BARBARIAN_CAMP);
-					knownImprovements.Add(BARBARIAN_CAMP);
 				}
 				if (civ3Tile.GoodyHut) {
 					tile.overlays.Add(GOODY_HUT);
-					knownImprovements.Add(GOODY_HUT);
 				}
 				if (civ3Tile.Ruin > 0) {
 					tile.overlays.Add(RUINS);
-					knownImprovements.Add(RUINS);
 				}
 				if (civ3Tile.Pollution) {
 					tile.overlays.Add(POLLUTION);
-					knownImprovements.Add(POLLUTION);
 				}
 				if (civ3Tile.Craters) {
 					tile.overlays.Add(CRATERS);
-					knownImprovements.Add(CRATERS);
 				}
 				if (civ3Tile.VictoryPointLocation == 0) {
 					tile.overlays.Add(VICTORY_LOCATION);
-					knownImprovements.Add(VICTORY_LOCATION);
 				}
 				if (civ3Tile.BonusGrassland) {
 					tile.features.Add("bonusShield");
@@ -402,6 +402,7 @@ namespace C7GameData {
 				//
 				// Add those tiles ahead of time.
 				if (civ3Tile.FogOfWar != 0 || biq.Game[0].MapVisible == 1) {
+					var knownImprovements = new List<string>(tile.overlays);
 					for (int playerIndex = 0; playerIndex < save.Players.Count; playerIndex++) {
 						SavePlayer player = save.Players[playerIndex];
 						player.tileKnowledge.Add(new TileLocation(X, Y));
@@ -451,6 +452,54 @@ namespace C7GameData {
 			save.Players.Where(p => p.isBarbarian).ToList().ForEach(p => p.canBePicked = false);
 
 			return save;
+		}
+
+		// In SAVs each type of owned installation has its own section. The
+		// owner need not be the owner of the surrounding territory.
+		private static Dictionary<(int, int), (string key, int owner)> SavHoldings(SavData data) {
+			var result = new Dictionary<(int, int), (string, int)>();
+			foreach (var c in data.Clny ?? []) result[(c.XCoordinate, c.YCoordinate)] = (COLONY, c.PlayerID);
+			foreach (var a in data.Aibs ?? []) result[(a.XCoordinate, a.YCoordinate)] = (AIRFIELD, a.PlayerID);
+			foreach (var r in data.Radt ?? []) result[(r.XCoordinate, r.YCoordinate)] = (RADAR_TOWER, r.PlayerID);
+			foreach (var o in data.Outp ?? []) result[(o.XCoordinate, o.YCoordinate)] = (OUTPOST, o.PlayerID);
+			return result;
+		}
+
+		// BIQs store all four kinds in CLNY. Resolve player slots to civs
+		// before excluded scenario players are removed.
+		private static Dictionary<(int, int), (string key, int owner)> BiqHoldings(BiqData data) {
+			var result = new Dictionary<(int, int), (string, int)>();
+			foreach (var item in data.Clny ?? []) {
+				int owner = item.OwnerType switch {
+					1 => 0,
+					2 => item.Owner,
+					3 when data.Lead != null && item.Owner >= 0 && item.Owner < data.Lead.Length => data.Lead[item.Owner].Civ,
+					_ => -1,
+				};
+				string key = item.ImprovementType switch {
+					0 => COLONY, 1 => AIRFIELD, 2 => RADAR_TOWER, 3 => OUTPOST, _ => null
+				};
+				if (key != null) result[(item.X, item.Y)] = (key, owner);
+			}
+			return result;
+		}
+
+		internal static string AddHolding(SaveTile tile, Dictionary<(int, int), (string key, int owner)> holdings,
+				bool fortress, bool barricade, List<SavePlayer> players) {
+			string key = barricade ? BARRICADE : fortress ? FORTRESS : null;
+			if (holdings.TryGetValue((tile.X, tile.Y), out var item)) {
+				key = item.key;
+				ID owner = item.owner >= 0 && item.owner < players.Count && players[item.owner].isIncludedInGame
+					? players[item.owner].id : null;
+				switch (key) {
+					case COLONY: tile.colonyOwner = owner; break;
+					case AIRFIELD: tile.airfieldOwner = owner; break;
+					case RADAR_TOWER: tile.radarTowerOwner = owner; break;
+					case OUTPOST: tile.outpostOwner = owner; break;
+				}
+			}
+			if (key != null) tile.overlays.Add(key);
+			return key;
 		}
 
 		static (int, int) GetMapCoordinates(int tileIndex, int mapWidth) {
@@ -800,6 +849,7 @@ namespace C7GameData {
 				player.taxRate = leader.TaxRate;
 				player.governmentId = save.Governments[leader.Government].id;
 				player.hasVictoriousArmy = leader.HasVictoriousArmy;
+				player.victoryPoints = leader.VictoryPoints;
 				player.hasRespawned = leader.HasRespawned;
 				player.inAnarchyUntilTurn = save.TurnNumber + leader.AnarchyTurnsLeft;
 				player.goldenAgeEnds = leader.GoldenAgeEndTurn;
