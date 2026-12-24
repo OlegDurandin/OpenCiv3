@@ -31,6 +31,7 @@ out=$(mktemp -d "$base/project.XXXXXXXX")
 dotnet build C7/C7.csproj -m:1
 "$godot" --headless --path C7 --export-debug iPad "$out/OpenCiv3.ipa"
 /usr/bin/python3 scripts/ipad-resources.py "$out"
+/usr/bin/python3 scripts/ipad-scene.py "$out"
 echo "Xcode project: $out/OpenCiv3.xcodeproj"
 xcodebuild -project "$out/OpenCiv3.xcodeproj" -scheme OpenCiv3 -configuration Debug \
     -destination 'generic/platform=iOS' -derivedDataPath "$base/build" \
@@ -39,4 +40,7 @@ app="$base/build/Build/Products/Debug-iphoneos/OpenCiv3.app"
 test -f "$app/Lua/civ3/ruleset.json"
 test -d "$app/Assets/Art"
 test -f "$app/Frameworks/C7.framework/C7"
+# A validly signed app can still be rejected by UIKit before Godot starts.
+scene_key=UIApplicationSceneManifest.UISceneConfigurations.UIWindowSceneSessionRoleApplication.0.UISceneDelegateClassName
+test "$(plutil -extract "$scene_key" raw -o - "$app/Info.plist")" = OpenCiv3SceneDelegate
 echo "Unsigned build: $app"

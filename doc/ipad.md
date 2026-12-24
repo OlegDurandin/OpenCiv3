@@ -16,7 +16,7 @@ bash scripts/build-ipad.sh
 
 Set `GODOT` to the executable inside your installation. Set `DOTNET_ROOT` if your SDK is outside `~/.dotnet`. Optionally set `APPLE_TEAM_ID` in your shell before building. Keep credentials and provisioning profiles out of Git.
 
-The script exports to a new directory, adds the loose Lua, Assets and Text folders required by System.IO, then checks an unsigned device build. Use the printed Xcode project path. A direct Godot export omits the loose files. Godot needs a nonempty team value during export, so the script clears the temporary value or replaces it with your team before Xcode runs.
+The script exports to a new directory, adds the loose Lua, Assets and Text folders required by System.IO, then checks an unsigned device build. Use the printed Xcode project path. The script also registers a single UIKit scene that hosts Godot’s window and forwards suspend and resume events. A direct Godot 4.4.1 export omits these files and the [scene lifecycle support required by current iPadOS builds](https://developer.apple.com/documentation/technotes/tn3187-migrating-to-the-uikit-scene-based-life-cycle). Godot needs a nonempty team value during export, so the script clears the temporary value or replaces it with your team before Xcode runs.
 
 The Godot 4.4.1 .NET archive tested here contains an x86_64 simulator engine even though the framework directory mentions arm64. An arm64-only simulator cannot run that binary. The physical-device engine is arm64.
 
