@@ -345,6 +345,60 @@ public class TreatiesTest {
 	}
 
 	[Fact]
+	public void IsolatedPartnerCanBuySeparatePeaceAtTheCostOfItsReputation() {
+		Sign(new TradeOffer { allianceAgainst = enemy });
+		us.playerRelationships[enemy.id].citiesLostThisWar = 1;
+		us.gold = 100;
+		gameData.turn = 9;
+		Assert.Null(PeaceTalks.Price(us, enemy, gameData));
+		gameData.turn = 15;
+		Assert.Equal(-30, PeaceTalks.Price(us, enemy, gameData));
+		Assert.False(PeaceTalks.CanPromisePayments(us, enemy, gameData));
+		PlayerAI.MaybeMakePeaceWithOtherAIs(us, gameData);
+		Assert.True(PlayerRelationship.AtPeace(us, enemy));
+		Assert.True(PlayerRelationship.AtWar(them, enemy));
+		// The winner is fighting on two fronts and only asked for ten.
+		Assert.Equal(90, us.gold);
+		Assert.Equal(10, enemy.gold);
+		Assert.False(Treaties.AlliedAgainst(us, them, enemy));
+		Assert.Equal(1, us.dealsBroken);
+	}
+
+	[Fact]
+	public void OneFightingPartnerKeepsTheCoalitionTogether() {
+		Sign(new TradeOffer { allianceAgainst = enemy });
+		Treaties.Sign(gameData, us, bystander, new TradeOffer { allianceAgainst = enemy });
+		us.playerRelationships[enemy.id].citiesLostThisWar = 1;
+		enemy.playerRelationships[bystander.id].unitsLostThisWar = 1;
+		gameData.turn = 15;
+		Assert.Null(PeaceTalks.Price(us, enemy, gameData));
+	}
+
+	[Fact]
+	public void ARecentPromiseCountsEvenIfTheWarIsOldAndGoingBadly() {
+		us.DeclareWarOn(enemy, gameData.turn);
+		gameData.turn = 60;
+		Sign(new TradeOffer { allianceAgainst = enemy });
+		us.playerRelationships[enemy.id].citiesLostThisWar = 1;
+		gameData.turn += 9;
+		Assert.Null(PeaceTalks.Price(us, enemy, gameData));
+		gameData.turn++;
+		Assert.Equal(-30, PeaceTalks.Price(us, enemy, gameData));
+	}
+
+	[Fact]
+	public void AnUnreliablePartnerMustRestoreItsReputationBeforeRecruitment() {
+		Invite(them);
+		Reputation.OnWordBroken(them, "test");
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.True(PlayerRelationship.AtPeace(them, enemy));
+		gameData.turn += Reputation.MarkFadesAfterTurns;
+		Reputation.DoTurn(gameData);
+		PlayerAI.MaybeRecruitAllies(us, gameData);
+		Assert.True(Treaties.AlliedAgainst(us, them, enemy));
+	}
+
+	[Fact]
 	public void ASeparatePeaceBreaksTheAlliance() {
 		Sign(new TradeOffer() { allianceAgainst = enemy });
 		int before = Points(them, us);

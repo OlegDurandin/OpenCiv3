@@ -14,6 +14,13 @@ public static class Negotiation {
 	// peace. A null price means no amount of gold would change its mind.
 	public static int? RequiredMargin(GameData game, Player ai, Player other, TradeOffer otherGives, TradeOffer aiGives) {
 		if (otherGives.partOfPeaceTreaty || aiGives.partOfPeaceTreaty || PlayerRelationship.AtWar(ai, other)) {
+			if (aiGives.goldPerTurn > 0 && aiGives.goldPerTurn > Trade.MaxGoldPerTurn(ai) / 2) {
+				return null;
+			}
+			if (Reputation.IsCredit(otherGives) && (!PeaceTalks.CanPromisePayments(other, ai, game)
+				|| otherGives.goldPerTurn > Trade.MaxGoldPerTurn(other))) {
+				return null;
+			}
 			return otherGives.partOfPeaceTreaty && aiGives.partOfPeaceTreaty && PlayerRelationship.AtWar(ai, other)
 				? PeaceTalks.Price(ai, other, game) : null;
 		}
@@ -39,6 +46,18 @@ public static class Negotiation {
 		goods.ReplaceWith(aiGives);
 		payment.gold = goods.gold = null;
 		int due = goods.GoldEquivalentFor(game, ai) + margin.Value - payment.GoldEquivalentFor(game, ai);
+		// Match unsolicited peace terms when neither side has already
+		// specified installments. Keep all non-cash items on the table.
+		if (payment.partOfPeaceTreaty && payment.goldPerTurn == null && goods.goldPerTurn == null) {
+			var terms = due > 0 ? PeaceTalks.Payment(other, ai, due, game)
+				: PeaceTalks.Payment(ai, other, -due, game);
+			if (terms != null) {
+				var payer = due > 0 ? payment : goods;
+				payer.gold = terms.gold;
+				payer.goldPerTurn = terms.goldPerTurn;
+				return (payment, goods);
+			}
+		}
 		if (due > Math.Max(0, other.gold)) {
 			if (PlayerRelationship.AtWar(ai, other) || !Reputation.TrustedWithCredit(other) || goods.goldPerTurn > 0) {
 				return null;

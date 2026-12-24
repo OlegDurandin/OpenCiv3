@@ -311,6 +311,79 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		Assert.False(Has(buyerCapital, wine));
 	}
 
+	private void SetUpReparations() {
+		seller.taxRate = 10;
+		seller.scienceRate = 0;
+		seller.gold = 15;
+		buyer.gold = 0;
+		PlayerRelationship.DeclareWar(buyer, seller, false, gameData.turn, gameData.turn);
+		gameData.turn += 30;
+		seller.playerRelationships[buyer.id].citiesLostThisWar = 1;
+		// Isolate payment terms from leader personality and initial forces.
+		foreach (var (a, b) in new[] { (buyer, seller), (seller, buyer) }) {
+			a.playerRelationships[b.id].attitudeMemory -= Attitude.Points(a, b, gameData);
+		}
+		Assert.Equal(30, PeaceTalks.Price(buyer, seller, gameData));
+		Assert.Equal(-30, PeaceTalks.Price(seller, buyer, gameData));
+		Assert.True(Trade.MaxGoldPerTurn(seller) >= 2);
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void PeaceCanCombineCashAndAffordableInstallments(bool payerInitiates) {
+		SetUpReparations();
+		PlayerAI.MaybeMakePeaceWithOtherAIs(payerInitiates ? seller : buyer, gameData);
+		Assert.True(PlayerRelationship.AtPeace(seller, buyer));
+		Assert.Equal(5, seller.gold);
+		Assert.Equal(10, buyer.gold);
+		Assert.Equal(1, seller.AggregateFlows().toOtherCivs);
+		Assert.Equal(1, buyer.AggregateFlows().fromOtherCivs);
+		gameData.turn += Trade.DealDuration(gameData);
+		Trade.ExpireDeals(gameData);
+		Assert.Equal(0, seller.AggregateFlows().toOtherCivs);
+		Assert.Equal(0, buyer.AggregateFlows().fromOtherCivs);
+		Assert.True(PlayerRelationship.AtPeace(seller, buyer));
+	}
+
+	[Fact]
+	public void PeaceCreditNeedsTrustAndCannotRoundUpOrExhaustIncome() {
+		SetUpReparations();
+		Assert.Null(PeaceTalks.Payment(seller, buyer, 18, gameData));
+		int allIncome = Trade.MaxGoldPerTurn(seller) * Trade.DealDuration(gameData);
+		Assert.Null(PeaceTalks.Payment(seller, buyer, allIncome, gameData));
+		seller.dealsBroken = 1;
+		PlayerAI.MaybeMakePeaceWithOtherAIs(seller, gameData);
+		Assert.True(PlayerRelationship.AtWar(seller, buyer));
+		Assert.Equal(15, seller.gold);
+		Assert.False(buyer.WouldAcceptDealFrom(gameData, seller,
+			new TradeOffer { partOfPeaceTreaty = true, gold = 10, goldPerTurn = 1 },
+			new TradeOffer { partOfPeaceTreaty = true }));
+		seller.gold = 30;
+		PlayerAI.MaybeMakePeaceWithOtherAIs(seller, gameData);
+		Assert.True(PlayerRelationship.AtPeace(seller, buyer));
+		Assert.Equal(30, buyer.gold);
+	}
+
+	[Fact]
+	public void HumanGetsAQuoteWithoutAnAutomaticSettlement() {
+		SetUpReparations();
+		seller.isHuman = true;
+		var offer = PlayerAI.PeaceOfferFor(buyer, seller, gameData).Value;
+		Assert.Equal(10, offer.aiWants.gold);
+		Assert.Equal(1, offer.aiWants.goldPerTurn);
+		Assert.True(buyer.WouldAcceptDealFrom(gameData, seller, offer.aiWants, offer.aiGives));
+		TradeOffer peace = new() { partOfPeaceTreaty = true };
+		var quote = Negotiation.CounterOffer(gameData, buyer, seller, peace, peace).Value;
+		Assert.Equal(offer.aiWants.gold, quote.otherGives.gold);
+		Assert.Equal(offer.aiWants.goldPerTurn, quote.otherGives.goldPerTurn);
+		Assert.Null(peace.goldPerTurn);
+		PlayerAI.MaybeMakePeaceWithOtherAIs(buyer, gameData);
+		PlayerAI.MaybeMakePeaceWithOtherAIs(seller, gameData);
+		Assert.True(PlayerRelationship.AtWar(seller, buyer));
+		Assert.Equal(15, seller.gold);
+	}
+
 	[Fact]
 	public void GoldPerTurnIsPaidForTheLengthOfTheDeal() {
 		TradeOffer payment = new() { goldPerTurn = 5 };

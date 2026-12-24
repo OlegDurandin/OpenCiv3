@@ -86,8 +86,9 @@ namespace C7Engine {
 		}
 
 		// AIs at war make peace once both are willing to talk and agree on
-		// the price (see PeaceTalks). Check the treasury before signing.
+		// the price and a payment schedule they can afford.
 		public static void MaybeMakePeaceWithOtherAIs(Player us, GameData gameData) {
+			if (us.isHuman) return;
 			foreach (Player them in gameData.players) {
 				if (them == us || them.isHuman || them.isBarbarians || them.defeated || !them.isIncludedInGame) {
 					continue;
@@ -101,28 +102,20 @@ namespace C7Engine {
 
 				int? ourPrice = PeaceTalks.Price(us, them, gameData);
 				int? theirPrice = PeaceTalks.Price(them, us, gameData);
-				if (!ourPrice.HasValue || !theirPrice.HasValue || ourPrice.Value + theirPrice.Value > 0
-					|| ourPrice.Value > Math.Max(0, them.gold) || theirPrice.Value > Math.Max(0, us.gold)) {
+				if (!ourPrice.HasValue || !theirPrice.HasValue || ourPrice.Value + theirPrice.Value > 0) {
 					continue;
 				}
-
-				SignPeaceAfterWar(us, them, gameData);
-				if (ourPrice.Value > 0) {
-					PayForPeace(them, us, ourPrice.Value);
-				} else if (theirPrice.Value > 0) {
-					PayForPeace(us, them, theirPrice.Value);
+				var wePay = PeaceTalks.Payment(us, them, theirPrice.Value, gameData);
+				var theyPay = PeaceTalks.Payment(them, us, ourPrice.Value, gameData);
+				if (wePay == null || theyPay == null) {
+					continue;
 				}
+				us.ExecuteDeal(gameData, them, theyPay, wePay);
 
 				// Our war priorities are no longer valid.
 				us.turnsUntilPriorityReevaluation = 0;
 				them.turnsUntilPriorityReevaluation = 0;
 			}
-		}
-
-		private static void PayForPeace(Player payer, Player receiver, int price) {
-			payer.gold -= price;
-			receiver.gold += price;
-			log.Information($"{payer} paid {receiver} {price} gold for peace");
 		}
 
 		// How often an AI may offer a human peace.
@@ -148,11 +141,10 @@ namespace C7Engine {
 				return null;
 			}
 
-			TradeOffer aiWants = new() { partOfPeaceTreaty = true };
-			TradeOffer aiGives = new() { partOfPeaceTreaty = true };
-			if (price.Value > 0 && human.gold >= price.Value) {
-				aiWants.gold = price.Value;
-			} else if (price.Value > 0) {
+			var aiWants = PeaceTalks.Payment(human, us, price.Value, gameData);
+			var aiGives = PeaceTalks.Payment(us, human, -price.Value, gameData);
+			if (aiWants == null) {
+				aiWants = new TradeOffer { partOfPeaceTreaty = true };
 				// Short of gold, the human pays with the city nearest to us
 				// that makes up the difference (our model of Civ3's AI asking
 				// for cities to end a war it is winning).
@@ -165,8 +157,8 @@ namespace C7Engine {
 				if (rest > 0) {
 					aiWants.gold = rest;
 				}
-			} else if (price.Value < 0 && us.gold > 0) {
-				aiGives.gold = Math.Min(-price.Value, us.gold);
+			} else if (aiGives == null) {
+				aiGives = new TradeOffer { partOfPeaceTreaty = true, gold = us.gold > 0 ? us.gold : null };
 			}
 			return (aiWants, aiGives);
 		}
@@ -517,6 +509,7 @@ namespace C7Engine {
 		// Compare all offers before paying anyone. A partner near the front
 		// can contribute more than a distant army already fighting other wars.
 		public static void MaybeRecruitAllies(Player us, GameData gameData) {
+			if (us.isHuman) return;
 			var rivals = gameData.GetKnownRivals(us).Where(p => p.isIncludedInGame).ToList();
 			var enemies = rivals.Where(p => AtWar(us, p) && Treaties.NeedsAlly(gameData, us, p)).ToHashSet();
 			if (enemies.Count == 0) {
@@ -526,7 +519,7 @@ namespace C7Engine {
 			int budget = DomesticAI.SpendableGold(us, gameData) / 2;
 			var offers = new List<(Player ally, Player enemy, int price, double score)>();
 			foreach (var ally in rivals.Where(p => !p.isHuman && !AtWar(us, p))) {
-				if (Attitude.Of(us, ally, gameData) == Attitude.Band.Furious) {
+				if (ally.dealsBroken > 0 || Attitude.Of(us, ally, gameData) == Attitude.Band.Furious) {
 					continue;
 				}
 				foreach (var enemy in Treaties.Available(gameData, us, ally).allianceTargets.Where(enemies.Contains)) {

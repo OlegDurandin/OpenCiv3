@@ -47,7 +47,8 @@ public static class PeaceTalks {
 		// Honor the promised term even in an old war. After two terms an
 		// expired alliance alone should no longer prevent negotiations.
 		int? bindingOnTurn = turnsAtWar < 2 * term ? null : gameData.turn;
-		if (s > -1.5 && Treaties.HasAllianceAgainst(ai, enemy, bindingOnTurn)) {
+		if (s > -1.5 && Treaties.HasAllianceAgainst(ai, enemy, bindingOnTurn)
+			&& !(s < -0.5 && Unsupported(ai, enemy, gameData, ours, otherFronts))) {
 			return null;
 		}
 
@@ -69,6 +70,54 @@ public static class PeaceTalks {
 			price = (s + 0.5) * k;
 		}
 		return (int)Math.Round(price / 10) * 10;
+	}
+
+	// In a losing war, consider separate peace after giving every partner
+	// half its own term to arrive. Even one active ally is reason to hold.
+	private static bool Unsupported(Player ai, Player enemy, GameData game, PlayerRelationship war, int otherFronts) {
+		foreach (var ally in game.GetKnownRivals(ai)) {
+			var promises = ai.playerRelationships[ally.id].multiTurnDeals
+				.Where(d => d.dealSubType == DealSubType.MilitaryAlliance && d.againstPlayer == enemy.id);
+			foreach (var promise in promises) {
+				if (2 * (game.turn - promise.turnStartDeal) < promise.dealDuration
+					|| (war.citiesLostThisWar == 0 && otherFronts == 0 && ally.dealsBroken == 0)
+					|| Losses(ally, enemy) + Losses(enemy, ally) > 0) {
+					return false;
+				}
+				// Count visible reinforcements even before their first battle.
+				if (ally.units.Any(u => u.location != Tile.NONE && ai.tileKnowledge.isActiveTile(u.location)
+					&& u.IsVisibleTo(ai) && !u.IsLoaded() && u.CanAttack()
+					&& (u.location.OwningPlayer() == enemy || u.location.OwningPlayer() == ai))) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	// A separate peace that breaks a promise immediately ruins the payer's
+	// credit, even when its record was clean at the bargaining table.
+	internal static bool CanPromisePayments(Player payer, Player receiver, GameData game) =>
+		Reputation.TrustedWithCredit(payer) && !Treaties.HasAllianceAgainst(payer, receiver, game.turn);
+
+	// Prefer cash. Finance only an exact settlement and leave at least
+	// half the current surplus available for rebuilding and new expenses.
+	internal static TradeOffer Payment(Player payer, Player receiver, int due, GameData game) {
+		TradeOffer terms = new() { partOfPeaceTreaty = true };
+		if (due <= 0) return terms;
+		int cash = Math.Max(0, payer.gold);
+		if (due > cash) {
+			int duration = Trade.DealDuration(game);
+			int installment = (due - cash - 1) / duration + 1;
+			if (installment > due / duration || !CanPromisePayments(payer, receiver, game)
+				|| installment > Trade.MaxGoldPerTurn(payer) / 2) {
+				return null;
+			}
+			terms.goldPerTurn = installment;
+			due -= installment * duration;
+		}
+		if (due > 0) terms.gold = due;
+		return terms;
 	}
 
 	// How well the war goes for the AI, from -3 (lost) to 3 (won).
