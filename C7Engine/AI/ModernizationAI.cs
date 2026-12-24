@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using C7GameData;
+using C7GameData.Save;
 
 namespace C7Engine.AI;
 
@@ -61,6 +62,22 @@ internal static class ModernizationAI {
 
 	internal static bool MobileAssault(UnitPrototype type) =>
 		type.IsLandUnit() && type.movement > 1 && type.attack >= 10 && type.attack >= type.defense;
+
+	internal static bool OpensNuclearProgram(Building building) =>
+		building.HasWonderFlag(SaveBuilding.WonderFlag.AllowsNuclearWeapons);
+
+	// This wonder unlocks weapons for rivals too. Only race for it if we
+	// can follow it with a missile of our own before the end of the game.
+	internal static bool CanUseNuclearProgram(City city, Building project, GameData game) {
+		var player = city.owner;
+		if (!VictoryPlan.TimelyProject(city, project, game) || NuclearStrike.NuclearWeaponsAllowed(game))
+			return false;
+		var resources = city.GetAccessibleResources(game);
+		int remaining = (game.timeOptions?.turnLimit ?? 540) - game.turn - city.TurnsToProduce(project);
+		return game.unitPrototypes.Any(u => u.nuclearWeapon && !u.unproducible && u.producibleBy.Contains(player.civilization)
+			&& player.HasRequiredTechnology(u) && u.requiredResources.All(resources.Contains)
+			&& city.TurnsToProduce(u, useStoredShields: false) < remaining);
+	}
 
 	internal static double UpgradeValue(MapUnit unit, UnitPrototype target) {
 		var current = unit.unitType;

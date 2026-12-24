@@ -194,8 +194,13 @@ internal readonly record struct VictoryPlan(VictoryAim Aim, City Focus = null, b
 		}
 		if (player.EraIndex() >= 2 && (Aim == VictoryAim.Military || player.campaign != null
 				|| PlayerRelationship.IsInAnyWar(player, game.players))) {
+			bool deterrent = !ProtectLead && PlayerRelationship.IsInAnyWar(player, game.players)
+				&& !player.units.Any(u => u.unitType.nuclearWeapon)
+				&& (game.Buildings.Any(b => ModernizationAI.OpensNuclearProgram(b)
+					&& !ChooseProducible.Forbidden(player, b) && player.HasRequiredTechnology(b))
+					|| NuclearStrike.NuclearWeaponsAllowed(game));
 			foreach (var u in game.unitPrototypes.Where(u => (ModernizationAI.MobileAssault(u)
-					|| ModernizationAI.Fighter(u)) && u.producibleBy.Contains(player.civilization)
+					|| ModernizationAI.Fighter(u) || deterrent && u.nuclearWeapon) && u.producibleBy.Contains(player.civilization)
 					&& !u.unproducible && player.HasRequiredTechnology(u)))
 				resources.UnionWith(u.requiredResources);
 		}

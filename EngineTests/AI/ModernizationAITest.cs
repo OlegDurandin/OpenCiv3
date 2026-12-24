@@ -36,6 +36,37 @@ public class ModernizationAITest : IClassFixture<SaveGameFixture> {
 	private UnitPrototype Unit(string name) => game.unitPrototypes.Single(u => u.name == name);
 
 	[Fact]
+	public void NuclearProjectNeedsWarAnIndustrialBaseAndBothResources() {
+		var project = game.Buildings.Single(ModernizationAI.OpensNuclearProgram);
+		var missile = Unit("ICBM");
+		var factory = game.Buildings.Single(b => b.name == "Factory");
+		factory.productionBonus = 25;
+		capital.AddBuilding(factory);
+		capital.AddUnit(Unit("Infantry"), game);
+		capital.location.Resource = game.Resources.Single(r => r.Key == "Uranium");
+		game.InvalidateCachedTradeNetwork();
+		Assert.False(ModernizationAI.CanUseNuclearProgram(capital, project, game));
+		var mine = capital.location.neighbors.Values.First(t => t.IsLand() && t.OwningPlayer() == ai);
+		mine.Resource = game.Resources.Single(r => r.Key == "Aluminum");
+		mine.overlays.Add(game.Terraforms.First(t => t.ProvidesRoad()).Improvement);
+		game.InvalidateCachedTradeNetwork();
+		Assert.True(ModernizationAI.CanUseNuclearProgram(capital, project, game));
+		Assert.True(ChooseProducible.Score(capital, ai, project) < -1000);
+		var rival = game.players.Single(p => p.isHuman);
+		ai.EnsureRelationshipExists(rival);
+		rival.DeclareWarOn(ai, game.turn);
+		Assert.True(ChooseProducible.Score(capital, ai, project) > 0);
+		Assert.False(missile.CanProduce(capital, capital.GetAccessibleResources(game)));
+		capital.SetItemBeingProduced(project);
+		capital.SetStoredShields(ai.ShieldCost(project));
+		capital.HandleCityProduction(game);
+		Assert.True(missile.CanProduce(capital, capital.GetAccessibleResources(game)));
+		Assert.True(ChooseProducible.Score(capital, ai, missile) > 0);
+		game.turn = game.timeOptions.turnLimit - 1;
+		Assert.True(ChooseProducible.Score(capital, ai, missile) < -1000);
+	}
+
+	[Fact]
 	public void AirOrdersRequireGroundDefenseAndCountAircraftAlreadyOnOrder() {
 		var fighter = Unit("Fighter");
 		var bomber = Unit("Bomber");

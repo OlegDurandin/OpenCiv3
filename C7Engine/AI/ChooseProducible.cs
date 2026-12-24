@@ -201,7 +201,6 @@ namespace C7Engine {
 			float populationWeight = 10;
 			float populationCostPenalty = populationWeight * unit.populationCost;
 			float noTradeAccessBoost = 10;
-			float nuclearWeaponBoost = 25;
 			float cruiseMissileBoost = 12;
 			float nukeCarrierBoost = 10;
 
@@ -299,7 +298,17 @@ namespace C7Engine {
 				if (!WantsMissile(player, city, unit, atWar)) {
 					return int.MinValue;
 				}
-				score += unit.nuclearWeapon ? nuclearWeaponBoost : cruiseMissileBoost;
+				if (unit.nuclearWeapon && !player.isHuman) {
+					var game = EngineStorage.gameData;
+					if (!cityGuarded || hasUnescortedSettler || stats.victory.ProtectLead
+							|| turns >= (game.timeOptions?.turnLimit ?? 540) - game.turn)
+						return int.MinValue;
+					// Prefer a strategic reserve that does not require a separate submarine.
+					bool first = CountOwnedOrInProduction(player, city, u => u.nuclearWeapon) == 0;
+					score += (first ? 80 : 40) + (unit.icbm ? 18 : 0);
+				} else {
+					score += unit.nuclearWeapon ? 25 : cruiseMissileBoost;
+				}
 			}
 
 			////////////////////////////////////////////////////////////////////
@@ -474,6 +483,14 @@ namespace C7Engine {
 			float pollutionPointWeight = 10;
 
 			float score = 0;
+
+			if (!player.isHuman && ModernizationAI.OpensNuclearProgram(building)) {
+				if (!atWar || stats.victory.ProtectLead || stats.RecruitmentStrainsBudget
+						|| !city.location.unitsOnTile.Any(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand())
+						|| !ModernizationAI.CanUseNuclearProgram(city, building, EngineStorage.gameData))
+					return int.MinValue;
+				score += 85;
+			}
 
 			// Marketplaces should be prioritized in cities with high population
 			// that have a decent number of luxuries. Otherwise they don't do
