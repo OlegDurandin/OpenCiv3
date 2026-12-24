@@ -214,6 +214,8 @@ public class MissilesTest : IClassFixture<SaveGameFixture> {
 		Assert.DoesNotContain(nuke, gameData.mapUnits);
 		Assert.Equal(6, city.residents.Count);
 		Assert.False(human.usedNuclearWeapons);
+		Assert.True(MissileAI.MayEscalate(enemy, human));
+		Assert.False(MissileAI.MayEscalate(human, enemy));
 	}
 
 	[Fact]
@@ -229,6 +231,66 @@ public class MissilesTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public async Task NuclearReserveWaitsForAnAttackAndRespondsOnlyOncePerWar() {
+		Tile target = LandAt(5);
+		EnemyCity(target, 6);
+		var missile = Spawn(human, "ICBM", Home());
+		var reserve = Spawn(human, "ICBM", Home());
+		human.tileKnowledge.AddTileToKnown(target, true);
+		Assert.Null(MissileAI.NuclearTarget(human, missile, [enemy]));
+		enemy.playerRelationships[human.id].launchedNukeThisWar = true;
+		Assert.Same(target, MissileAI.NuclearTarget(human, missile, [enemy]));
+		C7GameData.UnitAI orders = new MissileAI();
+		await orders.PlayTurn(human, missile);
+		Assert.DoesNotContain(missile, gameData.mapUnits);
+		Assert.Null(MissileAI.NuclearTarget(human, reserve, [enemy]));
+		Assert.True(reserve.CanNukeTile(target));
+		SaveGame save = new();
+		save.Players.Add(new SavePlayer { playerRelationships = { [enemy.id.ToString()] = human.playerRelationships[enemy.id] } });
+		human.playerRelationships[enemy.id] = save.Clone().Players[0].playerRelationships[enemy.id.ToString()];
+		Assert.False(MissileAI.MayEscalate(human, enemy));
+		PlayerRelationship.SignPeaceAfterWar(human, enemy, gameData);
+		enemy.DeclareWarOn(human, gameData.turn);
+		Assert.True(enemy.playerRelationships[human.id].nukedUs);
+		Assert.False(MissileAI.MayEscalate(enemy, human));
+		Assert.False(MissileAI.MayEscalate(human, enemy));
+	}
+
+	[Fact]
+	public void UnchartedCitiesAndOtherBelligerentsAreExcludedFromRetaliation() {
+		var target = LandAt(5);
+		EnemyCity(target, 6);
+		var missile = Spawn(human, "ICBM", Home());
+		enemy.playerRelationships[human.id].launchedNukeThisWar = true;
+		human.tileKnowledge.knownTiles.Remove(target);
+		Assert.Null(MissileAI.NuclearTarget(human, missile, [enemy]));
+		human.tileKnowledge.AddTileToKnown(target, true);
+		Assert.Same(target, MissileAI.NuclearTarget(human, missile, [enemy]));
+		bystander.DeclareWarOn(human, gameData.turn);
+		Spawn(bystander, "Infantry", target.neighbors.Values.First());
+		Assert.Null(MissileAI.NuclearTarget(human, missile, [enemy, bystander]));
+	}
+
+	[Fact]
+	public void OnlyAThreatenedDefenderFacingCollapseConsidersFirstUse() {
+		var war = enemy.playerRelationships[human.id];
+		war.citiesLostThisWar = 3;
+		war.unitsLostThisWar = 15;
+		Assert.False(MissileAI.MayEscalate(enemy, human));
+		gameData.turn += Trade.DealDuration(gameData);
+		Assert.True(MissileAI.MayEscalate(enemy, human));
+		war.startedCurrentWar = true;
+		Assert.False(MissileAI.MayEscalate(enemy, human));
+		war.startedCurrentWar = false;
+		var silo = Home();
+		Spawn(human, "ICBM", silo);
+		enemy.tileKnowledge.activeTiles.Remove(silo);
+		Assert.True(MissileAI.MayEscalate(enemy, human));
+		enemy.tileKnowledge.activeTiles.Add(silo);
+		Assert.False(MissileAI.MayEscalate(enemy, human));
+	}
+
+	[Fact]
 	public void TheAINukesTheBiggestEnemyCityItCanSafely() {
 		Tile small = LandAt(4);
 		EnemyCity(small, 3);
@@ -236,6 +298,8 @@ public class MissilesTest : IClassFixture<SaveGameFixture> {
 		EnemyCity(big, 9);
 		MapUnit nuke = Spawn(human, "Tactical Nuke", Home());
 
+		human.tileKnowledge.RevealByAir([small, big]);
+		enemy.playerRelationships[human.id].launchedNukeThisWar = true;
 		Assert.Same(big, MissileAI.NuclearTarget(human, nuke, [enemy]));
 
 		// Not where its own troops would burn.

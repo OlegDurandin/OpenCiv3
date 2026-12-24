@@ -58,6 +58,10 @@ public class PlayerRelationship {
 	// Whether p2 has set off a nuclear weapon on p1's cities, units or land.
 	public bool nukedUs = false;
 
+	// An attempted launch, even if intercepted. Unlike nukedUs, this
+	// belongs to a single war and is never inherited by the next one.
+	public bool launchedNukeThisWar = false;
+
 	// Points for the harm done in a war, forgotten one a turn in peace.
 	public int warGrievance = 0;
 
@@ -203,6 +207,7 @@ public class PlayerRelationship {
 		// Start counting this war's losses.
 		foreach (PlayerRelationship relationship in new[] { aggressorRelationshipToDefender, defenderRelationshipToAggressor }) {
 			relationship.warStartTurn = currentTurn;
+			relationship.launchedNukeThisWar = false;
 			relationship.unitsLostThisWar = 0;
 			relationship.citiesLostThisWar = 0;
 		}
@@ -231,6 +236,8 @@ public class PlayerRelationship {
 		left.playerRelationships[right.id].refuseContactUntilTurn = -1;
 		right.playerRelationships[left.id].refuseContactUntilTurn = -1;
 
+		left.playerRelationships[right.id].launchedNukeThisWar = false;
+		right.playerRelationships[left.id].launchedNukeThisWar = false;
 		WarWeariness.OnPeace(left.playerRelationships[right.id], right.playerRelationships[left.id]);
 		Treaties.OnPeace(left, right, gameData);
 

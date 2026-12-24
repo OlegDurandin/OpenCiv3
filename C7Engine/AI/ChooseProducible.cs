@@ -111,16 +111,16 @@ namespace C7Engine {
 		// How many nuclear weapons the AI keeps at most.
 		public const int MaxNuclearWeapons = 2;
 
-		// Whether the AI wants another missile of this kind: only at war, a
-		// nuclear weapon or two, and a cruise missile for each city.
+		// Keep a single deterrent in peacetime only after observing a
+		// nuclear rival. Count orders across all cities toward the cap.
 		internal static bool WantsMissile(Player player, City city, UnitPrototype unit, bool atWar) {
-			if (!atWar) {
-				return false;
-			}
 			if (unit.nuclearWeapon) {
-				return CountOwnedOrInProduction(player, city, u => u.nuclearWeapon) < MaxNuclearWeapons;
+				int arsenal = CountOwnedOrInProduction(player, city, u => u.nuclearWeapon);
+				if (atWar) return arsenal < MaxNuclearWeapons;
+				return arsenal == 0 && unit.icbm && EngineStorage.gameData.GetKnownRivals(player)
+					.Any(rival => rival.isIncludedInGame && MissileAI.KnownNuclearPower(player, rival));
 			}
-			return unit.cruiseMissile && CountOwnedOrInProduction(player, city, u => u.cruiseMissile) < player.cities.Count;
+			return atWar && unit.cruiseMissile && CountOwnedOrInProduction(player, city, u => u.cruiseMissile) < player.cities.Count;
 		}
 
 		// Whether the AI wants a submarine for a tactical nuke that has none.

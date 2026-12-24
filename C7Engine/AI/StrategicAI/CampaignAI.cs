@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using C7Engine.Pathing;
+using C7Engine.AI.UnitAI;
 using C7GameData;
 using Serilog;
 using static C7GameData.PlayerRelationship;
@@ -189,6 +190,8 @@ internal static class CampaignAI {
 	// that would intervene. Only visible defenders count towards local resistance.
 	private static double Odds(Player us, Player enemy, GameData game) {
 		double opposition = enemy.CalculateMilitaryStrength();
+		if (MissileAI.KnownNuclearPower(us, enemy))
+			opposition *= us.units.Any(u => u.unitType.nuclearWeapon) ? 1.25 : 1.75;
 		foreach (Player partner in game.GetKnownRivals(us)) {
 			if (partner != enemy && Treaties.Has(partner, enemy, DealSubType.MutualProtectionPact)
 				&& !Treaties.Has(partner, us, DealSubType.MutualProtectionPact) && !game.AreInLockedPeace(us, partner)) {

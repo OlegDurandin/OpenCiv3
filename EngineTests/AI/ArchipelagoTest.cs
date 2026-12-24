@@ -86,6 +86,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		var embargoes = new HashSet<(Player, Player, ID, int)>();
 		var deliveries = new HashSet<(Player, Player, DealSubType, string, int)>();
 		int declarations = 0, peaceTreaties = 0;
+		int patrolTurns = 0, deckTurns = 0, peakArsenal = 0;
 		int noEscortHull = 0, distantCover = 0, nearbyCover = 0, grouped = 0;
 		int convoys = 0, escorted = 0, armedTransportCover = 0, militaryLandings = 0, portPressure = 0;
 		var embarked = new HashSet<ID>();
@@ -104,6 +105,9 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				output.WriteLine($"Victory on turn {game.turn}: {win.winner.civilization.name} ({win.victory.Header()})");
 			EngineStorage.messagesToUI.Clear();
 			Assert.Equal(turn, game.turn);
+			patrolTurns += game.mapUnits.Count(u => u.onAirSuperiority);
+			deckTurns += game.mapUnits.Count(u => u.unitType.canCarryAircraft && u.location.IsWater() && !u.IsEmpty());
+			peakArsenal = Math.Max(peakArsenal, game.mapUnits.Count(u => u.unitType.nuclearWeapon));
 			// Turn snapshots miss same-turn crossings. Count soldiers only
 			// after seeing them at sea, and exclude settlement voyages.
 			foreach (var troop in game.mapUnits.Where(u => embarked.Contains(u.id) && !u.IsLoaded() && u.location.IsLand())) {
@@ -283,6 +287,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		output.WriteLine($"Convoy coverage: {grouped} in multi-transport groups, {noEscortHull} without an escort hull, "
 			+ $"{distantCover} with only distant cover, {nearbyCover} with nearby cover off station");
 		output.WriteLine($"Diplomacy: {declarations} wars, {peaceTreaties} peace treaties, {alliances.Count} military alliances (turn snapshots)");
+		output.WriteLine($"Air cover: {patrolTurns} fighter patrol turns, {deckTurns} loaded carrier turns at sea, "
+			+ $"{peakArsenal} peak nuclear weapons, {players.Count(p => p.usedNuclearWeapons)} powers used nuclear weapons");
 		output.WriteLine($"Trade: {deliveries.Count(d => d.Item3 == DealSubType.ResourcePerTurn)} strategic deliveries, "
 			+ $"{deliveries.Count(d => d.Item3 == DealSubType.LuxuryPerTurn)} luxury deliveries, {embargoes.Count} embargoes (turn snapshots)");
 		foreach (var (goal, count) in goals)

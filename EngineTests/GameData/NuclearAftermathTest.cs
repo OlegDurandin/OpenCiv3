@@ -167,7 +167,7 @@ public class NuclearAftermathTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
-	public void TheAIBuildsANukeOrTwoOnlyAtWar() {
+	public void WartimeArsenalIsCappedAndTacticalMissilesWaitForWar() {
 		City city = CityInteractions.BuildCity(OpenLand(), human, "Silo");
 		UnitPrototype nuke = Proto("Tactical Nuke");
 		UnitPrototype missile = Proto("Cruise Missile");
@@ -184,6 +184,20 @@ public class NuclearAftermathTest : IClassFixture<SaveGameFixture> {
 			Spawn(human, "Cruise Missile", city.location);
 		}
 		Assert.False(ChooseProducible.WantsMissile(human, city, missile, atWar: true));
+	}
+
+	[Fact]
+	public void AVisibleNuclearRivalPromptsOnlyOnePeacetimeDeterrent() {
+		var city = CityInteractions.BuildCity(OpenLand(), enemy, "Capital");
+		var other = CityInteractions.BuildCity(OpenLand(8), enemy, "Factory");
+		PlayerRelationship.SignPeaceAfterWar(human, enemy, gameData);
+		var missile = Spawn(human, "ICBM", OpenLand());
+		enemy.tileKnowledge.activeTiles.Remove(missile.location);
+		Assert.False(ChooseProducible.WantsMissile(enemy, city, missile.unitType, atWar: false));
+		enemy.tileKnowledge.activeTiles.Add(missile.location);
+		Assert.True(ChooseProducible.WantsMissile(enemy, city, missile.unitType, atWar: false));
+		other.SetItemBeingProduced(missile.unitType);
+		Assert.False(ChooseProducible.WantsMissile(enemy, city, missile.unitType, atWar: false));
 	}
 
 	private City CoastalCity() {
@@ -219,18 +233,28 @@ public class NuclearAftermathTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
-	public async Task ASubmarineFiresItsNukeWhenInReach() {
+	public async Task ASubmarineWaitsForRetaliationAndFiresOnlyInReach() {
 		City port = CoastalCity();
 		Tile sea = port.location.GetTilesWithinRankDistance(1).First(t => t.IsWater());
 		Tile target = gameData.map.tiles.First(t => t.IsLand() && !t.HasCity() && t.unitsOnTile.Count == 0
 			&& sea.DistanceTo(t) is >= 3 and <= 5
-			&& t.GetTilesWithinRankDistance(1).All(n => n.unitsOnTile.All(u => u.owner != human) && !n.HasCity()));
+			&& t.GetTilesWithinRankDistance(1).All(n => Tile.IsTileValid(n) && n.OwningPlayer() == null
+				&& n.unitsOnTile.Count == 0 && !n.HasCity()));
 		City city = CityInteractions.BuildCity(target, enemy, "Target");
 		MapUnit sub = Spawn(human, "Nuclear Submarine", sea);
 		MapUnit nuke = Spawn(human, "Tactical Nuke", sea);
 		nuke.BoardTransport(sub);
 
+		human.tileKnowledge.AddTileToKnown(target, true);
 		C7GameData.UnitAI ai = new NukeSubAI();
+		await ai.PlayTurn(human, sub);
+		Assert.True(nuke.IsLoadedIn(sub));
+		Assert.False(human.usedNuclearWeapons);
+		enemy.playerRelationships[human.id].launchedNukeThisWar = true;
+		sub.OnBeginTurn();
+		nuke.OnBeginTurn();
+		Assert.True(nuke.CanNukeTile(target));
+		Assert.Same(target, MissileAI.NuclearTarget(human, nuke, [enemy]));
 		await ai.PlayTurn(human, sub);
 
 		Assert.DoesNotContain(nuke, gameData.mapUnits);

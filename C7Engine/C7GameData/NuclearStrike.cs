@@ -73,6 +73,12 @@ public static class NuclearStrike {
 			attacker.DeclareWarOn(victim, gameData.turn);
 		}
 
+		// Record the launch before interception. The permanent diplomatic
+		// penalty still applies only if the warhead actually detonates.
+		foreach (Player victim in victims) {
+			if (PlayerRelationship.TryGetRelationship(attacker, victim, out var war) && war.AtWar())
+				war.launchedNukeThisWar = true;
+		}
 		missile.hasAttackedThisTurn = true;
 		gameData.RemoveUnit(missile);
 

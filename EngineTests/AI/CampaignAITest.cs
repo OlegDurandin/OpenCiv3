@@ -155,6 +155,20 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public void DemonstratedNuclearCapabilityDetersAMarginalOffensive() {
+		Prepare();
+		for (int i = 0; i < 20 && us.CalculateMilitaryStrength() > 1.45 * enemy.CalculateMilitaryStrength(); i++)
+			Spawn(enemy, "Warrior", objective.location);
+		Assert.InRange(us.CalculateMilitaryStrength() / enemy.CalculateMilitaryStrength(), 1.15f, 1.48f);
+		CampaignAI.Review(us, game);
+		Assert.NotNull(us.campaign);
+		enemy.usedNuclearWeapons = true;
+		CampaignAI.Review(us, game);
+		Assert.Null(us.campaign);
+		Assert.True(us.IsAtPeaceWith(enemy));
+	}
+
+	[Fact]
 	public void CulturalFinishCancelsPreparationsWithoutDeclaringWar() {
 		Prepare();
 		game.victoryConditions.AllowCulturalVictory = true;
