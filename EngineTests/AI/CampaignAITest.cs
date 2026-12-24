@@ -53,7 +53,7 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		return unit;
 	}
 
-	private City SetUpIntervention() {
+	private City SetUpIntervention(bool atWar = true) {
 		City allyBase = CityInteractions.BuildCity(game.map.tileAt(home.location.XCoordinate, home.location.YCoordinate + 6), other, "Ally");
 		us.EnsureRelationshipExists(other);
 		other.EnsureRelationshipExists(enemy);
@@ -69,6 +69,7 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 			Spawn(us, "Swordsman", home.location);
 			Spawn(other, "Swordsman", allyBase.location);
 		}
+		if (!atWar) return allyBase;
 		for (int i = 0; i < 12 && !Treaties.MilitaryLeader(game, us, enemy); i++) {
 			Spawn(enemy, "Swordsman", objective.location);
 		}
@@ -76,6 +77,73 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		enemy.DeclareWarOn(other, game.turn);
 		other.playerRelationships[enemy.id].citiesLostThisWar = 1;
 		return allyBase;
+	}
+
+	[Theory]
+	[InlineData("urgent", true)]
+	[InlineData("ongoing war", true)]
+	[InlineData("early", false)]
+	[InlineData("truce", false)]
+	[InlineData("human ally", false)]
+	[InlineData("unknown capital", false)]
+	[InlineData("own launch", false)]
+	[InlineData("outmatched", false)]
+	[InlineData("no embassy", false)]
+	public void JointLaunchInterventionRequiresBothSidesToBeReady(string reason, bool expected) {
+		var allyBase = SetUpIntervention(atWar: false);
+		CityInteractions.BuildCity(game.map.tileAt(home.location.XCoordinate - 6, home.location.YCoordinate + 6), other, "Ally rear");
+		other.gold = 500;
+		game.victoryConditions.AllowSpaceRaceVictory = true;
+		enemy.spaceshipParts.AddRange(SpaceRace.Parts(game).Take(reason == "early" ? 7 : 8).Select(b => b.name));
+		if (reason != "unknown capital")
+			other.tileKnowledge.AddTilesToKnown(home.location.GetTilesWithinTileSquare(3), true);
+		switch (reason) {
+			case "ongoing war": enemy.DeclareWarOn(other, game.turn); break;
+			case "human ally": other.isHuman = true; break;
+			case "truce":
+				enemy.DeclareWarOn(other, game.turn);
+				PlayerRelationship.SignPeaceAfterWar(other, enemy, game);
+				break;
+			case "own launch":
+				other.spaceshipParts.AddRange(enemy.spaceshipParts.Take(6));
+				other.cities.First().AddBuilding(game.Buildings.Single(VictoryPlan.Apollo));
+				break;
+			case "outmatched":
+				for (int i = 0; i < 20; i++) Spawn(enemy, "Tank", objective.location);
+				break;
+			case "no embassy":
+				us.playerRelationships[other.id].hasEmbassy = other.playerRelationships[us.id].hasEmbassy = false;
+				break;
+		}
+		PlayerAI.MaybeRecruitAllies(us, game);
+		Assert.Equal(expected, Treaties.AlliedAgainst(us, other, enemy));
+		foreach (var member in new[] { us, other }) {
+			Assert.Equal(expected, PlayerRelationship.AtWar(member, enemy));
+			Assert.Equal(500, member.gold);
+			if (expected) Assert.Equal(objective.id, member.campaign.Objective);
+			else Assert.Null(member.campaign);
+		}
+		if (expected) Assert.Equal(allyBase.id, other.campaign.Muster);
+	}
+
+	[Theory]
+	[InlineData("needed", true)]
+	[InlineData("already supplied", false)]
+	[InlineData("unrevealed", false)]
+	public void CampaignPrefersAnAccessibleMissingInputToAnOrdinaryCapital(string reason, bool preferMine) {
+		var mine = CityInteractions.BuildCity(game.map.tileAt(home.location.XCoordinate, home.location.YCoordinate + 6), enemy, "Mine");
+		var metal = new Resource { Key = "TEST_METAL", Category = ResourceCategory.STRATEGIC };
+		if (reason == "unrevealed") metal.Prerequisite = game.techs.Single(t => t.Name == "Flight").id;
+		game.Resources.Add(metal);
+		game.unitPrototypes.Add(new UnitPrototype { name = "Guard", defense = 4,
+			producibleBy = [us.civilization], requiredResources = [metal] });
+		mine.location.Resource = metal;
+		if (reason == "already supplied") home.location.Resource = metal;
+		game.InvalidateCachedTradeNetwork();
+		for (int i = 0; i < 3; i++) Spawn(us, "Swordsman", home.location);
+		CampaignAI.Review(us, game);
+		Assert.Equal(preferMine ? mine.id : objective.id, us.campaign.Objective);
+		Assert.True(us.IsAtPeaceWith(enemy));
 	}
 
 	[Fact]

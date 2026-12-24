@@ -99,7 +99,7 @@ internal static class CampaignAI {
 
 	// Agree on a target once, at signing. Each ally must know its own way
 	// to the same city without relying on the other's map or open borders.
-	internal static JointOffensive JointTarget(Player a, Player b, Player enemy) {
+	internal static JointOffensive JointTarget(Player a, Player b, Player enemy, bool capitalOnly = false) {
 		if (a.isHuman || b.isHuman || a.cities.Count == 0 || b.cities.Count == 0
 			|| (a.campaign != null && b.campaign != null)) {
 			return null;
@@ -115,7 +115,7 @@ internal static class CampaignAI {
 				&& c.location.DistanceTo(target.location) <= LandWarAI.OffensiveRadius)
 			.OrderBy(c => c.location.DistanceTo(target.location));
 
-		var options = enemy.cities.Where(c => (active == null || active.Objective == c.id)
+		var options = enemy.cities.Where(c => (!capitalOnly || c.IsCapital()) && (active == null || active.Objective == c.id)
 				&& a.tileKnowledge.isTileKnown(c.location) && b.tileKnowledge.isTileKnown(c.location))
 			.Select(c => new JointOffensive(c, Bases(a, c).FirstOrDefault(), Bases(b, c).FirstOrDefault()))
 			.Where(o => o.First != null && o.Second != null)
@@ -132,13 +132,47 @@ internal static class CampaignAI {
 		return null;
 	}
 
-	// A defender losing cities may be unable to buy help. Volunteer only
-	// against a dominant aggressor we can actually counterattack together.
+	// A captured capital destroys the launch pad. Both sides must independently
+	// see a near launch and have a viable route to that particular city.
+	private static bool ContainLaunch(Player us, GameData game, List<Player> rivals) {
+		if (us.dealsBroken > 0) return false;
+		foreach (var enemy in rivals.Where(p => VictoryPlan.LaunchThreat(us, p, game) >= 80 && CanTarget(us, p, game))) {
+			foreach (var ally in rivals.Where(p => p != enemy && !p.isHuman && p.dealsBroken == 0
+					&& p.cities.Count > 0 && !p.government.transitionType && p.gold + 3L * p.CalculateGoldPerTurn() >= 0
+					&& VictoryPlan.LaunchThreat(p, enemy, game) >= 80 && !VictoryPlan.Evaluate(p, game).ProtectLead)) {
+				bool fighting = AtWar(ally, enemy);
+				if (fighting && !Treaties.NeedsAlly(game, ally, enemy)) continue;
+				if (!fighting && (ally.campaign != null || !CanCampaign(ally, game) || !CanTarget(ally, enemy, game))) continue;
+				if (!Treaties.Available(game, us, ally).allianceTargets.Contains(enemy)) continue;
+				TradeOffer join = new() { allianceAgainst = enemy };
+				if (Treaties.Price(us, ally, join, game) == null || Treaties.Price(ally, us, join, game) == null)
+					continue;
+				// Compare combined strength against the more cautious estimate,
+				// including known defense pacts and deterrents.
+				double strength = us.CalculateMilitaryStrength() + ally.CalculateMilitaryStrength();
+				if (strength < Math.Max(Opposition(us, enemy, game), Opposition(ally, enemy, game))) continue;
+				var offensive = JointTarget(us, ally, enemy, capitalOnly: true);
+				if (offensive == null || !CanReachFront(us, offensive.First) || !CanReachFront(ally, offensive.Second)) continue;
+				// Both volunteer for their own survival. No subsidy or human commitment.
+				us.ExecuteDeal(game, ally, join, new TradeOffer { allianceAgainst = enemy });
+				offensive.Launch(game.turn);
+				return true;
+			}
+		}
+		return false;
+
+		static bool CanReachFront(Player player, City muster) => player.units.Where(AssaultUnit)
+			.Where(u => u.location.continent == muster.location.continent && u.location.DistanceTo(muster.location) <= RecruitRadius
+				&& u.CombatHitPoints() * 2 > u.CombatMaxHitPoints()).Take(3).Count() == 3;
+	}
+
+	// A defender losing cities may be unable to buy help.
 	internal static void ConsiderIntervention(Player us, GameData game, List<Player> rivals) {
 		if (us.isHuman || us.campaign != null || rivals.Count < 2 || !CanCampaign(us, game)
-			|| us.units.Where(AssaultUnit).Take(3).Count() < 3) {
+			|| us.units.Where(AssaultUnit).Take(3).Count() < 3 || VictoryPlan.Evaluate(us, game).ProtectLead) {
 			return;
 		}
+		if (ContainLaunch(us, game, rivals)) return;
 		foreach (var ally in rivals.Where(p => !p.isHuman && p.dealsBroken == 0 && p.cities.Count > 0)) {
 			foreach (var enemy in Treaties.Available(game, us, ally).allianceTargets) {
 				if (!TryGetRelationship(ally, enemy, out var war) || !war.AtWar()
@@ -147,8 +181,7 @@ internal static class CampaignAI {
 					continue;
 				}
 				TradeOffer join = new() { allianceAgainst = enemy };
-				if (Treaties.Price(us, ally, join, game) == null || Treaties.Price(ally, us, join, game) != 0
-					|| VictoryPlan.Evaluate(us, game).ProtectLead) {
+				if (Treaties.Price(us, ally, join, game) == null || Treaties.Price(ally, us, join, game) != 0) {
 					continue;
 				}
 				var offensive = JointTarget(us, ally, enemy);
@@ -188,7 +221,10 @@ internal static class CampaignAI {
 
 	// Use the military advisor's aggregate assessment, including known partners
 	// that would intervene. Only visible defenders count towards local resistance.
-	private static double Odds(Player us, Player enemy, GameData game) {
+	private static double Odds(Player us, Player enemy, GameData game) =>
+		us.CalculateMilitaryStrength() / Opposition(us, enemy, game);
+
+	private static double Opposition(Player us, Player enemy, GameData game) {
 		double opposition = enemy.CalculateMilitaryStrength();
 		if (MissileAI.KnownNuclearPower(us, enemy))
 			opposition *= us.units.Any(u => u.unitType.nuclearWeapon) ? 1.25 : 1.75;
@@ -198,7 +234,7 @@ internal static class CampaignAI {
 				opposition += partner.CalculateMilitaryStrength();
 			}
 		}
-		return us.CalculateMilitaryStrength() / opposition;
+		return opposition;
 	}
 
 	private static double RequiredOdds(Player us) => 1.15 - 0.1 * us.civilization.aggression;
@@ -212,8 +248,14 @@ internal static class CampaignAI {
 			}
 			double appeal = 8 * Math.Log2(Math.Min(odds, 4))
 				+ Math.Clamp(Attitude.Points(us, enemy, game), -8, 8) + 2 * us.civilization.aggression;
+			int launch = VictoryPlan.LaunchThreat(us, enemy, game);
 			foreach (var target in enemy.cities.Where(c => us.tileKnowledge.isTileKnown(c.location))) {
 				double value = appeal + (target.capital ? 3 : 0) - LandWarAI.AssessDefense(us, target.location, null, enemy).strength / 4;
+				if (target.IsCapital()) value += launch / 5;
+				if (target.GetTilesWithinBorders().Any(t => t.owningCity == target && us.tileKnowledge.isTileKnown(t)
+						&& t.Resource is { Category: ResourceCategory.STRATEGIC } r && us.KnowsAboutResource(r)
+						&& !game.GetTradeNetwork().CapitalHasAccess(us, r) && EconomicAI.UnlocksProduction(us, r, game)))
+					value += 6;
 				// Favor visible population centers and known capitals, while
 				// retaining the diplomatic, strength and route checks.
 				if (militaryVictory && us.tileKnowledge.isActiveTile(target.location))

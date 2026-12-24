@@ -244,7 +244,8 @@ namespace C7Engine {
 			bool OurEnemy(Player x) => AtWar(us, x) && !AtWar(them, x);
 			List<Func<TradeOffer>> candidates = new();
 			candidates.AddRange(options.allianceTargets.Where(OurEnemy).Where(x => Treaties.NeedsAlly(gameData, us, x))
-				.OrderByDescending(x => Treaties.MilitaryLeader(gameData, us, x))
+				.OrderByDescending(x => VictoryPlan.LaunchThreat(us, x, gameData))
+				.ThenByDescending(x => Treaties.MilitaryLeader(gameData, us, x))
 				.Select(x => (Func<TradeOffer>)(() => new() { allianceAgainst = x })));
 			if (options.mutualProtection) {
 				candidates.Add(() => new() { mutualProtection = true });
@@ -483,6 +484,7 @@ namespace C7Engine {
 				return;
 			}
 			int budget = DomesticAI.SpendableGold(us, gameData) / 2;
+			var launch = enemies.ToDictionary(enemy => enemy, enemy => VictoryPlan.LaunchThreat(us, enemy, gameData));
 			var offers = new List<(Player ally, Player enemy, int price, double score)>();
 			foreach (var ally in rivals.Where(p => !p.isHuman && !AtWar(us, p))) {
 				if (ally.dealsBroken > 0 || Attitude.Of(us, ally, gameData) == Attitude.Band.Furious) {
@@ -498,7 +500,7 @@ namespace C7Engine {
 						.Any(c => enemy.cities.Any(t => us.tileKnowledge.isTileKnown(t.location)
 							&& c.location.continent == t.location.continent
 							&& c.location.DistanceTo(t.location) <= LandWarAI.OffensiveRadius));
-					double score = Math.Log2(ally.CalculateMilitaryStrength() / us.CalculateMilitaryStrength())
+					double score = launch[enemy] / 20.0 + Math.Log2(ally.CalculateMilitaryStrength() / us.CalculateMilitaryStrength())
 						- PeaceTalks.Standing(us, enemy) + (nearby ? 2 : 0) - fronts
 						- (AtWar(ally, enemy) ? 1 : 0) - (double)price.Value / Math.Max(1, budget);
 					offers.Add((ally, enemy, price.Value, score));
@@ -511,7 +513,8 @@ namespace C7Engine {
 			TradeOffer theirSide = new() { allianceAgainst = best.enemy };
 			TradeOffer ourSide = new() { allianceAgainst = best.enemy, gold = best.price > 0 ? best.price : null };
 			us.ExecuteDeal(gameData, best.ally, theirSide, ourSide);
-			CampaignAI.JointTarget(us, best.ally, best.enemy)?.Launch(gameData.turn);
+			var attack = launch[best.enemy] >= 80 ? CampaignAI.JointTarget(us, best.ally, best.enemy, capitalOnly: true) : null;
+			(attack ?? CampaignAI.JointTarget(us, best.ally, best.enemy))?.Launch(gameData.turn);
 		}
 
 		// Sign at most one agreement. Prioritize a useful embargo, then

@@ -101,6 +101,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		var wars = new HashSet<(Player, Player)>();
 		var alliances = new HashSet<(Player, Player, ID, int)>();
 		var embargoes = new HashSet<(Player, Player, ID, int)>();
+		int launchAlliances = 0, launchEmbargoes = 0;
 		var deliveries = new HashSet<(Player, Player, DealSubType, string, int)>();
 		int declarations = 0, peaceTreaties = 0;
 		int patrolTurns = 0, deckTurns = 0, peakArsenal = 0;
@@ -204,10 +205,16 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 						peaceTreaties++;
 					}
 					foreach (var deal in relation.multiTurnDeals) {
-						if (deal.dealSubType == DealSubType.MilitaryAlliance)
-							alliances.Add((a, b, deal.againstPlayer, deal.turnStartDeal));
-						if (deal.dealSubType == DealSubType.TradeEmbargo)
-							embargoes.Add((a, b, deal.againstPlayer, deal.turnStartDeal));
+						if (deal.dealSubType is DealSubType.MilitaryAlliance or DealSubType.TradeEmbargo) {
+							bool alliance = deal.dealSubType == DealSubType.MilitaryAlliance;
+							var seenDeals = alliance ? alliances : embargoes;
+							if (seenDeals.Add((a, b, deal.againstPlayer, deal.turnStartDeal))
+									&& game.GetPlayer(deal.againstPlayer) is Player target
+									&& Math.Max(VictoryPlan.LaunchThreat(a, target, game), VictoryPlan.LaunchThreat(b, target, game)) > 0) {
+								if (alliance) launchAlliances++;
+								else launchEmbargoes++;
+							}
+						}
 						if (deal.dealSubType is DealSubType.ResourcePerTurn or DealSubType.LuxuryPerTurn)
 							deliveries.Add((a, b, deal.dealSubType, deal.resourcePerTurn, deal.turnStartDeal));
 					}
@@ -341,6 +348,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		output.WriteLine($"Convoy coverage: {grouped} in multi-transport groups, {noEscortHull} without an escort hull, "
 			+ $"{distantCover} with only distant cover, {nearbyCover} with nearby cover off station");
 		output.WriteLine($"Diplomacy: {declarations} wars, {peaceTreaties} peace treaties, {alliances.Count} military alliances (turn snapshots)");
+		output.WriteLine($"Against a leading ship at signing: {launchAlliances} alliances, {launchEmbargoes} embargoes");
 		output.WriteLine($"Air cover: {patrolTurns} fighter patrol turns, {deckTurns} loaded carrier turns at sea, "
 			+ $"{peakArsenal} peak nuclear weapons, {players.Count(p => p.usedNuclearWeapons)} powers used nuclear weapons");
 		output.WriteLine($"Carriers: {eligiblePorts} eligible port turns at war, {distantFronts} wanted, "
