@@ -6,10 +6,37 @@ using Serilog;
 
 namespace C7Engine.AI;
 
+internal enum CityRole { Balanced, Production, Trade, Research }
+
 // Domestic decisions use the active ruleset, including scenario and civilization
 // restrictions. Scoring alternatives must not change the world or consume RNG.
 internal static class DomesticAI {
 	private const int TurnsBetweenRevolutions = 20;
+
+	// Reconsider specialization using the last worked tiles before rearranging
+	// residents. This is a planning hint, never a saved governor order.
+	internal static CityRole RoleFor(City city) {
+		Player player = city.owner;
+		if (player.isHuman || city.Governor != GovernorFocus.Manual || player.government.transitionType)
+			return CityRole.Balanced;
+		if (player.campaign?.Muster == city.id)
+			return CityRole.Production;
+		if (city.residents.Count < 3)
+			return CityRole.Balanced;
+
+		int shields = city.CurrentProductionYield().useful;
+		int trade = city.UsefulTileCommerce();
+		if (shields >= 4 && shields >= trade)
+			return CityRole.Production;
+		if (trade < 4)
+			return CityRole.Balanced;
+		if (player.currentlyResearchedTech == null || player.gold < 5 * player.cities.Count)
+			return CityRole.Trade;
+
+		var buildings = city.ActiveBuildings().ToList();
+		return buildings.Sum(b => b.commerceBonus) > buildings.Sum(b => b.researchBonus)
+			? CityRole.Trade : CityRole.Research;
+	}
 
 	internal static Tech ChooseResearch(Player player, GameData game, List<Tech> techs, bool free = false) {
 		var options = player.GetAvailableTechsToResearch(techs);
@@ -130,6 +157,23 @@ internal static class DomesticAI {
 		return 0;
 	}
 
+	// Reclaim redundant luxury spending after assigning specialists.
+	// Even during a deficit, forcing a trader to become an entertainer
+	// can cost more revenue than this step would save.
+	internal static void TrimLuxuryBudget(Player player, GameData game) {
+		while (player.luxuryRate > 0) {
+			--player.luxuryRate;
+			++player.taxRate;
+			if (player.cities.Any(c => c.RecalculateCitizenMoods(game) == City.Mood.Unhappy)) {
+				++player.luxuryRate;
+				--player.taxRate;
+				foreach (var city in player.cities)
+					city.RecalculateCitizenMoods(game);
+				break;
+			}
+		}
+	}
+
 	internal static void SetResearchBudget(Player player, GameData game, int reserve) {
 		Tech tech = game.GetTech(player.currentlyResearchedTech);
 		int available = 10 - player.luxuryRate;
@@ -143,6 +187,11 @@ internal static class DomesticAI {
 			for (int rate = available; rate >= 0; rate--) {
 				player.scienceRate = rate;
 				player.taxRate = available - rate;
+				// With no taxes, simultaneous half-point rounding can take
+				// the last luxury away from a city that needs it for order.
+				if (rate == available && player.luxuryRate > 0 &&
+					player.cities.Any(c => c.RecalculateCitizenMoods(game) == City.Mood.Unhappy))
+					continue;
 				var flows = player.AggregateFlows();
 				int income = flows.Netflows();
 				if (income < minIncome)
@@ -156,11 +205,51 @@ internal static class DomesticAI {
 				if (turns < bestTurns || income > bestIncome) {
 					bestTurns = turns;
 					bestIncome = income;
-					bestRate = rate;
+					bestRate = flows.beakers > 0 ? rate : 0;
 				}
 			}
 		}
 		player.scienceRate = bestRate;
 		player.taxRate = available - bestRate;
+		if (tech != null && bestRate == 0 && !player.government.transitionType && !player.isHuman)
+			TryFundScientist(player, game);
+		if (player.luxuryRate > 0)
+			foreach (var city in player.cities)
+				city.RecalculateCitizenMoods(game);
+	}
+
+	// When even the first slider step costs too much, a scientist in
+	// a corrupt town can often keep research going at no net cost.
+	private static void TryFundScientist(Player player, GameData game) {
+		var scientist = player.GetKnownSpecialists(game).Where(t => t.Research > 0).MaxBy(t => t.Research);
+		if (scientist == null || player.cities.Any(c => c.CurrentCommerceYield().beakers > 0))
+			return;
+
+		foreach (var city in player.cities.OrderByDescending(c => c.corruption)) {
+			int surplus = city.FoodGrowthPerTurn();
+			if (surplus < 0 || city.isInCivilDisorder)
+				continue;
+			if (city.CanGrowPopulationBy(1, game))
+				surplus = 0; // Preserve growth in towns that can use the food.
+			int taxes = city.CurrentCommerceYieldRaw().taxes;
+			int shields = city.CurrentProductionYield().useful;
+			foreach (var resident in city.residents) {
+				var tile = resident.tileWorked;
+				if (resident.isResisting || tile == Tile.NONE || tile.FoodYield(city).yield > surplus)
+					continue;
+				var original = resident.citizenType;
+				resident.tileWorked = Tile.NONE;
+				tile.personWorkingTile = null;
+				resident.citizenType = scientist;
+				if (city.CurrentCommerceYieldRaw().taxes >= taxes && city.CurrentProductionYield().useful >= shields
+						&& city.RecalculateCitizenMoods(game) != City.Mood.Unhappy)
+					return;
+
+				resident.citizenType = original;
+				resident.tileWorked = tile;
+				tile.personWorkingTile = resident;
+				city.RecalculateCitizenMoods(game);
+			}
+		}
 	}
 }

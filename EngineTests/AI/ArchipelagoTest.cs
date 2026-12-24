@@ -64,6 +64,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int atRisk = 0, insufficientTiles = 0, withEntertainers = 0;
 		int towns = 0, connected = 0, sources = 0, linked = 0, irrigated = 0;
 		long population = 0, production = 0, research = 0;
+		int budgets = 0, insolvent = 0, researching = 0, stalled = 0;
+		long support = 0, maintenance = 0, outputValue = 0, corruption = 0;
 		output.WriteLine($"Seed {save.Seed}, {starts.Values.Distinct().Count()} starting landmasses");
 		TurnHandling.InitTurnData();
 		await TurnHandling.AdvanceTurn();
@@ -77,6 +79,18 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			if (turn % 10 == 0) {
 				var network = game.GetTradeNetwork();
 				foreach (var p in players) {
+					if (p.cities.Count == 0) continue;
+					var flows = p.AggregateFlows();
+					budgets++;
+					if (p.gold + flows.Netflows() < 0) insolvent++;
+					if (p.currentlyResearchedTech != null && !p.government.transitionType) {
+						researching++;
+						if (flows.beakers == 0) stalled++;
+					}
+					support += flows.unitSupport;
+					maintenance += flows.maintenance;
+					outputValue += flows.taxes + flows.taxmenTaxes + flows.beakers + flows.happiness;
+					corruption += flows.corrupted;
 					var capital = p.cities.Find(c => c.IsCapital());
 					foreach (var c in p.cities) {
 						irrigated += c.residents.Count(r => r.tileWorked != Tile.NONE && r.tileWorked.HasIrrigation());
@@ -136,6 +150,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		}
 		output.WriteLine($"Economy: {cityTurns} city turns, {hunger} food deficits, {disorder} riots, {wealth} inflows, "
 			+ $"{population} residents, {production} useful shields, {research} beakers (summed across snapshots)");
+		output.WriteLine($"Budget: {insolvent}/{budgets} at risk, {stalled}/{researching} with no beakers, "
+			+ $"{support} support, {maintenance} maintenance, {outputValue} allocated output, {corruption} corrupted (every ten turns)");
 		output.WriteLine($"Shortages: {atRisk} without reserves, {insufficientTiles} without enough farmland, "
 			+ $"{withEntertainers} with entertainers (overlapping groups)");
 		output.WriteLine($"Infrastructure: {connected}/{towns} towns linked to capital on same landmass, "

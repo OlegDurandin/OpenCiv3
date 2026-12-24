@@ -635,13 +635,13 @@ namespace C7GameData {
 
 		public CorruptableValue CurrentProductionYield() => ProductionYieldFor(itemBeingProduced);
 
-		private CorruptableValue ProductionYieldFor(IProducible item, Building additional = null) {
+		private CorruptableValue ProductionYieldFor(IProducible item, Building additional = null, CorruptionRates? projected = null) {
 			int yield = location.ProductionYield(this).yield;
 			foreach (CityResident r in residents) {
 				if (r.tileWorked != Tile.NONE)
 					yield += r.tileWorked.ProductionYield(this).yield;
 			}
-			CorruptableValue result = ApplyCorruption(yield, rawWaste);
+			CorruptableValue result = ApplyCorruption(yield, projected?.Waste ?? rawWaste, projected?.Cap ?? maxCorruption);
 
 			// Using our value of waste, figure out how much useful
 			// production we have to work with. Special case anarchy, where no
@@ -674,10 +674,10 @@ namespace C7GameData {
 			return residents.Sum(r => r.citizenType?.Corruption ?? 0);
 		}
 
-		private CorruptableValue ApplyCorruption(int value, float rate) {
-			CorruptableValue result = new(value, Math.Min(rate, maxCorruption));
+		private CorruptableValue ApplyCorruption(int value, float rate, float cap) {
+			CorruptableValue result = new(value, Math.Min(rate, cap));
 			int police = PoliceReduction();
-			if (police > 0 && rate > maxCorruption) {
+			if (police > 0 && rate > cap) {
 				// The first points restored may already be covered by the cap.
 				int beforeCap = (int)Math.Round(value * (1 - rate));
 				police -= result.useful - beforeCap;
@@ -694,32 +694,42 @@ namespace C7GameData {
 		public CommerceBreakdown CurrentCommerceYieldRaw(bool respectCivilDisorder = true) =>
 			CommerceYieldFor(respectCivilDisorder, null);
 
-		// Project direct multiplier effects with the same rounding, waste and
+		// Project local corruption and multiplier effects with the same rounding, waste and
 		// specialist rules as the city screen. Never change the actual inventory.
 		internal (int taxes, int science, int shields) ExtraOutput(Building building) {
 			if (!building.IsActiveFor(owner))
 				return (0, 0, 0);
 			int taxes = 0, science = 0, shields = 0;
-			if (building.commerceBonus > 0 || building.researchBonus > 0) {
+			CorruptionRates? projected = null;
+			if (building.reducesCorruption && owner.citiesWithCorruptionWonders.Count > 0 && !ActiveBuildings().Contains(building)) {
+				var game = EngineStorage.gameData;
+				projected = LocalCorruption(game, owner.GetAdjustedOptimalCityNumber(game), extraImprovements: 1);
+			}
+			if (projected != null || building.commerceBonus > 0 || building.researchBonus > 0) {
 				var before = CurrentCommerceYieldRaw();
-				var after = CommerceYieldFor(true, building);
+				var after = CommerceYieldFor(true, building, projected);
 				taxes = after.taxes - before.taxes;
 				science = after.beakers - before.beakers;
 			}
-			if (building.productionBonus > 0)
-				shields = ProductionYieldFor(null, building).useful - ProductionYieldFor(null).useful;
+			if (projected != null || building.productionBonus > 0)
+				shields = ProductionYieldFor(null, building, projected).useful - ProductionYieldFor(null).useful;
 			return (taxes, science, shields);
 		}
 
-		private CommerceBreakdown CommerceYieldFor(bool respectCivilDisorder, Building additional) {
+		private int TileCommerce() {
 			int uncorruptedCommerce = location.CommerceYield(this).yield;
 			foreach (CityResident r in residents) {
 				if (r.tileWorked != Tile.NONE)
 					uncorruptedCommerce += r.tileWorked.CommerceYield(this).yield;
 			}
 			// Tourists come to see the city's old wonders.
-			uncorruptedCommerce += WonderEffects.TouristCommerce(this);
+			return uncorruptedCommerce + WonderEffects.TouristCommerce(this);
+		}
 
+		internal int UsefulTileCommerce() => ApplyCorruption(TileCommerce(), rawCorruption, maxCorruption).useful;
+
+		private CommerceBreakdown CommerceYieldFor(bool respectCivilDisorder, Building additional, CorruptionRates? projected = null) {
+			int uncorruptedCommerce = TileCommerce();
 			// Using our value of corruption, figure out how much useful
 			// commerce we have to work with. Special case anarchy, where no
 			// useful commerce is available. We do this here rather than setting
@@ -730,7 +740,8 @@ namespace C7GameData {
 			// disorder for the purpose of calculating whether a city would be
 			// happy at a certain luxury slider value even while the city is in
 			// civil disorder.
-			CorruptableValue commerce = ApplyCorruption(uncorruptedCommerce, rawCorruption);
+			CorruptableValue commerce = ApplyCorruption(uncorruptedCommerce,
+				projected?.Commerce ?? rawCorruption, projected?.Cap ?? maxCorruption);
 			if (owner.government.transitionType || (isInCivilDisorder && respectCivilDisorder)) {
 				commerce.useful = 0;
 				commerce.corrupt = uncorruptedCommerce;
@@ -851,6 +862,7 @@ namespace C7GameData {
 		// using the same logic as for a new citizen, so that the city's tiles
 		// are chosen afresh. The citizens keep their nationality.
 		public void ReassignCitizens(GameData gameData, bool manageMoods) {
+			var role = C7Engine.AI.DomesticAI.RoleFor(this);
 			List<CityResident> workers = residents.Where(r => !r.isResisting).ToList();
 			foreach (CityResident r in workers) {
 				if (r.tileWorked != Tile.NONE) {
@@ -860,7 +872,7 @@ namespace C7GameData {
 				r.citizenType = gameData.citizenTypes.Find(x => x.IsDefaultCitizen);
 				residents.Remove(r);
 			}
-			C7Engine.AI.CityTileAssignmentAI.Reassign(gameData, this, workers, manageMoods);
+			C7Engine.AI.CityTileAssignmentAI.Reassign(gameData, this, workers, manageMoods, role);
 		}
 
 
@@ -1094,27 +1106,32 @@ namespace C7GameData {
 		}
 
 		internal void CalculateCorruption(GameData gameData, float empireOptimalCities) {
-			if (owner.government.corruptionType == Government.CorruptionType.Off) {
-				rawCorruption = rawWaste = 0;
-				return;
-			}
+			(rawCorruption, rawWaste, maxCorruption) = LocalCorruption(gameData, empireOptimalCities);
+		}
+
+		private readonly record struct CorruptionRates(float Commerce, float Waste, float Cap);
+
+		private CorruptionRates LocalCorruption(GameData gameData, float empireOptimalCities, int extraImprovements = 0) {
+			if (owner.government.corruptionType == Government.CorruptionType.Off)
+				return new(0, 0, 1);
 
 			List<CityBuilding> buildings = GetBuildings();
-			int improvements = buildings.Count(cb => cb.building.reducesCorruption && cb.building.IsActiveFor(owner));
+			int improvements = extraImprovements + buildings.Count(cb => cb.building.reducesCorruption && cb.building.IsActiveFor(owner));
 			int wonders = buildings.Count(cb => cb.building.IsActiveCorruptionWonder(owner));
 			float quarterOCN = gameData.map.optimalNumberOfCities / 4f;
 			float optimalCities = Math.Max(1, empireOptimalCities + quarterOCN * improvements);
 
 			float distance = CalculateDistanceCorruption(improvements);
-			rawCorruption = distance + CalculateRankCorruption(optimalCities);
+			float commerce = distance + CalculateRankCorruption(optimalCities);
 
 			// We Love the King Day halves distance waste and adds a quarter
 			// of the map's optimal city count for rank waste only.
-			rawWaste = celebratingWeLoveTheKingDay
+			float waste = celebratingWeLoveTheKingDay
 				? distance / 2 + CalculateRankCorruption(optimalCities + quarterOCN)
-				: rawCorruption;
+				: commerce;
 
-			maxCorruption = Math.Max(0, .9f - (.1f * improvements + .7f * wonders));
+			float cap = Math.Max(0, .9f - (.1f * improvements + .7f * wonders));
+			return new(commerce, waste, cap);
 		}
 
 		// Civilopedia: a city celebrates We Love the King Day when it is not

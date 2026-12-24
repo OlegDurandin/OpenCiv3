@@ -12,13 +12,18 @@ public static class CityTileAssignmentAI {
 	// tiles. Evaluate each square once per assignment pass, including the port,
 	// offshore platform and wonder effects.
 	private readonly record struct Output(Tile Tile, int Food, int Shields, int Commerce) {
-		public double Score(int targetFood, GovernorFocus focus, bool capped = false) {
+		public double Score(int targetFood, GovernorFocus focus, bool capped = false, CityRole role = CityRole.Balanced) {
 			int usefulFood = capped ? Math.Min(Math.Max(0, targetFood), Food) : Food;
 			int score = usefulFood * 40 + Shields * 50 + Commerce * 30;
 			score += focus switch {
 				GovernorFocus.Growth => 80 * usefulFood,
 				GovernorFocus.Production => 80 * Shields,
 				GovernorFocus.Commerce => 80 * Commerce,
+				_ => 0
+			};
+			score += role switch {
+				CityRole.Production => 25 * Shields,
+				CityRole.Trade or CityRole.Research => 25 * Commerce,
 				_ => 0
 			};
 			return score / Math.Pow(2, Math.Max(0, targetFood - Food));
@@ -38,19 +43,19 @@ public static class CityTileAssignmentAI {
 		.Select(t => Evaluate(t, city)).ToList();
 
 	public static void AssignNewCitizenToTile(GameData gameData, CityResident newResident, bool manageMoods = false, int totalResidents = 0) =>
-		Assign(gameData, newResident, manageMoods, totalResidents, AvailableTiles(newResident.city));
+		Assign(gameData, newResident, manageMoods, totalResidents, AvailableTiles(newResident.city), DomesticAI.RoleFor(newResident.city));
 
-	internal static void Reassign(GameData game, City city, List<CityResident> workers, bool manageMoods) {
+	internal static void Reassign(GameData game, City city, List<CityResident> workers, bool manageMoods, CityRole role) {
 		var tiles = AvailableTiles(city);
 		foreach (var worker in workers) {
 			city.AddCitizen(worker);
-			Assign(game, worker, manageMoods, workers.Count, tiles);
+			Assign(game, worker, manageMoods, workers.Count, tiles, role);
 		}
 		if (manageMoods)
-			AssignSpecialists(game, city, workers);
+			AssignSpecialists(game, city, workers, role);
 	}
 
-	private static void Assign(GameData game, CityResident resident, bool manageMoods, int totalResidents, List<Output> tiles) {
+	private static void Assign(GameData game, CityResident resident, bool manageMoods, int totalResidents, List<Output> tiles, CityRole role) {
 		City city = resident.city;
 		int needed = FoodNeeded(city, totalResidents);
 		int target = needed + FoodSurplusTarget(city, totalResidents);
@@ -70,7 +75,7 @@ public static class CityTileAssignmentAI {
 			// Cover subsistence before optimizing surplus, shields and trade.
 			// A production focus must not choose mines over the last food source.
 			int food = Math.Min(Math.Max(0, needed), tile.Food);
-			double score = tile.Score(target, city.Governor, capped: target == needed);
+			double score = tile.Score(target, city.Governor, capped: target == needed, role: role);
 			if (food > bestFood || (food == bestFood && score > bestScore)) {
 				best = tile.Tile;
 				bestScore = score;
@@ -92,23 +97,27 @@ public static class CityTileAssignmentAI {
 		if (entertainer == null)
 			return;
 		// If a worker has to leave a tile, minimize the resulting food deficit.
-		int balance = -FoodNeeded(city, totalResidents);
-		var replacement = city.residents.Where(r => r.tileWorked != Tile.NONE)
-			.MinBy(r => {
-				var tile = Evaluate(r.tileWorked, city);
-				return (Math.Max(0, tile.Food - balance), tile.Score(0, city.Governor));
-			});
-		if (replacement != null) {
+		do {
+			int balance = -FoodNeeded(city, totalResidents);
+			var replacement = city.residents.Where(r => r.tileWorked != Tile.NONE)
+				.MinBy(r => {
+					var tile = Evaluate(r.tileWorked, city);
+					return (Math.Max(0, tile.Food - balance), tile.Score(0, city.Governor, role: role));
+				});
+			if (replacement == null)
+				return;
 			replacement.tileWorked.personWorkingTile = null;
 			replacement.tileWorked = Tile.NONE;
 			replacement.citizenType = entertainer;
-			city.RecalculateCitizenMoods(game);
-		}
+			// Losing a worked tile can also cost luxury income. Once all
+			// workers are placed, recheck the whole town after each change.
+		} while (city.RecalculateCitizenMoods(game) == City.Mood.Unhappy && !city.owner.isHuman
+			&& city.residents.Count - city.ResisterCount() >= totalResidents);
 	}
 
 	// Recheck each entertainer against the whole population. Keep those
 	// needed for order and give the others a job available under current techs.
-	private static void AssignSpecialists(GameData game, City city, List<CityResident> workers) {
+	private static void AssignSpecialists(GameData game, City city, List<CityResident> workers, CityRole role) {
 		if (!workers.Any(r => !r.citizenType.IsDefaultCitizen))
 			return;
 		var options = city.owner.GetKnownSpecialists(game);
@@ -116,9 +125,9 @@ public static class CityTileAssignmentAI {
 		bool researching = city.owner.currentlyResearchedTech != null;
 		bool building = city.itemBeingProduced is Building && !city.owner.government.transitionType;
 		int Value(CitizenType type) =>
-			type.Taxes * (treasuryLow || city.Governor == GovernorFocus.Commerce ? 3 : 1)
-			+ (researching ? type.Research : 0)
-			+ (building ? type.Construction * (city.Governor == GovernorFocus.Production ? 4 : 2) : 0);
+			type.Taxes * (treasuryLow || role == CityRole.Trade || city.Governor == GovernorFocus.Commerce ? 3 : 1)
+			+ (researching ? type.Research * (role == CityRole.Research ? 2 : 1) : 0)
+			+ (building ? type.Construction * (role == CityRole.Production || city.Governor == GovernorFocus.Production ? 4 : 2) : 0);
 		var preferred = options.MaxBy(Value);
 		if (preferred == null || Value(preferred) <= 0)
 			return;

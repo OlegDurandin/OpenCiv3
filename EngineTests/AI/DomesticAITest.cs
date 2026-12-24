@@ -86,6 +86,51 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.Same(wealth, capital.itemBeingProduced);
 	}
 
+	[Fact]
+	public void OtherCitiesCompeteForTheSameFreeUnitSlots() {
+		var warrior = game.unitPrototypes.Single(u => u.name == "Warrior");
+		var tile = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any()
+			&& t.RankDistanceTo(capital.location) > 5 && t.cityAtTile == null);
+		var town = CityInteractions.BuildCity(tile, ai, "Town");
+		capital.AddUnit(warrior, game);
+		capital.SetItemBeingProduced(warrior);
+		town.SetItemBeingProduced(game.Inflows.First());
+		ai.government.allUnitsFree = false;
+		ai.government.unitCost = 10;
+		ai.government.freeUnitsPerTown = 0;
+		game.gameDifficulty.UnitSupportBonusForEachSettlement = 0;
+		game.gameDifficulty.AdditionalFreeUnitSupport = ai.units.Count + 1;
+		float free = ChooseProducible.Score(capital, ai, warrior);
+		town.SetItemBeingProduced(warrior);
+		Assert.Equal(0, ai.AggregateFlows().unitSupport);
+		Assert.True(ChooseProducible.Score(capital, ai, warrior) < free);
+		ai.government.allUnitsFree = true;
+		Assert.Equal(free, ChooseProducible.Score(capital, ai, warrior));
+	}
+
+	[Fact]
+	public void CourthouseForecastMatchesActualLocalGainsWithoutChangingTheCity() {
+		var court = game.Buildings.First(b => b.reducesCorruption);
+		ai.government.hasTilePenalty = false;
+		ai.taxRate = 10;
+		ai.scienceRate = ai.luxuryRate = 0;
+		game.map.optimalNumberOfCities = 10;
+		game.gameDifficulty.PercentageOfOptimalCities = 100;
+		capital.rankIndex = 10;
+		capital.CalculateCorruption(game);
+		var before = capital.CurrentCommerceYieldRaw();
+		int shields = capital.CurrentProductionYield().useful;
+		var projected = capital.ExtraOutput(court);
+		Assert.True(projected.taxes > 0);
+		Assert.Equal(before, capital.CurrentCommerceYieldRaw());
+		Assert.DoesNotContain(court, capital.ActiveBuildings());
+		capital.AddBuilding(court);
+		capital.CalculateCorruption(game);
+		Assert.Equal(capital.CurrentCommerceYieldRaw().taxes - before.taxes, projected.taxes);
+		Assert.Equal(capital.CurrentProductionYield().useful - shields, projected.shields);
+		Assert.Equal((0, 0, 0), capital.ExtraOutput(court));
+	}
+
 	private static Tech Advance(int id, int cost = 5) => new() {
 		id = ID.FromString($"tech-{id}"), Name = $"Advance {id}",
 		Cost = cost, EraCivilopediaName = EraUtils.ANCIENT_TIMES_CVLPD,

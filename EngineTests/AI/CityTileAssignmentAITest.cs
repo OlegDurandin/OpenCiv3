@@ -160,6 +160,110 @@ public class CityTileAssignmentAITest : MapBase {
 	}
 
 	[Fact]
+	public void EconomicRolesFollowUsableOutputWithoutChangingHumanOrders() {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 5;
+		var player = city.owner;
+		player.isHuman = false;
+		player.gold = 100;
+		player.SetCurrentlyResearchedTech(ID.FromString("tech-1"));
+		for (int i = 0; i < 3; i++) {
+			tiles[i].overlayTerrainType.baseFoodProduction = 2;
+			tiles[i].overlayTerrainType.baseCommerceProduction = 1;
+			AddWorker(city, tiles[i]);
+		}
+		tiles[3].overlayTerrainType.baseFoodProduction = 2;
+		tiles[3].overlayTerrainType.baseShieldProduction = 1;
+		Assert.Equal(CityRole.Research, DomesticAI.RoleFor(city));
+		city.ReassignCitizens(game, true);
+		Assert.Null(tiles[3].personWorkingTile);
+		Assert.Equal(GovernorFocus.Manual, city.Governor);
+		player.gold = 0;
+		Assert.Equal(CityRole.Trade, DomesticAI.RoleFor(city));
+		city.corruption = .8f;
+		Assert.Equal(CityRole.Balanced, DomesticAI.RoleFor(city));
+		tiles[0].overlayTerrainType.baseShieldProduction = 4;
+		Assert.Equal(CityRole.Production, DomesticAI.RoleFor(city));
+		city.ReassignCitizens(game, true);
+		Assert.NotNull(tiles[3].personWorkingTile);
+		player.isHuman = true;
+		Assert.Equal(CityRole.Balanced, DomesticAI.RoleFor(city));
+	}
+
+	[Fact]
+	public void BudgetReclaimsExcessLuxuryButKeepsTheLastHappyFaceAfterRounding() {
+		var (game, city, tiles) = MakeCity();
+		var player = city.owner;
+		tiles[0].overlayTerrainType.baseCommerceProduction = 4;
+		AddWorker(city, tiles[0]);
+		player.scienceRate = 0;
+		player.luxuryRate = player.taxRate = 5;
+		DomesticAI.TrimLuxuryBudget(player, game);
+		Assert.Equal(1, player.luxuryRate);
+		Assert.Equal(9, player.taxRate);
+		var tech = new Tech { id = ID.FromString("tech-1"), Cost = 10 };
+		player.id = ID.FromString("player-1");
+		game.techs.Add(tech);
+		game.map.techRate = 160;
+		game.gameDifficulty.HumanCostFactor = 10;
+		player.rules.MaximumResearchTime = 50;
+		player.SetCurrentlyResearchedTech(tech.id);
+		DomesticAI.SetResearchBudget(player, game, 0);
+		Assert.Equal(8, player.scienceRate);
+		Assert.Equal(1, player.taxRate);
+		Assert.Equal(City.Mood.Happy, city.RecalculateCitizenMoods(game));
+	}
+
+	[Fact]
+	public void EmptyTreasuryDoesNotCutLuxuryNeededToKeepTheOnlyTraderWorking() {
+		var (game, city, tiles) = MakeCity();
+		var player = city.owner;
+		player.gold = 0;
+		player.scienceRate = 0;
+		player.luxuryRate = 1;
+		player.taxRate = 9;
+		tiles[0].overlayTerrainType.baseCommerceProduction = 4;
+		var worker = AddWorker(city, tiles[0]);
+		city.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = 5 }, game));
+		Assert.Equal(-1, player.CalculateGoldPerTurn());
+		DomesticAI.TrimLuxuryBudget(player, game);
+		Assert.Equal(-1, player.CalculateGoldPerTurn());
+		Assert.Same(tiles[0], worker.tileWorked);
+		Assert.Equal(City.Mood.Happy, city.RecalculateCitizenMoods(game));
+	}
+
+	[Theory]
+	[InlineData(0, 0, true)]
+	[InlineData(1, 0, false)]
+	[InlineData(0, 1, false)]
+	public void ScientistCanKeepResearchAliveWithoutGivingUpOutput(int food, int shields, bool reassign) {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 2;
+		var player = city.owner;
+		player.isHuman = false;
+		player.id = ID.FromString("player-1");
+		player.gold = 0;
+		player.luxuryRate = 0;
+		game.gameDifficulty.AiCostFactor = 10;
+		game.map.techRate = 160;
+		var tech = new Tech { id = ID.FromString("tech-1"), Cost = 10 };
+		game.techs.Add(tech);
+		player.SetCurrentlyResearchedTech(tech.id);
+		var scientist = new CitizenType { Research = 3 };
+		game.citizenTypes.Add(scientist);
+		tiles[0].overlayTerrainType.baseFoodProduction = food;
+		tiles[0].overlayTerrainType.baseShieldProduction = shields;
+		var worker = AddWorker(city, tiles[0]);
+		city.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = 1 }, game));
+		DomesticAI.SetResearchBudget(player, game, 0);
+		Assert.Equal(0, player.CalculateGoldPerTurn());
+		Assert.Equal(reassign ? 3 : 0, player.AggregateFlows().beakers);
+		Assert.Same(reassign ? scientist : laborer, worker.citizenType);
+		Assert.Same(reassign ? Tile.NONE : tiles[0], worker.tileWorked);
+		Assert.Same(reassign ? null : worker, tiles[0].personWorkingTile);
+	}
+
+	[Fact]
 	public void GrowthEstimateRespectsSizeLimitsAndStoredFood() {
 		var (game, city, tiles) = MakeCity();
 		game.rules.MaximumLevel1CitySize = city.owner.rules.MaximumLevel1CitySize = 1;
@@ -225,6 +329,22 @@ public class CityTileAssignmentAITest : MapBase {
 		Assert.Same(Tile.NONE, hillWorker.tileWorked);
 		Assert.Null(hill.personWorkingTile);
 		Assert.Same(entertainer, hillWorker.citizenType);
+	}
+
+	[Fact]
+	public void AiRestoresOrderWhenOneEntertainerIsNotEnough() {
+		var (game, city, tiles) = MakeCity();
+		city.owner.isHuman = false;
+		for (int i = 0; i < 4; ++i) {
+			tiles[i].overlayTerrainType.baseFoodProduction = 2;
+			AddWorker(city, tiles[i]);
+		}
+		tiles[4].overlayTerrainType.baseFoodProduction = 2;
+		var last = AddWorker(city);
+		CityTileAssignmentAI.AssignNewCitizenToTile(game, last, manageMoods: true, totalResidents: 5);
+		Assert.Equal(City.Mood.Happy, city.RecalculateCitizenMoods(game));
+		Assert.Equal(2, city.residents.FindAll(r => r.citizenType == entertainer).Count);
+		Assert.Equal(3, tiles.FindAll(t => t.personWorkingTile != null).Count);
 	}
 
 	[Fact]

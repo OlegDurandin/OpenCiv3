@@ -19,12 +19,16 @@ namespace C7Engine {
 			int numberOfReachableOpenCitySpots,
 			UnitPrototype expeditionOrder,
 			bool inExpansionPhase,
-			PlayerCommerceBreakdown budget
+			PlayerCommerceBreakdown budget,
+			CityRole role,
+			int projectedSupport
 		) {
-			// Protect a share of recurring commerce for research. Wealth is
-			// temporary income and shouldn't justify a larger standing army.
-			public bool HighSupport => budget.unitSupport > 0 &&
-				3 * budget.unitSupport >= budget.taxes + budget.taxmenTaxes + budget.beakers;
+			// Reserve part of recurring output for science. Temporary wealth
+			// production and a large stockpile cannot sustain a standing army.
+			private int Available => budget.taxes + budget.taxmenTaxes + budget.beakers
+				+ budget.fromOtherCivs - budget.toOtherCivs - budget.maintenance;
+			public bool HighSupport => projectedSupport > 0 && 3 * projectedSupport >= Available;
+			public bool Overextended(int support) => support > 0 && 2 * support >= Available;
 		}
 
 		public static IProducible Choose(City city, Player player) {
@@ -173,7 +177,7 @@ namespace C7Engine {
 			var plan = player.campaign;
 			bool preparing = !atWar && plan is { Launched: false } && plan.Muster == city.id;
 			bool hasUnescortedSettler = HasUnescortedSettler(city);
-			int unitSupportCost = stats.budget.unitSupport;
+			int unitSupportCost = stats.projectedSupport;
 
 			float attackWeight = atWar ? 15 : 10;
 			float defenseWeight = atWar ? 15 : 10;
@@ -309,7 +313,11 @@ namespace C7Engine {
 			// Slow routine recruitment before it consumes the research
 			// budget. Preserve first defenders, escorts and overseas expansion.
 			if (cityGuarded && !hasUnescortedSettler && !isSettler && !isWorker && unit != stats.expeditionOrder) {
-				if (stats.HighSupport)
+				// War can justify a larger army, but don't keep training
+				// ordinary reinforcements at the expense of half the budget.
+				if (stats.Overextended(unitSupportCost) && plan?.Muster != city.id)
+					score -= 35;
+				else if (stats.HighSupport)
 					score -= atWar || preparing ? 15 : 30;
 				else if (!atWar && !stats.inExpansionPhase)
 					score -= unitSupportCost / 2;
@@ -419,22 +427,6 @@ namespace C7Engine {
 				score += atWar ? 20 : 8;
 			}
 
-			// If a city has a decent number of corrupt shields, prioritize
-			// building a courthouse based on how many corrupt shields are in
-			// play.
-			//
-			// Ensure we don't build a courthouse in the capital though!
-			if (building.reducesCorruption) {
-				if (city.capital) {
-					return int.MinValue;
-				}
-
-				CorruptableValue prod = city.CurrentProductionYield();
-				if (prod.useful > 0 && ((float)prod.corrupt) / prod.useful > .15) {
-					score += prod.corrupt * 8;
-				}
-			}
-
 			// Boost buildings that help with happiness if we have some unhappy
 			// citizens in the city or if we have a decently large value on the
 			// luxury slider.
@@ -490,6 +482,15 @@ namespace C7Engine {
 			var (taxes, science, shields) = city.ExtraOutput(building);
 			int upkeep = city.MaintenanceOf(building);
 			score += 9 * (taxes + science + shields) - 4 * upkeep;
+			score += 5 * (stats.role switch {
+				CityRole.Production => shields,
+				CityRole.Trade => taxes,
+				CityRole.Research => science,
+				_ => 0
+			});
+			// Don't reward an idle courthouse just because we're at peace.
+			if (building.reducesCorruption && taxes + science + shields == 0 && score <= 0)
+				return score - 1;
 
 			// Boost buildings a bit if we aren't at war and aren't expanding.
 			if (!stats.inExpansionPhase && !atWar) {
@@ -497,7 +498,7 @@ namespace C7Engine {
 			}
 
 			// Penalize buildings if economy is weak
-			if (stats.budget.Netflows() < 0) {
+			if (stats.budget.Netflows() < 0 || stats.Overextended(stats.budget.unitSupport)) {
 				score -= 10 * Math.Max(0, upkeep - taxes);
 			}
 
@@ -568,7 +569,13 @@ namespace C7Engine {
 		}
 
 		private static ProducibleStats CalculateStats(City city, List<IProducible> options) {
+			// Each city competes for the same free slots. Count active orders
+			// elsewhere and one candidate here, never the order it replaces.
+			var player = city.owner;
+			int recruits = 1 + CountInProduction(player, city, _ => true);
 			ProducibleStats stats = new() {
+				role = DomesticAI.RoleFor(city),
+				projectedSupport = player.TotalUnitsAllowedUnitsAndSupportCostRaw(player.government, recruits).Item3,
 				numberOfReachableOpenCitySpots = NumberOfReachableOpenCitySpots(city),
 				budget = city.owner.AggregateFlows(),
 			};

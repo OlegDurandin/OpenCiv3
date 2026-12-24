@@ -1078,7 +1078,7 @@ namespace C7GameData {
 		public (int, int, int) TotalUnitsAllowedUnitsAndSupportCostRaw() => TotalUnitsAllowedUnitsAndSupportCostRaw(government);
 
 		// Compare governments without changing the player's actual government.
-		internal (int, int, int) TotalUnitsAllowedUnitsAndSupportCostRaw(Government government) {
+		internal (int, int, int) TotalUnitsAllowedUnitsAndSupportCostRaw(Government government, int additionalUnits = 0) {
 			int freeUnits = 0;
 
 			Difficulty difficulty = EngineStorage.gameData.gameDifficulty;
@@ -1102,11 +1102,11 @@ namespace C7GameData {
 
 			freeUnits += units.Count(u => u.IsCaptive());
 
+			int totalUnits = units.Count + additionalUnits;
 			if (government.allUnitsFree) {
-				freeUnits = units.Count;
+				freeUnits = totalUnits;
 			}
 
-			int totalUnits = units.Count;
 			int allowedUnits = freeUnits;
 			int unitSupportCost = Math.Max(0, (totalUnits - allowedUnits) * government.unitCost);
 			return (totalUnits, allowedUnits, unitSupportCost);

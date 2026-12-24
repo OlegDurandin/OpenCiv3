@@ -985,10 +985,10 @@ namespace C7Engine {
 		private static void AdjustSliders(Player player, int reserve) {
 			const int MAX_AI_LUXURY_SLIDER = 5;
 
-			// Start by zeroing out the sliders.
+			// Start with all commerce allocated to taxes.
 			player.luxuryRate = 0;
 			player.scienceRate = 0;
-			player.taxRate = 0;
+			player.taxRate = 10;
 
 			// Increase the luxury slider until only a small handful of cities
 			// are unhappy (sometimes making all cities happy with the luxury
@@ -996,12 +996,14 @@ namespace C7Engine {
 			// there).
 			while (MostCitiesUnhappy(player) && player.luxuryRate < MAX_AI_LUXURY_SLIDER) {
 				++player.luxuryRate;
+				--player.taxRate;
 			}
 
 			// Fix up any remaining unhappy cities.
 			FixRemainingUnhappyCities(player);
 			RelieveFoodShortages(player, EngineStorage.gameData, MAX_AI_LUXURY_SLIDER);
 
+			DomesticAI.TrimLuxuryBudget(player, EngineStorage.gameData);
 			DomesticAI.SetResearchBudget(player, EngineStorage.gameData, reserve);
 
 			log.Information($"{player} slider values: Science: {player.scienceRate}, Luxury: {player.luxuryRate}, Tax: {player.taxRate}");
@@ -1020,12 +1022,14 @@ namespace C7Engine {
 
 			for (int rate = initial + 1; rate <= Math.Min(initial + 2, maxLuxury); ++rate) {
 				player.luxuryRate = rate;
+				player.taxRate = 10 - rate - player.scienceRate;
 				foreach (City city in hungry)
 					city.ReassignCitizens(game, manageMoods: true);
 				if (hungry.Any(c => c.FoodGrowthPerTurn() >= 0) && player.gold + player.CalculateGoldPerTurn() >= 0)
 					return;
 			}
 			player.luxuryRate = initial;
+			player.taxRate = 10 - initial - player.scienceRate;
 			foreach (City city in hungry)
 				city.ReassignCitizens(game, manageMoods: true);
 		}
