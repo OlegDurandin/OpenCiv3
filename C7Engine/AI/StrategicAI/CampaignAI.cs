@@ -117,7 +117,7 @@ internal static class CampaignAI {
 			double appeal = 8 * Math.Log2(Math.Min(odds, 4))
 				+ Math.Clamp(Attitude.Points(us, enemy, game), -8, 8) + 2 * us.civilization.aggression;
 			foreach (var target in enemy.cities.Where(c => us.tileKnowledge.isTileKnown(c.location))) {
-				double value = appeal + (target.capital ? 3 : 0) - LandWarAI.Resistance(us, target.location, null) / 4;
+				double value = appeal + (target.capital ? 3 : 0) - LandWarAI.AssessDefense(us, target.location, null, enemy).strength / 4;
 				// Favor visible population centers and known capitals, while
 				// retaining the diplomatic, strength and route checks.
 				if (militaryVictory && us.tileKnowledge.isActiveTile(target.location))
@@ -190,20 +190,50 @@ internal static class CampaignAI {
 		var force = start.unitsOnTile.Where(u => u.owner == us && u != guard && AssaultUnit(u)
 			&& u.movementPoints.canMove && u.CombatHitPoints() * 2 > u.CombatMaxHitPoints())
 			.OrderByDescending(LandWarAI.Attack).ToList();
-		double resistance = Math.Max(6, LandWarAI.Resistance(us, target.location, null));
+		var defense = LandWarAI.AssessDefense(us, target.location, null, target.owner);
+		double resistance = Math.Max(6, defense.strength);
 		if (!overseas) {
 			return force.Count >= 3 && force.Take(8).Sum(LandWarAI.Attack) >= resistance
 				&& LandRoute(us, start, target);
 		}
+
+		// Allocate each attacker once. Fill foot-only holds first, leaving
+		// unrestricted space for mounted and mechanized troops.
+		var invasion = new List<MapUnit>();
 		foreach (var ship in start.unitsOnTile.Where(u => u.owner == us && NavalWarAI.Transport(u.unitType)
-			&& u.IsEmpty() && u.movementPoints.canMove)) {
+				&& u.IsEmpty() && u.movementPoints.canMove)
+				.OrderByDescending(u => u.unitType.canCarryFootUnitsOnly)) {
 			var wave = force.Where(u => !u.IsArmy() && u.GetTransportsToBoard(start).Contains(ship))
 				.Take(ship.FreeCapacity()).ToList();
-			if (wave.Count >= 2 && wave.Sum(LandWarAI.Attack) >= resistance && NavalWarAI.CanInvade(muster, target.location, ship.unitType, wave)) {
+			if (wave.Count == 0) continue;
+			if (!NavalWarAI.CanInvade(muster, target.location, ship.unitType, wave)) {
+				// An island with no beach can still be stormed by marines.
+				wave = force.Where(u => u.unitType.amphibious && !u.IsArmy() && u.GetTransportsToBoard(start).Contains(ship))
+					.Take(ship.FreeCapacity()).ToList();
+				if (wave.Count == 0 || !NavalWarAI.CanInvade(muster, target.location, ship.unitType, wave)) continue;
+			}
+			invasion.AddRange(wave);
+			force.RemoveAll(wave.Contains);
+			if (invasion.Count >= Math.Max(2, defense.count) && invasion.Sum(LandWarAI.Attack) >= resistance) {
 				return true;
 			}
 		}
 		return false;
+	}
+
+	// Only call in extra hulls when the first two seats won't suffice.
+	private static int RequiredSeats(Player us, City muster, City target) {
+		var defense = LandWarAI.AssessDefense(us, target.location, null, target.owner);
+		MapUnit guard = Guard(muster.location, us);
+		double strength = 0;
+		int seats = 0;
+		foreach (var unit in muster.location.unitsOnTile.Where(u => u.owner == us && u != guard && AssaultUnit(u)
+				&& u.IsLoadable() && !u.IsArmy()).OrderByDescending(LandWarAI.Attack).Take(6)) {
+			strength += LandWarAI.Attack(unit);
+			seats++;
+			if (seats >= defense.count && strength >= Math.Max(6, defense.strength)) break;
+		}
+		return Math.Clamp(Math.Max(seats, defense.count), 2, 6);
 	}
 
 	// Waiting for a long civilian project to finish can outlast preparation.
@@ -232,7 +262,8 @@ internal static class CampaignAI {
 		if (muster == null || target == null) {
 			return;
 		}
-		if (plan.Overseas && !await NavalWarAI.GatherTransport(muster, target.location, assigned)) {
+		int seats = plan.Overseas ? RequiredSeats(us, muster, target) : 0;
+		if (plan.Overseas && !await NavalWarAI.GatherTransport(muster, target.location, assigned, seats)) {
 			OrderTransport(muster, target.location);
 		}
 		Tile start = muster.location;
@@ -243,7 +274,7 @@ internal static class CampaignAI {
 				guard.Fortify();
 			}
 		}
-		int remaining = plan.Overseas ? 4 : 6;
+		int remaining = plan.Overseas ? Math.Max(4, seats) : 6;
 		foreach (var unit in us.units.Where(u => !assigned.Contains(u) && AssaultUnit(u)
 			&& (!plan.Overseas || u.IsLoadable() && !u.IsArmy()) && u.location.continent == start.continent
 			&& u.location.DistanceTo(start) <= RecruitRadius)

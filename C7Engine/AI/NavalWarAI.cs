@@ -46,13 +46,15 @@ internal sealed partial class NavalWarAI {
 		return new NavalWarAI(port.owner, new(), target).Landing(ship, wave ?? []).path != null;
 	}
 
-	internal static async Task<bool> GatherTransport(City port, Tile target, HashSet<MapUnit> assigned) {
+	internal static async Task<bool> GatherTransport(City port, Tile target, HashSet<MapUnit> assigned, int seats) {
 		var fleet = new NavalWarAI(port.owner, assigned);
-		foreach (var ship in port.owner.units.Where(u => Transport(u.unitType) && u.IsEmpty() && !u.unitType.immobile)
-			.OrderBy(u => u.location.DistanceTo(port.location))) {
+		foreach (var ship in port.owner.units.Where(u => Transport(u.unitType) && u.IsEmpty() && !u.unitType.immobile
+				&& !assigned.Contains(u) && !u.IsLoaded())
+			.OrderBy(u => u.location.DistanceTo(port.location)).ThenByDescending(u => u.FreeCapacity())) {
 			if (CanInvade(port, target, ship.unitType) && fleet.Route(ship, [port.location]) is TilePath route) {
 				await fleet.Sail(ship, route);
-				return true;
+				seats -= ship.FreeCapacity();
+				if (seats <= 0) return true;
 			}
 		}
 		return false;
@@ -69,7 +71,8 @@ internal sealed partial class NavalWarAI {
 		if (!war && player.campaign == null) {
 			await plan.DispatchSettlers(ships);
 		}
-		foreach (var ship in ships.Where(s => Transport(s.unitType) && !assigned.Contains(s) && (war || !s.IsEmpty()))) {
+		foreach (var ship in ships.Where(s => Transport(s.unitType) && !assigned.Contains(s) && (war || !s.IsEmpty()))
+				.OrderByDescending(s => s.unitType.canCarryFootUnitsOnly)) {
 			await plan.TransportTroops(ship);
 		}
 		if (war) {
@@ -171,9 +174,13 @@ internal sealed partial class NavalWarAI {
 					stations.TryAdd(water, (beach, city));
 				}
 			}
-			if (city.cityAtTile.id == player.campaign?.Objective && stations.Count > 0
-				&& Route(ship, stations.Keys.ToHashSet()) is TilePath priority) {
-				return (priority, stations[priority.destination].beach, city);
+			if (city.cityAtTile.id == player.campaign?.Objective) {
+				if (Route(ship, stations.Keys.ToHashSet()) is TilePath priority) {
+					return (priority, stations[priority.destination].beach, city);
+				}
+				if (Route(ship, assaults.Keys.ToHashSet()) is TilePath assault) {
+					return (assault, city, city);
+				}
 			}
 		}
 		TilePath path = Route(ship, stations.Keys.ToHashSet());
@@ -190,7 +197,9 @@ internal sealed partial class NavalWarAI {
 		&& !unit.IsArmy() && !unit.unitType.immobile && !unit.unitType.isKing && !unit.unitType.isLeader
 		&& !unit.unitType.isSettler && !unit.unitType.isWorker && !unit.IsMissile();
 
-	private async Task Embark(MapUnit ship, Tile port, Tile beach, List<MapUnit> cargo) {
+	// Wait for a reserved seat only while its recruit is making progress.
+	private async Task<bool> Embark(MapUnit ship, Tile port, Tile beach, List<MapUnit> cargo) {
+		bool waiting = false;
 		int places = ship.FreeCapacity();
 		var recruits = player.units.Where(u => !assigned.Contains(u) && LandWarAI.CanMobilize(u)
 			&& LandingTroop(u)
@@ -208,7 +217,9 @@ internal sealed partial class NavalWarAI {
 				if (path.PathLength() <= 0) {
 					continue;
 				}
+				Tile origin = soldier.location;
 				await LandWarAI.March(soldier, path);
+				if (soldier.location == origin) continue;
 			}
 			Assign(ship);
 			Assign(soldier);
@@ -216,8 +227,11 @@ internal sealed partial class NavalWarAI {
 			if (soldier.location == port && soldier.movementPoints.canMove && soldier.GetTransportsToBoard(port).Contains(ship)) {
 				soldier.BoardTransport(ship);
 				cargo.Add(soldier);
+			} else {
+				waiting = true;
 			}
 		}
+		return waiting;
 	}
 
 	private async Task TransportTroops(MapUnit ship) {
@@ -257,8 +271,8 @@ internal sealed partial class NavalWarAI {
 			return;
 		}
 
-		if (inPort) {
-			await Embark(ship, ship.location, beach, cargo);
+		if (inPort && await Embark(ship, ship.location, beach, cargo)) {
+			return;
 		}
 		if (cargo.Count == 0) {
 			return;

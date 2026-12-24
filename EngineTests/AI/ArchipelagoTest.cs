@@ -84,6 +84,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		var wars = new HashSet<(Player, Player)>();
 		var alliances = new HashSet<(Player, Player, ID, int)>();
 		int declarations = 0, peaceTreaties = 0;
+		int convoys = 0, escorted = 0, militaryLandings = 0, portPressure = 0;
+		var embarked = new HashSet<ID>();
 		output.WriteLine($"Seed {save.Seed}, {landform}, {starts.Values.Distinct().Count()} starting landmasses");
 		TurnHandling.InitTurnData();
 		await TurnHandling.AdvanceTurn();
@@ -99,6 +101,23 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				output.WriteLine($"Victory on turn {game.turn}: {win.winner.civilization.name} ({win.victory.Header()})");
 			EngineStorage.messagesToUI.Clear();
 			Assert.Equal(turn, game.turn);
+			// Turn snapshots miss same-turn crossings. Count soldiers only
+			// after seeing them at sea, and exclude settlement voyages.
+			foreach (var troop in game.mapUnits.Where(u => embarked.Contains(u.id) && !u.IsLoaded() && u.location.IsLand())) {
+				if (troop.location.cityAtTile?.owner != troop.owner) militaryLandings++;
+			}
+			embarked.Clear();
+			foreach (var ship in game.mapUnits.Where(u => u.IsWaterUnit() && u.location.IsWater() && !u.owner.isBarbarians)) {
+				var tile = ship.location;
+				if (NavalWarAI.Warship(ship.unitType) && tile.neighbors.Values.Any(t => Tile.IsTileValid(t)
+					&& t.cityAtTile is City c && PlayerRelationship.AtWar(ship.owner, c.owner))) portPressure++;
+				if (!NavalWarAI.Transport(ship.unitType) || ship.IsEmpty()) continue;
+				var cargo = tile.unitsOnTile.Where(u => u.IsLoadedIn(ship)).ToList();
+				if (cargo.Count == 0 || !cargo.All(u => u.IsLandUnit() && u.CanAttack() && !u.unitType.isSettler)) continue;
+				embarked.UnionWith(cargo.Select(u => u.id));
+				convoys++;
+				if (tile.unitsOnTile.Any(u => u.owner == ship.owner && NavalWarAI.Warship(u.unitType))) escorted++;
+			}
 			// Snapshot each living pair once. Elimination isn't a peace treaty.
 			for (int i = 0; i < players.Count; i++) {
 				Player a = players[i];
@@ -237,6 +256,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		}
 		if (full)
 			Assert.NotNull(game.winner);
+		output.WriteLine($"Fleet snapshots: {convoys} military transport turns, {escorted} escorted, "
+			+ $"{militaryLandings} troops observed going ashore outside friendly cities, {portPressure} warship turns off enemy cities");
 		output.WriteLine($"Diplomacy: {declarations} wars, {peaceTreaties} peace treaties, {alliances.Count} military alliances (turn snapshots)");
 		foreach (var (goal, count) in goals)
 			output.WriteLine($"Goal {goal}: {count} observations (every ten turns)");

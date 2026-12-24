@@ -265,7 +265,10 @@ internal sealed class LandWarAI {
 	internal static double Resistance(Player player, Tile target, MapUnit attacker) =>
 		AssessDefense(player, target, attacker).strength;
 
-	private static (int count, double strength) AssessDefense(Player player, Tile target, MapUnit attacker) {
+	// A campaign preview happens before war is declared. Count the
+	// prospective enemy's visible garrison, but never neutral bystanders.
+	internal static (int count, double strength) AssessDefense(Player player, Tile target, MapUnit attacker,
+			Player prospectiveEnemy = null) {
 		if (!player.tileKnowledge.isActiveTile(target)) {
 			return (1, 6); // Assume one healthy early defender until we see the city.
 		}
@@ -273,7 +276,7 @@ internal sealed class LandWarAI {
 		int count = 0;
 		double strength = 0;
 		foreach (var defender in target.UnitsVisibleTo(player)) {
-			if (AtWar(player, defender.owner) && !defender.IsLoaded() && defender.CanDefendOnLand()) {
+			if ((defender.owner == prospectiveEnemy || AtWar(player, defender.owner)) && !defender.IsLoaded() && defender.CanDefendOnLand()) {
 				++count;
 				strength += defender.DefensiveValue(attacker, direction);
 			}

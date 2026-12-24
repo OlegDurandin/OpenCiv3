@@ -186,8 +186,7 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.True(ChooseProducible.Score(city, ai, settler) > 0);
 	}
 
-	[Fact]
-	public async Task OverseasCampaignWaitsForTransportAndCapturesTheSelectedCity() {
+	private void PrepareCampaign() {
 		PlayerRelationship.SignPeaceAfterWar(ai, enemy, game);
 		game.turn = 150;
 		ai.gold = 500;
@@ -198,6 +197,57 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		CityInteractions.BuildCity(rear, ai, "Rear");
 		Spawn(ai, "Spearman", rear);
 		Spawn(ai, "Spearman", port);
+	}
+
+	[Fact]
+	public void PeaceTimeReconnaissanceCountsOnlyVisibleDefendersOfThePlannedTarget() {
+		PrepareCampaign();
+		Spawn(enemy, "Spearman", target);
+		Spawn(enemy, "Spearman", target);
+		ai.tileKnowledge.activeTiles.Remove(target);
+		Assert.Equal((1, 6d), LandWarAI.AssessDefense(ai, target, null, enemy));
+		ai.tileKnowledge.activeTiles.Add(target);
+		var defense = LandWarAI.AssessDefense(ai, target, null, enemy);
+		Assert.Equal(2, defense.count);
+		Assert.True(defense.strength > 6);
+		Assert.True(ai.IsAtPeaceWith(enemy));
+	}
+
+	[Fact]
+	public async Task SeveralTransportsMustCarryEnoughDistinctTroopsForTheVisibleGarrison() {
+		PrepareCampaign();
+		for (int i = 0; i < 3; i++)
+			Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
+		var soldiers = Enumerable.Range(0, 4).Select(_ => Spawn(ai, "Swordsman", port)).ToList();
+		var first = Spawn(ai, "Galley", port);
+		var second = Spawn(ai, "Galley", channel);
+		ai.campaign = new(enemy.id, target.cityAtTile.id, port.cityAtTile.id, game.turn - 5, true);
+		ai.tileKnowledge.activeTiles.Add(target);
+		CampaignAI.Review(ai, game);
+		Assert.True(ai.IsAtPeaceWith(enemy));
+		Assert.NotNull(ai.campaign);
+		await CampaignAI.Muster(ai, new());
+		Assert.Same(port, second.location);
+		second.OnBeginTurn();
+		ai.tileKnowledge.activeTiles.Add(target);
+		soldiers[2].movementPoints.reset(0);
+		soldiers[3].movementPoints.reset(0);
+		CampaignAI.Review(ai, game);
+		Assert.True(ai.IsAtPeaceWith(enemy));
+		foreach (var soldier in soldiers) soldier.OnBeginTurn();
+		CampaignAI.Review(ai, game);
+		Assert.True(PlayerRelationship.AtWar(ai, enemy));
+		await Orders();
+		Assert.True(first.IsFull());
+		Assert.True(second.IsFull());
+		await Orders();
+		Assert.All(soldiers, u => Assert.Same(beach, u.location));
+		Assert.Contains(port.unitsOnTile, u => u.owner == ai && u.CanDefendOnLand());
+	}
+
+	[Fact]
+	public async Task OverseasCampaignWaitsForTransportAndCapturesTheSelectedCity() {
+		PrepareCampaign();
 		var infantry = Spawn(ai, "Swordsman", port);
 		Spawn(ai, "Swordsman", port);
 		var galley = game.unitPrototypes.First(p => p.name == "Galley");
@@ -462,6 +512,24 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.True(ship.hasAttackedThisTurn);
 		Assert.True(ship.location.IsWater());
 		Assert.InRange(ship.location.DistanceTo(target), 1, ship.unitType.bombardRange);
+	}
+
+	[Fact]
+	public async Task PartlyLoadedGalleyWaitsForTroopsMarchingToItsPort() {
+		Tile inland = port.neighbors[TileDirection.WEST];
+		inland.baseTerrainType = inland.overlayTerrainType = port.baseTerrainType;
+		inland.continent = port.continent;
+		Spawn(ai, "Spearman", port);
+		var first = Spawn(ai, "Swordsman", port);
+		var second = Spawn(ai, "Swordsman", inland);
+		var ship = Spawn(ai, "Galley", port);
+		await Orders();
+		Assert.True(first.IsLoadedIn(ship));
+		Assert.Same(port, second.location);
+		Assert.Same(port, ship.location);
+		await Orders();
+		Assert.True(second.IsLoadedIn(ship));
+		Assert.True(ship.location.IsWater());
 	}
 
 	[Fact]
