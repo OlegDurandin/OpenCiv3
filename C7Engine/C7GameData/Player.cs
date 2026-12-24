@@ -14,6 +14,9 @@ using static C7Engine.Translation;
 
 namespace C7GameData {
 
+	// Store IDs only. Units, routes and diplomatic constraints are re-evaluated each turn.
+	public sealed record CampaignPlan(ID Enemy, ID Objective, ID Muster, int Started, bool Overseas, bool Launched = false);
+
 	public struct PlayerCommerceBreakdown {
 		public int corrupted;           // Amount of commerce lost directly to corruption
 		public int taxes;               // Amount of treasury income from REGULAR citizens working tiles
@@ -113,6 +116,7 @@ namespace C7GameData {
 		// name.
 		public string eraCivilopediaName;
 
+		public CampaignPlan campaign;
 		public int turnsUntilPriorityReevaluation = 0;
 
 		// The values of the science/happiness/tax sliders (tax is implicit)

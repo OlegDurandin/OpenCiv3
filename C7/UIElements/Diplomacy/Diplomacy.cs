@@ -1,69 +1,65 @@
 using Godot;
-using System;
 using C7GameData;
 using C7Engine;
-using Serilog;
-using ConvertCiv3Media;
-using System.Collections.Generic;
+using C7.Textures;
 using static Localization;
-
 
 // A container for all the diplomacy-related screens that aren't simple popups.
 public partial class Diplomacy : CenterContainer {
-	private ILogger log = LogManager.ForContext<Diplomacy>();
-
 	[Export]
 	public PopupOverlay popupOverlay;
 
-	private TalkScreen talkScreen;
-	private DealScreen dealScreen;
+	private Control screen;
 
 	public override void _Ready() {
 		this.Hide();
 		Hidden += () => { new MsgDiplomacyCompleted().send(); };
 	}
 
-	private void RemoveOtherScreens() {
-		if (talkScreen != null) {
-			RemoveChild(talkScreen);
-			talkScreen.QueueFree();
-			talkScreen = null;
+	// Keep the container visible between replies. Hiding it signals the
+	// end of negotiations and lets the AI continue its turn.
+	private void ShowScreen(Control next) {
+		if (screen != null) {
+			RemoveChild(screen);
+			screen.QueueFree();
 		}
-		if (dealScreen != null) {
-			RemoveChild(dealScreen);
-			dealScreen.QueueFree();
-			dealScreen = null;
-		}
+		screen = next;
+		AddChild(screen);
+		Show();
+	}
+
+	public void ShowProposal(MsgShowTradeOffer proposal) {
+		ShowScreen(new ProposalScreen(proposal));
+	}
+
+	// Accepting an incoming proposal and submitting edited terms must
+	// use the same valuation and transfer both sides in the same order.
+	public static bool TryExecuteDeal(GameData data, Player human, Player opponent, TradeOffer humanGives, TradeOffer humanWants) {
+		if (!opponent.WouldAcceptDealFrom(data, human, humanGives, humanWants)) return false;
+		opponent.ExecuteDeal(data, human, humanGives, humanWants);
+		return true;
 	}
 
 	public void ShowDealScreenForPlayer(ID humanPlayer, ID opponentPlayer) {
 		ShowDealScreenForPlayer(humanPlayer, opponentPlayer, new TradeOffer(), new TradeOffer());
 	}
 
-	public void ShowDealScreenForPlayer(ID humanPlayer, ID opponentPlayer, TradeOffer humanGives, TradeOffer humanWants, string greeting = null,
-			bool aiProposes = false) {
-		RemoveOtherScreens();
-
-		dealScreen = new DealScreen(humanPlayer, opponentPlayer, humanGives, humanWants, greeting, aiProposes);
-		AddChild(dealScreen);
-		this.Show();
+	public void ShowDealScreenForPlayer(ID humanPlayer, ID opponentPlayer, TradeOffer humanGives, TradeOffer humanWants) {
+		ShowScreen(new DealScreen(humanPlayer, opponentPlayer, humanGives, humanWants));
 	}
 
 	public void ShowTalkScreenForPlayer(ID humanPlayer, ID opponentPlayer, bool afterDeal = false) {
-		RemoveOtherScreens();
-
 		GameData gd = EngineStorage.gameData;
 
 		Player opponent = gd.players.Find(x => x.id == opponentPlayer);
 		Player human = gd.players.Find(x => x.id == humanPlayer);
 		if (!opponent.WillAcceptCommunicationFrom(human, gd.turn)) {
+			Hide();
 			new MsgRefuseContact(opponentPlayer).send();
 			return;
 		}
 
-		talkScreen = new TalkScreen(humanPlayer, opponentPlayer, afterDeal);
-		AddChild(talkScreen);
-		this.Show();
+		ShowScreen(new TalkScreen(humanPlayer, opponentPlayer, afterDeal));
 	}
 
 	// The name of the opponent's civilization and how its leader feels about
@@ -98,19 +94,48 @@ public partial class Diplomacy : CenterContainer {
 		_ => "Furious",
 	};
 
+	public void AddPortrait(TextureRect node, Player player, Player human, GameData gameData) {
+		if (C7Settings.UseStandaloneMode()) {
+			// Standalone's leader sheet only contains placeholder text.
+			var paper = Popup.CreateBackground(200, 240);
+			paper.Position = new Vector2(411, 59);
+			node.AddChild(paper);
+			var seal = new StyleBoxFlat {
+				BgColor = TextureLoader.LoadColor(player.GetPlayerColor()).Darkened(0.35f),
+				BorderColor = new Color("cda557"),
+			};
+			seal.SetBorderWidthAll(3);
+			seal.SetCornerRadiusAll(51);
+			string civName = TrName(player.civilization.name);
+			var initial = new Label {
+				Text = string.IsNullOrEmpty(civName) ? "?" : civName[..1],
+				Position = new(49, 39), Size = new(102, 102),
+				HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+			};
+			initial.AddThemeStyleboxOverride("normal", seal);
+			initial.AddThemeFontSizeOverride("font_size", 50);
+			initial.AddThemeColorOverride("font_color", new Color("fff5d8"));
+			paper.AddChild(initial);
+			var name = new Label {
+				Text = TrName(player.civilization.leader), AutowrapMode = TextServer.AutowrapMode.WordSmart,
+				Position = new(8, 151), Size = new(184, 70), HorizontalAlignment = HorizontalAlignment.Center,
+			};
+			name.AddThemeFontSizeOverride("font_size", 19);
+			paper.AddChild(name);
+			return;
+		}
+		node.AddChild(new TextureRect {
+			Position = new Vector2(411, 59),
+			Size = new Vector2(200, 240),
+			Texture = LeaderHead.DiplomaticPortrait(player, human, gameData),
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+			StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+			MouseFilter = MouseFilterEnum.Ignore,
+		});
+	}
+
 	public void AddLeaderHeadAndLabel(TextureRect node, Player player, Player human, GameData gameData, Theme fontTheme) {
-		ColorRect headBackground = new();
-		headBackground.Color = Colors.Black;
-		headBackground.Size = new Vector2(200, 240);
-		headBackground.SetPosition(new Vector2(512 - 100, 59));
-		node.AddChild(headBackground);
-
-		TextureRect leaderHead = new();
-		leaderHead.Texture = LeaderHead.Load(player, human, gameData);
-		leaderHead.Scale = new Vector2(1.7f, 1.7f);
-		leaderHead.SetPosition(new Vector2(512 - (115 * 1.7f) / 2, 59 + 120 - (115 * 1.7f) / 2));
-		node.AddChild(leaderHead);
-
+		AddPortrait(node, player, human, gameData);
 		string civNameText = CivNameWithAttitude(player, human, gameData);
 		Label civName = new();
 		civName.SetPosition(new Vector2(0, 330));

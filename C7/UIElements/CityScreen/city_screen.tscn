@@ -23,7 +23,7 @@ events = [SubResource("InputEventKey_5maft")]
 
 [sub_resource type="LabelSettings" id="LabelSettings_wgpk8"]
 font = ExtResource("5_hld1k")
-font_size = 28
+font_size = 23
 font_color = Color(0, 0, 0, 1)
 
 [node name="CityScreen" node_paths=PackedStringArray("background", "existingBuildings", "culturePerTurn", "totalCulture", "cityName", "productionButton", "close", "previousCity", "nextCity", "productionMenu", "strategicResources", "luxuriesContainer", "productionLabel", "completeInLabel", "growthInLabel", "foodLabel", "granaryLabel", "shieldsInBoxContainer", "foodInBoxContainer", "foodInGranaryContainer", "shieldRowContainer", "foodRowContainer") instance=ExtResource("1_hl43g")]
@@ -138,9 +138,9 @@ script = ExtResource("3_3cdyr")
 visible = false
 layout_mode = 0
 offset_left = 814.0
-offset_top = 135.0
+offset_top = 128.0
 offset_right = 1017.0
-offset_bottom = 495.0
+offset_bottom = 488.0
 script = ExtResource("4_xfbtv")
 
 [node name="PreviousCity" type="TextureButton" parent="HBoxContainer/Background" index="10"]
@@ -164,9 +164,11 @@ script = ExtResource("3_3cdyr")
 [node name="CityName" type="Label" parent="HBoxContainer/Background" index="12"]
 layout_mode = 0
 offset_left = 400.0
-offset_top = 18.0
+offset_top = 0.0
 offset_right = 630.0
-offset_bottom = 60.0
+offset_bottom = 33.0
+clip_text = true
+text_overrun_behavior = 3
 text = "Placeholder City"
 label_settings = SubResource("LabelSettings_wgpk8")
 horizontal_alignment = 1

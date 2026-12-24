@@ -124,10 +124,10 @@ public static class LeaderLines {
 	}
 
 	// What the leader asks for or offers, for the file's $GET, $GIVE and the like.
-	public static string Items(TradeOffer offer) {
+	public static List<string> Items(TradeOffer offer) {
 		List<string> items = new();
 		if (offer.gold is int gold && gold > 0) {
-			items.Add(TrFormat("{0} gold", gold));
+			items.Add(TrPlural("{0} gold piece", "{0} gold pieces", gold));
 		}
 		if (offer.goldPerTurn is int perTurn && perTurn > 0) {
 			items.Add(TrFormat("{0} gold per turn", perTurn));
@@ -135,19 +135,23 @@ public static class LeaderLines {
 		items.AddRange(offer.techs.Select(t => TrName(t.Name)));
 		items.AddRange(offer.resources.Select(r => TrName(r.Name)));
 		items.AddRange(offer.cities.Select(c => TrName(c.name)));
+		items.AddRange(offer.contacts.Select(p => TrFormat("Contact with {0}", TrName(p.civilization.name))));
+		items.AddRange(offer.workers.Select(w => w.GetDisplayName()));
 		if (offer.worldMap) {
 			items.Add(Tr("World Map"));
 		} else if (offer.territoryMap) {
 			items.Add(Tr("Territory Map"));
 		}
-		return items.Count == 0 ? null : string.Join(", ", items);
+		return items;
 	}
 
 	// What the leader says when it brings us a deal of its own.
 	public static string Proposal(GameData gameData, Player ai, Player human, TradeOffer aiGives, TradeOffer aiWants) {
-		string get = Items(aiWants);
+		var items = Items(aiWants);
+		string get = items.Count == 0 ? null : string.Join(", ", items);
 		Func<string, string> extra = word => word switch {
 			"GET" => get,
+			"GIVE" => string.Join(", ", Items(aiGives)),
 			"TECH" => aiGives.techs.Count > 0 ? TrName(aiGives.techs[0].Name) : null,
 			"LUXURY" => aiGives.resources.Count > 0 ? TrName(aiGives.resources[0].Name) : null,
 			"CIVNAME" => aiGives.contacts.Count > 0 ? TrName(aiGives.contacts[0].civilization.name) : null,
@@ -159,7 +163,9 @@ public static class LeaderLines {
 				? Say("AIGIVEPEACETREATY", ai, human, gameData, fallback, extra: extra)
 				: Say("AIPEACETREATY", ai, human, gameData, fallback, extra: extra);
 		}
-		if (aiGives.techs.Count > 0) {
+		// In the Russian file the technology barter lines explicitly call
+		// the requested item a resource, even when the price is gold.
+		if (aiGives.techs.Count > 0 && aiWants.resources.Count > 0) {
 			return Say("AITECHTRADE", ai, human, gameData, fallback, extra: extra);
 		}
 		if (aiGives.resources.Count > 0) {
@@ -171,7 +177,8 @@ public static class LeaderLines {
 		if (aiGives.worldMap || aiGives.territoryMap) {
 			return Say("AIMAPTRADE", ai, human, gameData, fallback, extra: extra);
 		}
-		return fallback;
+		return Say("AIFIRSTDEAL", ai, human, gameData,
+			Tr("I propose a deal that will benefit us both."), extra: extra);
 	}
 
 	// The enemy the leader is allied with us against, if any.

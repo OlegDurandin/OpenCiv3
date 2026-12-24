@@ -43,16 +43,7 @@ public partial class DealScreen : TextureRect {
 	TradeOffer opponentOffer = new();
 	TradeOffer humanOffer = new();
 
-	// What the opponent says first, untranslated, or null.
-	private string greeting;
-
-	// Whether the opponent brought us this deal.
-	private bool aiProposes;
-
-	public DealScreen(ID humanPlayer, ID opponentPlayer, TradeOffer humanGives, TradeOffer humanWants, string greeting = null,
-			bool aiProposes = false) {
-		this.greeting = greeting;
-		this.aiProposes = aiProposes;
+	public DealScreen(ID humanPlayer, ID opponentPlayer, TradeOffer humanGives, TradeOffer humanWants) {
 		this.humanPlayerId = humanPlayer;
 		this.opponentPlayerId = opponentPlayer;
 		this.humanOffer = humanGives;
@@ -116,7 +107,9 @@ public partial class DealScreen : TextureRect {
 
 			Label weOffer = new();
 			weOffer.Text = Tr("We Offer");
-			weOffer.SetPosition(new Vector2(660, 440));
+			weOffer.SetPosition(new Vector2(527, 440));
+			weOffer.Size = new Vector2(190, 18);
+			weOffer.HorizontalAlignment = HorizontalAlignment.Right;
 			weOffer.Theme = blueFontTheme;
 			AddChild(weOffer);
 
@@ -193,9 +186,7 @@ public partial class DealScreen : TextureRect {
 
 			// And the text from the opponent, if they reject a deal.
 			opponentResponse = new();
-			opponentResponse.Text = greeting != null ? Tr(greeting)
-				: aiProposes ? LeaderLines.Proposal(gD, opponentPlayer, humanPlayer, aiGives: opponentOffer, aiWants: humanOffer)
-				: LeaderLines.Say("AIPROPOSALRESPONSE", opponentPlayer, humanPlayer, gD, Tr("\"Let's get down to business...\""));
+			opponentResponse.Text = LeaderLines.Say("AIPROPOSALRESPONSE", opponentPlayer, humanPlayer, gD, Tr("\"Let's get down to business...\""));
 			opponentResponse.SetPosition(new Vector2(512 - 205, 345));
 			opponentResponse.CustomMinimumSize = new Vector2(410, 0);
 			opponentResponse.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -213,9 +204,7 @@ public partial class DealScreen : TextureRect {
 
 			// If the deal is acceptable, execute it and go back to the previous
 			// screen.
-			if (opponentPlayer.WouldAcceptDealFrom(gD, humanPlayer, humanOffer, opponentOffer)) {
-				opponentPlayer.ExecuteDeal(gD, humanPlayer, humanOffer, opponentOffer);
-
+			if (Diplomacy.TryExecuteDeal(gD, humanPlayer, opponentPlayer, humanOffer, opponentOffer)) {
 				GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId, afterDeal: true);
 			} else {
 				opponentResponse.Text = Response(gD, opponentPlayer, humanPlayer);

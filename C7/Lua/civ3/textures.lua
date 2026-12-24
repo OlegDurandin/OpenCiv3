@@ -521,6 +521,7 @@ textures.world_setup = require "textures.world_setup"
 textures.player_setup = require "textures.player_setup"
 
 textures.diplomacy = {
+  consider = "Art/Diplomacy/consider.pcx",
   deal = "Art/Diplomacy/counter.pcx",
   offer = "Art/Diplomacy/talk_offer.pcx",
 }
@@ -633,6 +634,7 @@ textures.tileinfo = {
 textures.codex = {
   -- Base Civ3 pedia background: 1024x768 parchment panel with transparency.
   background = { path = CODEX .. "civilopediaBackground.pcx" },
+  technology = { path = CODEX .. "civilopediaA.pcx" },
   icons = {
     main_menu = { path = CODEX .. "Icons/menu_red large.pcx" },
     index = { path = CODEX .. "Icons/menus large.pcx" },

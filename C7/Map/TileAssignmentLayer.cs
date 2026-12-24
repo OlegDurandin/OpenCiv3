@@ -182,10 +182,5 @@ public class TileAssignmentLayer : LooseLayer {
 		int lineWidth = 2;
 		looseView.DrawLine(upperLeft, lowerRight, color, lineWidth);
 		looseView.DrawLine(lowerLeft, upperRight, color, lineWidth);
-
-
-		looseView.DrawString(ThemeDB.FallbackFont,
-							 upperLeft + new Vector2(-8, 0), "Desp",
-							 HorizontalAlignment.Left, -1, 13, Colors.Black);
 	}
 }

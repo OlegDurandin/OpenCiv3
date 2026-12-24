@@ -1689,15 +1689,11 @@ msgstr "Нет. Вы правы, пожалуй, стоит еще подума�
 
 #: res://UIElements/Popups/ScienceSelection.cs
 msgid "You have earned a free advance. Choose a technology:"
-msgstr "Вы получили бесплатное достижение. Выберите технологию:"
+msgstr "Вы можете бесплатно получить одну технологию. Какую выбрать?"
 
 #: res://UIElements/Popups/ScienceSelection.cs
 msgid "What shall we explore now?"
-msgstr "Что будем исследовать теперь?"
-
-#: res://UIElements/Popups/ScienceSelection.cs
-msgid "OK. Sounds good."
-msgstr "Хорошо. Так и сделаем."
+msgstr "Наши мудрецы нуждаются в вашем совете. Что исследовать дальше?"
 
 #: res://UIElements/Popups/ScienceSelection.cs
 msgid "What's the big picture?"
@@ -3501,3 +3497,129 @@ msgstr "{0} пропускает недоступный заказ «{1}»."
 
 msgid "Rally point set"
 msgstr "Точка сбора назначена"
+
+msgid "Click to toggle queue mode. Shift-click a project to add or replace an order."
+msgstr "Нажмите на заголовок, чтобы переключить режим. Shift + щелчок по проекту добавляет или заменяет приказ."
+
+msgid "Adding orders"
+msgstr "Добавление приказов"
+
+msgid "Change production"
+msgstr "Смена производства"
+
+msgid "Empty slot"
+msgstr "Пустая ячейка"
+
+msgid "Clear queue"
+msgstr "Очистить очередь"
+
+msgid "Move up"
+msgstr "Выше"
+
+msgid "Move down"
+msgstr "Ниже"
+
+msgid "Garrison"
+msgstr "Гарнизон"
+
+msgid "Pollution"
+msgstr "Загрязнение"
+
+msgid "Income"
+msgstr "Доход"
+
+msgid "Founded in {0}"
+msgstr "Год основания — {0}"
+
+msgid "Pop. {0}"
+msgstr "Нас. {0}"
+
+#: res://UIElements/Codex/CodexTechnology.cs
+msgid "REQUIRES"
+msgstr "ТРЕБУЕТСЯ"
+
+#: res://UIElements/Codex/CodexTechnology.cs
+msgid "ALLOWS"
+msgstr "ОТКРЫВАЕТ"
+
+#: res://UIElements/Codex/CodexTechnology.cs
+msgid "Buildings"
+msgstr "Здания"
+
+#: res://UIElements/Codex/CodexTechnology.cs
+msgid "Wonders"
+msgstr "Чудеса"
+
+#: res://UIElements/Codex/CodexTechnology.cs
+msgctxt "Codex"
+msgid "Resources"
+msgstr "Ресурсы"
+
+#: res://UIElements/Codex/CodexTechnology.cs
+msgctxt "Codex"
+msgid "Government"
+msgstr "Правление"
+
+#: res://UIElements/Codex/CodexTechnology.cs
+msgid "Actions"
+msgstr "Действия"
+
+#: res://UIElements/Diplomacy/LeaderLines.cs
+msgid "{0} gold piece"
+msgid_plural "{0} gold pieces"
+msgstr[0] "{0} золотой"
+msgstr[1] "{0} золотых"
+msgstr[2] "{0} золотых"
+
+#: res://UIElements/Diplomacy/ProposalScreen.cs
+msgid "{0} offers:"
+msgstr "{0} предлагает:"
+
+#: res://UIElements/Diplomacy/ProposalScreen.cs
+msgid "{0} wants:"
+msgstr "{0} хочет:"
+
+#: res://UIElements/Diplomacy/ProposalScreen.cs
+msgid "We accept your offer."
+msgstr "Мы принимаем ваше предложение."
+
+#: res://UIElements/Diplomacy/ProposalScreen.cs
+msgid "That is impossible."
+msgstr "Это невозможно."
+
+#: res://UIElements/Diplomacy/ProposalScreen.cs
+msgid "Will you hear our counterproposal?"
+msgstr "Вы выслушаете наше встречное предложение?"
+
+#: res://UIElements/Diplomacy/ProposalScreen.cs
+msgid "These terms are no longer acceptable."
+msgstr "Эти условия нас больше не устраивают."
+
+#: res://UIElements/Diplomacy/ProposalScreen.cs
+msgid "Our people admire the culture of {0}."
+msgstr "Наши люди восхищаются культурой державы {0}."
+
+#: res://UIElements/Diplomacy/ProposalScreen.cs
+msgid "Our culture is more influential than theirs."
+msgstr "Наша культура влиятельнее, чем у них."
+
+#: res://UIElements/Diplomacy/ProposalScreen.cs
+msgid "Our cultures have equal influence."
+msgstr "Наши державы равны по культурному влиянию."
+
+#: res://UIElements/Diplomacy/ProposalScreen.cs
+msgid "This trade will last {0} turns."
+msgstr "Срок действия сделки — {0} ходов."
+
+#: res://UIElements/Diplomacy/ProposalScreen.cs
+msgctxt "Diplomacy"
+msgid "Next"
+msgstr "Далее"
+
+#: res://UIElements/Diplomacy/LeaderLines.cs
+msgid "I propose a deal that will benefit us both."
+msgstr "Предлагаю сделку, выгодную нам обоим."
+
+#: res://UIElements/Diplomacy/ProposalScreen.cs
+msgid "Our treasury holds {0} gold. After the trade we will have {1}."
+msgstr "Сейчас в казне {0} зол. После сделки останется {1}."

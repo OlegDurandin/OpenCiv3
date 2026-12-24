@@ -12,13 +12,14 @@ namespace C7Engine.AI;
 // A one-turn plan. Rebuild it after diplomacy each turn so a peace treaty,
 // a lost city or a newly spotted stack changes orders immediately.
 internal sealed class LandWarAI {
-	private const int OffensiveRadius = 12;
+	internal const int OffensiveRadius = 12;
 	private const int ReinforcementRadius = 6;
 	private const int MaxGroupSize = 8;
 	private readonly Player player;
 	private readonly List<(Tile target, List<MapUnit> group)> assaults = new();
 	private readonly List<MapUnit> troops;
 	private readonly List<MapUnit> guns;
+	private readonly List<MapUnit> threats;
 	private readonly HashSet<MapUnit> assigned = new();
 
 	internal static bool IsArtillery(UnitPrototype type) =>
@@ -36,6 +37,7 @@ internal sealed class LandWarAI {
 		var free = player.units.Where(CanMobilize).ToList();
 		guns = free.Where(u => IsArtillery(u.unitType)).ToList();
 		troops = free.Where(u => u.CanDefendOnLand() && !IsArtillery(u.unitType)).ToList();
+		threats = player.tileKnowledge.activeTiles.SelectMany(t => t.unitsOnTile).Where(VisibleThreat).ToList();
 	}
 
 	internal static async Task<HashSet<MapUnit>> Execute(Player player) {
@@ -43,9 +45,12 @@ internal sealed class LandWarAI {
 			return new();
 		}
 		var plan = new LandWarAI(player);
+		await plan.RecoverWounded();
 		await plan.DefendCities();
+		plan.Intercept();
 		await plan.Advance();
 		await plan.FireArtillery();
+		await plan.CoverArtillery();
 		foreach (var (target, group) in plan.assaults) {
 			await plan.Assault(target, group);
 		}
@@ -54,51 +59,140 @@ internal sealed class LandWarAI {
 
 	private void Assign(MapUnit unit) => PlayerAI.AssignForTurn(unit, assigned);
 
+	private void Hold(MapUnit unit) {
+		Assign(unit);
+		if (!unit.isFortified && unit.movementPoints.canMove) {
+			unit.Fortify();
+		}
+	}
+
 	private bool Available(MapUnit unit) => !assigned.Contains(unit) && !unit.unitType.immobile
 		&& unit.movementPoints.canMove && unit.CombatHitPoints() > 0;
 
 	private bool Enemy(Player other) => other != null && !other.isBarbarians && AtWar(player, other);
 
+	private bool VisibleThreat(MapUnit u) => Enemy(u.owner) && u.IsLandUnit()
+		&& !u.IsLoaded() && u.CanAttack() && u.IsVisibleTo(player);
+
 	internal static double Attack(MapUnit unit) =>
 		unit.Combatant(null, CombatRole.Attack).unitType.attack * unit.CombatHitPoints();
 
+	private static bool Wounded(MapUnit unit) => unit.CombatHitPoints() * 2 <= unit.CombatMaxHitPoints();
+
+	// Moving the first wave can reveal defenders that were hidden at turn start.
+	private bool Exposed(Tile tile) => tile.cityAtTile?.owner != player
+		&& tile.neighbors.Values.Any(t => player.tileKnowledge.isActiveTile(t) && t.unitsOnTile.Any(VisibleThreat));
+
+	private async Task RecoverWounded() {
+		foreach (var unit in troops.Where(Available).Where(u => Wounded(u)
+			|| (u.location.cityAtTile?.owner == player && u.CombatHitPoints() < u.CombatMaxHitPoints()))) {
+			if ((Exposed(unit.location) || unit.HealRateAt(unit.location) <= 0)
+				&& RetreatRoute(unit) is TilePath escape) {
+				await March(unit, escape);
+			}
+			// Rest costs a full turn without spending movement points.
+			Hold(unit);
+		}
+	}
+
+	// Find the nearest safe place where healing actually works. Prefer a city
+	// to an open tile at the same distance. Never retreat through a fight.
+	private TilePath RetreatRoute(MapUnit unit) {
+		Dictionary<Tile, Tile> previous = new() { [unit.location] = null };
+		List<Tile> frontier = [unit.location];
+		for (int depth = 0; depth < ReinforcementRadius && frontier.Count > 0; ++depth) {
+			List<Tile> next = new();
+			foreach (var (from, tile) in frontier.SelectMany(t => t.neighbors.Values, (from, tile) => (from, tile))) {
+				if (!Tile.IsTileValid(tile) || previous.ContainsKey(tile) || !tile.IsLand()
+					|| !player.tileKnowledge.isTileKnown(tile) || Exposed(tile)
+					|| (tile.OwningPlayer() is Player owner && Trespass.WouldTrespass(player, owner))
+					|| !unit.CanEnterPeacefully(tile, out var intent)
+					|| (intent != MapUnit.Intent.MoveFreely && tile.cityAtTile?.owner != player)) {
+					continue;
+				}
+				previous[tile] = from;
+				next.Add(tile);
+			}
+			Tile safe = next.Where(t => unit.HealRateAt(t) > 0)
+				.OrderByDescending(t => t.cityAtTile?.owner == player).ThenByDescending(unit.HealRateAt).FirstOrDefault();
+			if (safe != null) {
+				Stack<Tile> steps = new();
+				for (Tile t = safe; t != unit.location; t = previous[t]) {
+					steps.Push(t);
+				}
+				return new TilePath(safe, new Queue<Tile>(steps));
+			}
+			frontier = next;
+		}
+		return null;
+	}
+
 	private async Task DefendCities() {
-		var threats = player.tileKnowledge.activeTiles.SelectMany(t => t.unitsOnTile)
-			.Where(u => Enemy(u.owner) && u.IsLandUnit() && !u.IsLoaded() && u.CanAttack() && u.IsVisibleTo(player))
-			.ToList();
 		var needs = new List<(Tile city, int missing)>();
 		foreach (City city in player.cities) {
 			Tile home = city.location;
-			int enemies = threats.Count(u => u.location.continent == home.continent && u.location.DistanceTo(home) <= 2);
-			int desired = 1 + Math.Min(4, enemies);
-			int reserved = 0;
+			var nearby = threats.Where(u => u.location.continent == home.continent
+				&& u.location.DistanceTo(home) <= Math.Clamp(u.MaxMovementPoints(), 2, 4)).ToList();
+			var guards = home.unitsOnTile.Where(troops.Contains)
+				.OrderByDescending(u => u.DefensiveValue(null)).ThenBy(Attack).ToList();
+			double defense = guards.FirstOrDefault()?.DefensiveValue(null) ?? 0;
+			int desired = 1 + Math.Min(4, nearby.Count + (nearby.Sum(Attack) > 2 * defense ? 1 : 0));
 			// Reserve local guards everywhere before drawing on another city's surplus.
-			foreach (var guard in home.unitsOnTile.Where(troops.Contains)
-				.OrderByDescending(u => u.DefensiveValue(null)).ThenBy(Attack).Take(desired)) {
-				Assign(guard);
-				if (!guard.isFortified && guard.movementPoints.canMove) {
-					guard.Fortify();
-				}
-				++reserved;
+			foreach (var guard in guards.Take(desired)) {
+				Hold(guard);
 			}
-			if (desired > reserved) {
-				needs.Add((home, desired - reserved));
+			if (desired > guards.Count) {
+				needs.Add((home, desired - guards.Count));
 			}
 		}
 
 		foreach (var (city, missing) in needs.OrderByDescending(n => n.missing)) {
 			int sent = 0;
 			foreach (var unit in troops.Where(Available).Where(u => u.location.DistanceTo(city) <= ReinforcementRadius)
-				.OrderBy(u => u.location.DistanceTo(city)).ThenByDescending(u => u.unitType.defense)) {
+				.OrderBy(u => u.location.DistanceTo(city)).ThenByDescending(u => u.DefensiveValue(null)).ThenBy(Attack)) {
 				TilePath path = PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, city, unit);
 				if (path.PathLength() <= 0) {
 					continue;
 				}
-				Assign(unit);
+				Tile start = unit.location;
 				await March(unit, path);
+				if (unit.location == start) {
+					continue;
+				}
+				Hold(unit);
 				if (++sent == missing) {
 					break;
 				}
+			}
+		}
+	}
+
+	// Give reserves first refusal on visible raiders before distant cities
+	// claim them. Use the same bombardment and strength checks as for a siege.
+	private void Intercept() {
+		var raids = threats.Where(u => !u.location.HasCity()).GroupBy(u => u.location)
+			.OrderByDescending(g => g.Key.neighbors.Values.Any(t => t.cityAtTile?.owner == player))
+			.ThenByDescending(g => g.Key.OwningPlayer() == player).ThenByDescending(g => g.Sum(Attack))
+			.ThenBy(g => g.Key.XCoordinate).ThenBy(g => g.Key.YCoordinate);
+		foreach (var raid in raids) {
+			Tile target = raid.Key;
+			if (target.OwningPlayer() is Player owner && Trespass.WouldTrespass(player, owner)) {
+				continue;
+			}
+			var candidates = troops.Where(Available).Where(u => u.location.DistanceTo(target) == 1
+				&& u.CanAttack() && u.CanAttackThisTurn() && u.CanEnter(target))
+				.OrderByDescending(Attack).ThenBy(u => target.HasRiverCrossing(target.DirectionTo(u.location)));
+			var group = new List<MapUnit>();
+			// Leave reserves for other raids once this one is outmatched.
+			foreach (var unit in candidates.Take(MaxGroupSize)) {
+				group.Add(unit);
+				Assign(unit);
+				if (group.Count >= raid.Count() && group.Sum(Attack) >= 1.5 * Resistance(player, target, group[0])) {
+					break;
+				}
+			}
+			if (group.Count > 0) {
+				assaults.Add((target, group));
 			}
 		}
 	}
@@ -107,8 +201,9 @@ internal sealed class LandWarAI {
 		if (!player.tileKnowledge.isActiveTile(target)) {
 			return 6; // Assume one healthy early defender until we see the city.
 		}
+		TileDirection? direction = attacker?.location.DistanceTo(target) == 1 ? attacker.location.DirectionTo(target) : null;
 		return target.UnitsVisibleTo(player).Where(u => AtWar(player, u.owner) && !u.IsLoaded() && u.CanDefendOnLand())
-			.Sum(u => u.DefensiveValue(attacker));
+			.Sum(u => u.DefensiveValue(attacker, direction));
 	}
 
 	private async Task Advance() {
@@ -122,7 +217,8 @@ internal sealed class LandWarAI {
 		var targets = player.tileKnowledge.knownTiles.Where(t => Enemy(t.cityAtTile?.owner))
 			.Select(t => (tile: t, distance: attackers.Min(u => u.location.DistanceTo(t))))
 			.Where(t => t.distance <= OffensiveRadius)
-			.OrderBy(t => t.distance + Resistance(player, t.tile, null) / 6)
+			.OrderByDescending(t => t.tile.cityAtTile.id == player.campaign?.Objective)
+			.ThenBy(t => t.distance + Resistance(player, t.tile, null) / 6)
 			.ThenBy(t => t.tile.XCoordinate).ThenBy(t => t.tile.YCoordinate).ToList();
 
 		foreach (var (target, _) in targets) {
@@ -203,6 +299,9 @@ internal sealed class LandWarAI {
 	// Roads can carry the whole group several tiles in one move.
 	private async Task FollowInfantry(MapUnit gun) {
 		foreach (var (city, group) in assaults) {
+			if (!city.HasCity()) {
+				continue;
+			}
 			int distance = gun.location.DistanceTo(city);
 			var positions = group.Where(u => u.CombatHitPoints() > 0).Select(u => u.location).Distinct()
 				.Where(t => t.DistanceTo(city) < distance && t.DistanceTo(gun.location) <= ReinforcementRadius)
@@ -228,18 +327,90 @@ internal sealed class LandWarAI {
 		}
 	}
 
-	private async Task Assault(Tile target, List<MapUnit> group) {
-		var ready = group.Where(u => u.CombatHitPoints() > 0 && u.movementPoints.canMove && u.CanAttackThisTurn()
-			&& u.location.DistanceTo(target) == 1 && u.CanEnter(target)).OrderByDescending(Attack).ToList();
-		if (ready.Count == 0 || !player.tileKnowledge.isActiveTile(target)
-			|| ready.Sum(Attack) < Resistance(player, target, ready[0])) {
+	// A battery can be captured the moment its last escort attacks. Bring
+	// up a free defender, or keep one member of the assault back as cover.
+	private async Task CoverArtillery() {
+		if (guns.Count == 0) {
 			return;
 		}
-		foreach (var unit in ready) {
-			if (!Enemy(target.cityAtTile?.owner)) {
+		var committed = assaults.SelectMany(a => a.group, (a, u) => (unit: u, a.group))
+			.ToDictionary(order => order.unit, order => order.group);
+		foreach (Tile battery in guns.Select(g => g.location).Distinct().Where(Exposed)) {
+			var local = battery.unitsOnTile.Where(troops.Contains).ToList();
+			if (local.Any(u => assigned.Contains(u) && !committed.ContainsKey(u))) {
+				continue;
+			}
+			MapUnit guard = null;
+			foreach (var escort in troops.Where(Available).Where(u => u.location.DistanceTo(battery) <= 2)
+				.OrderBy(u => u.location.DistanceTo(battery)).ThenByDescending(u => u.DefensiveValue(null))) {
+				if (escort.location != battery) {
+					var route = PathingAlgorithmChooser.GetAlgorithm(escort).PathFrom(escort.location, battery, escort);
+					if (route.PathCost(player, escort.location, escort.MaxMovementPoints(), escort.movementPoints.remaining, escort) != 1) {
+						continue;
+					}
+					await March(escort, route);
+				}
+				if (escort.location == battery) {
+					guard = escort;
+					break;
+				}
+			}
+			if (guard == null) {
+				guard = local.Where(committed.ContainsKey).OrderBy(Attack).ThenByDescending(u => u.DefensiveValue(null)).FirstOrDefault();
+				if (guard == null) {
+					continue;
+				}
+				committed[guard].Remove(guard);
+			}
+			Hold(guard);
+		}
+	}
+
+	private async Task Assault(Tile target, List<MapUnit> group) {
+		if (!player.tileKnowledge.isActiveTile(target)) {
+			return;
+		}
+		bool siege = target.HasCity();
+		var ready = group.Where(u => u.CombatHitPoints() > 0 && !Wounded(u) && u.movementPoints.canMove
+			&& u.CanAttackThisTurn() && u.location.DistanceTo(target) == 1 && u.CanEnter(target))
+			.OrderByDescending(Attack).ThenBy(u => target.HasRiverCrossing(target.DirectionTo(u.location))).ToList();
+		// Even an overwhelming attacker can only remove one defender per
+		// order. Let the rest of the column arrive before storming the city.
+		if (siege && ready.Count < group.Count && ready.Count < target.UnitsVisibleTo(player)
+			.Count(u => Enemy(u.owner) && !u.IsLoaded() && u.CanDefendOnLand())) {
+			foreach (var unit in ready) {
+				Hold(unit);
+			}
+			return;
+		}
+		for (int i = 0; i < ready.Count; ++i) {
+			MapUnit unit = ready[i];
+			if (siege ? !Enemy(target.cityAtTile?.owner) : !target.UnitsVisibleTo(player).Any(u => Enemy(u.owner))) {
+				break;
+			}
+			// A defender can survive, retreat, or promote. Recheck the balance
+			// after every fight instead of sacrificing the rest of the stack.
+			if (ready.Skip(i).Sum(Attack) < Resistance(player, target, unit)) {
+				foreach (var reserve in ready.Skip(i)) {
+					Hold(reserve);
+				}
 				break;
 			}
 			await unit.Move(unit.location.DirectionTo(target));
+			if (siege && target.cityAtTile?.owner == player) {
+				// Don't leave the (often wounded) victor alone until next
+				// turn. Only use fresh members of this assault, never escorts.
+				int reinforcements = target.neighbors.Values.Count(t => player.tileKnowledge.isActiveTile(t)
+					&& t.unitsOnTile.Any(VisibleThreat)) > 0 ? 2 : 1;
+				foreach (var reserve in ready.Skip(i + 1).OrderByDescending(u => u.DefensiveValue(null))
+					.ThenBy(Attack).Take(reinforcements)) {
+					if (reserve.CanEnterPeacefully(target)) {
+						await reserve.Move(reserve.location.DirectionTo(target));
+						Hold(reserve);
+					}
+				}
+				break;
+			}
 		}
 	}
 }

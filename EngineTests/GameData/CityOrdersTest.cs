@@ -88,6 +88,54 @@ public class CityOrdersTest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public void ReplacingASlotValidatesTheResultBeforeChangingTheQueue() {
+		var wealth = game.Inflows.First();
+		city.SetStoredShields(4);
+		Assert.True(city.SetProductionOrder(game, 0, warrior));
+		Assert.True(city.SetProductionOrder(game, 1, warrior));
+		Assert.True(city.SetProductionOrder(game, 2, wealth));
+		Assert.True(city.SetProductionOrder(game, 0, improvement));
+		Assert.True(city.SetProductionOrder(game, 0, improvement));
+		Assert.False(city.SetProductionOrder(game, 1, improvement));
+		Assert.False(city.SetProductionOrder(game, 0, wealth));
+		Assert.False(city.SetProductionOrder(game, 3, warrior));
+		Assert.False(city.SetProductionOrder(game, 4, warrior));
+		Assert.False(city.SetProductionOrder(game, -1, warrior));
+		Assert.Equal(new IProducible[] { improvement, warrior, wealth }, city.ProductionQueue);
+		Assert.True(city.SetProductionOrder(game, 2, warrior));
+		Assert.True(city.QueueProduction(game, warrior));
+		Assert.Equal(4, city.shieldsStored);
+		Finish();
+		Assert.Same(improvement, city.itemBeingProduced);
+	}
+
+	[Fact]
+	public void ClearingFutureOrdersPreservesTheCurrentProjectAndCitySettings() {
+		city.SetGovernor(game, GovernorFocus.Growth);
+		Assert.True(city.SetRallyPoint(target));
+		city.SetStoredShields(4);
+		city.QueueProduction(game, improvement);
+		city.SaveProductionPlan();
+		city.ClearProductionQueue();
+		Assert.Empty(city.ProductionQueue);
+		Assert.Same(warrior, city.itemBeingProduced);
+		Assert.Equal(4, city.shieldsStored);
+		Assert.Equal(GovernorFocus.Growth, city.Governor);
+		Assert.Same(target, city.RallyPoint);
+		Assert.True(city.ApplyProductionPlan(game));
+		Assert.Same(improvement, Assert.Single(city.ProductionQueue));
+	}
+
+	[Fact]
+	public void OnlyTheCurrentProjectCanUseShieldsAlreadyInTheBox() {
+		int fromScratch = city.TurnsToProduce(warrior);
+		Assert.InRange(fromScratch, 2, int.MaxValue - 1);
+		city.SetStoredShields(player.ShieldCost(warrior) - 1);
+		Assert.Equal(1, city.TurnsToProduce(warrior));
+		Assert.Equal(fromScratch, city.TurnsToProduce(warrior, useStoredShields: false));
+	}
+
+	[Fact]
 	public void SkipsAnOrderThatBecameUnavailable() {
 		city.QueueProduction(game, improvement);
 		city.QueueProduction(game, warrior);
@@ -99,6 +147,7 @@ public class CityOrdersTest : IClassFixture<SaveGameFixture>, System.IDisposable
 
 	[Fact]
 	public void OrdersAndTemplateRoundTripAndResolveAgainstLoadedRules() {
+		Assert.Equal(game.turn, city.foundedTurn);
 		city.QueueProduction(game, improvement);
 		city.QueueProduction(game, warrior);
 		city.SaveProductionPlan();
@@ -107,6 +156,7 @@ public class CityOrdersTest : IClassFixture<SaveGameFixture>, System.IDisposable
 		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(fixture.behaviors);
 		EngineStorage.InitializeGameDataForTests(loaded);
 		var restored = loaded.cities.Single(c => c.id == city.id);
+		Assert.Equal(city.foundedTurn, restored.foundedTurn);
 		Assert.Same(loaded.Buildings.Single(b => b.name == improvement.name), restored.ProductionQueue[0]);
 		Assert.Same(restored.itemBeingProduced, restored.ProductionQueue[1]);
 		Assert.Equal(GovernorFocus.Commerce, restored.Governor);

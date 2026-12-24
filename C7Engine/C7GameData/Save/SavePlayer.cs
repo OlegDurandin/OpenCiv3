@@ -45,6 +45,7 @@ namespace C7GameData.Save {
 		// name.
 		public string eraCivilopediaName;
 
+		public CampaignPlan campaign;
 		public int turnsUntilPriorityReevaluation = 0;
 
 		// The values of the science/happiness/tax sliders (tax is implicit)
@@ -115,6 +116,7 @@ namespace C7GameData.Save {
 				scienceRate = scienceRate,
 				taxRate = taxRate,
 				gold = gold,
+				campaign = campaign,
 				turnsUntilPriorityReevaluation = turnsUntilPriorityReevaluation,
 				inAnarchyUntilTurn = inAnarchyUntilTurn,
 				goldenAgeEnds = goldenAgeEnds,
@@ -186,6 +188,7 @@ namespace C7GameData.Save {
 			// TODO: this should be computed by looking at cities defined in the save
 			// so that adding cities in the save structure doesn't require updating this value
 			tileKnowledge = player.tileKnowledge.AllKnownTiles().ConvertAll(tile => new TileLocation(tile));
+			campaign = player.campaign;
 			turnsUntilPriorityReevaluation = player.turnsUntilPriorityReevaluation;
 			knownTechs = player.knownTechs;
 			currentlyResearchedTech = player.currentlyResearchedTech;

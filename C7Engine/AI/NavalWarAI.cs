@@ -14,6 +14,7 @@ internal sealed class NavalWarAI {
 	private readonly HashSet<MapUnit> assigned;
 	private readonly List<Tile> ports;
 	private readonly List<Tile> targets;
+	private readonly Player prospectiveEnemy;
 	private readonly List<(MapUnit ship, Tile beach)> landings = new();
 
 	internal static bool Transport(UnitPrototype type) => type.IsSeaUnit() && type.capacity > 0
@@ -26,11 +27,34 @@ internal sealed class NavalWarAI {
 		player.tileKnowledge.knownTiles.Where(t => t.cityAtTile is City city && !city.owner.isBarbarians
 			&& AtWar(player, city.owner));
 
-	private NavalWarAI(Player player, HashSet<MapUnit> assigned) {
+	private NavalWarAI(Player player, HashSet<MapUnit> assigned, Tile preview = null) {
 		this.player = player;
 		this.assigned = assigned;
 		ports = player.cities.Select(c => c.location).Where(t => t.NeighborsOcean()).ToList();
-		targets = KnownTargets(player).ToList();
+		targets = preview == null ? KnownTargets(player).ToList() : [preview];
+		prospectiveEnemy = preview?.cityAtTile?.owner;
+	}
+
+	// Preview the same sea lanes and beaches that the invasion will use, allowing
+	// entry into the future enemy's waters only in this hypothetical search.
+	internal static bool CanInvade(City port, Tile target, UnitPrototype type, List<MapUnit> wave = null) {
+		if (!Transport(type) || type.capacity < 2 || type.immobile) {
+			return false;
+		}
+		var ship = type.GetInstance(ID.None(type.name), type, port.owner, location: port.location);
+		return new NavalWarAI(port.owner, new(), target).Landing(ship, wave ?? []).path != null;
+	}
+
+	internal static async Task<bool> GatherTransport(City port, Tile target, HashSet<MapUnit> assigned) {
+		var fleet = new NavalWarAI(port.owner, assigned);
+		foreach (var ship in port.owner.units.Where(u => Transport(u.unitType) && u.IsEmpty() && !u.unitType.immobile)
+			.OrderBy(u => u.location.DistanceTo(port.location))) {
+			if (CanInvade(port, target, ship.unitType) && fleet.Route(ship, [port.location]) is TilePath route) {
+				await fleet.Sail(ship, route);
+				return true;
+			}
+		}
+		return false;
 	}
 
 	internal static async Task Execute(Player player, HashSet<MapUnit> assigned) {
@@ -61,7 +85,7 @@ internal sealed class NavalWarAI {
 
 	private void Assign(MapUnit unit) => PlayerAI.AssignForTurn(unit, assigned);
 
-	private bool MayEnter(Tile tile) => tile.OwningPlayer() is not Player owner || !Trespass.WouldTrespass(player, owner);
+	private bool MayEnter(Tile tile) => tile.OwningPlayer() is not Player owner || owner == prospectiveEnemy || !Trespass.WouldTrespass(player, owner);
 
 	// A single breadth-first search finds the nearest reachable member of a set
 	// of ports, landing stations or enemy ships. A loaded ship's Unload intent
@@ -128,7 +152,8 @@ internal sealed class NavalWarAI {
 		bool marines = cargo.Count == 0
 			? player.units.Any(u => u.unitType.amphibious && !assigned.Contains(u) && LandWarAI.CanMobilize(u))
 			: cargo.All(u => u.unitType.amphibious);
-		foreach (Tile city in targets.OrderBy(t => ship.location.DistanceTo(t))) {
+		foreach (Tile city in targets.OrderByDescending(t => t.cityAtTile.id == player.campaign?.Objective)
+			.ThenBy(t => ship.location.DistanceTo(t))) {
 			bool local = ship.location.IsLand() ? city.continent == ship.location.continent
 				: ports.Count > 0 && ports.All(p => p.continent == city.continent);
 			if (local) {
@@ -145,6 +170,10 @@ internal sealed class NavalWarAI {
 				foreach (Tile water in beach.neighbors.Values.Where(t => Tile.IsTileValid(t) && t.IsWater())) {
 					stations.TryAdd(water, beach);
 				}
+			}
+			if (city.cityAtTile.id == player.campaign?.Objective && stations.Count > 0
+				&& Route(ship, stations.Keys.ToHashSet()) is TilePath priority) {
+				return (priority, stations[priority.destination]);
 			}
 		}
 		TilePath path = Route(ship, stations.Keys.ToHashSet());

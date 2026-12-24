@@ -1,0 +1,253 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using C7Engine.Pathing;
+using C7GameData;
+using Serilog;
+using static C7GameData.PlayerRelationship;
+
+namespace C7Engine.AI.StrategicAI;
+
+// A campaign names one enemy, one city and the friendly city from which to
+// attack. Choices are periodic, but the decision to go to war is checked every turn.
+internal static class CampaignAI {
+	private const int PreparationLimit = 15;
+	private const int ObjectiveLimit = 20;
+	private const int RecruitRadius = 8;
+
+	internal static void Review(Player us, GameData game) {
+		if (us.isHuman || us.isBarbarians || us.defeated || !us.isIncludedInGame) {
+			return;
+		}
+		CampaignPlan plan = us.campaign;
+		if (plan == null && us.turnsUntilPriorityReevaluation > 0) {
+			return;
+		}
+		if (plan != null) {
+			Player enemy = game.GetPlayer(plan.Enemy);
+			City target = enemy?.cities.Find(c => c.id == plan.Objective);
+			City muster = us.cities.Find(c => c.id == plan.Muster);
+			if (target == null || muster == null || !us.tileKnowledge.isTileKnown(target.location)) {
+				us.campaign = null;
+				return;
+			}
+			if (plan.Launched) {
+				// A stalled attack must eventually give way to nearer, weaker targets.
+				// Releasing the objective leaves the ordinary wartime orders in charge.
+				if (!TryGetRelationship(us, enemy, out var war) || !war.AtWar()
+					|| game.turn - war.warStartTurn >= ObjectiveLimit) {
+					us.campaign = null;
+				}
+				return;
+			}
+			if (!CanCampaign(us, game) || !CanTarget(us, enemy, game) || game.turn - plan.Started > PreparationLimit) {
+				us.campaign = null;
+				return;
+			}
+			double odds = Odds(us, enemy, game);
+			if (odds < 0.85) {
+				us.campaign = null;
+				return;
+			}
+			if (game.turn - plan.Started < 5 - us.civilization.aggression
+				|| odds < RequiredOdds(us) || !Ready(us, muster, target, plan.Overseas)) {
+				return;
+			}
+			us.campaign = plan with { Launched = true };
+			us.DeclareWarOn(enemy, game.turn);
+			new MsgWarDeclarationNotification(us, enemy).send();
+			return;
+		}
+
+		if (!CanCampaign(us, game) || game.turn < 45 - 5 * us.civilization.aggression) {
+			return;
+		}
+		// Prefer settling open land early. Aggressive leaders switch sooner.
+		if (game.turn < 100 - 15 * us.civilization.aggression && UtilityCalculations.CalculateAvailableLandScore(us) > 0) {
+			return;
+		}
+		us.campaign = Choose(us, game);
+		if (us.campaign != null) {
+			Log.Information("{Player} prepares for war against {Enemy} from {Muster} to take {Objective}",
+				us, us.campaign.Enemy, us.campaign.Muster, us.campaign.Objective);
+		}
+	}
+
+	private static bool CanCampaign(Player us, GameData game) =>
+		us.cities.Count >= 2 && !us.government.transitionType && !IsInAnyWar(us, game.players)
+		&& us.gold + 3L * us.CalculateGoldPerTurn() >= 0;
+
+	private static bool CanTarget(Player us, Player enemy, GameData game) =>
+		enemy.isIncludedInGame && !enemy.isBarbarians && TryGetRelationship(us, enemy, out var relation)
+		&& !relation.AtWar() && !game.AreInLockedPeace(us, enemy)
+		&& Treaties.AgreementsBrokenByWar(us, enemy, game.turn, false) == 0
+		&& !relation.multiTurnDeals.Any(d => d.TurnsRemaining(game.turn) > 0)
+		&& Attitude.Of(us, enemy, game) != Attitude.Band.Gracious;
+
+	// Use the military advisor's aggregate assessment, including known partners
+	// that would intervene. Only visible defenders count towards local resistance.
+	private static double Odds(Player us, Player enemy, GameData game) {
+		double opposition = enemy.CalculateMilitaryStrength();
+		foreach (Player partner in game.GetKnownRivals(us)) {
+			if (partner != enemy && Treaties.Has(partner, enemy, DealSubType.MutualProtectionPact)
+				&& !Treaties.Has(partner, us, DealSubType.MutualProtectionPact) && !game.AreInLockedPeace(us, partner)) {
+				opposition += partner.CalculateMilitaryStrength();
+			}
+		}
+		return us.CalculateMilitaryStrength() / opposition;
+	}
+
+	private static double RequiredOdds(Player us) => 1.15 - 0.1 * us.civilization.aggression;
+
+	private static CampaignPlan Choose(Player us, GameData game) {
+		var options = new List<(City muster, City target, double score, bool overseas)>();
+		foreach (Player enemy in game.GetKnownRivals(us).Where(p => CanTarget(us, p, game))) {
+			double odds = Odds(us, enemy, game);
+			if (odds < RequiredOdds(us) - 0.15) {
+				continue;
+			}
+			double appeal = 8 * Math.Log2(Math.Min(odds, 4))
+				+ Math.Clamp(Attitude.Points(us, enemy, game), -8, 8) + 2 * us.civilization.aggression;
+			foreach (var target in enemy.cities.Where(c => us.tileKnowledge.isTileKnown(c.location))) {
+				double value = appeal + (target.capital ? 3 : 0) - LandWarAI.Resistance(us, target.location, null) / 4;
+				foreach (City muster in us.cities) {
+					bool overseas = target.location.continent != muster.location.continent;
+					int distance = muster.location.DistanceTo(target.location);
+					if (overseas ? distance > 25 || !muster.location.NeighborsOcean() : distance > LandWarAI.OffensiveRadius) {
+						continue;
+					}
+					double score = value - distance - (overseas ? 4 : 0);
+					if (score >= -15) {
+						options.Add((muster, target, score, overseas));
+					}
+				}
+			}
+		}
+
+		foreach (var (muster, target, _, overseas) in options.OrderByDescending(c => c.score).Take(12)) {
+			if (overseas) {
+				var ships = us.units.Select(u => u.unitType).Concat(muster.ListProductionOptions(game).OfType<UnitPrototype>());
+				if (!ships.Where(NavalWarAI.Transport).Distinct().Any(t => NavalWarAI.CanInvade(muster, target.location, t))) {
+					continue;
+				}
+			} else if (!LandRoute(us, muster.location, target)) {
+				continue;
+			}
+			return new(target.owner.id, target.id, muster.id, game.turn, overseas);
+		}
+		return null;
+	}
+
+	// Check the known approach before declaring war. Standard movement correctly
+	// disallows entering the future opponent's territory while still at peace.
+	private static bool LandRoute(Player us, Tile from, City target) {
+		HashSet<Tile> seen = [from];
+		Queue<Tile> open = new();
+		open.Enqueue(from);
+		while (open.TryDequeue(out Tile tile)) {
+			foreach (Tile next in tile.neighbors.Values) {
+				if (!Tile.IsTileValid(next) || !seen.Add(next) || !us.tileKnowledge.isTileKnown(next)
+					|| !next.IsLand() || next.overlayTerrainType.impassable) {
+					continue;
+				}
+				if (next == target.location) {
+					return true;
+				}
+				if (next.cityAtTile is City city && city.owner != us) {
+					continue;
+				}
+				if (next.OwningPlayer() is Player owner && owner != target.owner && Trespass.WouldTrespass(us, owner)) {
+					continue;
+				}
+				open.Enqueue(next);
+			}
+		}
+		return false;
+	}
+
+	private static bool AssaultUnit(MapUnit u) => LandWarAI.CanMobilize(u) && u.CanDefendOnLand()
+		&& !u.unitType.immobile && u.CanAttack() && (u.IsArmy() || u.unitType.attack >= u.unitType.defense);
+
+	private static MapUnit Guard(Tile tile, Player us) => tile.unitsOnTile
+		.Where(u => u.owner == us && LandWarAI.CanMobilize(u) && u.CanDefendOnLand())
+		.OrderByDescending(u => u.DefensiveValue(null)).ThenBy(LandWarAI.Attack).FirstOrDefault();
+
+	private static bool Ready(Player us, City muster, City target, bool overseas) {
+		Tile start = muster.location;
+		MapUnit guard = Guard(start, us);
+		var force = start.unitsOnTile.Where(u => u.owner == us && u != guard && AssaultUnit(u)
+			&& u.movementPoints.canMove && u.CombatHitPoints() * 2 > u.CombatMaxHitPoints())
+			.OrderByDescending(LandWarAI.Attack).ToList();
+		double resistance = Math.Max(6, LandWarAI.Resistance(us, target.location, null));
+		if (!overseas) {
+			return force.Count >= 3 && force.Take(8).Sum(LandWarAI.Attack) >= resistance
+				&& LandRoute(us, start, target);
+		}
+		foreach (var ship in start.unitsOnTile.Where(u => u.owner == us && NavalWarAI.Transport(u.unitType)
+			&& u.IsEmpty() && u.movementPoints.canMove)) {
+			var wave = force.Where(u => !u.IsArmy() && u.GetTransportsToBoard(start).Contains(ship))
+				.Take(ship.FreeCapacity()).ToList();
+			if (wave.Count >= 2 && wave.Sum(LandWarAI.Attack) >= resistance && NavalWarAI.CanInvade(muster, target.location, ship.unitType, wave)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// Waiting for a long civilian project to finish can outlast preparation.
+	// Keep wonders, queued projects and builds that are about to finish intact.
+	private static void OrderTransport(City city, Tile target) {
+		if (city.ProductionQueue.Count > 0 || Guard(city.location, city.owner) == null
+			|| (city.itemBeingProduced is Building b && (b.IsGreatWonder() || b.isSmallWonder))
+			|| (city.itemBeingProduced is UnitPrototype u && NavalWarAI.Transport(u))
+			|| (city.shieldsStored > 0 && city.TurnsUntilProductionFinished() <= 2)) {
+			return;
+		}
+		var ship = city.ListProductionOptions(EngineStorage.gameData).OfType<UnitPrototype>()
+			.Where(t => NavalWarAI.Transport(t) && NavalWarAI.CanInvade(city, target, t))
+			.OrderBy(city.TurnsToProduce).ThenByDescending(t => t.capacity).FirstOrDefault();
+		if (ship != null) {
+			city.SetItemBeingProduced(ship);
+		}
+	}
+
+	internal static async Task Muster(Player us, HashSet<MapUnit> assigned) {
+		if (us.isHuman || us.campaign is not { Launched: false } plan || IsInAnyWar(us, EngineStorage.gameData.players)) {
+			return;
+		}
+		City muster = us.cities.Find(c => c.id == plan.Muster);
+		City target = EngineStorage.gameData.GetPlayer(plan.Enemy)?.cities.Find(c => c.id == plan.Objective);
+		if (muster == null || target == null) {
+			return;
+		}
+		if (plan.Overseas && !await NavalWarAI.GatherTransport(muster, target.location, assigned)) {
+			OrderTransport(muster, target.location);
+		}
+		Tile start = muster.location;
+		var guards = us.cities.Select(c => Guard(c.location, us)).OfType<MapUnit>().ToHashSet();
+		foreach (var guard in guards) {
+			PlayerAI.AssignForTurn(guard, assigned);
+			if (!guard.isFortified && guard.movementPoints.canMove) {
+				guard.Fortify();
+			}
+		}
+		int remaining = plan.Overseas ? 4 : 6;
+		foreach (var unit in us.units.Where(u => !assigned.Contains(u) && AssaultUnit(u)
+			&& (!plan.Overseas || u.IsLoadable() && !u.IsArmy()) && u.location.continent == start.continent
+			&& u.location.DistanceTo(start) <= RecruitRadius)
+			.OrderBy(u => u.location.DistanceTo(start)).ThenByDescending(LandWarAI.Attack)) {
+			if (unit.location != start) {
+				var path = PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, start, unit);
+				if (path.PathLength() <= 0) {
+					continue;
+				}
+				await LandWarAI.March(unit, path);
+			}
+			PlayerAI.AssignForTurn(unit, assigned);
+			if (--remaining == 0) {
+				break;
+			}
+		}
+	}
+}

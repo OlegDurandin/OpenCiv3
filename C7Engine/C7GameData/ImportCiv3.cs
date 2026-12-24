@@ -643,6 +643,10 @@ namespace C7GameData {
 				if (artName != null) {
 					civ.leaderArtFile = artName;
 				}
+				if (!civ.isBarbarian && theBiq.RaceEra != null) {
+					civ.leaderFlics = Enumerable.Range(0, theBiq.RaceEra.GetLength(1))
+						.Select(era => theBiq.RaceEra[i, era].ForwardFilename).ToArray();
+				}
 
 				save.Civilizations.Add(civ);
 				i++;

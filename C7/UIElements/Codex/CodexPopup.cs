@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using C7Engine;
 using C7GameData;
 using Godot;
@@ -87,6 +88,7 @@ public partial class CodexPopup : Popup {
 	private readonly Dictionary<CodexSection, List<CodexArticle>> articlesBySection = new();
 
 	private Control pageLayer;
+	private TextureRect backgroundArt;
 	private ColorRect nameBarFallback;
 	private TextureRect nameBar;
 	private Label nameLabel;
@@ -106,9 +108,6 @@ public partial class CodexPopup : Popup {
 	private readonly List<Page> history = new();
 	private int historyIndex = -1;
 	private Page current = new(PageKind.Main, null, null, false);
-
-	private RichTextLabel articleLabel;
-	private bool articleIsMarkdown;
 
 	public CodexPopup() {
 		// Shown via PopupOverlay.ShowPopup, which reads these before _Ready.
@@ -387,7 +386,7 @@ public partial class CodexPopup : Popup {
 	}
 
 	private void ToggleDescription() {
-		if (current.Kind != PageKind.Entry || current.Article.Pages.Count < 2) {
+		if (current.Kind != PageKind.Entry || !HasDetails(current.Article)) {
 			return;
 		}
 		Page toggled = current with { Description = !current.Description };
@@ -397,6 +396,9 @@ public partial class CodexPopup : Popup {
 		DrawPage(toggled);
 	}
 
+	private static bool HasDetails(CodexArticle entry) => entry != null &&
+		(entry.Links != null || (entry.HasDescription && !string.IsNullOrEmpty(entry.Body)));
+
 	// ---- Drawing pages ----
 
 	private void DrawPage(Page page) {
@@ -404,10 +406,15 @@ public partial class CodexPopup : Popup {
 		ClearPage();
 
 		CodexArticle entry = page.Article;
+		var sheet = entry?.Links != null && !page.Description && backgroundArt != null
+			? TryLoadTexture("codex.technology") : null;
+		if (backgroundArt != null) {
+			backgroundArt.Texture = sheet ?? TryLoadTexture("codex.background");
+		}
 		CodexSection? section = entry?.Section ?? page.Section;
 		BarColor bar = page.Kind == PageKind.Main || page.Kind == PageKind.Index
 			? BarColor.Red
-			: BarColorOf(section.Value);
+			: entry?.Links != null ? BarColor.Grey : BarColorOf(section.Value);
 
 		nameBar.Texture = BarTexture(bar);
 		nameBarFallback.Visible = nameBar.Texture == null;
@@ -433,9 +440,9 @@ public partial class CodexPopup : Popup {
 		previousButton.Disabled = page.Kind == PageKind.Main || page.Kind == PageKind.Index;
 		nextButton.Disabled = page.Kind == PageKind.Main || page.Kind == PageKind.Index;
 
-		bool hasDescription = entry != null && entry.Pages.Count > 1;
-		descriptionButton.Visible = hasDescription;
+		descriptionButton.Visible = HasDetails(entry);
 		descriptionLabel.Text = page.Description ? Tr("Effects") : Tr("Description");
+		descriptionButton.TooltipText = descriptionLabel.Text;
 
 		char? letter = entry != null && !string.IsNullOrEmpty(entry.Name)
 			? char.ToUpperInvariant(entry.Name[0])
@@ -456,7 +463,11 @@ public partial class CodexPopup : Popup {
 				DrawIndex();
 				break;
 			case PageKind.Entry:
-				DrawEntry(entry, page.Description);
+				if (entry.Links != null && !page.Description) {
+					DrawTechnology(entry, sheet != null);
+				} else {
+					DrawEntry(entry, page.Description);
+				}
 				break;
 		}
 	}
@@ -611,13 +622,13 @@ public partial class CodexPopup : Popup {
 		pageLayer.AddChild(scroll);
 
 		VBoxContainer content = new() {
-			CustomMinimumSize = new Vector2(TextWidth, 0),
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
 		};
 		content.AddThemeConstantOverride("separation", 6);
 		scroll.AddChild(content);
 
-		if (!description && entry.HasStats) {
+		string text = description ? entry.Description : entry.Body ?? entry.Description;
+		if ((!description || entry.Links != null) && entry.HasStats) {
 			Label stats = new() {
 				Text = string.Join("\n", entry.StatLines),
 				AutowrapMode = TextServer.AutowrapMode.Word,
@@ -625,29 +636,29 @@ public partial class CodexPopup : Popup {
 			stats.AddThemeFontSizeOverride("font_size", BodyFontSize);
 			stats.AddThemeColorOverride("font_color", BodyTextColor);
 			content.AddChild(stats);
-			if (entry.HasPages) {
+			if (!string.IsNullOrWhiteSpace(text)) {
 				content.AddChild(new HSeparator());
 			}
 		}
 
-		if (entry.HasPages) {
-			articleLabel = CreateArticleLabel();
+		if (!string.IsNullOrWhiteSpace(text)) {
+			RichTextLabel articleLabel = CreateArticleLabel(text);
 			articleLabel.FitContent = true;
 			articleLabel.ScrollActive = false;
 			articleLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 			articleLabel.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-			SetArticleText(description && entry.Pages.Count > 1 ? entry.Pages[1] : entry.Pages[0]);
 			content.AddChild(articleLabel);
 		}
 	}
 
-	private RichTextLabel CreateArticleLabel() {
+	private RichTextLabel CreateArticleLabel(string text) {
 		GDScript markdownScript = ResourceLoader.Load<GDScript>("res://addons/markdownlabel/addons/markdownlabel/markdownlabel.gd");
 		RichTextLabel label = null;
+		bool articleIsMarkdown = false;
 		if (markdownScript != null) {
 			try {
 				label = markdownScript.New().As<RichTextLabel>();
-				// Do not let the markdown renderer open key:/URLs; navigation is a later phase.
+				// Imported links stay inside the Codex.
 				label.Set("automatic_links", false);
 				articleIsMarkdown = true;
 			} catch (Exception) {
@@ -657,7 +668,6 @@ public partial class CodexPopup : Popup {
 
 		if (label == null) {
 			label = new RichTextLabel();
-			articleIsMarkdown = false;
 		}
 
 		// RichTextLabel uses a separate theme font size per style, and MarkdownLabel
@@ -670,14 +680,45 @@ public partial class CodexPopup : Popup {
 		label.BbcodeEnabled = true;
 		label.TabSize = 5;
 		label.AddThemeColorOverride("default_color", BodyTextColor);
+		// Key names may contain underscores, which the Markdown parser
+		// would otherwise turn into emphasis across consecutive links.
+		var keys = new List<string>();
+		text = Regex.Replace(text, @"\[([^\]]+)\]\(key:([^)]+)\)", match => {
+			keys.Add(match.Groups[2].Value);
+			return $"[url={keys.Count - 1}][color=#1348c5]{match.Groups[1].Value}[/color][/url]";
+		});
+		label.MetaClicked += meta => {
+			if (int.TryParse(meta.AsString(), out int index) && index >= 0 && index < keys.Count) {
+				OpenArticleLink(keys[index].Trim());
+			}
+		};
+		if (articleIsMarkdown) {
+			label.Set("markdown_text", text);
+		} else {
+			label.Text = text;
+		}
 		return label;
 	}
 
-	private void SetArticleText(string text) {
-		if (articleIsMarkdown) {
-			articleLabel.Set("markdown_text", text);
-		} else {
-			articleLabel.Text = text;
+	private void OpenArticleLink(string key) {
+		CodexSection[] sections = key.Split('_')[0].ToUpperInvariant() switch {
+			"TECH" => [CodexSection.Technologies],
+			"PRTO" => [CodexSection.Units],
+			"BLDG" => [CodexSection.CityImprovements, CodexSection.GreatWonders, CodexSection.SmallWonders],
+			"GCON" => [CodexSection.GameConcepts],
+			"RACE" => [CodexSection.Civilizations],
+			"GOVT" => [CodexSection.Governments],
+			"TFRM" => [CodexSection.TerrainImprovements],
+			"TERR" => [CodexSection.Terrain],
+			"GOOD" => [CodexSection.Resources],
+			_ => [],
+		};
+		foreach (var section in sections) {
+			var target = Articles(section).Find(a => string.Equals(a.Key, key, StringComparison.OrdinalIgnoreCase));
+			if (target != null) {
+				Navigate(new Page(PageKind.Entry, section, target, false));
+				return;
+			}
 		}
 	}
 
@@ -753,7 +794,7 @@ public partial class CodexPopup : Popup {
 			return false;
 		}
 
-		TextureRect art = new() {
+		backgroundArt = new TextureRect {
 			Texture = background,
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 			StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -761,9 +802,9 @@ public partial class CodexPopup : Popup {
 			SizeFlagsVertical = SizeFlags.ExpandFill,
 			MouseFilter = MouseFilterEnum.Ignore,
 		};
-		art.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-		AddChild(art);
-		MoveChild(art, 0);
+		backgroundArt.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+		AddChild(backgroundArt);
+		MoveChild(backgroundArt, 0);
 		return true;
 	}
 

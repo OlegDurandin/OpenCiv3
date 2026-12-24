@@ -156,7 +156,9 @@ namespace C7Engine {
 			bool isSettler = unit.actions.Contains(UnitAction.BuildCity);
 			bool isWorker = unit.isWorker;
 			bool atWar = IsInAnyWar(player, EngineStorage.gameData.players);
-			bool cityGuarded = city.location.unitsOnTile.Count(u => u.CanDefendOnLand()) > 0;
+			bool cityGuarded = city.location.unitsOnTile.Any(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand());
+			var plan = player.campaign;
+			bool preparing = !atWar && plan is { Launched: false } && plan.Muster == city.id;
 			bool hasUnescortedSettler = HasUnescortedSettler(city);
 			var (totalUnits, allowedUnits, unitSupportCost) = player.TotalUnitsAllowedUnitsAndSupportCost();
 
@@ -182,6 +184,12 @@ namespace C7Engine {
 			// best stat available.
 			score += unit.attack / stats.bestAttack * attackWeight;
 			score += unit.defense / stats.bestDefense * defenseWeight;
+
+			if (preparing && unit.IsLandUnit() && unit.attack > 0 && unit.attack >= unit.defense
+				&& !unit.isWorker && !unit.isSettler && !unit.isKing && !unit.isLeader
+				&& (!plan.Overseas || unit.actions.Contains(UnitAction.Load))) {
+				score += 16;
+			}
 
 			// Dedicated artillery has no melee stats. Budget one gun per four
 			// land units up to eight, including orders in other cities.
@@ -240,7 +248,12 @@ namespace C7Engine {
 					return int.MinValue;
 				}
 
-				if (atWar && cityGuarded && WantsShip(player, city, unit)) {
+				if (preparing && plan.Overseas && cityGuarded && NavalWarAI.Transport(unit)
+					&& !city.location.unitsOnTile.Any(u => u.owner == player && NavalWarAI.Transport(u.unitType))
+					&& EngineStorage.gameData.GetPlayer(plan.Enemy)?.cities.Find(c => c.id == plan.Objective) is City target
+					&& NavalWarAI.CanInvade(city, target.location, unit)) {
+					score += 38;
+				} else if (atWar && cityGuarded && WantsShip(player, city, unit)) {
 					score += NavalWarAI.Transport(unit) ? 20 : 10;
 				} else {
 					// Chart the coast before an overseas target is known. Scoring a

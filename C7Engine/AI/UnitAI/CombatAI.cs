@@ -79,11 +79,13 @@ namespace C7Engine.AI.UnitAI {
 				}
 			}
 
-			// A lone unit reaching a defended city after the group has acted
+			// A lone unit reaching the front after the group has acted
 			// can join the next turn's assault instead of throwing itself away.
 			Tile next = data.path.PeekNext();
-			if (!player.isBarbarians && unit.IsLandUnit() && next.HasCity()
-				&& PlayerRelationship.AtWar(player, next.cityAtTile.owner)
+			if (!player.isBarbarians && unit.IsLandUnit() && Tile.IsTileValid(next)
+				&& ((next.HasCity() && PlayerRelationship.AtWar(player, next.cityAtTile.owner))
+					|| (player.tileKnowledge.isActiveTile(next) && next.unitsOnTile.Any(u =>
+						!u.owner.isBarbarians && PlayerRelationship.AtWar(player, u.owner) && u.IsVisibleTo(player))))
 				&& LandWarAI.Attack(unit) < LandWarAI.Resistance(player, next, unit)) {
 				return C7GameData.UnitAI.Result.Done;
 			}

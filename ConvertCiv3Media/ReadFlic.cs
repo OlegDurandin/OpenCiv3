@@ -103,6 +103,9 @@ namespace ConvertCiv3Media {
 						int SubChunkLength = BitConverter.ToInt32(FlicBytes, SubOffset);
 						int SubChunkType = BitConverter.ToUInt16(FlicBytes, SubOffset + 4);
 						switch (SubChunkType) {
+							case 18:
+								// Optional postage-stamp thumbnail in leader portraits.
+								break;
 							case 4:
 								// Palette chunk
 								int NumPackets = BitConverter.ToUInt16(FlicBytes, SubOffset + 6);

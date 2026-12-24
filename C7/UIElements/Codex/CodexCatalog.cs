@@ -20,20 +20,31 @@ public enum CodexSection {
 	GameConcepts,
 }
 
+public record CodexUnlock(CodexSection Section, string Key, string Name, string Tooltip);
+
+public class TechnologyLinks {
+	public List<ID> Requires;
+	public List<ID> LeadsTo;
+	public List<CodexUnlock> Unlocks = new();
+	public List<string> Summary = new();
+}
+
 // One renderable Codex article: a name, optional icon, stat block, and markdown pages.
 public class CodexArticle {
 	public CodexSection Section;
 	public string Key;
 	public ID TechnologyId;
+	public TechnologyLinks Links;
 	public string Name;
 	public ImageTexture Icon;
 	public ImageTexture SmallIcon;
 	public string Group;
 	public List<string> StatLines = new();
-	public List<string> Pages = new();
+	public string Body;
+	public string Description;
 
 	public bool HasStats => StatLines.Count > 0;
-	public bool HasPages => Pages.Count > 0;
+	public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
 }
 
 public static class CodexCatalog {
@@ -207,46 +218,55 @@ public static class CodexCatalog {
 
 			article.TechnologyId = tech.id;
 			TechEffects effects = new(gameData, tech, player?.civilization);
-			AddTechnologyEffects(article.StatLines, tech, effects);
+			article.Links = new TechnologyLinks {
+				Requires = tech.Prerequisites.Select(t => t.id).ToList(),
+				LeadsTo = effects.LeadsTo.Select(t => t.id).ToList(),
+			};
+			AddTechnologyEffects(article, tech, effects);
 
 			if (tech.Prerequisites.Count > 0) article.StatLines.Add(TrFormat("Prerequisites: {0}", Join(tech.Prerequisites.Select(t => TrName(t.Name)))));
 			if (!string.IsNullOrEmpty(tech.EraCivilopediaName)) {
 				string era = EraUtils.GetEraIndex(tech.EraCivilopediaName) >= 0
 					? EraUtils.GetNiceEraName(tech.EraCivilopediaName)
 					: PrettifyKey(tech.EraCivilopediaName, "ERA_");
-				article.StatLines.Add(TrFormat("Era: {0}", Tr(era)));
+				article.Links.Summary.Add(TrFormat("Era: {0}", Tr(era)));
 			}
-			if (tech.RequiredForEraAdvancement) article.StatLines.Add(Tr("Required for era advancement"));
+			if (tech.RequiredForEraAdvancement) article.Links.Summary.Add(Tr("Required for era advancement"));
 			if (player != null && !player.HasTech(tech.id) && tech.Cost > 0) {
-				article.StatLines.Add(TrPlural("Research remaining — {0} beaker", "Research remaining — {0} beakers",
+				article.Links.Summary.Add(TrPlural("Research remaining — {0} beaker", "Research remaining — {0} beakers",
 					gameData.TechCostFor(tech, player)));
 			}
 
+			article.StatLines.AddRange(article.Links.Summary);
 			articles.Add(article);
 		}
 		return articles;
 	}
 
-	private static void AddTechnologyEffects(List<string> lines, Tech tech, TechEffects effects) {
-		void Group(string format, IEnumerable<string> names) {
-			string text = Join(names.Distinct());
-			if (text.Length > 0) lines.Add(TrFormat(format, text));
+	private static void AddTechnologyEffects(CodexArticle article, Tech tech, TechEffects effects) {
+		void Group(string format, IEnumerable<CodexUnlock> unlocks) {
+			var items = unlocks.ToList();
+			article.Links.Unlocks.AddRange(items);
+			string text = Join(items.Select(item => item.Tooltip).Distinct());
+			if (text.Length > 0) article.StatLines.Add(TrFormat(format, text));
 		}
 
-		string WithResources(string name, IEnumerable<Resource> resources) {
-			string required = Join(resources.Select(r => TrName(r.Name)));
-			return required.Length == 0 ? TrName(name) : TrFormat("{0} (requires {1})", TrName(name), required);
+		CodexUnlock Unlock(CodexSection section, string key, string name, IEnumerable<Resource> resources = null) {
+			string required = resources == null ? "" : Join(resources.Select(r => TrName(r.Name)));
+			string tooltip = required.Length == 0 ? TrName(name) : TrFormat("{0} (requires {1})", TrName(name), required);
+			return new(section, key, TrName(name), tooltip);
 		}
 
-		Group("Reveals — {0}", effects.Resources.Select(r => TrName(r.Name)));
-		Group("Units — {0}", effects.Units.Select(u => WithResources(u.name, u.requiredResources)));
+		Group("Reveals — {0}", effects.Resources.Select(r => Unlock(CodexSection.Resources, r.CivilopediaEntry, r.Name)));
+		Group("Units — {0}", effects.Units.Select(u => Unlock(CodexSection.Units, u.civilopediaEntry, u.name, u.requiredResources)));
 		Group("Buildings — {0}", effects.Buildings.Where(b => !b.IsGreatWonder() && !b.isSmallWonder)
-			.Select(b => WithResources(b.name, b.requiredResources)));
+			.Select(b => Unlock(CodexSection.CityImprovements, b.civilopediaEntry, b.name, b.requiredResources)));
 		Group("Wonders — {0}", effects.Buildings.Where(b => b.IsGreatWonder() || b.isSmallWonder)
-			.Select(b => WithResources(b.name, b.requiredResources)));
-		Group("Worker actions — {0}", effects.WorkerActions.Select(t => WithResources(t.Name, t.RequiredResources)));
-		Group("Governments — {0}", effects.Governments.Select(g => TrName(g.name)));
+			.Select(b => Unlock(b.IsGreatWonder() ? CodexSection.GreatWonders : CodexSection.SmallWonders, b.civilopediaEntry, b.name, b.requiredResources)));
+		Group("Worker actions — {0}", effects.WorkerActions.Select(t => Unlock(CodexSection.TerrainImprovements, t.CivilopediaEntry, t.Name, t.RequiredResources)));
+		Group("Governments — {0}", effects.Governments.Select(g => Unlock(CodexSection.Governments, g.civilopediaEntry, g.name)));
 
+		List<string> lines = article.Links.Summary;
 		if (tech.BonusTechToFirstCivThatResearches) lines.Add(Tr("Free tech for the first civ to research it"));
 		if (tech.EnablesBridges) lines.Add(Tr("Allows roads to act as bridges"));
 		if (tech.DoublesWealthProduction) lines.Add(Tr("Doubles wealth production"));
@@ -261,8 +281,12 @@ public static class CodexCatalog {
 		if (tech.EnablesMilitaryAlliances) lines.Add(Tr("Allows military alliances"));
 		if (tech.EnablesTradeEmbargoes) lines.Add(Tr("Allows trade embargoes"));
 
-		Group("Makes obsolete — {0}", effects.ObsoleteBuildings.Select(b => TrName(b.name)));
-		Group("Leads to — {0}", effects.LeadsTo.Select(t => TrName(t.Name)));
+		if (effects.ObsoleteBuildings.Count > 0) {
+			lines.Add(TrFormat("Makes obsolete — {0}", Join(effects.ObsoleteBuildings.Select(b => TrName(b.name)))));
+		}
+		if (effects.LeadsTo.Count > 0) {
+			article.StatLines.Add(TrFormat("Leads to — {0}", Join(effects.LeadsTo.Select(t => TrName(t.Name)))));
+		}
 	}
 
 	private static List<CodexArticle> BuildCivilizations(GameData gameData) {
@@ -298,6 +322,8 @@ public static class CodexCatalog {
 			}
 
 			CodexArticle article = NewArticle(gameData, gov.civilopediaEntry, gov.name);
+			article.Icon = TryLoad(() => LoadPediaIcon(gameData, gov.civilopediaEntry));
+			article.SmallIcon = LoadIcon(() => LoadPediaSmallIcon(gameData, gov.civilopediaEntry), () => article.Icon);
 
 			article.StatLines.Add(TrFormat("Corruption: {0}", Tr(gov.corruptionType.ToString())));
 			article.StatLines.Add(TrFormat("Hurry production: {0}", PrettifyHurry(gov.hurryingType)));
@@ -323,12 +349,7 @@ public static class CodexCatalog {
 				continue;
 			}
 
-			// Terrain types do not carry a civilopedia key, so these render as
-			// generated stats only.
-			CodexArticle article = new() {
-				Key = null,
-				Name = TrName(terrain.DisplayName),
-			};
+			CodexArticle article = NewArticle(gameData, "TERR_" + terrain.Key, terrain.DisplayName);
 
 			article.StatLines.Add(TrFormat("Food: {0}", terrain.baseFoodProduction));
 			article.StatLines.Add(TrFormat("Shields: {0}", terrain.baseShieldProduction));
@@ -384,6 +405,8 @@ public static class CodexCatalog {
 			}
 
 			CodexArticle article = NewArticle(gameData, terraform.CivilopediaEntry, terraform.Name);
+			article.Icon = TryLoad(() => LoadPediaIcon(gameData, terraform.CivilopediaEntry));
+			article.SmallIcon = LoadIcon(() => LoadPediaSmallIcon(gameData, terraform.CivilopediaEntry), () => article.Icon);
 
 			if (terraform.TurnsToComplete > 0) article.StatLines.Add(TrFormat("Turns to complete: {0}", terraform.TurnsToComplete));
 			Tech prerequisite = gameData.GetTech(terraform.RequiredTech);
@@ -411,13 +434,9 @@ public static class CodexCatalog {
 			CodexArticle article = new() {
 				Key = key,
 				Name = string.IsNullOrEmpty(entry.DisplayName) ? PrettifyKey(key, "GCON_") : entry.DisplayName,
+				Body = entry.Body,
+				Description = entry.Description,
 			};
-			if (!string.IsNullOrWhiteSpace(entry.Body)) {
-				article.Pages.Add(entry.Body);
-			}
-			if (!string.IsNullOrWhiteSpace(entry.Description)) {
-				article.Pages.Add(entry.Description);
-			}
 			articles.Add(article);
 		}
 		return articles;
@@ -437,12 +456,8 @@ public static class CodexCatalog {
 			if (!string.IsNullOrEmpty(entry.DisplayName) && translatedName == name) {
 				article.Name = entry.DisplayName;
 			}
-			if (!string.IsNullOrWhiteSpace(entry.Body)) {
-				article.Pages.Add(entry.Body);
-			}
-			if (!string.IsNullOrWhiteSpace(entry.Description)) {
-				article.Pages.Add(entry.Description);
-			}
+			article.Body = entry.Body;
+			article.Description = entry.Description;
 		}
 
 		return article;

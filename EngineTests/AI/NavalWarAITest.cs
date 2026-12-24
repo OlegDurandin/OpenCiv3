@@ -2,6 +2,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using C7Engine;
 using C7Engine.AI;
+using C7Engine.AI.StrategicAI;
 using C7GameData;
 using EngineTests.Utils;
 using Xunit;
@@ -65,6 +66,49 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		}
 		var assigned = await LandWarAI.Execute(ai);
 		await NavalWarAI.Execute(ai, assigned);
+	}
+
+	[Fact]
+	public async Task OverseasCampaignWaitsForTransportAndCapturesTheSelectedCity() {
+		PlayerRelationship.SignPeaceAfterWar(ai, enemy, game);
+		game.turn = 150;
+		ai.gold = 500;
+		ai.civilization.aggression = 2;
+		var rear = port.neighbors[TileDirection.WEST].neighbors[TileDirection.WEST];
+		rear.baseTerrainType = rear.overlayTerrainType = port.baseTerrainType;
+		rear.continent = port.continent;
+		CityInteractions.BuildCity(rear, ai, "Rear");
+		Spawn(ai, "Spearman", rear);
+		Spawn(ai, "Spearman", port);
+		var infantry = Spawn(ai, "Swordsman", port);
+		Spawn(ai, "Swordsman", port);
+		var galley = game.unitPrototypes.First(p => p.name == "Galley");
+		ai.knownTechs.Add(galley.requiredTech.id);
+		CampaignAI.Review(ai, game);
+		Assert.NotNull(ai.campaign);
+		Assert.True(ai.campaign.Overseas);
+		Assert.Equal(port.cityAtTile.id, ai.campaign.Muster);
+		Assert.Equal(target.cityAtTile.id, ai.campaign.Objective);
+		await CampaignAI.Muster(ai, new());
+		Assert.Same(galley, port.cityAtTile.itemBeingProduced);
+		game.turn += 4;
+		CampaignAI.Review(ai, game);
+		Assert.True(ai.IsAtPeaceWith(enemy));
+		var vessel = Spawn(ai, "Galley", channel);
+		await CampaignAI.Muster(ai, new());
+		Assert.Same(port, vessel.location);
+		vessel.OnBeginTurn();
+		game.turn++;
+		CampaignAI.Review(ai, game);
+		Assert.True(PlayerRelationship.AtWar(ai, enemy));
+		await Orders();
+		Assert.True(infantry.IsLoadedIn(vessel));
+		await Orders();
+		Assert.Same(beach, infantry.location);
+		await Orders();
+		Assert.NotSame(enemy, target.cityAtTile?.owner);
+		CampaignAI.Review(ai, game);
+		Assert.Null(ai.campaign);
 	}
 
 	[Fact]

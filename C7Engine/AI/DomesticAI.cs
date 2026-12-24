@@ -16,7 +16,7 @@ internal static class DomesticAI {
 		if (player.isHuman || options.Count <= 1)
 			return options.FirstOrDefault();
 
-		bool war = PlayerRelationship.IsInAnyWar(player, game.players);
+		bool war = player.campaign != null || PlayerRelationship.IsInAnyWar(player, game.players);
 		bool treasuryLow = player.gold < player.cities.Count * 5;
 		double Score(Tech tech) {
 			var effects = new TechEffects(game, tech, player.civilization);

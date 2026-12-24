@@ -15,18 +15,32 @@ public partial class City {
 	public GovernorFocus Governor { get; internal set; }
 	public Tile RallyPoint { get; internal set; }
 
-	public bool QueueProduction(GameData game, IProducible item) {
-		if (pendingProduction.LastOrDefault() is Inflow || !ListProductionOptions(game).Contains(item))
+	public bool QueueProduction(GameData game, IProducible item) => SetProductionOrder(game, pendingProduction.Count, item);
+
+	// The slot just past the last order is the empty slot. Validate before
+	// replacing anything so a rejected edit doesn't lose the previous order.
+	public bool SetProductionOrder(GameData game, int slot, IProducible item) {
+		if (slot < 0 || slot > pendingProduction.Count || !ListProductionOptions(game).Contains(item))
 			return false;
-		if (item is Building && (item == itemBeingProduced || pendingProduction.Contains(item)))
+		bool append = slot == pendingProduction.Count;
+		if ((append && pendingProduction.LastOrDefault() is Inflow) || (item is Inflow && slot < pendingProduction.Count - 1))
 			return false;
+		if (item is Building) {
+			int index = pendingProduction.IndexOf(item);
+			if (item == itemBeingProduced || (index >= 0 && index != slot))
+				return false;
+		}
 		// Wealth and other inflows never finish, so nothing can wait behind them.
 		if (itemBeingProduced is Inflow)
 			SetItemBeingProduced(item);
-		else
+		else if (append)
 			pendingProduction.Add(item);
+		else
+			pendingProduction[slot] = item;
 		return true;
 	}
+
+	public void ClearProductionQueue() => pendingProduction.Clear();
 
 	public void RemoveOrder(int index) {
 		if (index >= 0 && index < pendingProduction.Count)

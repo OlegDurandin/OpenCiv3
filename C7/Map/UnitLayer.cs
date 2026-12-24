@@ -19,6 +19,11 @@ public partial class UnitLayer : LooseLayer {
 	public const int unitAnimZIndex = 1;
 	public const int cursorZIndex = -1;
 
+	internal static Rect2 MovementIndicatorRegion(MapUnit unit) {
+		int index = !unit.movementPoints.canMove ? 4 : unit.movementPoints.remaining >= unit.MaxMovementPoints() ? 0 : 2;
+		return new Rect2(1 + 7 * index, 1, 6, 6);
+	}
+
 	public UnitLayer() {
 		unitMovementIndicators = TextureLoader.Load("ui.unit_control.movement_indicators");
 	}
@@ -365,8 +370,7 @@ public partial class UnitLayer : LooseLayer {
 		float hpIndHeight = GetHpFractionHeight(maxHp) / cameraZoom;
 		float hpIndWidth = 2 / cameraZoom;
 		float hpBarTotal = (hpIndHeight * maxHp + (maxHp - 1)/cameraZoom);
-		Vector2 movementLedCropping = new Vector2(6, 6);
-		Vector2 movementLedSize = movementLedCropping / cameraZoom;
+		Vector2 movementLedSize = new Vector2(6, 6) / cameraZoom;
 		float fortifiedLineExpand = 0.5f / cameraZoom;
 		float lineWidth = 1 / cameraZoom;
 
@@ -395,11 +399,8 @@ public partial class UnitLayer : LooseLayer {
 
 		// Draw movement indicator for our units
 		if (looseView.mapView.game.controller == unit.owner) {
-			int moveIndIndex = (!unit.movementPoints.canMove) ? 4 : ((unit.movementPoints.remaining >= unit.MaxMovementPoints()) ? 0 : 2);
-			Vector2 moveIndUpperLeft = new Vector2((1 + 7 * moveIndIndex), 1);
-			Rect2 moveIndRect = new Rect2(moveIndUpperLeft, movementLedCropping);
 			Rect2 screenRect = new Rect2(hpIndBackgroundRect.Position - (new Vector2(2, 6) / cameraZoom), movementLedSize);
-			looseView.DrawTextureRectRegion(unitMovementIndicators, screenRect, moveIndRect);
+			looseView.DrawTextureRectRegion(unitMovementIndicators, screenRect, MovementIndicatorRegion(unit));
 		}
 
 		float lineMarginFromBar = 3 / cameraZoom;

@@ -57,17 +57,16 @@ public partial class CityScreen : Control {
 	[Export] Control shieldRowContainer;
 	[Export] Control foodRowContainer;
 
-	Theme yieldDetailsFontTheme = new();
-	FontFile yieldDetailsFont = new();
-
-	private Label foodDetails;
-	private Label productionDetails;
-	private Label commerceTaxesDetails;
-	private Label commerceScienceDetails;
-	private Label commerceHappinessDetails;
+	private Label treasury;
+	private Label government;
+	private Label population;
+	private Label date;
+	private Label income;
+	private Control commerceRows;
+	private HBoxContainer garrison;
 	private Control pollutionRow;
 	private Label cityStatus;
-	private TextureButton draftButton;
+	private BaseButton draftButton;
 	private Texture2D pollutionTexture;
 
 	private ImageTexture shieldTexture;
@@ -105,65 +104,23 @@ public partial class CityScreen : Control {
 		TextureLoader.SetButtonTextures(nextCity, "city_screen.buttons.next");
 		nextCity.Pressed += SwitchToNextCity;
 
-		// Load the font we'll use for the details.
-		//
-		// We skip the cache so that we can change the size without affecting other
-		// code using the same font.
-		yieldDetailsFont = ResourceLoader.Load<FontFile>("res://Fonts/NotoSans-Regular.ttf", null, ResourceLoader.CacheMode.Ignore);
-		yieldDetailsFont.FixedSize = 20;
+		cityStatus = Detail(400, 31, 230, HorizontalAlignment.Center);
+		treasury = Detail(411, 48, 101);
+		government = Detail(524, 48, 101);
+		population = Detail(411, 65, 110);
+		date = Detail(524, 65, 108);
+		income = Detail(288, 604, 470);
+		commerceRows = new Control { Position = new(287, 619), Size = new(480, 92), MouseFilter = MouseFilterEnum.Ignore };
+		background.AddChild(commerceRows);
 
-		yieldDetailsFontTheme.DefaultFont = yieldDetailsFont;
-		yieldDetailsFontTheme.SetColor("font_color", "Label", Colors.Black);
-		yieldDetailsFontTheme.SetFontSize("font_size", "Label", 20);
-
-		foodDetails = new Label() {
-			OffsetLeft = 290,
-			OffsetTop = 567,
-			Theme = yieldDetailsFontTheme,
+		Detail(161, 715, 115).Text = Tr("Pollution");
+		Detail(288, 715, 140).Text = Tr("Garrison");
+		var units = new ScrollContainer {
+			Position = new(287, 732), Size = new(479, 36), VerticalScrollMode = ScrollContainer.ScrollMode.Disabled
 		};
-		background.AddChild(foodDetails);
-
-		productionDetails = new Label() {
-			OffsetLeft = 290,
-			OffsetTop = 520,
-			Theme = yieldDetailsFontTheme,
-		};
-		background.AddChild(productionDetails);
-
-		commerceTaxesDetails = new Label() {
-			OffsetLeft = 290,
-			OffsetTop = 620,
-			Theme = yieldDetailsFontTheme,
-		};
-		background.AddChild(commerceTaxesDetails);
-
-		commerceScienceDetails = new Label() {
-			OffsetLeft = 290,
-			OffsetTop = 653,
-			Theme = yieldDetailsFontTheme,
-		};
-		background.AddChild(commerceScienceDetails);
-
-		commerceHappinessDetails = new Label() {
-			OffsetLeft = 290,
-			OffsetTop = 685,
-			Theme = yieldDetailsFontTheme,
-		};
-		background.AddChild(commerceHappinessDetails);
-
-		// Under the city's name: a celebration or a riot.
-		cityStatus = new Label() {
-			OffsetLeft = 400,
-			OffsetTop = 60,
-			OffsetRight = 630,
-			HorizontalAlignment = HorizontalAlignment.Center,
-			LabelSettings = new LabelSettings() {
-				Font = cityName.LabelSettings.Font,
-				FontSize = 16,
-				FontColor = Colors.Black,
-			},
-		};
-		background.AddChild(cityStatus);
+		background.AddChild(units);
+		garrison = new HBoxContainer();
+		units.AddChild(garrison);
 
 		// Civ3's pollution triangles: each is a 1% chance a turn of a polluted
 		// square around the city.
@@ -177,9 +134,16 @@ public partial class CityScreen : Control {
 		background.AddChild(pollutionRow);
 		pollutionTexture = TextureLoader.Load("icons.pollution");
 
-		// Civ3's draft button, where its art says it goes.
-		draftButton = new TextureButton() { Position = new Vector2(843, 524) };
-		TextureLoader.SetButtonTextures(draftButton, "city_screen.buttons.draft");
+		// The standalone city artwork has no draft button sprite.
+		if (C7Settings.UseStandaloneMode()) {
+			draftButton = new Button { Text = "+", Size = new Vector2(19, 19) };
+			draftButton.AddThemeFontSizeOverride("font_size", 12);
+		} else {
+			var classicDraft = new TextureButton();
+			TextureLoader.SetButtonTextures(classicDraft, "city_screen.buttons.draft");
+			draftButton = classicDraft;
+		}
+		draftButton.Position = new Vector2(843, 524);
 		draftButton.Pressed += OnDraftPressed;
 		background.AddChild(draftButton);
 
@@ -332,7 +296,6 @@ public partial class CityScreen : Control {
 		mapView.centerCameraOnTile(city.Value.location.neighbors[TileDirection.SOUTH], MapView.CameraPosition.Absolute);
 		tileAssignmentLayer.city = city.Value;
 		cityName.Text = city.Value.name;
-		RenderCityStatus(city.Value);
 		RenderPopHeads(city.Value);
 		RenderCulture(city.Value);
 		RenderFoodDetails(city.Value);
@@ -356,6 +319,7 @@ public partial class CityScreen : Control {
 
 		foreach (var child in strategicResources.GetChildren()) {
 			strategicResources.RemoveChild(child);
+			child.QueueFree();
 		}
 
 		foreach ((C7GameData.Resource resource, int count) in resourceCounter) {
@@ -387,6 +351,7 @@ public partial class CityScreen : Control {
 
 		foreach (var child in luxuriesContainer.GetChildren()) {
 			luxuriesContainer.RemoveChild(child);
+			child.QueueFree();
 		}
 
 		foreach ((C7GameData.Resource resource, int count) in resourceCounter) {
@@ -413,6 +378,7 @@ public partial class CityScreen : Control {
 	private void RenderExistingBuildings(City city) {
 		foreach (var node in existingBuildings.GetChildren()) {
 			existingBuildings.RemoveChild(node);
+			node.QueueFree();
 		}
 
 		foreach ((Building building, int commerce, int culture) in city.GetPerBuildingYields()) {
@@ -487,10 +453,51 @@ public partial class CityScreen : Control {
 		return group;
 	}
 
-	private void RenderCityStatus(City city) {
+	private Label Detail(int x, int y, int width, HorizontalAlignment alignment = HorizontalAlignment.Left) {
+		var label = new Label {
+			Position = new(x, y), Size = new(width, 17), ClipText = true,
+			HorizontalAlignment = alignment, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
+		};
+		label.AddThemeFontSizeOverride("font_size", 12);
+		label.AddThemeColorOverride("font_color", Colors.Black);
+		background.AddChild(label);
+		return label;
+	}
+
+	private void RenderCityStatus(GameData game, City city) {
+		string founded = city.foundedTurn is int turn ? TrFormat("Founded in {0}", game.timeOptions.GetDisplayTime(turn)) : "";
 		cityStatus.Text = city.isInCivilDisorder ? Tr("Civil Disorder!")
-			: city.celebratingWeLoveTheKingDay ? Tr("We Love the King Day")
-			: "";
+			: city.celebratingWeLoveTheKingDay ? Tr("We Love the King Day") : founded;
+		cityStatus.TooltipText = founded;
+		government.Text = TrName(city.owner.government.name);
+		treasury.Text = city.owner == mapView.game.controller ? TrFormat("{0} gold", city.owner.gold) : "";
+		long size = city.residents.Count;
+		population.Text = TrFormat("Pop. {0}", (size * (size + 1) * 5000).ToString("N0"));
+		date.Text = game.timeOptions.GetDisplayTime(game.turn);
+	}
+
+	private void RenderGarrison(City city) {
+		foreach (Node child in garrison.GetChildren()) {
+			garrison.RemoveChild(child);
+			child.QueueFree();
+		}
+		var viewer = mapView.game.controller;
+		var indicators = TextureLoader.Load("ui.unit_control.movement_indicators");
+		foreach (var unit in city.location.UnitsVisibleTo(viewer).Where(u => u.owner == city.owner && !u.IsLoaded())) {
+			var icon = new TextureRect {
+				Texture = RightClickChooseProductionMenu.GetProducibleIcon(unit.unitType, unit.owner),
+				CustomMinimumSize = new(32, 32), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, TooltipText = TrName(unit.unitType.name)
+			};
+			if (unit.owner == viewer) {
+				icon.AddChild(new TextureRect {
+					Texture = new AtlasTexture { Atlas = indicators, Region = UnitLayer.MovementIndicatorRegion(unit) },
+					MouseFilter = MouseFilterEnum.Ignore
+				});
+			}
+			if (unit.IsCombatUnit()) icon.TooltipText += $"  {unit.CombatHitPoints()}/{unit.CombatMaxHitPoints()}";
+			garrison.AddChild(icon);
+		}
 	}
 
 	private void RenderFoodDetails(City city) {
@@ -508,7 +515,7 @@ public partial class CityScreen : Control {
 			foodSurplus = city.FoodGrowthPerTurn();
 		}
 		growthInLabel.Text = growthStr;
-		foodLabel.Text = TrFormat("{0} per turn", city.CurrentFoodYield());
+		foodLabel.Text = TrFormat("Food: {0}", TrFormat("{0}/turn", city.CurrentFoodYield()));
 
 		RenderFoodBox(city.FoodNeededToGrow(), city.foodStored, foodLostPerTurn, hasGranary: city.HasGranary());
 		RenderFoodRow(city.FoodConsumedPerTurn(), foodSurplus);
@@ -523,7 +530,7 @@ public partial class CityScreen : Control {
 		int width = (int)foodRowContainer.Size.X;
 		int iconWidth = eatenFoodTexture.GetWidth();
 		int spacerWidth = foodSurplus > 0 ? 100 : 0;
-		int spacePerIcon = (width - spacerWidth) / (foodEatenPerTurn + foodSurplus);
+		int spacePerIcon = (width - spacerWidth) / Math.Max(1, foodEatenPerTurn + foodSurplus);
 
 		int xOffset = 0;
 		for (int i = 0; i < foodEatenPerTurn; ++i) {
@@ -693,16 +700,54 @@ public partial class CityScreen : Control {
 	}
 
 	private void RenderCommerceDetails(City city) {
-		CommerceBreakdown breakdown = city.CurrentCommerceYield();
-		commerceTaxesDetails.Text = TrFormat("{0} gold/turn to taxes", breakdown.taxes);
-		commerceScienceDetails.Text = TrFormat("{0} gold/turn to science  ({1} corrupt)", breakdown.beakers, breakdown.corrupted);
-		commerceHappinessDetails.Text = TrFormat("{0} gold/turn to happiness", breakdown.happiness);
+		foreach (Node child in commerceRows.GetChildren()) {
+			commerceRows.RemoveChild(child);
+			child.QueueFree();
+		}
+		CommerceBreakdown value = city.CurrentCommerceYield();
+		int total = value.taxes + value.wealth + value.beakers + value.happiness + value.corrupted;
+		income.Text = Tr("Income") + "   " + TrFormat("{0}/turn", total);
+		if (value.corrupted > 0) income.Text += "    " + TrFormat("Corruption: {0}", value.corrupted);
+		var owner = city.owner;
+		AddCommerceRow(0, "icons.treasury", value.taxes + value.wealth, owner.taxRate,
+			TrFormat("{0} gold/turn to taxes", value.taxes + value.wealth));
+		AddCommerceRow(32, "icons.beaker", value.beakers, owner.scienceRate,
+			TrFormat("{0} gold/turn to science  ({1} corrupt)", value.beakers, value.corrupted));
+		AddCommerceRow(64, "icons.happy_face", value.happiness, owner.luxuryRate,
+			TrFormat("{0} gold/turn to happiness", value.happiness));
 	}
 
-	private const int PollutionRowLeft = 288;
-	private const int PollutionRowTop = 549;
+	private void AddCommerceRow(int y, string icon, int amount, int rate, string tooltip) {
+		var row = new Control { Position = new(0, y), Size = new(480, 30), TooltipText = tooltip };
+		commerceRows.AddChild(row);
+		row.AddChild(new TextureRect {
+			Texture = TextureLoader.Load(icon), Position = new(403, 1), Size = new(27, 27),
+			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+			MouseFilter = MouseFilterEnum.Ignore
+		});
+		var label = new Label {
+			Position = new(430, 0), Size = new(50, 29), Text = $"{amount} ({rate * 10}%)",
+			HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+		};
+		label.AddThemeFontSizeOverride("font_size", 10);
+		row.AddChild(label);
+		// Overlap coins for large cities. The number remains exact even at the display limit.
+		var coin = TextureLoader.Load("icons.good_gold");
+		int count = Math.Min(amount, 180);
+		float spacing = Math.Min(30f, 355f / Math.Max(1, count - 1));
+		for (int i = count - 1; i >= 0; --i) {
+			row.AddChild(new TextureRect {
+				Texture = coin, Position = new(361 - Mathf.Round(i * spacing), 4), Size = new(21, 21),
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+				MouseFilter = MouseFilterEnum.Ignore
+			});
+		}
+	}
+
+	private const int PollutionRowLeft = 161;
+	private const int PollutionRowTop = 737;
 	private const int PollutionIconSize = 18;
-	private const int PollutionRowWidth = 479;
+	private const int PollutionRowWidth = 112;
 
 	private void RenderPollution(GameData gameData, City city) {
 		foreach (Node child in pollutionRow.GetChildren()) {
@@ -723,8 +768,7 @@ public partial class CityScreen : Control {
 				MouseFilter = Control.MouseFilterEnum.Pass,
 			};
 			pollutionRow.AddChild(icon);
-			// From the right, clear of the food label below the shields.
-			icon.SetPosition(new Vector2(width - PollutionIconSize - i * step, 0));
+			icon.SetPosition(new Vector2(i * step, 0));
 		}
 	}
 
@@ -752,6 +796,8 @@ public partial class CityScreen : Control {
 	}
 
 	private void RenderProductionDetails(GameData gameData, City city) {
+		RenderCityStatus(gameData, city);
+		RenderGarrison(city);
 		RenderPollution(gameData, city);
 		RenderDraftButton(gameData, city);
 		CorruptableValue shields = city.CurrentProductionYield();
@@ -769,7 +815,7 @@ public partial class CityScreen : Control {
 		int marginTop = 35;
 
 		if (city.itemBeingProduced is UnitPrototype proto) {
-			var unit = proto.GetInstance(gameData.GenerateID(proto.name), proto, city.owner);
+			var unit = proto.GetInstance(ID.None(proto.name), proto, city.owner);
 			AnimationManager animationManager = mapView.game.animationController.civ3AnimData.forUnit(unit, MapUnit.AnimatedAction.DEFAULT).animationManager;
 			ShaderMaterial material = PlayerTextureUtil.GetShaderMaterialForUnit(city.owner.GetPlayerColor());
 			(ImageTexture baseImage, ImageTexture imageTint) = animationManager.GetAnimationFrameAndTintTextures(unit);
@@ -798,10 +844,14 @@ public partial class CityScreen : Control {
 			productionButton.AddChild(icon);
 		}
 
-		Label productionButtonLabel = new();
+		Label productionButtonLabel = new() {
+			Position = new(6, 63), Size = new(productionButton.TextureNormal.GetWidth() - 12, 20),
+			Text = TrName(city.itemBeingProduced.name), ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+			HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+		};
+		productionButtonLabel.AddThemeFontSizeOverride("font_size", 11);
 		productionButton.AddChild(productionButtonLabel);
-		productionButtonLabel.SetPosition(new Vector2(0, 65));
-		productionButtonLabel.SetTextAndCenterLabel(TrName(city.itemBeingProduced.name));
+		productionButton.TooltipText = productionButtonLabel.Text + "\n" + Tr("Production queue and governor");
 
 		productionMenu.AddItems(gameData, city, () => {
 			if (lastInspectedCity != city || !Visible) return;
@@ -833,7 +883,7 @@ public partial class CityScreen : Control {
 		int width = (int)shieldRowContainer.Size.X;
 		int iconWidth = shieldTexture.GetWidth();
 		int spacerWidth = corruptShields > 0 ? 100 : 0;
-		int spacePerIcon = (width - spacerWidth) / (goodShields + corruptShields);
+		int spacePerIcon = (width - spacerWidth) / Math.Max(1, goodShields + corruptShields);
 
 		int xOffset = 0;
 		for (int i = 0; i < corruptShields; ++i) {
@@ -858,13 +908,13 @@ public partial class CityScreen : Control {
 			child.QueueFree();
 		}
 
-		int itemsPerColumn = (int)Math.Ceiling((float)shieldCost / shieldsInBoxContainer.Columns);
-		if (itemsPerColumn == 0) return;
+		if (shieldCost <= 0) return;
 
 		int width = (int)shieldsInBoxContainer.GetParent<CenterContainer>().Size.X;
 		int height = (int)shieldsInBoxContainer.GetParent<CenterContainer>().Size.Y;
 
-		shieldsInBoxContainer.Columns = (int)Math.Ceiling(Math.Sqrt(shieldCost));
+		shieldsInBoxContainer.Columns = shieldCost <= 100 ? (shieldCost + 9) / 10 : (int)Math.Ceiling(Math.Sqrt(shieldCost));
+		int itemsPerColumn = (shieldCost + shieldsInBoxContainer.Columns - 1) / shieldsInBoxContainer.Columns;
 		int iconSize = Math.Min(height / itemsPerColumn, width / shieldsInBoxContainer.Columns);
 
 		for (int i = 0; i < Math.Min(shieldCost, shieldsInBox); ++i) {

@@ -44,7 +44,7 @@ public partial class PopupOverlay : HBoxContainer {
 	public void OnHidePopup() {
 		if (currentChild != null) {
 			RemoveChild(currentChild);
-			if (currentChild is CodexPopup or VillageDiscovery) {
+			if (currentChild is CodexPopup or VillageDiscovery or ScienceSelection) {
 				currentChild.QueueFree();
 			}
 			currentChild = null;

@@ -7,229 +7,319 @@ using static Localization;
 [Tool]
 [GlobalClass]
 public partial class ProductionMenu : Civ3TextureRect {
-	private readonly Dictionary<TreeItem, IProducible> options = new();
-	private Tree choices;
-	private Tree orders;
-	private Label current;
-	private Label hint;
-	private Button append;
-	private Button load;
-	private Button up;
-	private Button down;
-	private Button remove;
-	private OptionButton governor;
+	private static readonly Color Ink = new("271b0d");
+	private static readonly Color Blue = new("007bbd");
+	private static readonly Color Green = new("155635");
+	private readonly List<(IProducible item, Label time)> times = new();
+	private readonly List<Button> slots = new();
+	private VBoxContainer orders;
+	private VBoxContainer choices;
+	private ScrollContainer orderScroll;
+	private Button heading;
+	private Godot.MenuButton tools;
+	private Label notice;
+	private Timer noticeTimer;
 	private City city;
 	private GameData game;
 	private Action refresh;
-	private static readonly Color Ink = new("362811");
+	private int selected;
+	private bool shift;
+	private bool Adding => shift || heading.ButtonPressed;
+
+	private enum Command { Up, Down, Remove, Clear, Save, Load, Governor }
 
 	public override void _Ready() {
 		if (Engine.IsEditorHint()) return;
 		Texture = TextureLoader.Load("city_screen.production_queue");
-		ExpandMode = ExpandModeEnum.IgnoreSize;
-		Position = new Vector2(492, 89);
-		Size = new Vector2(524, 416);
 		MouseFilter = MouseFilterEnum.Stop;
 		ZIndex = 1;
-		Theme = new Theme { DefaultFont = GD.Load<FontFile>("res://Fonts/NotoSans-Regular.ttf"), DefaultFontSize = 13 };
+		Theme = new Theme { DefaultFont = GD.Load<FontFile>("res://Fonts/NotoSans-Regular.ttf"), DefaultFontSize = 11 };
+
+		heading = new Button {
+			Position = new(18, 3), Size = new(167, 24), Flat = true, ToggleMode = true, FocusMode = FocusModeEnum.None,
+			TooltipText = Tr("Click to toggle queue mode. Shift-click a project to add or replace an order.")
+		};
+		AddChild(heading);
+		foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+			heading.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+		heading.Toggled += _ => UpdateMode();
+		tools = new Godot.MenuButton {
+			Text = "…", Position = new(179, 2), Size = new(20, 23), FocusMode = FocusModeEnum.None,
+			TooltipText = Tr("Production queue and governor")
+		};
+		tools.AddThemeColorOverride("font_color", Green);
+		AddChild(tools);
+		tools.AboutToPopup += PrepareCommands;
+		var popup = tools.GetPopup();
+		popup.IdPressed += id => RunCommand((Command)id);
+		var panel = new StyleBoxFlat { BgColor = new("fff1d2"), BorderColor = Green };
+		panel.SetBorderWidthAll(2);
+		panel.SetContentMarginAll(5);
+		popup.AddThemeStyleboxOverride("panel", panel);
+		popup.AddThemeStyleboxOverride("hover", new StyleBoxFlat { BgColor = new("e1e9d1") });
+		popup.AddThemeColorOverride("font_color", Ink);
+		popup.AddThemeColorOverride("font_hover_color", Blue);
+		popup.AddThemeColorOverride("font_disabled_color", new Color("937f65"));
+		popup.AddThemeColorOverride("font_separator_color", Green);
+
+		orderScroll = MakeList(29, 61, out orders);
+		for (int y = 93; y <= 95; y += 2)
+			AddChild(new ColorRect { Color = Green, Position = new(2, y), Size = new(199, 1), MouseFilter = MouseFilterEnum.Ignore });
+		MakeList(99, 254, out choices);
+		notice = new Label {
+			Position = new(4, 277), Size = new(195, 78), AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+			MouseFilter = MouseFilterEnum.Ignore, Visible = false
+		};
+		var paper = new StyleBoxFlat { BgColor = new("fff1cf"), BorderColor = Green };
+		paper.SetBorderWidthAll(1);
+		paper.SetContentMarginAll(4);
+		notice.AddThemeStyleboxOverride("normal", paper);
+		notice.AddThemeColorOverride("font_color", Ink);
+		AddChild(notice);
+		noticeTimer = new Timer { OneShot = true, WaitTime = 3 };
+		AddChild(noticeTimer);
+		noticeTimer.Timeout += notice.Hide;
 		VisibilityChanged += () => {
-			if (Visible && city != null) {
-				RefreshChoices();
-				RefreshQueue();
-			}
+			if (IsVisibleInTree() && city != null) Refresh();
+			else tools.GetPopup().Hide();
 		};
+	}
 
-		Title(Tr("Build options"), 12, 9, 146);
-		append = Command(Tr("+ Queue"), 162, 8, 97, null);
-		append.ToggleMode = true;
-		Title(Tr("Production queue"), 272, 9, 198);
-		Command("×", 478, 8, 34, Hide);
-		choices = ListAt(12, 41, 247, 295);
-		choices.Columns = 2;
-		choices.SetColumnExpand(1, false);
-		choices.SetColumnCustomMinimumWidth(1, 38);
-		choices.ItemSelected += Choose;
-		current = Title("", 272, 40, 240);
-		orders = ListAt(271, 69, 241, 161);
-		orders.ItemSelected += UpdateButtons;
-		up = Command("↑", 271, 236, 48, () => Edit(-1));
-		down = Command("↓", 324, 236, 48, () => Edit(1));
-		remove = Command(Tr("Remove order"), 377, 236, 135, () => Edit(0));
-		Command(Tr("Save plan"), 271, 270, 118, SavePlan).TooltipText = "Shift + Q";
-		load = Command(Tr("Load plan"), 394, 270, 118, LoadPlan);
-		load.TooltipText = "Q";
-		Title(Tr("Governor"), 271, 306, 106);
-		governor = new OptionButton { FitToLongestItem = false };
-		Style(governor, 375, 305, 137);
-		foreach (string label in new[] { Tr("Manual control"), Tr("Balanced city"), Tr("City growth"), Tr("Shields"), Tr("Trade income") })
-			governor.AddItem(label);
-		governor.ItemSelected += index => {
-			city.SetGovernor(game, (GovernorFocus)index);
-			refresh();
-			hint.Text = Tr("The governor assigns citizens each turn. Your queue comes first.");
-			if (city.Governor == GovernorFocus.Manual) ShowHint();
+	private ScrollContainer MakeList(int y, int height, out VBoxContainer rows) {
+		var scroll = new ScrollContainer {
+			Position = new(7, y), Size = new(190, height), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+			MouseForcePassScrollEvents = false
 		};
-		hint = Title("", 12, 345, 500);
-		hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-		hint.Size = new Vector2(500, 60);
+		AddChild(scroll);
+		var bar = scroll.GetVScrollBar();
+		bar.CustomMinimumSize = new(10, 0);
+		bar.AddThemeStyleboxOverride("scroll", new StyleBoxFlat { BgColor = new("c7bb9880") });
+		foreach (string state in new[] { "grabber", "grabber_highlight", "grabber_pressed" }) {
+			var handle = new StyleBoxFlat { BgColor = new(state == "grabber" ? "578469" : "286446"), BorderColor = Green };
+			handle.SetBorderWidthAll(1);
+			handle.SetContentMarginAll(5);
+			bar.AddThemeStyleboxOverride(state, handle);
+		}
+		rows = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+		rows.AddThemeConstantOverride("separation", 0);
+		scroll.AddChild(rows);
+		return scroll;
 	}
 
-	private Label Title(string text, int x, int y, int width) {
-		var label = new Label { Text = text, Position = new(x, y), Size = new(width, 26),
-			VerticalAlignment = VerticalAlignment.Center, ClipText = true };
-		label.AddThemeColorOverride("font_color", Ink);
-		AddChild(label);
-		return label;
+	private static void ClearRows(Control list) {
+		foreach (var row in list.GetChildren()) {
+			list.RemoveChild(row);
+			row.QueueFree();
+		}
 	}
 
-	private static StyleBoxFlat Box(string fill) {
-		var box = new StyleBoxFlat { BgColor = new Color(fill), BorderColor = new Color("8c794f") };
-		box.SetBorderWidthAll(1);
-		box.SetContentMarginAll(3);
-		return box;
-	}
-
-	private void Style(Button b, int x, int y, int width) {
-		AddChild(b);
-		b.Position = new(x, y);
-		b.Size = new(width, 27);
-		b.FocusMode = FocusModeEnum.None;
-		b.AddThemeStyleboxOverride("normal", Box("eee2c2"));
-		b.AddThemeStyleboxOverride("hover", Box("fff4d0"));
-		b.AddThemeStyleboxOverride("pressed", Box("a4d8cf"));
-		b.AddThemeStyleboxOverride("disabled", Box("d4c9ad"));
-		foreach (string state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
-			b.AddThemeColorOverride(state, Ink);
-		b.AddThemeColorOverride("font_disabled_color", new Color("786f5c"));
-	}
-
-	private Button Command(string text, int x, int y, int width, Action action) {
-		var button = new Button { Text = text };
-		Style(button, x, y, width);
-		if (action != null) button.Pressed += action;
+	private static Button Row(VBoxContainer parent, int height) {
+		var button = new Button {
+			Flat = true, FocusMode = FocusModeEnum.None, CustomMinimumSize = new(0, height),
+			Alignment = HorizontalAlignment.Left, ClipText = true
+		};
+		foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+			button.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+		button.AddThemeColorOverride("font_hover_color", Blue);
+		button.AddThemeColorOverride("font_pressed_color", Blue);
+		parent.AddChild(button);
 		return button;
 	}
 
-	private Tree ListAt(int x, int y, int width, int height) {
-		var tree = new Tree { Position = new(x, y), Size = new(width, height), HideRoot = true,
-			SelectMode = Tree.SelectModeEnum.Row, AllowReselect = true };
-		tree.AddThemeStyleboxOverride("panel", Box("fff6dfcf"));
-		tree.AddThemeStyleboxOverride("selected", Box("abdbd7"));
-		tree.AddThemeStyleboxOverride("selected_focus", Box("abdbd7"));
-		tree.AddThemeColorOverride("font_color", Ink);
-		tree.AddThemeColorOverride("font_selected_color", Ink);
-		AddChild(tree);
-		return tree;
-	}
-
 	public void AddItems(GameData gameData, City selectedCity, Action changed) {
-		if (city != selectedCity) append.ButtonPressed = false;
 		city = selectedCity;
 		game = gameData;
 		refresh = changed;
-		if (Visible) {
-			RefreshChoices();
-			RefreshQueue();
-		}
+		if (IsVisibleInTree()) Refresh();
 	}
 
-	private void RefreshChoices() {
-		// Population buttons are rebuilt whenever the governor reassigns workers.
+	private void Refresh() {
 		MoveToFront();
-		options.Clear();
-		choices.Clear();
-		var root = choices.CreateItem();
-		foreach (var item in city.ListProductionOptions(game)) {
-			var row = choices.CreateItem(root);
-			string stats = item is UnitPrototype u ? $"  {u.attack}{(u.bombard > 0 ? $"({u.bombard})" : "")}.{u.defense}.{u.movement}" : "";
-			row.SetText(0, TrName(item.name) + stats);
-			row.SetIcon(0, RightClickChooseProductionMenu.GetProducibleIcon(item, city.owner));
-			row.SetIconMaxWidth(0, 32);
-			row.SetCustomMinimumHeight(34);
-			row.SetAutowrapMode(0, TextServer.AutowrapMode.WordSmart);
-			int time = city.TurnsToProduce(item);
-			row.SetText(1, item is Inflow || time == int.MaxValue ? "–" : Math.Max(1, time).ToString());
-			row.SetTooltipText(1, TrPlural("{0} turn", "{0} turns", time));
-			if (item is UnitPrototype { isArmy: true } && !MapUnit.CanSupportAnotherArmy(city.owner)) {
-				row.SetTooltipText(0, Tr("We do not have enough cities to support another army."));
-				row.SetCustomColor(0, new Color("786f5c"));
-			}
-			options[row] = item;
+		notice.Hide();
+		tools.GetPopup().Hide();
+		heading.SetPressedNoSignal(false);
+		shift = Input.IsKeyPressed(Key.Shift);
+		times.Clear();
+		ClearRows(choices);
+		foreach (var item in city.ListProductionOptions(game)) AddChoice(item);
+		choices.GetParent<ScrollContainer>().ScrollVertical = 0;
+		RefreshQueue(city.ProductionQueue.Count);
+		UpdateMode();
+	}
+
+	private void AddChoice(IProducible item) {
+		var button = Row(choices, 42);
+		var name = TrName(item.name);
+		if (item is UnitPrototype u)
+			name += $"  {u.attack}{(u.bombard > 0 ? $"({u.bombard})" : "")}.{u.defense}.{u.movement}";
+		button.TooltipText = name;
+		button.AddChild(new TextureRect {
+			Texture = RightClickChooseProductionMenu.GetProducibleIcon(item, city.owner),
+			Position = new(0, 5), Size = new(32, 32), MouseFilter = MouseFilterEnum.Ignore,
+			ExpandMode = ExpandModeEnum.IgnoreSize, StretchMode = StretchModeEnum.KeepAspectCentered
+		});
+		var title = new Label {
+			Text = name, Position = new(35, 0), Size = new(93, 42), AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			VerticalAlignment = VerticalAlignment.Center, MaxLinesVisible = 2, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
+		};
+		var time = new Label {
+			Position = new(128, 0), Size = new(50, 42), HorizontalAlignment = HorizontalAlignment.Right,
+			VerticalAlignment = VerticalAlignment.Center, ClipText = true
+		};
+		time.AddThemeFontSizeOverride("font_size", 10);
+		button.AddChild(title);
+		button.AddChild(time);
+		times.Add((item, time));
+		Color normal = item == city.itemBeingProduced ? Blue : Ink;
+		if (item is UnitPrototype { isArmy: true } && !MapUnit.CanSupportAnotherArmy(city.owner)) {
+			button.TooltipText = Tr("We do not have enough cities to support another army.");
+			normal = new Color("786f5c");
+		}
+		void Tint(Color color) {
+			title.AddThemeColorOverride("font_color", color);
+			time.AddThemeColorOverride("font_color", color);
+		}
+		Tint(normal);
+		button.MouseEntered += () => Tint(Blue);
+		button.MouseExited += () => Tint(normal);
+		button.Pressed += () => Choose(item);
+	}
+
+	private void UpdateMode() {
+		heading.Text = Adding ? Tr("Adding orders") : Tr("Change production");
+		foreach (string state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
+			heading.AddThemeColorOverride(state, Adding ? new Color("c82710") : Green);
+		foreach (var (item, time) in times) {
+			int turns = city.TurnsToProduce(item, useStoredShields: !Adding || city.itemBeingProduced is Inflow);
+			time.Text = item is Inflow || turns == int.MaxValue ? "–" : TrPlural("{0} turn", "{0} turns", turns);
 		}
 	}
 
-	private void ShowHint() {
-		hint.Text = Tr("Click to replace the current project. Shift + click adds an order. Save a plan to reuse it in another city.");
-	}
-
-	private void RefreshQueue(int select = -1) {
-		current.Text = TrFormat("Current project — {0}", TrName(city.itemBeingProduced.name));
-		current.TooltipText = current.Text;
-		governor.Select((int)city.Governor);
-		load.Disabled = city.owner.productionPlan.Count == 0;
-		orders.Clear();
-		var root = orders.CreateItem();
-		for (int i = 0; i < city.ProductionQueue.Count; ++i) {
-			var row = orders.CreateItem(root);
-			row.SetText(0, $"{i + 1}. {TrName(city.ProductionQueue[i].name)}");
-			row.SetCustomMinimumHeight(23);
-			if (i == select) row.Select(0);
+	private void RefreshQueue(int index) {
+		notice.Hide();
+		slots.Clear();
+		ClearRows(orders);
+		// Slot 1 is the active project, shown on the production button below.
+		for (int i = 0; i <= city.ProductionQueue.Count; ++i) {
+			int slot = i;
+			var row = Row(orders, 20);
+			string name = i < city.ProductionQueue.Count ? TrName(city.ProductionQueue[i].name) : Tr("Empty slot");
+			row.Text = $"  {i + 2}.  {name}";
+			row.TooltipText = name + "\n" + heading.TooltipText;
+			row.Pressed += () => SelectSlot(slot);
+			slots.Add(row);
 		}
-		if (orders.GetSelected() is TreeItem selected) orders.ScrollToItem(selected);
-		UpdateButtons();
-		ShowHint();
+		SelectSlot(Math.Clamp(index, 0, slots.Count - 1));
+		// Wait for the scroll bar to pick up the new size of the VBox.
+		GetTree().ProcessFrame += RevealSelection;
 	}
 
-	private void UpdateButtons() {
-		int i = orders.GetSelected()?.GetIndex() ?? -1;
-		remove.Disabled = i < 0;
-		up.Disabled = i <= 0 || city.ProductionQueue[i] is Inflow;
-		down.Disabled = i < 0 || i + 1 >= city.ProductionQueue.Count || city.ProductionQueue[i + 1] is Inflow;
+	private void RevealSelection() {
+		GetTree().ProcessFrame -= RevealSelection;
+		if (!IsVisibleInTree()) return;
+		orderScroll.EnsureControlVisible(slots[selected]);
 	}
 
-	private void Edit(int offset) {
-		int i = orders.GetSelected()?.GetIndex() ?? -1;
-		if (i < 0) return;
-		if (offset == 0) city.RemoveOrder(i);
-		else city.MoveOrder(i, offset);
-		RefreshQueue(Math.Min(i + offset, city.ProductionQueue.Count - 1));
+	private void SelectSlot(int slot) {
+		selected = slot;
+		for (int i = 0; i < slots.Count; ++i)
+			slots[i].AddThemeColorOverride("font_color", i == slot ? Blue : Ink);
 	}
 
-	private void Choose() {
-		if (choices.GetSelected() is not TreeItem row || !options.TryGetValue(row, out var item)) return;
-		if (append.ButtonPressed || Input.IsKeyPressed(Key.Shift)) {
+	private void Choose(IProducible item) {
+		if (Adding) {
 			var previous = city.itemBeingProduced;
-			if (!city.QueueProduction(game, item)) {
-				hint.Text = Tr("Cannot add this order. Buildings cannot repeat and continuous projects must come last.");
+			if (!city.SetProductionOrder(game, selected, item)) {
+				Notify(Tr("Cannot add this order. Buildings cannot repeat and continuous projects must come last."));
 				return;
 			}
 			if (previous == city.itemBeingProduced) {
-				RefreshQueue(city.ProductionQueue.Count - 1);
+				RefreshQueue(city.ProductionQueue.Count);
 				return;
 			}
 		} else {
 			city.SetItemBeingProduced(item);
+			Hide();
 		}
-		// Wait for Tree to finish dispatching selection before replacing its rows.
 		Callable.From(refresh).CallDeferred();
 	}
 
-	private void SavePlan() {
-		city.SaveProductionPlan();
-		load.Disabled = false;
-		hint.Text = Tr("Saved the current project and queue for use in other cities.");
+	private void Notify(string message) {
+		notice.Text = message;
+		notice.Show();
+		noticeTimer.Start();
 	}
 
-	private void LoadPlan() {
-		if (city.ApplyProductionPlan(game)) refresh();
-		else hint.Text = Tr("No projects in this plan are available here.");
+	private void PrepareCommands() {
+		var menu = tools.GetPopup();
+		menu.Clear();
+		bool empty = selected >= city.ProductionQueue.Count;
+		void Entry(Command command, string label, bool disabled) {
+			menu.AddItem(label, (int)command);
+			menu.SetItemDisabled(menu.ItemCount - 1, disabled);
+		}
+		Entry(Command.Up, "↑  " + Tr("Move up"), empty || selected == 0 || city.ProductionQueue[selected] is Inflow);
+		Entry(Command.Down, "↓  " + Tr("Move down"), selected + 1 >= city.ProductionQueue.Count || city.ProductionQueue[selected + 1] is Inflow);
+		Entry(Command.Remove, Tr("Remove order") + "   Del", empty);
+		Entry(Command.Clear, Tr("Clear queue") + "   Shift+Del", city.ProductionQueue.Count == 0);
+		menu.AddSeparator();
+		Entry(Command.Save, Tr("Save plan") + "   Shift+Q", false);
+		Entry(Command.Load, Tr("Load plan") + "   Q", city.owner.productionPlan.Count == 0);
+		menu.AddSeparator(Tr("Governor"));
+		int i = 0;
+		foreach (string label in new[] { Tr("Manual control"), Tr("Balanced city"), Tr("City growth"), Tr("Shields"), Tr("Trade income") }) {
+			menu.AddRadioCheckItem(label, (int)Command.Governor + i);
+			menu.SetItemChecked(menu.ItemCount - 1, (int)city.Governor == i++);
+		}
+	}
+
+	private void RunCommand(Command command) {
+		if (!IsVisibleInTree()) return;
+		switch (command) {
+			case Command.Up:
+			case Command.Down:
+				int offset = command == Command.Up ? -1 : 1;
+				city.MoveOrder(selected, offset);
+				RefreshQueue(selected + offset);
+				break;
+			case Command.Remove:
+				city.RemoveOrder(selected);
+				RefreshQueue(selected);
+				break;
+			case Command.Clear:
+				city.ClearProductionQueue();
+				RefreshQueue(0);
+				break;
+			case Command.Save:
+				city.SaveProductionPlan();
+				Notify(Tr("Saved the current project and queue for use in other cities."));
+				break;
+			case Command.Load:
+				if (city.ApplyProductionPlan(game)) refresh();
+				else Notify(Tr("No projects in this plan are available here."));
+				break;
+			default:
+				city.SetGovernor(game, (GovernorFocus)(command - Command.Governor));
+				refresh();
+				break;
+		}
 	}
 
 	public override void _Input(InputEvent e) {
-		if (!IsVisibleInTree() || e is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Q } key
-				|| key.AltPressed || key.MetaPressed || key.CtrlPressed) return;
-		if (key.ShiftPressed) SavePlan();
-		else LoadPlan();
+		if (!IsVisibleInTree() || e is not InputEventKey key || key.Echo) return;
+		if (key.Keycode == Key.Shift) {
+			shift = key.Pressed;
+			UpdateMode();
+			return;
+		}
+		if (!key.Pressed || key.AltPressed || key.MetaPressed || key.CtrlPressed) return;
+		switch (key.Keycode) {
+			case Key.Q: RunCommand(key.ShiftPressed ? Command.Save : Command.Load); break;
+			case Key.Delete:
+			case Key.Backspace: RunCommand(key.ShiftPressed ? Command.Clear : Command.Remove); break;
+			default: return;
+		}
 		GetViewport().SetInputAsHandled();
 	}
 }

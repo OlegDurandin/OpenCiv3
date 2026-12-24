@@ -58,6 +58,7 @@ namespace C7GameData.Save {
 		public GovernorFocus governor;
 		public TileLocation? rallyPoint;
 		public string name;
+		public int? foundedTurn;
 		public int size;
 		public Dictionary<string, int> perPlayerCulture = new();
 		public int shieldsStored;
@@ -81,6 +82,7 @@ namespace C7GameData.Save {
 			capital = city.capital;
 			location = new TileLocation(city.location);
 			name = city.name;
+			foundedTurn = city.foundedTurn;
 			producible = city.itemBeingProduced.name;
 			producibleType = ProductionOrder.From(city.itemBeingProduced).Type;
 			productionQueue = city.ProductionQueue.Select(ProductionOrder.From).ToList();
@@ -131,6 +133,7 @@ namespace C7GameData.Save {
 				location = gameMap.tileAt(location.X, location.Y),
 				owner = players.Find(p => p.id == owner),
 				name = name,
+				foundedTurn = foundedTurn,
 				itemBeingProduced = Resolve(producibleType, producible),
 				Governor = governor,
 				RallyPoint = rallyPoint is TileLocation point ? gameMap.tileAt(point.X, point.Y) : null,

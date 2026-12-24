@@ -570,12 +570,7 @@ public partial class Game : Node {
 				InterestingEvent();
 				break;
 			case MsgShowTradeOffer mSTO:
-				diplomacy.ShowDealScreenForPlayer(
-					mSTO.humanPlayer.id, mSTO.aiPlayer.id,
-					humanGives: mSTO.aiWant,
-					humanWants: mSTO.aiGive,
-					greeting: mSTO.greeting,
-					aiProposes: true);
+				diplomacy.ShowProposal(mSTO);
 				break;
 			case MsgDisplayHurryProductionPopup mDHPP:
 				EmitHurryProductionSignal(mDHPP);

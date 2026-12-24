@@ -57,6 +57,7 @@ namespace C7Engine {
 			if (GameData.rng.Next(100) < 20) {
 				MaybeMakeAgreementWithAIs(player, gameData);
 			}
+			CampaignAI.Review(player, gameData);
 			MaybeDoPriorityReevaluation(player);
 			MaybePickTechToResearch(player, gameData.techs);
 
@@ -481,7 +482,7 @@ namespace C7Engine {
 			int pillaged = 0;
 			foreach (MapUnit unit in us.units.Where(u => !u.IsInArmy()).ToList()) {
 				Player tileOwner = unit.location?.OwningPlayer();
-				if (tileOwner != null && tileOwner != us && unit.CanPillage() && unit.Pillage()) {
+				if (tileOwner != null && tileOwner != us && !unit.isFortified && unit.CanPillage() && unit.Pillage()) {
 					++pillaged;
 				}
 			}
@@ -693,6 +694,7 @@ namespace C7Engine {
 
 			// Resolve coordinated orders before giving the remaining units individual jobs.
 			var assigned = await LandWarAI.Execute(player);
+			await CampaignAI.Muster(player, assigned);
 			await NavalWarAI.Execute(player, assigned);
 			foreach (MapUnit unit in orderedUnits) {
 				// Units in an army move with it, and dead units don't move.

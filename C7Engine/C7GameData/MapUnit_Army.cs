@@ -112,15 +112,15 @@ public partial class MapUnit {
 	// How good this unit is at defending against the opponent, to pick a
 	// tile's defender: strength times hit points. An army counts its best
 	// member's strength and all of its hit points.
-	public double DefensiveValue(MapUnit opponent) {
+	public double DefensiveValue(MapUnit opponent, TileDirection? attackDirection = null) {
 		if (!IsArmy()) {
-			return StrengthVersus(opponent, CombatRole.Defense, null) * hitPointsRemaining;
+			return StrengthVersus(opponent, CombatRole.Defense, attackDirection) * hitPointsRemaining;
 		}
 		List<MapUnit> members = ArmyMembers();
 		if (members.Count == 0) {
 			return 0;
 		}
-		return members.Max(m => m.StrengthVersus(opponent, CombatRole.Defense, null)) * CombatHitPoints();
+		return members.Max(m => m.StrengthVersus(opponent, CombatRole.Defense, attackDirection)) * CombatHitPoints();
 	}
 
 	// The movement points of an army are those of its slowest member.

@@ -56,6 +56,7 @@ namespace C7GameData {
 		public ID id { get; set; }
 		public Tile location { get; internal set; }
 		public string name;
+		public int? foundedTurn;
 		public Dictionary<Player, int> perPlayerCulture = new();
 
 		//Temporary production code because production is fun.
@@ -279,8 +280,10 @@ namespace C7GameData {
 			return turnsRoundedDown;
 		}
 
-		public int TurnsToProduce(IProducible item) {
-			int additionalProductionNeeded = owner.ShieldCost(item) - shieldsStored;
+		public int TurnsToProduce(IProducible item) => TurnsToProduce(item, useStoredShields: true);
+
+		public int TurnsToProduce(IProducible item, bool useStoredShields) {
+			int additionalProductionNeeded = owner.ShieldCost(item) - (useStoredShields ? shieldsStored : 0);
 			int usefulShields = CurrentProductionYield().useful;
 			if (usefulShields == 0) {
 				return int.MaxValue;

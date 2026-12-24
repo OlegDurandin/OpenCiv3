@@ -63,6 +63,8 @@ namespace C7GameData {
 
 		// Like `art\advisors\LZ_all.pcx` for the English.
 		public string leaderArtFile;
+		// Full-size diplomatic portraits, one FLC per era in imported rules.
+		public string[] leaderFlics;
 
 		public List<string> cityNames = new List<string>();
 
