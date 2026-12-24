@@ -870,7 +870,11 @@ namespace C7GameData {
 				for (int j = 0; j < contacts.Count; ++j) {
 					if (contacts[j] > 0) {
 						QueryCiv3.Sav.LEAD_LEAD relationship = savData.ReputationRelationship[i][j];
+						var relations = leader.RelationsWith(j);
 						save.Players[i].playerRelationships.Add(save.Players[j].id.ToString(), new PlayerRelationship() {
+							hasEmbassy = relations.embassy,
+							hasSpy = relations.spy,
+							warWearinessPoints = relations.warWeariness,
 							warDeclarationCount = relationship.WarDeclarationCount,
 							// I don't think there is a way to figure this out for .sav or .biq files
 							// so by default we set this to 0 for these games
@@ -1173,8 +1177,6 @@ namespace C7GameData {
 				}
 			}
 
-			// TODO: create actual embassies
-
 			// In scenarios where there isn't any actual information about player relationships,
 			// the entry point of these relationships seems to be the embassies.
 			// Players that start with embassies, are aware of each other.
@@ -1182,6 +1184,7 @@ namespace C7GameData {
 			foreach (var playerWithEmbassy in playerWithEmbassies) {
 				foreach (var other in playerWithEmbassies.Except(new List<SavePlayer> { playerWithEmbassy })) {
 					var pr = new PlayerRelationship() {
+						hasEmbassy = true,
 						warDeclarationCount = 0,
 						warDeclarationWithRoPActiveCount = 0,
 						wasSneakAttacked = false,

@@ -138,6 +138,12 @@ namespace QueryCiv3.Sav {
 		private fixed bool Embassies[32];
 		private fixed bool Spies[32];
 		private fixed bool FailedSpyMission[32];
+
+		public (bool embassy, bool spy, int warWeariness) RelationsWith(int other) {
+			if ((uint)other >= 32) throw new ArgumentOutOfRangeException(nameof(other));
+			return (Embassies[other], Spies[other], WarWearinessPoints[other]);
+		}
+
 		private fixed int BorderViolation[32];
 		private fixed int GoldPerTurnTo[32];
 

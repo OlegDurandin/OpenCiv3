@@ -965,6 +965,8 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 
 			Assert.True(usa.playerRelationships[japan.id].AtWar());
 			Assert.True(china.playerRelationships[japan.id].AtWar());
+			Assert.True(Treaties.HasEmbassy(usa, china));
+			Assert.True(Treaties.HasEmbassy(china, usa));
 
 			// The Allies win or lose together ("Coalition" victory type).
 			Assert.True(gd.victoryConditions.CoalitionVictory);
