@@ -102,6 +102,64 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.False(marine.IsLoaded());
 	}
 
+	[Fact]
+	public async Task WorkCrewRechecksEveryWorkerBeforeStarting() {
+		var plans = new TouchWorks();
+		var a = Spawn("Worker");
+		var b = Spawn("Worker");
+		var road = game.Terraforms.First(t => t.ProvidesRoad());
+		Assert.True(TouchWorks.Turns(start, [a, b], road) <= a.TurnsToCompleteTerraform(road));
+		b.SkipTurn();
+		Assert.False(await plans.Start(game, game.turn, player, [a, b], start, road));
+		Assert.Null(a.WorkerJob);
+		b.OnBeginTurn();
+		Assert.True(await plans.Start(game, game.turn, player, [a, b], start, road));
+		Assert.True(start.IsRoaded() || (a.WorkerJob == road && b.WorkerJob == road));
+	}
+
+	[Fact]
+	public async Task RoadCrewBuildsMissingLinkAndStopsAtExistingRoad() {
+		var plans = new TouchWorks();
+		var worker = Spawn("Worker");
+		var town = CityInteractions.BuildCity(start, player, "From");
+		var destination = CityInteractions.BuildCity(goal, player, "To");
+		player.tileKnowledge.activeTiles.Add(middle);
+		var road = game.Terraforms.First(t => t.ProvidesRoad());
+		var path = TouchWorks.Roads(player, start, [worker], road).Single(p => p.City == destination);
+		Assert.Equal(new[] { middle }, path.Sites);
+		Assert.True(await plans.Start(game, game.turn, player, [worker], start, road, path));
+		Assert.Same(middle, worker.location);
+		for (int i = 1; i < 50 && plans.Active(worker) != null; i++) {
+			await worker.PerformEndOfTurnAction();
+			worker.OnBeginTurn();
+			await plans.Continue(game.turn + i);
+		}
+		Assert.True(middle.IsRoaded());
+		Assert.Null(plans.Active(worker));
+		Assert.Same(middle, worker.location);
+		Assert.DoesNotContain(TouchWorks.Roads(player, start, [worker], road), r => r.City == destination);
+	}
+
+	[Fact]
+	public async Task DistrictTourStaysWithinBordersAndCanBeCancelled() {
+		var worker = Spawn("Worker");
+		var town = CityInteractions.BuildCity(start, player, "Home");
+		player.tileKnowledge.activeTiles.Add(middle);
+		var road = game.Terraforms.First(t => t.ProvidesRoad());
+		var plans = new TouchWorks();
+		var area = TouchWorks.District(town, [worker], road);
+		Assert.NotNull(area);
+		Assert.Contains(middle, area.Sites);
+		Assert.All(area.Steps, tile => Assert.Same(player, tile.OwningPlayer()));
+		Assert.True(await plans.Start(game, game.turn, player, [worker], start, road, area));
+		plans.Cancel(plans.Active(worker));
+		var where = worker.location;
+		worker.OnBeginTurn();
+		await plans.Continue(game.turn + 1);
+		Assert.Null(plans.Active(worker));
+		Assert.Same(where, worker.location);
+	}
+
 	private MapUnit Spawn(string name = "Warrior") {
 		game.SpawnUnit(player, game.unitPrototypes.First(p => p.name == name), start);
 		var unit = player.units.Last();

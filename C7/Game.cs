@@ -808,6 +808,7 @@ public partial class Game : Node {
 			CurrentState = GameState.PlayerTurn;
 		});
 
+		if (TouchUI.Enabled) ContinueWorkPlans();
 		EmitSignal(SignalName.PlayerTurnStart);
 	}
 

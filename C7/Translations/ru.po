@@ -4176,3 +4176,42 @@ msgstr "Обстрел может нанести урон городу."
 
 msgid "Used: {0}/{1} · Lost: {2}"
 msgstr "Задействовано — {0}/{1} · Потери — {2}"
+
+msgid "Work crew"
+msgstr "Бригада рабочих"
+
+msgid "Work crew · {0} ready"
+msgstr "Бригада · Готово рабочих — {0}"
+
+msgid "Cancel road plan · {0}"
+msgstr "Отменить план дорог · {0}"
+
+msgid "Work already started here will finish."
+msgstr "Рабочие закончат начатый участок."
+
+msgid "Roads to cities and nearby tiles"
+msgstr "Дороги между городами и в округе"
+
+msgid "Roads around {0}"
+msgstr "Дороги в округе · {0}"
+
+msgid "Road to {0}"
+msgstr "Дорога до города {0}"
+
+msgid "Tiles: {0} · Work turns: ~{1}"
+msgstr "Участков — {0} · Ходов без учёта пути — ≈{1}"
+
+msgid "No missing roads on reachable routes."
+msgstr "Нет доступных маршрутов, требующих дорог."
+
+msgid "After loading, only the current tile job resumes."
+msgstr "После загрузки продолжится только текущий участок."
+
+msgid "Start work"
+msgstr "Начать работы"
+
+msgid "Workers assigned: {0}"
+msgstr "Рабочих назначено — {0}"
+
+msgid "Road plan interrupted"
+msgstr "Прокладка дороги прервана"
