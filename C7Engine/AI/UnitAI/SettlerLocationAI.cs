@@ -89,14 +89,15 @@ namespace C7Engine {
 		private static Dictionary<Tile, float> ScoreSites(Tile startTile, Player player, IEnumerable<Tile> candidates,
 				bool beforeDistance = false) {
 			Dictionary<Tile, float> scores = new();
-			var memo = new Dictionary<Tile, float>();
+			var memo = new Dictionary<Tile, SiteYield>();
 			var capital = player.cities.Find(c => c.IsCapital()) ?? player.cities.FirstOrDefault();
 			var game = EngineStorage.gameData;
 			var available = capital != null && game?.GetTradeNetwork().ConnectedToCapital(player, capital) == true
 				? capital.GetAccessibleResources(game) : null;
 			foreach (Tile t in candidates) {
 				if (t.OwningPlayer() is Player owner && owner != player) continue;
-				float score = GetTileYieldScore(t, player, memo, available);
+				float score = GetTileYieldScore(t, player, memo, available).Total;
+				float firstField = 0;
 
 				// Consider all tiles within the BFC for total score.
 				// Score contribution decreases linearly with distance, by 1/R with each step:
@@ -113,7 +114,13 @@ namespace C7Engine {
 					if (rank <= 0)
 						continue;
 					var adjustment = Math.Max(0, (maxRank - rank + 1f) / maxRank);
-					score += GetTileYieldScore(workable, player, memo, available) * adjustment;
+					var output = GetTileYieldScore(workable, player, memo, available);
+					score += output.Total * adjustment;
+					// Before the first border expansion a single resident
+					// can work only one adjacent field. Don't count distant
+					// resources or their trade value as early food.
+					if (rank == 1)
+						firstField = Math.Max(firstField, output.Start);
 				}
 
 				//Prefer hills for defense, and coast for boats and such.
@@ -127,6 +134,7 @@ namespace C7Engine {
 				if (lake || t.BordersRiver())
 					score += player.civilization.Adjustments.WaterBonus;
 
+				score += firstField;
 				// Let defensibility play a role
 				score += (float)t.baseTerrainType.defenseBonus.amount * 20.0f;
 
@@ -146,12 +154,16 @@ namespace C7Engine {
 			return score > 0 && adjusted <= 0 ? 1 : adjusted;
 		}
 
-		private static float GetTileYieldScore(Tile t, Player owner, Dictionary<Tile, float> memo, HashSet<Resource> available) {
+		private readonly record struct SiteYield(float Total, float Start);
+
+		private static SiteYield GetTileYieldScore(Tile t, Player owner, Dictionary<Tile, SiteYield> memo, HashSet<Resource> available) {
 			if (memo.TryGetValue(t, out var value))
 				return value;
 
-			float score = owner.civilization.Adjustments.FoodYieldBonus * t.FoodYield(owner).yield;
-			score += owner.civilization.Adjustments.ProductionYieldBonus * t.ProductionYield(owner).yield;
+			int food = t.FoodYield(owner).yield;
+			float shields = owner.civilization.Adjustments.ProductionYieldBonus * t.ProductionYield(owner).yield;
+			float score = owner.civilization.Adjustments.FoodYieldBonus * food + shields;
+			float start = food >= City.FoodPerCitizen ? score : 0;
 			score += owner.civilization.Adjustments.CommerceYieldBonus * t.CommerceYield(owner).yield;
 			if (t.Resource != Resource.NONE && owner.KnowsAboutResource(t.Resource)) {
 				float weight = available?.Contains(t.Resource) == true ? 0.5f : 1f;
@@ -162,8 +174,7 @@ namespace C7Engine {
 				}
 			}
 
-			memo[t] = score;
-			return score;
+			return memo[t] = new SiteYield(score, start);
 		}
 
 		// Build the exclusion set once per search. A reserved landing

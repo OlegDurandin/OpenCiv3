@@ -4,6 +4,7 @@ using System.Linq;
 using C7GameData.Save;
 using C7Engine;
 using C7Engine.Lua;
+using C7Engine.AI;
 
 namespace C7GameData;
 
@@ -176,6 +177,15 @@ public class Terraform {
 			context.commerceChange = preview.CommerceYield(city).yield - tile.CommerceYield(city).yield;
 			context.canGrow = city.CanGrowPopulationBy(1, EngineStorage.gameData);
 			context.focus = city.Governor;
+			// Give the ruleset the same priorities as the citizens who
+			// work this field. Do not write a governor order.
+			if (!player.isHuman && context.worked && city.Governor == GovernorFocus.Manual)
+				context.focus = DomesticAI.RoleFor(city) switch {
+					CityRole.Growth => GovernorFocus.Growth,
+					CityRole.Production => GovernorFocus.Production,
+					CityRole.Trade or CityRole.Research => GovernorFocus.Commerce,
+					_ => city.Governor
+				};
 		}
 		return AIScore(context);
 	}

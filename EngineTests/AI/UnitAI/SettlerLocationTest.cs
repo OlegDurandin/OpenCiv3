@@ -26,6 +26,24 @@ namespace EngineTests.AI.UnitAI {
 		}
 
 		[Fact]
+		public void FirstResidentCanOnlyWorkOneProductiveField() {
+			InitilizeStartTile(MakeHillTile(), new TileLocation(56, 50));
+			var north = AddNeighborsAndUpdateMap(startTile, MakeFloodPlainTileWithDefaultYield(), TileDirection.NORTH);
+			var south = AddNeighborsAndUpdateMap(startTile, MakeFloodPlainTileWithDefaultYield(), TileDirection.SOUTH);
+			InitPartialGameMap(80, 80, [startTile, north, south]);
+			startTile.map = gameMap;
+			var player = MakeTestPlayer([startTile]);
+			float Score() => SettlerLocationAI.GetScoredSettlerCandidates(startTile, player)[startTile];
+			float empty = Score();
+			player.tileKnowledge.knownTiles.Add(north);
+			float one = Score();
+			player.tileKnowledge.knownTiles.Add(south);
+			float two = Score();
+			Assert.True(two > one);
+			Assert.True(one - empty > two - one);
+		}
+
+		[Fact]
 		public void HiddenForeignAndAlreadyWorkedFieldsDoNotInflateTheSite() {
 			InitilizeStartTile(MakeHillTile(), new TileLocation(56, 50));
 			var field = AddNeighborsAndUpdateMap(startTile, MakeFloodPlainTileWithDefaultYield(), TileDirection.NORTH);

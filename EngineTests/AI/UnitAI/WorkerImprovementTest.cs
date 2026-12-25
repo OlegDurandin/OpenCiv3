@@ -68,6 +68,17 @@ public class WorkerImprovementTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void WorkersSupportWonderProductionUnlessTheTownGoesHungry() {
+		player.government = new Government();
+		player.isHuman = false;
+		city.SetItemBeingProduced(game.Buildings.First(b => b.IsGreatWonder()));
+		Assert.True(mine.CalculateAIScore(player, field) > irrigation.CalculateAIScore(player, field));
+		CreateShortage();
+		Assert.True(irrigation.CalculateAIScore(player, field) > mine.CalculateAIScore(player, field));
+		Assert.Equal(GovernorFocus.Manual, city.Governor);
+	}
+
+	[Fact]
 	public void IpadJobSearchPreservesDistanceYieldAndStableTies() {
 		var worker = Worker(field);
 		var candidates = city.location.neighbors.Values.ToList();
