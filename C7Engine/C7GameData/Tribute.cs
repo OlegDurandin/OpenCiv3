@@ -52,7 +52,7 @@ public static class Tribute {
 		}
 
 		Tech tech = gameData.techs
-			.Where(t => victim.knownTechs.Contains(t.id) && !ai.knownTechs.Contains(t.id))
+			.Where(t => Trade.CanTransferTech(victim, ai, t))
 			.OrderBy(t => gameData.TechCostFor(t, ai))
 			.FirstOrDefault();
 		if (tech != null) {
@@ -93,7 +93,7 @@ public static class Tribute {
 		if (demand.gold > 0 && victim.gold > 0) {
 			payment.gold = Math.Min(demand.gold.Value, victim.gold);
 		}
-		payment.techs.AddRange(demand.techs.Where(t => victim.knownTechs.Contains(t.id) && !ai.knownTechs.Contains(t.id)));
+		payment.techs.AddRange(demand.techs.Where(t => Trade.CanTransferTech(victim, ai, t)));
 		if (payment.IsEmpty()) {
 			return;
 		}
@@ -132,7 +132,7 @@ public static class Tribute {
 		if (offer.contacts.Count > 0) return Trade.ContactsFor(game, ai, demander).Contains(offer.contacts[0]);
 		if (offer.workers.Count > 0) return Trade.WorkersFor(ai).Contains(offer.workers[0]);
 		Tech tech = offer.techs[0];
-		return ai.knownTechs.Contains(tech.id) && !demander.knownTechs.Contains(tech.id);
+		return Trade.CanTransferTech(ai, demander, tech);
 	}
 
 	// Someone demands tribute from an AI: it resents the demand, and pays

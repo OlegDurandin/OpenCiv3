@@ -161,14 +161,14 @@ internal static class EconomicAI {
 	private record Advance(Tech Tech, int Price);
 
 	private static List<Advance> Purchases(Player buyer, Player seller, GameData game) {
-		var options = game.techs.Where(t => seller.knownTechs.Contains(t.id) && !buyer.HasTech(t.id)
-			&& t.Prerequisites.All(required => buyer.HasTech(required.id))
+		var options = game.techs.Where(t => Trade.CanTransferTech(seller, buyer, t)
 			&& !WithholdTech(seller, buyer, t, game));
 		// A human sees the AI's asking price. Between AIs, use the same
 		// number of remaining beakers for both sides of the ledger.
 		var choices = options.Select(t => new Advance(t, game.TechCostFor(t, buyer.isHuman ? seller : buyer)))
 			.Where(a => a.Price > 0 && (buyer.isHuman || buyer.currentlyResearchedTech != a.Tech.id
-				|| buyer.beakers < a.Price)).ToList();
+				// TechCostFor already deducted accumulated beakers.
+				|| (a.Price > 1 && buyer.EstimateTurnsToResearch(game, a.Tech) > 1))).ToList();
 		if (choices.Count <= 1) return choices;
 		if (buyer.isHuman) return choices.OrderByDescending(a => a.Price).ToList();
 		var priority = DomesticAI.ResearchPriority(buyer, game);

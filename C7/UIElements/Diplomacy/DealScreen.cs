@@ -78,10 +78,10 @@ public partial class DealScreen : TextureRect {
 
 			// Figure out which technologies can be traded by each player, if any.
 			List<Tech> techsOpponentCanTrade = gD.techs.FindAll(x => {
-				return opponentPlayer.knownTechs.Contains(x.id) && !humanPlayer.knownTechs.Contains(x.id);
+				return Trade.CanTransferTech(opponentPlayer, humanPlayer, x);
 			});
 			List<Tech> techsHumanCanTrade = gD.techs.FindAll(x => {
-				return humanPlayer.knownTechs.Contains(x.id) && !opponentPlayer.knownTechs.Contains(x.id);
+				return Trade.CanTransferTech(humanPlayer, opponentPlayer, x);
 			});
 			TradeItems opponentItems = new(gD, opponentPlayer, humanPlayer, techsOpponentCanTrade);
 			TradeItems humanItems = new(gD, humanPlayer, opponentPlayer, techsHumanCanTrade);
