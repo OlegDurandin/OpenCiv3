@@ -12,7 +12,7 @@ public partial class TouchRosterButton : Button {
 	private readonly TouchCityMenu.Bookmark bookmark = new();
 	private double elapsed = double.PositiveInfinity;
 	private (int ready, int total) counts = (-1, -1);
-	private Button stopExplore;
+	private Button stopExplore, areaSelect;
 	private MapUnit explorer, pressedExplorer;
 	private int exploring;
 
@@ -42,20 +42,20 @@ public partial class TouchRosterButton : Button {
 			else TouchRosterMenu.ShowRoster(game);
 		};
 		if (atlas) {
-			var box = new Button {
-				Name = "AreaSelect", Text = Tr("Box select"), Position = new(98, 0),
+			areaSelect = new Button {
+				Name = "AreaSelect", Text = Tr("Box select"),
 				Size = new(92, 48), FocusMode = FocusModeEnum.None
 			};
 			foreach (string state in new[] { "normal", "hover", "pressed" }) {
-				box.AddThemeStyleboxOverride(state, GetThemeStylebox(state));
-				box.AddThemeColorOverride(state == "normal" ? "font_color" : $"font_{state}_color", new Color("443319"));
+				areaSelect.AddThemeStyleboxOverride(state, GetThemeStylebox(state));
+				areaSelect.AddThemeColorOverride(state == "normal" ? "font_color" : $"font_{state}_color", new Color("443319"));
 			}
-			box.AddThemeFontSizeOverride("font_size", 14);
-			box.Pressed += () => {
+			areaSelect.AddThemeFontSizeOverride("font_size", 14);
+			areaSelect.Pressed += () => {
 				if (game.CanInspectMap && !GetTree().HasGroup("touch_order_menu"))
 					game.GetNode("CanvasLayer").AddChild(new TouchAreaPicker(game));
 			};
-			AddChild(box);
+			AddChild(areaSelect);
 		}
 		if (!atlas && !cities) {
 			stopExplore = new Button {
@@ -101,7 +101,12 @@ public partial class TouchRosterButton : Button {
 		}
 		int column = atlas ? (player.cities.Count > 0 ? 2 : 1) : cities ? 1 : 0;
 		Position = new Vector2(7 + column * 142, GetViewportRect().Size.Y - 206);
-		if (atlas) return;
+		if (atlas) {
+			// Keep both controls left of the centered More grid on iPad mini.
+			// Before the first city, the exploration stop button occupies the row above.
+			areaSelect.Position = player.cities.Count > 0 ? new(0, -56) : new(98, 0);
+			return;
+		}
 		elapsed += delta;
 		if (elapsed < (game.FramePacing?.Resting == true ? 3 : 0.4)) return;
 		elapsed = 0;
