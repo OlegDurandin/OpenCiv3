@@ -99,6 +99,10 @@ public partial class TouchRosterMenu : TouchListMenu {
 		AddFilter(bottom, Filter.Wounded, Tr("Damaged units"));
 		AddFilter(bottom, Filter.Workers, Tr("Workers"));
 		AddFilter(bottom, Filter.Fleet, Tr("Fleet"));
+		Command(footer, Tr("Upgrades"), () => {
+			CloseAndDelete();
+			TouchForcesMenu.OpenUpgrades(game, active, Offset, shown);
+		});
 		BuildRows(units.Length, RowWidth, RowHeight, CreateRow);
 	}
 

@@ -76,6 +76,8 @@ Tap **i** beside the selected unit portrait to inspect its location, orders, hea
 
 Tap the ready count above the minimap to find units anywhere in your civilization. The first number counts units ready for selection. The second counts all units, including passengers, with each army counted once. Filter by readiness, current orders, damage, workers or ships. Tap a ready unit to center the map and select it. Tapping another unit centers the map and opens its card without interrupting orders. **Back to unit list** restores your filter and scroll position.
 
+In the unit list, **Upgrades** uses the current filter. Tap individual units or a unit type heading. **Within budget** selects affordable upgrades in display order, skipping any that exceed the remaining gold. Check the cost and remaining treasury, then tap **Review → Upgrade**. If the order has become invalid, the whole batch is cancelled before spending any gold.
+
 After founding a city, tap **Cities** above the minimap. The button also shows how many cities are in civil disorder. The list puts cities with alerts first and marks the capital with a star. Tap the left column to manage a city or the right column to edit its production queue. Reopening the list during the same turn restores the last filter and scroll position and refreshes the forecasts.
 
 Tap **Select cities**, then tap either side of a row to mark it. **Select all** covers the current filter, including cities off screen. Switching filters clears the selection. Tap **Projects** to pick an order. Review the city list before tapping **Apply**. **+ Queue** appends the order. **Build now** changes the current project and keeps stored shields. Starting continuous production clears pending orders.

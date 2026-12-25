@@ -111,6 +111,45 @@ public class UnitUpgradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void TouchUpgradeRespectsBudgetAndKeepsStandingOrders() {
+		Learn("Invention");
+		var archers = Enumerable.Range(0, 3).Select(_ => Spawn("Archer")).ToArray();
+		archers[0].isFortified = true;
+		Assert.Equal(TouchForces.Block.Training, TouchForces.Offer(gameData, archers[0]).Reason);
+		city.AddBuilding(BuildingNamed("Barracks"));
+		human.gold = 125;
+		var offers = archers.Select(u => TouchForces.Offer(gameData, u)).ToArray();
+		var orders = TouchForces.Affordable(offers, human.gold).ToArray();
+		Assert.Equal(2, orders.Length);
+		Assert.False(TouchForces.Upgrade(gameData, human, gameData.turn, offers));
+		Assert.Equal(125, human.gold);
+		Assert.True(TouchForces.Upgrade(gameData, human, gameData.turn, orders));
+		Assert.Equal(5, human.gold);
+		Assert.True(archers[0].isFortified);
+		Assert.All(archers.Take(2), u => Assert.Same(Proto("Longbowman"), u.unitType));
+		Assert.Same(Proto("Archer"), archers[2].unitType);
+	}
+
+	[Fact]
+	public void TouchUpgradeRejectsStalePricesDuplicatesAndUnavailableMembersBeforeSpending() {
+		Learn("Invention");
+		city.AddBuilding(BuildingNamed("Barracks"));
+		var first = TouchForces.Offer(gameData, Spawn("Archer"));
+		var last = TouchForces.Offer(gameData, Spawn("Archer"));
+		int turn = gameData.turn;
+		Assert.False(TouchForces.Upgrade(gameData, human, turn, [first, first]));
+		Assert.False(TouchForces.Upgrade(gameData, human, turn - 1, [first]));
+		var army = Spawn("Army");
+		last.Unit.BoardTransport(army);
+		Assert.False(TouchForces.Upgrade(gameData, human, turn, [first, last]));
+		city.AddBuilding(BuildingNamed("Leonardo's Workshop"));
+		Assert.False(TouchForces.Upgrade(gameData, human, turn, [first]));
+		Assert.Equal(1000, human.gold);
+		Assert.Same(Proto("Archer"), first.Unit.unitType);
+		Assert.Same(Proto("Archer"), last.Unit.unitType);
+	}
+
+	[Fact]
 	public void NeedsABarracks() {
 		Learn("Invention");
 		MapUnit archer = Spawn("Archer");

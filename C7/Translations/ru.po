@@ -4002,3 +4002,45 @@ msgstr "Недоступно · {0}"
 
 msgid "Queued: {0} → {1}"
 msgstr "В очереди — {0} → {1}"
+
+msgid "Upgrades"
+msgstr "Модернизация"
+
+msgid "{0} · {1} gold"
+msgstr "{0} · {1} зол."
+
+msgid "Move to one of your cities."
+msgstr "Переместите в свой город."
+
+msgid "Needs a harbor."
+msgstr "Нужна гавань."
+
+msgid "Needs an airport."
+msgstr "Нужен аэропорт."
+
+msgid "Needs barracks."
+msgstr "Нужны казармы."
+
+msgid "Check technology and strategic resources."
+msgstr "Проверьте технологии и стратегические ресурсы."
+
+msgid "No upgrades for these units."
+msgstr "Для этих юнитов нет модернизаций."
+
+msgid "Selected: {0} · Cost: {1} · Treasury: {2}"
+msgstr "Выбрано — {0} · Цена — {1} · Казна — {2}"
+
+msgid "Short by {0} gold"
+msgstr "Не хватает {0} зол."
+
+msgid "Remaining: {0} gold"
+msgstr "Останется {0} зол."
+
+msgid "Review"
+msgstr "Проверить"
+
+msgid "Upgraded: {0} · Spent: {1} gold"
+msgstr "Улучшено — {0} · Потрачено {1} зол."
+
+msgid "Within budget"
+msgstr "По бюджету"
