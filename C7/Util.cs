@@ -181,8 +181,10 @@ public partial class Util {
 	}
 
 	private static Dictionary<string, Flic> flicCache = new();
+	private static readonly TouchFlicCache touchFlics = TouchUI.Enabled ? new(8 * 1024 * 1024) : null;
 
 	static public Flic LoadFlic(string path) {
+		if (touchFlics != null) return touchFlics.Load(path, static file => new Flic(Civ3MediaPath(file)));
 		if (flicCache.ContainsKey(path)) {
 			return flicCache[path];
 		}
@@ -425,6 +427,7 @@ public partial class Util {
 	// Allow clearing the caches, so that scenarios with different files that
 	// have the same name can be loaded independently.
 	public static void ClearCaches() {
+		touchFlics?.Clear();
 		flicCache.Clear();
 		TextureLoader.ClearCache();
 		AnimationManager.ClearCache();

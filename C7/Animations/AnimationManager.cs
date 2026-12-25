@@ -229,11 +229,62 @@ public partial class AnimationManager {
 
 	private Dictionary<string, Util.FlicSheet> flicSheets = new Dictionary<string, Util.FlicSheet>();
 
+	internal readonly record struct TouchClip(StringName Name, int Frames, Vector2 Offset, Vector2I HalfSize);
+	private readonly Dictionary<(string Art, MapUnit.AnimatedAction Action, TileDirection Direction), TouchClip>
+		touchClips = TouchUI.Enabled ? new() : null;
+
+	// Load the facing actually displayed. Key by art rather than unit so
+	// upgrades and captured workers switch sprites without retaining units.
+	internal TouchClip GetTouchClip(MapUnit unit, MapUnit.AnimatedAction action, TileDirection direction) {
+		if (action == MapUnit.AnimatedAction.DEFEND) action = MapUnit.AnimatedAction.ATTACK1;
+		if (direction == TileDirection.INVALID) direction = TileDirection.SOUTHEAST;
+		string art = unit.GetArtName();
+		var key = (art, action, direction);
+		if (touchClips.TryGetValue(key, out var clip)) return clip;
+
+		var anim = forUnit(unit, action);
+		var source = Util.LoadFlic(GetFlicFilePath(anim.folderPath, anim.getINIData(), action));
+		int row = flicAnimationDirectionToRow(direction);
+		if (row >= source.Images.GetLength(0)) row = 0;
+		// Single-row missiles share one set of textures across all facings.
+		var rowKey = (art, action, Direction: flicRowToAnimationDirection(row));
+		if (!touchClips.TryGetValue(rowKey, out clip)) {
+			StringName name = AnimationKey(BaseAnimationKey(art, action), rowKey.Direction);
+			spriteFrames.AddAnimation(name);
+			tintFrames.AddAnimation(name);
+			int count = source.Images.GetLength(1);
+			for (int col = 0; col < count; col++) {
+				var (frame, tint) = Util.LoadTextureFromFlicData(source.Images[row, col], source.Palette, source.Width, source.Height);
+				spriteFrames.AddFrame(name, frame, 0.5f);
+				tintFrames.AddFrame(name, tint, 0.5f);
+			}
+			clip = new(name, count,
+				new Vector2(source.Width / 2f + source.OffsetLeft, source.Height / 2f + source.OffsetTop),
+				new Vector2I(source.OriginalWidth, source.OriginalHeight) / 2);
+			touchClips[rowKey] = clip;
+		}
+		touchClips[key] = clip;
+		return clip;
+	}
+
 	public Util.FlicSheet getFlicSheet(string rootPath, IniData iniData, MapUnit.AnimatedAction action) {
 		Util.FlicSheet tr;
 		string pathKey = GetFlicFilePath(rootPath, iniData, action);
 		if (!flicSheets.TryGetValue(pathKey, out tr)) {
-			(tr, _) = Util.loadFlicSheet(pathKey);
+			if (touchClips != null) {
+				// Timing and geometry need only metadata. Avoid building a
+				// second, unused full-size texture atlas on the tablet.
+				var source = Util.LoadFlic(pathKey);
+				tr = new Util.FlicSheet {
+					spriteOriginalWidth = source.OriginalWidth, spriteOriginalHeight = source.OriginalHeight,
+					spriteWidth = source.Width, spriteHeight = source.Height,
+					offsetLeft = source.OffsetLeft, offsetTop = source.OffsetTop,
+					framesPerAnimation = source.FramesPerAnimation, numberOfAnimations = source.NumAnimations,
+					animationSpeed = source.AnimationSpeed, animationTime = source.AnimationTime
+				};
+			} else {
+				(tr, _) = Util.loadFlicSheet(pathKey);
+			}
 			flicSheets.Add(pathKey, tr);
 		}
 		return tr;

@@ -158,6 +158,16 @@ public partial class UnitLayer : LooseLayer {
 		}
 
 		inst.material.SetShaderParameter("tintColor", new Vector3(civColor.R, civColor.G, civColor.B));
+		if (touchUnits != null) {
+			var clip = looseView.mapView.game.animationController.civ3AnimData.GetTouchClip(unit, appearance.action, appearance.direction);
+			var offset = MapView.cellSize * new Vector2(appearance.offsetX, appearance.offsetY);
+			inst.SetPosition(tileCenter + offset + clip.Offset - clip.HalfSize);
+			inst.sprite.Animation = clip.Name;
+			inst.spriteTint.Animation = clip.Name;
+			inst.SetFrame(Math.Clamp((int)(clip.Frames * appearance.progress), 0, clip.Frames - 1));
+			inst.Show();
+			return new Vector2(-26, 0);
+		}
 		C7Animation unitAnimation = looseView.mapView.game.animationController.civ3AnimData.forUnit(unit, appearance.action);
 		unitAnimation.loadSpriteAnimation();
 
