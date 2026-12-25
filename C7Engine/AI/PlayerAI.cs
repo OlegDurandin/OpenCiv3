@@ -642,6 +642,7 @@ namespace C7Engine {
 		}
 
 		internal static async Task DoUnitActions(Player player) {
+			using var sight = OperatingSystem.IsIOS() && !player.isHuman ? player.tileKnowledge.BatchIosMoves() : null;
 			// Reorder the list so that settlers are second to last, giving our escorts a
 			// chance to configure themselves without wasting a turn.
 			// Finally reorder so that the workers are last, so in case a settler builds a new city,

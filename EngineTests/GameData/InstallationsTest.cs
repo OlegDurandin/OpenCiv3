@@ -75,6 +75,41 @@ public class InstallationsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void IPadMovesShareSightScansButDiscoverTilesAndRefreshOnDemand() {
+		var sight = rival.tileKnowledge;
+		var first = Neutral(6);
+		var second = Neutral(8);
+		var third = Neutral(10);
+		var scout = Spawn(rival, "Warrior", first);
+		sight.knownTiles.Clear();
+		sight.RecomputeIosSight();
+		var original = sight.activeTiles;
+
+		void MoveTo(Tile target) {
+			scout.location.unitsOnTile.Remove(scout);
+			scout.location = target;
+			target.unitsOnTile.Add(scout);
+			sight.AddTileToKnown(target, true);
+		}
+
+		using (sight.BatchIosMoves()) {
+			sight.AddTileToKnown(first, true);
+			Assert.True(sight.isTileKnown(first));
+			Assert.DoesNotContain(first, original);
+			Assert.True(sight.isActiveTile(first));
+			Assert.Contains(first, original);
+			MoveTo(second);
+			Assert.Contains(second, sight.activeTiles);
+			MoveTo(third);
+			Assert.True(sight.isTileKnown(third));
+		}
+		Assert.Contains(third, original);
+		var afterMoves = original.ToList();
+		sight.RecomputeActiveTiles();
+		Assert.Equal(afterMoves, sight.activeTiles.ToList());
+	}
+
+	[Fact]
 	public void IpadSightPreservesTileOrderAcrossReconRadarAndOutpostLoss() {
 		Learn(human, "Masonry");
 		var site = Neutral(4, Terrain("grassland"));
