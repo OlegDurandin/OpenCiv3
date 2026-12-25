@@ -56,6 +56,7 @@ public partial class UnitButtons : VBoxContainer {
 	}
 
 	private void EndHold() {
+		pendingExpansion = null;
 		held = null;
 		HideHint();
 		SetProcess(pencilHover != 0 && IsVisibleInTree());
@@ -72,19 +73,23 @@ public partial class UnitButtons : VBoxContainer {
 	}
 
 	public override void _Input(InputEvent input) {
-		if (held == null) return;
-		// Godot dispatches the emulated mouse release before the original
-		// touch cancellation. Invalidate the press before the GUI sees it.
+		if (held == null && !pendingExpansion.HasValue) return;
+		// The emulated release can arrive before the cancellation or
+		// without a final motion event reporting a slide off the button.
+		if (pendingExpansion.HasValue && input is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } up
+				&& !more._HasPoint(more.GetGlobalTransformWithCanvas().AffineInverse() * up.Position))
+			pendingExpansion = null;
+		if (input is InputEventMouseButton { Canceled: true } or InputEventScreenTouch { Canceled: true }) {
+			EndHold();
+			return;
+		}
 		if (input is InputEventScreenTouch { Pressed: true, Index: > 0 }) {
 			// A second finger cancels the press. Don't let it start a map order.
 			GetViewport().SetInputAsHandled();
 			EndHold();
 			return;
 		}
-		if (input is InputEventMouseButton { Canceled: true } or InputEventScreenTouch { Canceled: true }) {
-			EndHold();
-			return;
-		}
+		if (held == null) return;
 		if (input is InputEventScreenDrag drag) contact = drag.Position;
 		else if (input is InputEventMouseMotion motion) contact = motion.Position;
 		else return;
@@ -164,6 +169,7 @@ public partial class UnitButtons : VBoxContainer {
 
 	private GridContainer moreOrders;
 	private Button more;
+	private bool? pendingExpansion;
 	private Button customize;
 	private const string PinsSection = "IPadUnitShortcuts";
 	private string PinsKey => displayedUnit.unitType.civilopediaEntry is { Length: > 0 } key ? key : displayedUnit.unitType.name;
@@ -198,12 +204,12 @@ public partial class UnitButtons : VBoxContainer {
 		_ => C7Action.ToTooltip(action) ?? action
 	});
 
-	private Button TouchButton(string action = null) {
-		var button = new Button {
-			FocusMode = FocusModeEnum.None, ClipText = true,
-			Text = action == null ? Tr("More") : Caption(action),
-			Icon = action is null or Convoy ? null : TextureLoader.Load("ui.unit_control." + action + ".normal")
-		};
+	private Button TouchButton(string action = null, Button button = null) {
+		button ??= new Button();
+		button.FocusMode = FocusModeEnum.None;
+		button.ClipText = true;
+		button.Text = action == null ? Tr("More") : Caption(action);
+		button.Icon = action is null or Convoy ? null : TextureLoader.Load("ui.unit_control." + action + ".normal");
 		foreach (string state in new[] { "normal", "hover", "pressed" }) {
 			var panel = new StyleBoxFlat {
 				BgColor = new Color(state == "pressed" ? "a7d4cb" : state == "hover" ? "ffedb9" : "f9eac6"),
@@ -232,6 +238,23 @@ public partial class UnitButtons : VBoxContainer {
 		EndHold();
 		specializedControls.Visible = expanded;
 		more.Text = expanded ? Tr("Close") : Tr("More");
+	}
+
+	// Godot can deliver both native touch and emulated mouse events for
+	// a single tap. Commit the requested state once, on the first release.
+	private void BeginToggle() => pendingExpansion = !specializedControls.Visible;
+
+	private void FinishToggle() {
+		if (pendingExpansion is bool expanded) ExpandOrders(expanded);
+	}
+
+	private void HandleMoreTouch(InputEvent input) {
+		if (input is not InputEventScreenTouch touch) return;
+		more.AcceptEvent();
+		if (touch.Index != 0 || touch.Canceled) return;
+		if (touch.Pressed) BeginToggle();
+		else if (more._HasPoint(touch.Position)) FinishToggle();
+		else pendingExpansion = null;
 	}
 
 	private void LayoutOrders() {
@@ -349,12 +372,21 @@ public partial class UnitButtons : VBoxContainer {
 			customize.CustomMinimumSize = new Vector2(170, 48);
 			customize.Pressed += Customize;
 			moreOrders.AddChild(customize);
-			more = TouchButton();
+			more = TouchButton(button: new MoreOrdersButton());
 			more.CustomMinimumSize = new Vector2(78, 64);
-			more.Pressed += () => ExpandOrders(!specializedControls.Visible);
+			more.ButtonDown += BeginToggle;
+			more.Pressed += FinishToggle;
+			more.GuiInput += HandleMoreTouch;
 			primaryControls.AddChild(more);
 			ExpandOrders(false);
 		}
+	}
+
+	// More is the last shortcut. Extend into the empty bottom and right
+	// margins without taking a hit from an adjacent order or the open grid.
+	private partial class MoreOrdersButton : Button {
+		public override bool _HasPoint(Vector2 point) =>
+			new Rect2(Vector2.Zero, Size).GrowIndividual(0, 0, 10, 14).HasPoint(point);
 	}
 
 	private void SetUpTerraformButtons() {

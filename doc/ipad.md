@@ -147,6 +147,8 @@ Use **+** beside two or more ready units, **Select type** for matching units or 
 
 The bottom row shows up to five shortcuts for the selected unit. Units that can explore have **Explore** beside **Move**. Tap **More** for the other available orders, including worker automation and disbanding. Hold an order icon for half a second, then slide across the icons to compare orders. Lift to dismiss the preview. Only a short tap issues an order. On iPads with Apple Pencil hover, point at the icons without touching the screen to preview them. A Pencil contact works like a finger on devices that deliver it as a touch.
 
+Tap **More** to open the extra orders above the shortcuts. Tap **Close** in the same spot to collapse them. A tap just below the button should also toggle the menu without starting a route on the map. Sliding off the button before lifting your finger cancels the tap.
+
 Use **More → Edit shortcuts** to pin up to three orders per unit type on this iPad. Tap orders in the order you want them to appear, then tap **Apply**. **Move** and **Explore** keep the first positions when available. Choose **Reset** and **Apply** to restore the default order, or **Cancel** to discard changes.
 
 Swipe left or right across the lower-right unit panel to select the next or previous ready unit. The gesture skips passengers and units that already have orders or have spent their movement. Tap **Stop exploring** above the unit list button to cancel automatic exploration. If several units are exploring, choose one by name and location. Stopping an order preserves movement already spent.
