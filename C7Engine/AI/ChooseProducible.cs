@@ -420,7 +420,9 @@ namespace C7Engine {
 				// Don't build settlers if we don't have anywhere to go or if we
 				// already have enough settlers under construction to fill all
 				// the spots.
-				if (stats.numberOfReachableOpenCitySpots <= SettlersUnderConstruction(player)) {
+				if (OperatingSystem.IsIOS() && !player.isHuman
+						? !IosSettlement.HasCapacity(city, stats.numberOfReachableOpenCitySpots)
+						: stats.numberOfReachableOpenCitySpots <= SettlersUnderConstruction(player)) {
 					return int.MinValue;
 				}
 
@@ -750,16 +752,21 @@ namespace C7Engine {
 			// Note: GetScoredSettlerCandidates already excludes tiles with
 			// settlers moving towards them.
 			Dictionary<Tile, float> scoredLocations = SettlerLocationAI.GetScoredSettlerCandidates(city.location, city.owner);
+			bool ipadAI = OperatingSystem.IsIOS() && !city.owner.isHuman;
 			List<KeyValuePair<Tile, float>> orderedScores = scoredLocations.OrderByDescending(t => t.Value).ToList();
 
 			foreach ((Tile tile, float score) in orderedScores) {
-				if (scoredLocations.ContainsKey(tile)) {
+				if (scoredLocations.ContainsKey(tile) && (!ipadAI || tile.OwningPlayer() == null || tile.OwningPlayer() == city.owner)) {
 					++result;
 
 					// Remove all the spots that would become invalid locations
 					// if we built this city.
 					foreach (Tile n in tile.neighbors.Values) {
 						scoredLocations.Remove(n);
+						// The site picker rejects both rings surrounding a city.
+						if (ipadAI && Tile.IsTileValid(n))
+							foreach (Tile outer in n.neighbors.Values)
+								scoredLocations.Remove(outer);
 					}
 				}
 			}

@@ -71,6 +71,8 @@ namespace C7Engine {
 			NavalWarAI.ExpediteCarrier(player, gameData);
 			MaybeUpgradeUnits(player, gameData);
 			await DoUnitActions(player);
+			if (OperatingSystem.IsIOS())
+				IosSettlement.ReviewOrders(player);
 			PillageEnemySquares(player);
 
 			// Before ending the turn, adjust our sliders. We do this after unit
