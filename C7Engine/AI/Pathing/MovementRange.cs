@@ -10,14 +10,16 @@ public sealed class MovementRange {
 	private readonly MapUnit unit;
 	private readonly Tile origin;
 	private readonly float points;
+	private readonly GroupMove group;
 
-	public bool Matches(MapUnit current) =>
-		unit == current && origin == current.location && points == current.movementPoints.remaining;
+	public bool Matches(MapUnit current, GroupMove selection = null) =>
+		unit == current && group == selection && origin == current.location && points == current.movementPoints.remaining;
 
 	public bool Contains(Tile tile) => previous.ContainsKey(tile);
 
-	public MovementRange(MapUnit unit) {
+	public MovementRange(MapUnit unit, GroupMove group = null) {
 		this.unit = unit;
+		this.group = group;
 		origin = unit.location;
 		points = unit.movementPoints.remaining;
 		if (!unit.CanBeActive() || unit.IsOnSentry || unit.IsLoaded()) return;
@@ -29,11 +31,14 @@ public sealed class MovementRange {
 			if (-priority < best[from]) continue;
 			foreach (var (direction, to) in from.neighbors) {
 				if (!Tile.IsTileValid(to) || !unit.owner.HasExploredTile(to)) continue;
+				if (unit.IsWaterUnit() && GameMap.IsLandStrip(from, to)) continue;
 				var remaining = new MovementPoints();
 				remaining.reset(-priority);
-				remaining.onUnitMove(TilePath.GetMovementCost(unit, from, direction, to));
+				remaining.onUnitMove(group?.StepCost(from, direction, to) ?? TilePath.GetMovementCost(unit, from, direction, to));
 				if (best.TryGetValue(to, out float known) && known >= remaining.remaining) continue;
-				if (!unit.CanEnterPeacefully(to, out var intent) || intent != MapUnit.Intent.MoveFreely) continue;
+				if (group != null) {
+					if (!group.CanEnter(to)) continue;
+				} else if (!unit.CanEnterPeacefully(to, out var intent) || intent != MapUnit.Intent.MoveFreely) continue;
 				best[to] = remaining.remaining;
 				previous[to] = from;
 				// Even a fraction of a move pays for entering expensive terrain.

@@ -13,6 +13,7 @@ public partial class Game {
 	private MapUnit orderUnit;
 	private Tile orderOrigin;
 	private Tile orderTarget;
+	private GroupMove orderGroup;
 	private MovementRange touchRange;
 	private int rangeTurn;
 	private MapUnit dragUnit;
@@ -26,9 +27,9 @@ public partial class Game {
 		var unit = CurrentlySelectedUnit;
 		if (!CanDragUnit(unit) || CurrentState != GameState.PlayerTurn || HasVisibleModal())
 			return touchRange = null;
-		if (touchRange == null || !touchRange.Matches(unit) || rangeTurn != EngineStorage.gameData.turn) {
+		if (touchRange == null || !touchRange.Matches(unit, orderGroup) || rangeTurn != EngineStorage.gameData.turn) {
 			rangeTurn = EngineStorage.gameData.turn;
-			touchRange = new MovementRange(unit);
+			touchRange = new MovementRange(unit, orderGroup);
 		}
 		return touchRange;
 	}
@@ -41,11 +42,23 @@ public partial class Game {
 		}
 		var tile = PositionToTile(position);
 		if (!Tile.IsTileValid(tile) || tile == dragOrigin) {
-			CancelTouchOrder();
+			if (!mapGesture.IsRouting) CancelTouchOrder();
+			else if (lastTile != null) {
+				lastTile = null;
+				SetGotoMode(true);
+			}
 			return;
 		}
 		if (tile != lastTile)
 			PreviewTouchOrder(tile, confirmRepeatedTap: false);
+	}
+
+	internal void BeginGroupMove(GroupMove group) {
+		if (CurrentState != GameState.PlayerTurn || HasVisibleModal() || !group.Ready(controller)) return;
+		CancelTouchOrder();
+		SelectUnit(group.Leader);
+		orderGroup = group;
+		SetGotoMode(true);
 	}
 
 	private void CreateOrderBar() {
@@ -100,7 +113,8 @@ public partial class Game {
 		orderUnit = CurrentlySelectedUnit;
 		orderOrigin = orderUnit.location;
 		orderTarget = target;
-		orderHint.Text = orderUnit.GetDisplayName() + "\n" + hint;
+		string title = orderGroup == null ? orderUnit.GetDisplayName() : TrFormat("Move together ({0})", orderGroup.Count);
+		orderHint.Text = title + "\n" + hint;
 		orderConfirm.Text = confirm ?? "";
 		orderConfirm.Visible = target != null;
 		orderBar.Show();
@@ -108,12 +122,14 @@ public partial class Game {
 	}
 
 	private bool TouchOrderValid() => orderUnit == CurrentlySelectedUnit && orderUnit.location == orderOrigin
+		&& (orderGroup == null || orderGroup.Ready(controller))
 		&& orderUnit.owner == controller && orderUnit.hitPointsRemaining > 0
 		&& orderUnit.CanBeActive() && CurrentState == GameState.PlayerTurn && !HasVisibleModal();
 
 	private void ClearTouchOrder() {
 		orderBar?.Hide();
 		orderUnit = null;
+		orderGroup = null;
 		orderTarget = orderOrigin = null;
 	}
 
@@ -128,10 +144,13 @@ public partial class Game {
 		var target = orderTarget;
 		var move = gotoInfo;
 		var mission = bombardInfo;
+		var group = orderGroup;
 		bool valid = TouchOrderValid();
 		CancelTouchOrder();
 		if (!valid) return;
-		if (move?.destinationTile == target)
+		if (group != null && move?.destinationTile == target)
+			new MsgMoveGroup(controller, group, move.path).send();
+		else if (move?.destinationTile == target)
 			ResolveMovement(move);
 		else if (mission?.mouseTile == target)
 			ResolveMission(mission, target);
@@ -160,7 +179,16 @@ public partial class Game {
 			CancelTouchOrder();
 			return;
 		}
-		gotoInfo = GetGotoInfo(tile);
+		if (orderGroup != null) {
+			lastTile = tile;
+			var path = GetTouchRange()?.PathTo(tile) ?? orderGroup.Plan(tile);
+			gotoInfo = new GotoInfo {
+				destinationTile = tile, path = path, pathCoords = path.GetPathCoords(),
+				intent = Intent.MoveFreely, moveCost = orderGroup.Turns(path)
+			};
+		} else {
+			gotoInfo = GetGotoInfo(tile);
+		}
 		if (gotoInfo == null || gotoInfo.moveCost < 0 ||
 				gotoInfo.intent is Intent.NoticeUnit or Intent.NoticeCity or Intent.NoticeAlliance) {
 			ShowTouchOrder(gotoInfo?.intent switch {

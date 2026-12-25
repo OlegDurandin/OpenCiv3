@@ -19,7 +19,51 @@ public partial class UnitButtons : VBoxContainer {
 
 	// A record holding a button and the base tooltip (without any indication
 	// of how many turns an action might take).
-	public record ButtonAndTooltip(TextureButton button, string baseTooltip);
+	public record ButtonAndTooltip(TextureButton button, string baseTooltip) {
+		public string Tooltip {
+			get => TouchUI.Enabled ? button.GetMeta("order_hint", "").AsString() : button.TooltipText;
+			set {
+				if (TouchUI.Enabled) button.SetMeta("order_hint", value);
+				else button.TooltipText = value;
+			}
+		}
+	}
+
+	private const ulong HoldMs = 450;
+	private ButtonAndTooltip held;
+	private ulong downAt;
+	private Label hint;
+
+	private void EndHold() {
+		held = null;
+		hint?.Hide();
+		SetProcess(false);
+	}
+
+	public override void _Process(double delta) {
+		if (held == null || !held.button.IsVisibleInTree() || !held.button.ButtonPressed) {
+			EndHold();
+			return;
+		}
+		if (Time.GetTicksMsec() - downAt < HoldMs || hint?.Visible == true || held.Tooltip.Length == 0) return;
+		if (hint == null) {
+			hint = new Label { Name = "OrderHint", MouseFilter = MouseFilterEnum.Ignore };
+			var panel = TemporaryPopup.InfoStyleBox();
+			panel.BgColor = new Color("fff1cd");
+			panel.BorderColor = new Color("796337");
+			panel.SetContentMarginAll(10);
+			hint.AddThemeStyleboxOverride("normal", panel);
+			hint.AddThemeColorOverride("font_color", new Color("352712"));
+			hint.AddThemeFontSizeOverride("font_size", 17);
+			GetParent().AddChild(hint);
+		}
+		hint.Text = held.Tooltip;
+		hint.Show();
+		hint.ResetSize();
+		float x = held.button.GetGlobalRect().GetCenter().X - hint.Size.X / 2;
+		hint.GlobalPosition = new Vector2(Mathf.Clamp(x, 8, GetViewportRect().Size.X - hint.Size.X - 8),
+			GetGlobalRect().Position.Y - hint.Size.Y - 12);
+	}
 
 	private Dictionary<string, ButtonAndTooltip> buttonMap = new();
 
@@ -56,6 +100,7 @@ public partial class UnitButtons : VBoxContainer {
 	];
 
 	private void SetUpControlButtons() {
+		SetProcess(false);
 		AddNewButton(primaryControls, C7Action.UnitHold);
 		AddNewButton(primaryControls, C7Action.UnitWait);
 		AddNewButton(primaryControls, C7Action.UnitFortify);
@@ -115,31 +160,47 @@ public partial class UnitButtons : VBoxContainer {
 		TextureButton button = new();
 		button.Hide();
 		TextureLoader.SetButtonTextures(button, "ui.unit_control." + action);
+		var tooltipText = C7Action.ToTooltip(action);
+		var info = new ButtonAndTooltip(button, tooltipText == null ? "" : Tr(tooltipText));
+		info.Tooltip = info.baseTooltip;
+		bool suppress = false;
 		if (TouchUI.Enabled) {
 			button.CustomMinimumSize = new Vector2(42, 44);
 			button.StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered;
+			button.ButtonDown += () => {
+				EndHold();
+				suppress = false;
+				held = info;
+				downAt = Time.GetTicksMsec();
+				SetProcess(true);
+			};
+			button.ButtonUp += () => {
+				// Remember the hold until the next press, including releases
+				// between frames and presses interrupted by a selection change.
+				suppress = held != info || Time.GetTicksMsec() - downAt >= HoldMs;
+				if (held == info) EndHold();
+			};
 		}
 		button.Pressed += () => {
-			EmitSignal(SignalName.ActionRequested, action);
+			if (!suppress && (held != info || Time.GetTicksMsec() - downAt < HoldMs))
+				EmitSignal(SignalName.ActionRequested, action);
 			button.ReleaseFocus();
 		};
 
 		// Add a tooltip to the button to explain what it does, and ensure that
 		// the tooltip is readable.
-		string? tooltipText = C7Action.ToTooltip(action);
-		if (tooltipText != null) {
-			button.TooltipText = Tr(tooltipText);
-
+		if (tooltipText != null && !TouchUI.Enabled) {
 			var customTheme = new Theme();
 			customTheme.SetStylebox("panel", "TooltipPanel", TemporaryPopup.InfoStyleBox());
 			button.Theme = customTheme;
 		}
 
 		row.AddChild(button);
-		buttonMap[action] = new ButtonAndTooltip(button, button.TooltipText);
+		buttonMap[action] = info;
 	}
 
 	private void OnNoMoreAutoselectableUnits() {
+		EndHold();
 		this.Visible = false;
 	}
 
@@ -152,11 +213,12 @@ public partial class UnitButtons : VBoxContainer {
 	}
 
 	private void UpdateButtons(MapUnit unit) {
+		EndHold();
 		if (!unit.CanBeActive()) return;
 		// Reset the visibility and tooltip whenever the unit changes.
 		foreach (ButtonAndTooltip btt in buttonMap.Values) {
 			btt.button.Visible = false;
-			btt.button.TooltipText = btt.baseTooltip;
+			btt.Tooltip = btt.baseTooltip;
 		}
 
 		bool advanced = C7.UIElements.PreferencesSettings.GetAdvancedUnitButtons();
@@ -180,7 +242,7 @@ public partial class UnitButtons : VBoxContainer {
 			UnitPrototype target = UnitUpgrade.Target(EngineStorage.gameData, unit);
 			if (target != null) {
 				int cost = UnitUpgrade.Cost(unit.owner, unit.unitType, target);
-				upgradeButton.button.TooltipText = TrFormat("Upgrade to {0} ({1} gold)", Tr(target.name), cost);
+				upgradeButton.Tooltip = TrFormat("Upgrade to {0} ({1} gold)", Tr(target.name), cost);
 			}
 		}
 
@@ -191,7 +253,7 @@ public partial class UnitButtons : VBoxContainer {
 			if (buttonMap.TryGetValue(actionKey, out ButtonAndTooltip value)) {
 				value.button.Visible = true;
 				int turns = unit.TurnsToCompleteTerraform(terraform);
-				value.button.TooltipText = TrPlural("{1} ({0} turn)", "{1} ({0} turns)", turns, value.baseTooltip);
+				value.Tooltip = TrPlural("{1} ({0} turn)", "{1} ({0} turns)", turns, value.baseTooltip);
 			} else {
 				log.Warning("Could not find button " + actionKey);
 			}

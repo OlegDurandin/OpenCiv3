@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Godot;
 using C7GameData;
 using C7Engine;
+using C7Engine.Pathing;
 using System;
 using System.Linq;
 using static Localization;
@@ -82,7 +83,7 @@ public partial class RightClickMenu : VBoxContainer {
 		};
 	}
 
-	public Button AddItem(string text, System.Action action, Texture2D icon = null) {
+	public Button AddItem(string text, System.Action action, Texture2D icon = null, Container parent = null) {
 		Button button = new Button();
 		button.Text = text;
 		if (icon != null) {
@@ -92,7 +93,7 @@ public partial class RightClickMenu : VBoxContainer {
 		if (action != null) {
 			button.Pressed += action;
 		}
-		this.AddChild(button);
+		(parent ?? this).AddChild(button);
 		return button;
 	}
 
@@ -178,6 +179,49 @@ public partial class RightClickMenu : VBoxContainer {
 
 // Inspecting a stack must leave every unit's orders intact.
 public partial class TouchUnitMenu : RightClickMenu {
+	private readonly Dictionary<MapUnit, Button> toggles = new();
+	private Button move;
+	private Button all;
+
+	private void RefreshSelection() {
+		var first = toggles.FirstOrDefault(p => p.Value.ButtonPressed).Key;
+		int selected = 0;
+		foreach (var (unit, toggle) in toggles) {
+			// A port may contain both ships and troops. An order applies to
+			// only one of these groups, even with "Select all".
+			toggle.Disabled = first != null && unit.IsWaterUnit() != first.IsWaterUnit();
+			if (toggle.ButtonPressed) selected++;
+			toggle.Text = toggle.ButtonPressed ? "−" : "+";
+		}
+		move.Text = TrFormat("Move together ({0})", selected);
+		move.Disabled = selected < 2;
+		all.Text = toggles.Values.All(b => b.Disabled || b.ButtonPressed) ? Tr("Clear selection") : Tr("Select all");
+	}
+
+	private void AddGroupControls() {
+		var bar = new HBoxContainer();
+		bar.AddThemeConstantOverride("separation", 1);
+		AddChild(bar);
+		all = AddItem(Tr("Select all"), () => {
+			bool select = toggles.Values.Any(b => !b.Disabled && !b.ButtonPressed);
+			var first = toggles.First(p => !p.Value.Disabled).Key;
+			foreach (var (unit, toggle) in toggles)
+				toggle.SetPressedNoSignal(select && unit.IsWaterUnit() == first.IsWaterUnit());
+			RefreshSelection();
+		}, parent: bar);
+		all.CustomMinimumSize = new Vector2(146, 46);
+		move = AddItem("", () => {
+			var group = new GroupMove(toggles.Where(p => p.Value.ButtonPressed).Select(p => p.Key));
+			CloseAndDelete();
+			game.BeginGroupMove(group);
+		}, parent: bar);
+		move.CustomMinimumSize = new Vector2(205, 46);
+		move.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		move.AddThemeColorOverride("font_color", new Color("075fa1"));
+		move.AddThemeColorOverride("font_disabled_color", new Color("827860"));
+		move.AddThemeStyleboxOverride("disabled", move.GetThemeStylebox("normal"));
+	}
+
 	public TouchUnitMenu(Game game, Tile tile, List<MapUnit> units) : base(game) {
 		if (tile.cityAtTile?.owner == game.controller) {
 			AddItem(TrFormat("Zoom to {0}", tile.cityAtTile.name), () => {
@@ -185,9 +229,17 @@ public partial class TouchUnitMenu : RightClickMenu {
 				game.ShowCityScreenForCity(EngineStorage.gameData, tile.cityAtTile);
 			});
 		}
+		var ready = units.Where(GroupMove.Eligible).GroupBy(u => u.IsWaterUnit())
+			.Where(g => g.Count() >= 2).SelectMany(g => g).ToHashSet();
+		if (ready.Count > 1) AddGroupControls();
 		foreach (var unit in units.OrderByDescending(u => u.CanBeActive() && !u.IsOnSentry)) {
+			var line = new HBoxContainer();
+			line.AddThemeConstantOverride("separation", 0);
+			AddChild(line);
 			bool busy = unit.IsBusy() || unit.IsOnSentry;
-			string text = unit.Describe();
+			string text = unit.GetDisplayName();
+			if (unit.IsArmy()) text += $" ({unit.ArmyMembers().Count}/{unit.Capacity()})";
+			else if (unit.IsCombatUnit()) text += "  ·  " + Tr(unit.experienceLevel.displayName);
 			if (busy) {
 				string action = unit.WorkerJob != null ? Tr("Stop work")
 					: unit.isAutomated ? Tr("Stop automation")
@@ -195,7 +247,11 @@ public partial class TouchUnitMenu : RightClickMenu {
 					: Tr("Wake unit");
 				text = action + "  ·  " + text;
 			}
-			Button row = AddItem(text, () => {
+			string stats = TrFormat("Moves {0}/{1}", unit.movementPoints.getMixedNumber(), unit.MaxMovementPoints());
+			if (unit.IsCombatUnit())
+				stats += "   " + TrFormat("HP {0}/{1}", unit.CombatHitPoints(), unit.CombatMaxHitPoints())
+					+ $"   {unit.unitType.attack}.{unit.unitType.defense}";
+			Button row = AddItem(text + "\n" + stats, () => {
 				CloseAndDelete();
 				if (game.CurrentState != Game.GameState.PlayerTurn || game.HasVisibleModal()
 						|| unit.owner != game.controller || unit.location != tile || unit.hitPointsRemaining <= 0) return;
@@ -205,14 +261,38 @@ public partial class TouchUnitMenu : RightClickMenu {
 				} else {
 					game.SelectUnit(unit);
 				}
-			});
+			}, parent: line);
 			row.Disabled = !busy && !unit.movementPoints.canMove;
-			row.CustomMinimumSize = new Vector2(280, 46);
+			row.CustomMinimumSize = new Vector2(306, 60);
+			row.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+			row.ClipContents = true;
+			row.AddThemeFontSizeOverride("font_size", 15);
+			foreach (string state in new[] { "normal", "hover", "pressed", "disabled", "hover_pressed" }) {
+				var style = (StyleBox)row.GetThemeStylebox(state == "disabled" ? "normal" : state).Duplicate();
+				style.ContentMarginLeft = 58;
+				row.AddThemeStyleboxOverride(state, style);
+			}
+			var (sprite, tint) = SpriteUtils.GetUnitSprites(game, unit);
+			row.AddChild(sprite);
+			sprite.AddChild(tint);
+			sprite.Position = new Vector2(28, 32);
+			sprite.Scale = Vector2.One * 0.72f;
 			row.AddThemeColorOverride("font_disabled_color", new Color("827860"));
-			row.AddThemeStyleboxOverride("disabled", row.GetThemeStylebox("normal"));
 			if (unit == game.CurrentlySelectedUnit)
 				row.AddThemeColorOverride("font_color", new Color("075fa1"));
+			if (move != null && ready.Contains(unit)) {
+				var toggle = AddItem("+", RefreshSelection, parent: line);
+				toggle.ToggleMode = true;
+				toggle.CustomMinimumSize = new Vector2(48, 60);
+				toggle.Alignment = HorizontalAlignment.Center;
+				toggle.AddThemeFontSizeOverride("font_size", 24);
+				toggle.AddThemeStyleboxOverride("hover_pressed", toggle.GetThemeStylebox("pressed"));
+				toggle.AddThemeStyleboxOverride("disabled", toggle.GetThemeStylebox("normal"));
+				toggle.AddThemeColorOverride("font_disabled_color", new Color("827860"));
+				toggles.Add(unit, toggle);
+			}
 		}
+		if (move != null) RefreshSelection();
 		AddTreeSeparator();
 		AddItem(Tr("Cancel"), CloseAndDelete).CustomMinimumSize = new Vector2(0, 44);
 	}

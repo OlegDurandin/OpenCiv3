@@ -7,6 +7,7 @@ namespace C7GameData {
 	public class TilePath {
 		public Tile destination { get; private set; } //stored in case we need to re-calculate
 		public Queue<Tile> path { get; private set; }
+		public bool PeacefulOnly { get; init; }
 
 		private TilePath() {
 			destination = Tile.NONE;

@@ -208,8 +208,18 @@ public partial class MapUnit {
 
 	public async Task MoveAlongPath() {
 		while (movementPoints.canMove && path?.PathLength() > 0) {
+			// A group move must not become an attack or board a transport if
+			// the next square changes after the player confirmed the route.
+			if (path.PeacefulOnly && (!location.neighbors.ContainsValue(path.PeekNext())
+					|| !CanEnterPeacefully(path.PeekNext(), out var intent) || intent != Intent.MoveFreely)) {
+				path = TilePath.NONE;
+				break;
+			}
 			TileDirection dir = location.DirectionTo(path.Next());
-			await Move(dir, true); //TODO: don't wait on last move animation?
+			if (!await Move(dir, true)) {
+				path = TilePath.NONE;
+				break;
+			}
 		}
 	}
 

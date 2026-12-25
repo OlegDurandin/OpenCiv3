@@ -79,6 +79,12 @@ namespace C7Engine {
 		}
 	}
 
+	public class MsgMoveGroup(Player player, Pathing.GroupMove group, TilePath route) : MessageToEngine {
+		public override async void process() {
+			await group.Execute(player, route);
+		}
+	}
+
 	public class MsgBombard : MessageToEngine {
 		private ID unitID;
 		private readonly int tileX;

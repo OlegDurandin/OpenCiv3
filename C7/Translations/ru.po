@@ -3732,3 +3732,18 @@ msgstr "Активировать"
 
 msgid "Orders cancelled"
 msgstr "Приказ отменён"
+
+msgid "Move together ({0})"
+msgstr "Идти группой ({0})"
+
+msgid "Moves {0}/{1}"
+msgstr "Ходы {0}/{1}"
+
+msgid "HP {0}/{1}"
+msgstr "Здоровье {0}/{1}"
+
+msgid "Select all"
+msgstr "Выбрать всех"
+
+msgid "Clear selection"
+msgstr "Снять выбор"
