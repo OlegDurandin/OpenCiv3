@@ -40,6 +40,43 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void SquadFiltersDistinguishBusyUnitsAndWorkers() {
+		var worker = Spawn("Worker");
+		var soldier = Spawn();
+		soldier.isFortified = true;
+		Assert.True(TouchSquad.Matches(worker, TouchSquad.Filter.Workers));
+		Assert.True(TouchSquad.Matches(worker, TouchSquad.Filter.Ready));
+		Assert.False(TouchSquad.Matches(worker, TouchSquad.Filter.Military));
+		Assert.True(TouchSquad.Matches(soldier, TouchSquad.Filter.Military));
+		Assert.False(TouchSquad.Matches(soldier, TouchSquad.Filter.Workers));
+		Assert.False(TouchSquad.Matches(soldier, TouchSquad.Filter.Ready));
+	}
+
+	[Theory]
+	[InlineData(UnitAction.Fortify)]
+	[InlineData(UnitAction.Hold)]
+	[InlineData(UnitAction.Sentry)]
+	public void SquadOrdersApplyToEverySelectedUnitOrNone(UnitAction action) {
+		var a = Spawn();
+		var b = Spawn();
+		var idle = Spawn();
+		b.isFortified = true;
+		Assert.False(TouchSquad.Apply(player, start, [a, b], action));
+		Assert.True(a.CanBeActive());
+		Assert.False(a.IsOnSentry);
+		b.Wake();
+		Assert.False(TouchSquad.Apply(player, start, [a, a], action));
+		Assert.True(TouchSquad.Apply(player, start, [a, b], action));
+		foreach (var selected in new[] { a, b }) {
+			Assert.Equal(action == UnitAction.Fortify, selected.isFortified);
+			Assert.Equal(action == UnitAction.Sentry, selected.IsOnSentry);
+			Assert.Equal(action == UnitAction.Hold, !selected.movementPoints.canMove);
+		}
+		Assert.True(idle.CanBeActive());
+		Assert.False(idle.IsOnSentry);
+	}
+
+	[Fact]
 	public async Task MovingAGroupKeepsIndividualOrdersAcrossReload() {
 		var warrior = Spawn();
 		var worker = Spawn("Worker");

@@ -304,6 +304,18 @@ public partial class Game {
 
 	private string MissionName() => Tr(C7Action.ToTooltip(C7Action.ToActionString(bombardInfo.mission)) ?? "Bombard");
 
+	internal void ShowTouchUnitDetails(Vector2 position) {
+		if (!TouchUI.Enabled || CurrentState != GameState.PlayerTurn || HasVisibleModal() || orderUnit != null
+				|| !IsMapUnitValid(CurrentlySelectedUnit) || GetTree().HasGroup("touch_order_menu")) return;
+		new TouchUnitMenu(this, CurrentlySelectedUnit.location, [CurrentlySelectedUnit]).Open(position);
+	}
+
+	internal void CenterTouchUnit() => mapView.OnCenterCameraOnUnit();
+
+	internal void StartTouchMove(MapUnit unit) {
+		if (unit == CurrentlySelectedUnit && CanDragUnit(unit) && orderUnit == null) SetGotoMode(true);
+	}
+
 	private void TouchSelectTile(Tile tile, Vector2 position) {
 		var units = tile.unitsOnTile.Where(u => u.owner == controller && !u.IsInArmy()).ToList();
 		if (units.Count > 1 || (units.Count == 1 && (!units[0].CanBeActive() || units[0].IsOnSentry))) {

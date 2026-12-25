@@ -41,6 +41,7 @@ public partial class RightClickMenu : VBoxContainer {
 				// Keep the command bar and cancel button reachable while the
 				// player scrolls through a long stack.
 				fixedActions = new VBoxContainer { Theme = theme };
+				scroll.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color("fff7de") });
 				scroll.SizeFlagsVertical = SizeFlags.ExpandFill;
 				fixedActions.AddChild(scroll);
 				SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -176,7 +177,11 @@ public partial class RightClickMenu : VBoxContainer {
 			return;
 		}
 		if (@event is InputEventScreenDrag) return;
-		bool mouseOverMenu = new Rect2(Vector2.Zero, frame.Size).HasPoint(frame.GetLocalMousePosition());
+		// During touch emulation the hardware cursor can still be outside
+		// the menu even when the emulated press lands on a row.
+		bool mouseOverMenu = TouchUI.Enabled && @event is InputEventMouse mouse
+			? frame.GetGlobalRect().HasPoint(mouse.Position)
+			: new Rect2(Vector2.Zero, frame.Size).HasPoint(frame.GetLocalMousePosition());
 		bool escapeKeyWasPressed = (@event is InputEventKey keyEvent) && keyEvent.Pressed && keyEvent.Keycode == Godot.Key.Escape;
 		bool mouseClickedOutsideMenu = (@event is InputEventMouseButton mouseButtonEvent) && mouseButtonEvent.IsPressed() && !mouseOverMenu;
 
@@ -197,6 +202,9 @@ public partial class RightClickMenu : VBoxContainer {
 // Inspecting a stack must leave every unit's orders intact.
 public partial class TouchUnitMenu : RightClickMenu {
 	private readonly Dictionary<MapUnit, Button> toggles = new();
+	private readonly Dictionary<MapUnit, HBoxContainer> rows = new();
+	private readonly List<(Button button, MapUnit[] members)> shortcuts = new();
+	private readonly Dictionary<UnitAction, Button> commands = new();
 	private Button move;
 	private Button all;
 	private readonly Func<bool> leaveCity;
@@ -209,7 +217,7 @@ public partial class TouchUnitMenu : RightClickMenu {
 		inspectedRow = row;
 		interrupt = commit;
 		if (row != null) row.AddThemeStyleboxOverride("normal", row.GetThemeStylebox("pressed"));
-		stopOrder.Disabled = row == null;
+		stopOrder.Disabled = commit == null;
 		stopOrder.Text = action ?? Tr("Select a unit to inspect");
 	}
 
@@ -243,17 +251,58 @@ public partial class TouchUnitMenu : RightClickMenu {
 		foreach (var (unit, toggle) in toggles) {
 			// A port may contain both ships and troops. An order applies to
 			// only one of these groups, even with "Select all".
-			toggle.Disabled = first != null && unit.IsWaterUnit() != first.IsWaterUnit();
+			toggle.Disabled = !rows[unit].Visible || (first != null && unit.IsWaterUnit() != first.IsWaterUnit());
 			if (toggle.ButtonPressed) selected++;
 			toggle.Text = toggle.ButtonPressed ? "−" : "+";
 		}
 		if (stopOrder != null && selected > 0) Inspect();
 		move.Text = TrFormat("Move together ({0})", selected);
 		move.Disabled = selected < 2;
+		all.Disabled = toggles.Values.All(b => b.Disabled);
 		all.Text = toggles.Values.All(b => b.Disabled || b.ButtonPressed) ? Tr("Clear selection") : Tr("Select all");
+		foreach (var (action, button) in commands)
+			button.Disabled = selected < 2 || toggles.Any(p => p.Value.ButtonPressed && !TouchSquad.Supports(p.Key, action));
 	}
 
-	private void AddGroupControls() {
+	private void AddFilters() {
+		var bar = new HBoxContainer();
+		bar.AddThemeConstantOverride("separation", 1);
+		fixedActions.AddChild(bar);
+		fixedActions.MoveChild(bar, 0);
+		var filters = new ButtonGroup();
+		foreach (var filter in Enum.GetValues<TouchSquad.Filter>()) {
+			string label = filter switch {
+				TouchSquad.Filter.Ready => Tr("Ready units"),
+				TouchSquad.Filter.Military => Tr("Military"),
+				TouchSquad.Filter.Workers => Tr("Workers"),
+				_ => Tr("All")
+			};
+			int count = rows.Keys.Count(u => TouchSquad.Matches(u, filter));
+			var button = AddItem($"{label} {count}", () => {
+				// Never apply an order to a hidden row.
+				foreach (var (unit, row) in rows) row.Visible = TouchSquad.Matches(unit, filter);
+				foreach (var toggle in toggles.Values) toggle.SetPressedNoSignal(false);
+				foreach (var shortcut in shortcuts)
+					shortcut.button.Visible = filter == TouchSquad.Filter.All || shortcut.members.All(u => rows[u].Visible);
+				if (stopOrder != null) Inspect();
+				if (move != null) RefreshSelection();
+				GetParent<ScrollContainer>().ScrollVertical = 0;
+			}, parent: bar);
+			button.ToggleMode = true;
+			button.ButtonGroup = filters;
+			button.SetPressedNoSignal(filter == TouchSquad.Filter.All);
+			button.CustomMinimumSize = new Vector2(0, 46);
+			button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+			button.Alignment = HorizontalAlignment.Center;
+			button.AddThemeFontSizeOverride("font_size", 14);
+			button.AddThemeStyleboxOverride("hover_pressed", button.GetThemeStylebox("pressed"));
+			button.Disabled = count == 0;
+			button.AddThemeColorOverride("font_disabled_color", new Color("827860"));
+			button.AddThemeStyleboxOverride("disabled", button.GetThemeStylebox("normal"));
+		}
+	}
+
+	private void AddGroupControls(Tile tile) {
 		var bar = new HBoxContainer();
 		bar.AddThemeConstantOverride("separation", 1);
 		(fixedActions ?? this).AddChild(bar);
@@ -262,7 +311,7 @@ public partial class TouchUnitMenu : RightClickMenu {
 			bool select = toggles.Values.Any(b => !b.Disabled && !b.ButtonPressed);
 			var first = toggles.First(p => !p.Value.Disabled).Key;
 			foreach (var (unit, toggle) in toggles)
-				toggle.SetPressedNoSignal(select && unit.IsWaterUnit() == first.IsWaterUnit());
+				toggle.SetPressedNoSignal(select && !toggle.Disabled && unit.IsWaterUnit() == first.IsWaterUnit());
 			RefreshSelection();
 		}, parent: bar);
 		all.CustomMinimumSize = new Vector2(146, 46);
@@ -275,6 +324,32 @@ public partial class TouchUnitMenu : RightClickMenu {
 		move.AddThemeColorOverride("font_color", new Color("075fa1"));
 		move.AddThemeColorOverride("font_disabled_color", new Color("827860"));
 		move.AddThemeStyleboxOverride("disabled", move.GetThemeStylebox("normal"));
+		var actions = new HBoxContainer();
+		actions.AddThemeConstantOverride("separation", 1);
+		fixedActions.AddChild(actions);
+		fixedActions.MoveChild(actions, 1);
+		foreach (var (command, label) in new[] {
+			(UnitAction.Fortify, Tr("Fortify")), (UnitAction.Sentry, Tr("Guard")), (UnitAction.Hold, Tr("Skip turn"))
+		}) {
+			var button = AddItem(label, () => {
+				var members = toggles.Where(p => p.Value.ButtonPressed).Select(p => p.Key).ToArray();
+				if (members.Length < 2 || !PrepareOrder()) return;
+				var owner = game.controller;
+				int turn = EngineStorage.gameData.turn;
+				string success = TrFormat("Group order: {0} ({1})", label, members.Length);
+				string failure = Tr("Group orders cancelled: selection changed.");
+				new ActionToEngineMsg(() => {
+					bool applied = turn == EngineStorage.gameData.turn && TouchSquad.Apply(owner, tile, members, command);
+					new MsgShowTemporaryPopup(owner.id, applied ? success : failure, tile).send();
+				}).send();
+			}, parent: actions);
+			button.CustomMinimumSize = new Vector2(0, 46);
+			button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+			button.Alignment = HorizontalAlignment.Center;
+			button.AddThemeColorOverride("font_disabled_color", new Color("827860"));
+			button.AddThemeStyleboxOverride("disabled", button.GetThemeStylebox("normal"));
+			commands[command] = button;
+		}
 	}
 
 	private void AddStackOrders(List<MapUnit> units, HashSet<MapUnit> ready, Tile tile) {
@@ -283,21 +358,25 @@ public partial class TouchUnitMenu : RightClickMenu {
 			var destination = group.First().path.destination;
 			string label = TrFormat("Cancel group route ({0})", group.Count())
 				+ $"  ·  {destination.XCoordinate}, {destination.YCoordinate}";
-			AddItem(label, () => {
+			var cancel = AddItem(label, () => {
 				if (!PrepareOrder()) return;
 				var owner = game.controller;
 				new ActionToEngineMsg(() => GroupMove.Cancel(owner, group.Key)).send();
 				new MsgShowTemporaryPopup(owner.id, Tr("Orders cancelled"), tile).send();
-			}).CustomMinimumSize = new Vector2(0, 46);
+			});
+			cancel.CustomMinimumSize = new Vector2(0, 46);
+			shortcuts.Add((cancel, group.ToArray()));
 		}
 		if (ready.Count < 2) return;
-		AddGroupControls();
+		AddGroupControls(tile);
 		foreach (var type in ready.GroupBy(u => u.unitType).Where(g => g.Count() > 1)) {
-			AddItem(TrFormat("Select type · {0} ({1})", Tr(type.Key.name), type.Count()), () => {
+			var selectType = AddItem(TrFormat("Select type · {0} ({1})", Tr(type.Key.name), type.Count()), () => {
 				foreach (var (unit, toggle) in toggles)
 					toggle.SetPressedNoSignal(unit.unitType == type.Key);
 				RefreshSelection();
-			}).CustomMinimumSize = new Vector2(0, 44);
+			});
+			selectType.CustomMinimumSize = new Vector2(0, 44);
+			shortcuts.Add((selectType, type.ToArray()));
 		}
 	}
 
@@ -313,7 +392,7 @@ public partial class TouchUnitMenu : RightClickMenu {
 			.Where(g => g.Count() >= 2).SelectMany(g => g).ToHashSet();
 		// A single portrait only controls that unit. The whole garrison
 		// menu shows the complete group and its cancellation command.
-		if (leaveCity == null || units.Count > 1) AddStackOrders(units, ready, tile);
+		if (units.Count > 1) AddStackOrders(units, ready, tile);
 		if (units.Any(u => u.IsBusy() || u.IsOnSentry)) {
 			stopOrder = AddItem("", () => interrupt?.Invoke(), parent: fixedActions);
 			stopOrder.CustomMinimumSize = new Vector2(0, 48);
@@ -328,6 +407,7 @@ public partial class TouchUnitMenu : RightClickMenu {
 			var line = new HBoxContainer();
 			line.AddThemeConstantOverride("separation", 0);
 			AddChild(line);
+			rows.Add(unit, line);
 			bool busy = unit.IsBusy() || unit.IsOnSentry;
 			string text = unit.GetDisplayName();
 			if (unit.IsArmy()) text += $" ({unit.ArmyMembers().Count}/{unit.Capacity()})";
@@ -357,9 +437,24 @@ public partial class TouchUnitMenu : RightClickMenu {
 					game.SelectUnit(unit);
 				}
 			}
+			bool card = units.Count == 1;
+			if (card) {
+				string state = busy ? order.status : unit.CanBeActive() ? Tr("Ready") : Tr("No moves left");
+				string name = unit.GetDisplayName();
+				if (unit.IsCombatUnit()) name += "  ·  " + TrName(unit.experienceLevel.displayName);
+				string place = tile.cityAtTile?.name ?? TrName(tile.overlayTerrainType.DisplayName);
+				text = name + "\n" + place + "\n" + TrFormat("Order: {0}", state);
+				stats = TrFormat("Moves {0}/{1}", unit.movementPoints.getMixedNumber(), unit.MaxMovementPoints())
+					+ "    " + TrFormat("HP {0}/{1}", unit.CombatHitPoints(), unit.CombatMaxHitPoints())
+					+ "\n" + TrFormat("Attack: {0}", unit.unitType.attack) + "    " + TrFormat("Defense: {0}", unit.unitType.defense);
+				if (unit.unitType.bombard > 0) stats += "\n" + TrFormat("Bombard: {0} (rate {1}, range {2})",
+					unit.unitType.bombard, unit.unitType.rateOfFire, unit.unitType.bombardRange);
+				if (unit.IsArmy()) stats += $"\n{Tr("Units")}  {unit.ArmyMembers().Count}/{unit.Capacity()}";
+			}
 			Button row = AddItem(text + "\n" + stats, null, parent: line);
 			void InspectOrder() => Inspect(row, order.action + "  ·  " + unit.GetDisplayName(), Activate);
 			row.Pressed += () => {
+				if (card) return;
 				if (toggles.Values.Any(t => t.ButtonPressed)) {
 					if (toggles.TryGetValue(unit, out var toggle) && !toggle.Disabled) {
 						toggle.SetPressedNoSignal(!toggle.ButtonPressed);
@@ -371,21 +466,50 @@ public partial class TouchUnitMenu : RightClickMenu {
 				else Activate();
 			};
 			if (busy && units.Count == 1) InspectOrder();
-			row.Disabled = !busy && !unit.movementPoints.canMove;
-			row.CustomMinimumSize = new Vector2(306, 60);
+			row.Disabled = !card && !busy && !unit.movementPoints.canMove;
+			row.CustomMinimumSize = card ? new Vector2(352, 154) : new Vector2(306, 60);
 			row.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 			row.ClipContents = true;
 			row.AddThemeFontSizeOverride("font_size", 15);
 			foreach (string state in new[] { "normal", "hover", "pressed", "disabled", "hover_pressed" }) {
 				var style = (StyleBox)row.GetThemeStylebox(state == "disabled" ? "normal" : state).Duplicate();
-				style.ContentMarginLeft = 58;
+				style.ContentMarginLeft = card ? 82 : 58;
 				row.AddThemeStyleboxOverride(state, style);
 			}
 			var (sprite, tint) = SpriteUtils.GetUnitSprites(game, unit);
 			row.AddChild(sprite);
 			sprite.AddChild(tint);
-			sprite.Position = new Vector2(28, 32);
-			sprite.Scale = Vector2.One * 0.72f;
+			sprite.Position = card ? new Vector2(41, 65) : new Vector2(28, 32);
+			sprite.Scale = Vector2.One * (card ? 1f : 0.72f);
+			if (card) {
+				row.MouseFilter = MouseFilterEnum.Ignore;
+				float hp = Mathf.Clamp((float)unit.CombatHitPoints() / Math.Max(1, unit.CombatMaxHitPoints()), 0, 1);
+				var track = new ColorRect {
+					Position = new Vector2(13, 104), Size = new Vector2(56, 8),
+					Color = new Color("513f27"), MouseFilter = MouseFilterEnum.Ignore
+				};
+				track.AddChild(new ColorRect {
+					Position = Vector2.One, Size = new Vector2(54 * hp, 6), MouseFilter = MouseFilterEnum.Ignore,
+					Color = new Color(hp > 0.66f ? "4ea863" : hp > 0.33f ? "e2a632" : "d44d32")
+				});
+				row.AddChild(track);
+				if (leaveCity == null) {
+					var stack = tile.unitsOnTile.Where(u => u.owner == game.controller && !u.IsInArmy()).ToList();
+					if (stack.Count > 1) AddItem(TrFormat("View stack ({0})", stack.Count), () => {
+						CloseAndDelete();
+						new TouchUnitMenu(game, tile, stack).Open(position);
+					}).CustomMinimumSize = new Vector2(0, 48);
+					if (unit == game.CurrentlySelectedUnit && !busy && unit.CanBeActive()) {
+						AddItem(Tr("Center on active unit"), () => {
+							if (PrepareOrder()) game.CenterTouchUnit();
+						}).CustomMinimumSize = new Vector2(0, 48);
+						if (unit.unitType.actions.Contains(UnitAction.Goto))
+							AddItem(Tr("Move"), () => {
+								if (PrepareOrder()) game.StartTouchMove(unit);
+							}).CustomMinimumSize = new Vector2(0, 48);
+					}
+				}
+			}
 			row.AddThemeColorOverride("font_disabled_color", new Color("827860"));
 			if (unit == game.CurrentlySelectedUnit)
 				row.AddThemeColorOverride("font_color", new Color("075fa1"));
@@ -401,6 +525,7 @@ public partial class TouchUnitMenu : RightClickMenu {
 				toggles.Add(unit, toggle);
 			}
 		}
+		if (units.Count > 1) AddFilters();
 		if (move != null) RefreshSelection();
 		AddTreeSeparator();
 		AddItem(Tr("Cancel"), CloseAndDelete, parent: fixedActions).CustomMinimumSize = new Vector2(0, 44);

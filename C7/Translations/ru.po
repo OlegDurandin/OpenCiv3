@@ -3852,3 +3852,33 @@ msgstr "Заменить №{0}"
 
 msgid "Continuous production never finishes. Choose Build now to change it."
 msgstr "Производство бессрочное. Нажмите «Сейчас», чтобы сменить проект."
+
+msgid "Unit details"
+msgstr "Сведения о юните"
+
+msgid "View stack ({0})"
+msgstr "Все на клетке ({0})"
+
+msgid "Ready"
+msgstr "Готов"
+
+msgid "No moves left"
+msgstr "Ходы исчерпаны"
+
+msgid "Order: {0}"
+msgstr "Приказ — {0}"
+
+msgid "All"
+msgstr "Все"
+
+msgid "Ready units"
+msgstr "Готовые"
+
+msgid "Military"
+msgstr "Войска"
+
+msgid "Group orders cancelled: selection changed."
+msgstr "Состав отряда изменился. Приказ отменён."
+
+msgid "Group order: {0} ({1})"
+msgstr "{0} · Отряд ({1})"

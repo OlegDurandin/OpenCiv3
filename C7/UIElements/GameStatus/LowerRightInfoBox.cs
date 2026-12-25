@@ -33,6 +33,7 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 	private Label scienceProgress = new();
 
 	private Label suggestion = new();
+	private Button unitDetails;
 
 	private readonly Sprite2D unitPlaceholder = new();
 	private readonly Sprite2D unitTintPlaceholder = new();
@@ -138,6 +139,24 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 		unitPlaceholder.Position = unitTintPlaceholder.Position = portrait;
 		AddChild(unitPlaceholder);
 		AddChild(unitTintPlaceholder);
+		if (TouchUI.Enabled) {
+			unitDetails = new Button {
+				Name = "UnitDetails", Visible = false, Text = "i", Position = new(42, 24),
+				Size = new(48, 48), FocusMode = FocusModeEnum.None, TooltipText = Tr("Unit details")
+			};
+			unitDetails.AddThemeFontSizeOverride("font_size", 22);
+			unitDetails.AddThemeColorOverride("font_color", new Color("165743"));
+			foreach (string state in new[] { "normal", "hover", "pressed" }) {
+				var style = new StyleBoxFlat {
+					BgColor = new Color(state == "pressed" ? "a7d4cb" : "ffefc2"), BorderColor = new Color("856741")
+				};
+				style.SetCornerRadiusAll(22);
+				style.SetBorderWidthAll(2);
+				unitDetails.AddThemeStyleboxOverride(state, style);
+			}
+			unitDetails.Pressed += () => game.ShowTouchUnitDetails(unitDetails.GlobalPosition - new Vector2(365, 290));
+			AddChild(unitDetails);
+		}
 
 		//Setup up, but do not start, the timer.
 		blinkingTimer.OneShot = false;
@@ -221,6 +240,7 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 	}
 
 	internal void HideUnitInfo() {
+		unitDetails?.Hide();
 		terrainType.Visible = false;
 		unitType.Visible = false;
 		unitRank.Visible = false;
@@ -229,6 +249,7 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 		unitTintPlaceholder.Visible = false;
 	}
 	private void ShowUnitInfo(bool showRank) {
+		unitDetails?.Show();
 		terrainType.Visible = true;
 		unitType.Visible = true;
 		unitRank.Visible = showRank;
