@@ -20,7 +20,7 @@ public partial class TransportInfoBox : Civ3TextureRect {
 	private Vector2 unitButtonSize = new(50, 50);
 	// Note: the draw area for the box is a bit more than 200x100
 
-	private TextureRect boxTransportRect = new();
+	private readonly TextureRect boxTransportRect = new();
 
 	private Dictionary<ID, bool> unitTracker = new();
 	private int cachedCapacity = 0;
@@ -34,7 +34,6 @@ public partial class TransportInfoBox : Civ3TextureRect {
 	public override void _Ready() {
 		ImageTexture boxTransport = TextureLoader.Load("transport_infobox.box");
 
-		boxTransportRect = new TextureRect();
 		boxTransportRect.Texture = boxTransport;
 		boxTransportRect.SetPosition(new Vector2(0, 0));
 		AddChild(boxTransportRect);

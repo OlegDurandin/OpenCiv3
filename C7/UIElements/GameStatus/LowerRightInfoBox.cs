@@ -34,8 +34,8 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 
 	private Label suggestion = new();
 
-	private Sprite2D unitPlaceholder = new();
-	private Sprite2D unitTintPlaceholder = new();
+	private readonly Sprite2D unitPlaceholder = new();
+	private readonly Sprite2D unitTintPlaceholder = new();
 
 	private Timer blinkingTimer = new Timer();
 	private bool timerStarted = false;  //This "isStopped" returns false if it's never been started.  So we need this to know if we've ever started it.
@@ -62,7 +62,6 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 
 	private void CreateUI() {
 		ImageTexture boxRight = TextureLoader.Load("lower_right_infobox.box");
-		boxRightRectangle = new TextureRect();
 		boxRightRectangle.Texture = boxRight;
 		boxRightRectangle.SetPosition(new Vector2(0, 0));
 		AddChild(boxRightRectangle);
@@ -134,6 +133,12 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 		suggestion.OffsetRight = -45;
 		boxRightRectangle.AddChild(suggestion);
 
+		// Keep both sprites owned by the HUD throughout unit changes.
+		var portrait = boxRight.GetSize() / 2 - new Vector2(offsetUnitThumbnailX, offsetUnitThumbnailY);
+		unitPlaceholder.Position = unitTintPlaceholder.Position = portrait;
+		AddChild(unitPlaceholder);
+		AddChild(unitTintPlaceholder);
+
 		//Setup up, but do not start, the timer.
 		blinkingTimer.OneShot = false;
 		blinkingTimer.WaitTime = 0.6f;
@@ -142,7 +147,6 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 	}
 
 	private void SetEndOfTurnStatus() {
-		UpdateUnitGraphic(MapUnit.NONE);
 		HideUnitInfo();
 		suggestion.Text = Tr("ENTER or SPACEBAR for next turn");
 		suggestion.Visible = true;
@@ -276,31 +280,8 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 		MapUnit unit = wrappedMapUnit.Value;
 		log.Information("Selected unit: " + unit + " at " + unit.location);
 		StopToggling();
-		UpdateUnitGraphic(unit);
+		SpriteUtils.UpdateUnitSprites(game, unit, unitPlaceholder, unitTintPlaceholder);
 		UpdateUnitInfo(unit, unit.location.overlayTerrainType);
-	}
-
-	private void UpdateUnitGraphic(MapUnit unit) {
-		if (this.GetChildren().Contains(unitPlaceholder))
-			this.RemoveChild(unitPlaceholder);
-		if (this.GetChildren().Contains(unitTintPlaceholder))
-			this.RemoveChild(unitTintPlaceholder);
-
-		if (!MapUnit.IsMapUnitValid(unit)) {
-			return;
-		}
-
-		(unitPlaceholder, unitTintPlaceholder) = SpriteUtils.GetUnitSprites(game, unit);
-
-		var unitSpritePosition = new Vector2(
-			boxRightRectangle.Texture.GetWidth() / 2f - offsetUnitThumbnailX,
-			boxRightRectangle.Texture.GetHeight() / 2f - offsetUnitThumbnailY);
-
-		unitPlaceholder.Position = unitSpritePosition;
-		AddChild(unitPlaceholder);
-
-		unitTintPlaceholder.Position = unitSpritePosition;
-		AddChild(unitTintPlaceholder);
 	}
 
 	private void HandleBoxClick() {
