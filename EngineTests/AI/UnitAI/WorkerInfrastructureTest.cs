@@ -156,6 +156,22 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void FinishTownLinkRequiresOneAccessibleUnreservedGap() {
+		var other = CityInteractions.BuildCity(strip[4], player, "Terminus");
+		var worker = Worker(strip[0]);
+		WorkerAIData Plan(params Tile[] reserved) =>
+			WorkerAI.FinishTownLink(worker, road, town, [other.location], reserved.ToHashSet());
+		Assert.Null(Plan());
+		road.OnComplete(player, strip[1]);
+		road.OnComplete(player, strip[2]);
+		RevealStrip();
+		Assert.Same(strip[3], Plan().destination);
+		Assert.Null(Plan(strip[3]));
+		player.tileKnowledge.knownTiles.Remove(strip[3]);
+		Assert.Null(Plan());
+	}
+
+	[Fact]
 	public async Task WorkersSplitRoadGapsAndJoinTheTwoTowns() {
 		var other = CityInteractions.BuildCity(strip[4], player, "Terminus");
 		strip[2].overlays.Add(road.Improvement);

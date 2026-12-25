@@ -16,11 +16,26 @@ namespace C7Engine {
 		}
 
 		public bool PollutionOnly => data?.pollutionOnly ?? false;
+		internal bool HasNoPlan => data == null;
+
+		// Share tile evaluations only across consecutive idle workers of
+		// one player. PlayerAI discards this before any unit takes action.
+		// Paths and reservations are always individual.
+		internal sealed class IdleWorkers {
+			private readonly Dictionary<(UnitPrototype, Tile), Terraform> jobs = new();
+
+			internal Terraform Evaluate(MapUnit worker, Tile tile) {
+				var key = (worker.unitType, tile);
+				if (!jobs.TryGetValue(key, out var job))
+					jobs[key] = job = BestIosImprovement(tile, worker, false);
+				return job;
+			}
+		}
 
 		public static WorkerAIData MakeAiData(MapUnit unit, Player player, bool pollutionOnly = false) =>
-			MakeAiData(unit, player, pollutionOnly, recruitment: false);
+			MakeAiData(unit, player, idle: null, pollutionOnly: pollutionOnly);
 
-		private static WorkerAIData MakeAiData(MapUnit unit, Player player, bool pollutionOnly, bool recruitment) {
+		internal static WorkerAIData MakeAiData(MapUnit unit, Player player, IdleWorkers idle, bool pollutionOnly = false, bool recruitment = false) {
 			// Saved games retain the work in progress, not the route that led
 			// here. Finish this job before choosing the next stretch.
 			if (unit.WorkerJob is Terraform started && (!pollutionOnly || started.CleansPollution())
@@ -74,6 +89,13 @@ namespace C7Engine {
 				t.Resource.Category is ResourceCategory.LUXURY or ResourceCategory.STRATEGIC
 				&& t.continent == unit.location.continent && t.IsLand()
 				&& (t.OwningPlayer() == player || t.IsColonyOf(player)) && player.KnowsAboutResource(t.Resource)).ToHashSet();
+			// A connection or irrigation order needs no inventory of spare
+			// land. Defer that scan until the iPad worker actually needs it.
+			bool iosAI = System.OperatingSystem.IsIOS() && !player.isHuman;
+			WorkerAIData Infrastructure() => Connect(unit, resources, reserved)
+				?? Irrigate(unit, slowGrowth, reserved);
+			if (iosAI && Infrastructure() is { } route)
+				return route;
 			foreach (City city in player.cities) {
 				if (city.location.continent != unit.location.continent)
 					continue;
@@ -84,15 +106,14 @@ namespace C7Engine {
 						continue;
 					if (t.HasPollution() || resources.Contains(t)) {
 						highPriorityTiles.Add(t);
-					} else {
+					} else if (!recruitment) {
 						lowPriorityTiles.Add(t);
 					}
 				}
 			}
 
-			var result = Connect(unit, resources, reserved)
-				?? Irrigate(unit, slowGrowth, reserved)
-				?? GetPlanToImproveNearestUnimproved(unit, player, highPriorityTiles);
+			var result = (iosAI ? null : Infrastructure())
+				?? GetPlanToImproveNearestUnimproved(unit, player, highPriorityTiles, idle: idle);
 			// A new worker costs a citizen. Reserve colonies and unworked
 			// low-priority land for workers already in the field.
 			if (result != null || recruitment) {
@@ -108,7 +129,7 @@ namespace C7Engine {
 
 			// If all our high priority tiles are improved, improve the lower
 			// priority tiles.
-			return GetPlanToImproveNearestUnimproved(unit, player, lowPriorityTiles);
+			return GetPlanToImproveNearestUnimproved(unit, player, lowPriorityTiles, idle: idle);
 		}
 
 		public string SummarizePlan() {
@@ -174,9 +195,6 @@ namespace C7Engine {
 				return EngineStorage.gameData.Terraforms
 					.FirstOrDefault(tf => tf.CleansPollution() && unit.CanPerformTerraformAction(tf, t));
 			}
-
-			if (System.OperatingSystem.IsIOS() && !unit.owner.isHuman)
-				return BestIosImprovement(t, unit, relieveShortage);
 
 			Player player = unit.owner;
 			var best = (
@@ -249,7 +267,10 @@ namespace C7Engine {
 			if (road == null) {
 				return null;
 			}
-			IEnumerable<Tile> sites = EngineStorage.gameData.map.tiles
+			IEnumerable<Tile> land = EngineStorage.gameData.map.tiles;
+			if (System.OperatingSystem.IsIOS() && !player.isHuman)
+				land = land.Where(t => t.Resource?.Category is ResourceCategory.LUXURY or ResourceCategory.STRATEGIC);
+			IEnumerable<Tile> sites = land
 				.Where(t => t.continent == unit.location.continent && reserved?.Contains(t) != true && IsWorthAColony(unit, player, t))
 				.OrderBy(t => t.DistanceTo(unit.location));
 			foreach (Tile site in sites) {
@@ -268,17 +289,42 @@ namespace C7Engine {
 			return null;
 		}
 
+		// Evaluate only as far as the first reachable job. A tile's yields
+		// matter only if another job at the same distance competes with it.
+		internal static IEnumerable<(Tile tile, Terraform job)> IosJobs(MapUnit unit, IEnumerable<Tile> candidates, bool shortage, IdleWorkers idle = null) {
+			var ordered = candidates.OrderBy(t => t.DistanceTo(unit.location));
+			List<(Tile tile, Terraform job)> ties = new();
+			int distance = -1;
+			foreach (var tile in ordered) {
+				int next = tile.DistanceTo(unit.location);
+				if (ties.Count > 0 && distance != next) {
+					foreach (var job in Ranked()) yield return job;
+					ties.Clear();
+				}
+				distance = next;
+				var improvement = idle != null && !shortage ? idle.Evaluate(unit, tile) : BestIosImprovement(tile, unit, shortage);
+				if (improvement != null)
+					ties.Add((tile, improvement));
+			}
+			foreach (var job in Ranked()) yield return job;
+
+			IEnumerable<(Tile tile, Terraform job)> Ranked() => ties.Count < 2 ? ties :
+				ties.OrderByDescending(pair => CityTileAssignmentAI.CalculateTileYieldScore(pair.tile, 2, unit.owner));
+		}
+
 		// Given a list of tile candidates, return a plan to improve the nearest
 		// unimproved tile.
 		private static WorkerAIData? GetPlanToImproveNearestUnimproved(MapUnit unit, Player player, List<Tile> tiles,
-				bool pollutionOnly = false, bool relieveShortage = false) {
-			List<Tile> nearestTiles =
-				tiles.Distinct().Where(t => t.IsLand() && t.continent == unit.location.continent && t.OwningPlayer() == player)
+				bool pollutionOnly = false, bool relieveShortage = false, IdleWorkers idle = null) {
+			if (tiles.Count == 0) return null;
+			var candidates = tiles.Distinct().Where(t => t.IsLand() && t.continent == unit.location.continent && t.OwningPlayer() == player);
+			var jobs = System.OperatingSystem.IsIOS() && !player.isHuman && !pollutionOnly
+				? IosJobs(unit, candidates, relieveShortage, idle)
+				: candidates
 					.OrderBy(x => x.DistanceTo(unit.location))
 					.ThenByDescending(x => CityTileAssignmentAI.CalculateTileYieldScore(x, 2, player))
-					.ToList();
-			foreach (Tile t in nearestTiles) {
-				Terraform? improvement = GetTileImprovement(t, unit, pollutionOnly, relieveShortage);
+					.Select(t => (t, GetTileImprovement(t, unit, pollutionOnly, relieveShortage)));
+			foreach (var (t, improvement) in jobs) {
 				if (improvement != null) {
 					var path = t == unit.location ? TilePath.EmptyPath(t) :
 						PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, t, unit);

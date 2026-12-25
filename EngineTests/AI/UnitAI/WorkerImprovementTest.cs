@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 using C7Engine;
+using C7Engine.AI;
 using C7GameData;
 using EngineTests.Utils;
 using Xunit;
@@ -64,6 +65,23 @@ public class WorkerImprovementTest : IClassFixture<SaveGameFixture> {
 		var worker = player.units.Last();
 		worker.OnBeginTurn();
 		return worker;
+	}
+
+	[Fact]
+	public void IpadJobSearchPreservesDistanceYieldAndStableTies() {
+		var worker = Worker(field);
+		var candidates = city.location.neighbors.Values.ToList();
+		var idle = new WorkerAI.IdleWorkers();
+		foreach (bool shortage in new[] { false, true }) {
+			var expected = candidates.OrderBy(t => t.DistanceTo(field))
+				.ThenByDescending(t => CityTileAssignmentAI.CalculateTileYieldScore(t, 2, player))
+				.Select(t => (t, WorkerAI.GetTileImprovement(t, worker, false, shortage)))
+				.Where(pair => pair.Item2 != null).ToList();
+			if (!shortage) Assert.True(expected.Count > 1);
+			Assert.Equal(expected, WorkerAI.IosJobs(worker, candidates, shortage).ToList());
+			Assert.Equal(expected, WorkerAI.IosJobs(worker, candidates, shortage, idle).ToList());
+			Assert.Equal(expected, WorkerAI.IosJobs(Worker(field), candidates, shortage, idle).ToList());
+		}
 	}
 
 	[Fact]

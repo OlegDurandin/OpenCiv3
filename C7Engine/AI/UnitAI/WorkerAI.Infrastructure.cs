@@ -25,7 +25,7 @@ public partial class WorkerAI {
 		float rate = preview.workerSpeed();
 		float supply = workers.Sum(u => u.workerSpeed()) + orders * rate;
 		bool essential = supply < towns.Count * rate;
-		var plan = MakeAiData(preview, player, pollutionOnly: false, recruitment: true);
+		var plan = MakeAiData(preview, player, idle: null, recruitment: true);
 		if (plan == null) return (false, false);
 		if (supply >= 1.5f * towns.Count * rate && !plan.relieveShortage && !plan.workerMove.CleansPollution())
 			return (false, false);
@@ -162,17 +162,34 @@ public partial class WorkerAI {
 		if (towns.Count == 0)
 			return null;
 		var network = EngineStorage.gameData.GetTradeNetwork();
+		var hub = towns.FirstOrDefault(c => c.IsCapital()) ?? towns.FirstOrDefault(c => network.ConnectedToCapital(player, c)) ?? towns[0];
+		var isolated = towns.Where(c => !network.ConnectedToCity(hub, c.location)).Select(c => c.location).ToHashSet();
 		var missing = resources.Where(t => t.continent == worker.location.continent
 			&& !towns.Any(c => network.ConnectedToCity(c, t))).ToHashSet();
 		if (missing.Count > 0) {
+			// Finish the last gap outside a town before starting a resource
+			// spur. Longer connections must not starve strategic resources.
+			if (OperatingSystem.IsIOS() && !player.isHuman && isolated.Count != 0
+					&& FinishTownLink(worker, road, hub, isolated, reserved) is { } link)
+				return link;
 			var plan = RoadTo(worker, road, towns, missing, reserved);
 			if (plan != null)
 				return plan;
 		}
 
-		var hub = towns.FirstOrDefault(c => c.IsCapital()) ?? towns.FirstOrDefault(c => network.ConnectedToCapital(player, c)) ?? towns[0];
-		var isolated = towns.Where(c => !network.ConnectedToCity(hub, c.location)).Select(c => c.location).ToHashSet();
 		return isolated.Count == 0 ? null : RoadTo(worker, road, towns.Where(c => !isolated.Contains(c.location)), isolated, reserved);
+	}
+
+	internal static WorkerAIData FinishTownLink(MapUnit worker, Terraform road, City hub, IEnumerable<Tile> isolated, HashSet<Tile> reserved) {
+		var network = EngineStorage.gameData.GetTradeNetwork();
+		foreach (var gap in isolated.SelectMany(t => t.neighbors.Values).Distinct().Where(t => Accessible(worker, t)
+				&& !t.IsRoaded() && !t.HasCity() && !reserved.Contains(t)
+				&& t.neighbors.Values.Any(n => network.ConnectedToCity(hub, n)))
+				.OrderBy(t => t.DistanceTo(worker.location))) {
+			if (worker.CanPerformTerraformAction(road, gap) && RouteJob(worker, road, gap) is { } link)
+				return link;
+		}
+		return null;
 	}
 
 	// Prefer a short stretch of new road over an expensive shortcut across

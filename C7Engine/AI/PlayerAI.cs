@@ -685,6 +685,7 @@ namespace C7Engine {
 					.OrderByDescending(t => t.cityAtTile.id == player.campaign?.Objective));
 			}
 			SettlerLocationAI.WaitingSettlers waiting = null;
+			WorkerAI.IdleWorkers idle = null;
 			foreach (MapUnit unit in orderedUnits) {
 				// Units in an army move with it, and dead units don't move.
 				if (assigned.Contains(unit) || unit.IsInArmy() || !player.units.Contains(unit)) {
@@ -701,6 +702,7 @@ namespace C7Engine {
 
 				if (ipadAI && unit.unitType.isSettler && await IosSettlement.TryRecover(unit)) {
 					waiting = null;
+					idle = null;
 					continue;
 				}
 
@@ -713,13 +715,17 @@ namespace C7Engine {
 					if (unit.currentAI == null) {
 						if (ipadAI && unit.unitType.isSettler)
 							waiting ??= new(player);
-						unit.currentAI = GetAIForUnit(unit, player, waiting);
+						if (ipadAI && unit.unitType.isWorker)
+							idle ??= new();
+						unit.currentAI = GetAIForUnit(unit, player, waiting, idle);
 					}
 
 					// Only waiting for an escort leaves the map unchanged. Drop
 					// scores before any move, city founding or other action.
 					if (waiting != null && (unit.currentAI is not SettlerAI settler || !settler.WaitsForEscort(unit)))
 						waiting = null;
+					if (idle != null && unit.currentAI is not WorkerAI { HasNoPlan: true })
+						idle = null;
 
 					// If the unit is still the process of doing its plan, allow
 					// it to continue next turn.
@@ -751,7 +757,8 @@ namespace C7Engine {
 
 		public static UnitAI GetAIForUnit(MapUnit unit, Player player) => GetAIForUnit(unit, player, null);
 
-		private static UnitAI GetAIForUnit(MapUnit unit, Player player, SettlerLocationAI.WaitingSettlers waiting) {
+		private static UnitAI GetAIForUnit(MapUnit unit, Player player, SettlerLocationAI.WaitingSettlers waiting,
+				WorkerAI.IdleWorkers idle = null) {
 			//figure out an AI behavior
 			//TODO: Use strategies, not names
 			if (unit.IsAirUnit()) {
@@ -773,7 +780,7 @@ namespace C7Engine {
 				// By ability: the names are in the language of the edition.
 				return new SettlerAI(SettlerAI.MakeAiData(unit, player, waiting));
 			} else if (unit.unitType.isWorker) {
-				return new WorkerAI(WorkerAI.MakeAiData(unit, player));
+				return new WorkerAI(WorkerAI.MakeAiData(unit, player, idle: idle));
 			} else if (unit.location.cityAtTile != null && unit.CanDefendOnLand() && unit.location.unitsOnTile.Count(u => u.CanDefendOnLand() && u != unit) == 0) {
 				return new DefenderAI(DefenderAI.MakeAiDataForDefendInPlace(unit, player));
 			} else if (LandWarAI.IsArtillery(unit.unitType)) {
