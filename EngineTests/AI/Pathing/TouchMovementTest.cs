@@ -296,6 +296,28 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.True(Tick().Window);
 	}
 
+	[Fact]
+	public void ForeignNoticesDoNotDelayTheTurnOrConsumePrompts() {
+		EngineStorage.messagesToUI.Clear();
+		var other = game.players.First(p => !p.isHuman);
+		for (int i = 0; i < 15; i++) new MsgShowTemporaryPopup(other.id, "AI", goal).send();
+		var prompt = new MsgPromptResearch();
+		var ours = new MsgShowTemporaryPopup(player.id, "Ours", start);
+		var turn = new MsgStartTurn();
+		prompt.send();
+		ours.send();
+		turn.send();
+		var delivered = new System.Collections.Generic.List<MessageToUI>();
+		TouchTurnInbox.Process(player.id, delivered.Add);
+		Assert.Same(prompt, Assert.Single(delivered));
+		TouchTurnInbox.Process(player.id, delivered.Add);
+		Assert.Equal(2, delivered.Count);
+		Assert.Same(ours, delivered[1]);
+		TouchTurnInbox.Process(player.id, delivered.Add);
+		Assert.Same(turn, delivered[2]);
+		Assert.False(EngineStorage.HasPendingMessagesToUI());
+	}
+
 	private MapUnit Spawn(string name = "Warrior") {
 		game.SpawnUnit(player, game.unitPrototypes.First(p => p.name == name), start);
 		var unit = player.units.Last();

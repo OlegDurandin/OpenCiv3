@@ -727,7 +727,9 @@ public partial class Game : Node {
 		if (!EngineStorage.HasPendingAnimations())
 			EngineStorage.ProcessNextMessageToEngine();
 
-		if (EngineStorage.TryDequeueNextMessageToUI(out MessageToUI msg))
+		if (CurrentState == GameState.ComputerTurn && TouchUI.Enabled) {
+			if (EngineStorage.HasPendingMessagesToUI()) TouchTurnInbox.Process(controller.id, HandleEngineMessage);
+		} else if (EngineStorage.TryDequeueNextMessageToUI(out MessageToUI msg))
 			HandleEngineMessage(msg);
 	}
 
