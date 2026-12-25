@@ -433,9 +433,8 @@ namespace C7GameData {
 					CalculateCorruption(gameData);
 
 				// If we completed a great wonder, mark it as completed so no
-				// other civ can build it. If any other cities are building the
-				// wonder then change production to the most expensive option,
-				// to avoid wasting the shields.
+				// other civ can build it. Respect queued replacements first.
+				// AI cities reconsider their priorities with the stored shields.
 				//
 				// TODO: This should interrupt the player's turn to let them
 				// make the choice. And does the game allow wonder shuffling in
@@ -465,8 +464,11 @@ namespace C7GameData {
 						}
 
 						foreach (City c in p.cities) {
-							if (c.itemBeingProduced.name == building.name) {
-								c.SetItemBeingProduced(c.NextOrder(gameData) ?? c.GetMostExpensiveItemToProduce());
+							if (c.itemBeingProduced is Building project && project.IsGreatWonder() && project.name == building.name) {
+								var replacement = c.NextOrder(gameData);
+								if (replacement == null && !p.isHuman && !p.isBarbarians)
+									replacement = ChooseProducible.Choose(c, p);
+								c.SetItemBeingProduced(replacement ?? c.GetMostExpensiveItemToProduce());
 							}
 						}
 					}

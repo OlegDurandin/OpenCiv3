@@ -6,7 +6,7 @@ using Serilog;
 
 namespace C7Engine.AI;
 
-internal enum CityRole { Balanced, Production, Trade, Research }
+internal enum CityRole { Balanced, Growth, Production, Trade, Research }
 
 // Domestic decisions use the active ruleset, including scenario and civilization
 // restrictions. Scoring alternatives must not change the world or consume RNG.
@@ -19,8 +19,15 @@ internal static class DomesticAI {
 		Player player = city.owner;
 		if (player.isHuman || city.Governor != GovernorFocus.Manual || player.government.transitionType)
 			return CityRole.Balanced;
-		if (player.campaign?.Muster == city.id)
+		if (player.campaign?.Muster == city.id || city.itemBeingProduced is Building { greatWonderProperties: not null })
 			return CityRole.Production;
+		// Population-consuming orders can stall with a full shield box.
+		// A fertile town can also recover quickly enough to train settlers.
+		if (!city.isInCivilDisorder && city.ResisterCount() == 0
+				&& city.CanGrowTo(city.residents.Count + 1, player.rules)
+				&& ((city.itemBeingProduced is UnitPrototype unit && unit.populationCost >= city.residents.Count && unit.populationCost > 0)
+					|| (city.residents.Count >= 2 && city.FoodGrowthPerTurn() >= 3 && city.CurrentProductionYield().useful >= 2)))
+			return CityRole.Growth;
 		if (city.residents.Count < 3)
 			return CityRole.Balanced;
 

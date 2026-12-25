@@ -15,7 +15,6 @@ namespace C7Engine {
 		record struct ProducibleStats(
 			float bestAttack,
 			float bestDefense,
-			float bestNonWonderCulture,
 			int numberOfReachableOpenCitySpots,
 			UnitPrototype expeditionOrder,
 			bool canBuildWarship,
@@ -57,6 +56,12 @@ namespace C7Engine {
 				float variation = GameData.rng.Next(90, 110) / 100.0f;
 				if (score == int.MinValue)
 					continue;
+				// After another nation wins a race, favor useful alternatives
+				// that can absorb the shields. Never override an illegal choice.
+				if (!player.isHuman && city.shieldsStored > 0 && option is not Inflow
+						&& city.itemBeingProduced is Building lost && lost.IsGreatWonder()
+						&& EngineStorage.gameData.GreatWondersBuilt.Contains(lost.name))
+					score += 20f * Math.Min(city.shieldsStored, player.ShieldCost(option)) / city.shieldsStored;
 				score *= variation;
 				if (score > bestScore) {
 					bestScore = score;
@@ -439,6 +444,9 @@ namespace C7Engine {
 					score += populationCostPenalty * Math.Min(3.0f, stats.numberOfReachableOpenCitySpots / player.cities.Count);
 				}
 
+				if (stats.role == CityRole.Growth)
+					score += city.HasGranary() ? 18 : 10;
+
 				// Slightly penalize going over the optimal number of cities.
 				if (player.cities.Count > EngineStorage.gameData.map.optimalNumberOfCities) {
 					score *= 2.0f / 3.0f;
@@ -481,6 +489,28 @@ namespace C7Engine {
 			return score;
 		}
 
+		// Infer competition from known advances, never a rival's queue or
+		// shield box. A close race rewards speed, not a long speculative build.
+		internal static int WonderBid(City city, Building wonder, GameData game) {
+			var player = city.owner;
+			if (city.isInCivilDisorder || city.ResisterCount() > 0 || city.FoodGrowthPerTurn() < 0
+					|| city.id == player.campaign?.Muster || HasUnescortedSettler(city)
+					|| !city.location.unitsOnTile.Any(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand())
+					|| !VictoryPlan.TimelyProject(city, wonder, game))
+				return int.MinValue;
+
+			int turns = city.TurnsToProduce(wonder);
+			int committed = player.cities.Count(c => c != city && c.itemBeingProduced is Building b && b.IsGreatWonder());
+			if (turns > 5 && committed >= Math.Max(1, player.cities.Count / 4))
+				return int.MinValue;
+
+			bool contested = game.GetKnownRivals(player).Any(r => r.isIncludedInGame && r.HasTech(wonder.requiredTech?.id));
+			int urgency = !contested ? 0 : turns <= 15 ? 16 : turns <= 30 ? 6 : -15;
+			int benefit = wonder.greatWonderProperties.buildingGainedInEveryCity != null
+				? Math.Min(24, player.cities.Count * 3) : 0;
+			return 12 + urgency + benefit;
+		}
+
 		private static float ScoreBuilding(ProducibleStats stats, City city, Player player, Building building) {
 			// A routine local build choice must not move the empire's capital.
 			if (building.isCenterOfEmpire && player.cities.Any(c => c.IsCapital()))
@@ -498,6 +528,13 @@ namespace C7Engine {
 			float pollutionPointWeight = 10;
 
 			float score = 0;
+
+			if (!player.isHuman && building.IsGreatWonder() && !ModernizationAI.OpensNuclearProgram(building)
+					&& !VictoryPlan.Apollo(building)) {
+				int bid = WonderBid(city, building, EngineStorage.gameData);
+				if (bid == int.MinValue) return int.MinValue;
+				score += bid;
+			}
 
 			if (!player.isHuman && ModernizationAI.OpensNuclearProgram(building)) {
 				if (!atWar || stats.victory.ProtectLead || stats.RecruitmentStrainsBudget
@@ -531,6 +568,8 @@ namespace C7Engine {
 						? player.rules.MaximumLevel1CitySize - city.residents.Count
 						: player.rules.MaximumLevel2CitySize - city.residents.Count;
 					score += Math.Clamp(room, 0, 4) * 7;
+					if (stats.role == CityRole.Growth && stats.numberOfReachableOpenCitySpots > 0)
+						score += 15;
 				}
 			}
 
@@ -590,6 +629,8 @@ namespace C7Engine {
 			// war.
 			if (building.providesVeteranGroundUnits) {
 				score += (city.residents.Count / 5) * (atWar ? 3 : 1);
+				if (stats.role == CityRole.Production && (atWar || player.campaign != null))
+					score += Math.Min(30, 3 * city.CurrentProductionYield().useful);
 			}
 
 			score += stats.victory.BuildingBonus(city, building);
@@ -735,8 +776,6 @@ namespace C7Engine {
 					stats.canBuildWarship |= NavalWarAI.Warship(unit) && !unit.immobile;
 					stats.bestAttack = Math.Max(stats.bestAttack, unit.attack);
 					stats.bestDefense = Math.Max(stats.bestDefense, unit.defense);
-				} else if (option is Building building && building.greatWonderProperties != null) {
-					stats.bestNonWonderCulture = Math.Max(stats.bestNonWonderCulture, building.culturePerTurn);
 				}
 			}
 
