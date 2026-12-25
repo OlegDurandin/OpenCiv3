@@ -62,6 +62,25 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 		}
 	}
 
+	[Theory]
+	[InlineData(0)]
+	[InlineData(1)]
+	[InlineData(3)]
+	public void ReloadPreservesDisorderUntilTheNextCityUpdate(int turns) {
+		city.isInCivilDisorder = turns > 0;
+		city.turnsInCivilDisorder = turns;
+		var loaded = Reload();
+		var town = loaded.cities.Single(c => c.id == city.id);
+		Assert.Equal(turns, town.turnsInCivilDisorder);
+		Assert.Equal(turns > 0, town.isInCivilDisorder);
+		Assert.Equal(turns > 0, town.CurrentProductionYield().useful == 0);
+		loaded.gameDifficulty.NumberOfCitizensBornContent = 10;
+		town.owner.RecalculateCitizenMoods(loaded, goIntoDisorderIfUnhappy: true);
+		Assert.False(town.isInCivilDisorder);
+		Assert.Equal(0, town.turnsInCivilDisorder);
+		Assert.True(town.CurrentProductionYield().useful > 0);
+	}
+
 	private C7GameData.GameData Reload() {
 		string path = Path.GetTempFileName();
 		try {

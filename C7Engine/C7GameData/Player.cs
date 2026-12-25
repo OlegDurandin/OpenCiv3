@@ -1237,8 +1237,9 @@ namespace C7GameData {
 		public void RecalculateCitizenMoods(GameData gameData, bool goIntoDisorderIfUnhappy = false) {
 			foreach (City c in cities) {
 				City.Mood cityMood = c.RecalculateCitizenMoods(gameData);
-				c.isInCivilDisorder = cityMood == City.Mood.Unhappy && goIntoDisorderIfUnhappy;
+				// Loading a game or refreshing faces must not resolve a riot.
 				if (goIntoDisorderIfUnhappy) {
+					c.isInCivilDisorder = cityMood == City.Mood.Unhappy;
 					c.turnsInCivilDisorder = c.isInCivilDisorder ? c.turnsInCivilDisorder + 1 : 0;
 					bool wasCelebrating = c.celebratingWeLoveTheKingDay;
 					c.celebratingWeLoveTheKingDay = c.QualifiesForWeLoveTheKingDay();

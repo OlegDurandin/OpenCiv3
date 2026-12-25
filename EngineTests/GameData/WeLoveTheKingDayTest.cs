@@ -9,7 +9,7 @@ using Xunit;
 namespace EngineTests.GameData;
 
 // Civilopedia: a city celebrates We Love the King Day when it is not starving,
-// has no unhappy citizens, has more happy than content citizens and is at
+// has no unhappy citizens, has at least half the population happy and is at
 // least the minimum size (6 in Civ3). While celebrating, a city wastes fewer
 // shields (CivFanatics "Everything about corruption: C3C edition").
 public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
@@ -80,10 +80,26 @@ public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
 		Assert.False(city.QualifiesForWeLoveTheKingDay());
 	}
 
-	[Fact]
-	public void HappyMustOutnumberContent() {
-		City city = CityWithMoods(Moods(happy: 3, content: 3, unhappy: 0));
+	[Theory]
+	[InlineData(3, 3, true)]
+	[InlineData(3, 4, false)]
+	[InlineData(4, 3, true)]
+	public void AtLeastHalfOfAllResidentsMustBeHappy(int happy, int content, bool expected) {
+		City city = CityWithMoods(Moods(happy, content, unhappy: 0));
+		Assert.True(city.FoodGrowthPerTurn() >= 0);
+		Assert.Equal(expected, city.QualifiesForWeLoveTheKingDay());
+	}
 
+	[Fact]
+	public void SpecialistsCountTowardPopulationButCannotSupplyHappyFaces() {
+		City city = CityWithMoods(Moods(happy: 6, content: 0, unhappy: 0));
+		foreach (var resident in city.residents.Take(4)) {
+			resident.tileWorked.personWorkingTile = null;
+			resident.tileWorked = Tile.NONE;
+			resident.citizenType = new CitizenType { Research = 3 };
+		}
+		city.residents.Last().tileWorked.overlayTerrainType.baseFoodProduction = 12;
+		Assert.True(city.FoodGrowthPerTurn() >= 0);
 		Assert.False(city.QualifiesForWeLoveTheKingDay());
 	}
 

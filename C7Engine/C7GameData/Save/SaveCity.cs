@@ -144,6 +144,7 @@ namespace C7GameData.Save {
 				confusedCitizens = confusedCitizens,
 				celebratingWeLoveTheKingDay = celebratingWeLoveTheKingDay,
 				turnsInCivilDisorder = turnsInCivilDisorder,
+				isInCivilDisorder = turnsInCivilDisorder > 0,
 				lastAirliftOutTurn = lastAirliftOutTurn,
 				lastAirliftInTurn = lastAirliftInTurn,
 				capital = capital,
