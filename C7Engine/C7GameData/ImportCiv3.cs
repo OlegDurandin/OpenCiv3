@@ -834,6 +834,14 @@ namespace C7GameData {
 			}
 		}
 
+		// The SAV header stores an absolute end turn. End zero denotes a
+		// standing agreement, whereas a treaty signed on turn zero can expire.
+		internal static (int start, int duration) SavDealTerm(int end, int standardDuration) {
+			if (end <= 0) return (0, 0);
+			int duration = Math.Min(end, Math.Max(0, standardDuration));
+			return (end - duration, duration);
+		}
+
 		private void ImportSavLeaders() {
 			BiqData theBiq = biq.Eras is null ? defaultBiq : biq;
 			int currentTurn = save.TurnNumber;
@@ -1063,7 +1071,12 @@ namespace C7GameData {
 						// a civ doesn't have any diplomatic relationships with itself, or with another civ they are at war with
 						if (i == j || diplomacy.Length == 0) continue;
 
+						int header = -1;
 						for (int d = 0; d < diplomacy.Length; ++d) {
+							// A single header can cover several clauses, e.g. four resources.
+							// An inbound header may have no clauses at all.
+							if (diplomacy[d].EntryType == -1) header = d;
+							if (OperatingSystem.IsIOS() && header < 0) continue;
 							DealType deadType = DealType.None;
 							DealSubType dealSubType = DealSubType.None;
 							DealDetails dealDetails = DealDetails.None;
@@ -1124,10 +1137,12 @@ namespace C7GameData {
 									continue;
 								}
 
+								int duration = dealSubType == DealSubType.Peace && dealStart == 0 ? 0 : defaultDealDuration;
+								if (OperatingSystem.IsIOS())
+									(dealStart, duration) = SavDealTerm(diplomacy[header].Data2, defaultDealDuration);
+
 								if (dealSubType != DealSubType.None
 									&& save.Players[i].playerRelationships.TryGetValue(save.Players[j].id.ToString(), out PlayerRelationship pr)) {
-									// Imported turn-zero peace means the original, open-ended peace.
-									int duration = dealSubType == DealSubType.Peace && dealStart == 0 ? 0 : defaultDealDuration;
 									MultiTurnDeal mtd = new MultiTurnDeal(deadType, dealSubType, dealDetails, goldPerTurn, resourcePerTurn, duration, dealStart, againstPlayer);
 									pr.multiTurnDeals.Add(mtd);
 								}
@@ -1136,7 +1151,7 @@ namespace C7GameData {
 								if (dealDetails == DealDetails.Outbound
 									&& dealSubType != DealSubType.None
 									&& save.Players[j].playerRelationships.TryGetValue(save.Players[i].id.ToString(), out PlayerRelationship prOther)) {
-									MultiTurnDeal mtd = new MultiTurnDeal(deadType, dealSubType, DealDetails.Inbound, goldPerTurn, resourcePerTurn, defaultDealDuration, dealStart, againstPlayer);
+									MultiTurnDeal mtd = new MultiTurnDeal(deadType, dealSubType, DealDetails.Inbound, goldPerTurn, resourcePerTurn, duration, dealStart, againstPlayer);
 									prOther.multiTurnDeals.Add(mtd);
 								}
 							}

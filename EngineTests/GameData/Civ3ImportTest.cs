@@ -11,6 +11,20 @@ using static C7GameData.Tile.TileOverlays;
 namespace EngineTests.GameData;
 
 public class Civ3ImportTest {
+	[Theory]
+	[InlineData(0, 20, 0, 0, 0)]
+	[InlineData(20, 20, 0, 20, 13)]
+	[InlineData(5, 20, 0, 5, 0)]
+	[InlineData(45, 10, 35, 10, 38)]
+	public void SavTreatiesKeepAbsoluteExpiry(int end, int standard, int start, int duration, int remainingOnTurnSeven) {
+		var term = ImportCiv3.SavDealTerm(end, standard);
+		Assert.Equal((start, duration), term);
+		var deal = new MultiTurnDeal(DealType.DiplomaticAgreement, DealSubType.Peace, DealDetails.Exchange,
+			dealDuration: term.duration, turnStartDeal: term.start);
+		Assert.Equal(end, deal.turnEndDeal);
+		Assert.Equal(remainingOnTurnSeven, deal.TurnsRemaining(7));
+	}
+
 	private static QueryCiv3.BiqData Scenario() {
 		byte[] header = new byte[736];
 		"BICQ"u8.CopyTo(header);
