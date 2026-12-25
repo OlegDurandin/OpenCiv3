@@ -417,6 +417,45 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		return unit;
 	}
 
+	[Theory]
+	[InlineData("Worker", true)]
+	[InlineData("Settler", false)]
+	[InlineData("Warrior", false)]
+	public void IpadLandSearchMatchesEveryStepOfAiRoutes(string name, bool rally) {
+		var unit = Spawn(name);
+		Assert.IsType<AStarAlgorithm>(PathingAlgorithmChooser.Choose(unit, rally, ios: true));
+		player.isHuman = false;
+		player.tileKnowledge.knownTiles.UnionWith(game.map.tiles);
+		var reference = PathingAlgorithmChooser.Choose(unit, rally, ios: false);
+		var ipad = PathingAlgorithmChooser.Choose(unit, rally, ios: true);
+		Assert.IsType<IosLandPath>(ipad);
+		Assert.IsType<AStarAlgorithm>(PathingAlgorithmChooser.Choose(Spawn("Galley"), false, ios: true));
+
+		void Compare(Tile target) {
+			var expected = reference.PathFrom(start, target, unit);
+			var actual = ipad.PathFrom(start, target, unit);
+			Assert.Same(target, actual.destination);
+			Assert.Equal(expected.path.ToArray(), actual.path.ToArray());
+		}
+
+		Compare(start);
+		Compare(game.map.tiles.First(t => t.IsWater()));
+		Compare(goal);
+		var rail = game.terrainImprovements.First(i => i.key == Tile.TileOverlays.RAILROAD);
+		foreach (var tile in new[] { start, middle, goal }) tile.overlays.Add(rail);
+		Assert.Equal(new[] { middle, goal }, ipad.PathFrom(start, goal, unit).path.ToArray());
+		Compare(goal);
+		if (rally) {
+			player.tileKnowledge.knownTiles.Remove(goal);
+			Assert.Empty(ipad.PathFrom(start, goal, unit).path);
+			player.tileKnowledge.knownTiles.Add(goal);
+			Compare(goal);
+		}
+		var continent = game.map.tiles.Where(t => t.IsLand() && t.continent == start.continent);
+		foreach (var tile in continent.Where((_, i) => i % 150 == 0))
+			Compare(tile);
+	}
+
 	[Fact]
 	public async Task FleetFillsMultipleShipsAndUnloadsOnlyChosenPassengers() {
 		CityInteractions.BuildCity(start, player, "Port");

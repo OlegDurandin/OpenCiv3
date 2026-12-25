@@ -587,6 +587,12 @@ namespace C7GameData {
 			var isHumanOwner = this.owner.isHuman;
 			var isActiveTile = this.owner.tileKnowledge.isActiveTile(tile);
 
+			// A* probes many empty squares. Terrain and transport rules have
+			// already run, and there is nothing here to fight or negotiate with.
+			if (OperatingSystem.IsIOS() && !isHumanOwner && tile.unitsOnTile.Count == 0
+					&& tile.cityAtTile == null && !tile.HasBarbarianCamp())
+				return Intent.MoveFreely;
+
 			if (isHumanOwner && !isActiveTile && hasForeignCity) {
 				return Intent.Disabled;
 			}
@@ -694,7 +700,7 @@ namespace C7GameData {
 		}
 
 		private bool CanBoardTransportOnTile(Tile tile) {
-			if (!IsLoadable())
+			if (!IsLoadable() || (OperatingSystem.IsIOS() && tile.unitsOnTile.Count == 0))
 				return false;
 
 			var availableTransports = tile.unitsOnTile.Where(u => u.CanTransport());
