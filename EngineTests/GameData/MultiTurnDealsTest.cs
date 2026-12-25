@@ -12,8 +12,8 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 	private const string SAVES_FOLDER = "saves/multi-turn-deals";
 
 	// In samples B, C and D the right of passage was signed on turn 47
-	// and expired on 67. Desktop import normalizes expired dates to "now".
-	private static int PassageExpiry(SaveGame game) => OperatingSystem.IsIOS() ? 67 : game.TurnNumber;
+	// and expired on 67.
+	private const int PassageExpiry = 67;
 
 	// A resource by its Civilopedia key: its name is in the language of the
 	// Civ3 edition.
@@ -152,16 +152,16 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 			return d.dealType == DealType.DiplomaticAgreement
 				   && d.dealSubType == DealSubType.RightOfPassage
 				   && d.TurnsRemaining(game.TurnNumber) == 0
-				   && d.turnStartDeal == PassageExpiry(game) - 20
-				   && d.turnEndDeal == PassageExpiry(game)
+				   && d.turnStartDeal == PassageExpiry - 20
+				   && d.turnEndDeal == PassageExpiry
 				   && d.dealDetails == DealDetails.Exchange;
 		});
 		Assert.Contains(game.Players[2].playerRelationships["player-2"].multiTurnDeals, d => {
 			return d.dealType == DealType.DiplomaticAgreement
 				   && d.dealSubType == DealSubType.RightOfPassage
 				   && d.TurnsRemaining(game.TurnNumber) == 0
-				   && d.turnStartDeal == PassageExpiry(game) - 20
-				   && d.turnEndDeal == PassageExpiry(game)
+				   && d.turnStartDeal == PassageExpiry - 20
+				   && d.turnEndDeal == PassageExpiry
 				   && d.dealDetails == DealDetails.Exchange;
 		});
 
@@ -284,16 +284,16 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 			return d.dealType == DealType.DiplomaticAgreement
 				   && d.dealSubType == DealSubType.RightOfPassage
 				   && d.TurnsRemaining(game.TurnNumber) == 0
-				   && d.turnStartDeal == PassageExpiry(game) - 20
-				   && d.turnEndDeal == PassageExpiry(game)
+				   && d.turnStartDeal == PassageExpiry - 20
+				   && d.turnEndDeal == PassageExpiry
 				   && d.dealDetails == DealDetails.Exchange;
 		});
 		Assert.Contains(game.Players[2].playerRelationships["player-2"].multiTurnDeals, d => {
 			return d.dealType == DealType.DiplomaticAgreement
 				   && d.dealSubType == DealSubType.RightOfPassage
 				   && d.TurnsRemaining(game.TurnNumber) == 0
-				   && d.turnStartDeal == PassageExpiry(game) - 20
-				   && d.turnEndDeal == PassageExpiry(game)
+				   && d.turnStartDeal == PassageExpiry - 20
+				   && d.turnEndDeal == PassageExpiry
 				   && d.dealDetails == DealDetails.Exchange;
 		});
 
@@ -403,16 +403,16 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 			return d.dealType == DealType.DiplomaticAgreement
 				   && d.dealSubType == DealSubType.RightOfPassage
 				   && d.TurnsRemaining(game.TurnNumber) == 0
-				   && d.turnStartDeal == PassageExpiry(game) - 20
-				   && d.turnEndDeal == PassageExpiry(game)
+				   && d.turnStartDeal == PassageExpiry - 20
+				   && d.turnEndDeal == PassageExpiry
 				   && d.dealDetails == DealDetails.Exchange;
 		});
 		Assert.Contains(game.Players[2].playerRelationships["player-2"].multiTurnDeals, d => {
 			return d.dealType == DealType.DiplomaticAgreement
 				   && d.dealSubType == DealSubType.RightOfPassage
 				   && d.TurnsRemaining(game.TurnNumber) == 0
-				   && d.turnStartDeal == PassageExpiry(game) - 20
-				   && d.turnEndDeal == PassageExpiry(game)
+				   && d.turnStartDeal == PassageExpiry - 20
+				   && d.turnEndDeal == PassageExpiry
 				   && d.dealDetails == DealDetails.Exchange;
 		});
 

@@ -198,6 +198,9 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 
 	[Fact]
 	public void AskedWhatItWantsTheAIAsksForEnough() {
+		// Isolate the resource counteroffer. An equally priced starting tech
+		// would otherwise be considered first and cover the entire price.
+		seller.knownTechs.UnionWith(buyer.knownTechs);
 		GiveSources(sellerCapital, wine, 2);
 		GiveSources(buyerCapital, silk, 2);
 		buyer.gold = 1000;

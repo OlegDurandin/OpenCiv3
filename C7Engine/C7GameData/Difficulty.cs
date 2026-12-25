@@ -35,7 +35,7 @@ namespace C7GameData {
 
 		public int AIToAITradeRate;
 		// Missing scenario settings use normal corruption. Explicit zero disables it.
-		public int CorruptionPercentage = System.OperatingSystem.IsIOS() ? 100 : 0;
+		public int CorruptionPercentage = 100;
 
 		// Number of citizens quelled by military.
 		//

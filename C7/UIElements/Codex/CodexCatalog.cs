@@ -133,7 +133,7 @@ public static class CodexCatalog {
 	private static void AddShieldCost(CodexArticle article, GameData data, IProducible item, int baseCost) {
 		if (baseCost <= 0) return;
 		int cost = baseCost;
-		if (TouchUI.Enabled && data.rules?.AcceleratedProduction == true)
+		if (data.rules?.AcceleratedProduction == true)
 			cost = C7Engine.EngineStorage.GetUIController()?.ShieldCost(item) ?? baseCost;
 		article.StatLines.Add(TrFormat("Cost: {0} shields", cost));
 	}

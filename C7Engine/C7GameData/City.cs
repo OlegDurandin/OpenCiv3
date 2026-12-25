@@ -43,9 +43,7 @@ namespace C7GameData {
 		// In Conquests the rounded quantity is the loss, before policemen and
 		// the city cap. Keep uncapped losses for the police calculation below.
 		internal static int UsefulBeforeMinimum(int value, float rate) =>
-			OperatingSystem.IsIOS()
-				? value - (int)MathF.Round(value * rate, MidpointRounding.AwayFromZero)
-				: (int)Math.Round(value * (1 - rate));
+			value - (int)MathF.Round(value * rate, MidpointRounding.AwayFromZero);
 
 		public int useful;
 		public int corrupt;
@@ -1119,7 +1117,7 @@ namespace C7GameData {
 
 			float distanceToPalace = centers.Min(x => location.RankDistanceTo(x.location));
 			if (government.corruptionType == Government.CorruptionType.Communal) {
-				distanceToPalace = OperatingSystem.IsIOS() ? MathF.Floor(maxD / 4) : maxD / 4;
+				distanceToPalace = MathF.Floor(maxD / 4);
 			}
 
 			bool connectedTocapital = EngineStorage.gameData?.GetTradeNetwork().ConnectedToCapital(owner, this) ?? false;
@@ -1188,13 +1186,11 @@ namespace C7GameData {
 				: commerce;
 
 			float cap = Math.Max(0, .9f - (.1f * improvements + .7f * wonders));
-			if (OperatingSystem.IsIOS()) {
-				// Apply the scenario's difficulty setting to both raw loss rates
-				// before local caps, including previews under other governments.
-				float scale = Math.Max(0, gameData.gameDifficulty.CorruptionPercentage) / 100f;
-				commerce *= scale;
-				waste *= scale;
-			}
+			// Apply the scenario's difficulty setting to both raw loss rates
+			// before local caps, including previews under other governments.
+			float scale = Math.Max(0, gameData.gameDifficulty.CorruptionPercentage) / 100f;
+			commerce *= scale;
+			waste *= scale;
 			return new(commerce, waste, cap);
 		}
 

@@ -105,8 +105,7 @@ namespace C7GameData {
 
 			ImportSharedBiqData();
 			ImportSavLeaders();
-			if (OperatingSystem.IsIOS())
-				ScenarioDiplomacy.Restore(save, biq, savData.Lead.Where(l => l.RaceID >= 0).Select(l => l.RaceID));
+			ScenarioDiplomacy.Restore(save, biq, savData.Lead.Where(l => l.RaceID >= 0).Select(l => l.RaceID));
 			ImportSavUnits();
 			ImportSavCities();
 			save.GameDifficulty = save.Difficulties[savData.Game.DifficultyID];
@@ -114,10 +113,8 @@ namespace C7GameData {
 			// scenario property that is off in conquests.biq even though
 			// standard games have conversions on.
 			save.Rules.AllowCulturalConversions = savData.Game.AllowCulturalConversions;
-			if (OperatingSystem.IsIOS()) {
-				ImportScienceOption(save.Rules, savData.Game);
-				save.Rules.AcceleratedProduction = savData.Game.AcceleratedProduction;
-			}
+			ImportScienceOption(save.Rules, savData.Game);
+			save.Rules.AcceleratedProduction = savData.Game.AcceleratedProduction;
 
 			ImportSavHistory();
 			ImportSavVictory();
@@ -305,18 +302,13 @@ namespace C7GameData {
 			save.Seed = biq.Wmap[0].MapSeed;
 
 			ImportSharedBiqData();
-			if (OperatingSystem.IsIOS()) {
-				ResolveScenarioOwners(biq, save.Civilizations.Count);
-				save.Rules.AcceleratedProduction = biq.Game[0].AcceleratedProduction;
-			}
+			ResolveScenarioOwners(biq, save.Civilizations.Count);
+			save.Rules.AcceleratedProduction = biq.Game[0].AcceleratedProduction;
 			ImportBicLeaders();
 			ImportBicUnits();
 			ImportBicCities();
 			ImportEmbassies();
-			if (OperatingSystem.IsIOS())
-				ScenarioDiplomacy.Restore(save, biq, Enumerable.Range(0, save.Players.Count));
-			else
-				ImportAlliances();
+			ScenarioDiplomacy.Restore(save, biq, Enumerable.Range(0, save.Players.Count));
 			ImportBiqVictory();
 
 			SetMapDimensions(biq, save);
@@ -853,7 +845,6 @@ namespace C7GameData {
 
 		private void ImportSavLeaders() {
 			BiqData theBiq = biq.Eras is null ? defaultBiq : biq;
-			int currentTurn = save.TurnNumber;
 			int i = 0;
 			foreach (QueryCiv3.Sav.LEAD leader in savData.Lead) {
 				if (leader.RaceID == -1) {
@@ -1064,8 +1055,6 @@ namespace C7GameData {
 
 			i = 0;
 			foreach (QueryCiv3.Sav.LEAD leader in savData.Lead) {
-				int turnsRemaining = 0;
-				int dealStart = 0;
 				int defaultDealDuration = save.Rules.DefaultDealDuration;
 				List<int> contacts = leader.GetContact();
 				for (int j = 0; j < contacts.Count; ++j) {
@@ -1085,7 +1074,7 @@ namespace C7GameData {
 							// A single header can cover several clauses, e.g. four resources.
 							// An inbound header may have no clauses at all.
 							if (diplomacy[d].EntryType == -1) header = d;
-							if (OperatingSystem.IsIOS() && header < 0) continue;
+							if (header < 0) continue;
 							DealType deadType = DealType.None;
 							DealSubType dealSubType = DealSubType.None;
 							DealDetails dealDetails = DealDetails.None;
@@ -1094,8 +1083,6 @@ namespace C7GameData {
 							string resourcePerTurn = null;
 							ID againstPlayer = null;
 							if (diplomacy[d].EntryType == -1) {
-								turnsRemaining = diplomacy[d].Data2 - currentTurn > 0 ? diplomacy[d].Data2 - currentTurn : 0;
-								dealStart = diplomacy[d].Data2 > 0 ? currentTurn - (defaultDealDuration - turnsRemaining) : 0;
 								// I am pretty sure that is what these values represent, take it with a grain of salt.
 								// We assign these manually anyway in each deal
 								// but still could come handy at some point to know what they are.
@@ -1146,9 +1133,7 @@ namespace C7GameData {
 									continue;
 								}
 
-								int duration = dealSubType == DealSubType.Peace && dealStart == 0 ? 0 : defaultDealDuration;
-								if (OperatingSystem.IsIOS())
-									(dealStart, duration) = SavDealTerm(diplomacy[header].Data2, defaultDealDuration);
+								var (dealStart, duration) = SavDealTerm(diplomacy[header].Data2, defaultDealDuration);
 
 								if (dealSubType != DealSubType.None
 									&& save.Players[i].playerRelationships.TryGetValue(save.Players[j].id.ToString(), out PlayerRelationship pr)) {
@@ -1243,73 +1228,8 @@ namespace C7GameData {
 					};
 					playerWithEmbassy.playerRelationships.Add(other.id.ToString(), pr);
 
-					// simple peace deal, that could be removed if in a locked war (check ImportAlliances())
+					// simple peace deal, that could be removed if in a locked war (see ScenarioDiplomacy.Restore)
 					pr.multiTurnDeals.Add(MultiTurnDeal.DEFAULT_PEACE);
-				}
-			}
-		}
-
-		private void ImportAlliances() {
-			BiqData theBiq = biq.Race is null ? defaultBiq : biq;
-
-			// import alliances names and indexes
-			HashSet<Alliance> alliances = new HashSet<Alliance>() {
-                // new (0, theBiq.Game[0].AllianceNames[0]), // no alliance, not sure if it's necessary
-                new (1, theBiq.Game[0].AllianceNames[1]),
-				new (2, theBiq.Game[0].AllianceNames[2]),
-				new (3, theBiq.Game[0].AllianceNames[3]),
-				new (4, theBiq.Game[0].AllianceNames[4]),
-			};
-
-			save.Alliances = new HashSet<Alliance>(alliances.OrderBy(a => a.index).ToHashSet());
-
-			// import player alliances
-			var filteredPlayers = save.Players.Where(p => p.isIncludedInGame || p.isBarbarian).ToList();
-			for (int i = 0; i < theBiq.GameAlliance[0].Length; i++) {
-				filteredPlayers[i + 1].alliance = alliances.FirstOrDefault(a => a.index == theBiq.GameAlliance[0][i])?.name;
-			}
-
-			foreach (var saveAlliance in save.Alliances) {
-				foreach (var savePlayer in save.Players.Where(p => p.alliance == saveAlliance.name)) {
-					foreach (var otherSavePlayer in save.Players.Where(p => p.alliance == saveAlliance.name && p.id != savePlayer.id)) {
-						var relationship = savePlayer.playerRelationships.TryGetValue(otherSavePlayer.id.ToString(), out var otherPlayerRelationship);
-						if (relationship) {
-							log.Information($"Players {savePlayer.civilization} and {otherSavePlayer.civilization}" +
-											$" are in the same alliance: {saveAlliance.name}, and have a Mutual Protection Pact");
-							otherPlayerRelationship.multiTurnDeals.Add(MultiTurnDeal.DEFAULT_MUTUAL_PROTECTION_PACT);
-						}
-					}
-				}
-			}
-
-			// import alliances war info
-
-			// alliance no
-			// skip first alliance as it means "no alliance"
-			for (int a = 1; a < 5; a++) {
-				// entry in each alliance
-				for (int e = 0; e < 5; e++) {
-					var wwa = theBiq.Game[0].WarWithAlliance[a, e];
-
-					if (wwa != 0) {
-						save.AllianceWars.TryAdd(
-							alliances.First(al => al.name == theBiq.Game[0].AllianceNames[a]).name,
-							alliances.First(al => al.name == theBiq.Game[0].AllianceNames[e]).name
-							);
-					}
-				}
-			}
-
-			// "Declare" war for rival alliances
-			foreach (KeyValuePair<string, string> kvp in save.AllianceWars) {
-				var playerAllianceA = save.Players.Where(p => p.alliance == kvp.Key).ToList();
-				var playerAllianceB = save.Players.Where(p => p.alliance == kvp.Value).ToList();
-
-				foreach (var playerInAllianceA in playerAllianceA) {
-					foreach (var playerInAllianceB in playerAllianceB) {
-						playerInAllianceA.playerRelationships[playerInAllianceB.id.ToString()].multiTurnDeals = new List<MultiTurnDeal>();
-						playerInAllianceB.playerRelationships[playerInAllianceA.id.ToString()].multiTurnDeals = new List<MultiTurnDeal>();
-					}
 				}
 			}
 		}
@@ -1352,8 +1272,7 @@ namespace C7GameData {
 				};
 				// since this is a .sav unit, we need to adjust things like the hp, remaining moves, etc
 				// TODO: there are surely more things to add here, e.x. has this unit used its defensive bombardment this round?
-				if (OperatingSystem.IsIOS())
-					ImportCombatHistory(saveUnit, unit);
+				ImportCombatHistory(saveUnit, unit);
 				saveUnit.hitPointsRemaining += prototype.HPBonus - unit.Damage;
 				saveUnit.movePointsRemaining -= (unit.MovementUsed / 3f);
 				if (unit.Fortified) {

@@ -492,38 +492,23 @@ namespace C7GameData {
 			int knownCivsThatKnowTheTech = 0;
 			int civsLeft = 0;
 			foreach (Player p in players) {
-				if (OperatingSystem.IsIOS() && (p.isBarbarians || p.defeated))
+				if (p.isBarbarians || p.defeated)
 					continue;
 				if (player.playerRelationships.ContainsKey(p.id) && p.knownTechs.Contains(tech.id)) {
 					++knownCivsThatKnowTheTech;
 				}
-				if (!p.isBarbarians && !p.defeated) {
-					++civsLeft;
-				}
+				++civsLeft;
 			}
 
 			int difficultyFactor = player.isHuman ? gameDifficulty.HumanCostFactor : gameDifficulty.AiCostFactor;
-			if (OperatingSystem.IsIOS()) {
-				// Each bracket in the formula truncates separately.
-				int divisor = Math.Max(1, civsLeft * 7 / 4);
-				long discounted = 10L * tech.Cost * (divisor - knownCivsThatKnowTheTech) / divisor;
-				int factor = difficultyFactor > 0 ? difficultyFactor : 10;
-				int cost = (int)(map.techRate * discounted / (10L * factor));
-				if (rules?.FastProduction == true && tech.Cost > 0)
-					cost = Math.Max(1, cost / 2);
-				return Math.Max(0, cost - (player.currentlyResearchedTech == tech.id ? player.beakers : 0));
-			}
-
-			float knowledgeFactor = 1.0f - knownCivsThatKnowTheTech / (civsLeft * 1.75f);
-			float researchCost = map.techRate * 10 * tech.Cost * knowledgeFactor / (difficultyFactor * 10);
-
-			// Only include the progress factor if this is the tech actively
-			// being researched.
-			if (player.currentlyResearchedTech == tech.id) {
-				researchCost -= player.beakers;
-			}
-
-			return (int)Math.Max(Math.Floor(researchCost), 0);
+			// Each bracket in the formula truncates separately.
+			int divisor = Math.Max(1, civsLeft * 7 / 4);
+			long discounted = 10L * tech.Cost * (divisor - knownCivsThatKnowTheTech) / divisor;
+			int factor = difficultyFactor > 0 ? difficultyFactor : 10;
+			int cost = (int)(map.techRate * discounted / (10L * factor));
+			if (rules?.FastProduction == true && tech.Cost > 0)
+				cost = Math.Max(1, cost / 2);
+			return Math.Max(0, cost - (player.currentlyResearchedTech == tech.id ? player.beakers : 0));
 		}
 
 		public TradeNetwork GetTradeNetwork() {

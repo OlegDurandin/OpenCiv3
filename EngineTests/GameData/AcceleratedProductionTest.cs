@@ -31,7 +31,7 @@ public class AcceleratedProductionTest {
 	[InlineData(true)]
 	public void ProductionUsesExistingDiscountsAndDoesNotMutatePrototypes(bool? fast) {
 		var (game, player) = Setup(fast);
-		int divisor = OperatingSystem.IsIOS() && fast == true ? 2 : 1;
+		int divisor = fast == true ? 2 : 1;
 		var worker = new UnitPrototype { shieldCost = 10 };
 		var temple = new Building(new SaveBuilding { name = "Temple", shieldCost = 60,
 			traits = [Civilization.Trait.Religious] }, game);
@@ -59,7 +59,7 @@ public class AcceleratedProductionTest {
 		var (_, player) = Setup(true);
 		var city = new City(Tile.NONE, player, "Test", ID.None("city")) { foodStored = 7 };
 		for (int i = 0; i < population; i++) city.residents.Add(new CityResident());
-		Assert.Equal(OperatingSystem.IsIOS() ? normal / 2 : normal, city.FoodNeededToGrow());
+		Assert.Equal(normal / 2, city.FoodNeededToGrow());
 		Assert.Equal(7, city.foodStored);
 	}
 
@@ -69,7 +69,7 @@ public class AcceleratedProductionTest {
 		var tech = new Tech { id = ID.FromString("tech-1"), Cost = 4 };
 		player.SetCurrentlyResearchedTech(tech.id);
 		player.beakers = 8;
-		int cost = OperatingSystem.IsIOS() ? 48 : 96;
+		int cost = 48;
 		Assert.Equal(cost - 8, game.TechCostFor(tech, player));
 		Assert.Equal((cost - 8) / 4, player.EstimateTurnsToResearch(game, tech, 4));
 		Assert.Equal(4, player.EstimateTurnsToResearch(game, tech, 1000));
@@ -100,7 +100,7 @@ public class AcceleratedProductionTest {
 			if (i != 4) rival.knownTechs.Add(tech.id);
 		}
 		// Four living nations, one known source. Floor(40 * 6/7) = 34.
-		Assert.Equal(OperatingSystem.IsIOS() ? 81 : 54, game.TechCostFor(tech, player));
+		Assert.Equal(81, game.TechCostFor(tech, player));
 	}
 
 	[Fact]
@@ -113,10 +113,10 @@ public class AcceleratedProductionTest {
 		player.turnsResearched = 3;
 		player.beakers = 10;
 		Assert.Equal(1, player.EstimateTurnsToResearch(game, current, 100));
-		Assert.Equal(OperatingSystem.IsIOS() ? 4 : 1, player.EstimateTurnsToResearch(game, next, 100));
-		Assert.Equal(OperatingSystem.IsIOS() ? 50 : 47, player.EstimateTurnsToResearch(game, next, 1));
+		Assert.Equal(4, player.EstimateTurnsToResearch(game, next, 100));
+		Assert.Equal(50, player.EstimateTurnsToResearch(game, next, 1));
 		player.DoPerTurnScienceUpdates(game, 0);
-		Assert.Equal(OperatingSystem.IsIOS() ? 3 : 4, player.turnsResearched);
+		Assert.Equal(3, player.turnsResearched);
 		Assert.Equal(10, player.beakers);
 	}
 }

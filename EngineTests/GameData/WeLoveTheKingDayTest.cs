@@ -136,7 +136,7 @@ public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
 
 		gameData.gameDifficulty.CorruptionPercentage = percent;
 		human.DoCorruptionCalculations(gameData);
-		float scale = System.OperatingSystem.IsIOS() ? percent / 100f : 1f;
+		float scale = percent / 100f;
 		Assert.Equal(normal * scale, far.corruption, 5);
 		Assert.Equal(waste * scale, far.waste, 5);
 		if (scale == 0) {
@@ -146,14 +146,14 @@ public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Theory]
-	[InlineData(3, .5f, 1, 2)]
-	[InlineData(5, .5f, 2, 2)]
-	[InlineData(10, .25f, 7, 8)]
-	[InlineData(1, .9f, 1, 1)]
-	[InlineData(0, .9f, 0, 0)]
-	public void RoundedLossesPreserveTotalAndMinimum(int total, float rate, int tablet, int desktop) {
+	[InlineData(3, .5f, 1)]
+	[InlineData(5, .5f, 2)]
+	[InlineData(10, .25f, 7)]
+	[InlineData(1, .9f, 1)]
+	[InlineData(0, .9f, 0)]
+	public void RoundedLossesPreserveTotalAndMinimum(int total, float rate, int expected) {
 		var output = new CorruptableValue(total, rate);
-		Assert.Equal(System.OperatingSystem.IsIOS() ? tablet : desktop, output.useful);
+		Assert.Equal(expected, output.useful);
 		Assert.Equal(total, output.useful + output.corrupt);
 	}
 

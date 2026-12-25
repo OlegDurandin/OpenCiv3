@@ -203,12 +203,12 @@ public class TreatiesTest {
 			DealSubType.LuxuryPerTurn, DealDetails.Outbound, resourcePerTurn: "Wine"));
 
 		gameData.turn = 19;
-		Trade.ExpireDeals(gameData, expireAlliedTrade: true);
+		Trade.ExpireDeals(gameData);
 		Assert.Equal(5, us.playerRelationships[them.id].multiTurnDeals.Count);
 		Assert.Equal(5, them.playerRelationships[us.id].multiTurnDeals.Count);
 		gameData.turn++;
-		Trade.ExpireDeals(gameData, expireAlliedTrade: true);
-		Trade.ExpireDeals(gameData, expireAlliedTrade: true);
+		Trade.ExpireDeals(gameData);
+		Trade.ExpireDeals(gameData);
 		foreach (var relation in new[] { us.playerRelationships[them.id], them.playerRelationships[us.id] }) {
 			Assert.Equal(3, relation.multiTurnDeals.Count);
 			Assert.Contains(relation.multiTurnDeals, d => d.dealSubType == DealSubType.Peace);

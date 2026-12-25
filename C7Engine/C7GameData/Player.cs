@@ -606,14 +606,14 @@ namespace C7GameData {
 			int remainingCost = gameData.TechCostFor(tech, this);
 			int turnsRemaining = (int)Math.Ceiling((double)remainingCost / beakersPerTurn);
 
-			int elapsed = OperatingSystem.IsIOS() && tech.id != currentlyResearchedTech ? 0 : turnsResearched;
+			int elapsed = tech.id != currentlyResearchedTech ? 0 : turnsResearched;
 			int maxTurnsRemaining = rules.MaximumResearchTime - elapsed;
 			int minTurnsRemaining = rules.MinimumResearchTime - elapsed;
 
 			int result = Math.Min(turnsRemaining, maxTurnsRemaining);
 			result = Math.Max(result, minTurnsRemaining);
 
-			return OperatingSystem.IsIOS() ? Math.Max(0, result) : result;
+			return Math.Max(0, result);
 		}
 
 		// Get a fresh research queue that overrides any current or previous queues.
@@ -910,7 +910,7 @@ namespace C7GameData {
 
 			// A deficit penalty may have changed the city's output after settlement.
 			int rate = settledBeakers ?? ResearchPerTurn();
-			if (OperatingSystem.IsIOS() && rate <= 0)
+			if (rate <= 0)
 				return;
 			turnsResearched++;
 

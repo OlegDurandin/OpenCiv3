@@ -35,7 +35,7 @@ namespace C7GameData {
 		public GoldenAgeBonus GoldenAgeBonuses = new() { Shields = 1, Commerce = 1 };
 		// Null keeps the legacy save format when the option is not set.
 		public bool? AcceleratedProduction;
-		internal bool FastProduction => System.OperatingSystem.IsIOS() && AcceleratedProduction == true;
+		internal bool FastProduction => AcceleratedProduction == true;
 
 		// Apply speed after difficulty and trait discounts. Never turn a
 		// positive cost into a free item, or charge for continuous Wealth.

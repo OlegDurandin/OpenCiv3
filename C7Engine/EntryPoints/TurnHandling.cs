@@ -96,7 +96,7 @@ namespace C7Engine {
 					// unit support cap and cause them to lose gold unexpectedly.
 					AI.DomesticAI.CoverUnexpectedLoss(player, gameData);
 					player.DoPerTurnFinanceUpdates(gameData);
-					player.DoPerTurnScienceUpdates(gameData, System.OperatingSystem.IsIOS() ? player.LastSettlement?.Beakers : null);
+					player.DoPerTurnScienceUpdates(gameData, player.LastSettlement?.Beakers);
 					WonderEffects.GreatLibrary(gameData, player);
 
 					// Note that we do growth after calculating citizen moods,
