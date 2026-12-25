@@ -35,6 +35,8 @@
     <Compile Include="../C7/UIElements/TouchSquad.cs" Link="UIElements/TouchSquad.cs" />
     <Compile Include="../C7/UIElements/TouchRoster.cs" Link="UIElements/TouchRoster.cs" />
     <Compile Include="../C7/UIElements/TouchCityStatus.cs" Link="UIElements/TouchCityStatus.cs" />
+    <Compile Include="../C7/UIElements/TouchProductionBatch.cs" Link="UIElements/TouchProductionBatch.cs" />
+    <Compile Include="../C7/UIElements/TouchProductionTemplate.cs" Link="UIElements/TouchProductionTemplate.cs" />
     <Compile Include="../C7/UIElements/CityScreen/CityGesture.cs" Link="UIElements/CityGesture.cs" />
     <Compile Include="../C7/UIElements/ListTap.cs" Link="UIElements/ListTap.cs" />
     <None Remove="Microsoft.TestPlatform.ObjectModel" />

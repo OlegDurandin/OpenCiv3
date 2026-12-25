@@ -6,6 +6,8 @@ using C7GameData;
 using C7GameData.Save;
 using EngineTests.Utils;
 using Xunit;
+using Mode = TouchProductionBatch.Mode;
+using Block = TouchProductionBatch.Block;
 
 namespace EngineTests.GameData;
 
@@ -45,6 +47,138 @@ public class CityOrdersTest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Tile tile = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any()
 			&& t.continent == city.location.continent && t.DistanceTo(city.location) >= 5);
 		return CityInteractions.BuildCity(tile, player, "Outpost");
+	}
+
+	[Fact]
+	public void BatchPreviewLeavesCitiesUntouchedAndOnlyAppliesOnce() {
+		var other = OtherCity();
+		other.SetItemBeingProduced(game.Inflows.First());
+		city.SetStoredShields(4);
+		var order = ProductionOrder.From(warrior);
+		var preview = new TouchProductionBatch(game, player, [city, other, city], [order, order], Mode.Append);
+		Assert.Empty(city.ProductionQueue);
+		Assert.Equal(Block.Continuous, preview.Rows[1].Reason);
+		Assert.Equal(1, preview.Apply(game, player));
+		Assert.Equal(0, preview.Apply(game, player));
+		Assert.Equal(new IProducible[] { warrior, warrior }, city.ProductionQueue);
+		Assert.Equal(4, city.shieldsStored);
+		Assert.IsType<Inflow>(other.itemBeingProduced);
+		Assert.Empty(other.ProductionQueue);
+	}
+
+	[Fact]
+	public void InvalidTemplatesNeverEraseOrPartiallyAppendOrders() {
+		Assert.True(city.QueueProduction(game, improvement));
+		var build = ProductionOrder.From(improvement);
+		var unit = ProductionOrder.From(warrior);
+		void Reject(Mode mode, Block reason, params ProductionOrder[] plan) {
+			var preview = new TouchProductionBatch(game, player, [city], plan, mode);
+			Assert.Equal(reason, Assert.Single(preview.Rows).Reason);
+			Assert.Equal(0, preview.Apply(game, player));
+			Assert.Same(warrior, city.itemBeingProduced);
+			Assert.Same(improvement, Assert.Single(city.ProductionQueue));
+		}
+		Reject(Mode.Append, Block.Duplicate, unit, build);
+		Reject(Mode.Replace, Block.Duplicate, build, unit, build);
+		Reject(Mode.Replace, Block.Continuous, ProductionOrder.From(game.Inflows.First()), unit);
+		Reject(Mode.Replace, Block.Unavailable, unit, new ProductionOrder(ProducibleType.BUILDING, "Missing"));
+		Reject(Mode.Append, Block.Unavailable, unit, new ProductionOrder(ProducibleType.BUILDING, warrior.name));
+	}
+
+	[Fact]
+	public void BatchRechecksOwnershipTurnEligibilityAndExactQueueAtConfirmation() {
+		var other = OtherCity();
+		other.SetItemBeingProduced(warrior);
+		var order = ProductionOrder.From(improvement);
+		TouchProductionBatch Preview() => new(game, player, [city, other], [order], Mode.Now);
+		var preview = Preview();
+		Assert.True(city.QueueProduction(game, warrior));
+		player.cities.Remove(other);
+		Assert.Equal(0, preview.Apply(game, player));
+		player.cities.Add(other);
+		preview = Preview();
+		player.knownTechs.Remove(improvement.requiredTech.id);
+		Assert.Equal(0, preview.Apply(game, player));
+		player.knownTechs.Add(improvement.requiredTech.id);
+		preview = Preview();
+		game.turn++;
+		Assert.Equal(0, preview.Apply(game, player));
+		Assert.Same(warrior, city.itemBeingProduced);
+		Assert.Same(warrior, other.itemBeingProduced);
+	}
+
+	[Fact]
+	public void NewlyEligibleCityMustNotBeAddedAfterPreview() {
+		player.knownTechs.Remove(improvement.requiredTech.id);
+		var preview = new TouchProductionBatch(game, player, [city], [ProductionOrder.From(improvement)], Mode.Now);
+		Assert.Equal(Block.Unavailable, Assert.Single(preview.Rows).Reason);
+		player.knownTechs.Add(improvement.requiredTech.id);
+		Assert.Contains(improvement, city.ListProductionOptions(game));
+		Assert.Equal(0, preview.Apply(game, player));
+		Assert.Same(warrior, city.itemBeingProduced);
+	}
+
+	[Fact]
+	public void ContinuousProductionOnlyClearsOrdersWhenExplicitlyStarted() {
+		var wealth = game.Inflows.First();
+		Assert.True(city.QueueProduction(game, improvement));
+		var order = ProductionOrder.From(wealth);
+		Assert.Equal(1, new TouchProductionBatch(game, player, [city], [order], Mode.Append).Apply(game, player));
+		Assert.Equal(new IProducible[] { improvement, wealth }, city.ProductionQueue);
+		var blocked = new TouchProductionBatch(game, player, [city], [ProductionOrder.From(warrior)], Mode.Append);
+		Assert.Equal(Block.Continuous, Assert.Single(blocked.Rows).Reason);
+		Assert.Equal(0, blocked.Apply(game, player));
+		Assert.Same(warrior, city.itemBeingProduced);
+		Assert.Equal(1, new TouchProductionBatch(game, player, [city], [order], Mode.Now).Apply(game, player));
+		Assert.Same(wealth, city.itemBeingProduced);
+		Assert.Empty(city.ProductionQueue);
+	}
+
+	[Fact]
+	public void BuildNowKeepsUnrelatedOrdersAndReplacementCopiesTheWholePlan() {
+		Assert.True(city.QueueProduction(game, improvement));
+		Assert.True(city.QueueProduction(game, warrior));
+		city.SaveProductionPlan();
+		var plan = player.productionPlan.ToArray();
+		var now = new TouchProductionBatch(game, player, [city], [ProductionOrder.From(improvement)], Mode.Now);
+		Assert.Equal(1, now.Apply(game, player));
+		Assert.Same(improvement, city.itemBeingProduced);
+		Assert.Same(warrior, Assert.Single(city.ProductionQueue));
+		var other = OtherCity();
+		other.SetItemBeingProduced(game.Inflows.First());
+		var replace = new TouchProductionBatch(game, player, [city, other], plan, Mode.Replace);
+		Assert.Equal(2, replace.Apply(game, player));
+		Assert.Equal(plan, TouchProductionBatch.Current(other).Select(ProductionOrder.From));
+		Assert.Equal(plan, TouchProductionBatch.Current(city).Select(ProductionOrder.From));
+		Assert.Equal(plan, player.productionPlan);
+	}
+
+	[Fact]
+	public void ExclusiveProjectsCannotBeAssignedAcrossCities() {
+		var other = OtherCity();
+		improvement.isSmallWonder = true;
+		var plan = new[] { ProductionOrder.From(improvement) };
+		var batch = new TouchProductionBatch(game, player, [city, other], plan, Mode.Now);
+		Assert.All(batch.Rows, row => Assert.Equal(Block.Exclusive, row.Reason));
+		Assert.Equal(0, batch.Apply(game, player));
+		Assert.Equal(1, new TouchProductionBatch(game, player, [city], plan, Mode.Append).Apply(game, player));
+		Assert.Equal(0, new TouchProductionBatch(game, player, [other], plan, Mode.Now).Apply(game, player));
+	}
+
+	[Fact]
+	public void LocalTemplatesRoundTripUnicodeAndIgnoreDamagedSlots() {
+		string path = System.IO.Path.GetTempFileName();
+		try {
+			var plan = new TouchProductionTemplate("Москва", [ProductionOrder.From(warrior), ProductionOrder.From(improvement)]);
+			Assert.True(plan.Write(path));
+			var read = TouchProductionTemplate.Read(path);
+			Assert.Equal(plan.City, read.City);
+			Assert.Equal(plan.Orders, read.Orders);
+			System.IO.File.WriteAllText(path, "{");
+			Assert.Null(TouchProductionTemplate.Read(path));
+		} finally {
+			System.IO.File.Delete(path);
+		}
 	}
 
 	[Fact]

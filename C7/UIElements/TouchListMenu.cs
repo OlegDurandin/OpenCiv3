@@ -7,7 +7,8 @@ public partial class TouchListMenu : RightClickMenu {
 	private readonly ScrollContainer scroll;
 	private readonly Control body = new() { MouseFilter = MouseFilterEnum.Pass };
 	private readonly ButtonGroup tabs = new();
-	private Action refreshRows;
+	protected Action RefreshRows { get; private set; }
+	protected readonly HBoxContainer footer;
 	private int rowCount;
 	private int rowHeight;
 	protected int Offset => scroll.ScrollVertical;
@@ -16,10 +17,19 @@ public partial class TouchListMenu : RightClickMenu {
 		scroll = GetParent<ScrollContainer>();
 		scroll.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled;
 		AddChild(body);
-		var close = AddItem(Tr("Close"), CloseAndDelete, parent: fixedActions);
-		close.CustomMinimumSize = new Vector2(0, 46);
-		close.Alignment = HorizontalAlignment.Center;
+		footer = NewBar(1);
+		var close = Command(footer, Tr("Close"), CloseAndDelete);
 		close.AddThemeColorOverride("font_color", new Color("075fa1"));
+	}
+
+	protected Button Command(Container bar, string text, Action action) {
+		var button = AddItem(text, action, parent: bar);
+		button.CustomMinimumSize = new Vector2(0, 46);
+		button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		button.Alignment = HorizontalAlignment.Center;
+		button.AddThemeStyleboxOverride("disabled", button.GetThemeStylebox("normal"));
+		button.AddThemeColorOverride("font_disabled_color", new Color("827860"));
+		return button;
 	}
 
 	protected HBoxContainer NewBar(int index) {
@@ -53,7 +63,7 @@ public partial class TouchListMenu : RightClickMenu {
 			var line = new Control { Size = new Vector2(width, height), MouseFilter = MouseFilterEnum.Pass };
 			body.AddChild(line);
 			var bind = create(line);
-			refreshRows += () => {
+			RefreshRows += () => {
 				int first = Offset / height;
 				int index = first + Mathf.PosMod(slot - first, poolSize);
 				line.Visible = index < rowCount;
@@ -63,14 +73,14 @@ public partial class TouchListMenu : RightClickMenu {
 			};
 		}
 		body.CustomMinimumSize = new Vector2(width, 0);
-		scroll.GetVScrollBar().ValueChanged += _ => refreshRows();
+		scroll.GetVScrollBar().ValueChanged += _ => RefreshRows();
 	}
 
 	protected void ShowRows(int count, int offset = 0) {
 		rowCount = count;
 		body.CustomMinimumSize = new Vector2(body.CustomMinimumSize.X, count * rowHeight);
 		scroll.ScrollVertical = 0;
-		refreshRows(); // Different filters can have the same number of rows.
+		RefreshRows(); // Different filters can have the same number of rows.
 		Open(Visible ? position : new Vector2(16, GetViewportRect().Size.Y));
 		if (offset > 0) scroll.SetDeferred(ScrollContainer.PropertyName.ScrollVertical, offset);
 	}

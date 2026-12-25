@@ -3933,3 +3933,72 @@ msgstr "В очереди: {0}"
 
 msgid "Produce wealth"
 msgstr "Богатство"
+
+msgid "Select cities"
+msgstr "Выбрать города"
+
+msgid "Projects ({0})"
+msgstr "Заказы ({0})"
+
+msgid "Selected cities: {0}"
+msgstr "Выбрано городов — {0}"
+
+msgid "Templates"
+msgstr "Шаблоны"
+
+msgid "Save queue as template · {0}"
+msgstr "Сохранить очередь · {0}"
+
+msgid "Select one city to save its queue."
+msgstr "Чтобы сохранить очередь, выберите один город."
+
+msgid "Saved game plan"
+msgstr "План текущей партии"
+
+msgid "Template {0} · {1}"
+msgstr "Шаблон {0} · {1}"
+
+msgid "Save template"
+msgstr "Сохранить"
+
+msgid "Overwrite template"
+msgstr "Перезаписать"
+
+msgid "Could not save template."
+msgstr "Не удалось сохранить шаблон."
+
+msgid "Saved · {0}"
+msgstr "Сохранено · {0}"
+
+msgid "Ready: {0} of {1}"
+msgstr "Готовы принять заказ — {0} из {1}"
+
+msgid "Apply ({0})"
+msgstr "Применить ({0})"
+
+msgid "Cities updated: {0} of {1}"
+msgstr "Изменено городов — {0} из {1}"
+
+msgid "Replace queue"
+msgstr "Заменить очередь"
+
+msgid "Replaces current production and clears pending orders."
+msgstr "Текущий проект и вся очередь будут заменены."
+
+msgid "City changed"
+msgstr "Город больше недоступен"
+
+msgid "Continuous production · {0}"
+msgstr "Непрерывное производство · {0}"
+
+msgid "Already ordered · {0}"
+msgstr "Уже заказано · {0}"
+
+msgid "Only one city · {0}"
+msgstr "Только в одном городе · {0}"
+
+msgid "Unavailable · {0}"
+msgstr "Недоступно · {0}"
+
+msgid "Queued: {0} → {1}"
+msgstr "В очереди — {0} → {1}"

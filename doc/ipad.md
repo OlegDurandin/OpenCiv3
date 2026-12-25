@@ -78,6 +78,10 @@ Tap the ready count above the minimap to find units anywhere in your civilizatio
 
 After founding a city, tap **Cities** above the minimap. The button also shows how many cities are in civil disorder. The list puts cities with alerts first and marks the capital with a star. Tap the left column to manage a city or the right column to edit its production queue. Reopening the list during the same turn restores the last filter and scroll position and refreshes the forecasts.
 
+Tap **Select cities**, then tap either side of a row to mark it. **Select all** covers the current filter, including cities off screen. Switching filters clears the selection. Tap **Projects** to pick an order. Review the city list before tapping **Apply**. **+ Queue** appends the order. **Build now** changes the current project and keeps stored shields. Starting continuous production clears pending orders.
+
+To reuse a queue, select one city and tap **Projects → Save queue as template**. Choose one of three local slots and confirm. The template includes the active project. In **Projects → Templates**, choose a template to append it or explicitly **Replace queue**. A city that cannot accept the entire template keeps its old orders. The preview lists skipped cities first and explains why. Templates stay on this iPad across games and are separate from the plan stored in a saved game.
+
 **Alerts** includes starvation, civil disorder and resistance. **Growth limit** finds cities that need an aqueduct or hospital. **Empty queue** finds cities without an order after the current project. Continuous projects such as Wealth have no completion date and are excluded from this filter.
 
 Filter a stack by readiness, military units or workers. Switching filters clears the selection. **Select all** includes only eligible units in the current filter and movement group. Select at least two to fortify, guard or skip a turn together. Each command requires support from every selected unit.

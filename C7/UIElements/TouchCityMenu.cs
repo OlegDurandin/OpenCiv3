@@ -2,6 +2,7 @@ using C7Engine;
 using C7GameData;
 using Godot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using static Localization;
 using Filter = TouchCityStatus.Filter;
@@ -13,6 +14,9 @@ public partial class TouchCityMenu : TouchListMenu {
 	private readonly TouchCityStatus[] cities;
 	private TouchCityStatus[] shown;
 	private readonly Bookmark bookmark;
+	private readonly HashSet<City> selected = [];
+	private readonly HBoxContainer commands;
+	private readonly Button all, choose;
 
 	// Keep only navigation state between visits. Re-read all forecasts after
 	// production or citizen changes, including while editing several cities.
@@ -22,8 +26,8 @@ public partial class TouchCityMenu : TouchListMenu {
 		internal Filter Filter;
 	}
 
-	internal static void ShowCities(Game game, Bookmark bookmark) {
-		if (!game.CanInspectMap) return;
+	internal static void ShowCities(Game game, Bookmark bookmark, City[] selection = null) {
+		if (!TouchUI.Enabled || !game.CanInspectMap) return;
 		var data = EngineStorage.gameData;
 		var cities = game.controller.cities.Where(c => c.owner == game.controller)
 			.Select(c => new TouchCityStatus(data, c))
@@ -36,6 +40,11 @@ public partial class TouchCityMenu : TouchListMenu {
 			bookmark.Turn = data.turn;
 		}
 		var menu = new TouchCityMenu(game, cities, bookmark);
+		if (selection != null) {
+			menu.selected.UnionWith(selection);
+			menu.commands.Show();
+			menu.footer.Hide();
+		}
 		menu.ShowFilter(bookmark.Filter, bookmark.Offset);
 	}
 
@@ -62,17 +71,56 @@ public partial class TouchCityMenu : TouchListMenu {
 			cell.AddThemeFontSizeOverride("font_size", 15);
 			headings.AddChild(cell);
 		}
+		Command(footer, Tr("Select cities"), () => SelectMode(true));
+		commands = NewBar(fixedActions.GetChildCount());
+		commands.Hide();
+		Command(commands, Tr("Cancel"), () => SelectMode(false));
+		all = Command(commands, "", () => {
+			if (selected.Count == shown.Length) selected.Clear();
+			else selected.UnionWith(shown.Select(s => s.City));
+			UpdateCommands();
+			RefreshRows();
+		});
+		choose = Command(commands, "", () => {
+			bookmark.Offset = Offset;
+			CloseAndDelete();
+			TouchProductionMenu.ShowProjects(game, bookmark, shown.Select(s => s.City).Where(selected.Contains).ToArray());
+		});
+		choose.AddThemeColorOverride("font_color", new Color("075fa1"));
 		BuildRows(cities.Length, 2 * Column, Height, CreateRow);
 	}
 
+	private void SelectMode(bool enabled) {
+		selected.Clear();
+		commands.Visible = enabled;
+		footer.Visible = !enabled;
+		UpdateCommands();
+		RefreshRows();
+	}
+
+	private void UpdateCommands() {
+		all.Text = selected.Count == shown.Length ? Tr("Clear selection") : Tr("Select all");
+		choose.Text = TrFormat("Projects ({0})", selected.Count);
+		choose.Disabled = selected.Count == 0;
+	}
+
 	private void ShowFilter(Filter filter, int offset = 0) {
+		if (bookmark.Filter != filter) selected.Clear();
 		bookmark.Filter = filter;
 		bookmark.Offset = offset;
 		shown = filter == Filter.All ? cities : cities.Where(c => c.Matches(filter)).ToArray();
+		selected.IntersectWith(shown.Select(s => s.City));
+		UpdateCommands();
 		ShowRows(shown.Length, offset);
 	}
 
 	private void Visit(City city, bool orders) {
+		if (commands.Visible) {
+			if (!selected.Add(city)) selected.Remove(city);
+			UpdateCommands();
+			RefreshRows();
+			return;
+		}
 		bookmark.Offset = Offset;
 		CloseAndDelete();
 		if (!game.CanInspectMap || city.owner != game.controller || !game.controller.cities.Contains(city)
@@ -100,6 +148,7 @@ public partial class TouchCityMenu : TouchListMenu {
 				cell.AddThemeStyleboxOverride(state, style);
 			}
 			TouchCityStatus pressed = null;
+			cell.AddThemeStyleboxOverride("hover_pressed", cell.GetThemeStylebox("pressed"));
 			cell.ButtonDown += () => pressed = current;
 			cell.Pressed += () => {
 				if (pressed != null && pressed == current) Visit(current.City, orders);
@@ -109,13 +158,22 @@ public partial class TouchCityMenu : TouchListMenu {
 
 		var city = Cell(false);
 		var project = Cell(true);
+		bool? lastSelection = null;
 		project.AddThemeColorOverride("font_color", new Color("075fa1"));
 		return index => {
-			if (current == shown[index]) return;
+			bool? marked = commands.Visible ? selected.Contains(shown[index].City) : null;
+			if (current == shown[index] && lastSelection == marked) return;
+			lastSelection = marked;
+			city.ToggleMode = project.ToggleMode = commands.Visible;
+			if (marked.HasValue) {
+				city.SetPressedNoSignal(marked.Value);
+				project.SetPressedNoSignal(marked.Value);
+			}
 			current = shown[index];
 			var town = current.City;
 			string title = $"{town.residents.Count}  ·  {town.name}";
 			if (town.IsCapital()) title = "★ " + title;
+			if (marked.HasValue) title = (marked.Value ? "✓ " : "○ ") + title;
 			string alert = current.Disorder ? Tr("Civil Disorder!") : "";
 			if (current.Resistance) alert += (alert == "" ? "" : "  ") + Tr("Resistance");
 			city.Text = title + "\n" + GrowthText(current) + (alert == "" ? "" : "\n" + alert);
