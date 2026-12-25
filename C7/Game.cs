@@ -703,6 +703,8 @@ public partial class Game : Node {
 	}
 
 	public override void _Process(double delta) {
+		if (orderUnit != null && !TouchOrderValid())
+			CancelTouchOrder();
 		ProcessActions();
 		ProcessCameraScrolling(delta);
 		if (rallyCity != null && (HasVisibleModal() || CurrentState != GameState.PlayerTurn || rallyCity.owner != controller))
@@ -955,10 +957,24 @@ public partial class Game : Node {
 		} else if (input is InputEventScreenTouch { Pressed: false } up && mapGesture.Owns(up.Index)) {
 			GetViewport().SetInputAsHandled();
 			var command = mapGesture.End(up.Index, new(up.Position.X, up.Position.Y), Time.GetTicksMsec(), up.Canceled);
-			if (command == MapGesture.Command.None || !Tile.IsTileValid(PositionToTile(up.Position)))
+			if (command == MapGesture.Command.None)
+				return;
+			Tile tile = PositionToTile(up.Position);
+			if (!Tile.IsTileValid(tile))
 				return;
 			if (command == MapGesture.Command.Context) {
+				if (orderUnit != null) {
+					CancelTouchOrder();
+					return;
+				}
 				HandleRightMouseButton(new InputEventMouseButton { Position = up.Position, ButtonIndex = MouseButton.Right });
+			} else if (TouchUI.Enabled && rallyCity == null) {
+				if (orderUnit != null)
+					PreviewTouchOrder(tile);
+				else if (tile.cityAtTile?.owner == controller)
+					doubleClickHandler.Accept(new InputEventMouseButton { Position = up.Position, Device = (int)InputEvent.DeviceIdEmulation });
+				else
+					TouchSelectTile(tile, up.Position);
 			} else if (command == MapGesture.Command.Tap) {
 				// There is no hover event before a touch order.
 				UpdatePointerTarget(up.Position);
@@ -996,7 +1012,8 @@ public partial class Game : Node {
 				}
 				return;
 			}
-			this.SetGotoMode(false);
+			if (orderUnit == null)
+				this.SetGotoMode(false);
 		}
 	}
 
@@ -1063,6 +1080,11 @@ public partial class Game : Node {
 
 	private void HandleLeftMouseButton(InputEventMouseButton eventMouseButton) {
 		GetViewport().SetInputAsHandled();
+		if (orderUnit != null) {
+			Tile target = PositionToTile(eventMouseButton.Position);
+			if (eventMouseButton.Pressed && Tile.IsTileValid(target)) PreviewTouchOrder(target);
+			return;
+		}
 		if (rallyCity != null) {
 			if (eventMouseButton.Pressed) {
 				Tile target = PositionToTile(eventMouseButton.Position);
@@ -1106,19 +1128,17 @@ public partial class Game : Node {
 	}
 
 	private void OnSingleLeftMouseButtonClick(InputEventMouseButton eventMouseButton) {
-		if (gotoInfo != null) {
+		if (eventMouseButton.Device == InputEvent.DeviceIdEmulation) {
+			// A delayed city tap must never confirm a subsequent order.
+			Tile city = PositionToTile(eventMouseButton.Position);
+			if (orderUnit == null && !HasVisibleModal() && city?.cityAtTile?.owner == controller)
+				TouchSelectTile(city, eventMouseButton.Position);
+		} else if (gotoInfo != null) {
 			this.ResolveMovement(gotoInfo);
 			this.SetGotoMode(false);
 		} else if (bombardInfo != null) {
 			Tile tile = PositionToTile(eventMouseButton.Position);
-			if (bombardInfo.IsBombing) {
-				if (bombardInfo.bombardingUnit.CanBombardTile(tile, out var bombardTarget)) {
-					bombardInfo.bombardTarget = bombardTarget;
-					HandleBombardClick(bombardInfo, tile);
-				}
-			} else if (tile != null && bombardInfo.CanTarget(tile)) {
-				HandleAirMissionClick(bombardInfo, tile);
-			}
+			ResolveMission(bombardInfo, tile);
 			setBombard(null);
 		} else {
 			// Select unit on tile at mouse location
@@ -1298,6 +1318,7 @@ public partial class Game : Node {
 	}
 
 	private void UpdatePointerTarget(Vector2 position) {
+		if (orderUnit != null) return;
 		if (gotoInfo != null) {
 			gotoInfo = GetGotoInfo(position);
 		} else if (bombardInfo != null) {
@@ -1533,6 +1554,14 @@ public partial class Game : Node {
 	}
 
 	private void ProcessAction(string currentAction) {
+		if (orderUnit != null && (currentAction == C7Action.Escape || currentAction.StartsWith("unit_")
+				|| C7Action.ToTileDirection(currentAction).HasValue)) {
+			bool toggleOff = currentAction == C7Action.Escape ||
+				(currentAction == C7Action.UnitGoto && gotoInfo != null) ||
+				(bombardInfo != null && C7Action.ToUnitAction(currentAction) == bombardInfo.mission);
+			CancelTouchOrder();
+			if (toggleOff) return;
+		}
 		if (rallyCity != null) {
 			if (currentAction == C7Action.Escape) CancelRallyPoint();
 			return;
@@ -1828,14 +1857,18 @@ public partial class Game : Node {
 	private void SetGotoMode(bool isOn) {
 		if (isOn) {
 			this.gotoInfo = new();
+			if (TouchUI.Enabled) ShowTouchOrder(Tr("Choose a destination"));
 		} else {
+			if (gotoInfo != null && orderUnit != null) ClearTouchOrder();
 			this.gotoInfo = null;
 			this.lastTile = null;
 		}
 	}
 
 	private void setBombard(MapUnit bombardingUnit, UnitAction mission = UnitAction.Bombard) {
+		if (bombardInfo != null && orderUnit != null) ClearTouchOrder();
 		bombardInfo = bombardingUnit == null ? null : new BombardInfo(bombardingUnit, mission);
+		if (bombardInfo != null && TouchUI.Enabled) ShowTouchOrder(MissionName());
 		if (bombardingUnit == null)
 			Input.SetCustomMouseCursor(null);
 	}
@@ -1957,6 +1990,17 @@ public partial class Game : Node {
 		});
 
 		return result;
+	}
+
+	private void ResolveMission(BombardInfo info, Tile tile) {
+		if (info.IsBombing) {
+			if (info.bombardingUnit.CanBombardTile(tile, out var target)) {
+				info.bombardTarget = target;
+				HandleBombardClick(info, tile);
+			}
+		} else if (tile != null && info.CanTarget(tile)) {
+			HandleAirMissionClick(info, tile);
+		}
 	}
 
 	private void HandleBombardClick(BombardInfo info, Tile tile) {

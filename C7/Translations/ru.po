@@ -3694,3 +3694,41 @@ msgstr "Сейчас в казне {0} зол. После сделки оста�
 
 msgid "War weariness has brought down our government!"
 msgstr "Из-за усталости от войны наше правительство пало!"
+
+#: res://Game_TouchOrders.cs
+msgid "Choose a destination"
+msgstr "Выберите клетку"
+
+msgid "Move"
+msgstr "Идти"
+
+msgid "Attack"
+msgstr "Атаковать"
+
+msgid "No route to this tile"
+msgstr "Сюда нельзя пройти"
+
+msgid "Invalid target"
+msgstr "Недоступная цель"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Confirm"
+msgstr "Подтвердить"
+
+#: res://UIElements/RightClickMenu.cs
+msgid "Stop work"
+msgstr "Остановить работу"
+
+msgid "Cancel route"
+msgstr "Отменить маршрут"
+
+msgid "Stop automation"
+msgstr "Отключить автоматизацию"
+
+msgid "Wake unit"
+msgstr "Активировать"
+
+msgid "Orders cancelled"
+msgstr "Приказ отменён"

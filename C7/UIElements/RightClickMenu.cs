@@ -142,6 +142,13 @@ public partial class RightClickMenu : VBoxContainer {
 		}
 	}
 
+	public override void _UnhandledInput(InputEvent input) {
+		// Scrollable rows pass the original touch to their parent for dragging.
+		// Don't let the map start a second gesture beneath the menu.
+		if (input is InputEventScreenTouch or InputEventScreenDrag)
+			GetViewport().SetInputAsHandled();
+	}
+
 	public override void _Input(InputEvent @event) {
 		if (@event is InputEventScreenTouch touch) {
 			if (touch.Pressed && !frame.GetGlobalRect().HasPoint(touch.Position)) {
@@ -166,6 +173,48 @@ public partial class RightClickMenu : VBoxContainer {
 		} else if (!((@event is InputEventMouse) && mouseOverMenu)) {
 			this.AcceptEvent();
 		}
+	}
+}
+
+// Inspecting a stack must leave every unit's orders intact.
+public partial class TouchUnitMenu : RightClickMenu {
+	public TouchUnitMenu(Game game, Tile tile, List<MapUnit> units) : base(game) {
+		if (tile.cityAtTile?.owner == game.controller) {
+			AddItem(TrFormat("Zoom to {0}", tile.cityAtTile.name), () => {
+				CloseAndDelete();
+				game.ShowCityScreenForCity(EngineStorage.gameData, tile.cityAtTile);
+			});
+		}
+		foreach (var unit in units.OrderByDescending(u => u.CanBeActive() && !u.IsOnSentry)) {
+			bool busy = unit.IsBusy() || unit.IsOnSentry;
+			string text = unit.Describe();
+			if (busy) {
+				string action = unit.WorkerJob != null ? Tr("Stop work")
+					: unit.isAutomated ? Tr("Stop automation")
+					: unit.path?.PathLength() > 0 ? Tr("Cancel route")
+					: Tr("Wake unit");
+				text = action + "  ·  " + text;
+			}
+			Button row = AddItem(text, () => {
+				CloseAndDelete();
+				if (game.CurrentState != Game.GameState.PlayerTurn || game.HasVisibleModal()
+						|| unit.owner != game.controller || unit.location != tile || unit.hitPointsRemaining <= 0) return;
+				if (busy && !unit.movementPoints.canMove && unit.WorkerJob == null) {
+					unit.CancelStandingOrders();
+					new MsgShowTemporaryPopup(game.controller.id, Tr("Orders cancelled"), tile).send();
+				} else {
+					game.SelectUnit(unit);
+				}
+			});
+			row.Disabled = !busy && !unit.movementPoints.canMove;
+			row.CustomMinimumSize = new Vector2(280, 46);
+			row.AddThemeColorOverride("font_disabled_color", new Color("827860"));
+			row.AddThemeStyleboxOverride("disabled", row.GetThemeStylebox("normal"));
+			if (unit == game.CurrentlySelectedUnit)
+				row.AddThemeColorOverride("font_color", new Color("075fa1"));
+		}
+		AddTreeSeparator();
+		AddItem(Tr("Cancel"), CloseAndDelete).CustomMinimumSize = new Vector2(0, 44);
 	}
 }
 

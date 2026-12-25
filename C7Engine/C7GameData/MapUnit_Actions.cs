@@ -121,6 +121,19 @@ public partial class MapUnit {
 		sentry = SentryMode.None;
 	}
 
+	// A route may be stopped even after the last movement point was spent.
+	// Worker jobs have their own confirmation and progress handling.
+	public void CancelStandingOrders() {
+		if (WorkerJob != null) return;
+		Wake();
+		if (path?.PathLength() > 0) path = TilePath.NONE;
+		if (isAutomated) {
+			isAutomated = false;
+			automation = AutomationMode.None;
+			currentAI = null;
+		}
+	}
+
 	// Which automation the unit is under, so that a loaded game can give it
 	// its unit AI back (the AI itself isn't saved).
 	public enum AutomationMode {

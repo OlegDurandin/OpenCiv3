@@ -70,7 +70,11 @@ Rules-only BIQs without a playable map are unsupported. Back up any edited files
 
 ## Touch controls
 
-Tap to select or to confirm the destination of a move order. Double-tap a friendly city to open it. Drag to pan and pinch to zoom. Hold for half a second and release to open the context menu or inspect a tile. A drag or pinch cancels the tap.
+Tap a unit to select it. If several units share the tile, tap the one you want in the list. Opening the list leaves their orders intact. Tap a busy unit to stop its route, wake it or interrupt automation. You can cancel the remaining route after a unit has spent its movement points. Workers ask before abandoning a job.
+
+With a unit selected, tap an empty or enemy tile to preview the route and travel time. Use **Goto** first for a friendly occupied tile or city. Tap another tile to adjust the destination. Tap the target again or use the action button to commit. Bombardment and air missions also wait for confirmation. **Cancel** or a half-second hold on the map clears the preview. You can also tap the moving unit's starting tile to cancel its route preview.
+
+Double-tap a friendly city to open it. Drag to pan and pinch to zoom without confirming a move. Outside targeting mode, hold for half a second and release to open the context menu or inspect a tile.
 
 On the science screen, tap a technology to research it. Hold for half a second and release for help. Tap **+ Queue** between the era controls to append research choices. Tap it again to return to single selection.
 

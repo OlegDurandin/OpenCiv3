@@ -2,7 +2,6 @@ using System;
 using C7Engine;
 using C7GameData;
 using Godot;
-using Serilog;
 using static Game;
 
 /* This class controls the unit selection during the player turn.  It
@@ -11,8 +10,6 @@ using static Game;
    selection. */
 [GlobalClass]
 public partial class UnitSelector : Node {
-	private ILogger log = LogManager.ForContext<UnitSelector>();
-
 	[Signal] public delegate void NewAutoselectedUnitEventHandler();
 	[Signal] public delegate void NoMoreAutoselectableUnitsEventHandler();
 
@@ -132,11 +129,6 @@ public partial class UnitSelector : Node {
 	 * Returns whether the selected unit has remaining moves.
 	 **/
 	public bool SetSelectedUnit(MapUnit unit) {
-		if ((unit.path?.PathLength() ?? -1) > 0) {
-			log.Debug("cancelling path for " + unit);
-			unit.path = TilePath.NONE;
-		}
-
 		// Ask for confirmation to cancel an active worker's job by clicking on the unit.
 		if (unit.WorkerJob != null) {
 			var turnsToFinish = unit.TurnsToCompleteTerraform(unit.WorkerJob);
@@ -144,18 +136,9 @@ public partial class UnitSelector : Node {
 			return unit.WorkerJob == null && unit.movementPoints.remaining >= 1.0f;
 		}
 
-		// Clicking a sentry activates it, as in Civ3.
-		if (unit.IsOnSentry) {
-			unit.Wake();
-		}
-
-		// Allow cancellation automation via clicking on the unit.
-		if (unit.isAutomated) {
-			unit.isAutomated = false;
-			unit.currentAI = null;
-		}
-
 		if (unit != MapUnit.NONE && !unit.movementPoints.canMove) {
+			if (unit.IsOnSentry || unit.isAutomated || unit.path?.PathLength() > 0)
+				unit.CancelStandingOrders();
 			return false;
 		}
 
@@ -171,7 +154,7 @@ public partial class UnitSelector : Node {
 
 		// Also emit the signal for a new unit being selected, so other areas such as Game Status and Unit Buttons can update
 		if (CurrentlySelectedUnit != MapUnit.NONE) {
-			unit.Wake();
+			unit.CancelStandingOrders();
 			NoMoreAutoselectableUnitsEmitted = false;
 			ParameterWrapper<MapUnit> wrappedUnit = new(CurrentlySelectedUnit);
 			PreLoadUnitAnimationThumbnail(wrappedUnit.Value);

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using C7GameData;
 using Godot;
 using static C7GameData.MapUnit;
@@ -42,11 +41,11 @@ public class GotoLayer : LooseLayer {
 		staticCursorRect?.Hide();
 		if (staticCursor == null) {
 			staticCursor = (ImageTexture)TextureLoader.LoadAnimation("animations.cursor", "cursor").GetFrameTexture("cursor", 1);
-			TextureRect tr = new() { Texture = staticCursor};
+			TextureRect tr = new() { Texture = staticCursor, MouseFilter = Control.MouseFilterEnum.Ignore };
 			staticCursorRect = tr;
 
 			gotoLabel = new() {
-				Theme = whiteFontTheme
+				Theme = whiteFontTheme, MouseFilter = Control.MouseFilterEnum.Ignore
 			};
 
 			looseView.AddChild(staticCursorRect);
@@ -73,74 +72,30 @@ public class GotoLayer : LooseLayer {
 		looseView.mapView.game.animationController.updateAnimations();
 	}
 
-	private GotoInfo lastGotoInfo = null;
-	private Intent lastintent = Intent.Disabled;
+	public override void drawObject(LooseView looseView, GameData gameData, Tile tile, Vector2 tileCenter) { }
 
-	public override void drawObject(LooseView looseView, GameData gameData, Tile tile, Vector2 tileCenter) {
-		MapUnit unit = looseView.mapView.game.CurrentlySelectedUnit;
-		// When no unit is selected, at the end of a turn for example, we don't need to draw anything
-		if (looseView.mapView.game.gotoInfo == null || !MapUnit.IsMapUnitValid(unit)) {
-			return;
-		}
+	// The route persists while a touch player pans. Draw each segment once
+	// per frame, and keep the marker anchored to the actual destination.
+	public override void onEndDraw(LooseView looseView, GameData gameData) {
+		var game = looseView.mapView.game;
+		var info = game.gotoInfo;
+		if (info?.destinationTile == null || !MapUnit.IsMapUnitValid(game.CurrentlySelectedUnit)) return;
 
-		GotoInfo gotoInfo = looseView.mapView.game.gotoInfo;
-		Tile unitOriginTile = unit.location;
-
-		if (gotoInfo.destinationTile == tile) {
-			DrawStaticGoToCursor(looseView, tileCenter, 0, true);
-		}
-
-		Intent intent = lastintent;
-
-		if (gotoInfo == lastGotoInfo) {
-			intent = lastintent;
-		} else {
-			unit.CanEnterForcefully(gotoInfo.destinationTile, out var outIntent);
-			lastintent = intent = outIntent;
-			lastGotoInfo = gotoInfo;
-		}
-
-		if (gotoInfo.path == null) return;
-
-		if (gotoInfo.path.path.Count <= 1
-								   && (intent == Intent.Fight
-									   || intent == Intent.WarDeclaration
-									   || intent == Intent.NoticeAlliance
-									   || intent == Intent.NoticeCity
-									   || intent == Intent.NoticeUnit))
-			return;
-
-		List<Tile> tiles = new List<Tile>();
-		tiles.Add(unitOriginTile);
-		tiles.AddRange(gotoInfo.path.path);
-
-		for (int i = 0; i < tiles.Count - 1; i++) {
-			Tile currentTile = tiles[i];
-			Tile nextTile = tiles[i + 1];
-
-			// Variable width of the line to account for various camera zoom levels.
-			// The end result should look pretty much the same to the player on any zoom level.
-			float lineWidth = Math.Max(1f / looseView.mapView.cameraZoom, 1f);
-
-			// We draw only the lines between tiles that are in our visible area
-			// with one or two tile buffer on both axis. How many is determined in the MapView
-			// by the getVisibleRegion().
-			// This is not only saving draw calls which is great, but there is a bigger reason.
-			// Imagine just loading the game, not moving the camera at all
-			// and press G to instruct a unit to move somewhere.
-			// The path is precomputed by another module, so we know the route to our destination.
-			// But if the path goes outside the visible area + the buffer, there is an issue.
-			// The visible region is only what you see at the screen plus the tiny buffer.
-			// These are the only tiles the player has seen and calculated the centers of, so far.
-			// If we try to draw lines between tiles that are outside this visible region, we will
-			// get an error because we don't know yet what these centers are. We either have to move the camera
-			// and calculate them, or precompute a huge buffer of tiles which is not practical at all.
-			if (looseView.tileCenters.TryGetValue(currentTile, out Vector2 currentTileCenter)
-				&& looseView.tileCenters.TryGetValue(nextTile, out Vector2 nextTileCenter)) {
-				staticCursorRect?.Hide();
-				looseView.DrawLine(currentTileCenter, nextTileCenter, Colors.Red, width: lineWidth);
-				DrawStaticGoToCursor(looseView, nextTileCenter, gotoInfo.moveCost, gotoInfo.attackingMove);
+		bool attack = info.intent is Intent.Fight or Intent.WarDeclaration;
+		var centers = looseView.tileCenters;
+		if (info.moveCost >= 0 && info.path != null && !(attack && info.path.PathLength() == 1)) {
+			float width = Math.Max(1f / looseView.mapView.cameraZoom, 1f);
+			Tile from = game.CurrentlySelectedUnit.location;
+			foreach (Tile to in info.path.path) {
+				if (centers.TryGetValue(from, out var a) && centers.TryGetValue(to, out var b)
+						&& Math.Abs(a.X - b.X) <= 2 * MapView.cellSize.X && Math.Abs(a.Y - b.Y) <= 2 * MapView.cellSize.Y)
+					looseView.DrawLine(a, b, Colors.Red, width);
+				from = to;
 			}
+		}
+		if (centers.TryGetValue(info.destinationTile, out var target)) {
+			bool hideCost = info.moveCost < 0 || (attack && info.path?.PathLength() == 1);
+			DrawStaticGoToCursor(looseView, target, hideCost ? 0 : info.moveCost, hideCost);
 		}
 	}
 }

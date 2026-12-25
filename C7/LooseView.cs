@@ -34,6 +34,7 @@ public partial class LooseView : Node2D {
 			MapView.VisibleRegion visRegion = mapView.getVisibleRegion();
 			visibleKnownTiles = new List<VisibleTile>();
 			visibleUnKnownTiles = new List<VisibleTile>();
+			tileCenters.Clear();
 			GetVisibleTiles(visRegion, gD);
 
 			Stopwatch stopwatch = new Stopwatch();

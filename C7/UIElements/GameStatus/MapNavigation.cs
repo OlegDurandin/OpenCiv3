@@ -31,9 +31,22 @@ public partial class MapNavigation : Control {
 		stackButtons.Add(Add(107, "Next unit on this tile", () => CycleUnit(1, true),
 			icon: (b, c) => DrawStack(b, c, 1)));
 
-		Add(143, "Previous available unit", () => CycleUnit(-1, false), -1);
+		var previousUnit = Add(143, "Previous available unit", () => CycleUnit(-1, false), -1);
 		centerUnit = Add(164, "Center on active unit", map.OnCenterCameraOnUnit, icon: DrawSwords);
 		Add(192, "Next available unit", () => CycleUnit(1, false), 1);
+		if (TouchUI.Enabled) {
+			// Give each arrow its own full hit area and clear the end-turn button.
+			const int side = 44;
+			Size = new Vector2(GetChildCount() * side + 16, side);
+			Position = new Vector2(280 - Size.X, -56);
+			int x = 0;
+			foreach (Button button in GetChildren()) {
+				if (button == stackButtons[0] || button == previousUnit) x += 8;
+				button.Position = new Vector2(x, 0);
+				button.Size = new Vector2(side, side);
+				x += side;
+			}
+		}
 	}
 
 	public override void _Process(double delta) {
@@ -99,10 +112,12 @@ public partial class MapNavigation : Control {
 		foreach (string state in new[] { "normal", "hover", "pressed", "disabled" })
 			button.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
 		button.Pressed += () => {
-			if (Game.CurrentState == Game.GameState.PlayerTurn && !Game.HasVisibleModal() && Game.gotoInfo == null)
+			if (Game.CurrentState == Game.GameState.PlayerTurn && !Game.HasVisibleModal() && Game.gotoInfo == null && Game.bombardInfo == null)
 				action();
 		};
 		button.Draw += () => {
+			if (TouchUI.Enabled)
+				button.DrawSetTransform(new Vector2(arrow == 0 ? 4 : 9, 4), 0, Vector2.One * 1.28f);
 			var light = new Color("fff3bf");
 			var shadow = new Color("655234");
 			var fill = new Color(button.IsHovered() && !button.Disabled ? "ffdf89" : "d8c386");

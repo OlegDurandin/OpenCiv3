@@ -52,6 +52,35 @@ public class SentryAndAutomationTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void StoppingARoutePreservesSpentMovesAndOtherUnitsOrders() {
+		MapUnit unit = Spawn(human, "Warrior", post);
+		MapUnit sentry = Spawn(human, "Warrior", post);
+		sentry.Sentry();
+		unit.path = new TilePath(far, new System.Collections.Generic.Queue<Tile>([post.neighbors[towards], far]));
+		unit.movementPoints.reset(0);
+		unit.CancelStandingOrders();
+		Assert.False(unit.IsBusy());
+		Assert.False(unit.movementPoints.canMove);
+		Assert.Equal(post, unit.location);
+		Assert.True(sentry.IsOnSentry);
+	}
+
+	[Fact]
+	public void StoppingAutomationDoesNotBypassTheWorkerPrompt() {
+		MapUnit unit = Spawn(human, "Worker", post);
+		unit.isAutomated = true;
+		unit.automation = MapUnit.AutomationMode.Worker;
+		unit.WorkerJob = gameData.Terraforms.First();
+		unit.CancelStandingOrders();
+		Assert.NotNull(unit.WorkerJob);
+		Assert.True(unit.isAutomated);
+		unit.WorkerJob = null;
+		unit.CancelStandingOrders();
+		Assert.False(unit.isAutomated);
+		Assert.Equal(MapUnit.AutomationMode.None, unit.automation);
+	}
+
+	[Fact]
 	public void EveryUnitCanStandSentry() {
 		Assert.All(gameData.unitPrototypes, p => Assert.Contains(UnitAction.Sentry, p.actions));
 		MapUnit warrior = Spawn(human, "Warrior", post);
