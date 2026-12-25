@@ -25,6 +25,13 @@ public partial class AnimationController : Node {
 		switch (msg) {
 			case MsgStartUnitAnimation mSUA:
 				MapUnit unit = gameData.GetUnit(mSUA.unitID);
+				if (TouchUI.Enabled && unit != null && game.CurrentState == Game.GameState.ComputerTurn
+						&& unit.owner != game.controller && mSUA.action is MapUnit.AnimatedAction.RUN or MapUnit.AnimatedAction.WALK
+						&& C7.UIElements.PreferencesSettings.GetFastMoves()) {
+					animTracker.endAnimation(unit);
+					mSUA.markCompleted();
+					break;
+				}
 				if (unit != null && (game.controller.tileKnowledge.isActiveTile(unit.location) || game.controller.tileKnowledge.isActiveTile(unit.previousLocation))) {
 					// TODO: This needs to be extended so that the player is shown when AIs found cities, when they move units
 					// (optionally, depending on preferences) and generalized so that modders can specify whether custom

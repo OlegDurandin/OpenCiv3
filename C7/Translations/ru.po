@@ -656,6 +656,21 @@ msgstr "НАСТРОЙКИ"
 msgid "Battery saver (30 FPS)"
 msgstr "Экономия заряда (30 кадр/с)"
 
+msgid "Skip AI movement animations"
+msgstr "Пропускать движения соперников"
+
+msgid "Stop exploring · {0}"
+msgstr "Остановить разведку · {0}"
+
+msgid "Edit shortcuts"
+msgstr "Настроить панель"
+
+msgid "{0} · Shortcuts {1}/{2}"
+msgstr "{0} · Быстрые команды {1}/{2}"
+
+msgid "Reset"
+msgstr "Сбросить"
+
 msgid "Battery {0}% → {1}% in {2} min"
 msgstr "Заряд {0}% → {1}% за {2} мин"
 

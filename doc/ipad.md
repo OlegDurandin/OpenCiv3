@@ -146,6 +146,12 @@ Use **+** beside two or more ready units, **Select type** for matching units or 
 
 The bottom row shows up to five shortcuts for the selected unit. Units that can explore have **Explore** beside **Move**. Tap **More** for the other available orders, including worker automation and disbanding. Hold an order icon for half a second, then slide across the icons to compare orders. Lift to dismiss the preview. Only a short tap issues an order. On iPads with Apple Pencil hover, point at the icons without touching the screen to preview them. A Pencil contact works like a finger on devices that deliver it as a touch.
 
+Use **More → Edit shortcuts** to pin up to three orders per unit type on this iPad. Tap orders in the order you want them to appear, then tap **Apply**. **Move** and **Explore** keep the first positions when available. Choose **Reset** and **Apply** to restore the default order, or **Cancel** to discard changes.
+
+Swipe left or right across the lower-right unit panel to select the next or previous ready unit. The gesture skips passengers and units that already have orders or have spent their movement. Tap **Stop exploring** above the unit list button to cancel automatic exploration. If several units are exploring, choose one by name and location. Stopping an order preserves movement already spent.
+
+Under **Preferences → Units**, turn on **Skip AI movement animations** to shorten the wait between turns. This skips walking and running during computer turns. Combat and your own movements still play. The option is off by default.
+
 With a compatible Apple Pencil, hover over explored terrain to see its yields and known resource. If the selected unit can attack an adjacent target, the hint includes a combat forecast and any declaration of war warning. On the science screen, hover over a technology to preview its effects without changing research.
 
 Double-tap the Pencil barrel to dismiss a pending destination, attack or rally point. This leaves previously issued orders intact. Squeeze Apple Pencil Pro over a visible tile for its context menu or tile information. Without a tip location, squeeze opens the selected unit card. Squeeze is inactive while choosing a target. These shortcuts require the respective gestures to be enabled in iPad settings.

@@ -12,6 +12,9 @@ public partial class TouchRosterButton : Button {
 	private readonly TouchCityMenu.Bookmark bookmark = new();
 	private double elapsed = double.PositiveInfinity;
 	private (int ready, int total) counts = (-1, -1);
+	private Button stopExplore;
+	private MapUnit explorer, pressedExplorer;
+	private int exploring;
 
 	public TouchRosterButton(Game game, bool cities = false, bool atlas = false) {
 		this.game = game;
@@ -38,6 +41,39 @@ public partial class TouchRosterButton : Button {
 			else if (cities) TouchCityMenu.ShowCities(game, bookmark);
 			else TouchRosterMenu.ShowRoster(game);
 		};
+		if (!atlas && !cities) {
+			stopExplore = new Button {
+				Name = "StopExploration", Position = new Vector2(0, -56), Size = new Vector2(275, 48),
+				Visible = false, ClipText = true, FocusMode = FocusModeEnum.None
+			};
+			foreach (string state in new[] { "normal", "hover", "pressed" })
+				stopExplore.AddThemeStyleboxOverride(state, GetThemeStylebox(state));
+			stopExplore.AddThemeFontSizeOverride("font_size", 14);
+			stopExplore.AddThemeColorOverride("font_color", new Color("80351d"));
+			stopExplore.ButtonDown += () => pressedExplorer = exploring == 1 ? explorer : null;
+			stopExplore.Pressed += StopExploring;
+			AddChild(stopExplore);
+		}
+	}
+
+	private void StopExploring() {
+		if (!game.CanInspectMap || GetTree().HasGroup("touch_order_menu") || EngineStorage.HasPendingAnimations()) return;
+		var active = game.controller.units.Where(u => TouchRoster.Exploring(game.controller, u)).ToArray();
+		if (active.Length == 0) return;
+		if (active.Length == 1 && active[0] == pressedExplorer) {
+			Stop(active[0]);
+			return;
+		}
+		new ExplorerMenu(game, active, Stop).Open(stopExplore.GlobalPosition);
+	}
+
+	private void Stop(MapUnit unit) {
+		if (!game.CanInspectMap || EngineStorage.HasPendingAnimations() || !game.controller.units.Contains(unit)
+				|| !TouchRoster.Exploring(game.controller, unit)) return;
+		unit.CancelStandingOrders();
+		elapsed = double.PositiveInfinity;
+		if (unit.CanBeActive()) game.SelectUnit(unit);
+		else new MsgShowTemporaryPopup(game.controller.id, Tr("Orders cancelled"), unit.location).send();
 	}
 
 	public override void _Process(double delta) {
@@ -63,16 +99,44 @@ public partial class TouchRosterButton : Button {
 			AddThemeColorOverride("font_color", new Color(disorder > 0 ? "9b311d" : "443319"));
 			return;
 		}
-		int ready = 0, total = 0;
+		int ready = 0, total = 0, scouts = 0;
+		MapUnit first = null;
 		foreach (var unit in player.units) {
 			if (!TouchRoster.Listed(player, unit)) continue;
 			total++;
 			if (TouchRoster.Ready(unit)) ready++;
+			if (unit.isAutomated && TouchRoster.Exploring(player, unit)) {
+				first ??= unit;
+				scouts++;
+			}
+		}
+		if (scouts != exploring || explorer != first) {
+			explorer = first;
+			exploring = scouts;
+			stopExplore.Visible = scouts > 0;
+			if (scouts > 0)
+				stopExplore.Text = TrFormat("Stop exploring · {0}", scouts == 1 ? first.GetDisplayName() : $"{scouts}  ›");
 		}
 		if (counts == (ready, total)) return;
 		counts = (ready, total);
 		Text = Tr("Units") + "\n" + TrFormat("{0}/{1} ready", ready, total);
 		Disabled = total == 0;
+	}
+}
+
+public partial class ExplorerMenu : RightClickMenu {
+	internal ExplorerMenu(Game game, MapUnit[] units, Action<MapUnit> stop) : base(game, pinActions: true) {
+		foreach (var unit in units) {
+			var tile = unit.location;
+			string text = TrFormat("Stop exploring · {0}", unit.GetDisplayName());
+			var button = AddItem($"{text}  ({tile.XCoordinate}, {tile.YCoordinate})", () => {
+				CloseAndDelete();
+				if (unit.location == tile) stop(unit);
+			});
+			button.CustomMinimumSize = new Vector2(320, 48);
+			button.MouseFilter = MouseFilterEnum.Pass;
+		}
+		AddItem(Tr("Cancel"), CloseAndDelete, parent: fixedActions).CustomMinimumSize = new Vector2(0, 48);
 	}
 }
 

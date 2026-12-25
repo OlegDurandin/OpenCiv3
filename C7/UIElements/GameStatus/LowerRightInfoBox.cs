@@ -37,6 +37,9 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 
 	private Label suggestion = new();
 	private Button unitDetails;
+	private MapUnit swipeUnit;
+	private Vector2 swipeStart;
+	private bool suppressClick;
 
 	private readonly Sprite2D unitPlaceholder = new();
 	private readonly Sprite2D unitTintPlaceholder = new();
@@ -77,6 +80,15 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 		boxRightRectangleButton.FocusMode = FocusModeEnum.None;
 		AddChild(boxRightRectangleButton);
 		boxRightRectangleButton.Pressed += HandleBoxClick;
+		if (TouchUI.Enabled) {
+			boxRightRectangleButton.ButtonDown += () => {
+				swipeUnit = game.CurrentlySelectedUnit;
+				swipeStart = GetGlobalMousePosition();
+				suppressClick = false;
+				SetProcessInput(true);
+			};
+		}
+		SetProcessInput(false);
 
 		nextTurnOffTexture = TextureLoader.Load("lower_right_infobox.next_turn.off");
 		nextTurnOnTexture = TextureLoader.Load("lower_right_infobox.next_turn.on");
@@ -311,7 +323,26 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 		UpdateUnitInfo(unit, unit.location.overlayTerrainType);
 	}
 
+	public override void _Input(InputEvent input) {
+		if (input is InputEventScreenTouch { Index: > 0, Pressed: true } or InputEventScreenTouch { Canceled: true }
+				or InputEventMouseButton { Canceled: true }) {
+			suppressClick = true;
+			SetProcessInput(false);
+			return;
+		}
+		if (input is not InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } up) return;
+		SetProcessInput(false);
+		var delta = up.Position - swipeStart;
+		suppressClick = delta.Length() >= 16 || swipeUnit != game.CurrentlySelectedUnit;
+		if (Mathf.Abs(delta.X) < 52 || Mathf.Abs(delta.X) < 2 * Mathf.Abs(delta.Y)
+				|| swipeUnit != game.CurrentlySelectedUnit || !MapUnit.IsMapUnitValid(swipeUnit)
+				|| !game.CanInspectMap || GetTree().HasGroup("touch_order_menu") || EngineStorage.HasPendingAnimations()) return;
+		var next = TouchRoster.Cycle(game.controller, swipeUnit, delta.X < 0 ? 1 : -1);
+		if (next != null) game.SelectUnit(next);
+	}
+
 	private void HandleBoxClick() {
+		if (suppressClick) return;
 		// When the turn can be ended, the click on the box is like clicking on the blinky button
 		if (timerStarted) {
 			TurnEnded();

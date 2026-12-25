@@ -366,6 +366,38 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void ShortcutsKeepMoveAndExploreAndSkipHiddenOrDestructivePins() {
+		string[] available = [C7Action.UnitWait, C7Action.UnitDisband, C7Action.UnitFortify, C7Action.UnitExplore,
+			C7Action.UnitGoto, C7Action.UnitSentry, C7Action.UnitHold];
+		string[] pins = [C7Action.UnitDisband, C7Action.UnitHold, C7Action.UnitHold, C7Action.UnitBuildMine, C7Action.UnitFortify];
+		string[] defaults = [C7Action.UnitWait, C7Action.UnitSentry, C7Action.UnitHold];
+		Assert.Equal(new[] { C7Action.UnitGoto, C7Action.UnitExplore, C7Action.UnitHold, C7Action.UnitFortify, C7Action.UnitWait },
+			TouchShortcuts.MainRow(available, pins, defaults));
+		Assert.Equal(new[] { C7Action.UnitGoto, C7Action.UnitWait },
+			TouchShortcuts.MainRow([C7Action.UnitGoto, C7Action.UnitWait], [], defaults));
+	}
+
+	[Fact]
+	public void CycleSkipsBusyAndSpentUnitsWithoutCancellingExploration() {
+		var first = Spawn();
+		var scout = Spawn();
+		var spent = Spawn();
+		var last = Spawn();
+		scout.automation = MapUnit.AutomationMode.Explore;
+		scout.isAutomated = true;
+		spent.SkipTurn();
+		Assert.Same(last, TouchRoster.Cycle(player, first, 1));
+		Assert.Same(first, TouchRoster.Cycle(player, last, -1));
+		Assert.True(TouchRoster.Exploring(player, scout));
+		scout.CancelStandingOrders();
+		Assert.False(TouchRoster.Exploring(player, scout));
+		Assert.Same(scout, TouchRoster.Cycle(player, first, 1));
+		scout.automation = MapUnit.AutomationMode.Worker;
+		scout.isAutomated = true;
+		Assert.False(TouchRoster.Exploring(player, scout));
+	}
+
+	[Fact]
 	public void QuietEmpireSlowsPollingButNotChangesOrWakeup() {
 		var pacing = new TouchFramePacing(60, _ => { });
 		pacing.SetBatterySaver(true);

@@ -109,6 +109,11 @@ public partial class Preferences : Control {
 		deviceInfo.AddThemeFontSizeOverride("font_size", 14);
 		deviceInfo.AddThemeColorOverride("font_color", new Color("36280f"));
 		grid.AddChild(deviceInfo);
+		var fast = new Civ3Checkbox { Name = "FastMoves", Text = "Skip AI movement animations" };
+		advancedUnitButtons.GetParent().AddChild(fast);
+		fast.CustomMinimumSize = new Vector2(260, 44);
+		fast.ButtonPressed = PreferencesSettings.GetFastMoves();
+		fast.Toggled += PreferencesSettings.SetFastMoves;
 		VisibilityChanged += RefreshDeviceInfo;
 		RefreshDeviceInfo();
 	}

@@ -164,12 +164,17 @@ public partial class UnitButtons : VBoxContainer {
 
 	private GridContainer moreOrders;
 	private Button more;
+	private Button customize;
+	private const string PinsSection = "IPadUnitShortcuts";
+	private string PinsKey => displayedUnit.unitType.civilopediaEntry is { Length: > 0 } key ? key : displayedUnit.unitType.name;
+	private IEnumerable<string> Pins() => C7Settings.GetSettingsValueOrDefault(PinsSection, PinsKey, "")
+		.Split(',', System.StringSplitOptions.RemoveEmptyEntries).Where(buttonMap.ContainsKey).Where(TouchShortcuts.CanPin);
 	private const string Convoy = "Convoy";
 
 	// Five context-sensitive shortcuts. Keep Explore beside Move even
 	// when the unit also has transport or combat orders.
 	private static readonly string[] shortcuts = [
-		C7Action.UnitGoto, C7Action.UnitExplore, Convoy, C7Action.UnitBuildCity,
+		Convoy, C7Action.UnitBuildCity,
 		C7Action.UnitBuildRoad, C7Action.UnitBuildRailroad,
 		C7Action.UnitBuildMine, C7Action.UnitIrrigate, C7Action.UnitBombard, C7Action.UnitBombing,
 		C7Action.UnitRecon, C7Action.UnitLoad, C7Action.UnitUnload, C7Action.UnitWait,
@@ -232,7 +237,7 @@ public partial class UnitButtons : VBoxContainer {
 	private void LayoutOrders() {
 		ExpandOrders(false);
 		buttonMap[Convoy].button.Visible = TouchFleet.Ship(displayedUnit.owner, displayedUnit);
-		var main = shortcuts.Where(key => buttonMap.TryGetValue(key, out var item) && item.button.Visible).Take(5).ToList();
+		var main = TouchShortcuts.MainRow(buttonMap.Keys.Where(key => buttonMap[key].button.Visible), Pins(), shortcuts);
 		int extra = 0;
 		foreach (var (key, item) in buttonMap) {
 			if (!item.button.Visible) continue;
@@ -248,10 +253,25 @@ public partial class UnitButtons : VBoxContainer {
 			if (!quick) extra++;
 		}
 		for (int i = 0; i < main.Count; i++) primaryControls.MoveChild(buttonMap[main[i]].button, i);
-		more.Visible = extra > 0;
+		customize.Visible = buttonMap.Any(p => p.Value.button.Visible && TouchShortcuts.CanPin(p.Key));
+		more.Visible = extra > 0 || customize.Visible;
 		primaryControls.MoveChild(more, -1);
 		if (buttonMap[C7Action.UnitDisband].button is { Visible: true } disband)
 			moreOrders.MoveChild(disband, -1);
+	}
+
+	private void Customize() {
+		if (GetTree().CurrentScene is not Game game || !game.CanInspectMap || game.CurrentlySelectedUnit != displayedUnit
+				|| GetTree().HasGroup("touch_order_menu")) return;
+		ExpandOrders(false);
+		var unit = displayedUnit;
+		var key = PinsKey;
+		var choices = buttonMap.Keys.Where(k => buttonMap[k].button.Visible && TouchShortcuts.CanPin(k));
+		new ShortcutMenu(game, unit.GetDisplayName(), choices, Pins(), Caption, pins => {
+			C7Settings.SetValue(PinsSection, key, string.Join(",", pins));
+			C7Settings.SaveSettings();
+			if (unit == displayedUnit && game.CurrentlySelectedUnit == unit) LayoutOrders();
+		});
 	}
 
 	private static readonly string[] terraformOrder = [
@@ -324,6 +344,11 @@ public partial class UnitButtons : VBoxContainer {
 			advancedControls.Hide();
 			moreOrders = new GridContainer { Columns = 2 };
 			specializedControls.AddChild(moreOrders);
+			customize = TouchButton();
+			customize.Text = Tr("Edit shortcuts");
+			customize.CustomMinimumSize = new Vector2(170, 48);
+			customize.Pressed += Customize;
+			moreOrders.AddChild(customize);
 			more = TouchButton();
 			more.CustomMinimumSize = new Vector2(78, 64);
 			more.Pressed += () => ExpandOrders(!specializedControls.Visible);
@@ -480,5 +505,56 @@ public partial class UnitButtons : VBoxContainer {
 		if (job.BuildsAirfield() || job.BuildsInstallation())
 			text += "\n" + Tr("Consumes participating workers");
 		return text;
+	}
+}
+
+// Edit a local copy. No row in this menu dispatches a unit action.
+public partial class ShortcutMenu : RightClickMenu {
+	internal ShortcutMenu(Game game, string unit, IEnumerable<string> choices, IEnumerable<string> saved,
+			System.Func<string, string> caption, System.Action<List<string>> apply) : base(game, pinActions: true) {
+		var pins = saved.Distinct().Take(TouchShortcuts.Limit).ToList();
+		var title = new Label {
+			CustomMinimumSize = new Vector2(420, 52), HorizontalAlignment = HorizontalAlignment.Center,
+			VerticalAlignment = VerticalAlignment.Center, ClipText = true
+		};
+		title.AddThemeStyleboxOverride("normal", new StyleBoxFlat { BgColor = new Color("eadfbe") });
+		title.AddThemeColorOverride("font_color", new Color("513b1c"));
+		fixedActions.AddChild(title);
+		fixedActions.MoveChild(title, 0);
+		var rows = new Dictionary<string, Button>();
+		void UpdatePins() {
+			title.Text = TrFormat("{0} · Shortcuts {1}/{2}", unit, pins.Count, TouchShortcuts.Limit);
+			foreach (var (key, button) in rows) {
+				int index = pins.IndexOf(key);
+				button.Text = (index < 0 ? "+   " : $"{index + 1}.   ") + caption(key);
+				button.AddThemeColorOverride("font_color", new Color(index < 0 ? "352712" : "075fa1"));
+				button.Disabled = index < 0 && pins.Count >= TouchShortcuts.Limit;
+			}
+		}
+		foreach (string key in pins.Concat(choices).Distinct()) {
+			var row = AddItem("", () => {
+				if (!pins.Remove(key) && pins.Count < TouchShortcuts.Limit) pins.Add(key);
+				UpdatePins();
+			});
+			row.CustomMinimumSize = new Vector2(400, 48);
+			row.MouseFilter = MouseFilterEnum.Pass;
+			row.AddThemeStyleboxOverride("disabled", row.GetThemeStylebox("normal"));
+			row.AddThemeColorOverride("font_disabled_color", new Color("776e60"));
+			rows.Add(key, row);
+		}
+		var footer = new HBoxContainer();
+		fixedActions.AddChild(footer);
+		void AddCommand(string label, System.Action action) {
+			var button = AddItem(Tr(label), action, parent: footer);
+			button.CustomMinimumSize = new Vector2(0, 48);
+			button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+			button.Alignment = HorizontalAlignment.Center;
+		}
+		AddCommand("Cancel", CloseAndDelete);
+		AddCommand("Reset", () => { pins.Clear(); UpdatePins(); });
+		AddCommand("Apply", () => { apply(pins); CloseAndDelete(); });
+		UpdatePins();
+		var screen = GetViewportRect().Size;
+		Open(new Vector2(screen.X / 2 - 210, screen.Y));
 	}
 }

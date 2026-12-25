@@ -26,6 +26,13 @@ public static class PreferencesSettings {
 	public const string DetailedUniqueUnits = nameof(DetailedUniqueUnits);
 	public const bool DefaultDetailedUniqueUnits = true;
 	private const string BatterySaver = "IPadBatterySaver";
+	private const string FastMoves = "IPadFastMoves";
+	public static bool GetFastMoves() => C7Settings.GetBoolOrDefault(SectionName, FastMoves, false);
+
+	public static void SetFastMoves(bool value) {
+		C7Settings.SetBool(SectionName, FastMoves, value);
+		C7Settings.SaveSettings();
+	}
 	public const string Language = nameof(Language);
 	public const string DefaultLanguage = Localization.SystemLanguage;
 
