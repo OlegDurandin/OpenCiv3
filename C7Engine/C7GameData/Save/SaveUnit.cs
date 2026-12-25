@@ -36,6 +36,7 @@ namespace C7GameData.Save {
 
 		// A fighter intercepts at most once between two of its turns.
 		public bool hasInterceptedThisTurn;
+		public bool hasUsedDefensiveBombard;
 
 		// A unit can produce another military leader after upgrading.
 		public bool hasProducedLeader;
@@ -68,6 +69,7 @@ namespace C7GameData.Save {
 				: unit.sentry == MapUnit.SentryMode.Any ? "sentry"
 				: unit.sentry == MapUnit.SentryMode.EnemyOnly ? "sentryEnemyOnly" : "";
 			hasInterceptedThisTurn = unit.hasInterceptedThisTurn;
+			hasUsedDefensiveBombard = unit.defensiveBombardsRemaining <= 0;
 			isAutomated = unit.isAutomated;
 			automation = unit.automation;
 			hasAttackedThisTurn = unit.hasAttackedThisTurn;
@@ -100,6 +102,7 @@ namespace C7GameData.Save {
 				sentry = action == "sentry" ? MapUnit.SentryMode.Any
 					: action == "sentryEnemyOnly" ? MapUnit.SentryMode.EnemyOnly : MapUnit.SentryMode.None,
 				hasInterceptedThisTurn = hasInterceptedThisTurn,
+				defensiveBombardsRemaining = hasUsedDefensiveBombard ? 0 : 1,
 				isAutomated = isAutomated,
 				automation = automation,
 				hasAttackedThisTurn = hasAttackedThisTurn,

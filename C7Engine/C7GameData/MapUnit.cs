@@ -47,7 +47,7 @@ namespace C7GameData {
 		public bool isAutomated { get; set; }
 
 		//sentry, etc. will come later.  For now, let's just have a couple things so we can cycle through units that aren't fortified.
-		public int defensiveBombardsRemaining;
+		public int defensiveBombardsRemaining = 1;
 
 		// Civ3 allows one attack (including bombardment) per turn, unless the
 		// unit has the Blitz ability.
@@ -98,7 +98,7 @@ namespace C7GameData {
 		// The movement points this unit gets each turn. Ships of Seafaring
 		// civilizations "move faster": one extra point. Ships also gain the
 		// bonus of their owner's wonders (see ShipMovementBonus). An army moves
-		// at the speed of its slowest member.
+		// one move faster than its slowest member.
 		public int MaxMovementPoints() {
 			if (IsArmy()) {
 				return ArmyMovementPoints();
@@ -332,14 +332,6 @@ namespace C7GameData {
 		public IEnumerable<StrengthBonus> ListStrengthBonusesVersus(MapUnit opponent, CombatRole role, TileDirection? attackDirection) {
 			GameData gD = EngineStorage.gameData;
 
-			// "Increased Army Value: Each army owned by a civilization that has
-			// built a structure with this attribute has its overall attack and
-			// defense values increased by 25%" (the editor's wonder flags; the
-			// Military Academy in Conquests). Army members fight for the army.
-			if (IsInArmy() && owner != null && owner.OwnsBuilding(b => b.HasWonderFlag(Save.SaveBuilding.WonderFlag.IncreasedArmyValue))) {
-				yield return ArmyValueBonus;
-			}
-
 			if (opponent?.owner?.civilization is { isBarbarian: true } && WonderEffects.DoublesCombatVersusBarbarians(owner)) {
 				yield return WonderEffects.VersusBarbariansBonus;
 			}
@@ -372,7 +364,7 @@ namespace C7GameData {
 		}
 
 		public double StrengthVersus(MapUnit opponent, CombatRole role, TileDirection? attackDirection) {
-			return unitType.BaseStrength(role) * StrengthBonus.ListToMultiplier(ListStrengthBonusesVersus(opponent, role, attackDirection));
+			return BaseCombatStrength(role) * StrengthBonus.ListToMultiplier(ListStrengthBonusesVersus(opponent, role, attackDirection));
 		}
 
 		public bool CanDefendAgainst(MapUnit attacker) {
@@ -429,8 +421,10 @@ namespace C7GameData {
 			if (EngineStorage.gameData.GetExperienceLevelAfter(experienceLevel) == null)
 				return;
 
-			if (!wonWithoutPromotion && GameData.rng.NextDouble() >= promotionChance) {
-				wonWithoutPromotion = true;
+			// Army members roll normally even after consecutive victories.
+			bool inArmy = IsInArmy();
+			if ((inArmy || !wonWithoutPromotion) && GameData.rng.NextDouble() >= promotionChance) {
+				wonWithoutPromotion = !inArmy;
 				return;
 			}
 			string previousRank = Translation.Tr(experienceLevel.displayName);
@@ -463,7 +457,7 @@ namespace C7GameData {
 		// it matches the players' measurements): 50% between two regulars,
 		// 79% for an elite against a conscript.
 		public double RetreatChance(MapUnit opponent, bool isAttacking) {
-			if (unitType.movement <= 1 || opponent.unitType.movement > 1) {
+			if (IsArmy() || MaxMovementPoints() <= 1 || opponent.MaxMovementPoints() > 1) {
 				return 0.0;
 			}
 			double own = experienceLevel.retreatChance;
@@ -485,7 +479,7 @@ namespace C7GameData {
 		//   (ground), Harbor (sea) or Airport (air) restores them to full
 		//   strength in a single turn.
 		// - Units don't heal inside the borders of a foreign civilization,
-		//   unless we have a wonder allowing it (Battlefield Medicine).
+		//   except army members or with a wonder allowing it (Battlefield Medicine).
 		// - Ships only heal in cities.
 		public int HealRateAt(Tile location) {
 			GameData gD = EngineStorage.gameData;
@@ -512,6 +506,9 @@ namespace C7GameData {
 				return gD.healRateInFriendlyField;
 			}
 			if (owner.OwnsBuilding(b => b.HasWonderFlag(SaveBuilding.WonderFlag.AllowsEnemyTerritoryHealing))) {
+				return IsInArmy() ? 2 * gD.healRateInNeutralField : gD.healRateInNeutralField;
+			}
+			if (IsInArmy()) {
 				return gD.healRateInNeutralField;
 			}
 			return gD.healRateInHostileField;

@@ -256,7 +256,7 @@ public partial class TouchForcesMenu : TouchListMenu {
 			}
 			var added = candidates.Where(chosen.Contains).ToArray();
 			var formation = members.Concat(added).ToArray();
-			int speed = formation.Length == 0 ? army.MaxMovementPoints() : formation.Min(m => m.MaxMovementPoints());
+			int speed = formation.Length == 0 ? army.MaxMovementPoints() : MapUnit.FormationMovementPoints(formation);
 			string title = army.GetDisplayName() + "   ·   " + Where(army) + "\n" + TrFormat("Places: {0}/{1} · Speed: {2} · HP: {3}", formation.Length, capacity,
 				speed, formation.Sum(u => u.hitPointsRemaining));
 			Page(title, () => Armies(offset), Tr("Review"), added.Length == 0 ? null : () => {

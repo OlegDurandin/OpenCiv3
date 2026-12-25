@@ -463,15 +463,15 @@ public partial class MapUnit {
 			IEnumerable<StrengthBonus> attackBonuses  = a.ListStrengthBonusesVersus(d, CombatRole.Attack , attackerAttackDirection),
 									   defenseBonuses = d.ListStrengthBonusesVersus(a, CombatRole.Defense, attackerAttackDirection);
 
-			double attackerStrength = a.unitType.attack  * StrengthBonus.ListToMultiplier(attackBonuses),
-				   defenderStrength = d.unitType.defense * StrengthBonus.ListToMultiplier(defenseBonuses);
+			double attackerStrength = a.BaseCombatStrength(CombatRole.Attack) * StrengthBonus.ListToMultiplier(attackBonuses),
+				   defenderStrength = d.BaseCombatStrength(CombatRole.Defense) * StrengthBonus.ListToMultiplier(defenseBonuses);
 
 			if (writeLog) {
 				log.Information($"Combat log: {a} ({attackerStrength}) attacking {d} ({defenderStrength})");
-				log.Information($"\tAttacker: {a.unitType.name}, base strength {a.unitType.BaseStrength(CombatRole.Attack)}");
+				log.Information($"\tAttacker: {a.unitType.name}, base strength {a.BaseCombatStrength(CombatRole.Attack)}");
 				foreach (StrengthBonus bonus in attackBonuses)
 					log.Information($"\t\t+{100.0 * bonus.amount}%\t{bonus.description}");
-				log.Information($"\tDefender: {d.unitType.name}, base strength {d.unitType.BaseStrength(CombatRole.Defense)}");
+				log.Information($"\tDefender: {d.unitType.name}, base strength {d.BaseCombatStrength(CombatRole.Defense)}");
 				foreach (StrengthBonus bonus in defenseBonuses)
 					log.Information($"\t\t+{100.0 * bonus.amount}%\t{bonus.description}");
 			}
@@ -806,7 +806,9 @@ public partial class MapUnit {
 	/// <param name="mapUnit">The unit to load on a transport</param>
 	private void Board(MapUnit mapUnit) {
 		mapUnit.loadedOnUnitId = this.id;
-		// TODO: consume moves?
+		// Adding a slower member must not leave the formation above its new limit.
+		if (IsArmy())
+			movementPoints.reset(Math.Min(movementPoints.remaining, MaxMovementPoints()));
 	}
 
 	/// <summary>

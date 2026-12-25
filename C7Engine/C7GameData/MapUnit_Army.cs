@@ -13,13 +13,22 @@ namespace C7GameData;
 //   larger armies (the Pentagon).
 // - Units can't leave an army unless its unit type has the Unload action, which
 //   the stock Civ3 army doesn't have.
-// - An army moves at the speed of its slowest member.
+// - An army moves one move faster than its slowest member.
 // - In combat the army's hit points are the sum of its members'. Each round the
 //   member with the most hit points left fights, so the members take turns as
 //   the battle wears them down. The army dies, with everything in it, once all
 //   of its members are out of hit points.
 public partial class MapUnit {
-	public static readonly StrengthBonus ArmyValueBonus = new("Increased army value", 0.25);
+	// Conquests adds the formation bonus before terrain and other modifiers.
+	internal double BaseCombatStrength(CombatRole role) {
+		double strength = unitType.BaseStrength(role);
+		if (role is not (CombatRole.Attack or CombatRole.Defense) || Carrier() is not { } army || !army.IsArmy())
+			return strength;
+
+		int total = army.ArmyMembers().Sum(m => role == CombatRole.Attack ? m.unitType.attack : m.unitType.defense);
+		int divisor = owner.OwnsBuilding(b => b.HasWonderFlag(Save.SaveBuilding.WonderFlag.IncreasedArmyValue)) ? 4 : 6;
+		return strength + total / divisor; // Integer division intentionally rounds down.
+	}
 
 	public bool IsArmy() {
 		return unitType.isArmy;
@@ -123,13 +132,15 @@ public partial class MapUnit {
 		return members.Max(m => m.StrengthVersus(opponent, CombatRole.Defense, attackDirection)) * CombatHitPoints();
 	}
 
-	// The movement points of an army are those of its slowest member.
+	public static int FormationMovementPoints(IEnumerable<MapUnit> members) =>
+		members.Min(m => m.MaxMovementPoints()) + 1;
+
 	private int ArmyMovementPoints() {
 		List<MapUnit> members = ArmyMembers();
 		if (members.Count == 0) {
 			return unitType.movement;
 		}
-		return members.Min(m => m.MaxMovementPoints());
+		return FormationMovementPoints(members);
 	}
 
 	// Members of an army spend their moves with it, so that they only heal on

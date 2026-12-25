@@ -16,7 +16,7 @@ namespace C7GameData;
 //   irrigation, fortresses last (players, Apolyton thread 66971). A railroad
 //   becomes a road and a barricade a fortress ("При разграблении баррикада
 //   превращается в крепость", the Civilopedia).
-// - Ours: pillaging takes the unit's turn; it's allowed on our own squares,
+// - Pillaging takes the turn except for armies; it's allowed on our own squares,
 //   unowned ones and those of civilizations we're at war with, never in a
 //   city.
 public partial class MapUnit {
@@ -55,7 +55,8 @@ public partial class MapUnit {
 		TerrainImprovement destroyed = PillageTarget(tile);
 		DestroyImprovement(tile, destroyed);
 		NotifyImprovementLoss(tile);
-		movementPoints.skipTurn();
+		if (!IsArmy())
+			movementPoints.skipTurn();
 		Log.ForContext<MapUnit>().Information($"{this} pillages the {destroyed.key} at {tile}");
 		return true;
 	}
