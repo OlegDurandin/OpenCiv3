@@ -93,4 +93,36 @@ internal static class TouchFleet {
 		foreach (var seat in seats) seat.Unit.UnboardTransport(seat.Ship);
 		return seats.Length;
 	}
+
+	internal static bool CanLand(Seat seat, Tile target) {
+		var unit = seat.Unit;
+		var owner = unit.owner;
+		if (!seat.Origin.IsWater() || !Tile.IsTileValid(target) || !target.IsLand()
+				|| !seat.Origin.neighbors.ContainsValue(target) || !owner.HasExploredTile(target)
+				|| !owner.tileKnowledge.isActiveTile(target) || !unit.movementPoints.canMove
+				|| (target.cityAtTile != null && target.cityAtTile.owner != owner)
+				|| target.HasBarbarianCamp() || target.unitsOnTile.Any(u => u.owner != owner))
+			return false;
+		// In a friendly port ResolveIntent may report Load when another
+		// ship is present. EnterTile deliberately skips auto-boarding there.
+		return unit.CanEnterPeacefully(target, out var intent) &&
+			(intent == MapUnit.Intent.MoveFreely || (intent == MapUnit.Intent.Load && target.HasCity()));
+	}
+
+	internal static Tile[] Beaches(Tile tile, Seat[] seats) =>
+		tile.neighbors.Values.Where(t => seats.Length > 0 && seats.All(s => CanLand(s, t))).Distinct().ToArray();
+
+	internal static async Task<int> Land(GameData data, Player owner, int turn, Tile tile, Seat[] seats, Tile beach) {
+		if (data.turn != turn || !CanLeave(owner, tile, seats) || seats.Any(s => !CanLand(s, beach))) return 0;
+		int landed = 0;
+		foreach (var seat in seats) {
+			// Normal movement handles the cost, visibility, disembarking
+			// and any zone of control fire. Never teleport a passenger.
+			if (!Aboard(owner, tile, seat) || !CanLand(seat, beach)
+					|| !await seat.Unit.Move(tile.DirectionTo(beach)) || seat.Unit.location != beach
+					|| seat.Unit.IsLoaded()) break;
+			landed++;
+		}
+		return landed;
+	}
 }

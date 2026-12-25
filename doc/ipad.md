@@ -82,6 +82,8 @@ Tap **Units → Armies** to see your armies and military leaders. Tap **On map**
 
 Tap **Units → Convoys** to inspect ships and passengers grouped by location. **Embark** lets you select troops or fill the available berths. In port, tap a transport first to pick a specific ship. At sea, troops board from adjacent shores using their normal movement. Check the ship numbers before confirming. **Disembark** in a friendly port lets you unload just the passengers you select.
 
+At sea, tap **Disembark**, mark the passengers and tap **Choose shore**. Numbered markers show adjacent visible land that every selected passenger can enter without attacking. Tap a number to see the terrain and coordinates, then tap **Land** to confirm. **Back** preserves your selection. Landing costs movement and can draw zone of control fire.
+
 After founding a city, tap **Cities** above the minimap. The button also shows how many cities are in civil disorder. The list puts cities with alerts first and marks the capital with a star. Tap the left column to manage a city or the right column to edit its production queue. Reopening the list during the same turn restores the last filter and scroll position and refreshes the forecasts.
 
 Tap **Select cities**, then tap either side of a row to mark it. **Select all** covers the current filter, including cities off screen. Switching filters clears the selection. Tap **Projects** to pick an order. Review the city list before tapping **Apply**. **+ Queue** appends the order. **Build now** changes the current project and keeps stored shields. Starting continuous production clears pending orders.

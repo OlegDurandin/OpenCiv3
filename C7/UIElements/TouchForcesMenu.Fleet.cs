@@ -48,7 +48,7 @@ public partial class TouchForcesMenu {
 			rows.Add(new(TrFormat("Embark · {0} free places", free) + "   ›",
 				() => Embark(tile, focus, ShipName, Return), Heading: true));
 		}
-		if (seats.Length > 0 && tile.IsLand()) {
+		if (seats.Length > 0) {
 			rows.Add(new(TrFormat("Disembark · {0} aboard", seats.Length) + "   ›",
 				() => Disembark(tile, seats, ShipName, Return), Heading: true));
 		}
@@ -118,33 +118,70 @@ public partial class TouchForcesMenu {
 
 	private void Disembark(Tile tile, Seat[] seats, Func<MapUnit, string> shipName, Action back) {
 		var selected = new HashSet<Seat>();
+		bool atSea = tile.IsWater();
+		var eligible = seats.Where(s => Aboard(owner, tile, s)
+			&& (!atSea || Beaches(tile, [s]).Length > 0)).ToHashSet();
 		void Show(int scroll) {
 			rows.Clear();
-			var eligible = seats.Where(s => Aboard(owner, tile, s)).ToArray();
 			foreach (var seat in seats) {
 				bool marked = selected.Contains(seat);
-				rows.Add(new((marked ? "✓  " : "○  ") + Detail(seat.Unit) + "\n" + shipName(seat.Ship),
+				string note = eligible.Contains(seat) ? "" : "   ·   " +
+					(!seat.Unit.movementPoints.canMove ? Tr("No moves left") : Tr("No safe landing"));
+				rows.Add(new((marked ? "✓  " : "○  ") + Detail(seat.Unit) + "\n" + shipName(seat.Ship) + note,
 					!eligible.Contains(seat) ? null : () => {
 						if (!selected.Add(seat)) selected.Remove(seat);
 						Show(Offset);
 					}, marked, Unit: seat.Unit));
 			}
 			var group = seats.Where(selected.Contains).ToArray();
-			Page(TrFormat("Disembark · Selected: {0}/{1}", group.Length, seats.Length), back, Tr("Review"), group.Length == 0 ? null : () => {
+			Tile[] targets = atSea ? Beaches(tile, group) : [tile];
+			string text = TrFormat("Disembark · Selected: {0}/{1}", group.Length, seats.Length);
+			if (group.Length > 0 && targets.Length == 0) text += "\n" + Tr("No shared landing site. Select fewer units.");
+			Page(text, back, atSea ? Tr("Choose shore") : Tr("Review"), group.Length == 0 || targets.Length == 0 ? null : () => {
 				int saved = Offset;
 				var player = owner;
 				int start = turn;
+				if (atSea) {
+					ShowLanding(tile, targets, group.Length, () => Show(saved), beach =>
+						Transfer(beach, group.Length, data => Land(data, player, start, tile, group, beach)));
+					return;
+				}
 				rows.Clear();
 				foreach (var s in group) rows.Add(new(Detail(s.Unit), Unit: s.Unit));
 				Page(TrFormat("Disembark in {0}", tile.cityAtTile.name), () => Show(saved), Tr("Unload"),
 					() => Transfer(tile, group.Length, data => Task.FromResult(Unload(data, player, start, tile, group))));
-			}, selected.Count == eligible.Length ? Tr("Clear selection") : Tr("Select all"), eligible.Length == 0 ? null : () => {
-				if (selected.Count == eligible.Length) selected.Clear();
+			}, selected.Count == eligible.Count ? Tr("Clear selection") : Tr("Select all"), eligible.Count == 0 ? null : () => {
+				if (selected.Count == eligible.Count) selected.Clear();
 				else selected.UnionWith(eligible);
 				Show(Offset);
 			}, scroll);
 		}
 		Show(0);
+	}
+
+	private TouchFleetLanding landing;
+
+	private void ShowLanding(Tile tile, Tile[] targets, int count, Action back, Action<Tile> land) {
+		fixedActions.Hide();
+		landing = new TouchFleetLanding(game.TouchMap, tile, targets, count, () => {
+			landing.QueueFree();
+			landing = null;
+			fixedActions.Show();
+			back();
+		}, land);
+		fixedActions.AddSibling(landing);
+	}
+
+	public override void _Input(InputEvent input) {
+		if (landing == null) base._Input(input);
+		else if (input is InputEventKey { Pressed: true, Keycode: Key.Escape }) {
+			GetViewport().SetInputAsHandled();
+			CloseAndDelete();
+		}
+	}
+
+	public override void _ExitTree() {
+		if (IsInstanceValid(landing)) landing.QueueFree();
 	}
 
 	private void Transfer(Tile location, int count, Func<GameData, Task<int>> execute) {

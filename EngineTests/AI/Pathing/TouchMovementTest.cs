@@ -118,6 +118,39 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public async Task FleetLandingRequiresOneVisiblePeacefulShoreForEveryPassenger() {
+		start.baseTerrainType = start.overlayTerrainType = game.map.tiles.First(t => t.IsCoast()).baseTerrainType;
+		var galley = Spawn("Galley");
+		var a = Spawn();
+		var b = Spawn();
+		a.BoardTransport(galley);
+		b.BoardTransport(galley);
+		TouchFleet.Seat[] party = [new(a, start, galley), new(b, start, galley)];
+		player.tileKnowledge.activeTiles.Remove(middle);
+		Assert.DoesNotContain(middle, TouchFleet.Beaches(start, party));
+		player.tileKnowledge.activeTiles.Add(middle);
+		Assert.Contains(middle, TouchFleet.Beaches(start, party));
+		Assert.Equal(0, await TouchFleet.Land(game, player, game.turn, start, party, goal));
+		Assert.Equal(0, await TouchFleet.Land(game, player, game.turn + 1, start, party, middle));
+		b.SkipTurn();
+		Assert.Equal(0, await TouchFleet.Land(game, player, game.turn, start, party, middle));
+		Assert.True(galley.IsFull());
+		b.OnBeginTurn();
+		var foreign = game.players.First(p => !p.isHuman && !p.isBarbarians);
+		var guard = game.SpawnUnit(foreign, a.unitType, middle);
+		Assert.Equal(0, await TouchFleet.Land(game, player, game.turn, start, party, middle));
+		Assert.True(galley.IsFull());
+		guard.RemoveFromPlay();
+		Assert.Equal(2, await TouchFleet.Land(game, player, game.turn, start, party, middle));
+		Assert.True(galley.IsEmpty());
+		Assert.All(party, seat => {
+			Assert.Same(middle, seat.Unit.location);
+			Assert.False(seat.Unit.IsLoaded());
+			Assert.False(seat.Unit.movementPoints.canMove);
+		});
+	}
+
+	[Fact]
 	public void RosterSeparatesSpentMovesFromOrdersAndInjuries() {
 		var worker = Spawn("Worker");
 		var soldier = Spawn();

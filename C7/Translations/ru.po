@@ -4128,3 +4128,18 @@ msgstr "Высадить в порту · {0}"
 
 msgid "Passengers moved: {0}/{1}"
 msgstr "Перемещено отрядов — {0}/{1}"
+
+msgid "No safe landing"
+msgstr "Нет места высадки"
+
+msgid "No shared landing site. Select fewer units."
+msgstr "Общего места высадки нет. Выберите меньше отрядов."
+
+msgid "Choose shore"
+msgstr "Выбрать берег"
+
+msgid "Land ({0})"
+msgstr "Высадить ({0})"
+
+msgid "Tap a numbered landing site"
+msgstr "Выберите номер на берегу"
