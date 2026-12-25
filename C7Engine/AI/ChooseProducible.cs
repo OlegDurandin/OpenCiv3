@@ -421,7 +421,7 @@ namespace C7Engine {
 				// already have enough settlers under construction to fill all
 				// the spots.
 				if (OperatingSystem.IsIOS() && !player.isHuman
-						? !IosSettlement.HasCapacity(city, stats.numberOfReachableOpenCitySpots)
+						? !IosSettlement.CanExpand(city, unit, stats.numberOfReachableOpenCitySpots)
 						: stats.numberOfReachableOpenCitySpots <= SettlersUnderConstruction(player)) {
 					return int.MinValue;
 				}

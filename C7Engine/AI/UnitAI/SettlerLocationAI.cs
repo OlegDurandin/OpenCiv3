@@ -54,7 +54,7 @@ namespace C7Engine {
 			private readonly Dictionary<int, Dictionary<Tile, float>> continents = new();
 			private int knownCount;
 
-			internal Tile Find(Tile start) {
+			internal Tile Find(Tile start, HashSet<Tile> reachable = null) {
 				var known = player.tileKnowledge.knownTiles;
 				if (knownCount != known.Count) {
 					continents.Clear();
@@ -72,7 +72,8 @@ namespace C7Engine {
 				Tile best = Tile.NONE;
 				float highest = 0;
 				foreach (var (site, value) in scores) {
-					if (reserved.Contains(site)) continue;
+					if (reserved.Contains(site) || reachable != null && !reachable.Contains(site)
+							|| site.OwningPlayer() is Player owner && owner != player) continue;
 					float score = AdjustForDistance(start, site, player, value);
 					if (score > highest) {
 						best = site;
@@ -170,7 +171,7 @@ namespace C7Engine {
 			return result;
 		}
 
-		private static bool IsInvalidCityLocation(Tile tile) {
+		internal static bool IsInvalidCityLocation(Tile tile) {
 			if (tile == Tile.NONE || tile.HasCity())
 				return true;
 			foreach (Tile neighbor in tile.neighbors.Values) {

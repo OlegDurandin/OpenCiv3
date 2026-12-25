@@ -697,6 +697,11 @@ namespace C7Engine {
 					continue;
 				}
 
+				if (ipadAI && unit.unitType.isSettler && await IosSettlement.TryRecover(unit)) {
+					waiting = null;
+					continue;
+				}
+
 				// For each unit, if there's already an AI task assigned, it will attempt to complete its goal.
 				// It may fail due to conditions having changed since that goal was assigned; in that case it will
 				// get a new task to try to complete.

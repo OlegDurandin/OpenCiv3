@@ -147,6 +147,19 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public async Task SurplusSettlerJoinsTownWithoutTakingItsGarrison() {
+		var settler = Spawn(us, "Settler", home.location);
+		Spawn(us, "Settler", rear.location);
+		Spawn(us, "Settler", rear.location);
+		var guard = home.location.unitsOnTile.First(u => u.CanDefendOnLand());
+		int population = home.residents.Count;
+		Assert.True(await IosSettlement.TryRecover(settler));
+		Assert.DoesNotContain(settler, us.units);
+		Assert.Equal(population + settler.unitType.populationCost, home.residents.Count);
+		Assert.Contains(guard, home.location.unitsOnTile);
+	}
+
+	[Fact]
 	public void WaitingSettlersRecheckDistanceReservationsAndDiscoveries() {
 		var first = Spawn(us, "Settler", home.location);
 		var second = Spawn(us, "Settler", rear.location);
