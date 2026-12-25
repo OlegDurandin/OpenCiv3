@@ -26,6 +26,26 @@ namespace EngineTests.AI.UnitAI {
 		}
 
 		[Fact]
+		public void HiddenForeignAndAlreadyWorkedFieldsDoNotInflateTheSite() {
+			InitilizeStartTile(MakeHillTile(), new TileLocation(56, 50));
+			var field = AddNeighborsAndUpdateMap(startTile, MakeFloodPlainTileWithDefaultYield(), TileDirection.NORTH);
+			InitPartialGameMap(80, 80, [startTile, field]);
+			startTile.map = gameMap;
+			var player = MakeTestPlayer([startTile]);
+			float Score() => SettlerLocationAI.GetScoredSettlerCandidates(startTile, player)[startTile];
+			float baseline = Score();
+			player.tileKnowledge.knownTiles.Add(field);
+			Assert.True(Score() > baseline);
+			field.personWorkingTile = new CityResident();
+			Assert.Equal(baseline, Score());
+			field.personWorkingTile = null;
+			field.owningCity = new City { owner = new Player() };
+			Assert.Equal(baseline, Score());
+			startTile.owningCity = field.owningCity;
+			Assert.Empty(SettlerLocationAI.GetScoredSettlerCandidates(startTile, player));
+		}
+
+		[Fact]
 		private void HillsOverPlains() {
 			// a single hill tile surrounded by desert
 			InitilizeStartTile(MakeHillTile(), new TileLocation(56, 50));
