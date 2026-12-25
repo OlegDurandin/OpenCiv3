@@ -90,6 +90,6 @@ On the science screen, tap a technology to research it. Hold for half a second a
 
 On the city map, swipe left for the next city or right for the previous one. Tap a worked tile to create a specialist, then tap their portrait to change jobs. Tap an available tile to assign a worker. Manual edits turn off the governor. Tap the city center for a one-time automatic assignment.
 
-Drag directly on rows to scroll lists, including city orders, production choices, advisor lists and long context menus. Tap the production heading to switch between replacing production and queuing orders. The **…** menu moves or removes orders and manages production plans.
+Drag directly on rows to scroll lists, including city orders, production choices, advisor lists and long context menus. Drag the three lines on the right of a queued order to move it. Hold near the top or bottom of the list to scroll, or release outside the list to cancel. The active project keeps its shields and continuous production stays last. Tap the production heading to switch between replacing production and queuing orders. The **…** menu moves or removes orders and manages production plans.
 
 On the trade screen, release on the same row to add or remove a term. Hold an offered gold amount for half a second to edit it. Dragging cancels the selection. Use the same gestures for Apple Pencil contacts delivered as touch events.

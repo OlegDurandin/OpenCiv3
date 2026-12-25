@@ -105,6 +105,27 @@ public class CityOrdersTest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public void MovingAcrossMultipleSlotsPreservesOtherOrdersAndActiveProject() {
+		city.SetStoredShields(4);
+		var wealth = game.Inflows.First();
+		var worker = city.ListProductionOptions(game).OfType<UnitPrototype>().First(u => u != warrior);
+		IProducible[] initial = [warrior, worker, improvement, warrior, wealth];
+		foreach (var item in initial) Assert.True(city.QueueProduction(game, item));
+
+		Assert.True(city.MoveOrderTo(0, 2));
+		Assert.Equal(new IProducible[] { worker, improvement, warrior, warrior, wealth }, city.ProductionQueue);
+		Assert.True(city.MoveOrderTo(2, 0));
+		Assert.False(city.MoveOrderTo(4, 0));
+		Assert.False(city.MoveOrderTo(0, 4));
+		Assert.False(city.MoveOrderTo(-1, 0));
+		Assert.False(city.MoveOrderTo(0, 5));
+		Assert.False(city.MoveOrderTo(1, 1));
+		Assert.Equal(initial, city.ProductionQueue);
+		Assert.Same(warrior, city.itemBeingProduced);
+		Assert.Equal(4, city.shieldsStored);
+	}
+
+	[Fact]
 	public void EditingTheQueuePreservesShieldsAndContinuousProductionStaysLast() {
 		city.SetStoredShields(4);
 		var wealth = game.Inflows.First();

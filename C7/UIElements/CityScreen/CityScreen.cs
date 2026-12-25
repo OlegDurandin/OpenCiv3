@@ -198,6 +198,11 @@ public partial class CityScreen : Control {
 		if (!TouchUI.Enabled || !IsVisibleInTree() || input is not (InputEventScreenTouch or InputEventScreenDrag)) return;
 		if (mapView.game.HasOtherModal()) {
 			gesture.Cancel();
+			productionMenu.CancelDrag();
+			return;
+		}
+		if (gesture.Finger < 0 && productionMenu.Visible && productionMenu.HandleOrderTouch(input)) {
+			GetViewport().SetInputAsHandled();
 			return;
 		}
 		if (input is InputEventScreenDrag drag) {

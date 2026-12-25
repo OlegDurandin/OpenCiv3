@@ -48,11 +48,19 @@ public partial class City {
 	}
 
 	public void MoveOrder(int index, int offset) {
-		int target = index + offset;
-		if (offset is not (-1 or 1) || index < 0 || target < 0 || index >= pendingProduction.Count || target >= pendingProduction.Count
-				|| pendingProduction[index] is Inflow || pendingProduction[target] is Inflow)
-			return;
-		(pendingProduction[index], pendingProduction[target]) = (pendingProduction[target], pendingProduction[index]);
+		if (offset is -1 or 1) MoveOrderTo(index, index + offset);
+	}
+
+	// Indices refer to the final order of pending projects, excluding the
+	// active project and the empty UI slot. Continuous production stays last.
+	public bool MoveOrderTo(int from, int to) {
+		if (from < 0 || to < 0 || from == to || from >= pendingProduction.Count || to >= pendingProduction.Count
+				|| pendingProduction[from] is Inflow || pendingProduction[to] is Inflow)
+			return false;
+		var item = pendingProduction[from];
+		pendingProduction.RemoveAt(from);
+		pendingProduction.Insert(to, item);
+		return true;
 	}
 
 	public void SaveProductionPlan() {

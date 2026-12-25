@@ -15,6 +15,13 @@ public partial class ProductionMenu : Civ3TextureRect {
 	private VBoxContainer orders;
 	private VBoxContainer choices;
 	private ScrollContainer orderScroll;
+	private const int TouchRow = 42;
+	private int dragFinger = -1;
+	private int dragSource;
+	private Vector2 dragStart, dragPoint;
+	private float scrollRemainder;
+	private Label preview;
+	private ColorRect insertion;
 	private Button heading;
 	private Godot.MenuButton tools;
 	private Label notice;
@@ -30,6 +37,7 @@ public partial class ProductionMenu : Civ3TextureRect {
 
 	public override void _Ready() {
 		if (Engine.IsEditorHint()) return;
+		SetProcess(false);
 		Texture = TextureLoader.Load("city_screen.production_queue");
 		MouseFilter = MouseFilterEnum.Stop;
 		ZIndex = 1;
@@ -71,11 +79,26 @@ public partial class ProductionMenu : Civ3TextureRect {
 			tools.Size = new(44, 40);
 			tools.AddThemeFontSizeOverride("font_size", 20);
 		}
-		orderScroll = touch ? MakeList(44, 78, out orders) : MakeList(29, 61, out orders);
-		int divider = touch ? 124 : 93;
+		orderScroll = touch ? MakeList(44, TouchRow * 3, out orders) : MakeList(29, 61, out orders);
+		int divider = touch ? 46 + TouchRow * 3 : 93;
 		for (int y = divider; y <= divider + 2; y += 2)
 			AddChild(new ColorRect { Color = Green, Position = new(2, y), Size = new(199, 1), MouseFilter = MouseFilterEnum.Ignore });
 		MakeList(divider + 6, 347 - divider, out choices);
+		if (touch) {
+			preview = new Label {
+				Size = new(180, TouchRow), ClipText = true, VerticalAlignment = VerticalAlignment.Center,
+				MouseFilter = MouseFilterEnum.Ignore, Visible = false
+			};
+			var style = new StyleBoxFlat { BgColor = new("fff1d2ed"), BorderColor = Green, ContentMarginRight = TouchRow };
+			style.SetBorderWidthAll(1);
+			preview.AddThemeStyleboxOverride("normal", style);
+			preview.AddThemeColorOverride("font_color", Green);
+			AddChild(preview);
+			insertion = new ColorRect {
+				Color = Blue, Size = new(180, 3), MouseFilter = MouseFilterEnum.Ignore, Visible = false
+			};
+			AddChild(insertion);
+		}
 		notice = new Label {
 			Position = new(4, 277), Size = new(195, 78), AutowrapMode = TextServer.AutowrapMode.WordSmart,
 			HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
@@ -91,6 +114,7 @@ public partial class ProductionMenu : Civ3TextureRect {
 		AddChild(noticeTimer);
 		noticeTimer.Timeout += notice.Hide;
 		VisibilityChanged += () => {
+			CancelDrag();
 			if (IsVisibleInTree() && city != null) Refresh();
 			else tools.GetPopup().Hide();
 		};
@@ -209,22 +233,125 @@ public partial class ProductionMenu : Civ3TextureRect {
 	}
 
 	private void RefreshQueue(int index) {
+		CancelDrag();
 		notice.Hide();
 		slots.Clear();
 		ClearRows(orders);
 		// Slot 1 is the active project, shown on the production button below.
 		for (int i = 0; i <= city.ProductionQueue.Count; ++i) {
 			int slot = i;
-			var row = Row(orders, 20);
+			var row = Row(orders, TouchUI.Enabled ? TouchRow : 20);
 			string name = i < city.ProductionQueue.Count ? TrName(city.ProductionQueue[i].name) : Tr("Empty slot");
 			row.Text = $"  {i + 2}.  {name}";
 			row.TooltipText = name + "\n" + heading.TooltipText;
+			if (TouchUI.Enabled && MovableCount > 1 && i < MovableCount) AddGrip(row);
 			row.Pressed += () => SelectSlot(slot);
 			slots.Add(row);
 		}
 		SelectSlot(Math.Clamp(index, 0, slots.Count - 1));
 		// Wait for the scroll bar to pick up the new size of the VBox.
 		GetTree().ProcessFrame += RevealSelection;
+	}
+
+	private int MovableCount => city.ProductionQueue.Count -
+		(city.ProductionQueue.Count > 0 && city.ProductionQueue[^1] is Inflow ? 1 : 0);
+
+	private static void AddGrip(Button row) {
+		var style = new StyleBoxEmpty { ContentMarginRight = TouchRow };
+		foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+			row.AddThemeStyleboxOverride(state, style);
+		for (int y = -5; y <= 5; y += 5) {
+			var line = new ColorRect { Color = Green, MouseFilter = MouseFilterEnum.Ignore };
+			row.AddChild(line);
+			line.SetAnchorsPreset(LayoutPreset.CenterRight);
+			line.Position = new(row.Size.X - TouchRow / 2 - 9, row.Size.Y / 2 + y - 1);
+			line.Size = new(18, 2);
+		}
+	}
+
+	// Only the grip owns the contact. Leave the label and scrollbar to Godot
+	// for normal selection, scrolling and momentum.
+	internal bool HandleOrderTouch(InputEvent input) {
+		if (input is InputEventScreenDrag drag) {
+			if (drag.Index != dragFinger) return false;
+			UpdateDrag(drag.Position);
+			return true;
+		}
+		if (input is not InputEventScreenTouch touch) return false;
+		if (touch.Pressed) {
+			if (dragFinger >= 0) {
+				CancelDrag();
+				return true;
+			}
+			if (MovableCount < 2 || !orderScroll.GetGlobalRect().HasPoint(touch.Position)) return false;
+			int slot = SlotAt(touch.Position);
+			Rect2 bounds = slots[slot].GetGlobalRect();
+			if (!bounds.HasPoint(touch.Position) || touch.Position.X < bounds.End.X - TouchRow) return false;
+			dragSource = slot;
+			dragFinger = touch.Index;
+			dragPoint = dragStart = touch.Position;
+			notice.Hide();
+			return true;
+		}
+		if (touch.Index != dragFinger) return false;
+		bool drop = !touch.Canceled && orderScroll.GetGlobalRect().HasPoint(touch.Position);
+		int target = drop ? SlotAt(touch.Position) : -1;
+		bool moved = IsProcessing() || dragStart.DistanceTo(touch.Position) > 8;
+		CancelDrag();
+		if (drop && moved && city.MoveOrderTo(dragSource, target)) RefreshQueue(target);
+		else if (drop && !moved && target == dragSource) SelectSlot(target);
+		return true;
+	}
+
+	private int SlotAt(Vector2 point) {
+		float y = orderScroll.MakeCanvasPositionLocal(point).Y + orderScroll.ScrollVertical;
+		return Math.Clamp(Mathf.FloorToInt(y / TouchRow), 0, MovableCount - 1);
+	}
+
+	private void UpdateDrag(Vector2 point) {
+		dragPoint = point;
+		if (!IsProcessing() && dragStart.DistanceTo(point) <= 8) return;
+		SetProcess(true);
+		bool inside = orderScroll.GetGlobalRect().HasPoint(point);
+		preview.Visible = inside;
+		insertion.Visible = inside;
+		if (!inside) return;
+		int target = SlotAt(point);
+		preview.Text = $"  {target + 2}.  {TrName(city.ProductionQueue[dragSource].name)}";
+		float top = orderScroll.Position.Y;
+		float bottom = top + orderScroll.Size.Y;
+		float y = MakeCanvasPositionLocal(point).Y;
+		preview.Position = new(orderScroll.Position.X, Mathf.Clamp(y - TouchRow / 2, top, bottom - TouchRow));
+		int boundary = target > dragSource ? target + 1 : target;
+		float line = top + boundary * TouchRow - orderScroll.ScrollVertical;
+		insertion.Position = new(orderScroll.Position.X, Mathf.Clamp(line, top, bottom - insertion.Size.Y));
+	}
+
+	public override void _Process(double delta) {
+		if (dragFinger < 0 || !preview.Visible) return;
+		float y = orderScroll.MakeCanvasPositionLocal(dragPoint).Y;
+		int direction = y < 18 ? -1 : y > orderScroll.Size.Y - 18 ? 1 : 0;
+		if (direction == 0) return;
+		scrollRemainder += direction * TouchRow * 4 * (float)delta;
+		int distance = (int)scrollRemainder;
+		scrollRemainder -= distance;
+		if (distance == 0) return;
+		orderScroll.ScrollVertical += distance;
+		UpdateDrag(dragPoint);
+	}
+
+	public override void _Notification(int what) {
+		if (what == NotificationWMWindowFocusOut || what == NotificationApplicationPaused || what == NotificationApplicationFocusOut)
+			CancelDrag();
+	}
+
+	internal void CancelDrag() {
+		if (dragFinger < 0) return;
+		dragFinger = -1;
+		scrollRemainder = 0;
+		SetProcess(false);
+		preview.Hide();
+		insertion.Hide();
 	}
 
 	private void RevealSelection() {
