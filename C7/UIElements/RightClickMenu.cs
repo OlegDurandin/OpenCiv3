@@ -11,8 +11,9 @@ public partial class RightClickMenu : VBoxContainer {
 	protected Game game;
 	protected Vector2 position;
 	private readonly Control frame;
+	protected readonly VBoxContainer fixedActions;
 
-	protected RightClickMenu(Game game) : base() {
+	protected RightClickMenu(Game game, bool pinActions = false) : base() {
 		this.game = game;
 
 		// Set theme for menu node. TODO: This should be made moddable. I noticed in the Godot docs something about loading themes from files
@@ -35,9 +36,19 @@ public partial class RightClickMenu : VBoxContainer {
 		// something like "UILayer" since it's the layer that contains all UI elements. "CanvasLayer" is actually its type.
 		var layer = game.GetNode("CanvasLayer");
 		if (TouchUI.Enabled) {
-			frame = new ScrollContainer { Visible = false, MouseForcePassScrollEvents = false };
+			var scroll = new ScrollContainer { MouseForcePassScrollEvents = false };
+			if (pinActions) {
+				// Keep the command bar and cancel button reachable while the
+				// player scrolls through a long stack.
+				fixedActions = new VBoxContainer { Theme = theme };
+				scroll.SizeFlagsVertical = SizeFlags.ExpandFill;
+				fixedActions.AddChild(scroll);
+				SizeFlagsHorizontal = SizeFlags.ExpandFill;
+			}
+			frame = pinActions ? fixedActions : scroll;
+			frame.Hide();
 			layer.AddChild(frame);
-			frame.AddChild(this);
+			scroll.AddChild(this);
 		} else {
 			frame = this;
 			layer.AddChild(this);
@@ -50,7 +61,12 @@ public partial class RightClickMenu : VBoxContainer {
 		if (frame != this) {
 			frame.Show();
 			// A long list of units or build choices must fit above the home indicator.
-			frame.Size = (GetCombinedMinimumSize() + new Vector2(18, 0)).Min(GetViewportRect().Size - new Vector2(24, 40));
+			Vector2 size = GetCombinedMinimumSize() + new Vector2(18, 0);
+			if (fixedActions != null) {
+				Vector2 actions = fixedActions.GetCombinedMinimumSize();
+				size = new Vector2(Mathf.Max(size.X, actions.X), size.Y + actions.Y);
+			}
+			frame.Size = size.Min(GetViewportRect().Size - new Vector2(24, 40));
 		}
 
 		// Move "position" if the menu would extend past the right or bottom edges of the screen
@@ -211,7 +227,8 @@ public partial class TouchUnitMenu : RightClickMenu {
 	private void AddGroupControls() {
 		var bar = new HBoxContainer();
 		bar.AddThemeConstantOverride("separation", 1);
-		AddChild(bar);
+		(fixedActions ?? this).AddChild(bar);
+		fixedActions?.MoveChild(bar, 0);
 		all = AddItem(Tr("Select all"), () => {
 			bool select = toggles.Values.Any(b => !b.Disabled && !b.ButtonPressed);
 			var first = toggles.First(p => !p.Value.Disabled).Key;
@@ -255,7 +272,7 @@ public partial class TouchUnitMenu : RightClickMenu {
 		}
 	}
 
-	public TouchUnitMenu(Game game, Tile tile, List<MapUnit> units, Func<bool> leaveCity = null) : base(game) {
+	public TouchUnitMenu(Game game, Tile tile, List<MapUnit> units, Func<bool> leaveCity = null) : base(game, pinActions: true) {
 		this.leaveCity = leaveCity;
 		if (leaveCity == null && tile.cityAtTile?.owner == game.controller) {
 			AddItem(TrFormat("Zoom to {0}", tile.cityAtTile.name), () => {
@@ -334,7 +351,7 @@ public partial class TouchUnitMenu : RightClickMenu {
 		}
 		if (move != null) RefreshSelection();
 		AddTreeSeparator();
-		AddItem(Tr("Cancel"), CloseAndDelete).CustomMinimumSize = new Vector2(0, 44);
+		AddItem(Tr("Cancel"), CloseAndDelete, parent: fixedActions).CustomMinimumSize = new Vector2(0, 44);
 	}
 }
 

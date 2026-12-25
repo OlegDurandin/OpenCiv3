@@ -72,7 +72,7 @@ Rules-only BIQs without a playable map are unsupported. Back up any edited files
 
 Tap a unit to select it. If several units share the tile, tap the one you want in the list. Opening the list leaves their orders intact. Tap a busy unit to stop its route, wake it or interrupt automation. You can cancel the remaining route after a unit has spent its movement points. Workers ask before abandoning a job.
 
-Use **+** beside two or more ready units, **Select type** for matching units or **Select all**, then **Move together**. In a port, pick a ship or a land unit first to select its group. The route must cross explored tiles that every member can enter without attacking, boarding or risking sinking. The group stops together when any member runs out of movement. Tap the stack and use **Cancel group route** to stop the whole group, or tap a unit to detach it. The group and remaining route survive saving and loading.
+Use **+** beside two or more ready units, **Select type** for matching units or **Select all**, then **Move together**. In long lists, the group controls stay at the top and **Cancel** stays at the bottom while the unit rows scroll. In a port, pick a ship or a land unit first to select its group. The route must cross explored tiles that every member can enter without attacking, boarding or risking sinking. The group stops together when any member runs out of movement. Tap the stack and use **Cancel group route** to stop the whole group, or tap a unit to detach it. The group and remaining route survive saving and loading.
 
 Hold an order icon for half a second to read its description, including work time or upgrade cost where applicable. Release to dismiss the hint. A short tap issues the order.
 
