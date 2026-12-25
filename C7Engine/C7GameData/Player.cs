@@ -230,6 +230,7 @@ namespace C7GameData {
 
 		// How many times this player broke its word (see Reputation).
 		public int dealsBroken = 0;
+		public List<ID> brokenDealPartners = new();
 
 		// Passage abuse is remembered separately from temporary credit marks.
 		public bool abusedRightOfPassage;
@@ -376,9 +377,9 @@ namespace C7GameData {
 			// use a higher upper bound.
 			int refuseContactUntilTurn = currentTurn + GameData.rng.Next(5, isSneakAttack ? 16 : 12);
 
-			var breaches = honoringTreaty ? default : Treaties.BreachesOnWar(this, other, currentTurn, isSneakAttack);
-			if (!honoringTreaty && Reputation.WarBreaksDeals(this, other, breaches.Count)) {
-				Reputation.OnWordBroken(this, $"war on {other}");
+			var breaches = Treaties.BreachesOnWar(this, other, currentTurn, isSneakAttack);
+			if (Reputation.WarBreaksDeals(this, other, breaches.Count, currentTurn)) {
+				Reputation.OnWordBroken(this, $"war on {other}", other);
 			}
 
 			DeclareWar(this, other, isSneakAttack, currentTurn, refuseContactUntilTurn, provoked);

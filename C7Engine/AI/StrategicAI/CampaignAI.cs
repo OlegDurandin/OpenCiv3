@@ -135,9 +135,8 @@ internal static class CampaignAI {
 	// A captured capital destroys the launch pad. Both sides must independently
 	// see a near launch and have a viable route to that particular city.
 	private static bool ContainLaunch(Player us, GameData game, List<Player> rivals) {
-		if (us.dealsBroken > 0) return false;
 		foreach (var enemy in rivals.Where(p => VictoryPlan.LaunchThreat(us, p, game) >= 80 && CanTarget(us, p, game))) {
-			foreach (var ally in rivals.Where(p => p != enemy && !p.isHuman && p.dealsBroken == 0
+			foreach (var ally in rivals.Where(p => p != enemy && !p.isHuman && Reputation.TrustedWithCredit(p, us) && Reputation.TrustedWithCredit(us, p)
 					&& p.cities.Count > 0 && !p.government.transitionType && p.gold + 3L * p.CalculateGoldPerTurn() >= 0
 					&& VictoryPlan.LaunchThreat(p, enemy, game) >= 80 && !VictoryPlan.Evaluate(p, game).ProtectLead)) {
 				bool fighting = AtWar(ally, enemy);
@@ -173,7 +172,7 @@ internal static class CampaignAI {
 			return;
 		}
 		if (ContainLaunch(us, game, rivals)) return;
-		foreach (var ally in rivals.Where(p => !p.isHuman && p.dealsBroken == 0 && p.cities.Count > 0)) {
+		foreach (var ally in rivals.Where(p => !p.isHuman && Reputation.TrustedWithCredit(p, us) && p.cities.Count > 0)) {
 			foreach (var enemy in Treaties.Available(game, us, ally).allianceTargets) {
 				if (!TryGetRelationship(ally, enemy, out var war) || !war.AtWar()
 					|| war.startedCurrentWar || war.citiesLostThisWar == 0

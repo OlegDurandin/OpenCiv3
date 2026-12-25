@@ -282,7 +282,7 @@ public static class Trade {
 					theirs.multiTurnDeals.Remove(counterpart);
 				}
 				log.Information($"{payer} can't pay {other} {deal.goldPerTurn} gold per turn any more");
-				Reputation.OnWordBroken(payer, $"stopped paying {other}");
+				Reputation.OnWordBroken(payer, $"stopped paying {other}", other);
 			}
 		}
 	}
