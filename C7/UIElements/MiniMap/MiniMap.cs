@@ -14,9 +14,17 @@ public partial class MiniMap : Control {
 	private MiniMapFrame frame;
 	private List<MiniMapLayer> layers;
 	private MiniMapControls controls;
+	private TouchMiniMap cache;
+	private Image terrain, composite;
+	private MapView.VisibleRegion lastRegion;
+	private Vector2 lastViewport;
 
 	public MiniMap(MapView mapView) {
 		this.mapView = mapView;
+	}
+
+	public override void _EnterTree() {
+		if (TouchUI.Enabled) cache = new();
 	}
 
 	public override void _Ready() {
@@ -51,6 +59,10 @@ public partial class MiniMap : Control {
 	// TODO: Configurable size via INI (absolute/relative)
 
 	public override void _Process(double delta) {
+		if (cache != null) {
+			UpdateTouchMap(EngineStorage.gameData, delta);
+			return;
+		}
 		frame.SetViewportPosition();
 
 		EngineStorage.ReadGameData((GameData gD) => {
@@ -78,6 +90,47 @@ public partial class MiniMap : Control {
 			// Render the image
 			frame.RenderImage(mapImage);
 		});
+	}
+
+	private void UpdateTouchMap(GameData data, double delta) {
+		var viewport = GetViewportRect().Size;
+		if (viewport != lastViewport) {
+			frame.SetViewportPosition();
+			lastViewport = viewport;
+		}
+		var map = data.map;
+		bool dirty = terrain == null;
+		if (dirty) {
+			terrain = Image.CreateEmpty(map.numTilesWide, map.numTilesTall / 2, false, Image.Format.Rgba8);
+			terrain.Fill(Colors.Black);
+			composite = Image.CreateEmpty(terrain.GetWidth(), terrain.GetHeight(), false, Image.Format.Rgba8);
+		}
+		if (cache.NeedsScan(data, delta)) {
+			var knowledge = data.GetFirstHumanPlayer().tileKnowledge;
+			foreach (var layer in layers) layer.Configure(data);
+			for (int i = 0; i < map.tiles.Count; ++i) {
+				var tile = map.tiles[i];
+				if (!cache.Changed(i, tile, knowledge)) continue;
+				var (x, y) = ComputeIsoCoordinates(tile);
+				foreach (var layer in layers) layer.DrawTile(terrain, tile, x, y);
+				dirty = true;
+			}
+		}
+
+		var vr = mapView.getVisibleRegion();
+		if (!dirty && vr.upperLeftX == lastRegion.upperLeftX && vr.upperLeftY == lastRegion.upperLeftY
+				&& vr.lowerRightX == lastRegion.lowerRightX && vr.lowerRightY == lastRegion.lowerRightY) return;
+		lastRegion = vr;
+		composite.BlitRect(terrain, new Rect2I(Vector2I.Zero, terrain.GetSize()), Vector2I.Zero);
+		controls.DrawBounds(composite, map, vr);
+		frame.RenderImage(composite);
+	}
+
+	public override void _ExitTree() {
+		terrain?.Dispose();
+		composite?.Dispose();
+		terrain = composite = null;
+		cache = null;
 	}
 
 	private (int x, int y) ComputeIsoCoordinates(Tile tile) {

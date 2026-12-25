@@ -238,6 +238,33 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		}
 	}
 
+	[Fact]
+	public void MiniMapSkipsIdleScansAndUpdatesOnDiscoveryTurnAndReveal() {
+		var cache = new TouchMiniMap();
+		var knowledge = player.tileKnowledge;
+		var hidden = game.map.tiles.First(t => !knowledge.isTileKnown(t));
+		Assert.True(cache.NeedsScan(game, 0));
+		Assert.False(cache.Changed(0, hidden, knowledge));
+		Assert.False(cache.NeedsScan(game, .1));
+		game.revealMap = true;
+		Assert.True(cache.NeedsScan(game, 0));
+		Assert.True(cache.Changed(0, hidden, knowledge));
+		game.revealMap = false;
+		Assert.True(cache.NeedsScan(game, 0));
+		Assert.True(cache.Changed(0, hidden, knowledge));
+		knowledge.AddTileToKnown(hidden, false);
+		Assert.True(cache.NeedsScan(game, 0));
+		Assert.True(cache.Changed(0, hidden, knowledge));
+		Assert.False(cache.Changed(0, hidden, knowledge));
+		Assert.True(cache.NeedsScan(game, .51));
+		game.turn++;
+		Assert.True(cache.NeedsScan(game, 0));
+		CityInteractions.BuildCity(start, player, "Port");
+		Assert.True(cache.NeedsScan(game, 0));
+		Assert.True(cache.Changed(1, start, knowledge));
+		Assert.False(cache.Changed(1, start, knowledge));
+	}
+
 	private MapUnit Spawn(string name = "Warrior") {
 		game.SpawnUnit(player, game.unitPrototypes.First(p => p.name == name), start);
 		var unit = player.units.Last();

@@ -46,8 +46,15 @@ public partial class MiniMapFrame : TextureRect {
 	}
 
 	public void RenderImage(Image mapImage) {
+		if (TouchUI.Enabled && mapTexture != null) {
+			mapTexture.Update(mapImage);
+			return;
+		}
 		mapTexture = ImageTexture.CreateFromImage(mapImage);
-		mapTexture.SetSizeOverride(miniMapSize);
+		// Update requires the original image dimensions. Let the control
+		// scale the texture to the artwork's fixed viewport instead.
+		if (TouchUI.Enabled) mapTextureRect.ExpandMode = ExpandModeEnum.IgnoreSize;
+		else mapTexture.SetSizeOverride(miniMapSize);
 
 		mapTextureRect.Texture = mapTexture;
 	}
