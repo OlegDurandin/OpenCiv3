@@ -167,7 +167,7 @@ public partial class TouchForcesMenu {
 				var player = owner;
 				int start = turn;
 				Page(titleText, () => Show(saved), Tr("Load"), () => Transfer(tile, plan.Length,
-					data => Board(data, player, start, tile, plan, focus)));
+					data => Board(data, player, start, tile, plan, focus), back));
 			}, selected.Count == 0 ? Tr("Fill ships") : Tr("Clear selection"), units.Length == 0 ? null : () => {
 				if (selected.Count > 0) selected.Clear();
 				else selected.UnionWith(Allocate(owner, tile, units, focus).Select(s => s.Unit));
@@ -210,7 +210,7 @@ public partial class TouchForcesMenu {
 				rows.Clear();
 				foreach (var s in group) rows.Add(new(Detail(s.Unit), Unit: s.Unit));
 				Page(TrFormat("Disembark in {0}", tile.cityAtTile.name), () => Show(saved), Tr("Unload"),
-					() => Transfer(tile, group.Length, data => Task.FromResult(Unload(data, player, start, tile, group))));
+					() => Transfer(tile, group.Length, data => Task.FromResult(Unload(data, player, start, tile, group)), back));
 			}, selected.Count == eligible.Count ? Tr("Clear selection") : Tr("Select all"), eligible.Count == 0 ? null : () => {
 				if (selected.Count == eligible.Count) selected.Clear();
 				else selected.UnionWith(eligible);
@@ -245,13 +245,29 @@ public partial class TouchForcesMenu {
 		if (IsInstanceValid(landing)) landing.QueueFree();
 	}
 
-	private void Transfer(Tile location, int count, Func<GameData, Task<int>> execute) {
-		CloseAndDelete();
+	private void Transfer(Tile location, int count, Func<GameData, Task<int>> execute, Action refresh = null) {
+		if (refresh == null) CloseAndDelete();
+		else {
+			// A second tap must not dispatch the same passengers again.
+			next.Disabled = true;
+			proceed = null;
+			previous = CloseAndDelete;
+		}
 		var id = owner.id;
 		string message = Tr("Passengers moved: {0}/{1}");
 		new ActionToEngineMsg(async () => {
 			int moved = await execute(EngineStorage.gameData);
-			new MsgShowTemporaryPopup(id, string.Format(message, moved, count), location).send();
+			string result = string.Format(message, moved, count);
+			if (refresh == null) new MsgShowTemporaryPopup(id, result, location).send();
+			else Callable.From(() => {
+				if (!IsInstanceValid(this) || !IsInsideTree() || fixedActions.IsQueuedForDeletion()) return;
+				if (!game.CanInspectMap || game.controller != owner || turn != EngineStorage.gameData.turn) {
+					CloseAndDelete();
+					return;
+				}
+				refresh();
+				title.Text = result + "   ·   " + title.Text;
+			}).CallDeferred();
 		}).send();
 	}
 }

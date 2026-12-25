@@ -4090,6 +4090,9 @@ msgstr "Пополнить"
 msgid "Units added to army: {0}"
 msgstr "В армию добавлено отрядов — {0}"
 
+msgid "Convoy"
+msgstr "Конвой"
+
 msgid "Convoys"
 msgstr "Конвои"
 

@@ -61,7 +61,7 @@ public partial class TouchForcesMenu : TouchListMenu {
 		var down = (StyleBoxFlat)button.GetThemeStylebox("pressed").Duplicate();
 		button.AddThemeStyleboxOverride("hover", hover);
 		button.AddThemeStyleboxOverride("pressed", down);
-		var sprite = new Sprite2D { Position = new Vector2(30, 30), Scale = Vector2.One * 0.72f };
+		var sprite = new Sprite2D { Position = new Vector2(30, 30) };
 		var tint = new Sprite2D();
 		sprite.AddChild(tint);
 		button.AddChild(sprite);
@@ -73,7 +73,10 @@ public partial class TouchForcesMenu : TouchListMenu {
 		return index => {
 			if (ReferenceEquals(current, rows[index])) return;
 			var unit = rows[index].Unit;
-			if (unit != null && unit != current?.Unit) SpriteUtils.UpdateUnitSprites(game, unit, sprite, tint);
+			if (unit != null && unit != current?.Unit) {
+				sprite.Scale = Vector2.One * (unit.IsWaterUnit() ? 0.62f : 0.72f);
+				SpriteUtils.UpdateUnitSprites(game, unit, sprite, tint);
+			}
 			sprite.Visible = unit != null;
 			float margin = sprite.Visible ? 58 : 10;
 			normal.ContentMarginLeft = selected.ContentMarginLeft = heading.ContentMarginLeft = margin;

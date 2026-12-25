@@ -164,17 +164,19 @@ public partial class UnitButtons : VBoxContainer {
 
 	private GridContainer moreOrders;
 	private Button more;
+	private const string Convoy = "Convoy";
 
 	// Five context-sensitive shortcuts and one fixed place for the remaining
 	// orders. Keep destructive and automated actions off the first row.
 	private static readonly string[] shortcuts = [
-		C7Action.UnitGoto, C7Action.UnitBuildCity, C7Action.UnitBuildRoad, C7Action.UnitBuildRailroad,
+		C7Action.UnitGoto, Convoy, C7Action.UnitBuildCity, C7Action.UnitBuildRoad, C7Action.UnitBuildRailroad,
 		C7Action.UnitBuildMine, C7Action.UnitIrrigate, C7Action.UnitBombard, C7Action.UnitBombing,
 		C7Action.UnitRecon, C7Action.UnitLoad, C7Action.UnitUnload, C7Action.UnitWait,
 		C7Action.UnitFortify, C7Action.UnitHold, C7Action.UnitSentry
 	];
 
 	private string Caption(string action) => Tr(action switch {
+		Convoy => Convoy,
 		C7Action.UnitGoto => "Move", C7Action.UnitBuildCity => "Found city",
 		C7Action.UnitBuildRoad => "Road", C7Action.UnitBuildRailroad => "Rail",
 		C7Action.UnitBuildMine => "Mine", C7Action.UnitIrrigate => "Irrigation",
@@ -194,7 +196,7 @@ public partial class UnitButtons : VBoxContainer {
 		var button = new Button {
 			FocusMode = FocusModeEnum.None, ClipText = true,
 			Text = action == null ? Tr("More") : Caption(action),
-			Icon = action == null ? null : TextureLoader.Load("ui.unit_control." + action + ".normal")
+			Icon = action is null or Convoy ? null : TextureLoader.Load("ui.unit_control." + action + ".normal")
 		};
 		foreach (string state in new[] { "normal", "hover", "pressed" }) {
 			var panel = new StyleBoxFlat {
@@ -228,6 +230,7 @@ public partial class UnitButtons : VBoxContainer {
 
 	private void LayoutOrders() {
 		ExpandOrders(false);
+		buttonMap[Convoy].button.Visible = TouchFleet.Ship(displayedUnit.owner, displayedUnit);
 		var main = shortcuts.Where(key => buttonMap.TryGetValue(key, out var item) && item.button.Visible).Take(5).ToList();
 		int extra = 0;
 		foreach (var (key, item) in buttonMap) {
@@ -314,6 +317,7 @@ public partial class UnitButtons : VBoxContainer {
 		AddNewButton(specializedControls, C7Action.UnitAutomatePollution);
 
 		if (TouchUI.Enabled) {
+			AddNewButton(primaryControls, Convoy);
 			Alignment = AlignmentMode.End;
 			OffsetBottom = -14;
 			advancedControls.Hide();
@@ -341,10 +345,11 @@ public partial class UnitButtons : VBoxContainer {
 	}
 
 	private void AddNewButton(HBoxContainer row, string action, Terraform job = null) {
+		bool convoy = TouchUI.Enabled && action == Convoy;
 		BaseButton button = TouchUI.Enabled ? TouchButton(action) : new TextureButton();
 		button.Hide();
 		if (button is TextureButton desktop) TextureLoader.SetButtonTextures(desktop, "ui.unit_control." + action);
-		var tooltipText = C7Action.ToTooltip(action);
+		var tooltipText = convoy ? "Convoy orders" : C7Action.ToTooltip(action);
 		var info = new ButtonAndTooltip(button, tooltipText == null ? "" : Tr(tooltipText), job);
 		info.Tooltip = info.baseTooltip;
 		if (TouchUI.Enabled) {
@@ -363,7 +368,10 @@ public partial class UnitButtons : VBoxContainer {
 		button.Pressed += () => {
 			if (!TouchUI.Enabled || (held == info && !dragged && Time.GetTicksMsec() - downAt < HoldMs)) {
 				if (TouchUI.Enabled) ExpandOrders(false);
-				EmitSignal(SignalName.ActionRequested, action);
+				if (!convoy) EmitSignal(SignalName.ActionRequested, action);
+				else if (GetTree().CurrentScene is Game game && game.CurrentlySelectedUnit == displayedUnit
+						&& TouchFleet.Ship(game.controller, displayedUnit) && !GetTree().HasGroup("touch_order_menu"))
+					TouchForcesMenu.OpenFleet(game, TouchRoster.Filter.Fleet, 0, displayedUnit.location);
 			}
 			button.ReleaseFocus();
 		};

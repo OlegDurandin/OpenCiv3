@@ -77,11 +77,14 @@ public partial class TouchListMenu : RightClickMenu {
 	}
 
 	protected void ShowRows(int count, int offset = 0) {
+		// Marking a passenger or toggling a ship keeps the same viewport.
+		// Avoid recycling every visible row twice via a trip to the top.
+		bool keepOffset = rowCount == count && offset == Offset;
 		rowCount = count;
 		body.CustomMinimumSize = new Vector2(body.CustomMinimumSize.X, count * rowHeight);
-		scroll.ScrollVertical = 0;
+		if (!keepOffset) scroll.ScrollVertical = 0;
 		RefreshRows(); // Different filters can have the same number of rows.
 		Open(Visible ? position : new Vector2(16, GetViewportRect().Size.Y));
-		if (offset > 0) scroll.SetDeferred(ScrollContainer.PropertyName.ScrollVertical, offset);
+		if (!keepOffset && offset > 0) scroll.SetDeferred(ScrollContainer.PropertyName.ScrollVertical, offset);
 	}
 }
