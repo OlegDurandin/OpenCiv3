@@ -899,6 +899,22 @@ public partial class Game : Node {
 	}
 
 	private void ProcessCameraScrolling(double delta) {
+		if (mapGesture.IsRouting) {
+			if (CurrentState != GameState.PlayerTurn || HasVisibleModal() || dragUnit != CurrentlySelectedUnit
+					|| !CanDragUnit(dragUnit) || dragUnit.location != dragOrigin) {
+				mapGesture.Cancel();
+				CancelTouchOrder();
+				return;
+			}
+			var size = GetViewport().GetVisibleRect().Size;
+			var offset = mapGesture.RouteScroll(new(size.X, size.Y), delta);
+			if (offset == System.Numerics.Vector2.Zero) return;
+			var previous = mapView.cameraLocation;
+			mapView.moveCamera(new Vector2(offset.X, offset.Y));
+			if (mapView.cameraLocation != previous)
+				DragTouchOrder(new Vector2(mapGesture.RoutePoint.X, mapGesture.RoutePoint.Y));
+			return;
+		}
 		if (mapPointer == null && cameraKeys.Count == 0)
 			return;
 

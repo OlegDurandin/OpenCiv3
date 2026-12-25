@@ -80,6 +80,8 @@ With a unit selected, tap an empty or enemy tile to preview the route and travel
 
 Turquoise outlines show explored tiles reachable this turn by ordinary movement. Hold the selected unit for a third of a second and drag to preview a route, including onto a friendly stack. Releasing leaves the order pending. Drag back to the starting tile to cancel.
 
+While dragging a route, keep your finger near an edge to scroll the map. Moving closer to the edge speeds it up. Move back towards the middle to stop scrolling and fine-tune the destination. Release to leave the preview on screen.
+
 Double-tap a friendly city to open it. Drag immediately to pan and pinch to zoom without confirming a move. Outside targeting mode, hold for half a second and release to open the context menu or inspect a tile.
 
 On the science screen, tap a technology to research it. Hold for half a second and release for help. Tap **+ Queue** between the era controls to append research choices. Tap it again to return to single selection.

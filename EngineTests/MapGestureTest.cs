@@ -6,6 +6,46 @@ namespace EngineTests;
 
 public class MapGestureTest {
 	[Fact]
+	public void OnlyAnActiveRouteScrollsAndTheEdgeControlsSpeed() {
+		var gesture = new MapGesture();
+		var size = new Vector2(1152, 768);
+		gesture.Begin(1, size / 2, 0, true);
+		Assert.Equal(Vector2.Zero, gesture.RouteScroll(size, 0.02));
+		gesture.Drag(1, new(800, 384), 400);
+		Assert.Equal(Vector2.Zero, gesture.RouteScroll(size, 0.02));
+		gesture.Drag(1, new(1124, 384), 410);
+		var slow = gesture.RouteScroll(size, 0.02);
+		Assert.True(slow.X > 0 && slow.Y == 0);
+		gesture.Drag(1, new(1152, 384), 420);
+		var fast = gesture.RouteScroll(size, 0.02);
+		Assert.True(fast.X > slow.X);
+		Assert.Equal(fast, gesture.RouteScroll(size, 0.01) * 2);
+		gesture.Drag(1, Vector2.Zero, 440);
+		var corner = gesture.RouteScroll(size, 0.02);
+		Assert.True(corner.X < 0 && corner.Y < 0);
+		Assert.Equal(fast.Length(), corner.Length(), 4);
+		Assert.Equal(gesture.RouteScroll(size, 0.05), gesture.RouteScroll(size, 1));
+		gesture.End(1, Vector2.Zero, 500, false);
+		Assert.Equal(Vector2.Zero, gesture.RouteScroll(size, 0.02));
+	}
+
+	[Fact]
+	public void PinchingOrCancellingImmediatelyStopsRouteScrolling() {
+		var gesture = new MapGesture();
+		var size = new Vector2(1152, 768);
+		gesture.Begin(1, size / 2, 0, true);
+		gesture.Drag(1, size, 400);
+		Assert.True(gesture.RouteScroll(size, 0.02).Y > 0);
+		gesture.Begin(2, size / 2, 450);
+		Assert.Equal(Vector2.Zero, gesture.RouteScroll(size, 0.02));
+		gesture.Cancel();
+		gesture.Begin(3, size / 2, 500, true);
+		gesture.Drag(3, size, 950);
+		gesture.Cancel();
+		Assert.Equal(Vector2.Zero, gesture.RouteScroll(size, 0.02));
+	}
+
+	[Fact]
 	public void HoldingAUnitThenDraggingOnlyPreviewsAndNeverPans() {
 		var gesture = new MapGesture();
 		gesture.Begin(1, Vector2.Zero, 100, true);

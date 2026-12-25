@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Numerics;
+using System;
 
 namespace C7.Map;
 
@@ -11,11 +12,26 @@ internal sealed class MapGesture {
 	private const float Slop = 10;
 	private const ulong HoldMs = 500;
 	private const ulong RouteHoldMs = 300;
+	private const float RouteEdgeWidth = 56;
+	private const float RouteScrollSpeed = 460;
 	private readonly Dictionary<int, Vector2> contacts = new();
 	private ulong startTime;
 	private bool moved;
 	private bool canRoute;
 	internal bool IsRouting { get; private set; }
+	internal Vector2 RoutePoint { get; private set; }
+
+	// A stationary finger keeps scrolling. Ease in at the inner edge and
+	// limit diagonal speed and long frames after a costly route calculation.
+	internal Vector2 RouteScroll(Vector2 viewportSize, double delta) {
+		if (!IsRouting || RoutePoint.X < 0 || RoutePoint.Y < 0 ||
+				RoutePoint.X > viewportSize.X || RoutePoint.Y > viewportSize.Y) return Vector2.Zero;
+		static float Axis(float position, float size) =>
+			Math.Max(0, 1 - (size - position) / RouteEdgeWidth) - Math.Max(0, 1 - position / RouteEdgeWidth);
+		var direction = new Vector2(Axis(RoutePoint.X, viewportSize.X), Axis(RoutePoint.Y, viewportSize.Y));
+		if (direction.LengthSquared() > 1) direction = Vector2.Normalize(direction);
+		return direction * (RouteScrollSpeed * (float)Math.Clamp(delta, 0, 0.05));
+	}
 
 	internal bool Owns(int id) => contacts.ContainsKey(id);
 	internal void Cancel() {
@@ -45,7 +61,10 @@ internal sealed class MapGesture {
 			IsRouting = canRoute && time >= startTime + RouteHoldMs;
 		moved = true;
 		contacts[id] = point;
-		if (IsRouting) return null;
+		if (IsRouting) {
+			RoutePoint = point;
+			return null;
+		}
 		if (contacts.Count == 1)
 			return new Motion(from - point, point, 1);
 		if (contacts.Count == 2) {
