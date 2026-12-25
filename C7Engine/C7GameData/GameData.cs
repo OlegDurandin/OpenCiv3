@@ -176,9 +176,10 @@ namespace C7GameData {
 
 		// Players are in an active locked war (can't make peace)
 		private bool AreAlliancesInLockedWar(Alliance one, Alliance other) {
+			if (one == null || other == null) return false;
+			if (one.additionalEnemies?.Contains(other.index) == true || other.additionalEnemies?.Contains(one.index) == true) return true;
 			return allianceWars.Any(
-				kvp => (one != null && other != null) &&
-					((kvp.Key.name == one.name && kvp.Value.name == other.name)
+				kvp => ((kvp.Key.name == one.name && kvp.Value.name == other.name)
 					|| (kvp.Key.name == other.name && kvp.Value.name == one.name)));
 		}
 		public bool AreInLockedWar(Player one, Player other) {

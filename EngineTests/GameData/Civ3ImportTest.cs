@@ -25,7 +25,7 @@ public class Civ3ImportTest {
 		Assert.Equal(remainingOnTurnSeven, deal.TurnsRemaining(7));
 	}
 
-	private static QueryCiv3.BiqData Scenario() {
+	internal static QueryCiv3.BiqData Scenario() {
 		byte[] header = new byte[736];
 		"BICQ"u8.CopyTo(header);
 		return new QueryCiv3.BiqData(header) {
@@ -123,6 +123,49 @@ public class IpadSavImportTest : IClassFixture<SaveGameFixture> {
 	private readonly SaveGameFixture fixture;
 
 	public IpadSavImportTest(SaveGameFixture fixture) => this.fixture = fixture;
+
+	[Fact]
+	public void LockedCoalitionsFollowRaceIdsAndSurviveIosCheckpoint() {
+		var save = fixture.saveGame.Clone();
+		var rules = Civ3ImportTest.Scenario();
+		rules.GameCiv = [[5, 27, 28, 29, 11, 12]];
+		rules.GameAlliance = [[1, 2, 2, 1, 3, 4]];
+		rules.Game = [new GAME()];
+		var wars = MemoryMarshal.Cast<byte, int>(MemoryMarshal.AsBytes(
+			MemoryMarshal.CreateSpan(ref rules.Game[0].WarWithAlliance, 1)));
+		// All six wars among four teams, recorded in one direction only.
+		for (int i = 1; i <= 4; i++)
+			for (int j = 1; j < i; j++) wars[i * 5 + j] = 1;
+
+		var first = save.Players[1];
+		var ally = save.Players[2];
+		var trade = new MultiTurnDeal(DealType.Gold, DealSubType.GoldPerTurn, DealDetails.Outbound, 7);
+		first.playerRelationships[ally.id.ToString()] = new PlayerRelationship {
+			hasEmbassy = true, multiTurnDeals = [MultiTurnDeal.DEFAULT_PEACE, MultiTurnDeal.DEFAULT_MUTUAL_PROTECTION_PACT, trade]
+		};
+		ScenarioDiplomacy.Restore(save, rules, [0, 28, 27, 5, 29, 11, 12, 14, 15]);
+		Assert.Equal(3, first.playerRelationships[ally.id.ToString()].multiTurnDeals.Count);
+		Assert.Null(save.Players[7].alliance);
+		Assert.Null(save.Players[0].alliance);
+		var data = save.ToGameData(fixture.behaviors);
+		var checkpoint = SaveGame.FromGameData(data);
+		var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(checkpoint, IosSaveJson.Options);
+		var restored = System.Text.Json.JsonSerializer.Deserialize<SaveGame>(bytes, IosSaveJson.Options).ToGameData(fixture.behaviors);
+		var p = restored.players;
+		Assert.True(restored.AreInLockedPeace(p[1], p[2]));
+		Assert.True(restored.AreInLockedPeace(p[3], p[4]));
+		Assert.False(restored.AreInLockedWar(p[1], p[7]));
+		Assert.True(p[1].playerRelationships[p[2].id].hasEmbassy);
+		Assert.Contains(p[1].playerRelationships[p[2].id].multiTurnDeals, d => d.goldPerTurn == 7);
+		Assert.False(p[2].playerRelationships[p[1].id].hasEmbassy);
+		Assert.False(p[2].playerRelationships[p[1].id].AtWar());
+		int[] representatives = [1, 3, 5, 6];
+		foreach (int i in representatives)
+			foreach (int j in representatives.Where(j => j != i)) {
+				Assert.True(restored.AreInLockedWar(p[i], p[j]));
+				Assert.True(p[i].playerRelationships[p[j].id].AtWar());
+			}
+	}
 
 	[Theory]
 	[InlineData(0, false, false)]

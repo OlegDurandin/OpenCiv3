@@ -52,6 +52,10 @@ namespace C7GameData {
 		public int index;
 		public string name;
 
+		// BIQ can lock one coalition into several simultaneous wars. Save
+		// only the overflow here, keeping the legacy AllianceWars dictionary.
+		public List<int> additionalEnemies;
+
 		public Alliance(int index, string name) {
 			this.index = index;
 			this.name = name;

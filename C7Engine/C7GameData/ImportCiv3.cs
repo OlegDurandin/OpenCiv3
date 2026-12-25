@@ -105,6 +105,8 @@ namespace C7GameData {
 
 			ImportSharedBiqData();
 			ImportSavLeaders();
+			if (OperatingSystem.IsIOS())
+				ScenarioDiplomacy.Restore(save, biq, savData.Lead.Where(l => l.RaceID >= 0).Select(l => l.RaceID));
 			ImportSavUnits();
 			ImportSavCities();
 			save.GameDifficulty = save.Difficulties[savData.Game.DifficultyID];
@@ -307,7 +309,10 @@ namespace C7GameData {
 			ImportBicUnits();
 			ImportBicCities();
 			ImportEmbassies();
-			ImportAlliances();
+			if (OperatingSystem.IsIOS())
+				ScenarioDiplomacy.Restore(save, biq, Enumerable.Range(0, save.Players.Count));
+			else
+				ImportAlliances();
 			ImportBiqVictory();
 
 			SetMapDimensions(biq, save);
