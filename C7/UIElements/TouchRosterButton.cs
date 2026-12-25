@@ -8,15 +8,18 @@ using Filter = TouchRoster.Filter;
 
 public partial class TouchRosterButton : Button {
 	private readonly Game game;
+	private readonly bool cities;
+	private readonly TouchCityMenu.Bookmark bookmark = new();
 	private double refreshIn;
 	private (int ready, int total) counts = (-1, -1);
 
-	public TouchRosterButton(Game game) {
+	public TouchRosterButton(Game game, bool cities = false) {
 		this.game = game;
-		Name = "UnitRoster";
+		this.cities = cities;
+		Name = cities ? "CityRoster" : "UnitRoster";
 		FocusMode = FocusModeEnum.None;
-		Size = new Vector2(220, 48);
-		AddThemeFontSizeOverride("font_size", 16);
+		Size = new Vector2(135, 48);
+		AddThemeFontSizeOverride("font_size", 14);
 		foreach (string state in new[] { "normal", "hover", "pressed" }) {
 			var style = new StyleBoxFlat {
 				BgColor = new Color(state == "pressed" ? "a7d4cb" : "ffefc2"),
@@ -28,21 +31,33 @@ public partial class TouchRosterButton : Button {
 			AddThemeColorOverride(state == "normal" ? "font_color" : $"font_{state}_color", new Color("443319"));
 		}
 		Pressed += () => {
-			if (!GetTree().HasGroup("touch_order_menu")) TouchRosterMenu.ShowRoster(game);
+			if (GetTree().HasGroup("touch_order_menu")) return;
+			if (cities) TouchCityMenu.ShowCities(game, bookmark);
+			else TouchRosterMenu.ShowRoster(game);
 		};
 	}
 
 	public override void _Process(double delta) {
 		var player = game.controller;
-		Visible = player != null && game.TouchMapIdle;
+		Visible = player != null && game.TouchMapIdle && (!cities || player.cities.Count > 0);
 		if (!Visible) {
 			refreshIn = 0;
 			return;
 		}
-		Position = new Vector2(36, GetViewportRect().Size.Y - 206);
+		Position = new Vector2(cities ? 149 : 7, GetViewportRect().Size.Y - 206);
 		refreshIn -= delta;
 		if (refreshIn > 0) return;
 		refreshIn = 0.4;
+		if (cities) {
+			int count = player.cities.Count;
+			int disorder = player.cities.Count(c => c.isInCivilDisorder);
+			if (counts == (disorder, count)) return;
+			counts = (disorder, count);
+			Text = Tr("Cities") + " · " + count;
+			if (disorder > 0) Text += "\n" + TrFormat("Disorder · {0}", disorder);
+			AddThemeColorOverride("font_color", new Color(disorder > 0 ? "9b311d" : "443319"));
+			return;
+		}
 		int ready = 0, total = 0;
 		foreach (var unit in player.units) {
 			if (!TouchRoster.Listed(player, unit)) continue;
@@ -51,20 +66,17 @@ public partial class TouchRosterButton : Button {
 		}
 		if (counts == (ready, total)) return;
 		counts = (ready, total);
-		Text = TrFormat("Units · {0}/{1} ready", ready, total);
+		Text = Tr("Units") + "\n" + TrFormat("{0}/{1} ready", ready, total);
 		Disabled = total == 0;
 	}
 }
 
-public partial class TouchRosterMenu : RightClickMenu {
+public partial class TouchRosterMenu : TouchListMenu {
 	private const int RowHeight = 62;
 	private const int RowWidth = 415;
-	private readonly ScrollContainer scroll;
-	private readonly Control body = new() { MouseFilter = MouseFilterEnum.Pass };
 	private readonly MapUnit[] units;
 	private MapUnit[] shown;
 	private Filter active;
-	private Action refreshRows;
 
 	internal static void ShowRoster(Game game, Filter filter = Filter.All, int offset = 0) {
 		if (!game.CanInspectMap) return;
@@ -73,76 +85,35 @@ public partial class TouchRosterMenu : RightClickMenu {
 		if (units.Length == 0) return;
 		if (!units.Any(u => TouchRoster.Matches(u, filter))) filter = Filter.All;
 		var menu = new TouchRosterMenu(game, units, filter);
-		menu.Open(new Vector2(16, game.GetViewport().GetVisibleRect().Size.Y));
-		if (offset > 0) menu.scroll.SetDeferred(ScrollContainer.PropertyName.ScrollVertical, offset);
+		menu.ShowUnits(filter, offset);
 	}
 
-	private TouchRosterMenu(Game game, MapUnit[] units, Filter filter) : base(game, pinActions: true) {
+	private TouchRosterMenu(Game game, MapUnit[] units, Filter filter) : base(game) {
 		this.units = units;
 		active = filter;
-		scroll = GetParent<ScrollContainer>();
-		scroll.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled;
-		AddChild(body);
-		var group = new ButtonGroup();
 		var top = NewBar(0);
 		var bottom = NewBar(1);
-		AddFilter(top, group, Filter.All, Tr("All"));
-		AddFilter(top, group, Filter.Ready, Tr("Ready units"));
-		AddFilter(top, group, Filter.Assigned, Tr("With orders"));
-		AddFilter(bottom, group, Filter.Wounded, Tr("Damaged units"));
-		AddFilter(bottom, group, Filter.Workers, Tr("Workers"));
-		AddFilter(bottom, group, Filter.Fleet, Tr("Fleet"));
-		var close = AddItem(Tr("Close"), CloseAndDelete, parent: fixedActions);
-		close.CustomMinimumSize = new Vector2(0, 46);
-		close.Alignment = HorizontalAlignment.Center;
-		close.AddThemeColorOverride("font_color", new Color("075fa1"));
-		ShowUnits(filter);
-
-		// Scroll over a full-height spacer. Reuse just enough portraits for
-		// one viewport and a partial row on either edge, even in a huge game.
-		int poolSize = Math.Min(units.Length, Mathf.CeilToInt(GetViewportRect().Size.Y / RowHeight) + 2);
-		for (int i = 0; i < poolSize; i++) CreateRow(i, poolSize);
-		scroll.GetVScrollBar().ValueChanged += _ => refreshRows();
-		refreshRows();
+		AddFilter(top, Filter.All, Tr("All"));
+		AddFilter(top, Filter.Ready, Tr("Ready units"));
+		AddFilter(top, Filter.Assigned, Tr("With orders"));
+		AddFilter(bottom, Filter.Wounded, Tr("Damaged units"));
+		AddFilter(bottom, Filter.Workers, Tr("Workers"));
+		AddFilter(bottom, Filter.Fleet, Tr("Fleet"));
+		BuildRows(units.Length, RowWidth, RowHeight, CreateRow);
 	}
 
-	private HBoxContainer NewBar(int index) {
-		var bar = new HBoxContainer();
-		bar.AddThemeConstantOverride("separation", 1);
-		fixedActions.AddChild(bar);
-		fixedActions.MoveChild(bar, index);
-		return bar;
-	}
+	private void AddFilter(HBoxContainer bar, Filter filter, string label) =>
+		AddTab(bar, label, units.Count(u => TouchRoster.Matches(u, filter)), filter == active, () => ShowUnits(filter));
 
-	private void AddFilter(HBoxContainer bar, ButtonGroup group, Filter filter, string label) {
-		int count = units.Count(u => TouchRoster.Matches(u, filter));
-		var tab = AddItem($"{label} {count}", () => ShowUnits(filter), parent: bar);
-		tab.ToggleMode = true;
-		tab.ButtonGroup = group;
-		tab.SetPressedNoSignal(filter == active);
-		tab.CustomMinimumSize = new Vector2(0, 46);
-		tab.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		tab.Alignment = HorizontalAlignment.Center;
-		tab.Disabled = count == 0;
-		tab.AddThemeFontSizeOverride("font_size", 14);
-		tab.AddThemeStyleboxOverride("hover_pressed", tab.GetThemeStylebox("pressed"));
-		tab.AddThemeStyleboxOverride("disabled", tab.GetThemeStylebox("normal"));
-		tab.AddThemeColorOverride("font_disabled_color", new Color("827860"));
-	}
-
-	private void ShowUnits(Filter filter) {
+	private void ShowUnits(Filter filter, int offset = 0) {
 		active = filter;
 		shown = filter == Filter.All ? units : units.Where(u => TouchRoster.Matches(u, filter)).ToArray();
-		body.CustomMinimumSize = new Vector2(RowWidth, shown.Length * RowHeight);
-		scroll.ScrollVertical = 0;
-		// Different filters can have the same number of rows.
-		refreshRows?.Invoke();
-		if (Visible) Open(position);
+		ShowRows(shown.Length, offset);
 	}
 
-	private void CreateRow(int slot, int poolSize) {
+	private Action<int> CreateRow(Control line) {
 		var row = new Button { MouseFilter = MouseFilterEnum.Pass };
-		body.AddChild(row);
+		line.AddChild(row);
 		row.Size = new Vector2(RowWidth, RowHeight);
 		row.Alignment = HorizontalAlignment.Left;
 		row.ClipContents = true;
@@ -165,15 +136,10 @@ public partial class TouchRosterMenu : RightClickMenu {
 		row.Pressed += () => {
 			if (pressed == null || current != pressed) return;
 			CloseAndDelete();
-			game.VisitRosterUnit(current, origin, active, scroll.ScrollVertical);
+			game.VisitRosterUnit(current, origin, active, Offset);
 		};
 
-		void Refresh() {
-			int first = scroll.ScrollVertical / RowHeight;
-			int index = first + Mathf.PosMod(slot - first, poolSize);
-			row.Visible = index < shown.Length;
-			if (!row.Visible) return;
-			row.Position = new Vector2(0, index * RowHeight);
+		return index => {
 			if (current == shown[index]) return;
 			current = shown[index];
 			origin = current.location;
@@ -185,7 +151,6 @@ public partial class TouchRosterMenu : RightClickMenu {
 			row.Text = $"{current.GetDisplayName()}  ·  {status}\n{where} ({origin.XCoordinate}, {origin.YCoordinate})   {hp}";
 			row.AddThemeColorOverride("font_color", new Color(current == game.CurrentlySelectedUnit ? "075fa1" : "352712"));
 			SpriteUtils.UpdateUnitSprites(game, current, sprite, tint);
-		}
-		refreshRows += Refresh;
+		};
 	}
 }

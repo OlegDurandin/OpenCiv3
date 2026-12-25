@@ -48,6 +48,53 @@ public class CityOrdersTest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public void TouchCityListReportsForecastAndPendingOrdersWithoutEditingThem() {
+		city.SetStoredShields(player.ShieldCost(warrior) - 1);
+		Assert.True(new TouchCityStatus(game, city).Matches(TouchCityStatus.Filter.EmptyQueue));
+		Assert.True(city.QueueProduction(game, improvement));
+		var row = new TouchCityStatus(game, city);
+		Assert.Equal(city.TurnsUntilGrowth(), row.GrowthTurns);
+		Assert.Equal(1, row.ProductionTurns);
+		Assert.False(row.Matches(TouchCityStatus.Filter.EmptyQueue));
+		Assert.Equal(1, row.Queued);
+		Assert.Same(warrior, city.itemBeingProduced);
+		Assert.Same(improvement, Assert.Single(city.ProductionQueue));
+		Assert.Equal(player.ShieldCost(warrior) - 1, city.shieldsStored);
+		city.SetItemBeingProduced(game.Inflows.First());
+		var wealth = new TouchCityStatus(game, city);
+		Assert.False(wealth.Matches(TouchCityStatus.Filter.EmptyQueue));
+		Assert.Null(wealth.ProductionTurns);
+	}
+
+	[Fact]
+	public void TouchCityListFlagsDisorderResistanceAndHunger() {
+		city.isInCivilDisorder = true;
+		var row = new TouchCityStatus(game, city);
+		Assert.True(row.Matches(TouchCityStatus.Filter.Trouble));
+		Assert.Null(row.ProductionTurns);
+		Assert.True(city.isInCivilDisorder);
+		city.isInCivilDisorder = false;
+		city.residents[0].isResisting = true;
+		Assert.True(new TouchCityStatus(game, city).Matches(TouchCityStatus.Filter.Trouble));
+		city.residents[0].isResisting = false;
+		for (int i = 0; i < 5; i++) city.residents.Add(new CityResident { city = city });
+		row = new TouchCityStatus(game, city);
+		Assert.Equal(TouchCityStatus.Growth.Hunger, row.GrowthState);
+		Assert.True(row.Matches(TouchCityStatus.Filter.Trouble));
+	}
+
+	[Fact]
+	public void TouchCityListIdentifiesHospitalLimitEvenWithFoodStored() {
+		while (city.residents.Count < game.rules.MaximumLevel2CitySize)
+			city.residents.Add(new CityResident { city = city, isResisting = true });
+		city.foodStored = city.FoodNeededToGrow();
+		city.residents[0].isResisting = true;
+		var row = new TouchCityStatus(game, city);
+		Assert.Equal(TouchCityStatus.Growth.Hospital, row.GrowthState);
+		Assert.True(row.Matches(TouchCityStatus.Filter.GrowthLimit));
+	}
+
+	[Fact]
 	public void ManualAssignmentsFreeAndReuseTheResidentAndCenterRestoresLabor() {
 		city.SetGovernor(game, GovernorFocus.Production);
 		var worker = Assert.Single(city.residents);
