@@ -81,6 +81,23 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.True(town.CurrentProductionYield().useful > 0);
 	}
 
+	[Fact]
+	public void ReloadPreservesDefensiveFireUntilNextTurn() {
+		var catapult = game.unitPrototypes.First(p => p.name == "Catapult");
+		game.SpawnUnit(player, catapult, city.location);
+		var spent = player.units.Last();
+		spent.defensiveBombardsRemaining = 0;
+		game.SpawnUnit(player, catapult, city.location);
+		var ready = player.units.Last();
+
+		var loaded = Reload();
+		var fired = loaded.mapUnits.Single(u => u.id == spent.id);
+		Assert.Equal(0, fired.defensiveBombardsRemaining);
+		Assert.Equal(1, loaded.mapUnits.Single(u => u.id == ready.id).defensiveBombardsRemaining);
+		fired.OnBeginTurn();
+		Assert.Equal(1, fired.defensiveBombardsRemaining);
+	}
+
 	private C7GameData.GameData Reload() {
 		string path = Path.GetTempFileName();
 		try {

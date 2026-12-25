@@ -125,7 +125,8 @@ public partial class MapUnit {
 			return;
 		}
 		UnitPrototype leaderType = gameData.unitPrototypes.FirstOrDefault(p => p.name == rules.BattleCreatedUnit);
-		if (leaderType == null || owner.units.Count(u => u.IsMilitaryLeader()) >= rules.MaxMilitaryLeaders) {
+		// A waiting scientific leader also occupies a military leader slot.
+		if (leaderType == null || owner.units.Count(u => u.unitType.isLeader) >= rules.MaxMilitaryLeaders) {
 			return;
 		}
 

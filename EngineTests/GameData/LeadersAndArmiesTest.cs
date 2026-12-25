@@ -156,6 +156,63 @@ public class LeadersAndArmiesTest : IClassFixture<SaveGameFixture>, IDisposable 
 	}
 
 	[Fact]
+	public void ScientificLeaderBlocksMilitaryLeaderUntilUsed() {
+		var (from, to, _) = Battlefield();
+		var hero = Spawn(us, "Swordsman", from);
+		MakeElite(hero);
+		var enemy = Spawn(them, "Warrior", to);
+		var scientist = Spawn(us, "Leader", from);
+		scientist.isScientificLeader = true;
+		C7GameData.GameData.rng = new FixedRandom(0);
+		hero.RollForLeader(enemy, false);
+		Assert.False(hero.hasProducedLeader);
+		scientist.RemoveFromPlay();
+		hero.RollForLeader(enemy, false);
+		Assert.True(hero.hasProducedLeader);
+	}
+
+	[Fact]
+	public void ArmyMembersRollForEveryPromotionAndPreventFastRetreat() {
+		GiveCities(us, 1);
+		var army = ArmyWith(us.cities[0], "Warrior");
+		var fighter = army.ArmyMembers().Single();
+		var enemy = Spawn(them, "Horseman", army.location.neighbors.Values.First(t => t.IsLand()));
+		Assert.Equal(0, enemy.RetreatChance(army, true));
+		var rank = fighter.experienceLevel;
+		C7GameData.GameData.rng = new FixedRandom(.99);
+		fighter.RollToPromote(enemy);
+		fighter.RollToPromote(enemy);
+		Assert.Same(rank, fighter.experienceLevel);
+		C7GameData.GameData.rng = new FixedRandom(0);
+		fighter.RollToPromote(enemy);
+		Assert.NotSame(rank, fighter.experienceLevel);
+	}
+
+	[Fact]
+	public void ArmyPillagesWithoutLosingMoves() {
+		var (from, _, _) = Battlefield();
+		var army = Spawn(us, "Army", from);
+		Spawn(us, "Horseman", from).BoardTransport(army);
+		army.OnBeginTurn();
+		from.overlays.Add(gameData.terrainImprovements.Find(i => i.key == Tile.TileOverlays.ROAD));
+		Assert.True(army.Pillage());
+		Assert.Equal(3, army.movementPoints.remaining);
+		Spawn(us, "Warrior", from).BoardTransport(army);
+		Assert.Equal(2, army.movementPoints.remaining);
+	}
+
+	[Fact]
+	public void ArmyMembersRecoverInForeignFields() {
+		GiveCities(us, 1);
+		GiveCities(them, 1);
+		var member = ArmyWith(us.cities[0], "Warrior").ArmyMembers().Single();
+		var field = them.cities[0].location.neighbors.Values.First(t => !t.HasCity() && t.OwningPlayer() == them);
+		Assert.Equal(1, member.HealRateAt(field));
+		us.cities[0].AddBuilding(gameData.Buildings.Find(b => b.HasWonderFlag(SaveBuilding.WonderFlag.AllowsEnemyTerritoryHealing)));
+		Assert.Equal(2, member.HealRateAt(field));
+	}
+
+	[Fact]
 	public async Task AnEliteUnitsVictoryCanProduceALeader() {
 		(Tile from, Tile to, TileDirection direction) = Battlefield();
 		MapUnit hero = Spawn(us, "Swordsman", from);
@@ -325,8 +382,8 @@ public class LeadersAndArmiesTest : IClassFixture<SaveGameFixture>, IDisposable 
 		Assert.False(swordsman.CanEnter(next));
 		Assert.DoesNotContain(UnitAction.Unload, army.GetAvailableActions());
 
-		// The army is as slow as its slowest unit.
-		Assert.Equal(1, army.MaxMovementPoints());
+		// Conquests adds one move to the slowest unit.
+		Assert.Equal(2, army.MaxMovementPoints());
 
 		await army.Move(city.location.DirectionTo(next));
 
@@ -442,28 +499,23 @@ public class LeadersAndArmiesTest : IClassFixture<SaveGameFixture>, IDisposable 
 		Assert.True(C7Engine.ChooseProducible.Score(city, us, armyType) > int.MinValue);
 	}
 
-	// "Increased Army Value": the Military Academy gives every army of its
-	// owner +25% attack and defense.
-	[Fact]
-	public void TheMilitaryAcademyMakesArmiesStronger() {
+	[Theory]
+	[InlineData(1, 3, 2, 3, 2)]
+	[InlineData(2, 4, 2, 4, 3)]
+	[InlineData(3, 4, 3, 5, 3)]
+	public void ArmyBonusUsesWholeFormation(int count, int attack, int defense, int improvedAttack, int improvedDefense) {
 		GiveCities(us, 1);
 		City city = us.cities[0];
-		MapUnit army = ArmyWith(city, "Swordsman");
+		MapUnit army = ArmyWith(city, Enumerable.Repeat("Swordsman", count).ToArray());
 		MapUnit member = army.ArmyMembers()[0];
 		MapUnit alone = Spawn(us, "Swordsman", city.location);
-		MapUnit enemy = Spawn(them, "Warrior", city.location.neighbors.Values.First(t => t.IsLand()));
+		Assert.Equal(attack, member.BaseCombatStrength(CombatRole.Attack));
+		Assert.Equal(defense, member.BaseCombatStrength(CombatRole.Defense));
 
-		Assert.DoesNotContain(MapUnit.ArmyValueBonus, member.ListStrengthBonusesVersus(enemy, CombatRole.Attack, null));
-
-		Building academy = gameData.Buildings.Find(b => b.HasWonderFlag(SaveBuilding.WonderFlag.IncreasedArmyValue));
-		Assert.Equal("Military Academy", academy.name);
-		city.AddBuilding(academy);
-
-		Assert.Contains(MapUnit.ArmyValueBonus, member.ListStrengthBonusesVersus(enemy, CombatRole.Attack, null));
-		Assert.Contains(MapUnit.ArmyValueBonus, member.ListStrengthBonusesVersus(enemy, CombatRole.Defense, null));
-		Assert.DoesNotContain(MapUnit.ArmyValueBonus, alone.ListStrengthBonusesVersus(enemy, CombatRole.Attack, null));
-		// The rivals' armies don't share it.
-		Assert.DoesNotContain(MapUnit.ArmyValueBonus, enemy.ListStrengthBonusesVersus(member, CombatRole.Defense, null));
+		city.AddBuilding(gameData.Buildings.Find(b => b.HasWonderFlag(SaveBuilding.WonderFlag.IncreasedArmyValue)));
+		Assert.Equal(improvedAttack, member.BaseCombatStrength(CombatRole.Attack));
+		Assert.Equal(improvedDefense, member.BaseCombatStrength(CombatRole.Defense));
+		Assert.Equal(3, alone.BaseCombatStrength(CombatRole.Attack));
 	}
 
 	// An army has a zone of control and exerts it with its strongest unit.
