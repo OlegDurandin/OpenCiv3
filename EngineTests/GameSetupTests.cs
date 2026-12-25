@@ -11,6 +11,48 @@ using Xunit;
 namespace EngineTests;
 
 public class GameSetupTests {
+	[Fact]
+	public void StandaloneGameLoadsWithoutConsoleStreams() {
+		GameMode.Config config = new("civ3", ["standalone"]);
+		var mode = new GameModeLoader(PathUtils.GameModesDir, config, enableIO: false).Load();
+
+		Assert.True(mode.textures.Item1.Globals.Get("io").IsNil());
+		Assert.Same(mode.textures.Item1, mode.audio.Item1);
+		Assert.NotEmpty(mode.GetSave().Civilizations);
+		Assert.True(mode.behaviors.ImportFunc<System.Func<int>>("gameplay.golden_age.duration")() > 0);
+	}
+
+	[Fact]
+	public void StandaloneTerrainMapperResolvesTileSpriteWithoutConsoleStreams() {
+		GameMode.Config config = new("civ3", ["standalone"]);
+		var mode = new GameModeLoader(PathUtils.GameModesDir, config, enableIO: false).Load();
+		var (script, textures) = mode.textures;
+		var terrain = textures.Get("terrain").Table.Get("base").Table;
+		var tile = new Tile(ID.None("tile")) { ExtraInfo = new() };
+
+		var sprite = script.Call(terrain.Get("map_object_to_sprite"), terrain, tile).Table;
+
+		Assert.Equal("Art/Terrain/xtgc.png", sprite.Get("path").String);
+	}
+
+	[Fact]
+	public void ClassicMediaReplacesStandaloneArtWithoutChangingSavedRules() {
+		GameMode.Config config = new("civ3", ["standalone"]);
+		var standalone = GameMode.Load(PathUtils.GameModesDir, config);
+		var classic = GameMode.Load(PathUtils.GameModesDir, new("civ3"));
+		var settler = new UnitPrototype { name = "Settler", shieldCost = 73 };
+		var game = new C7GameData.GameData(42) { gameModeConfig = config, unitPrototypes = [settler] };
+
+		standalone.ApplyUnitMedia(game);
+		Assert.Equal("Carthaginian Settler", settler.art.mainArt.defaultName);
+		classic.ApplyUnitMedia(game);
+		Assert.Equal("Settler", settler.art.mainArt.defaultName);
+		Assert.Same(config, game.gameModeConfig);
+		Assert.Equal(73, Assert.Single(game.unitPrototypes).shieldCost);
+		standalone.ApplyUnitMedia(game);
+		Assert.Equal("Carthaginian Settler", settler.art.mainArt.defaultName);
+	}
+
 	private static (SaveGame save, WorldCharacteristics wc) CreateTestWorld() {
 		GameMode.Config config = new("civ3");
 		SaveGame save = GameMode.Load(PathUtils.GameModesDir, config).GetSave();

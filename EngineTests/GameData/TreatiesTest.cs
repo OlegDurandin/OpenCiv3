@@ -191,6 +191,35 @@ public class TreatiesTest {
 	}
 
 	[Fact]
+	public void LockedAlliesStopPaymentsAndShipmentsTogetherButKeepTreaties() {
+		us.isHuman = true;
+		us.alliance = them.alliance = new Alliance(1, "League");
+		PlayerRelationship.RegisterMultiTurnDeal(us, them, MultiTurnDeal.DEFAULT_MUTUAL_PROTECTION_PACT);
+		PlayerRelationship.RegisterMultiTurnDeal(us, them, new MultiTurnDeal(DealType.DiplomaticAgreement,
+			DealSubType.RightOfPassage, DealDetails.Exchange));
+		PlayerRelationship.RegisterMultiTurnDeal(us, them, new MultiTurnDeal(DealType.Gold,
+			DealSubType.GoldPerTurn, DealDetails.Outbound, goldPerTurn: 7));
+		PlayerRelationship.RegisterMultiTurnDeal(them, us, new MultiTurnDeal(DealType.Luxury,
+			DealSubType.LuxuryPerTurn, DealDetails.Outbound, resourcePerTurn: "Wine"));
+
+		gameData.turn = 19;
+		Trade.ExpireDeals(gameData);
+		Assert.Equal(5, us.playerRelationships[them.id].multiTurnDeals.Count);
+		Assert.Equal(5, them.playerRelationships[us.id].multiTurnDeals.Count);
+		gameData.turn++;
+		Trade.ExpireDeals(gameData);
+		Trade.ExpireDeals(gameData);
+		foreach (var relation in new[] { us.playerRelationships[them.id], them.playerRelationships[us.id] }) {
+			Assert.Equal(3, relation.multiTurnDeals.Count);
+			Assert.Contains(relation.multiTurnDeals, d => d.dealSubType == DealSubType.Peace);
+			Assert.Contains(relation.multiTurnDeals, d => d.dealSubType == DealSubType.MutualProtectionPact);
+			Assert.Contains(relation.multiTurnDeals, d => d.dealSubType == DealSubType.RightOfPassage);
+		}
+		Assert.Equal(2, them.playerRelationships[us.id].dealsToRenew.Count);
+		EngineStorage.messagesToUI.Clear();
+	}
+
+	[Fact]
 	public void ARightOfPassageRunsUntilCancelledAndWarmsTheAIUp() {
 		Sign(new TradeOffer() { rightOfPassage = true });
 
@@ -408,10 +437,45 @@ public class TreatiesTest {
 
 		Assert.False(Treaties.AlliedAgainst(us, them, enemy));
 		Assert.False(Treaties.HasAllianceAgainst(them, enemy));
-		// +4 for the betrayal, +2 for the alliance and +3 for the common
-		// enemy that are gone.
-		Assert.Equal(before + 4 + 2 + 3, Points(them, us));
-		Assert.Equal(bystanderBefore + 1, Points(bystander, us));
+		// The alliance and common enemy bonuses are also gone.
+		Assert.Equal(before + 12 + 2 + 3, Points(them, us));
+		Assert.Equal(bystanderBefore + 2, Points(bystander, us));
+	}
+
+	[Theory]
+	[InlineData(true, 6, 2)]
+	[InlineData(false, 4, 1)]
+	public void OnlyAStagedInvasionCostsFuturePassage(bool inside, int victim, int witness) {
+		Sign(new TradeOffer { rightOfPassage = true });
+		if (inside) {
+			Arm(us, 1);
+			us.units.Single().location = new Tile(ID.FromString("tile-1")) { owningCity = new City { owner = them } };
+		}
+		us.DeclareWarOn(them, gameData.turn);
+		Assert.Equal(4 + victim, Points(them, us));
+		Assert.Equal(1 + witness, Points(bystander, us));
+		gameData.turn += Reputation.MarkFadesAfterTurns;
+		Reputation.DoTurn(gameData);
+		Assert.True(Reputation.TrustedWithCredit(us));
+		bystander.playerRelationships[us.id].attitudeMemory = -100;
+		Assert.Equal(inside, Treaties.Price(bystander, us, new TradeOffer { rightOfPassage = true }, gameData) == null);
+	}
+
+	[Theory]
+	[InlineData(0, 0, false)]
+	[InlineData(0, 1, true)]
+	[InlineData(2, 0, true)]
+	public void PassageReputationDependsOnStagedTroopsEvenWithoutATreaty(int attack, int defense, bool abuse) {
+		Arm(us, attack);
+		MapUnit unit = us.units.Single();
+		unit.unitType.defense = defense;
+		unit.location = new Tile(ID.FromString("tile-1")) { owningCity = new City { owner = them } };
+		us.DeclareWarOn(them, gameData.turn);
+
+		Assert.Equal(abuse, us.abusedRightOfPassage);
+		Assert.True(Reputation.TrustedWithCredit(us));
+		bystander.playerRelationships[us.id].attitudeMemory = -100;
+		Assert.Equal(abuse, Treaties.Price(bystander, us, new TradeOffer { rightOfPassage = true }, gameData) == null);
 	}
 
 	[Fact]

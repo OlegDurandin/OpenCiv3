@@ -125,7 +125,11 @@ public sealed class TimeOptions {
 	/// <param name="time"></param>
 	/// <returns></returns>
 	/// <exception cref="Exception"></exception>
-	public int GetTurnFromRaw(int time) {
+	public int GetTurnFromRaw(int time) =>
+		FindTurnFromRaw(time) ?? throw new Exception($"The current time {time} is unknown to us");
+
+	// Imported dates can predate a scenario or fall between two turns.
+	internal int? FindTurnFromRaw(int time) {
 		int current = GetStartingPoint();
 		int turn = 0;
 		var extra = 0;
@@ -141,7 +145,7 @@ public sealed class TimeOptions {
 			}
 		}
 
-		throw new Exception($"The current time {time} is unknown to us");
+		return null;
 	}
 
 	/// <summary>

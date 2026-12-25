@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using C7Engine;
+using C7Engine.Pathing;
 using C7GameData.AIData;
 
 namespace C7GameData;
@@ -26,6 +27,7 @@ public partial class MapUnit {
 
 		defensiveBombardsRemaining = 1;
 		hasAttackedThisTurn = false;
+		wonWithoutPromotion = false;
 		hasInterceptedThisTurn = false;
 	}
 
@@ -37,6 +39,9 @@ public partial class MapUnit {
 
 		// Disperse barb camp
 		EngineStorage.ReadGameData((gameData) => {
+			if (tile.personWorkingTile is CityResident worker)
+				worker.city.RelocateBlockedWorker(worker, gameData);
+
 			if (tile.HasBarbarianCamp() && !owner.isBarbarians) {
 				gameData.map.barbarianCamps.Remove(tile);
 				animate(MapUnit.AnimatedAction.VICTORY);
@@ -117,6 +122,19 @@ public partial class MapUnit {
 		sentry = SentryMode.None;
 	}
 
+	// A route may be stopped even after the last movement point was spent.
+	// Worker jobs have their own confirmation and progress handling.
+	public void CancelStandingOrders() {
+		if (WorkerJob != null) return;
+		Wake();
+		if (path?.PathLength() > 0) path = TilePath.NONE;
+		if (isAutomated) {
+			isAutomated = false;
+			automation = AutomationMode.None;
+			currentAI = null;
+		}
+	}
+
 	// Which automation the unit is under, so that a loaded game can give it
 	// its unit AI back (the AI itself isn't saved).
 	public enum AutomationMode {
@@ -190,9 +208,23 @@ public partial class MapUnit {
 	}
 
 	public async Task MoveAlongPath() {
+		if (path?.GroupId is Guid group && path.PathLength() > 0) {
+			await GroupMove.Continue(owner, group);
+			return;
+		}
 		while (movementPoints.canMove && path?.PathLength() > 0) {
+			// A group move must not become an attack or board a transport if
+			// the next square changes after the player confirmed the route.
+			if (path.PeacefulOnly && (!location.neighbors.ContainsValue(path.PeekNext())
+					|| !CanEnterPeacefully(path.PeekNext(), out var intent) || intent != Intent.MoveFreely)) {
+				path = TilePath.NONE;
+				break;
+			}
 			TileDirection dir = location.DirectionTo(path.Next());
-			await Move(dir, true); //TODO: don't wait on last move animation?
+			if (!await Move(dir, true)) {
+				path = TilePath.NONE;
+				break;
+			}
 		}
 	}
 
@@ -335,6 +367,13 @@ public partial class MapUnit {
 			}
 		}
 
+		await EnterTile(newLoc, dir, wait);
+		return true;
+	}
+
+	// A forced retreat uses normal tile entry, even for defenders who have
+	// already spent their movement. It cannot initiate a second battle.
+	private async Task EnterTile(Tile newLoc, TileDirection dir, bool wait) {
 		facingDirection = dir;
 		float movementCost = TilePath.GetMovementCost(this, location, dir, newLoc);
 		Tile previousTile = location;
@@ -383,8 +422,6 @@ public partial class MapUnit {
 		// We moved into a transport: assume transport pose after run animation
 		if (loadedOnUnitId != null)
 			ResetFacingDirection();
-
-		return true;
 	}
 
 	// An invisible unit shows itself to the side it attacks for the fight,
@@ -461,15 +498,8 @@ public partial class MapUnit {
 			attacker.SpendArmyMembersMoves();
 
 		// Defensive bombard
-		MapUnit defensiveBombarder = MapUnit.NONE;
-		double defensiveBombarderStrength = 0.0;
-		foreach (MapUnit candidate in defender.location.unitsOnTile.Where(u => u != defender && !u.IsInArmy() && !u.owner.IsAtPeaceWith(attacker.owner) && u.defensiveBombardsRemaining > 0)) {
-			double strength = candidate.StrengthVersus(attackerFighter, CombatRole.DefensiveBombard, defenderDefenseDirection);
-			if (strength > defensiveBombarderStrength) {
-				defensiveBombarder = candidate;
-				defensiveBombarderStrength = strength;
-			}
-		}
+		var (defensiveBombarder, defensiveBombarderStrength) = DefensiveFire(
+			defender, attackerFighter, defenderDefenseDirection, defender.location.unitsOnTile);
 		// In the original game, defensive bombard does not trigger against attackers with 1 HP. See:
 		// https://github.com/C7-Game/Prototype/pull/250#discussion_r893051111
 		if (defensiveBombarder != MapUnit.NONE && attacker.CombatHitPoints() > 1) {
@@ -530,7 +560,8 @@ public partial class MapUnit {
 					GameData.rng.NextDouble() < defender.RetreatChance(attacker, false)) {
 					TileDirection? away = defender.RetreatDirection(attackerAttackDirection);
 					if (away is TileDirection direction) {
-						await defender.Move(direction, true);
+						defender.Wake();
+						await defender.EnterTile(defender.location.neighbors[direction], direction, wait: true);
 						result = CombatResult.DefenderRetreated;
 						break;
 					}
@@ -558,7 +589,7 @@ public partial class MapUnit {
 
 		// Battles with a privateer are fought without a war, so they don't tire anyone of war.
 		if (result != CombatResult.Impossible && !attacker.owner.IsAtPeaceWith(defender.owner)) {
-			WarWeariness.OnBattle(attacker.owner, defender.owner);
+			WarWeariness.OnBattle(attacker.owner, defender.owner, result == CombatResult.AttackerKilled);
 		}
 
 		// Only kills count; retreats don't. The unit that fought last counts
@@ -582,7 +613,7 @@ public partial class MapUnit {
 					fighter.RollToPromote(dead);
 			} else {
 				// A leader can only come from a unit that was elite before the battle.
-				alive.RollForLeader(dead);
+				alive.RollForLeader(dead, defending: alive == defender);
 				alive.RollToPromote(dead);
 			}
 			await dead.animateAsync(MapUnit.AnimatedAction.DEATH);
@@ -650,6 +681,8 @@ public partial class MapUnit {
 		foreach (MapUnit mu in tile.unitsOnTile.Where(u => !u.IsCombatUnit() && !u.owner.IsAtPeaceWith(attacker.owner)).ToList()) {
 			// Await so each animation plays out, in order, before the unit is removed or changes hands.
 			await mu.animateAsync(canCapture ? MapUnit.AnimatedAction.CAPTURE : MapUnit.AnimatedAction.DEATH);
+
+			WarWeariness.OnLoss(mu.owner, attacker.owner);
 
 			// Settler case, make workers equal to population cost
 			if (canCapture && mu.unitType.isSettler) {

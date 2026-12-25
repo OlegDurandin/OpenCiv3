@@ -33,6 +33,21 @@ public class GameMode {
 	public (Script, Table) textures;
 	public (Script, Table) audio;
 
+	// Standalone games serialize replacement animation folders and icons.
+	// Keep the saved roster, upgrade paths and stats when changing the artwork.
+	public void ApplyUnitMedia(GameData game) {
+		var config = game.gameModeConfig;
+		if (config.baseModeDir != "civ3" || config.addonPaths.Any(addon => addon != "standalone")
+				|| !string.IsNullOrEmpty(game.scenarioSearchPath))
+			return;
+
+		foreach (var unit in game.unitPrototypes) {
+			var source = ruleset.UnitPrototypes.Find(candidate => candidate.name == unit.name);
+			if (source != null)
+				unit.art = source.art;
+		}
+	}
+
 	// Returns a deep copy of the ruleset
 	//
 	// We don't return the ruleset directly, since SaveGame is
@@ -56,8 +71,7 @@ public class GameMode {
 	// gameModesDir is a directory where game mode definitions are located.
 	// It is used as a prefix to paths specified in GameMode.Config
 	public static GameMode Load(string gameModesDir, Config config) {
-		return new GameModeLoader(gameModesDir, config).Load();
-
+		return new GameModeLoader(gameModesDir, config, enableIO: !OperatingSystem.IsIOS()).Load();
 	}
 }
 
@@ -77,8 +91,8 @@ internal class GameModeLoader {
 	GameMode.Config config;
 	string gameModesDir;
 
-	public GameModeLoader(string gameModesDir, GameMode.Config config) {
-		lua = ScriptInitializer.Initialize();
+	public GameModeLoader(string gameModesDir, GameMode.Config config, bool enableIO) {
+		lua = ScriptInitializer.Initialize(enableIO);
 		converter = new(lua);
 
 		this.config = config;
@@ -211,8 +225,13 @@ internal class ScriptInitializer {
 		RegisterTypes();
 	}
 
-	static public Script Initialize() {
-		Script script = new();
+	static public Script Initialize(bool enableIO) {
+		// MoonSharp opens stdin on creation of the io module. iPadOS has
+		// no console streams. The script loader still reads bundled files.
+		var modules = CoreModules.Preset_Default;
+		if (!enableIO)
+			modules &= ~CoreModules.IO;
+		Script script = new(modules);
 		RegisterEnums(script);
 		RegisterGlobals(script);
 		return script;
@@ -258,6 +277,14 @@ internal class ScriptInitializer {
 
 	static void RegisterGlobals(Script script) {
 		script.Globals["GAME_DATA"] = () => DynValue.FromObject(script, EngineStorage.gameData);
+
+		// NativeAOT doesn't expose Object.GetType to MoonSharp. Sprite mappers
+		// only need a type name, without reflecting over System.Type in Lua.
+		script.Globals["GAME_TYPE_NAME"] = DynValue.NewCallback((_, args) => {
+			var value = args[0];
+			var obj = value.Type == DataType.UserData ? value.UserData.Object : null;
+			return DynValue.NewString(obj?.GetType().Name ?? value.Type.ToString());
+		});
 
 		// RNG(n) returns an integer in [0, n) from the game's RNG. Gameplay
 		// scripts must use this instead of math.random, so that results stay

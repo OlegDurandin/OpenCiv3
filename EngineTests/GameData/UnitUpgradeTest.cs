@@ -176,6 +176,26 @@ public class UnitUpgradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void UpgradedEliteCanEarnAnotherLeaderAfterPromotion() {
+		city.AddBuilding(BuildingNamed("Barracks"));
+		Learn("Invention");
+		MapUnit archer = Spawn("Archer");
+		archer.experienceLevel = gameData.experienceLevels[^1];
+		archer.experienceLevelKey = archer.experienceLevel.key;
+		archer.hasProducedLeader = true;
+		archer.name = "Royal Guard";
+		archer.hitPointsRemaining = archer.maxHitPoints - 1;
+		Assert.True(UnitUpgrade.Upgrade(gameData, archer));
+		Assert.Equal("Royal Guard", archer.name);
+		Assert.Same(gameData.experienceLevels[^2], archer.experienceLevel);
+		Assert.Equal(archer.experienceLevel.key, archer.experienceLevelKey);
+		Assert.False(archer.hasProducedLeader);
+		Assert.Equal(archer.maxHitPoints - 1, archer.hitPointsRemaining);
+		Assert.True(archer.Promote());
+		Assert.Same(gameData.experienceLevels[^1], archer.experienceLevel);
+	}
+
+	[Fact]
 	public void NotWithoutTheGold() {
 		city.AddBuilding(BuildingNamed("Barracks"));
 		Learn("Invention");

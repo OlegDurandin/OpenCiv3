@@ -53,6 +53,10 @@ namespace C7GameData {
 		// unit has the Blitz ability.
 		public bool hasAttackedThisTurn;
 
+		// A victory without a promotion guarantees one on the next win
+		// in the same turn (CivFanatics Civ3 FAQ, "unit promotions").
+		internal bool wonWithoutPromotion;
+
 		public bool CanAttackThisTurn() {
 			return !hasAttackedThisTurn || unitType.blitz;
 		}
@@ -356,7 +360,7 @@ namespace C7GameData {
 					yield return sb;
 				}
 
-				if ((!role.Bombarding()) && (attackDirection is TileDirection dir) && location.HasRiverCrossing(dir.Reversed()))
+				if (role == CombatRole.Defense && (attackDirection is TileDirection dir) && location.HasRiverCrossing(dir.Reversed()))
 					yield return gD.riverCrossingBonus;
 
 				if (location.cityAtTile != null) {
@@ -422,22 +426,29 @@ namespace C7GameData {
 				promotionChance /= 2.0;
 			if (owner.IsMilitaristic())
 				promotionChance *= 2;
-			if (GameData.rng.NextDouble() < promotionChance) {
-				if (Promote()) {
-					string previousRank = Translation.Tr(EngineStorage.gameData.GetExperienceLevelBefore(this.experienceLevel).displayName);
-					string message = Translation.TrFormat("Our {0} {1} is now a {2}!", previousRank, Translation.Tr(this.name), Translation.Tr(this.experienceLevel.displayName));
-					new MsgShowTemporaryPopup(this.owner.id, message, this.location).send();
-					animate(AnimatedAction.VICTORY);
-				}
+			if (EngineStorage.gameData.GetExperienceLevelAfter(experienceLevel) == null)
+				return;
+
+			if (!wonWithoutPromotion && GameData.rng.NextDouble() >= promotionChance) {
+				wonWithoutPromotion = true;
+				return;
+			}
+			string previousRank = Translation.Tr(experienceLevel.displayName);
+			if (Promote()) {
+				string message = Translation.TrFormat("Our {0} {1} is now a {2}!", previousRank, Translation.Tr(this.name), Translation.Tr(this.experienceLevel.displayName));
+				new MsgShowTemporaryPopup(this.owner.id, message, this.location).send();
+				animate(AnimatedAction.VICTORY);
 			}
 		}
 
 		public bool Promote() {
 			ExperienceLevel nextLevel = EngineStorage.gameData.GetExperienceLevelAfter(experienceLevel);
 			if (nextLevel != null) {
+				int damage = maxHitPoints - hitPointsRemaining;
 				experienceLevelKey = nextLevel.key;
 				experienceLevel = nextLevel;
-				hitPointsRemaining++;
+				hitPointsRemaining = Math.Max(1, maxHitPoints - damage);
+				wonWithoutPromotion = false;
 				return true;
 			}
 
@@ -485,7 +496,7 @@ namespace C7GameData {
 			City city = location.cityAtTile;
 			bool inFriendlyCity = (city != null) && (city != City.NONE) && owner.IsAtPeaceWith(city.owner);
 			if (inFriendlyCity) {
-				if (city.owner == owner && CityCanRepair(city)) {
+				if (city.owner == owner && city.HasTrainingFacility(this)) {
 					return maxHitPoints;
 				}
 				return gD.healRateInCity;
@@ -504,14 +515,6 @@ namespace C7GameData {
 				return gD.healRateInNeutralField;
 			}
 			return gD.healRateInHostileField;
-		}
-
-		// Whether the city has a building that fully repairs this kind of unit.
-		private bool CityCanRepair(City city) {
-			return city.GetBuildings().Any(cb => !cb.building.IsObsolete(owner)
-				&& ((IsLandUnit() && cb.building.providesVeteranGroundUnits)
-					|| (IsWaterUnit() && cb.building.providesVeteranSeaUnits)
-					|| (IsAirUnit() && cb.building.providesVeteranAirUnits)));
 		}
 
 		public enum Intent {
@@ -583,6 +586,12 @@ namespace C7GameData {
 			var hasForeignCity = HasForeignCity(tile, unitOwner);
 			var isHumanOwner = this.owner.isHuman;
 			var isActiveTile = this.owner.tileKnowledge.isActiveTile(tile);
+
+			// A* probes many empty squares. Terrain and transport rules have
+			// already run, and there is nothing here to fight or negotiate with.
+			if (!isHumanOwner && tile.unitsOnTile.Count == 0
+					&& tile.cityAtTile == null && !tile.HasBarbarianCamp())
+				return Intent.MoveFreely;
 
 			if (isHumanOwner && !isActiveTile && hasForeignCity) {
 				return Intent.Disabled;
@@ -691,7 +700,7 @@ namespace C7GameData {
 		}
 
 		private bool CanBoardTransportOnTile(Tile tile) {
-			if (!IsLoadable())
+			if (!IsLoadable() || tile.unitsOnTile.Count == 0)
 				return false;
 
 			var availableTransports = tile.unitsOnTile.Where(u => u.CanTransport());
@@ -786,7 +795,7 @@ namespace C7GameData {
 		public bool IsEmpty() => unitType.capacity > 0 && FreeCapacity() == Capacity();
 		public bool IsFull() => unitType.capacity > 0 && FreeCapacity() <= 0;
 
-		private static bool HasHostileUnits(Tile tile, Player player) {
+		internal static bool HasHostileUnits(Tile tile, Player player) {
 			foreach (MapUnit other in tile.unitsOnTile) {
 				if (player != other.owner && AtWar(player, other.owner) && other.IsVisibleTo(player))
 					return true;
@@ -827,7 +836,7 @@ namespace C7GameData {
 
 		public int TurnsToCompleteTerraform(Terraform t) {
 			// Figure out how much work remains to do on this particular job.
-			int remainingTerraformCost = GetWorkerJobCost(location, t) - (int)this.SumWorkerProgress(location, t);
+			float remainingTerraformCost = GetWorkerJobCost(location, t) - SumWorkerProgress(location, t);
 
 			// Figure out how fast all of the wokers doing this particular
 			// terraform will work.

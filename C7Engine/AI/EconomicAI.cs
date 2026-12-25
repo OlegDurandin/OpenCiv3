@@ -89,13 +89,13 @@ internal static class EconomicAI {
 				if (cash < price) {
 					int term = Trade.DealDuration(game);
 					int perTurn = (price - cash + term - 1) / term;
-					if (!Reputation.TrustedWithCredit(payer) || perTurn > Trade.MaxGoldPerTurn(payer) / 2
-						|| perTurn * term > price) continue;
+					if (perTurn > Trade.MaxGoldPerTurn(payer) / 2 || perTurn * term > price) continue;
 					side.goldPerTurn = perTurn;
 					price -= perTurn * term;
 				}
 				if (price > 0) side.gold = price;
 			}
+			if (Reputation.RefusesCredit(buyer, payment, goods)) continue;
 			return (goods, payment);
 		}
 		return null;

@@ -153,6 +153,37 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 	}
 
 	[Fact]
+	public void ForeignLaborersObjectToWarWithTheirHomeUntilPeace() {
+		gameData.gameDifficulty.NumberOfCitizensBornContent = 6;
+		them.luxuryRate = 0;
+		Grow(target, us, 2);
+		Assert.Equal(2, Resistance.HomeCountryUnhappiness(target, gameData));
+		Assert.Equal(City.Mood.Unhappy, target.RecalculateCitizenMoods(gameData));
+		Assert.Equal(2, target.residents.Count(r => r.mood == CityResident.Mood.Unhappy));
+
+		PlayerRelationship.SignPeaceAfterWar(us, them, gameData);
+		Assert.Equal(0, Resistance.HomeCountryUnhappiness(target, gameData));
+		Assert.Equal(City.Mood.Happy, target.RecalculateCitizenMoods(gameData));
+		Assert.All(target.residents, r => Assert.Equal(CityResident.Mood.Content, r.mood));
+	}
+
+	[Fact]
+	public void OnlyLaborersWithALivingEnemyHomelandCount() {
+		var neutral = gameData.players.First(p => p != us && p != them && !p.isHuman && !p.isBarbarians);
+		Grow(target, neutral, 1);
+		Grow(target, us, 3);
+		var foreigners = target.residents.Where(r => r.nationality == us.civilization).ToList();
+		foreigners[0].isResisting = true;
+		foreigners[1].citizenType = gameData.citizenTypes.First(c => !c.IsDefaultCitizen);
+		Assert.Equal(1, Resistance.HomeCountryUnhappiness(target, gameData));
+		foreigners[2].nationality = them.civilization;
+		Assert.Equal(0, Resistance.HomeCountryUnhappiness(target, gameData));
+		foreigners[2].nationality = us.civilization;
+		us.defeated = true;
+		Assert.Equal(0, Resistance.HomeCountryUnhappiness(target, gameData));
+	}
+
+	[Fact]
 	public void ResistersNeitherEatNorCountForMoods() {
 		Grow(target, them, 3);
 		MakeResisters(target, 2);
@@ -177,6 +208,39 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 		Assert.Equal(size - 1, target.residents.Count);
 		Assert.Equal(0, target.ResisterCount());
+	}
+
+	[Theory]
+	[InlineData(0, 3)]
+	[InlineData(1, 2)]
+	[InlineData(2, 1)]
+	public void ScenarioControlsHowManyResistersOneGuardCanQuell(int rate, int remaining) {
+		CityInteractions.CaptureCity(us, target);
+		Grow(target, them, 2);
+		MakeResisters(target, 3);
+		Spawn(us, "Spearman", target.location);
+		gameData.gameDifficulty.MilitaryLaw = rate;
+		Roll(0.999);
+		Resistance.QuellResisters(target, gameData);
+		Assert.Equal(remaining, target.ResisterCount());
+	}
+
+	[Fact]
+	public void TroopsInPortMustDisembarkBeforeServingAsAGarrison() {
+		CityInteractions.CaptureCity(us, target);
+		MakeResisters(target, 1);
+		var ship = Spawn(us, "Galley", target.location);
+		var guard = Spawn(us, "Spearman", target.location);
+		guard.loadedOnUnitId = ship.id;
+		Roll(0.999);
+		Resistance.QuellResisters(target, gameData);
+		Assert.Equal(1, target.ResisterCount());
+		Assert.Equal(0, CultureFlip.Garrison(target));
+		Assert.Equal(0, target.MilitaryPoliceCount());
+		guard.loadedOnUnitId = null;
+		Resistance.QuellResisters(target, gameData);
+		Assert.Equal(0, target.ResisterCount());
+		Assert.Equal(1, CultureFlip.Garrison(target));
 	}
 
 	[Fact]
@@ -286,12 +350,12 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 	[Fact]
 	public void ResistersCountTwiceTowardsACultureFlip() {
-		Grow(target, us, 2);
+		gameData.rules.AllowCulturalConversions = true;
+		Grow(target, us, 1);
 		double before = CultureFlip.Chance(target, us);
-		MakeResisters(target, 1);
-		CityResident resister = target.residents.First(r => r.isResisting);
-		resister.nationality = us.civilization;
+		Assert.True(before > 0);
+		Resistance.StartResisting(target.residents.Single(r => r.nationality == us.civilization));
 
-		Assert.True(CultureFlip.Chance(target, us) > before);
+		Assert.Equal(2 * before, CultureFlip.Chance(target, us), 9);
 	}
 }

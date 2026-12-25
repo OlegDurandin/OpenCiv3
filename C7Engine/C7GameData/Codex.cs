@@ -59,6 +59,30 @@ namespace C7GameData {
 			return entry;
 		}
 
+		// Conquests splits the eight traits between both pages of one concept.
+		// Padded headings are parsed as bold text, unpadded ones as subheadings.
+		public string GetTraitText(Civilization.Trait trait, string translatedName) {
+			CodexEntry strengths = GetEntry("GCON_Strengths");
+			if (strengths == null) return null;
+			foreach (string page in new[] { strengths.Body, strengths.Description }) {
+				if (page == null) continue;
+				string[] paragraphs = page.Split("\n\n");
+				for (int i = 0; i + 1 < paragraphs.Length; i++) {
+					string heading = paragraphs[i].Trim();
+					if (heading.StartsWith("## "))
+						heading = heading[3..].Trim();
+					else if (heading.StartsWith("**") && heading.EndsWith("**") && heading.Length > 4)
+						heading = heading[2..^2].Trim();
+					else
+						continue;
+					if (heading.Equals(translatedName, StringComparison.OrdinalIgnoreCase)
+							|| heading.Equals(trait.ToString(), StringComparison.OrdinalIgnoreCase))
+						return paragraphs[i + 1].Trim();
+				}
+			}
+			return null;
+		}
+
 		private void ParseInto(string content) {
 			if (content is null) {
 				return;

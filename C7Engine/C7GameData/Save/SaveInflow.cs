@@ -12,10 +12,6 @@ public class SaveInflow {
 	public SaveInflow(Inflow inflow) {
 		this.name = inflow.name;
 		this.iconRowIndex = inflow.iconRowIndex;
-		this.localYield = inflow.localYield.ConvertAll(y => new SaveLocalYield(y.yieldType, GetYieldCalc(y.yieldType)));
-	}
-
-	public string GetYieldCalc(InflowYield yieldType) {
-		return $"inflows.result.{this.name}.{yieldType}".ToLower();
+		this.localYield = inflow.localYield.ConvertAll(y => new SaveLocalYield(y.yieldType, y.functionPath));
 	}
 }

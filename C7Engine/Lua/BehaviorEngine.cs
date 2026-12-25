@@ -15,7 +15,7 @@ namespace C7Engine.Lua;
 /// into C# delegates.
 public class BehaviorEngine {
 	static ILogger log = Log.ForContext<BehaviorEngine>();
-	Script script = new();
+	readonly Script script;
 	Table rules;
 
 	private Dictionary<string, Delegate> funcCache = new Dictionary<string, Delegate>();

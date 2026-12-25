@@ -3671,3 +3671,7 @@ msgstr "Предлагаю сделку, выгодную нам обоим."
 #: res://UIElements/Diplomacy/ProposalScreen.cs
 msgid "Our treasury holds {0} gold. After the trade we will have {1}."
 msgstr "Сейчас в казне {0} зол. После сделки останется {1}."
+
+#: res://UIElements/NewGame/PlayerSetup.cs
+msgid "Accelerated production"
+msgstr "Ускоренное производство"

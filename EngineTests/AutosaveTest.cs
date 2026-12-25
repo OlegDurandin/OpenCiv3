@@ -7,6 +7,91 @@ using Xunit;
 namespace EngineTests;
 
 public class AutosaveTest {
+	private static void WriteCheckpoint(string path, int turn) {
+		new SaveGame {
+			TurnNumber = turn,
+			Map = new SaveMap { tilesWide = 2, tilesTall = 1, tiles = [new SaveTile { baseTerrain = "grassland" }] },
+			Players = [new SavePlayer { human = true }]
+		}.Save(path, streamForIos: true);
+	}
+
+	[Fact]
+	public void ContinueRecoversInTheSameCampaignWithoutOverwritingBrokenFiles() {
+		var root = Directory.CreateTempSubdirectory();
+		try {
+			string folder = root.CreateSubdirectory("C7-one").FullName;
+			string older = Path.Combine(folder, Path.GetFileName(AutosaveName(40)));
+			string latest = Path.Combine(folder, Path.GetFileName(AutosaveName(41)));
+			string resume = Path.Combine(folder, "Resume.json");
+			WriteCheckpoint(older, 40);
+			File.WriteAllText(latest, "{}");
+			File.WriteAllText(resume, "{\"map\":");
+			WriteCheckpoint(Path.Combine(folder, "manual.json"), 92);
+			WriteCheckpoint(Path.Combine(root.CreateSubdirectory("C7-other").FullName, "Resume.json"), 55);
+			var restored = Autosave.ReadForContinue(root.FullName, resume);
+			Assert.Equal(older, restored.Path);
+			Assert.Equal(40, restored.Save.TurnNumber);
+			Assert.Equal("{\"map\":", File.ReadAllText(resume));
+			File.Delete(older);
+			Assert.Throws<InvalidDataException>(() => Autosave.ReadForContinue(root.FullName, resume));
+		} finally {
+			root.Delete(true);
+		}
+	}
+
+	[Fact]
+	public void ContinuePrefersResumeOnTieAndCanRecoverIfItDisappears() {
+		var root = Directory.CreateTempSubdirectory();
+		try {
+			string folder = root.CreateSubdirectory("C7-test").FullName;
+			string start = Path.Combine(folder, Path.GetFileName(AutosaveName(15)));
+			string resume = Path.Combine(folder, "Resume.json");
+			WriteCheckpoint(resume, 15);
+			WriteCheckpoint(start, 15);
+			File.SetLastWriteTimeUtc(start, File.GetLastWriteTimeUtc(resume));
+			Assert.Equal(resume, Autosave.LatestCheckpoint(root.FullName));
+			Assert.Equal(resume, Autosave.ReadForContinue(root.FullName, resume).Path);
+			File.Delete(resume);
+			Assert.Equal(start, Autosave.ReadForContinue(root.FullName, resume).Path);
+			WriteCheckpoint(Path.Combine(root.FullName, Path.GetFileName(AutosaveName(16))), 16);
+			string legacy = Path.Combine(root.FullName, "Resume.json");
+			File.WriteAllText(legacy, "null");
+			Assert.Throws<InvalidDataException>(() => Autosave.ReadForContinue(root.FullName, legacy));
+		} finally {
+			root.Delete(true);
+		}
+	}
+
+	[Fact]
+	public void ResumeFindsLatestCampaignAndKeepsLegacyAndOlderTurns() {
+		var root = Directory.CreateTempSubdirectory();
+		try {
+			Assert.Null(Autosave.LatestCheckpoint(root.FullName));
+			string legacy = Path.Combine(root.FullName, Path.GetFileName(AutosaveName(0)));
+			File.WriteAllText(legacy, "{}");
+			File.SetLastWriteTimeUtc(legacy, System.DateTime.UtcNow.AddDays(-2));
+			Assert.Equal(legacy, Autosave.LatestCheckpoint(root.FullName));
+			string first = Autosave.CampaignFolder(root.FullName, legacy, null);
+			string second = Autosave.CampaignFolder(root.FullName, null, null);
+			Assert.NotEqual(first, second);
+			Directory.CreateDirectory(first);
+			Directory.CreateDirectory(second);
+			string turn = Path.Combine(first, Path.GetFileName(AutosaveName(2)));
+			File.WriteAllText(turn, "{}");
+			File.SetLastWriteTimeUtc(turn, System.DateTime.UtcNow.AddDays(-1));
+			string resume = Path.Combine(first, "Resume.json");
+			File.WriteAllText(resume, "{}");
+			File.WriteAllText(Path.Combine(second, "Resume.json.tmp"), "");
+			Assert.Equal(resume, Autosave.LatestCheckpoint(root.FullName));
+			Assert.Equal(first, Autosave.CampaignFolder(root.FullName, resume, null));
+			Assert.NotEqual(first, Autosave.CampaignFolder(root.FullName, turn, null));
+			Assert.DoesNotContain(resume, Autosave.SelectFilesToPrune([turn, resume], 0));
+			Assert.True(File.Exists(legacy));
+		} finally {
+			root.Delete(true);
+		}
+	}
+
 	[Fact]
 	public void StartingOrRewindingACampaignCannotPruneAnotherGame() {
 		var root = Directory.CreateTempSubdirectory();

@@ -60,8 +60,7 @@ public static class NuclearStrike {
 	// Whether the target city's owner has Strategic Missile Defense.
 	public static bool IsDefended(Player attacker, Tile target) {
 		City city = target.cityAtTile;
-		return city != null && city.owner != attacker && city.owner.cities.Any(c => c.GetBuildings()
-			.Any(b => b.building.HasWonderFlag(Save.SaveBuilding.WonderFlag.DecreasesMissileSuccess)));
+		return city != null && city.owner != attacker && city.owner.OwnsBuilding(b => b.HasWonderFlag(Save.SaveBuilding.WonderFlag.DecreasesMissileSuccess));
 	}
 
 	public static async Task Launch(GameData gameData, MapUnit missile, Tile target, Random random) {
@@ -128,7 +127,7 @@ public static class NuclearStrike {
 			for (int i = 0; i < dead; i++) {
 				city.RemoveRandomCitizen();
 			}
-			foreach (CityBuilding building in city.GetBuildings().Where(b => !IsSpared(b.building)).ToList()) {
+			foreach (CityBuilding building in city.BombardableBuildings().ToList()) {
 				if (random.Next(100) >= BuildingSurvivalPercent) {
 					city.RemoveBuilding(building);
 				}
@@ -161,10 +160,6 @@ public static class NuclearStrike {
 			victim.EnsureRelationshipExists(attacker);
 			victim.playerRelationships[attacker.id].nukedUs = true;
 		}
-	}
-
-	private static bool IsSpared(Building building) {
-		return building.greatWonderProperties != null || building.isSmallWonder || building.isCenterOfEmpire;
 	}
 
 	private static void Tell(Player player, string message, Tile tile) {

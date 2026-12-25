@@ -29,6 +29,72 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 		this.fixture = fixture;
 	}
 
+	[Theory]
+	[InlineData("inflows.result.wealth.commerce")]
+	[InlineData("inflows.result.обогащение.commerce")]
+	public void LocalizedWealthRetainsItsLuaFunctionAcrossSaves(string path) {
+		var saved = new SaveInflow {
+			name = "Обогащение",
+			localYield = [new(InflowYield.commerce, path)]
+		};
+		var next = new SaveInflow(new Inflow(saved, fixture.behaviors));
+		Assert.Equal("Обогащение", next.name);
+		Assert.Equal("inflows.result.wealth.commerce", Assert.Single(next.localYield).yieldCalculation);
+		Assert.NotNull(new Inflow(next, fixture.behaviors).GetInflowYieldFunc(InflowYield.commerce));
+	}
+
+	[Fact]
+	public void BrokenCustomYieldDoesNotSilentlyTurnIntoWealth() {
+		var saved = new SaveInflow {
+			name = "Обогащение",
+			localYield = [new(InflowYield.commerce, "custom.missing")]
+		};
+		Assert.Throws<ArgumentException>(() => new Inflow(saved, fixture.behaviors));
+	}
+
+	[Fact]
+	public void IpadCheckpointCanReplaceAndReadADesktopSave() {
+		var save = fixture.standaloneSaveGame;
+		string path = Path.GetTempFileName();
+		try {
+			save.Save(path);
+			long size = new FileInfo(path).Length;
+			var expected = save.ToJson();
+			Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(expected, IosSaveJson.Read(path).ToJson()));
+			save.Save(path, streamForIos: true);
+			Assert.True(new FileInfo(path).Length < size);
+			Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(expected, SaveGame.LoadFromJSON(File.ReadAllText(path)).ToJson()));
+			Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(expected, IosSaveJson.Read(path).ToJson()));
+			File.WriteAllText(path, expected.ToJsonString(), System.Text.Encoding.Unicode);
+			Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(expected, IosSaveJson.Read(path).ToJson()));
+		} finally {
+			File.Delete(path);
+		}
+	}
+
+	[Fact]
+	public void IpadRiverFeaturesMatchEveryDesktopDirection() {
+		var tile = new Tile(ID.None("tile"));
+		var rivers = typeof(Tile).GetFields().Where(f => f.Name.StartsWith("river") && f.FieldType == typeof(bool));
+		foreach (var river in rivers) {
+			river.SetValue(tile, true);
+			var saved = new SaveTile();
+			saved.AddRiverFeatures(tile);
+			Assert.Equal(river.Name, Assert.Single(saved.features));
+			river.SetValue(tile, false);
+		}
+	}
+
+	[Fact]
+	public void NativeSaveFormatMatchesDesktop() {
+		var save = fixture.standaloneSaveGame;
+		var options = SaveJsonContext.CreateOptions();
+		var json = System.Text.Json.JsonSerializer.SerializeToNode(save, options);
+		Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(save.ToJson(), json));
+		var loaded = System.Text.Json.JsonSerializer.Deserialize<SaveGame>(json, options);
+		Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(save.ToJson(), loaded.ToJson()));
+	}
+
 	// be careful when using this, tests that use it might be using stale data,
 	// initialized from another unrelated test that ran before the test you are running now
 	private SaveGame GetSave(SaveType type) {
@@ -612,6 +678,19 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			Assert.Equal(game.WorldCharacteristics.temperature, gd.worldCharacteristics.temperature);
 			Assert.Equal(game.WorldCharacteristics.age, gd.worldCharacteristics.age);
 
+			if (name == "3 Fall of Rome.biq") {
+				Assert.Equal(34, gd.map.tiles.Count(t => t.HasFortress));
+				var colony = Assert.Single(gd.map.tiles, t => t.HasColony);
+				Assert.Equal(game.Players[5].id, colony.colonyOwner);
+			}
+			if (name == "9 WWII in the Pacific.biq") {
+				Assert.Equal(2, gd.map.tiles.Count(t => t.HasAirfield));
+				Assert.Equal(7, gd.map.tiles.Count(t => t.HasRadarTower));
+				Assert.Equal(4, game.Map.tiles.Count(t => t.overlays.Contains(Tile.TileOverlays.BARRICADE)));
+				Assert.Equal(game.Players[1].id, gd.map.tileAt(4, 40).airfieldOwner);
+				Assert.Equal(game.Players[2].id, gd.map.tileAt(80, 34).radarTowerOwner);
+			}
+
 			CheckPlayableCivs(name, game);
 			CheckAlliances(name, gd);
 			CheckStartingUnits(name, game);
@@ -729,6 +808,9 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 		}
 		// 6 Age of Discovery.biq
 		if (name.Equals("6 Age of Discovery.biq")) {
+			Assert.Equal(16, game.Rules.BuildingDefensiveBonus);
+			Assert.Equal(16, game.Rules.CitizenDefensiveBonus);
+			Assert.Contains(game.Buildings, b => b.civilopediaEntry == "BLDG_Trace_Italienne" && b.bombardDefense == 15);
 			Assert.True(game.Players.Count(p => p.isIncludedInGame) == 10);
 			Assert.True(game.Players.Count(p => p.canBePicked) == 8);
 			Assert.True(game.Players.Count == 10);
@@ -919,6 +1001,8 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 
 			Assert.True(usa.playerRelationships[japan.id].AtWar());
 			Assert.True(china.playerRelationships[japan.id].AtWar());
+			Assert.True(Treaties.HasEmbassy(usa, china));
+			Assert.True(Treaties.HasEmbassy(china, usa));
 
 			// The Allies win or lose together ("Coalition" victory type).
 			Assert.True(gd.victoryConditions.CoalitionVictory);

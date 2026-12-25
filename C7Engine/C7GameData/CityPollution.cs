@@ -43,7 +43,7 @@ public static class CityPollution {
 
 	// The city's pollution triangles.
 	public static int Points(City city, Rules rules) {
-		return Points(city, rules, city.GetBuildings().Select(b => b.building));
+		return Points(city, rules, city.ActiveBuildings());
 	}
 
 	// The city's pollution triangles if it had these buildings.

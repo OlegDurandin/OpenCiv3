@@ -308,6 +308,47 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void BarracksTrainRepairAndUpgradeOnlyWhileActive() {
+		City city = Found(human, "Fort");
+		var barracks = Named("Barracks");
+		barracks.requiredGovernment = gameData.governments.Single(g => g.name == "Republic");
+		barracks.renderedObsoleteBy = TechNamed("Flight");
+		city.AddBuilding(barracks);
+		void Check(bool active) {
+			city.AddUnit(gameData.unitPrototypes.Single(u => u.name == "Warrior"), gameData);
+			var unit = human.units.Last();
+			Assert.Equal(active, unit.experienceLevel != gameData.defaultExperienceLevel);
+			Assert.Equal(active, UnitUpgrade.HasUpgradeBuilding(city, unit));
+			Assert.Equal(active ? unit.maxHitPoints : gameData.healRateInCity, unit.HealRateAt(city.location));
+		}
+
+		human.government = gameData.governments.Single(g => g.name == "Despotism");
+		Check(false);
+		human.government = barracks.requiredGovernment;
+		Check(true);
+		human.knownTechs.Add(barracks.renderedObsoleteBy.id);
+		Check(false);
+		Assert.Contains(city.GetBuildings(), cb => cb.building == barracks);
+	}
+
+	[Fact]
+	public void InactiveFacilitiesStopServingAircraftAndPolluting() {
+		City city = Found(human, "Airfield");
+		var airport = Named("Airport");
+		airport.airPower = 8;
+		airport.pollution = 3;
+		airport.renderedObsoleteBy = TechNamed("Robotics");
+		city.AddBuilding(airport);
+		Assert.True(MapUnit.HasAirport(city));
+		Assert.Equal(10, C7Engine.AI.UnitAI.AirAI.AirRisk(rivals[0], city.location));
+		Assert.Equal(3, CityPollution.Points(city, gameData.rules));
+		human.knownTechs.Add(airport.renderedObsoleteBy.id);
+		Assert.False(MapUnit.HasAirport(city));
+		Assert.Equal(0, C7Engine.AI.UnitAI.AirAI.AirRisk(rivals[0], city.location));
+		Assert.Equal(0, CityPollution.Points(city, gameData.rules));
+	}
+
+	[Fact]
 	public void ObsoleteBuildingsStayInInventoryWithoutEconomicEffects() {
 		// Despotism can cancel the extra food on a two-food tile.
 		human.government = gameData.governments.Single(g => g.name == "Republic");

@@ -47,7 +47,16 @@ public class Inflow : IProducible {
 	public Inflow(SaveInflow saveInflow, BehaviorEngine luaRulesEngine) {
 		this.name = saveInflow.name;
 		this.iconRowIndex = saveInflow.iconRowIndex;
-		this.localYield = saveInflow.localYield.ConvertAll(y => new LocalYield(y.yieldType, luaRulesEngine, y.yieldCalculation));
+		this.localYield = saveInflow.localYield.ConvertAll(y => {
+			try {
+				return new LocalYield(y.yieldType, luaRulesEngine, y.yieldCalculation);
+			} catch (ArgumentException) when (saveInflow.localYield.Count == 1 && y.yieldType == InflowYield.commerce
+					&& string.Equals(y.yieldCalculation, $"inflows.result.{name}.commerce", StringComparison.OrdinalIgnoreCase)) {
+				// Older saves regenerated the Wealth hook from its localized display
+				// name. Prefer a working mod hook and repair only the broken form.
+				return new LocalYield(y.yieldType, luaRulesEngine, "inflows.result.wealth.commerce");
+			}
+		});
 	}
 
 	public Func<ScriptContext, int> GetInflowYieldFunc(InflowYield yieldType) {
@@ -68,11 +77,13 @@ public class Inflow : IProducible {
 
 public struct LocalYield {
 	public InflowYield yieldType { get; set; }
+	public readonly string functionPath;
 	public readonly Func<ScriptContext, int> yieldCalculation;
 
 	public LocalYield() { }
 	public LocalYield(InflowYield type, BehaviorEngine rulesEngine, string yieldCalculation = null) {
 		this.yieldType = type;
+		functionPath = yieldCalculation;
 		if (yieldCalculation != null) {
 			this.yieldCalculation = rulesEngine.ImportFunc<Func<ScriptContext, int>>(yieldCalculation);
 		}

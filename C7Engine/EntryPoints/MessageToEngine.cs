@@ -79,6 +79,12 @@ namespace C7Engine {
 		}
 	}
 
+	public class MsgMoveGroup(Player player, Pathing.GroupMove group, TilePath route) : MessageToEngine {
+		public override async void process() {
+			await group.Execute(player, route);
+		}
+	}
+
 	public class MsgBombard : MessageToEngine {
 		private ID unitID;
 		private readonly int tileX;
@@ -94,7 +100,7 @@ namespace C7Engine {
 		public override async void process() {
 			MapUnit unit = EngineStorage.gameData.GetUnit(unitID);
 			Tile tile = EngineStorage.gameData.map.tileAt(tileX, tileY);
-			if (unit == null || tile == null) return;
+			if (unit == null || tile == null || !unit.movementPoints.canMove || !unit.CanBombardTile(tile)) return;
 
 			await unit.Bombard(tile);
 		}
@@ -451,10 +457,17 @@ namespace C7Engine {
 	}
 
 	public class MsgEndTurn : MessageToEngine {
-		private ILogger log = Log.ForContext<MsgEndTurn>();
+		public string ResumeFolder { get; init; }
 
-		public override async void process() {
+		public override async void process() => await EndTurn();
+
+		internal Task EndTurn() {
 			Player controller = EngineStorage.gameData.GetPlayer(EngineStorage.uiControllerID);
+
+			// This message runs after preceding orders and their animations.
+			// Save before worker actions, ship losses or AI decisions mutate the turn.
+			if (ResumeFolder != null && controller.isHuman && !EngineStorage.HasPendingAnimations())
+				Autosave.Suspend(EngineStorage.gameData, ResumeFolder);
 
 			TurnHandling.OnEndTurn(controller);
 
@@ -463,7 +476,7 @@ namespace C7Engine {
 			controller.units.Sort((x, y) => x.IsBusy().CompareTo(y.IsBusy()));
 
 			controller.hasPlayedThisTurn = true;
-			await TurnHandling.AdvanceTurn();
+			return TurnHandling.AdvanceTurn();
 		}
 	}
 

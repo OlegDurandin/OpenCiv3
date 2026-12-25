@@ -233,7 +233,7 @@ public static class Espionage {
 		}
 		chance += Resistance.Opinion(gameData.rules, CultureFlip.TotalCulture(target), CultureFlip.TotalCulture(actor)).propagandaChance;
 		chance -= 5 * city.location.unitsOnTile.Count;
-		if (city.constructed_buildings.Any(b => b.building.resistantToPropaganda)) {
+		if (city.ActiveBuildings().Any(b => b.resistantToPropaganda)) {
 			chance -= 20;
 		}
 		if (city.IsCapital()) {
@@ -359,7 +359,7 @@ public static class Espionage {
 			return false;
 		}
 		log.Information($"{target} caught {actor}'s agents and declares war");
-		target.DeclareWarOn(actor, gameData.turn);
+		target.DeclareWarOn(actor, gameData.turn, provoked: true);
 		new MsgWarDeclarationNotification(target, actor).send();
 		return true;
 	}

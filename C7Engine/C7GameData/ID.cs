@@ -54,8 +54,8 @@ namespace C7GameData {
 			};
 		}
 
-		// c# string hash is based on value, not reference
-		public override int GetHashCode() => ToString().GetHashCode();
+		// Avoid formatting an ID for every dictionary lookup.
+		public override int GetHashCode() => HashCode.Combine(key, n);
 
 		public static bool operator ==(ID lhs, ID rhs) {
 			if (lhs is null && rhs is null) {

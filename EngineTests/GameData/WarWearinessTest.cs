@@ -53,81 +53,122 @@ public class WarWearinessTest {
 	}
 
 	[Fact]
-	public void AggressorAccumulatesPointsEachTurn() {
+	public void QuietWarDoesNotGrowAndEachSideCountsOnlyItsOwnIncursion() {
 		DeclareWar(us, them);
-
+		WarWeariness.AccumulateTurn(us, gameData);
+		Assert.Equal(0, OurRelationship.warWearinessPoints);
+		var tile = new Tile(ID.None("tile")) { owningCity = new City { owner = them } };
+		us.units.Add(new MapUnit(ID.FromString("unit-1")) { owner = us, location = tile });
+		us.units.Add(new MapUnit(ID.FromString("unit-2")) { owner = us, location = tile });
 		WarWeariness.AccumulateTurn(us, gameData);
 		WarWeariness.AccumulateTurn(them, gameData);
-
-		Assert.Equal(WarWeariness.POINTS_PER_TURN_AS_AGGRESSOR, OurRelationship.warWearinessPoints);
-		Assert.Equal(0, them.playerRelationships[us.id].warWearinessPoints);
+		Assert.Equal(1, OurRelationship.warWearinessPoints);
+		Assert.Equal(-30, them.playerRelationships[us.id].warWearinessPoints);
 	}
 
 	[Fact]
-	public void BattlesAddPointsToBothSides() {
+	public void DefendersPayForEveryBattleButAttackersOnlyForDefeat() {
 		DeclareWar(us, them);
-
-		WarWeariness.OnBattle(us, them);
-
-		Assert.Equal(WarWeariness.POINTS_PER_BATTLE, OurRelationship.warWearinessPoints);
-		Assert.Equal(WarWeariness.POINTS_PER_BATTLE, them.playerRelationships[us.id].warWearinessPoints);
-	}
-
-	[Fact]
-	public void BeingDeclaredOnHalvesPoints() {
-		DeclareWar(us, them);
-		them.playerRelationships[us.id].warWearinessPoints = 10;
-		PlayerRelationship.SignPeaceAfterWar(us, them, gameData);
-		them.playerRelationships[us.id].warWearinessPoints = 10;
-
-		DeclareWar(us, them);
-
-		Assert.Equal(5, them.playerRelationships[us.id].warWearinessPoints);
-	}
-
-	[Fact]
-	public void PeaceEndsWarWeariness() {
-		DeclareWar(us, them);
-		OurRelationship.warWearinessPoints = 50;
-
-		PlayerRelationship.SignPeaceAfterWar(us, them, gameData);
-
+		WarWeariness.OnBattle(us, them, false);
 		Assert.Equal(0, OurRelationship.warWearinessPoints);
-		Assert.Equal(0, WarWeariness.UnhappyPercent(us));
+		WarWeariness.OnBattle(us, them, true);
+		Assert.Equal(2, OurRelationship.warWearinessPoints);
+		Assert.Equal(-26, them.playerRelationships[us.id].warWearinessPoints);
 	}
 
 	[Fact]
-	public void PointsAboveToleranceMakeCitizensUnhappy() {
-		DeclareWar(us, them);
-		OurRelationship.warWearinessPoints = WarWeariness.TOLERATED_POINTS + 30;
-
-		Assert.Equal(30, WarWeariness.UnhappyPercent(us));
-		Assert.Equal(3, WarWeariness.UnhappyCitizens(MakeCity(citizens: 10)));
-	}
-
-	[Fact]
-	public void HighWarWearinessGovernmentDoublesTheEffect() {
-		DeclareWar(us, them);
-		us.government.warWeariness = 2;
-		OurRelationship.warWearinessPoints = WarWeariness.TOLERATED_POINTS + 30;
-
-		Assert.Equal(60, WarWeariness.UnhappyPercent(us));
-	}
-
-	[Fact]
-	public void GovernmentWithoutWarWearinessIsUnaffected() {
-		DeclareWar(us, them);
+	public void ADeclarationBoostsMoraleEvenUnderDespotismUnlessProvoked() {
+		var city = MakeCity(9);
 		us.government.warWeariness = 0;
-		OurRelationship.warWearinessPoints = 1000;
-
-		Assert.Equal(0, WarWeariness.UnhappyPercent(us));
+		DeclareWar(them, us);
+		Assert.Equal(2, WarWeariness.HappyCitizens(city));
+		PlayerRelationship.SignPeaceAfterWar(us, them, gameData);
+		Assert.Equal(0, WarWeariness.HappyCitizens(city));
+		PlayerRelationship.DeclareWar(them, us, false, 1, 5, provoked: true);
+		Assert.Equal(0, WarWeariness.HappyCitizens(city));
 	}
 
 	[Fact]
-	public void PoliceStationHalvesWarWeariness() {
+	public void PeaceStopsUnrestButAWarResumedTooSoonRestoresIt() {
 		DeclareWar(us, them);
-		OurRelationship.warWearinessPoints = WarWeariness.TOLERATED_POINTS + 40;
+		OurRelationship.warWearinessPoints = 121;
+		PlayerRelationship.SignPeaceAfterWar(us, them, gameData);
+		Assert.Equal(0, WarWeariness.UnhappyPercent(us));
+		WarWeariness.AccumulateTurn(us, gameData);
+		Assert.Equal(113, OurRelationship.warWearinessPoints);
+		DeclareWar(them, us);
+		Assert.Equal(83, OurRelationship.warWearinessPoints);
+		Assert.Equal(50, WarWeariness.UnhappyPercent(us));
+	}
 
-		Assert.Equal(2, WarWeariness.UnhappyCitizens(MakeCity(citizens: 10, policeStation: true)));
+	[Theory]
+	[InlineData(0, 130, 0)]
+	[InlineData(1, 30, 0)]
+	[InlineData(1, 31, 25)]
+	[InlineData(1, 60, 25)]
+	[InlineData(1, 61, 50)]
+	[InlineData(1, 91, 50)]
+	[InlineData(1, 120, 50)]
+	[InlineData(1, 121, 100)]
+	[InlineData(2, 31, 50)]
+	[InlineData(2, 61, 100)]
+	public void GovernmentThresholds(int level, int points, int percent) {
+		DeclareWar(us, them);
+		us.government.warWeariness = level;
+		OurRelationship.warWearinessPoints = points;
+		Assert.Equal(percent, WarWeariness.UnhappyPercent(us));
+		Assert.Equal(10 * percent / 100, WarWeariness.UnhappyCitizens(MakeCity(10)));
+	}
+
+	[Fact]
+	public void SeparateFrontsRoundBeforeTheyAreAdded() {
+		var third = MakePlayer("third", 3, 0);
+		gameData.players.Add(third);
+		us.EnsureRelationshipExists(third);
+		DeclareWar(us, them);
+		DeclareWar(us, third);
+		OurRelationship.warWearinessPoints = us.playerRelationships[third.id].warWearinessPoints = 30;
+		var city = MakeCity(7);
+		Assert.Equal(0, WarWeariness.UnhappyCitizens(city));
+		WarWeariness.OnLoss(us, third);
+		WarWeariness.OnLoss(us, them);
+		Assert.Equal(2, WarWeariness.UnhappyCitizens(city));
+		Assert.Equal(25, WarWeariness.UnhappyPercent(us, OurRelationship));
+	}
+
+	[Fact]
+	public void PoliceStationRelievesAQuarterOfTheCity() {
+		DeclareWar(us, them);
+		OurRelationship.warWearinessPoints = 121;
+		Assert.Equal(6, WarWeariness.UnhappyCitizens(MakeCity(8, policeStation: true)));
+	}
+
+	[Fact]
+	public void LargeCityLossCrossesTheFirstThresholdOnePointSooner() {
+		DeclareWar(us, them);
+		WarWeariness.OnCityLost(MakeCity(1), them);
+		Assert.Equal(16, OurRelationship.warWearinessPoints);
+		WarWeariness.OnCityLost(MakeCity(2), them);
+		Assert.Equal(33, OurRelationship.warWearinessPoints);
+	}
+
+	[Fact]
+	public void HighWearinessCanForceAnarchyOncePerTransition() {
+		DeclareWar(us, them);
+		MakeCity(8);
+		us.civilization.traits.Add(Civilization.Trait.Religious);
+		us.government.warWeariness = 2;
+		var anarchy = new Government { name = "Anarchy", transitionType = true };
+		gameData.governments.Add(anarchy);
+		OurRelationship.warWearinessPoints = 90;
+		Assert.False(WarWeariness.WouldRevolt(us, us.government));
+		OurRelationship.warWearinessPoints = 92;
+		WarWeariness.AccumulateTurn(us, gameData);
+		Assert.Same(anarchy, us.government);
+		int end = gameData.turn + 2;
+		Assert.Equal(end, us.inAnarchyUntilTurn);
+		++gameData.turn;
+		WarWeariness.AccumulateTurn(us, gameData);
+		Assert.Equal(end, us.inAnarchyUntilTurn);
 	}
 }

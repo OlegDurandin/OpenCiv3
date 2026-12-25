@@ -120,6 +120,37 @@ public class Terraform {
 		}
 	}
 
+	public readonly record struct TileOutput(int Food, int Shields, int Commerce);
+	public readonly record struct YieldPreview(TileOutput Before, TileOutput After, TerrainType Terrain);
+
+	// Show the square's output at current rates, not a projected city budget.
+	// Never run completion scripts here: they can award shields, update fog
+	// of war, or mutate the trade network even when passed a copied tile.
+	public YieldPreview? PreviewYields(Player player, Tile tile) {
+		if (Improvement == null && dataSource.Effects.Count == 0) return null;
+		Tile preview = tile.PreviewImprovement(Improvement);
+		foreach (string effect in dataSource.Effects) {
+			switch (effect) {
+				case "terraforms.effects.clear_forest":
+				case "terraforms.effects.clear_wetlands":
+					preview.ClearTerrainOverlay();
+					break;
+				case "terraforms.effects.clear_damage":
+					var pollution = preview.overlays.GetImprovements().FirstOrDefault(i => i.key == Tile.TileOverlays.POLLUTION);
+					if (pollution != null) preview.overlays.terrainImprovementByLayer.Remove(pollution.layer);
+					break;
+				default:
+					return null; // No prediction for unknown scenario scripts.
+			}
+		}
+
+		var city = tile.cityAtTile ?? tile.personWorkingTile?.city ?? tile.owningCity;
+		TileOutput Output(Tile t) => city?.owner == player
+			? new(t.FoodYield(city).yield, t.ProductionYield(city).yield, t.CommerceYield(city).yield)
+			: new(t.FoodYield(player).yield, t.ProductionYield(player).yield, t.CommerceYield(player).yield);
+		return new YieldPreview(Output(tile), Output(preview), preview.overlayTerrainType);
+	}
+
 	public int CalculateAIScore(Player player, Tile tile) {
 		ScriptContext context = new(player, tile, this);
 		if (Improvement?.layer == TerrainImprovement.Layer.ResourceDevelopment) {

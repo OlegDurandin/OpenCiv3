@@ -59,6 +59,62 @@ public class LosingCapitalTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void CompletingThePalaceMovesTheCenterAndRecalculatesRemoteLosses() {
+		City old = Found("Old", 0);
+		City next = Found("New", 10);
+		City third = Found("Third", 5);
+		old.perPlayerCulture[player] = 90;
+		var forbidden = gameData.Buildings.Single(b => b.name == "Forbidden Palace");
+		third.AddBuilding(forbidden);
+		player.government = gameData.governments.Single(g => g.name == "Despotism");
+		if (Palace.requiredTech != null)
+			player.knownTechs.Add(Palace.requiredTech.id);
+		Assert.True(Palace.CanProduce(next, []));
+		next.SetItemBeingProduced(Palace);
+		Assert.False(Palace.CanProduce(third, []));
+		Assert.True(next.corruption > 0);
+		next.SetStoredShields(player.ShieldCost(Palace));
+		next.HandleCityProduction(gameData);
+
+		Assert.Same(next, Assert.Single(player.cities, c => c.IsCapital()));
+		Assert.DoesNotContain(old.constructed_buildings, b => b.building.isCenterOfEmpire);
+		Assert.Equal(90, old.GetCulture());
+		Assert.Contains(third, player.citiesWithCorruptionWonders);
+		Assert.DoesNotContain(old, player.citiesWithCorruptionWonders);
+		Assert.Equal(0, next.rankIndex);
+		Assert.Equal(0, next.corruption);
+		Assert.True(old.corruption > 0);
+		Assert.True(gameData.GetTradeNetwork().ConnectedToCapital(player, next));
+
+		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
+		var capital = loaded.players.Single(p => p.id == player.id).cities.Single(c => c.IsCapital());
+		Assert.Equal(next.id, capital.id);
+		Assert.Contains(capital.constructed_buildings, b => b.building.isCenterOfEmpire);
+	}
+
+	[Fact]
+	public void EqualDistanceRanksUseFoundingTurnThenCityIdEvenAfterTransfer() {
+		City capital = Found("Capital", 0);
+		var sites = gameData.map.tiles.Where(t => t.IsLand() && t.IsAllowCities() && !t.HasCity()
+				&& t.unitsOnTile.Count == 0 && t.DistanceTo(capital.location) >= 4)
+			.GroupBy(t => t.RankDistanceTo(capital.location))
+			.First(g => g.Any(t => t.DistanceTo(g.First()) >= 4));
+		var first = CityInteractions.BuildCity(sites.First(), player, "First");
+		var last = CityInteractions.BuildCity(sites.First(t => t.DistanceTo(first.location) >= 4), player, "Last");
+		first.foundedTurn = 5;
+		last.foundedTurn = 2;
+		player.DoCorruptionCalculations(gameData);
+		Assert.Equal(1, last.rankIndex);
+		Assert.Equal(2, first.rankIndex);
+
+		first.foundedTurn = last.foundedTurn;
+		player.cities.Reverse();
+		player.DoCorruptionCalculations(gameData);
+		Assert.Equal(1, first.rankIndex);
+		Assert.Equal(2, last.rankIndex);
+	}
+
+	[Fact]
 	public void DestroyingAnotherCityLeavesTheCapitalAlone() {
 		City capital = Found("Capital", 0);
 		City other = Found("Other", 3);

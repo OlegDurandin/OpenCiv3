@@ -32,7 +32,10 @@ namespace C7GameData.Save {
 	public class SaveGame {
 
 		private static JsonSerializerOptions JsonOptions {
-			get => new JsonSerializerOptions {
+			get => OperatingSystem.IsIOS() ? IosSaveJson.Options
+				: !System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported
+				? SaveJsonContext.CreateOptions()
+				: new JsonSerializerOptions {
 				PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
 				// Pretty print during development; may change this for production
 				WriteIndented = true,
@@ -122,15 +125,6 @@ namespace C7GameData.Save {
 			}
 
 			return save;
-		}
-
-		private void populateGameDataTileUnitsAndCities(GameData data) {
-			foreach (Tile tile in data.map.tiles) {
-				tile.unitsOnTile = data.mapUnits.Where(unit => unit.location == tile).ToList();
-				var city = data.cities.Find(city => city.location == tile);
-				if (city != null)
-					tile.cityAtTile = city;
-			}
 		}
 
 		public GameData ToGameData(BehaviorEngine behaviors) {
@@ -454,9 +448,6 @@ namespace C7GameData.Save {
 				city.ToCity(data.map, data.players, data.unitPrototypes, Civilizations, data.Buildings, CitizenTypes, data.Inflows)
 			);
 
-			// add references to map tiles after units and cities are defined
-			populateGameDataTileUnitsAndCities(data);
-
 			// Once cities are known, players can reference cities.
 			data.players.ForEach(player => {
 				player.cities = data.cities.Where(city => city.owner.id == player.id).ToList();
@@ -599,12 +590,18 @@ namespace C7GameData.Save {
 
 		public GameMode.Config GameModeConfig = new("civ3");
 
-		public void Save(string path) {
-			byte[] json = JsonSerializer.SerializeToUtf8Bytes(this, JsonOptions);
+		public void Save(string path) => Save(path, OperatingSystem.IsIOS());
+
+		internal void Save(string path, bool streamForIos) {
 			// Keep the previous save intact if writing the replacement fails.
 			string temp = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)), Path.GetRandomFileName());
 			try {
-				File.WriteAllBytes(temp, json);
+				if (streamForIos) {
+					using var file = File.Create(temp);
+					JsonSerializer.Serialize(file, this, IosSaveJson.Options);
+				} else {
+					File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(this, JsonOptions));
+				}
 				File.Move(temp, path, overwrite: true);
 			} finally {
 				File.Delete(temp);
@@ -618,15 +615,18 @@ namespace C7GameData.Save {
 		}
 
 		public static SaveGame Load(string path, Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath) {
-			SaveGame result = LoadFromJSON(File.ReadAllText(path));
-
-			// This lambda has side effects in the Game.cs code.
-			if (result.ScenarioSearchPath?.Count() > 0) {
-				string pediaIconsPath = getPediaIconsPath(result.ScenarioSearchPath);
-				result.Codex = new Codex(getCivilopediaTextPath(result.ScenarioSearchPath));
-				result.pediaIcons = new PediaIcons(pediaIconsPath);
-			}
+			SaveGame result = OperatingSystem.IsIOS() ? IosSaveJson.Read(path) : LoadFromJSON(File.ReadAllText(path));
+			result.LoadScenarioMedia(getPediaIconsPath, getCivilopediaTextPath);
 			return result;
+		}
+
+		public void LoadScenarioMedia(Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath) {
+			// This lambda has side effects in the Game.cs code.
+			if (ScenarioSearchPath?.Count() > 0) {
+				string pediaIconsPath = getPediaIconsPath(ScenarioSearchPath);
+				Codex = new Codex(getCivilopediaTextPath(ScenarioSearchPath));
+				pediaIcons = new PediaIcons(pediaIconsPath);
+			}
 		}
 
 		internal static SaveGame LoadFromJSON(string json) {

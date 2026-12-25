@@ -53,6 +53,14 @@ public partial class MapUnit {
 		}
 		Tile tile = location;
 		TerrainImprovement destroyed = PillageTarget(tile);
+		DestroyImprovement(tile, destroyed);
+		NotifyImprovementLoss(tile);
+		movementPoints.skipTurn();
+		Log.ForContext<MapUnit>().Information($"{this} pillages the {destroyed.key} at {tile}");
+		return true;
+	}
+
+	private static void DestroyImprovement(Tile tile, TerrainImprovement destroyed) {
 		tile.overlays.Remove(destroyed);
 		tile.overlays.Add(destroyed.upgradesFrom);
 		if (destroyed.key is Tile.TileOverlays.OUTPOST or Tile.TileOverlays.RADAR_TOWER) {
@@ -60,15 +68,15 @@ public partial class MapUnit {
 		} else if (destroyed.layer == Layer.Holdings) {
 			tile.ClearHoldingsOwner();
 		}
-		movementPoints.skipTurn();
-		Log.ForContext<MapUnit>().Information($"{this} pillages the {destroyed.key} at {tile}");
+	}
 
+	private void NotifyImprovementLoss(Tile tile) {
+		WarWeariness.OnLoss(tile.OwningPlayer(), owner);
 		// Mines and irrigation change what the square yields, roads the trade
 		// network; everyone watching sees the square as it now is.
 		EngineStorage.gameData.InvalidateCachedTradeNetwork();
 		foreach (Player player in EngineStorage.gameData.players.Where(p => p.tileKnowledge.isActiveTile(tile))) {
 			player.tileKnowledge.TileSeen(tile);
 		}
-		return true;
 	}
 }

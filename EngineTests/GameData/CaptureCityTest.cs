@@ -50,6 +50,41 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 		}
 	}
 
+	[Theory]
+	[InlineData("conquest")]
+	[InlineData("trade")]
+	[InlineData("flip")]
+	public void TransferReleasesOuterRingsAndReassignsWorkersAfterTheBorderShrinks(string method) {
+		Found(victim, "Capital", 12);
+		Found(attacker, "Home");
+		var city = Found(victim, "Cultural center", 6);
+		city.perPlayerCulture[victim] = 1000;
+		gameData.UpdateTileOwners();
+		var outer = city.GetTilesWithinBorders().First(t => t.owningCity == city
+			&& t.RankDistanceTo(city.location) >= 3 && t.IsLand()
+			&& victim.cities.All(c => c == city || t.RankDistanceTo(c.location) > 2));
+		var worker = city.residents.Single();
+		var field = city.GetWorkableTiles().First(t => t.RankDistanceTo(city.location) == 2 && t.IsLand());
+		worker.tileWorked.personWorkingTile = null;
+		worker.tileWorked = field;
+		field.personWorkingTile = worker;
+
+		switch (method) {
+			case "trade": CityInteractions.TradeCity(city, attacker); break;
+			case "flip": CityInteractions.FlipCity(city, attacker); break;
+			case "conquest": CityInteractions.CaptureCity(attacker, city); break;
+		}
+
+		Assert.Same(attacker, city.owner);
+		Assert.NotSame(city, outer.owningCity);
+		Assert.NotSame(city, field.owningCity);
+		Assert.Null(field.personWorkingTile);
+		Assert.Contains(worker.tileWorked, city.GetWorkableTiles());
+		Assert.Same(worker, worker.tileWorked.personWorkingTile);
+		Assert.Same(victim.civilization, worker.nationality);
+		Assert.Equal(1000, city.GetCultureFor(victim));
+	}
+
 	private static void WithoutCulture(City city) {
 		foreach (Player player in city.perPlayerCulture.Keys.ToList()) {
 			city.perPlayerCulture[player] = 0;

@@ -163,7 +163,7 @@ namespace C7GameData {
 
 		public ExperienceLevel GetExperienceLevelAfter(ExperienceLevel experienceLevel) {
 			int n = experienceLevels.IndexOf(experienceLevel);
-			if (n + 1 < experienceLevels.Count)
+			if (n >= 0 && n + 1 < experienceLevels.Count)
 				return experienceLevels[n + 1];
 			return null;
 		}
@@ -176,9 +176,10 @@ namespace C7GameData {
 
 		// Players are in an active locked war (can't make peace)
 		private bool AreAlliancesInLockedWar(Alliance one, Alliance other) {
+			if (one == null || other == null) return false;
+			if (one.additionalEnemies?.Contains(other.index) == true || other.additionalEnemies?.Contains(one.index) == true) return true;
 			return allianceWars.Any(
-				kvp => (one != null && other != null) &&
-					((kvp.Key.name == one.name && kvp.Value.name == other.name)
+				kvp => ((kvp.Key.name == one.name && kvp.Value.name == other.name)
 					|| (kvp.Key.name == other.name && kvp.Value.name == one.name)));
 		}
 		public bool AreInLockedWar(Player one, Player other) {
@@ -197,6 +198,9 @@ namespace C7GameData {
 		// popGoodyHuts: whether huts now inside a civ's borders are consumed,
 		// which shouldn't happen when merely loading a game.
 		public void UpdateTileOwners(bool popGoodyHuts = true) {
+			// A border sweep changes claims, but not terrain or units. Remember
+			// discoveries separately for each side of a disputed border.
+			Dictionary<Player, HashSet<Tile>> observed = new();
 			foreach (City city in cities) {
 				if (city.residents.Count == 0) {
 					continue; // skip destroyed cities
@@ -209,12 +213,14 @@ namespace C7GameData {
 					// that conflict.
 					if (t.owningCity != null && ResolveTileOwnershipConflict(t.owningCity, city, t, out City winnerCity)) {
 						t.owningCity = winnerCity;
-						t.owningCity.owner.tileKnowledge.AddTileToKnown(t, recomputeActiveTiles: false);
-						continue;
+					} else {
+						t.owningCity = city;
 					}
 
-					t.owningCity = city;
-					t.owningCity.owner.tileKnowledge.AddTileToKnown(t, recomputeActiveTiles: false);
+					var owner = t.owningCity.owner;
+					if (!observed.TryGetValue(owner, out var seen))
+						observed.Add(owner, seen = new());
+					owner.tileKnowledge.ObserveBorder(t, seen);
 				}
 			}
 
@@ -222,7 +228,8 @@ namespace C7GameData {
 				player.tileKnowledge.RecomputeActiveTiles();
 				player.UpdateResourcesInBorders(map.tiles.Where(t => t.owningCity?.owner == player));
 
-				foreach (Tile t in player.tileKnowledge.knownTiles.Where(t => t.owningCity == null && t.GetEdgeNeighbors().Any(e => e.owningCity != null)).ToList()) {
+				foreach (Tile t in player.tileKnowledge.knownTiles.Where(t => t.owningCity == null &&
+					HasOwnedEdge(t)).ToList()) {
 					// Law VII
 					TryResolveOpposingNeighbors(t, TileDirection.NORTHWEST, TileDirection.SOUTHEAST);
 					if (t.owningCity != null) continue;
@@ -234,6 +241,15 @@ namespace C7GameData {
 			if (popGoodyHuts) {
 				PopGoodyHutsInsideBorders();
 			}
+		}
+
+		// Expanding borders may inspect the entire known world for every
+		// player. Only the result of the edge test is needed, not an array.
+		internal static bool HasOwnedEdge(Tile tile) {
+			bool Owned(TileDirection direction) =>
+				tile.neighbors.TryGetValue(direction, out var neighbor) && neighbor.owningCity != null;
+			return Owned(TileDirection.NORTHEAST) || Owned(TileDirection.NORTHWEST)
+				|| Owned(TileDirection.SOUTHEAST) || Owned(TileDirection.SOUTHWEST);
 		}
 
 		// A hut inside a civ's borders is consumed by that civ, as if one of
@@ -265,10 +281,11 @@ namespace C7GameData {
 			winnerCity.owner.tileKnowledge.AddTileToKnown(t, recomputeActiveTiles: true);
 		}
 
-		public void UpdateTileOwnersOnCityDestruction(City city) {
+		public void UpdateTileOwnersOnCityDestruction(City city, List<Tile> previousBorders = null) {
 			city.location.owningCity = null;
 
-			var borderTiles = city.GetTilesWithinBorders();
+			// A transfer can shrink the cultural radius by several rings.
+			var borderTiles = previousBorders ?? city.GetTilesWithinBorders();
 			var borderTileIds = borderTiles.Select(x => x.Id).ToHashSet();
 
 			foreach (Tile tile in borderTiles) {
@@ -471,25 +488,23 @@ namespace C7GameData {
 			int knownCivsThatKnowTheTech = 0;
 			int civsLeft = 0;
 			foreach (Player p in players) {
+				if (p.isBarbarians || p.defeated)
+					continue;
 				if (player.playerRelationships.ContainsKey(p.id) && p.knownTechs.Contains(tech.id)) {
 					++knownCivsThatKnowTheTech;
 				}
-				if (!p.isBarbarians && !p.defeated) {
-					++civsLeft;
-				}
+				++civsLeft;
 			}
 
 			int difficultyFactor = player.isHuman ? gameDifficulty.HumanCostFactor : gameDifficulty.AiCostFactor;
-			float knowledgeFactor = 1.0f - knownCivsThatKnowTheTech / (civsLeft * 1.75f);
-			float researchCost = map.techRate * 10 * tech.Cost  * knowledgeFactor/ (difficultyFactor * 10);
-
-			// Only include the progress factor if this is the tech actively
-			// being researched.
-			if (player.currentlyResearchedTech == tech.id) {
-				researchCost -= player.beakers;
-			}
-
-			return (int)Math.Max(Math.Floor(researchCost), 0);
+			// Each bracket in the formula truncates separately.
+			int divisor = Math.Max(1, civsLeft * 7 / 4);
+			long discounted = 10L * tech.Cost * (divisor - knownCivsThatKnowTheTech) / divisor;
+			int factor = difficultyFactor > 0 ? difficultyFactor : 10;
+			int cost = (int)(map.techRate * discounted / (10L * factor));
+			if (rules?.FastProduction == true && tech.Cost > 0)
+				cost = Math.Max(1, cost / 2);
+			return Math.Max(0, cost - (player.currentlyResearchedTech == tech.id ? player.beakers : 0));
 		}
 
 		public TradeNetwork GetTradeNetwork() {

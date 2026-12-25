@@ -173,7 +173,7 @@ public static class Treaties {
 		return us != them && !us.defeated && !them.defeated && !us.isBarbarians && !them.isBarbarians
 			&& !game.AreInLockedPeace(us, them)
 			&& PlayerRelationship.TryGetRelationship(us, them, out var relation) && !relation.AtWar()
-			&& AgreementsBrokenByWar(us, them, game.turn, false) == 0
+			&& BreachesOnWar(us, them, game.turn, false).Count == 0
 			&& !relation.multiTurnDeals.Any(d => d.TurnsRemaining(game.turn) > 0);
 	}
 
@@ -207,7 +207,7 @@ public static class Treaties {
 			}
 		}
 		if (broken) {
-			Attitude.OnAgreementBroken(canceller, partner, gameData.players);
+			Attitude.OnAgreementBroken(canceller, partner, agreement.dealSubType, gameData.players);
 			Reputation.OnWordBroken(canceller, $"cancelled its {agreement.dealSubType} with {partner} early");
 		}
 		if (agreement.dealSubType == DealSubType.TradeEmbargo) {
@@ -329,25 +329,23 @@ public static class Treaties {
 		}
 	}
 
-	// The agreements in force between the two that a war between them
-	// would break.
-	public static int AgreementsBrokenByWar(Player aggressor, Player defender, int currentTurn, bool sneakAttack) {
-		if (!PlayerRelationship.TryGetRelationship(aggressor, defender, out PlayerRelationship r)) {
-			return 0;
-		}
-		int broken = 0;
-		// A peace signed after a war holds for a while; one from the first
-		// meeting has no end, and breaking it is no betrayal.
-		if (r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.Peace && d.TurnsRemaining(currentTurn) > 0)) {
-			broken++;
-		}
-		if (r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.RightOfPassage)) {
-			// Using a right of passage to slip troops in is worse still.
-			broken += sneakAttack ? 2 : 1;
-		}
-		broken += r.multiTurnDeals.Count(d => d.dealSubType == DealSubType.MutualProtectionPact);
-		broken += r.multiTurnDeals.Count(d => d.dealSubType == DealSubType.MilitaryAlliance);
-		return broken;
+	// Evaluate before war removes the deals. Alliance betrayal and marching
+	// in under a right of passage carry distinct penalties (PTW attitude study).
+	internal readonly record struct WarBreaches(int Count, int Alliances, bool PassageAbuse) {
+		public int VictimPenalty => 4 * Count + 8 * Alliances + (PassageAbuse ? 2 : 0);
+		public int WitnessPenalty => Count + Alliances + (PassageAbuse ? 1 : 0);
+	}
+
+	internal static WarBreaches BreachesOnWar(Player aggressor, Player defender, int currentTurn, bool sneakAttack) {
+		if (!PlayerRelationship.TryGetRelationship(aggressor, defender, out PlayerRelationship r))
+			return default;
+
+		var deals = r.multiTurnDeals;
+		bool truce = deals.Any(d => d.dealSubType == DealSubType.Peace && d.TurnsRemaining(currentTurn) > 0);
+		bool passage = deals.Any(d => d.dealSubType == DealSubType.RightOfPassage);
+		int alliances = deals.Count(d => d.dealSubType == DealSubType.MilitaryAlliance && d.TurnsRemaining(currentTurn) > 0);
+		int pacts = deals.Count(d => d.dealSubType == DealSubType.MutualProtectionPact);
+		return new WarBreaches((truce ? 1 : 0) + (passage ? 1 : 0) + alliances + pacts, alliances, passage && sneakAttack);
 	}
 
 	// Those with a pact with the victim go to war with the aggressor.
@@ -408,7 +406,7 @@ public static class Treaties {
 		int price = 0;
 
 		if (offer.rightOfPassage) {
-			if (hostile) {
+			if (hostile || other.abusedRightOfPassage) {
 				return null;
 			}
 			price += friendly ? 0 : k / 2;

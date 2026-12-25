@@ -147,6 +147,97 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public async Task SurplusSettlerJoinsTownWithoutTakingItsGarrison() {
+		var settler = Spawn(us, "Settler", home.location);
+		Spawn(us, "Settler", rear.location);
+		Spawn(us, "Settler", rear.location);
+		var guard = home.location.unitsOnTile.First(u => u.CanDefendOnLand());
+		int population = home.residents.Count;
+		Assert.True(await SettlementAI.TryRecover(settler));
+		Assert.DoesNotContain(settler, us.units);
+		Assert.Equal(population + settler.unitType.populationCost, home.residents.Count);
+		Assert.Contains(guard, home.location.unitsOnTile);
+	}
+
+	[Fact]
+	public void WaitingSettlersRecheckDistanceReservationsAndDiscoveries() {
+		var first = Spawn(us, "Settler", home.location);
+		var second = Spawn(us, "Settler", rear.location);
+		var known = us.tileKnowledge.knownTiles;
+		known.Clear();
+		known.UnionWith(game.map.tiles.Where(t => t.continent == home.location.continent));
+		var waiting = new SettlerLocationAI.WaitingSettlers(us);
+		void CheckOrders(City city) {
+			var fresh = new SettlerLocationAI.WaitingSettlers(us);
+			Assert.Equal(fresh.Available(city.location).ToList(), waiting.Available(city.location).ToList());
+			Assert.Equal(ChooseProducible.NumberOfReachableOpenCitySpots(city, fresh),
+				ChooseProducible.NumberOfReachableOpenCitySpots(city, waiting));
+		}
+		CheckOrders(home);
+		Tile best = SettlerLocationAI.FindSettlerLocation(home.location, us);
+		Assert.NotSame(Tile.NONE, best);
+		Assert.Same(best, waiting.Find(home.location));
+		var plan = new SettlerAI(new SettlerAIData { destination = best });
+		first.currentAI = plan;
+		CheckOrders(rear);
+		Assert.DoesNotContain(waiting.Available(home.location), pair => pair.Key == best);
+		Assert.True(plan.WaitsForEscort(first));
+		Assert.NotSame(best, waiting.Find(home.location));
+		Assert.Same(SettlerLocationAI.FindSettlerLocation(rear.location, us), waiting.Find(rear.location));
+
+		plan.data.escort = second;
+		Assert.False(plan.WaitsForEscort(first));
+		first.currentAI = null;
+		CheckOrders(home);
+		Assert.Same(best, waiting.Find(home.location));
+		known.Clear();
+		Assert.Same(Tile.NONE, waiting.Find(home.location));
+		known.Add(best);
+		Assert.Same(best, waiting.Find(home.location));
+		plan.data.escort = null;
+		plan.data.destination = first.location;
+		Assert.False(plan.WaitsForEscort(first));
+		plan.data.goal = SettlerAIData.SettlerGoal.JOIN_CITY;
+		plan.data.destination = rear.location;
+		Assert.False(plan.WaitsForEscort(first));
+	}
+
+	[Fact]
+	public void IpadSettlementReservationsRespectCoastsAndMapEdges() {
+		var inland = Spawn(us, "Settler", home.location);
+		var destination = game.map.tiles.First(t => t.IsLand() && t.NeighborsWater());
+		inland.currentAI = new SettlerAI(new SettlerAIData { destination = destination });
+		var landing = Spawn(us, "Settler", rear.location);
+		landing.settlementTarget = game.map.tiles.First(t => t.XCoordinate == 0);
+		var expected = destination.GetLandNeighbors().SelectMany(t => t.GetLandNeighbors())
+			.Concat(destination.GetLandNeighbors()).Append(destination).ToHashSet();
+		expected.UnionWith(game.map.tiles.Where(t => landing.settlementTarget.DistanceTo(t) <= 2));
+		var actual = SettlerLocationAI.ReservedSites([inland, landing]);
+		actual.Remove(Tile.NONE);
+		Assert.True(expected.SetEquals(actual));
+	}
+
+	[Fact]
+	public void IpadBorderCandidatesMatchEdgeNeighbors() {
+		foreach (var t in game.map.tiles)
+			Assert.Equal(t.GetEdgeNeighbors().Any(e => e.owningCity != null), C7GameData.GameData.HasOwnedEdge(t));
+	}
+
+	[Fact]
+	public void IpadCampSearchKeepsKnownReachableCampsInDiscoveryOrder() {
+		var unit = Spawn(us, "Warrior", home.location);
+		var camp = new TerrainImprovement(Tile.TileOverlays.BARBARIAN_CAMP, TerrainImprovement.Layer.BarbarianCamp);
+		var known = us.tileKnowledge.knownTiles;
+		known.Clear();
+		foreach (int distance in new[] { 2, -2, 1, 4 }) {
+			Offset(distance).overlays.Add(camp);
+			known.Add(Offset(distance));
+		}
+		Offset(-1).overlays.Add(camp);
+		Assert.Equal(new[] { Offset(2), Offset(-2), Offset(1) }, PlayerAI.NearbyCamps(unit, us));
+	}
+
+	[Fact]
 	public void VolunteerReliefRequiresSharedIntelligenceAndCostsDefenderNothing() {
 		City allyBase = SetUpIntervention();
 		Assert.False(other.tileKnowledge.isTileKnown(objective.location));

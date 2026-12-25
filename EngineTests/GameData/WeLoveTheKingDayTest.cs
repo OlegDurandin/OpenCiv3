@@ -119,6 +119,44 @@ public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
 		Assert.True(far.waste < corruption);
 	}
 
+	[Theory]
+	[InlineData(0)]
+	[InlineData(50)]
+	[InlineData(100)]
+	public void ScenarioScalesCityLossesIncludingCelebrations(int percent) {
+		BuildCityAtDistance(0, "Capital");
+		City far = BuildCityAtDistance(8, "Faraway");
+		far.celebratingWeLoveTheKingDay = true;
+		gameData.gameDifficulty.CorruptionPercentage = 100;
+		human.DoCorruptionCalculations(gameData);
+		float normal = far.corruption;
+		float waste = far.waste;
+		Assert.InRange(normal, 0.001f, 0.89f);
+		Assert.True(waste > 0 && waste < normal);
+
+		gameData.gameDifficulty.CorruptionPercentage = percent;
+		human.DoCorruptionCalculations(gameData);
+		float scale = percent / 100f;
+		Assert.Equal(normal * scale, far.corruption, 5);
+		Assert.Equal(waste * scale, far.waste, 5);
+		if (scale == 0) {
+			Assert.Equal(0, far.CurrentProductionYield().corrupt);
+			Assert.Equal(0, far.CurrentCommerceYieldRaw().corrupted);
+		}
+	}
+
+	[Theory]
+	[InlineData(3, .5f, 1)]
+	[InlineData(5, .5f, 2)]
+	[InlineData(10, .25f, 7)]
+	[InlineData(1, .9f, 1)]
+	[InlineData(0, .9f, 0)]
+	public void RoundedLossesPreserveTotalAndMinimum(int total, float rate, int expected) {
+		var output = new CorruptableValue(total, rate);
+		Assert.Equal(expected, output.useful);
+		Assert.Equal(total, output.useful + output.corrupt);
+	}
+
 	[Fact]
 	public void CelebrationIsSaved() {
 		City city = BuildCityAtDistance(0, "Partytown");

@@ -16,7 +16,33 @@ namespace C7GameData {
 		private Dictionary<ID, ICollection<string>> knownTerrainImprovements { get; set; } = new();
 		public IReadOnlyDictionary<ID, ICollection<string>> KnownTerrainImprovements => knownTerrainImprovements;
 		public HashSet<Tile> borderTiles { get; private set; } = new();
-		public HashSet<Tile> activeTiles = new HashSet<Tile>();
+		private readonly HashSet<Tile> visible = new();
+		private bool batchingMoves;
+		private bool sightPending;
+		public HashSet<Tile> activeTiles {
+			get {
+				if (sightPending) RecomputeActiveTiles();
+				return visible;
+			}
+		}
+
+		// During an AI movement phase, several steps may pass before
+		// anyone asks what this player sees. Discoveries and map memory
+		// still update at every step. Flush before any visibility query
+		// and when returning control, including an early exit.
+		internal System.IDisposable BatchAiMoves() => new SightBatch(this);
+
+		private sealed class SightBatch : System.IDisposable {
+			private readonly TileKnowledge knowledge;
+			internal SightBatch(TileKnowledge knowledge) {
+				this.knowledge = knowledge;
+				knowledge.batchingMoves = true;
+			}
+			public void Dispose() {
+				knowledge.batchingMoves = false;
+				if (knowledge.sightPending) knowledge.RecomputeActiveTiles();
+			}
+		}
 
 		// Has this player explored all known ocean tiles?
 		// TODO: this should be split out for coast/ocean
@@ -31,6 +57,19 @@ namespace C7GameData {
 
 			if (recomputeActiveTiles) {
 				RecomputeActiveTiles();
+			}
+		}
+
+		internal void ObserveBorder(Tile location, HashSet<Tile> seen) {
+			knownTiles.Add(location);
+			borderTiles.Remove(location);
+			// Keep the normal line of sight for sentries, radar and outposts.
+			if (_player.HasUnitsOnTile(location) || location.IsOutpostOf(_player)) {
+				foreach (var tile in GetTilesVisibleFrom(location))
+					if (seen.Add(tile)) Discover(tile);
+			} else if (location.IsOwnedByPlayer(_player)) {
+				foreach (var tile in location.neighbors.Values)
+					if (seen.Add(tile)) Discover(tile);
 			}
 		}
 
@@ -53,25 +92,22 @@ namespace C7GameData {
 			// 	System.Console.WriteLine($"10k runs took: {stopwatch.ElapsedMilliseconds} milliseconds");
 			// }
 
-			foreach (Tile t in GetTilesVisibleFrom(location)) {
-				knownTiles.Add(t);
-				borderTiles.Remove(t);
-
-				TileSeen(t);
-
-				foreach (Tile border in t.neighbors.Values) {
-					if (border == Tile.NONE) {
-						continue;
-					}
-					if (!knownTiles.Contains(border)) {
-						borderTiles.Add(border);
-					}
-				}
-			}
+			foreach (Tile t in GetTilesVisibleFrom(location))
+				Discover(t);
 
 			if (recomputeActiveTiles) {
-				RecomputeActiveTiles();
+				if (batchingMoves) sightPending = true;
+				else RecomputeActiveTiles();
 			}
+		}
+
+		private void Discover(Tile tile) {
+			knownTiles.Add(tile);
+			borderTiles.Remove(tile);
+			TileSeen(tile);
+			foreach (Tile border in tile.neighbors.Values)
+				if (border != Tile.NONE && !knownTiles.Contains(border))
+					borderTiles.Add(border);
 		}
 
 		// Learns the given tiles from another civ's map, with the terrain
@@ -126,9 +162,14 @@ namespace C7GameData {
 		}
 
 		public List<Tile> GetTilesVisibleToUnit(Tile unitLocation) {
+			HashSet<Tile> result = [];
+			AddUnitSight(unitLocation, result);
+			return [.. result];
+		}
+
+		private static void AddUnitSight(Tile unitLocation, HashSet<Tile> result) {
 			// TODO: Make visibility configurable in game rules
 			// Space for current tile, 8 inner ring tiles, 16 outer ring tiles
-			HashSet<Tile> result = [];
 			result.Add(unitLocation);
 			int unitHeight = unitLocation.overlayTerrainType.height;
 
@@ -140,7 +181,7 @@ namespace C7GameData {
 			var anyRadarUnits = unitLocation.unitsOnTile.Any(u => u.unitType.hasRadar);
 			if (anyRadarUnits) {
 				result.UnionWith(unitLocation.GetTilesWithinTileSquare(rules.RadarTileVisibility).Where(Tile.IsTileValid));
-				return [.. result];
+				return;
 			}
 
 			foreach (var (innerTileDirection, innerRingNeighbor) in unitLocation.neighbors) {
@@ -212,7 +253,6 @@ namespace C7GameData {
 					}
 				}
 			}
-			return [.. result];
 		}
 
 		public bool isTileKnown(Tile t) {
@@ -257,11 +297,29 @@ namespace C7GameData {
 			RecomputeActiveTiles();
 		}
 
+		// An AI turn may rebuild sight once per unit. Most known squares
+		// contribute nothing. Preserve the discovery order used by AI tie
+		// breaks and accumulate directly into the existing set.
 		public void RecomputeActiveTiles() {
-			activeTiles.Clear();
-			activeTiles.UnionWith(reconTiles);
-			foreach (Tile t in knownTiles) {
-				activeTiles.UnionWith(GetTilesVisibleFrom(t));
+			sightPending = false;
+			visible.Clear();
+			visible.UnionWith(reconTiles);
+			foreach (Tile tile in knownTiles) {
+				bool occupied = false;
+				foreach (var unit in tile.unitsOnTile) {
+					if (unit.owner != _player) continue;
+					occupied = true;
+					break;
+				}
+				if (occupied) {
+					AddUnitSight(tile, visible);
+				} else if (tile.IsOwnedByPlayer(_player)) {
+					foreach (Tile neighbor in tile.neighbors.Values)
+						visible.Add(neighbor);
+				}
+				// Avoid looking up overlays on every tile of the explored map.
+				if (tile.outpostOwner == _player.id && tile.IsOutpostOf(_player))
+					visible.UnionWith(Installations.SeenFromOutpost(_player, tile));
 			}
 		}
 

@@ -75,6 +75,83 @@ public class InstallationsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void IpadOverlappingBordersKeepDiscoveryOrderAndRadarSight() {
+		var reference = new TileKnowledge(human);
+		var batched = new TileKnowledge(human);
+		var seen = new System.Collections.Generic.HashSet<Tile>();
+		Spawn(human, "Warrior", home.location).unitType.hasRadar = true;
+		var claims = home.GetTilesWithinBorders();
+		foreach (var tile in claims.Concat(claims.AsEnumerable().Reverse())) {
+			reference.AddTileToKnown(tile, false);
+			batched.ObserveBorder(tile, seen);
+		}
+		Assert.Equal(reference.knownTiles.ToList(), batched.knownTiles.ToList());
+		Assert.Equal(reference.borderTiles.ToList(), batched.borderTiles.ToList());
+		Assert.Equal(reference.KnownTerrainImprovements.Keys.ToList(), batched.KnownTerrainImprovements.Keys.ToList());
+		foreach (var (id, improvements) in reference.KnownTerrainImprovements)
+			Assert.Equal(improvements.ToList(), batched.KnownTerrainImprovements[id].ToList());
+	}
+
+	[Fact]
+	public void IPadMovesShareSightScansButDiscoverTilesAndRefreshOnDemand() {
+		var sight = rival.tileKnowledge;
+		var first = Neutral(6);
+		var second = Neutral(8);
+		var third = Neutral(10);
+		var scout = Spawn(rival, "Warrior", first);
+		sight.knownTiles.Clear();
+		sight.RecomputeActiveTiles();
+		var original = sight.activeTiles;
+
+		void MoveTo(Tile target) {
+			scout.location.unitsOnTile.Remove(scout);
+			scout.location = target;
+			target.unitsOnTile.Add(scout);
+			sight.AddTileToKnown(target, true);
+		}
+
+		using (sight.BatchAiMoves()) {
+			sight.AddTileToKnown(first, true);
+			Assert.True(sight.isTileKnown(first));
+			Assert.DoesNotContain(first, original);
+			Assert.True(sight.isActiveTile(first));
+			Assert.Contains(first, original);
+			MoveTo(second);
+			Assert.Contains(second, sight.activeTiles);
+			MoveTo(third);
+			Assert.True(sight.isTileKnown(third));
+		}
+		Assert.Contains(third, original);
+		var afterMoves = original.ToList();
+		sight.RecomputeActiveTiles();
+		Assert.Equal(afterMoves, sight.activeTiles.ToList());
+	}
+
+	[Fact]
+	public void IpadSightPreservesTileOrderAcrossReconRadarAndOutpostLoss() {
+		Learn(human, "Masonry");
+		var site = Neutral(4, Terrain("grassland"));
+		Build(Outpost, site);
+		var scout = Spawn(human, "Warrior", Neutral(6));
+		Spawn(rival, "Warrior", Neutral(7));
+		var sight = human.tileKnowledge;
+		sight.knownTiles.UnionWith(gameData.map.tiles);
+		void Compare() {
+			var expected = sight.reconTiles.Concat(sight.knownTiles.SelectMany(sight.GetTilesVisibleFrom)).Distinct().ToList();
+			sight.RecomputeActiveTiles();
+			Assert.Equal(expected, sight.activeTiles.ToList());
+		}
+		Compare();
+		scout.unitType.hasRadar = true;
+		sight.RevealByAir([Neutral(9)]);
+		Compare();
+		sight.EndRecon();
+		site.outpostOwner = rival.id;
+		scout.location.unitsOnTile.Remove(scout);
+		Compare();
+	}
+
+	[Fact]
 	public void TheRulesComeFromTheBiq() {
 		Assert.Contains(Outpost, Proto("Worker").terraformActions);
 		Assert.Contains(RadarTower, Proto("Worker").terraformActions);

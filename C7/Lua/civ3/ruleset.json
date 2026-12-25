@@ -9097,6 +9097,7 @@
     {
       "name": "Walls",
       "civilopediaEntry": "BLDG_Walls",
+      "bombardDefense": 8,
       "shieldCost": 20,
       "populationCost": 0,
       "requiredTech": "tech-2",
@@ -13058,6 +13059,8 @@
     "forestValueInShields": 10,
     "citizenValueInShields": 20,
     "turnPenaltyForEachHurrySacrifice": 20,
+    "buildingDefensiveBonus": 16,
+    "citizenDefensiveBonus": 16,
     "maximumLevel1CitySize": 6,
     "maximumLevel2CitySize": 12,
     "capitalNeighborDistance": 8,

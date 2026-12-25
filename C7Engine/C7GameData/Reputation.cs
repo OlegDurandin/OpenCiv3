@@ -12,8 +12,8 @@ namespace C7GameData;
 // marks are only partially erased over long periods of keeping one's word.
 //
 // The rest is our model, after what players report of Civ3: the leaders no
-// longer take payments over time (gold per turn, resources) from a civ
-// with a black mark, only what it pays at once. Breaking one's word means
+// longer advance goods against promises from an unreliable partner.
+// Breaking one's word means
 // declaring war while agreements or per-turn deals with the victim are in
 // force, cancelling an agreement before its term, a separate peace that
 // breaks an alliance, or failing to pay the gold per turn one owes. A mark
@@ -49,10 +49,14 @@ public static class Reputation {
 	// Payments over time in the offer: gold per turn and resources.
 	public static bool IsCredit(TradeOffer offer) => offer.goldPerTurn is > 0 || offer.resources.Count > 0;
 
-	// Whether the AI refuses the other's offer because it pays over time and
-	// the other can't be trusted to keep paying.
-	public static bool RefusesCredit(Player other, TradeOffer otherGives) {
-		return !TrustedWithCredit(other) && IsCredit(otherGives);
+	// A resource export always risks the supplier's reputation. Paying
+	// installments for ongoing imports leaves no up-front goods at risk.
+	// https://civfanatics.com/civ3/strategy/game-mechanics/trading-reputation/
+	public static bool RefusesCredit(Player other, TradeOffer otherGives, TradeOffer aiGives) {
+		if (TrustedWithCredit(other)) return false;
+		if (otherGives.partOfPeaceTreaty || aiGives.partOfPeaceTreaty) return IsCredit(otherGives);
+		return otherGives.resources.Count > 0
+			|| (otherGives.goldPerTurn > 0 && aiGives.HasUpfrontGoods());
 	}
 
 	// Whether a war the aggressor declares on the defender breaks its word:

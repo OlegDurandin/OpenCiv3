@@ -111,6 +111,7 @@ namespace C7GameData {
 		// Like combatDefenseBonus, but against naval / air units.
 		// TODO: Wire these up to actual combat mechanics
 		public StrengthBonus? navalDefenseBonus;
+		public int bombardDefense;
 		public int navalBombardDefense;
 		public int navalPower;
 		public int airPower;
@@ -131,7 +132,7 @@ namespace C7GameData {
 		// city's total pollution value, and implement them.
 		public int pollution;
 
-		// Only used by the AI when scoring what to build (ChooseProducible). The
+		// Training facilities also repair and upgrade units. The
 		// veteran unit effect itself is implemented through
 		// onFinishedUnitProduction, which City.AddUnit applies to new units.
 		public bool providesVeteranGroundUnits;
@@ -246,6 +247,8 @@ namespace C7GameData {
 			allowsCitySize3 = building.flags.Contains(SaveBuilding.Flag.AllowsCitySize3);
 			doublesCityGrowthRate = building.flags.Contains(SaveBuilding.Flag.DoublesCityGrowthRate);
 			providesWalls = building.flags.Contains(SaveBuilding.Flag.ProvidesWalls);
+			// Older saves only recorded the walls flag.
+			bombardDefense = building.bombardDefense == 0 && providesWalls ? 8 : building.bombardDefense;
 			onlyUsefulInTowns = building.flags.Contains(SaveBuilding.Flag.CanOnlyBeBuiltInTowns);
 			goodsMustBeInCityRadius = building.flags.Contains(SaveBuilding.Flag.GoodsMustBeInCityRadius);
 			replacesOtherBuildings = building.flags.Contains(SaveBuilding.Flag.ReplacesOtherBuildings);
@@ -331,7 +334,7 @@ namespace C7GameData {
 
 			if (goodsMustBeInCityRadius) {
 				// GetWorkableTiles excludes the city tile itself, but a resource under the city counts.
-				HashSet<Resource> resourcesInRadius = city.GetWorkableTiles()
+				HashSet<Resource> resourcesInRadius = city.GetWorkableTiles(includeOccupied: true)
 					.Append(city.location)
 					.Select(t => t.Resource)
 					.Where(r => r != Resource.NONE)
@@ -357,7 +360,7 @@ namespace C7GameData {
 				return false;
 			}
 
-			if (isCenterOfEmpire && city.IsCapital()) {
+			if (isCenterOfEmpire && (city.IsCapital() || city.owner.IsProducing(this, excludedCity: city))) {
 				return false;
 			}
 
@@ -419,7 +422,7 @@ namespace C7GameData {
 		}
 
 		internal bool IsActiveFor(Player owner, Government government = null) {
-			return !IsObsolete(owner) && (requiredGovernment == null || (government ?? owner.government).id == requiredGovernment.id);
+			return !IsObsolete(owner) && (requiredGovernment == null || (government ?? owner.government)?.id == requiredGovernment.id);
 		}
 
 		internal bool IsActiveCorruptionWonder(Player owner, Government government = null) {

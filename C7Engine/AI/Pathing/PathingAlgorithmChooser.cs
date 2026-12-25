@@ -5,7 +5,10 @@ namespace C7Engine.Pathing {
 	 * Returns a pathing algorithm to use.
 	 */
 	public class PathingAlgorithmChooser {
-		public static PathingAlgorithm GetAlgorithm(MapUnit unit, bool rally = false) {
+		public static PathingAlgorithm GetAlgorithm(MapUnit unit, bool rally = false) =>
+			Choose(unit, rally, useLandSearch: true);
+
+		internal static PathingAlgorithm Choose(MapUnit unit, bool rally, bool useLandSearch) {
 			// The AI keeps its troops out of the land of those it is at peace
 			// with, unless they have a right of passage (see Trespass); troops
 			// already in such land may still walk out of it.
@@ -18,6 +21,30 @@ namespace C7Engine.Pathing {
 				Player owner = tile.OwningPlayer();
 				return owner != null && owner != startOwner && Trespass.WouldTrespass(unit.owner, owner);
 			}
+
+			bool Passable(Tile neighbor, Tile destination) {
+				if (rally) {
+					return unit.owner.tileKnowledge.isTileKnown(neighbor)
+						&& (neighbor.OwningPlayer() is not Player owner || owner == unit.owner)
+						&& unit.CanEnterPeacefully(neighbor, out var intent) && intent == MapUnit.Intent.MoveFreely
+						&& !unit.RisksSinkingAt(neighbor);
+				}
+				if (KeepsOut(neighbor)) {
+					return false;
+				}
+				if (neighbor == destination) {
+					return unit.CanEnterForcefully(neighbor);
+				}
+				// Ships may risk sinking at the destination but not along the route.
+				return unit.CanEnterPeacefully(neighbor) && !unit.RisksSinkingAt(neighbor);
+			}
+
+			// The indexed search requires a complete staggered grid. Detached
+			// units and sparse maps can still use the neighbor-based walker.
+			if (useLandSearch && unit.owner is { isHuman: false } && unit.IsLandUnit() && !unit.IsWaterUnit()
+					&& unit.location?.map is { numTilesWide: > 0, numTilesTall: > 0 } map
+					&& map.tiles.Count == map.numTilesWide * map.numTilesTall / 2)
+				return new LandPathSearch(Passable);
 
 			return new AStarAlgorithm(
 				new UnitWalker(unit),
@@ -38,24 +65,7 @@ namespace C7Engine.Pathing {
 
 					return from.DistanceTo(to);
 				},
-				(Tile neighbor, Tile destination) => {
-					if (rally) {
-						return unit.owner.tileKnowledge.isTileKnown(neighbor)
-							&& (neighbor.OwningPlayer() is not Player owner || owner == unit.owner)
-							&& unit.CanEnterPeacefully(neighbor, out var intent) && intent == MapUnit.Intent.MoveFreely
-							&& !unit.RisksSinkingAt(neighbor);
-					}
-					if (KeepsOut(neighbor)) {
-						return false;
-					}
-					if (neighbor == destination) {
-						return unit.CanEnterForcefully(neighbor);
-					}
-					// Ships that can sink only pass through squares where
-					// they are safe, so they never end a turn on the way in
-					// one where they could sink.
-					return unit.CanEnterPeacefully(neighbor) && !unit.RisksSinkingAt(neighbor);
-				});
+				Passable);
 		}
 	}
 }

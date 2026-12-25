@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using System.Linq;
-using System.Reflection;
 
 namespace C7GameData.Save {
 
@@ -29,11 +28,7 @@ namespace C7GameData.Save {
 			if (tile.isPineForest) {
 				features.Add("pineForest");
 			}
-			foreach (FieldInfo fi in tile.GetType().GetFields()) {
-				if (fi.Name.StartsWith("river") && fi.FieldType == typeof(bool) && (bool)fi.GetValue(tile)) {
-					features.Add(fi.Name);
-				}
-			}
+			AddRiverFeatures(tile);
 
 			if (tile.hasHadForestCleared) {
 				features.Add("hasHadForestCleared");
@@ -52,6 +47,18 @@ namespace C7GameData.Save {
 			if (tile.HasRadarTower) {
 				radarTowerOwner = tile.radarTowerOwner;
 			}
+		}
+
+		// Avoid reflection and boxing eight flags per tile during autosave.
+		internal void AddRiverFeatures(Tile tile) {
+			if (tile.riverNorth) features.Add(nameof(Tile.riverNorth));
+			if (tile.riverNortheast) features.Add(nameof(Tile.riverNortheast));
+			if (tile.riverEast) features.Add(nameof(Tile.riverEast));
+			if (tile.riverSoutheast) features.Add(nameof(Tile.riverSoutheast));
+			if (tile.riverSouth) features.Add(nameof(Tile.riverSouth));
+			if (tile.riverSouthwest) features.Add(nameof(Tile.riverSouthwest));
+			if (tile.riverWest) features.Add(nameof(Tile.riverWest));
+			if (tile.riverNorthwest) features.Add(nameof(Tile.riverNorthwest));
 		}
 
 		// TODO: if this is slow, features can be read from JSON and then hashed so the Contains check is faster

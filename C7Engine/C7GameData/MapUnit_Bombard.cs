@@ -63,55 +63,22 @@ namespace C7GameData {
 			if (tile.HasCity() && EngineStorage.gameData.AreInLockedPeace(this.owner, tile.cityAtTile.owner))
 				return false;
 
-			if (tile.HasCity())
-				bombardTarget = BombardTarget.City;
-
 			MapUnit target = tile.FindTopDefenderForBombard(this);
-
-			// TODO: Consider colony on neutral tile (allies && potential enemies)
-
-			if (tile.overlays.GetManMadeImprovements().Any()) {
-				if (target == NONE) {
-					if (tile.OwningPlayer() != null && EngineStorage.gameData.AreInLockedPeace(this.owner, tile.OwningPlayer()))
-						return false;
-				}
-
-				if (target != NONE) {
-					bombardTarget = BombardTarget.Unit;
-					if (EngineStorage.gameData.AreInLockedPeace(this.owner, target.owner))
-						return false;
-
-					if (target.IsCombatUnit() && target.owner != this.owner) {
-						return true;
-					}
-				}
-
-				if (tile.OwningPlayer() != null && EngineStorage.gameData.AreInLockedPeace(this.owner, tile.OwningPlayer()))
+			if (target != NONE && target.owner != owner) {
+				if (EngineStorage.gameData.AreInLockedPeace(owner, target.owner)) return false;
+				bombardTarget = BombardTarget.Unit;
+			} else if (tile.HasCity()) {
+				// City roads are never the target of an attack on a town.
+				bombardTarget = BombardTarget.City;
+			} else if (PillageTarget(tile) != null) {
+				if (tile.OwningPlayer() is Player holder && EngineStorage.gameData.AreInLockedPeace(owner, holder))
 					return false;
-
 				bombardTarget = BombardTarget.Improvement;
-			} else {
-				if (target != NONE) {
-					if (!target.IsCombatUnit())
-						return false;
-					if (target.IsCombatUnit() && target.owner == this.owner)
-						return false;
-					if (EngineStorage.gameData.AreInLockedPeace(this.owner, target.owner))
-						return false;
-
-					bombardTarget = BombardTarget.Unit;
-				}
 			}
-
-			if (bombardTarget == BombardTarget.None)
-				return false;
-
-			return true;
+			return bombardTarget != BombardTarget.None;
 		}
 
 		public async Task Bombard(Tile tile, bool precision = false) {
-			// Could check canBombardTile(..) again, but no need really
-
 			if (unitType.nuclearWeapon) {
 				if (!CanNukeTile(tile))
 					return;
@@ -123,9 +90,7 @@ namespace C7GameData {
 
 			var hasTargetUnit = target != NONE && target.owner != owner;
 			var hasForeignCity = tile.HasCity() && tile.cityAtTile.owner != owner;
-			// TODO: Skip obsolete buildings (see Building.IsObsolete).
-			var hasCityWalls = hasForeignCity && tile.cityAtTile.GetBuildings().Any(b => b.building.providesWalls);
-			var hasTileImprovements = tile.HasImprovements;
+			var hasTileImprovements = !tile.HasCity() && PillageTarget(tile) != null;
 
 			if (!(hasTargetUnit || hasTileImprovements || hasForeignCity))
 				return; // Nothing to bombard
@@ -149,8 +114,8 @@ namespace C7GameData {
 
 			if (precision && hasForeignCity)
 				await BombardCity(tile, precision: true);
-			else if (hasCityWalls)
-				await BombardCityWalls(tile);
+			else if (hasForeignCity && BombardFortification(tile.cityAtTile) is CityBuilding fort)
+				await BombardCity(tile, fortification: fort);
 			else if (hasTargetUnit)
 				await BombardUnits(tile, target);
 			else if (hasForeignCity)
@@ -166,32 +131,16 @@ namespace C7GameData {
 				EngineStorage.gameData.RemoveUnit(this);
 		}
 
-		private async Task BombardCityWalls(Tile tile) {
-			// CF Civilopedia: City walls have a land bombardment defense of 8
-			// CF Civilopedia: Coastal defences have a land bombardment defense of 8
-			// Anecdotal: "City walls are hit first."
-			// TODO: Make configurable
+		private int FortificationDefense(Building b) => IsWaterUnit() ? b.navalBombardDefense : b.bombardDefense;
 
-			const int wallDefence = 8;
-
-			var hitCount = 0;
-
-			var walls = tile.cityAtTile.GetBuildings().First(b => b.building.providesWalls);
-
-			double bombardStrength  = StrengthVersus(null, CombatRole.Bombard, facingDirection);
-			double defenderStrength = wallDefence;
-			double attackerOdds = bombardStrength / (bombardStrength + defenderStrength);
-			if (Double.IsNaN(attackerOdds))
-				return;
-
-			if (tile.cityAtTile.GetBuildings().Contains(walls)) {
-				await RunAnimatedBombard(tile, attackerOdds, () => {
-					hitCount += 1;
-					tile.cityAtTile.RemoveBuilding(walls);
-				});
-			}
-
-			TriggerPopUp(hitCount, tile, Translation.TrFormat("The Walls of {0} have been destroyed.", tile.cityAtTile.name));
+		// Keep the fortifications-first targeting rule, using the defense for
+		// this attacker's domain. Neither kind intercepts air missions.
+		internal CityBuilding BombardFortification(City city) {
+			if (IsAirUnit())
+				return null;
+			return city.BombardableBuildings()
+				.Where(cb => FortificationDefense(cb.building) > 0 && city.IsBuildingActive(cb.building))
+				.MaxBy(cb => FortificationDefense(cb.building));
 		}
 
 		private async Task BombardUnits(Tile tile, MapUnit target) {
@@ -200,7 +149,6 @@ namespace C7GameData {
 			movementPoints.onUnitMove(1);
 			await animateAsync(AnimatedAction.ATTACK1);
 
-			// TODO: Figure out the bombard defense that walls grant.
 			double bombardStrength  = StrengthVersus(target, CombatRole.Bombard, facingDirection);
 			// An army is hit through the member that would fight for it.
 			double defenderStrength = target.Combatant(this, CombatRole.BombardDefense).StrengthVersus(this, CombatRole.BombardDefense, facingDirection);
@@ -208,20 +156,12 @@ namespace C7GameData {
 			if (Double.IsNaN(attackerOdds))
 				return;
 
-			var tries = 0;
-			var hitCount = 0;
-
-			while (tries < unitType.rateOfFire) {
-				tries++;
-				if (target.CombatHitPoints() - hitCount <= 1 && tile.IsLand() && !this.unitType.isLandBombardmentLethal)
-					break;
-				if (target.CombatHitPoints() - hitCount <= 1 && tile.IsWater() && !this.unitType.isSeaBombardmentLethal)
-					break;
-
-				var r = GameData.rng.NextDouble();
-				if (r < attackerOdds) {
+			bool lethal = tile.IsLand() ? unitType.isLandBombardmentLethal : unitType.isSeaBombardmentLethal;
+			int damageLimit = target.CombatHitPoints() - (lethal ? 0 : 1);
+			int hitCount = 0;
+			for (int shot = 0; shot < unitType.rateOfFire && hitCount < damageLimit; ++shot) {
+				if (GameData.rng.NextDouble() < attackerOdds)
 					hitCount++;
-				}
 			}
 
 			if (hitCount > 0) {
@@ -233,6 +173,9 @@ namespace C7GameData {
 			} else
 				await tile.AnimateAsync(tile.IsWater() ? AnimatedEffect.WaterMiss : AnimatedEffect.Miss);
 
+			if (hitCount > 0 && target.CombatHitPoints() == 1)
+				WarWeariness.OnLoss(target.owner, owner);
+
 			if (target.CombatHitPoints() <= 0) {
 				RollToPromote(target);
 				await target.animateAsync(AnimatedAction.DEATH, AnimationEnding.Pause);
@@ -243,51 +186,35 @@ namespace C7GameData {
 			TriggerPopUp(hitCount, tile, Translation.Tr(IsAirUnit() ? "Bombing run successful! Enemy units injured." : "Artillery bombardment successful! Enemy units injured."));
 		}
 
-		private async Task BombardCity(Tile tile, bool precision = false) {
-			// Anecdotal: If there are no units left to hit, then citizens or buildings are hit, apparently with same probability.
-			// Anecdotal: "buildings (if I remember correctly) have a defense value of 16"
-			// Anecdotal: It seems population is killed off more quickly than buildings.
-			// TODO: Make configurable
+		private async Task BombardCity(Tile tile, bool precision = false, CityBuilding fortification = null) {
+			City city = tile.cityAtTile;
+			Rules rules = EngineStorage.gameData.rules;
+			CityBuilding building = fortification;
+			bool canHitPopulation = !precision && city.residents.Count > 1;
+			// Retain the equal split when both kinds of target are available.
+			if (building == null && (!canHitPopulation || GameData.rng.NextDouble() < 0.5)) {
+				var candidates = city.BombardableBuildings().ToList();
+				if (candidates.Count > 0)
+					building = candidates[GameData.rng.Next(candidates.Count)];
+			}
 
-			const int buildingDefence = 16;
-			const int populationDefence = 12;
-			const float buildingOrPopulationOdds = 0.5f;
-
-			// TODO: probably not canon to exclude palace
-			List<CityBuilding> eligibleBuildingsForBombardment = tile.cityAtTile.GetBuildings().Where(b => !b.building.isCenterOfEmpire).ToList();
-
-			// Precision bombing goes for the buildings while there are any.
-			var targetBuildings = (precision || GameData.rng.NextDouble() <= buildingOrPopulationOdds) && eligibleBuildingsForBombardment.Count > 0;
-			var defence = targetBuildings ? buildingDefence : populationDefence;
-			var destroyMsg = string.Empty;
-			Action remover = targetBuildings
-				? () =>
-				{
-					var building = eligibleBuildingsForBombardment
-						.OrderBy(x => GameData.rng.Next()).First();
-					tile.cityAtTile.RemoveBuilding(building);
-					destroyMsg = Translation.TrFormat("The {0} of {1} has been destroyed!", Translation.Tr(building.building.name), tile.cityAtTile.name);
+			int defense = fortification != null ? FortificationDefense(fortification.building)
+				: building != null ? rules.BuildingDefensiveBonus : rules.CitizenDefensiveBonus;
+			double strength = StrengthVersus(null, CombatRole.Bombard, facingDirection);
+			// A mission without a valid target still uses the attack.
+			double odds = strength > 0 && (building != null || canHitPopulation)
+				? strength / (strength + defense) : 0;
+			string message = null;
+			await RunAnimatedBombard(tile, odds, () => {
+				if (building != null) {
+					city.RemoveBuilding(building);
+					message = Translation.TrFormat("The {0} of {1} has been destroyed!", Translation.Tr(building.building.name), city.name);
+				} else {
+					city.RemoveRandomCitizen();
+					message = Translation.TrFormat("Some of {0}'s citizens have been killed!", city.name);
 				}
-			: () =>
-				{
-					tile.cityAtTile.RemoveRandomCitizen();
-					destroyMsg = Translation.TrFormat("Some of {0}'s citizens have been killed!", tile.cityAtTile.name);
-				};
-
-			var hitCount = 0;
-
-			double bombardStrength  = StrengthVersus(null, CombatRole.Bombard, facingDirection);
-			double defenderStrength = defence;
-			double attackerOdds = bombardStrength / (bombardStrength + defenderStrength);
-			if (Double.IsNaN(attackerOdds))
-				return;
-
-			await RunAnimatedBombard(tile, attackerOdds, () => {
-				hitCount += 1;
-				remover();
 			});
-
-			TriggerPopUp(hitCount, tile, destroyMsg);
+			TriggerPopUp(message == null ? 0 : 1, tile, message);
 		}
 
 		private async Task BombardTileImprovements(Tile tile) {
@@ -299,8 +226,8 @@ namespace C7GameData {
 
 			var hitCount = 0;
 
-			var improvement = tile.overlays.GetManMadeImprovements()
-				.OrderBy(x => GameData.rng.Next()).FirstOrDefault();
+			var improvement = PillageTarget(tile);
+			if (improvement == null) return;
 
 			// Anecdotal, just by observing the game; I think rate of fire doesn't apply to improvements
 			double bombardStrength  = StrengthVersus(null, CombatRole.Bombard, facingDirection);
@@ -311,11 +238,16 @@ namespace C7GameData {
 
 			await RunAnimatedBombard(tile, attackerOdds, () => {
 				hitCount += 1;
-				// Remove top improvement
-				tile.overlays.Remove(improvement);
-				// "Replace" with downgraded improvement if it exists
-				tile.overlays.Add(improvement?.upgradesFrom);
-				// TODO: Re-target?
+				// Conquests strips rail first. The next hit takes out road
+				// and mine/irrigation together, leaving fortifications for later.
+				// https://forums.civfanatics.com/threads/modding-q-a.609965/page-5
+				DestroyImprovement(tile, improvement);
+				if (improvement.key == Tile.TileOverlays.ROAD &&
+					tile.overlays.ImprovementAtLayer(TerrainImprovement.Layer.ResourceDevelopment) is TerrainImprovement field)
+					DestroyImprovement(tile, field);
+				if (tile.IsLand() && !tile.IsRoaded() && unitType.flags.Contains(Save.SaveUnitPrototype.Flag.CreateCraters))
+					Tile.TryAddCraters(tile);
+				NotifyImprovementLoss(tile);
 			});
 
 			TriggerPopUp(hitCount, tile, Translation.TrFormat(IsAirUnit() ? "Bombing run successful! Destroyed {0}." : "Artillery bombardment successful! Destroyed {0}.", Translation.Tr(improvement?.key)));

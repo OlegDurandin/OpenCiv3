@@ -12,6 +12,8 @@ namespace C7GameData.Save {
 		public TileLocation previousLocation = new TileLocation();
 		public TileLocation currentLocation;
 		public List<TileLocation> path;
+		public bool peacefulPath;
+		public System.Guid? moveGroup;
 		public int hitPointsRemaining;
 		public float movePointsRemaining;
 		public string action; // "fortified", "airSuperiority", "sentry" or "sentryEnemyOnly"
@@ -30,11 +32,12 @@ namespace C7GameData.Save {
 
 		// Civ3 allows one attack per turn for units without Blitz.
 		public bool hasAttackedThisTurn;
+		public bool wonWithoutPromotion;
 
 		// A fighter intercepts at most once between two of its turns.
 		public bool hasInterceptedThisTurn;
 
-		// A unit only produces one military great leader.
+		// A unit can produce another military leader after upgrading.
 		public bool hasProducedLeader;
 
 		// Leaders are military leaders unless this is set.
@@ -57,6 +60,8 @@ namespace C7GameData.Save {
 				settlementTarget = new TileLocation(unit.settlementTarget);
 			if (unit.path?.PathLength() > 0) {
 				path = unit.path.path.ToList().ConvertAll(tile => new TileLocation(tile));
+				peacefulPath = unit.path.PeacefulOnly;
+				moveGroup = unit.path.GroupId;
 			}
 			hitPointsRemaining = unit.hitPointsRemaining;
 			action = unit.isFortified ? "fortified" : unit.onAirSuperiority ? "airSuperiority"
@@ -66,6 +71,7 @@ namespace C7GameData.Save {
 			isAutomated = unit.isAutomated;
 			automation = unit.automation;
 			hasAttackedThisTurn = unit.hasAttackedThisTurn;
+			wonWithoutPromotion = unit.wonWithoutPromotion;
 			hasProducedLeader = unit.hasProducedLeader;
 			isScientificLeader = unit.isScientificLeader;
 			facingDirection = unit.facingDirection;
@@ -97,6 +103,7 @@ namespace C7GameData.Save {
 				isAutomated = isAutomated,
 				automation = automation,
 				hasAttackedThisTurn = hasAttackedThisTurn,
+				wonWithoutPromotion = wonWithoutPromotion,
 				hasProducedLeader = hasProducedLeader,
 				isScientificLeader = isScientificLeader,
 				facingDirection = facingDirection,
@@ -105,6 +112,20 @@ namespace C7GameData.Save {
 			};
 			unit.location.unitsOnTile.Add(unit);
 			unit.movementPoints.reset(movePointsRemaining);
+			// Restore only continuous player routes on the new map. A stale
+			// coordinate must never produce an unrelated directional order.
+			if (unit.owner.isHuman && path?.Count > 0 && !unit.IsBusy() && !unit.IsOnSentry) {
+				var steps = new Queue<Tile>();
+				Tile from = unit.location;
+				foreach (var point in path) {
+					var next = map.tileAt(point.X, point.Y);
+					if (!Tile.IsTileValid(next) || !from.neighbors.ContainsValue(next)) break;
+					steps.Enqueue(next);
+					from = next;
+				}
+				if (steps.Count == path.Count)
+					unit.path = new TilePath(from, steps) { PeacefulOnly = peacefulPath, GroupId = peacefulPath ? moveGroup : null };
+			}
 			unit.name = string.IsNullOrEmpty(name) ? unit.unitType.name : name;
 
 			Player originalNationality = players.Find(player => player.civilization.name == nationality);

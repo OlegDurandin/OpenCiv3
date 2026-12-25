@@ -34,13 +34,14 @@ namespace C7GameData {
 		public int PercentageOfOptimalCities;
 
 		public int AIToAITradeRate;
-		public int CorruptionPercentage;
+		// Missing scenario settings use normal corruption. Explicit zero disables it.
+		public int CorruptionPercentage = 100;
 
 		// Number of citizens quelled by military.
 		//
 		// See https://www.civfanatics.com/civ3/strategy/game-mechanics/the-inner-workings-of-resistance-revealed/
 		// for details on how this is used - even though it appears to always be
 		// 1 in the default game and scenarios, it is moddable.
-		public int MilitaryLaw;
+		public int MilitaryLaw = 1;
 	}
 }

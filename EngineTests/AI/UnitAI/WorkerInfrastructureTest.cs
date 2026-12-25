@@ -60,6 +60,35 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 		return worker;
 	}
 
+	[Fact]
+	public void LocalRecruitmentUsesIdleWorkersBeforeTakingPopulation() {
+		player.units.RemoveAll(u => u.unitType.isWorker);
+		var worker = Worker(strip[0]);
+		var other = CityInteractions.BuildCity(strip[2], player, "Twin");
+		RevealStrip();
+		Assert.False(WorkerAI.LocalDemand(town, worker.unitType).needed);
+
+		// The existing worker cannot fill the gap while working elsewhere.
+		worker.WorkerJob = road;
+		Assert.Equal((true, true), WorkerAI.LocalDemand(town, worker.unitType));
+		other.SetItemBeingProduced(worker.unitType);
+		Assert.Equal((true, false), WorkerAI.LocalDemand(town, worker.unitType));
+		worker.nationality = game.players.First(p => p.civilization != player.civilization).civilization;
+		Assert.Equal((true, true), WorkerAI.LocalDemand(town, worker.unitType));
+	}
+
+	[Fact]
+	public void FirstLocalWorkerIsIndependentOfTransportAndIslandOrders() {
+		player.units.RemoveAll(u => u.unitType.isWorker);
+		var aboard = Worker(strip[0]);
+		aboard.loadedOnUnitId = ID.None("Boat");
+		var other = CityInteractions.BuildCity(strip[3], player, "Island");
+		other.location.continent = town.location.continent + 1;
+		other.SetItemBeingProduced(aboard.unitType);
+		town.SetItemBeingProduced(aboard.unitType);
+		Assert.Equal((true, true), WorkerAI.LocalDemand(town, aboard.unitType));
+	}
+
 	private void DryFarm() {
 		var farmer = town.residents.Single();
 		if (farmer.tileWorked != Tile.NONE)
@@ -124,6 +153,22 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 		strip[2].overlays.Add(game.terrainImprovements.First(i => i.key == Tile.TileOverlays.MINE));
 		var plan = WorkerAI.MakeAiData(Worker(strip[0]), player);
 		Assert.Null(plan?.irrigationChain);
+	}
+
+	[Fact]
+	public void FinishTownLinkRequiresOneAccessibleUnreservedGap() {
+		var other = CityInteractions.BuildCity(strip[4], player, "Terminus");
+		var worker = Worker(strip[0]);
+		WorkerAIData Plan(params Tile[] reserved) =>
+			WorkerAI.FinishTownLink(worker, road, town, [other.location], reserved.ToHashSet());
+		Assert.Null(Plan());
+		road.OnComplete(player, strip[1]);
+		road.OnComplete(player, strip[2]);
+		RevealStrip();
+		Assert.Same(strip[3], Plan().destination);
+		Assert.Null(Plan(strip[3]));
+		player.tileKnowledge.knownTiles.Remove(strip[3]);
+		Assert.Null(Plan());
 	}
 
 	[Fact]

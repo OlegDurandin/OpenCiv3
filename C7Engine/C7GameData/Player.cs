@@ -52,6 +52,10 @@ namespace C7GameData {
 		public int index;
 		public string name;
 
+		// BIQ can lock one coalition into several simultaneous wars. Save
+		// only the overflow here, keeping the legacy AllianceWars dictionary.
+		public List<int> additionalEnemies;
+
 		public Alliance(int index, string name) {
 			this.index = index;
 			this.name = name;
@@ -227,6 +231,9 @@ namespace C7GameData {
 		// How many times this player broke its word (see Reputation).
 		public int dealsBroken = 0;
 
+		// Passage abuse is remembered separately from temporary credit marks.
+		public bool abusedRightOfPassage;
+
 		// The cities this civ has lost to others, which ends it under
 		// elimination (see Regicide).
 		public int citiesLost = 0;
@@ -355,30 +362,27 @@ namespace C7GameData {
 		}
 
 		// honoringTreaty is for a war a pact or an alliance obliges us to.
-		public void DeclareWarOn(Player other, int currentTurn, bool honoringTreaty = false) {
+		public void DeclareWarOn(Player other, int currentTurn, bool honoringTreaty = false, bool provoked = false) {
 			EnsureRelationshipExists(other);
 
-			// Check to see if there was a sneak attack - we consider a sneak
-			// attack any attack where the player's units were inside the
-			// borders of the civ they're declaring war on.
+			// Staging troops inside foreign borders costs future passage even
+			// without a signed agreement. Only a broken deal costs trade credit.
 			bool isSneakAttack = IsASneakAttackOn(other);
+			abusedRightOfPassage |= isSneakAttack && !honoringTreaty;
 
-			// TODO: take into account broken right of passage, or other deals, etc?
-			// Perhaps we need a dedicated method to calculate this.
-			//
 			// Refuse contact from the aggressor civ until enough turns have
 			// elapsed. The exact civ3 mechanism here is unknown, so we just
 			// pick some reasonable random number. To penalize sneak attacks we
 			// use a higher upper bound.
 			int refuseContactUntilTurn = currentTurn + GameData.rng.Next(5, isSneakAttack ? 16 : 12);
 
-			int treatiesBroken = honoringTreaty ? 0 : Treaties.AgreementsBrokenByWar(this, other, currentTurn, isSneakAttack);
-			if (!honoringTreaty && Reputation.WarBreaksDeals(this, other, treatiesBroken)) {
+			var breaches = honoringTreaty ? default : Treaties.BreachesOnWar(this, other, currentTurn, isSneakAttack);
+			if (!honoringTreaty && Reputation.WarBreaksDeals(this, other, breaches.Count)) {
 				Reputation.OnWordBroken(this, $"war on {other}");
 			}
 
-			DeclareWar(this, other, isSneakAttack, currentTurn, refuseContactUntilTurn);
-			Attitude.OnWarDeclared(this, other, treatiesBroken, honoringTreaty, EngineStorage.gameData?.players ?? new List<Player>());
+			DeclareWar(this, other, isSneakAttack, currentTurn, refuseContactUntilTurn, provoked);
+			Attitude.OnWarDeclared(this, other, breaches, honoringTreaty, EngineStorage.gameData?.players ?? new List<Player>());
 
 			// Those with a pact with the victim join in.
 			if (EngineStorage.gameData != null) {
@@ -393,21 +397,8 @@ namespace C7GameData {
 			other.turnsUntilPriorityReevaluation = 0;
 		}
 
-		private bool IsASneakAttackOn(Player other) {
-			foreach (Tile location in other.tileKnowledge.knownTiles) {
-				if (location.owningCity == null || location.owningCity.owner != other) {
-					continue;
-				}
-				if (location.unitsOnTile.Count == 0) {
-					continue;
-				}
-				if (location.unitsOnTile[0].owner == this) {
-					return true;
-				}
-			}
-
-			return false;
-		}
+		private bool IsASneakAttackOn(Player other) =>
+			units.Any(unit => unit.location?.owningCity?.owner == other && unit.IsCombatUnit());
 
 		public bool WillAcceptCommunicationFrom(Player other, int currentTurn) {
 			EnsureRelationshipExists(other);
@@ -594,13 +585,16 @@ namespace C7GameData {
 			}
 		}
 
-		public int EstimateTurnsToResearch(GameData gameData, Tech tech) {
+		public int EstimateTurnsToResearch(GameData gameData, Tech tech) =>
+			EstimateTurnsToResearch(gameData, tech, ResearchPerTurn());
+
+		private int ResearchPerTurn() {
 			int beakersPerTurn = 0;
 			foreach (City city in cities) {
 				beakersPerTurn += city.CurrentCommerceYield().beakers;
 			}
 
-			return EstimateTurnsToResearch(gameData, tech, beakersPerTurn);
+			return beakersPerTurn;
 		}
 
 		internal int EstimateTurnsToResearch(GameData gameData, Tech tech, int beakersPerTurn) {
@@ -612,13 +606,14 @@ namespace C7GameData {
 			int remainingCost = gameData.TechCostFor(tech, this);
 			int turnsRemaining = (int)Math.Ceiling((double)remainingCost / beakersPerTurn);
 
-			int maxTurnsRemaining = rules.MaximumResearchTime - turnsResearched;
-			int minTurnsRemaining = rules.MinimumResearchTime - turnsResearched;
+			int elapsed = tech.id != currentlyResearchedTech ? 0 : turnsResearched;
+			int maxTurnsRemaining = rules.MaximumResearchTime - elapsed;
+			int minTurnsRemaining = rules.MinimumResearchTime - elapsed;
 
 			int result = Math.Min(turnsRemaining, maxTurnsRemaining);
 			result = Math.Max(result, minTurnsRemaining);
 
-			return result;
+			return Math.Max(0, result);
 		}
 
 		// Get a fresh research queue that overrides any current or previous queues.
@@ -908,20 +903,21 @@ namespace C7GameData {
 			}
 		}
 
-		public void DoPerTurnScienceUpdates(GameData gameData) {
+		public void DoPerTurnScienceUpdates(GameData gameData, int? settledBeakers = null) {
 			if (currentlyResearchedTech == null) {
 				return;
 			}
 
-			// TODO: This isn't quite accurate. This should only be
-			// incremented if the player is actually spending money on
-			// research, or has a science specialist.
+			// A deficit penalty may have changed the city's output after settlement.
+			int rate = settledBeakers ?? ResearchPerTurn();
+			if (rate <= 0)
+				return;
 			turnsResearched++;
 
 			// Check to see if the player has finished researching their
 			// tech, and if they have, add it to the list of known techs
 			Tech tech = gameData.techs.Find(x => x.id == currentlyResearchedTech);
-			if (EstimateTurnsToResearch(gameData, tech) > 0) {
+			if (EstimateTurnsToResearch(gameData, tech, rate) > 0) {
 				return;
 			}
 
@@ -1179,19 +1175,18 @@ namespace C7GameData {
 			citiesWithCorruptionWonders.Clear();
 			citiesWithCorruptionWonders.AddRange(CorruptionCenters(government));
 
-			// Order the cities by distance to the capital, using OrderBy to get
-			// a stable sort (https://stackoverflow.com/a/148123). We want a
-			// stable sort, because if two cities are the same distance from the
-			// capital, the tiebreaker is city age (which we don't track yet) and
-			// then order in the database, which a stable sort gives us.
-			//
-			// TODO: track city age.
+			// Conquests breaks distance ties by date of founding, then database
+			// order. Acquired cities are appended to the owner's list, so its
+			// order can differ from both. Undated scenario towns predate play.
 			City capital = cities.Find(x => x.IsCapital());
 			if (capital == null) {
 				capital = cities[0];
 			}
 			float empireOptimalCities = GetAdjustedOptimalCityNumber(gameData);
-			List<City> citiesInRankOrdering = cities.OrderBy(x => x.location.RankDistanceTo(capital.location)).ToList();
+			List<City> citiesInRankOrdering = cities.OrderBy(x => x.location.RankDistanceTo(capital.location))
+				.ThenBy(x => x.foundedTurn ?? int.MinValue)
+				.ThenBy(x => x.id.GetN)
+				.ToList();
 			for (int i = 0; i < citiesInRankOrdering.Count; ++i) {
 				citiesInRankOrdering[i].rankIndex = i;
 
@@ -1227,7 +1222,7 @@ namespace C7GameData {
 					continue;
 				}
 				foreach (CityBuilding cb in c.constructed_buildings) {
-					if (!cb.building.IsActiveFor(this)) {
+					if (!c.IsBuildingActive(cb.building)) {
 						continue;
 					}
 					if (cb.building.continentalMoodEffects && !c.IsOnSameContinentAs(city)) {
@@ -1273,7 +1268,7 @@ namespace C7GameData {
 			List<Tuple<City, CityBuilding>> result = new();
 			foreach (City c in cities) {
 				foreach (CityBuilding cb in c.constructed_buildings) {
-					if (cb.building.greatWonderProperties == null || !cb.building.IsActiveFor(this, government)) {
+					if (cb.building.greatWonderProperties == null || !c.IsBuildingActive(cb.building, government)) {
 						continue;
 					}
 					result.Add(new Tuple<City, CityBuilding>(c, cb));
@@ -1343,7 +1338,7 @@ namespace C7GameData {
 		public bool OwnsBuilding(Func<Building, bool> predicate) => OwnsBuilding(predicate, government);
 
 		internal bool OwnsBuilding(Func<Building, bool> predicate, Government government) {
-			return cities.Any(c => c.constructed_buildings.Any(cb => cb.building.IsActiveFor(this, government) && predicate(cb.building)));
+			return cities.Any(c => c.constructed_buildings.Any(cb => c.IsBuildingActive(cb.building, government) && predicate(cb.building)));
 		}
 
 		// The extra movement points of this player's ships from its wonders:
@@ -1355,7 +1350,7 @@ namespace C7GameData {
 			int bonus = 0;
 			foreach (City city in cities) {
 				foreach (CityBuilding cb in city.constructed_buildings) {
-					if (cb.building.IsObsolete(this)) {
+					if (!city.IsBuildingActive(cb.building)) {
 						continue;
 					}
 					if (cb.building.HasWonderFlag(SaveBuilding.WonderFlag.IncreasedShipMovement)) {
@@ -1394,7 +1389,8 @@ namespace C7GameData {
 			Difficulty difficulty = EngineStorage.gameData.gameDifficulty;
 			float costFactor = isHuman ? 1.0f : difficulty.AiCostFactor / (float)(difficulty.HumanCostFactor);
 
-			return producible.ShieldCost(this, costFactor);
+			int cost = producible.ShieldCost(this, costFactor);
+			return rules?.ProductionCost(cost) ?? cost;
 		}
 
 		public bool HasUnitsOnTile(Tile location) {

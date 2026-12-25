@@ -57,9 +57,13 @@ public class ReputationTest : IClassFixture<SaveGameFixture> {
 	[Fact]
 	public void NoCreditForAnOathBreaker() {
 		other.gold = 1000;
-		TradeOffer credit = new() { goldPerTurn = 10 };
+		CityInteractions.BuildCity(gameData.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && t.unitsOnTile.Count == 0), other, "Capital");
+		other.taxRate = 10;
+		other.scienceRate = 0;
+		Assert.True(Trade.MaxGoldPerTurn(other) >= 1);
+		TradeOffer credit = new() { goldPerTurn = 1 };
 		TradeOffer cash = new() { gold = 300 };
-		TradeOffer forIt = new() { gold = 50 };
+		TradeOffer forIt = new() { gold = 10 };
 		ai.gold = 1000;
 		Assert.True(ai.WouldAcceptDealFrom(gameData, other, credit, forIt));
 
@@ -102,9 +106,11 @@ public class ReputationTest : IClassFixture<SaveGameFixture> {
 	[Fact]
 	public void ReputationIsSaved() {
 		other.dealsBroken = 2;
+		other.abusedRightOfPassage = true;
 
 		C7GameData.GameData loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
 
 		Assert.Equal(2, loaded.players.Find(p => p.id == other.id).dealsBroken);
+		Assert.True(loaded.players.Find(p => p.id == other.id).abusedRightOfPassage);
 	}
 }

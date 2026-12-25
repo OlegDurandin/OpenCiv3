@@ -140,7 +140,7 @@ public static class WonderEffects {
 	public static void ProduceUnits(GameData gameData, City city, HashSet<Resource> resources) {
 		foreach (CityBuilding cb in city.constructed_buildings.ToList()) {
 			Building building = cb.building;
-			if (building.unitProduced == null || building.unitFrequency <= 0 || building.IsObsolete(city.owner)) {
+			if (building.unitProduced == null || building.unitFrequency <= 0 || !city.IsBuildingActive(building)) {
 				continue;
 			}
 			if (gameData.turn % building.unitFrequency != 0 || !building.requiredResources.All(resources.Contains)) {

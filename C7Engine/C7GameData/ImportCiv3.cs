@@ -105,6 +105,7 @@ namespace C7GameData {
 
 			ImportSharedBiqData();
 			ImportSavLeaders();
+			ScenarioDiplomacy.Restore(save, biq, savData.Lead.Where(l => l.RaceID >= 0).Select(l => l.RaceID));
 			ImportSavUnits();
 			ImportSavCities();
 			save.GameDifficulty = save.Difficulties[savData.Game.DifficultyID];
@@ -112,6 +113,8 @@ namespace C7GameData {
 			// scenario property that is off in conquests.biq even though
 			// standard games have conversions on.
 			save.Rules.AllowCulturalConversions = savData.Game.AllowCulturalConversions;
+			ImportScienceOption(save.Rules, savData.Game);
+			save.Rules.AcceleratedProduction = savData.Game.AcceleratedProduction;
 
 			ImportSavHistory();
 			ImportSavVictory();
@@ -121,6 +124,9 @@ namespace C7GameData {
 
 			SetBarbarianActivity(savData, save);
 			SetWorldCharacteristics(savData, save);
+
+			var holdings = SavHoldings(savData);
+			var locations = (savData.Vloc ?? []).Select(v => (v.XCoordinate, v.YCoordinate)).ToHashSet();
 
 			// Import tiles.  This is similar to, but different from the BIQ version as tile contents may have changed in-game.
 			int i = 0;
@@ -142,6 +148,9 @@ namespace C7GameData {
 					baseTerrain = save.TerrainTypes[civ3Tile.BaseTerrain].Key,
 					overlayTerrain = save.TerrainTypes[civ3Tile.OverlayTerrain].Key,
 				};
+				string holding = AddHolding(tile, holdings, civ3Tile.Fortress, civ3Tile.Barricade, save.Players);
+				bool victoryLocation = locations.Contains((X, Y));
+				if (victoryLocation) tile.overlays.Add(VICTORY_LOCATION);
 				if (civ3Tile.BarbarianCamp) {
 					tile.overlays.Add(BARBARIAN_CAMP);
 				}
@@ -216,7 +225,10 @@ namespace C7GameData {
 						if (civ3Tile.OverlayKnowledge[playerIndex, 1]) knownImprovements.Add(RAILROAD);
 						if (civ3Tile.OverlayKnowledge[playerIndex, 2]) knownImprovements.Add(MINE);
 						if (civ3Tile.OverlayKnowledge[playerIndex, 3]) knownImprovements.Add(IRRIGATION);
-						if (civ3Tile.OverlayKnowledge[playerIndex, 4]) knownImprovements.Add(FORTRESS);
+						if (civ3Tile.OverlayKnowledge[playerIndex, 4] && holding != BARRICADE) knownImprovements.Add(FORTRESS);
+						// Only the basic fortress has its own remembered bit.
+						if (holding != null && holding != FORTRESS) knownImprovements.Add(holding);
+						if (victoryLocation) knownImprovements.Add(VICTORY_LOCATION);
 						if (civ3Tile.OverlayKnowledge[playerIndex, 5]) knownImprovements.Add(GOODY_HUT);
 						if (civ3Tile.OverlayKnowledge[playerIndex, 6]) knownImprovements.Add(POLLUTION);
 						if (civ3Tile.OverlayKnowledge[playerIndex, 7]) knownImprovements.Add(BARBARIAN_CAMP);
@@ -290,17 +302,20 @@ namespace C7GameData {
 			save.Seed = biq.Wmap[0].MapSeed;
 
 			ImportSharedBiqData();
+			ResolveScenarioOwners(biq, save.Civilizations.Count);
+			save.Rules.AcceleratedProduction = biq.Game[0].AcceleratedProduction;
 			ImportBicLeaders();
 			ImportBicUnits();
 			ImportBicCities();
 			ImportEmbassies();
-			ImportAlliances();
+			ScenarioDiplomacy.Restore(save, biq, Enumerable.Range(0, save.Players.Count));
 			ImportBiqVictory();
 
 			SetMapDimensions(biq, save);
 			SetWorldWrap(biq, save);
 			SetWorldCharacteristics(biq, save);
 
+			var holdings = BiqHoldings(biq);
 			// Import tiles
 			int i = 0;
 			foreach (QueryCiv3.Biq.TILE civ3Tile in biq.Tile) {
@@ -319,46 +334,36 @@ namespace C7GameData {
 					baseTerrain = save.TerrainTypes[civ3Tile.BaseTerrain].Key,
 					overlayTerrain = save.TerrainTypes[civ3Tile.OverlayTerrain].Key,
 				};
-				var knownImprovements = new List<string>();
+				AddHolding(tile, holdings, civ3Tile.Fortress, civ3Tile.Barricade, save.Players);
 				if (civ3Tile.Road) {
 					tile.overlays.Add(ROAD);
-					knownImprovements.Add(ROAD);
 				}
 				if (civ3Tile.Railroad) {
 					tile.overlays.Add(RAILROAD);
-					knownImprovements.Add(RAILROAD);
 				}
 				if (civ3Tile.Mine) {
 					tile.overlays.Add(MINE);
-					knownImprovements.Add(MINE);
 				}
 				if (civ3Tile.Irrigation) {
 					tile.overlays.Add(IRRIGATION);
-					knownImprovements.Add(IRRIGATION);
 				}
 				if (civ3Tile.BarbarianCamp) {
 					tile.overlays.Add(BARBARIAN_CAMP);
-					knownImprovements.Add(BARBARIAN_CAMP);
 				}
 				if (civ3Tile.GoodyHut) {
 					tile.overlays.Add(GOODY_HUT);
-					knownImprovements.Add(GOODY_HUT);
 				}
 				if (civ3Tile.Ruin > 0) {
 					tile.overlays.Add(RUINS);
-					knownImprovements.Add(RUINS);
 				}
 				if (civ3Tile.Pollution) {
 					tile.overlays.Add(POLLUTION);
-					knownImprovements.Add(POLLUTION);
 				}
 				if (civ3Tile.Craters) {
 					tile.overlays.Add(CRATERS);
-					knownImprovements.Add(CRATERS);
 				}
 				if (civ3Tile.VictoryPointLocation == 0) {
 					tile.overlays.Add(VICTORY_LOCATION);
-					knownImprovements.Add(VICTORY_LOCATION);
 				}
 				if (civ3Tile.BonusGrassland) {
 					tile.features.Add("bonusShield");
@@ -402,6 +407,7 @@ namespace C7GameData {
 				//
 				// Add those tiles ahead of time.
 				if (civ3Tile.FogOfWar != 0 || biq.Game[0].MapVisible == 1) {
+					var knownImprovements = new List<string>(tile.overlays);
 					for (int playerIndex = 0; playerIndex < save.Players.Count; playerIndex++) {
 						SavePlayer player = save.Players[playerIndex];
 						player.tileKnowledge.Add(new TileLocation(X, Y));
@@ -451,6 +457,77 @@ namespace C7GameData {
 			save.Players.Where(p => p.isBarbarian).ToList().ForEach(p => p.canBePicked = false);
 
 			return save;
+		}
+
+		// In SAVs each type of owned installation has its own section. The
+		// owner need not be the owner of the surrounding territory.
+		private static Dictionary<(int, int), (string key, int owner)> SavHoldings(SavData data) {
+			var result = new Dictionary<(int, int), (string, int)>();
+			foreach (var c in data.Clny ?? []) result[(c.XCoordinate, c.YCoordinate)] = (COLONY, c.PlayerID);
+			foreach (var a in data.Aibs ?? []) result[(a.XCoordinate, a.YCoordinate)] = (AIRFIELD, a.PlayerID);
+			foreach (var r in data.Radt ?? []) result[(r.XCoordinate, r.YCoordinate)] = (RADAR_TOWER, r.PlayerID);
+			foreach (var o in data.Outp ?? []) result[(o.XCoordinate, o.YCoordinate)] = (OUTPOST, o.PlayerID);
+			return result;
+		}
+
+		// OwnerType 3 refers to a zero-based LEAD slot, not a RACE index.
+		// Normalize the private scenario copy before assigning starting units,
+		// buildings or kings. Leave barbarian tribe numbers and direct IDs alone.
+		internal static void ResolveScenarioOwners(BiqData scenario, int civCount) {
+			void Resolve(ref int type, ref int owner) {
+				if (type != 3) return;
+				if (scenario.Lead == null || owner < 0 || owner >= scenario.Lead.Length)
+					throw new System.IO.InvalidDataException($"Invalid BIQ player slot {owner}.");
+				int civ = scenario.Lead[owner].Civ;
+				if (civ <= 0 || civ >= civCount)
+					throw new System.IO.InvalidDataException($"BIQ player slot {owner} has no fixed civilization ({civ}).");
+				owner = civ;
+				type = 2;
+			}
+
+			foreach (ref var city in scenario.City.AsSpan())
+				Resolve(ref city.OwnerType, ref city.Owner);
+			foreach (ref var unit in scenario.Unit.AsSpan())
+				Resolve(ref unit.OwnerType, ref unit.Owner);
+			foreach (ref var start in scenario.Sloc.AsSpan())
+				Resolve(ref start.OwnerType, ref start.Owner);
+		}
+
+		// BIQs store all four kinds in CLNY. Resolve player slots to civs
+		// before excluded scenario players are removed.
+		private static Dictionary<(int, int), (string key, int owner)> BiqHoldings(BiqData data) {
+			var result = new Dictionary<(int, int), (string, int)>();
+			foreach (var item in data.Clny ?? []) {
+				int owner = item.OwnerType switch {
+					1 => 0,
+					2 => item.Owner,
+					3 when data.Lead != null && item.Owner >= 0 && item.Owner < data.Lead.Length => data.Lead[item.Owner].Civ,
+					_ => -1,
+				};
+				string key = item.ImprovementType switch {
+					0 => COLONY, 1 => AIRFIELD, 2 => RADAR_TOWER, 3 => OUTPOST, _ => null
+				};
+				if (key != null) result[(item.X, item.Y)] = (key, owner);
+			}
+			return result;
+		}
+
+		internal static string AddHolding(SaveTile tile, Dictionary<(int, int), (string key, int owner)> holdings,
+				bool fortress, bool barricade, List<SavePlayer> players) {
+			string key = barricade ? BARRICADE : fortress ? FORTRESS : null;
+			if (holdings.TryGetValue((tile.X, tile.Y), out var item)) {
+				key = item.key;
+				ID owner = item.owner >= 0 && item.owner < players.Count && players[item.owner].isIncludedInGame
+					? players[item.owner].id : null;
+				switch (key) {
+					case COLONY: tile.colonyOwner = owner; break;
+					case AIRFIELD: tile.airfieldOwner = owner; break;
+					case RADAR_TOWER: tile.radarTowerOwner = owner; break;
+					case OUTPOST: tile.outpostOwner = owner; break;
+				}
+			}
+			if (key != null) tile.overlays.Add(key);
+			return key;
 		}
 
 		static (int, int) GetMapCoordinates(int tileIndex, int mapWidth) {
@@ -758,9 +835,16 @@ namespace C7GameData {
 			}
 		}
 
+		// The SAV header stores an absolute end turn. End zero denotes a
+		// standing agreement, whereas a treaty signed on turn zero can expire.
+		internal static (int start, int duration) SavDealTerm(int end, int standardDuration) {
+			if (end <= 0) return (0, 0);
+			int duration = Math.Min(end, Math.Max(0, standardDuration));
+			return (end - duration, duration);
+		}
+
 		private void ImportSavLeaders() {
 			BiqData theBiq = biq.Eras is null ? defaultBiq : biq;
-			int currentTurn = save.TurnNumber;
 			int i = 0;
 			foreach (QueryCiv3.Sav.LEAD leader in savData.Lead) {
 				if (leader.RaceID == -1) {
@@ -800,6 +884,7 @@ namespace C7GameData {
 				player.taxRate = leader.TaxRate;
 				player.governmentId = save.Governments[leader.Government].id;
 				player.hasVictoriousArmy = leader.HasVictoriousArmy;
+				player.victoryPoints = leader.VictoryPoints;
 				player.hasRespawned = leader.HasRespawned;
 				player.inAnarchyUntilTurn = save.TurnNumber + leader.AnarchyTurnsLeft;
 				player.goldenAgeEnds = leader.GoldenAgeEndTurn;
@@ -820,7 +905,11 @@ namespace C7GameData {
 				for (int j = 0; j < contacts.Count; ++j) {
 					if (contacts[j] > 0) {
 						QueryCiv3.Sav.LEAD_LEAD relationship = savData.ReputationRelationship[i][j];
+						var relations = leader.RelationsWith(j);
 						save.Players[i].playerRelationships.Add(save.Players[j].id.ToString(), new PlayerRelationship() {
+							hasEmbassy = relations.embassy,
+							hasSpy = relations.spy,
+							warWearinessPoints = relations.warWeariness,
 							warDeclarationCount = relationship.WarDeclarationCount,
 							// I don't think there is a way to figure this out for .sav or .biq files
 							// so by default we set this to 0 for these games
@@ -966,8 +1055,6 @@ namespace C7GameData {
 
 			i = 0;
 			foreach (QueryCiv3.Sav.LEAD leader in savData.Lead) {
-				int turnsRemaining = 0;
-				int dealStart = 0;
 				int defaultDealDuration = save.Rules.DefaultDealDuration;
 				List<int> contacts = leader.GetContact();
 				for (int j = 0; j < contacts.Count; ++j) {
@@ -982,7 +1069,12 @@ namespace C7GameData {
 						// a civ doesn't have any diplomatic relationships with itself, or with another civ they are at war with
 						if (i == j || diplomacy.Length == 0) continue;
 
+						int header = -1;
 						for (int d = 0; d < diplomacy.Length; ++d) {
+							// A single header can cover several clauses, e.g. four resources.
+							// An inbound header may have no clauses at all.
+							if (diplomacy[d].EntryType == -1) header = d;
+							if (header < 0) continue;
 							DealType deadType = DealType.None;
 							DealSubType dealSubType = DealSubType.None;
 							DealDetails dealDetails = DealDetails.None;
@@ -991,8 +1083,6 @@ namespace C7GameData {
 							string resourcePerTurn = null;
 							ID againstPlayer = null;
 							if (diplomacy[d].EntryType == -1) {
-								turnsRemaining = diplomacy[d].Data2 - currentTurn > 0 ? diplomacy[d].Data2 - currentTurn : 0;
-								dealStart = diplomacy[d].Data2 > 0 ? currentTurn - (defaultDealDuration - turnsRemaining) : 0;
 								// I am pretty sure that is what these values represent, take it with a grain of salt.
 								// We assign these manually anyway in each deal
 								// but still could come handy at some point to know what they are.
@@ -1043,10 +1133,10 @@ namespace C7GameData {
 									continue;
 								}
 
+								var (dealStart, duration) = SavDealTerm(diplomacy[header].Data2, defaultDealDuration);
+
 								if (dealSubType != DealSubType.None
 									&& save.Players[i].playerRelationships.TryGetValue(save.Players[j].id.ToString(), out PlayerRelationship pr)) {
-									// Imported turn-zero peace means the original, open-ended peace.
-									int duration = dealSubType == DealSubType.Peace && dealStart == 0 ? 0 : defaultDealDuration;
 									MultiTurnDeal mtd = new MultiTurnDeal(deadType, dealSubType, dealDetails, goldPerTurn, resourcePerTurn, duration, dealStart, againstPlayer);
 									pr.multiTurnDeals.Add(mtd);
 								}
@@ -1055,7 +1145,7 @@ namespace C7GameData {
 								if (dealDetails == DealDetails.Outbound
 									&& dealSubType != DealSubType.None
 									&& save.Players[j].playerRelationships.TryGetValue(save.Players[i].id.ToString(), out PlayerRelationship prOther)) {
-									MultiTurnDeal mtd = new MultiTurnDeal(deadType, dealSubType, DealDetails.Inbound, goldPerTurn, resourcePerTurn, defaultDealDuration, dealStart, againstPlayer);
+									MultiTurnDeal mtd = new MultiTurnDeal(deadType, dealSubType, DealDetails.Inbound, goldPerTurn, resourcePerTurn, duration, dealStart, againstPlayer);
 									prOther.multiTurnDeals.Add(mtd);
 								}
 							}
@@ -1123,8 +1213,6 @@ namespace C7GameData {
 				}
 			}
 
-			// TODO: create actual embassies
-
 			// In scenarios where there isn't any actual information about player relationships,
 			// the entry point of these relationships seems to be the embassies.
 			// Players that start with embassies, are aware of each other.
@@ -1132,6 +1220,7 @@ namespace C7GameData {
 			foreach (var playerWithEmbassy in playerWithEmbassies) {
 				foreach (var other in playerWithEmbassies.Except(new List<SavePlayer> { playerWithEmbassy })) {
 					var pr = new PlayerRelationship() {
+						hasEmbassy = true,
 						warDeclarationCount = 0,
 						warDeclarationWithRoPActiveCount = 0,
 						wasSneakAttacked = false,
@@ -1139,75 +1228,20 @@ namespace C7GameData {
 					};
 					playerWithEmbassy.playerRelationships.Add(other.id.ToString(), pr);
 
-					// simple peace deal, that could be removed if in a locked war (check ImportAlliances())
+					// simple peace deal, that could be removed if in a locked war (see ScenarioDiplomacy.Restore)
 					pr.multiTurnDeals.Add(MultiTurnDeal.DEFAULT_PEACE);
 				}
 			}
 		}
 
-		private void ImportAlliances() {
-			BiqData theBiq = biq.Race is null ? defaultBiq : biq;
+		// GAME records the option chosen for this particular campaign, which
+		// can differ from the default embedded in its scenario.
+		internal static void ImportScienceOption(Rules rules, in QueryCiv3.Sav.GAME game) =>
+			rules.AllowScientificLeaders = game.AllowScientificLeaders;
 
-			// import alliances names and indexes
-			HashSet<Alliance> alliances = new HashSet<Alliance>() {
-                // new (0, theBiq.Game[0].AllianceNames[0]), // no alliance, not sure if it's necessary
-                new (1, theBiq.Game[0].AllianceNames[1]),
-				new (2, theBiq.Game[0].AllianceNames[2]),
-				new (3, theBiq.Game[0].AllianceNames[3]),
-				new (4, theBiq.Game[0].AllianceNames[4]),
-			};
-
-			save.Alliances = new HashSet<Alliance>(alliances.OrderBy(a => a.index).ToHashSet());
-
-			// import player alliances
-			var filteredPlayers = save.Players.Where(p => p.isIncludedInGame || p.isBarbarian).ToList();
-			for (int i = 0; i < theBiq.GameAlliance[0].Length; i++) {
-				filteredPlayers[i + 1].alliance = alliances.FirstOrDefault(a => a.index == theBiq.GameAlliance[0][i])?.name;
-			}
-
-			foreach (var saveAlliance in save.Alliances) {
-				foreach (var savePlayer in save.Players.Where(p => p.alliance == saveAlliance.name)) {
-					foreach (var otherSavePlayer in save.Players.Where(p => p.alliance == saveAlliance.name && p.id != savePlayer.id)) {
-						var relationship = savePlayer.playerRelationships.TryGetValue(otherSavePlayer.id.ToString(), out var otherPlayerRelationship);
-						if (relationship) {
-							log.Information($"Players {savePlayer.civilization} and {otherSavePlayer.civilization}" +
-											$" are in the same alliance: {saveAlliance.name}, and have a Mutual Protection Pact");
-							otherPlayerRelationship.multiTurnDeals.Add(MultiTurnDeal.DEFAULT_MUTUAL_PROTECTION_PACT);
-						}
-					}
-				}
-			}
-
-			// import alliances war info
-
-			// alliance no
-			// skip first alliance as it means "no alliance"
-			for (int a = 1; a < 5; a++) {
-				// entry in each alliance
-				for (int e = 0; e < 5; e++) {
-					var wwa = theBiq.Game[0].WarWithAlliance[a, e];
-
-					if (wwa != 0) {
-						save.AllianceWars.TryAdd(
-							alliances.First(al => al.name == theBiq.Game[0].AllianceNames[a]).name,
-							alliances.First(al => al.name == theBiq.Game[0].AllianceNames[e]).name
-							);
-					}
-				}
-			}
-
-			// "Declare" war for rival alliances
-			foreach (KeyValuePair<string, string> kvp in save.AllianceWars) {
-				var playerAllianceA = save.Players.Where(p => p.alliance == kvp.Key).ToList();
-				var playerAllianceB = save.Players.Where(p => p.alliance == kvp.Value).ToList();
-
-				foreach (var playerInAllianceA in playerAllianceA) {
-					foreach (var playerInAllianceB in playerAllianceB) {
-						playerInAllianceA.playerRelationships[playerInAllianceB.id.ToString()].multiTurnDeals = new List<MultiTurnDeal>();
-						playerInAllianceB.playerRelationships[playerInAllianceA.id.ToString()].multiTurnDeals = new List<MultiTurnDeal>();
-					}
-				}
-			}
+		internal static void ImportCombatHistory(SaveUnit target, in QueryCiv3.Sav.UNIT unit) {
+			target.hasAttackedThisTurn = unit.AttackedThisTurn;
+			target.hasProducedLeader = unit.GeneratedLeader;
 		}
 
 		private void ImportSavUnits() {
@@ -1238,6 +1272,7 @@ namespace C7GameData {
 				};
 				// since this is a .sav unit, we need to adjust things like the hp, remaining moves, etc
 				// TODO: there are surely more things to add here, e.x. has this unit used its defensive bombardment this round?
+				ImportCombatHistory(saveUnit, unit);
 				saveUnit.hitPointsRemaining += prototype.HPBonus - unit.Damage;
 				saveUnit.movePointsRemaining -= (unit.MovementUsed / 3f);
 				if (unit.Fortified) {
@@ -1412,15 +1447,13 @@ namespace C7GameData {
 				QueryCiv3.Sav.CITY city = savData.City[i];
 				SavePlayer owner = save.Players[city.Owner];
 
-				var (producible, producibleType) = CityToProducible(city);
-
 				SaveCity saveCity = new SaveCity{
 					id = ids.CreateID("city"),
 					owner = owner.id,
 					location = new TileLocation(city.X, city.Y),
-					capital = i == savData.Lead[city.Owner].CapitalCity,
-					producible = producible,
-					producibleType = producibleType,
+					capital = city.ID == savData.Lead[city.Owner].CapitalCity,
+					foundedTurn = FoundingTurn(city.Date, save.TimeOptions, save.TurnNumber),
+					turnsInCivilDisorder = city.CivilDisorder ? 1 : 0,
 					name = city.Name,
 					size = city.Popd.CitizenCount,
 					shieldsStored = city.ShieldsCollected,
@@ -1432,6 +1465,7 @@ namespace C7GameData {
 					celebratingWeLoveTheKingDay = city.WeLoveTheKingDay,
 				};
 
+				ImportProduction(saveCity, city, biq.Prto, biq.Bldg);
 				List<int> culturePerLeader = city.GetCulturePerLeader();
 				for (int j = 0; j < 32; ++j) {
 					if (culturePerLeader[j] > 0 || j == city.Owner) {
@@ -1440,29 +1474,18 @@ namespace C7GameData {
 				}
 
 				foreach (QueryCiv3.Sav.CTZN ctzn in savData.CityCtzn[i]) {
-					if (ctzn.Type == 4) {  // Specialist
-						SaveCityResident scr = new();
-						scr.city = saveCity.id;
-						scr.nationality = save.Civilizations[ctzn.Nationality].name;
-						scr.citizenType = save.CitizenTypes.Find(x => x.SpecialistIndex == ctzn.SpecialistType).Id;
-						saveCity.residents.Add(scr);
-					} else if (ctzn.Type == 3) {  // Resistor
-						SaveCityResident scr = new();
-						scr.city = saveCity.id;
-						scr.nationality = save.Civilizations[ctzn.Nationality].name;
-						scr.citizenType = save.CitizenTypes.Find(x => x.IsDefaultCitizen).Id;
-						scr.resisting = true;
-						saveCity.residents.Add(scr);
-					} else if (ctzn.TileWorked == 0) {
-						// TODO: handle citizens working no tile
-					} else {
-						SaveCityResident scr = new();
-						scr.city = saveCity.id;
-						scr.tileWorked = GetTileFromSpiral(saveCity.location, ctzn.TileWorked);
-						scr.nationality = save.Civilizations[ctzn.Nationality].name;
-						scr.citizenType = save.CitizenTypes.Find(x => x.IsDefaultCitizen).Id;
-						saveCity.residents.Add(scr);
-					}
+					var citizen = ctzn.Type == 4
+						? save.CitizenTypes.Find(x => x.SpecialistIndex == ctzn.SpecialistType)
+						: save.CitizenTypes.Find(x => x.IsDefaultCitizen);
+					saveCity.residents.Add(new SaveCityResident {
+						city = saveCity.id,
+						nationality = save.Civilizations[ctzn.Nationality].name,
+						citizenType = citizen.Id,
+						resisting = ctzn.Type == 3,
+						// Unassigned laborers are assigned after borders are restored.
+						tileWorked = ctzn.Type is 3 or 4 || ctzn.TileWorked == 0
+							? new TileLocation() : GetTileFromSpiral(saveCity.location, ctzn.TileWorked),
+					});
 				}
 				save.Cities.Add(saveCity);
 			}
@@ -1519,21 +1542,33 @@ namespace C7GameData {
 			return res;
 		}
 
-		private (string, ProducibleType) CityToProducible(QueryCiv3.Sav.CITY city) {
-			PRTO[] unitPrototypes = biq.Prto ?? defaultBiq.Prto;
-			BiqData theBiq = biq.Bldg is null ? defaultBiq : biq;
+		internal static int? FoundingTurn(QueryCiv3.Sav.DATE date, TimeOptions calendar, int currentTurn) {
+			// CITY.Date records the founding year. Do not treat a year as a
+			// month or week in scenarios that use shorter turns.
+			if (calendar.baseUnit != TimeUnit.Years || date.BaseUnit != (int)TimeUnit.Years) return null;
+			int? turn = calendar.FindTurnFromRaw(date.Year);
+			return turn <= currentTurn ? turn : null;
+		}
 
-			// 29 is the wealth code
-			// In .sav files wealth is ConstructingType 1, but we want to translate it differently
-			if (city is { ConstructingType: 1, Constructing: 29 })
-				city.ConstructingType = 0;
+		internal static void ImportProduction(SaveCity target, QueryCiv3.Sav.CITY city, PRTO[] units, BLDG[] buildings) {
+			ProductionOrder Resolve(int index, int type) {
+				if (type == 2 && (uint)index < units.Length)
+					return new(ProducibleType.UNIT, units[index].Name);
+				if (type is not (0 or 1) || (uint)index >= buildings.Length) return null;
+				// Wealth is a building in a SAV, but its index varies by scenario.
+				var building = buildings[index];
+				bool wealth = type == 0 || building.CivilopediaEntry == "BLDG_Wealth";
+				return new(wealth ? ProducibleType.INFLOW : ProducibleType.BUILDING, building.Name);
+			}
 
-			return city.ConstructingType switch {
-				0 => (theBiq.Bldg[city.Constructing].Name, ProducibleType.INFLOW),
-				1 => (theBiq.Bldg[city.Constructing].Name, ProducibleType.BUILDING),
-				2 => (unitPrototypes[city.Constructing].Name, ProducibleType.UNIT),
-				_ => throw new NotImplementedException()
-			};
+			var active = Resolve(city.Constructing, city.ConstructingType)
+				?? throw new System.IO.InvalidDataException($"Invalid production in city {city.ID}: {city.ConstructingType}/{city.Constructing}");
+			target.producible = active.Name;
+			target.producibleType = active.Type;
+			foreach (var (index, type) in city.GetProductionQueue()) {
+				var order = Resolve(index, type);
+				if (order != null) target.productionQueue.Add(order);
+			}
 		}
 
 		// What a scenario's city starts building: a worker, known by what it
@@ -1682,6 +1717,7 @@ namespace C7GameData {
 				if (prto.ICBM) prototype.flags.Add(SaveUnitPrototype.Flag.ICBM);
 				if (prto.Immobile) prototype.flags.Add(SaveUnitPrototype.Flag.Immobile);
 				if (prto.LethalLandBombardment) prototype.flags.Add(SaveUnitPrototype.Flag.LethalLandBombardment);
+				if (prto.CreateCraters != 0) prototype.flags.Add(SaveUnitPrototype.Flag.CreateCraters);
 				if (prto.LethalSeaBombardment) prototype.flags.Add(SaveUnitPrototype.Flag.LethalSeaBombardment);
 				if (prto.Radar) prototype.flags.Add(SaveUnitPrototype.Flag.Radar);
 				if (prto.Wheeled) prototype.flags.Add(SaveUnitPrototype.Flag.Wheeled);
@@ -1877,6 +1913,7 @@ namespace C7GameData {
 					iconRowIndex=pediaIcons.GetBuildingRowNumber(bldg.CivilopediaEntry),
 					combatDefenseBonus=bldg.DefenseBonus / 100.0,
 					navalDefenseBonus=bldg.NavalDefenseBonus / 100.0,
+					bombardDefense=bldg.BombardDefense,
 					navalBombardDefense=bldg.NavalBombardDefense,
 					navalPower=bldg.NavalPower,
 					airPower=bldg.AirPower,
@@ -2476,6 +2513,8 @@ namespace C7GameData {
 			RULE rule = theBiq.Rule[0];
 
 			save.Rules.GoldenAgeDuration = rule.GoldenAgeDuration;
+			save.Rules.BuildingDefensiveBonus = rule.BuildingDefensiveBonus;
+			save.Rules.CitizenDefensiveBonus = rule.CitizenDefensiveBonus;
 			save.Rules.InterceptChance = rule.ChanceToInterceptEnemyAirMissions;
 			save.Rules.StealthInterceptChance = rule.ChanceToInterceptEnemyStealthMissions;
 			save.Rules.GoldenAgeBonuses = new GoldenAgeBonus { Shields = 1, Commerce = 1 }; // not in the BIQ

@@ -31,7 +31,7 @@ namespace C7GameData {
 		public CorruptableValue(int value, float corruption) {
 			// Apply the corruption amount, ensuring that there is always at
 			// least one shield/commerce if we started with at least one.
-			useful = (int)Math.Round(value * (1 - corruption));
+			useful = UsefulBeforeMinimum(value, corruption);
 			if (value > 0) {
 				useful = Math.Max(1, useful);
 			}
@@ -39,6 +39,11 @@ namespace C7GameData {
 			// Whatever is left over is corrupt.
 			corrupt = value - useful;
 		}
+
+		// In Conquests the rounded quantity is the loss, before policemen and
+		// the city cap. Keep uncapped losses for the police calculation below.
+		internal static int UsefulBeforeMinimum(int value, float rate) =>
+			value - (int)MathF.Round(value * rate, MidpointRounding.AwayFromZero);
 
 		public int useful;
 		public int corrupt;
@@ -257,11 +262,11 @@ namespace C7GameData {
 		public int FoodNeededToGrow() {
 			Rules rules = owner.rules;
 			if (residents.Count <= rules.MaximumLevel1CitySize) {
-				return rules.FoodNeededToGrowForLevel1Cities;
+				return rules.ProductionCost(rules.FoodNeededToGrowForLevel1Cities);
 			} else if (residents.Count <= rules.MaximumLevel2CitySize) {
-				return rules.FoodNeededToGrowForLevel2Cities;
+				return rules.ProductionCost(rules.FoodNeededToGrowForLevel2Cities);
 			} else {
-				return rules.FoodNeededToGrowForLevel3Cities;
+				return rules.ProductionCost(rules.FoodNeededToGrowForLevel3Cities);
 			}
 		}
 
@@ -406,6 +411,21 @@ namespace C7GameData {
 				SpaceRace.OnPartBuilt(gameData, this, part);
 			} else if (producedItem is Building building) {
 				AddBuilding(building);
+				if (building.isCenterOfEmpire) {
+					// Completing a Palace relocates the capital. The old city's
+					// accumulated culture stays there, as do any small wonders.
+					foreach (City other in owner.cities.Where(c => c != this)) {
+						other.capital = false;
+						foreach (CityBuilding old in other.constructed_buildings.Where(cb => cb.building.isCenterOfEmpire).ToList())
+							other.RemoveBuilding(old);
+					}
+					capital = true;
+					gameData.InvalidateCachedTradeNetwork();
+				}
+				if (building.isCenterOfEmpire || building.IsActiveCorruptionWonder(owner, owner.government))
+					owner.DoCorruptionCalculations(gameData);
+				else if (building.reducesCorruption && owner.citiesWithCorruptionWonders.Count > 0)
+					CalculateCorruption(gameData);
 
 				// If we completed a great wonder, mark it as completed so no
 				// other civ can build it. If any other cities are building the
@@ -530,19 +550,21 @@ namespace C7GameData {
 		// Includes free buildings granted by wonders. Keep the full inventory
 		// for display, culture, prerequisites and capture.
 		internal IEnumerable<Building> ActiveBuildings(Government government = null) =>
-			GetBuildings(government).Select(cb => cb.building).Where(b => b.IsActiveFor(owner, government));
+			GetBuildings(government).Select(cb => cb.building).Where(b => IsBuildingActive(b, government));
+
+		internal bool IsBuildingActive(Building building, Government government = null) =>
+			(!building.onlyUsefulInTowns || SizeLevel() == 1)
+			&& building.IsActiveFor(owner, government);
+
+		// A wonder's free improvements are virtual. Only actual, destructible
+		// buildings in this city can be removed by a strike.
+		internal IEnumerable<CityBuilding> BombardableBuildings() =>
+			constructed_buildings.Where(cb => !cb.building.isCenterOfEmpire
+				&& !cb.building.isSmallWonder && cb.building.greatWonderProperties == null);
 
 		public bool HasGranary() => ActiveBuildings().Any(b => b.doublesCityGrowthRate);
 
-		public bool HasWalls() {
-			// TODO: Skip obsolete buildings (see Building.IsObsolete).
-			foreach (CityBuilding cb in GetBuildings()) {
-				if (cb.building.providesWalls) {
-					return true;
-				}
-			}
-			return false;
-		}
+		public bool HasWalls() => ActiveBuildings().Any(b => b.providesWalls);
 
 		public IEnumerable<StrengthBonus> GetDefenseBonuses() {
 			GameData gD = EngineStorage.gameData;
@@ -556,23 +578,9 @@ namespace C7GameData {
 				yield return gD.cityLevel1DefenseBonus;
 			}
 
-			bool isTown = residents.Count <= gD.rules.MaximumLevel1CitySize;
-
-			// Buildings, such as walls, can also give bonuses.
-			// TODO: Skip obsolete buildings (see Building.IsObsolete).
-			foreach (CityBuilding cb in GetBuildings()) {
-				if (cb.building.combatDefenseBonus is not StrengthBonus defenseBonus) {
-					continue;
-				}
-
-				// If this building doesn't have the "only useful in towns" flag
-				// we can always provide the bonus regardless of the city size.
-				//
-				// But if the building is only useful in towns we need to check
-				// the city size before providing the bonus.
-				if (!cb.building.onlyUsefulInTowns || isTown) {
+			foreach (Building building in ActiveBuildings()) {
+				if (building.combatDefenseBonus is StrengthBonus defenseBonus)
 					yield return defenseBonus;
-				}
 			}
 		}
 
@@ -681,7 +689,7 @@ namespace C7GameData {
 			int police = PoliceReduction();
 			if (police > 0 && rate > cap) {
 				// The first points restored may already be covered by the cap.
-				int beforeCap = (int)Math.Round(value * (1 - rate));
+				int beforeCap = CorruptableValue.UsefulBeforeMinimum(value, rate);
 				police -= result.useful - beforeCap;
 			}
 			return result.LessCorruptBy(police);
@@ -699,7 +707,7 @@ namespace C7GameData {
 		// Project local corruption and multiplier effects with the same rounding, waste and
 		// specialist rules as the city screen. Never change the actual inventory.
 		internal (int taxes, int science, int shields) ExtraOutput(Building building) {
-			if (!building.IsActiveFor(owner))
+			if (!IsBuildingActive(building))
 				return (0, 0, 0);
 			int taxes = 0, science = 0, shields = 0;
 			CorruptionRates? projected = null;
@@ -846,7 +854,7 @@ namespace C7GameData {
 		public int MaintenanceOf(Building building) => MaintenanceOf(building, owner.government);
 
 		private int MaintenanceOf(Building building, Government government) {
-			return !building.IsActiveFor(owner, government) || WonderEffects.PaysMaintenanceOf(owner, building, government) ? 0 : building.maintenanceCost;
+			return !IsBuildingActive(building, government) || WonderEffects.PaysMaintenanceOf(owner, building, government) ? 0 : building.maintenanceCost;
 		}
 
 		public int MaintenanceCostsRaw() => MaintenanceCostsRaw(owner.government);
@@ -1027,6 +1035,13 @@ namespace C7GameData {
 			}
 		}
 
+		// The same facilities that train veterans repair and upgrade their
+		// branch of the military. Free facilities from wonders count too.
+		internal bool HasTrainingFacility(MapUnit unit) =>
+			ActiveBuildings().Any(b => unit.IsLandUnit() && b.providesVeteranGroundUnits
+				|| unit.IsWaterUnit() && b.providesVeteranSeaUnits
+				|| unit.IsAirUnit() && b.providesVeteranAirUnits);
+
 		public void AddUnit(UnitPrototype proto, GameData gameData) {
 			MapUnit newUnit = proto.GetInstance(gameData.GenerateID(proto.name), proto, owner, location: location);
 			newUnit.experienceLevelKey = gameData.defaultExperienceLevelKey;
@@ -1038,16 +1053,25 @@ namespace C7GameData {
 			gameData.mapUnits.Add(newUnit);
 			owner.AddUnit(newUnit);
 
-			// TODO: Skip obsolete buildings (see Building.IsObsolete).
-			GetBuildings().ForEach(b => b.building.onFinishedUnitProduction?.Invoke(newUnit));
+			foreach (Building building in ActiveBuildings())
+				building.onFinishedUnitProduction?.Invoke(newUnit);
 			RallyNewUnit(newUnit);
+		}
+
+		// Keep other assignments (including manual specialists) intact.
+		internal void RelocateBlockedWorker(CityResident worker, GameData game) {
+			Tile tile = worker.tileWorked;
+			if (tile == Tile.NONE || (!tile.HasCity() && tile.owningCity?.owner == owner && !MapUnit.HasHostileUnits(tile, owner))) return;
+			tile.personWorkingTile = null;
+			worker.tileWorked = Tile.NONE;
+			C7Engine.AI.CityTileAssignmentAI.AssignNewCitizenToTile(game, worker);
 		}
 
 		// The list of tiles that could be worked by this city.
 		// This isn't necessarily a subset of our borders, because we're allowed
 		// to work tiles owned by our civ in our big fat cross, even if our
 		// borders haven't expanded yet.
-		public List<Tile> GetWorkableTiles() {
+		public List<Tile> GetWorkableTiles(bool includeOccupied = false) {
 			List<Tile> result = new();
 			foreach (Tile t in GetTilesOfRank(owner.rules.MaxRankOfWorkableTiles)) {
 				// Skip tiles not owned by this player.
@@ -1055,8 +1079,9 @@ namespace C7GameData {
 					continue;
 				}
 
-				// Skip tiles with cities on them.
-				if (t.HasCity()) {
+				// Occupation blocks labor without moving the border or the
+				// resources that count for building prerequisites.
+				if (t.HasCity() || (!includeOccupied && MapUnit.HasHostileUnits(t, owner))) {
 					continue;
 				}
 
@@ -1092,7 +1117,7 @@ namespace C7GameData {
 
 			float distanceToPalace = centers.Min(x => location.RankDistanceTo(x.location));
 			if (government.corruptionType == Government.CorruptionType.Communal) {
-				distanceToPalace = maxD / 4;
+				distanceToPalace = MathF.Floor(maxD / 4);
 			}
 
 			bool connectedTocapital = EngineStorage.gameData?.GetTradeNetwork().ConnectedToCapital(owner, this) ?? false;
@@ -1146,7 +1171,7 @@ namespace C7GameData {
 				return new(0, 0, 1);
 
 			List<CityBuilding> buildings = GetBuildings(government);
-			int improvements = extraImprovements + buildings.Count(cb => cb.building.reducesCorruption && cb.building.IsActiveFor(owner, government));
+			int improvements = extraImprovements + buildings.Count(cb => cb.building.reducesCorruption && IsBuildingActive(cb.building, government));
 			int wonders = buildings.Count(cb => cb.building.IsActiveCorruptionWonder(owner, government));
 			float quarterOCN = gameData.map.optimalNumberOfCities / 4f;
 			float optimalCities = Math.Max(1, empireOptimalCities + quarterOCN * improvements);
@@ -1161,6 +1186,11 @@ namespace C7GameData {
 				: commerce;
 
 			float cap = Math.Max(0, .9f - (.1f * improvements + .7f * wonders));
+			// Apply the scenario's difficulty setting to both raw loss rates
+			// before local caps, including previews under other governments.
+			float scale = Math.Max(0, gameData.gameDifficulty.CorruptionPercentage) / 100f;
+			commerce *= scale;
+			waste *= scale;
 			return new(commerce, waste, cap);
 		}
 
@@ -1278,7 +1308,7 @@ namespace C7GameData {
 		public int MilitaryPoliceCount() => MilitaryPoliceCount(owner.government);
 
 		internal int MilitaryPoliceCount(Government government) {
-			int eligible = location.unitsOnTile.Count(u => u.owner == owner && u.IsLandUnit() && u.unitType.attack > 0);
+			int eligible = Resistance.QuellingUnits(this);
 			return Math.Min(government.militaryPoliceLimit, eligible);
 		}
 
@@ -1312,21 +1342,19 @@ namespace C7GameData {
 			if (turnsOfUnhappinessDueToDrafting > 0) {
 				contentToHappyMoves -= (turnsOfUnhappinessDueToDrafting - 1) / Math.Max(1, gameData.rules.TurnPenaltyForEachDraftedCitizen) + 1;
 			}
-			contentToHappyMoves -= WarWeariness.UnhappyCitizens(this);
+			contentToHappyMoves += WarWeariness.HappyCitizens(this) - WarWeariness.UnhappyCitizens(this);
 			contentToHappyMoves -= confusedCitizens;
-			// TODO: add penalty for aggression against home country
+			contentToHappyMoves -= Resistance.HomeCountryUnhappiness(this, gameData);
 
 			// Building happiness/unhappiness, which only affects the unhappy to
 			// content transition, nothing with happy faces.
-			foreach (CityBuilding cb in GetBuildings()) {
-				if (!cb.building.IsActiveFor(owner)) {
-					continue;
-				}
-				unhappyToContentMoves -= cb.building.unhappyFacesInCity;
-				unhappyToContentMoves += cb.building.contentFacesInCity;
+			var activeBuildings = ActiveBuildings().ToList();
+			foreach (Building building in activeBuildings) {
+				unhappyToContentMoves -= building.unhappyFacesInCity;
+				unhappyToContentMoves += building.contentFacesInCity;
 				// The Oracle doubles what temples do.
-				if (cb.building.contentFacesInCity > 0 && WonderEffects.DoublesHappinessOf(owner, cb.building)) {
-					unhappyToContentMoves += cb.building.contentFacesInCity;
+				if (building.contentFacesInCity > 0 && WonderEffects.DoublesHappinessOf(owner, building)) {
+					unhappyToContentMoves += building.contentFacesInCity;
 				}
 			}
 
@@ -1347,7 +1375,7 @@ namespace C7GameData {
 
 			// As do luxury resources, which can be boosted by marketplaces.
 			int effectiveLux = GetLuxuries(gameData).Keys.Count;
-			if (ActiveBuildings().Any(b => b.increasesLuxuryTrade)) {
+			if (activeBuildings.Any(b => b.increasesLuxuryTrade)) {
 				effectiveLux = (int)(Math.Floor(effectiveLux / 2f) * Math.Ceiling(effectiveLux / 2f) + Math.Ceiling(effectiveLux / 2f));
 			}
 			contentToHappyMoves += effectiveLux;

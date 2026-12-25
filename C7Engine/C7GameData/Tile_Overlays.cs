@@ -15,7 +15,8 @@ public partial class Tile {
 		preview.overlays = new TileOverlays(preview);
 		foreach (var entry in overlays.terrainImprovementByLayer)
 			preview.overlays.terrainImprovementByLayer.Add(entry.Key, entry.Value);
-		preview.overlays.terrainImprovementByLayer[improvement.layer] = improvement;
+		if (improvement != null)
+			preview.overlays.terrainImprovementByLayer[improvement.layer] = improvement;
 		return preview;
 	}
 
@@ -220,6 +221,7 @@ public partial class Tile {
 		}
 
 		public int GetBaseYieldBonus(YieldType type) {
+			if (terrainImprovementByLayer.Count == 0) return 0;
 			return terrainImprovementByLayer.Values.Sum(ti => ti.GetYieldBonus(tile.overlayTerrainType, type));
 		}
 

@@ -129,6 +129,14 @@ public static class CodexCatalog {
 		SmallWonder,
 	}
 
+	private static void AddShieldCost(CodexArticle article, GameData data, IProducible item, int baseCost) {
+		if (baseCost <= 0) return;
+		int cost = baseCost;
+		if (data.rules?.AcceleratedProduction == true)
+			cost = C7Engine.EngineStorage.GetUIController()?.ShieldCost(item) ?? baseCost;
+		article.StatLines.Add(TrFormat("Cost: {0} shields", cost));
+	}
+
 	private static List<CodexArticle> BuildUnits(GameData gameData) {
 		List<CodexArticle> articles = new();
 		foreach (UnitPrototype unit in gameData.unitPrototypes) {
@@ -145,7 +153,7 @@ public static class CodexCatalog {
 			if (unit.movement > 0) article.StatLines.Add(TrFormat("Movement: {0}", unit.movement));
 			if (unit.bombard > 0) article.StatLines.Add(TrFormat("Bombard: {0} (rate {1}, range {2})", unit.bombard, unit.rateOfFire, unit.bombardRange));
 			if (unit.capacity > 0) article.StatLines.Add(TrFormat("Capacity: {0}", unit.capacity));
-			if (unit.shieldCost > 0) article.StatLines.Add(TrFormat("Cost: {0} shields", unit.shieldCost));
+			AddShieldCost(article, gameData, unit, unit.shieldCost);
 			if (unit.populationCost > 0) article.StatLines.Add(TrFormat("Population cost: {0}", unit.populationCost));
 			if (unit.requiredTech != null) article.StatLines.Add(TrFormat("Requires: {0}", TrName(unit.requiredTech.Name)));
 			if (unit.requiredResources.Count > 0) article.StatLines.Add(TrFormat("Resources: {0}", Join(unit.requiredResources.Select(r => TrName(r.Name)))));
@@ -179,7 +187,7 @@ public static class CodexCatalog {
 				() => LoadPediaSmallIcon(gameData, building.civilopediaEntry),
 				() => TextureLoader.Load("building_icons.small", building, useCache: true));
 
-			if (building.shieldCost > 0) article.StatLines.Add(TrFormat("Cost: {0} shields", building.shieldCost));
+			AddShieldCost(article, gameData, building, building.shieldCost);
 			if (building.maintenanceCost > 0) article.StatLines.Add(TrFormat("Maintenance: {0} gold/turn", building.maintenanceCost));
 			if (building.culturePerTurn > 0) article.StatLines.Add(TrFormat("Culture: +{0} per turn", building.culturePerTurn));
 			if (building.contentFacesInCity > 0) article.StatLines.Add(TrFormat("Content citizens: +{0}", building.contentFacesInCity));

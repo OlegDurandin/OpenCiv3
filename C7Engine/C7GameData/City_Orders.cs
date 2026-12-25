@@ -48,11 +48,19 @@ public partial class City {
 	}
 
 	public void MoveOrder(int index, int offset) {
-		int target = index + offset;
-		if (offset is not (-1 or 1) || index < 0 || target < 0 || index >= pendingProduction.Count || target >= pendingProduction.Count
-				|| pendingProduction[index] is Inflow || pendingProduction[target] is Inflow)
-			return;
-		(pendingProduction[index], pendingProduction[target]) = (pendingProduction[target], pendingProduction[index]);
+		if (offset is -1 or 1) MoveOrderTo(index, index + offset);
+	}
+
+	// Indices refer to the final order of pending projects, excluding the
+	// active project and the empty UI slot. Continuous production stays last.
+	public bool MoveOrderTo(int from, int to) {
+		if (from < 0 || to < 0 || from == to || from >= pendingProduction.Count || to >= pendingProduction.Count
+				|| pendingProduction[from] is Inflow || pendingProduction[to] is Inflow)
+			return false;
+		var item = pendingProduction[from];
+		pendingProduction.RemoveAt(from);
+		pendingProduction.Insert(to, item);
+		return true;
 	}
 
 	public void SaveProductionPlan() {
@@ -86,6 +94,38 @@ public partial class City {
 				new MsgShowTemporaryPopup(owner.id, Translation.TrFormat("{0} skipped {1} because it is no longer available.", name, Translation.Tr(next.name)), location).send();
 		}
 		return null;
+	}
+
+	// The center requests a fresh allocation without changing governor policy.
+	// An explicit tile edit takes manual control only if it succeeds.
+	public bool TryAssignCitizen(GameData game, Player player, Tile tile) {
+		if (owner != player || !Tile.IsTileValid(tile)) return false;
+		if (tile == location) {
+			ReassignCitizens(game, manageMoods: true);
+			return true;
+		}
+		if (!GetWorkableTiles().Contains(tile)) return false;
+
+		if (tile.personWorkingTile is CityResident worker) {
+			if (worker.city != this || worker.isResisting) return false;
+			var specialist = owner.GetKnownSpecialists(game).FirstOrDefault();
+			if (specialist == null) return false;
+			tile.personWorkingTile = null;
+			worker.tileWorked = Tile.NONE;
+			worker.citizenType = specialist;
+		} else {
+			// Prefer a free specialist over a laborer, even on a barren tile.
+			var resident = residents.Where(r => !r.isResisting).MinBy(r =>
+				r.tileWorked == Tile.NONE ? -1 : r.tileWorked.FoodYield(this).yield +
+					r.tileWorked.ProductionYield(this).yield + r.tileWorked.CommerceYield(this).yield);
+			if (resident == null) return false;
+			if (resident.tileWorked != Tile.NONE) resident.tileWorked.personWorkingTile = null;
+			resident.tileWorked = tile;
+			tile.personWorkingTile = resident;
+			resident.citizenType = game.citizenTypes.Find(x => x.IsDefaultCitizen);
+		}
+		SetGovernor(game, GovernorFocus.Manual);
+		return true;
 	}
 
 	public void SetGovernor(GameData game, GovernorFocus focus) {

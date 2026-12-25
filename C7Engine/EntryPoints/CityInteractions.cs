@@ -81,6 +81,7 @@ namespace C7Engine {
 			// Before the transfer, so the city's culture still counts for its
 			// previous owner.
 			Resistance.OnCityCaptured(city, warmonger, gameData);
+			WarWeariness.OnCityLost(city, warmonger);
 			Attitude.OnCityCaptured(previousOwner, warmonger);
 			VictoryPoints.OnCityCaptured(gameData, warmonger, city);
 
@@ -155,6 +156,7 @@ namespace C7Engine {
 			GameData gameData = EngineStorage.gameData;
 			Player previousOwner = city.owner;
 
+			var previousBorders = city.GetTilesWithinBorders();
 			previousOwner.cities.Remove(city);
 			newOwner.cities.Add(city);
 			city.ClearOrders();
@@ -171,11 +173,25 @@ namespace C7Engine {
 
 			// Clear and recompute border ownership, which also updates what each
 			// player knows and the resources inside their borders.
-			gameData.UpdateTileOwnersOnCityDestruction(city);
+			gameData.UpdateTileOwnersOnCityDestruction(city, previousBorders);
 
 			// Resource access may have changed for both players. This has to
 			// happen before choosing production, which looks at the network.
 			gameData.InvalidateCachedTradeNetwork();
+
+			// Both the transferred town and neighboring cities can lose fields.
+			// Move only displaced laborers, preserving manual specialists.
+			foreach (Tile field in previousBorders) {
+				if (field.personWorkingTile is CityResident worker)
+					worker.city.RelocateBlockedWorker(worker, gameData);
+			}
+
+			// Returning to their own civilization ends these citizens' resistance
+			// even when the previous garrison was lost in a cultural conversion.
+			foreach (CityResident resident in city.residents.Where(r => r.isResisting && r.nationality == newOwner.civilization)) {
+				resident.isResisting = false;
+				CityTileAssignmentAI.AssignNewCitizenToTile(gameData, resident);
+			}
 
 			// Change production to something the new owner would be able to build
 			city.SetItemBeingProduced(ChooseProducible.Choose(city, newOwner));
@@ -224,6 +240,7 @@ namespace C7Engine {
 			previousOwner.gold -= goldTransferred;
 			attacker.gold += goldTransferred;
 
+			WarWeariness.OnCityLost(city, attacker);
 			// A town that falls apart when taken is a city lost, not a razing.
 			if (tellAttacker) {
 				Attitude.OnCityCaptured(previousOwner, attacker);

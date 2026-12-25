@@ -190,7 +190,8 @@ public static class Trade {
 		foreach (Player player in gameData.players) {
 			foreach ((ID otherId, PlayerRelationship relationship) in player.playerRelationships) {
 				Player other = gameData.players.Find(p => p.id == otherId);
-				if (other == null || relationship.AtWar() || gameData.AreInLockedPeace(player, other)) {
+				// A locked alliance fixes diplomatic relations, not the term of a shipment.
+				if (other == null || relationship.AtWar()) {
 					continue;
 				}
 				// Peace doesn't expire on its own, and agreements run until

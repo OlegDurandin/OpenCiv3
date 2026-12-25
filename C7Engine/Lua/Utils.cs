@@ -3,6 +3,7 @@ using System.Linq;
 using System.Linq.Expressions;
 using MoonSharp.Interpreter;
 using Serilog;
+using C7GameData;
 
 namespace C7Engine.Lua;
 
@@ -13,6 +14,24 @@ public static class DelegateConverter {
 	public static Delegate CreateDelegate(Script script, Closure luaFunc, Type delegateType) {
 		if (!typeof(Delegate).IsAssignableFrom(delegateType))
 			throw new ArgumentException("Type must be a delegate.", nameof(delegateType));
+
+		// NativeAOT cannot specialize the expression tree for arbitrary
+		// value types. Bind the Lua signatures used by the game statically.
+		if (!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported) {
+			T Call<T>(params object[] args) => InvokeLuaFunction<T>(script, luaFunc, args);
+			if (delegateType == typeof(Func<int>)) return (Func<int>)(() => Call<int>());
+			if (delegateType == typeof(Func<int, string>)) return (Func<int, string>)(n => Call<string>(n));
+			if (delegateType == typeof(Func<MapUnit, City, int>)) return (Func<MapUnit, City, int>)((u, c) => Call<int>(u, c));
+			if (delegateType == typeof(Func<GoodyHutContext, string>)) return (Func<GoodyHutContext, string>)(c => Call<string>(c));
+			if (delegateType == typeof(Func<City, bool>)) return (Func<City, bool>)(c => Call<bool>(c));
+			if (delegateType == typeof(Func<C7GameData.ScriptContext, int>)) return (Func<C7GameData.ScriptContext, int>)(c => Call<int>(c));
+			if (delegateType == typeof(Func<Terraform.ScriptContext, int>)) return (Func<Terraform.ScriptContext, int>)(c => Call<int>(c));
+			if (delegateType == typeof(Func<Terraform.ScriptContext, bool>)) return (Func<Terraform.ScriptContext, bool>)(c => Call<bool>(c));
+			if (delegateType == typeof(Action<GoodyHutPlacementContext>)) return (Action<GoodyHutPlacementContext>)(v => Call<object>(v));
+			if (delegateType == typeof(Action<MapUnit>)) return (Action<MapUnit>)(v => Call<object>(v));
+			if (delegateType == typeof(Action<Tile.Yield>)) return (Action<Tile.Yield>)(v => Call<object>(v));
+			if (delegateType == typeof(Action<Terraform.ScriptContext>)) return (Action<Terraform.ScriptContext>)(v => Call<object>(v));
+		}
 
 		System.Reflection.MethodInfo invoke = delegateType.GetMethod("Invoke")!;
 		ParameterExpression[] parameters = invoke.GetParameters()

@@ -45,6 +45,7 @@ public partial class Tile {
 		}
 
 		private Yield ApplyTerrainImprovementModifiers(Tile tile) {
+			if (tile.overlays.terrainImprovementByLayer.Count == 0) return this;
 			tile.overlays.GetImprovements().ToList().ForEach(ti => ti.tileModifier?.Invoke(this));
 			return this;
 		}

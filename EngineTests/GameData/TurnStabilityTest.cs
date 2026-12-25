@@ -27,6 +27,41 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 	public void Dispose() => EngineStorage.messagesToUI.Clear();
 
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async System.Threading.Tasks.Task IpadEndTurnPreservesOrdersBeforeAiOnlyWhenEnabled(bool enabled) {
+		var root = Directory.CreateTempSubdirectory();
+		var previousController = EngineStorage.uiControllerID;
+		bool animations = EngineStorage.animationsEnabled;
+		try {
+			EngineStorage.uiControllerID = player.id;
+			EngineStorage.animationsEnabled = false;
+			game.turn = 28;
+			player.gold = 137;
+			city.name = "Новый город";
+			foreach (var other in game.players.Where(p => p != player))
+				other.hasPlayedThisTurn = true;
+			await new MsgEndTurn { ResumeFolder = enabled ? root.FullName : null }.EndTurn();
+			Assert.Equal(29, game.turn);
+			string checkpoint = Autosave.LatestCheckpoint(root.FullName);
+			if (!enabled) {
+				Assert.Null(checkpoint);
+				return;
+			}
+			var restored = Autosave.ReadForContinue(root.FullName, checkpoint).Save.ToGameData(fixture.behaviors);
+			var human = restored.players.Single(p => p.isHuman);
+			Assert.Equal(28, restored.turn);
+			Assert.False(human.hasPlayedThisTurn);
+			Assert.Equal(137, human.gold);
+			Assert.Equal("Новый город", human.cities.Single().name);
+		} finally {
+			EngineStorage.uiControllerID = previousController;
+			EngineStorage.animationsEnabled = animations;
+			root.Delete(true);
+		}
+	}
+
 	private C7GameData.GameData Reload() {
 		string path = Path.GetTempFileName();
 		try {

@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 using C7Engine;
+using C7Engine.AI;
 using C7GameData;
 using EngineTests.Utils;
 using Xunit;
@@ -64,6 +65,89 @@ public class WorkerImprovementTest : IClassFixture<SaveGameFixture> {
 		var worker = player.units.Last();
 		worker.OnBeginTurn();
 		return worker;
+	}
+
+	[Fact]
+	public void IpadJobSearchPreservesDistanceYieldAndStableTies() {
+		var worker = Worker(field);
+		var candidates = city.location.neighbors.Values.ToList();
+		var idle = new WorkerAI.IdleWorkers();
+		foreach (bool shortage in new[] { false, true }) {
+			var expected = candidates.OrderBy(t => t.DistanceTo(field))
+				.ThenByDescending(t => CityTileAssignmentAI.CalculateTileYieldScore(t, 2, player))
+				.Select(t => (t, WorkerAI.GetTileImprovement(t, worker, false, shortage)))
+				.Where(pair => pair.Item2 != null).ToList();
+			if (!shortage) Assert.True(expected.Count > 1);
+			Assert.Equal(expected, WorkerAI.RankedJobs(worker, candidates, shortage).ToList());
+			Assert.Equal(expected, WorkerAI.RankedJobs(worker, candidates, shortage, idle).ToList());
+			Assert.Equal(expected, WorkerAI.RankedJobs(Worker(field), candidates, shortage, idle).ToList());
+		}
+	}
+
+	[Fact]
+	public void IpadWorkerRankingMatchesOrdinarySelection() {
+		var worker = Worker(field);
+		// Human automation always uses the ordinary ranking on both platforms.
+		void Compare() {
+			foreach (var tile in city.location.neighbors.Values)
+				foreach (bool shortage in new[] { false, true })
+					Assert.Same(WorkerAI.GetTileImprovement(tile, worker, false, shortage),
+						WorkerAI.BestAiImprovement(tile, worker, shortage));
+		}
+		Compare();
+		CreateShortage();
+		field.overlays.Add(mine.Improvement);
+		Compare();
+	}
+
+	[Fact]
+	public void WorkerForecastUsesNetYieldsAndLeavesExistingDevelopmentIntact() {
+		SetTerrain(field, "grassland");
+		var plain = irrigation.PreviewYields(player, field).Value;
+		Assert.Equal(plain.Before, plain.After);
+		field.overlays.Add(game.terrainImprovements.First(i => i.key == Tile.TileOverlays.RAILROAD));
+		field.overlays.Add(mine.Improvement);
+		var change = irrigation.PreviewYields(player, field).Value;
+		Assert.True(change.After.Food > change.Before.Food);
+		Assert.True(change.After.Shields < change.Before.Shields);
+		Assert.True(field.HasRailroad());
+		Assert.Same(mine.Improvement, field.overlays.GetReplacementTarget(irrigation));
+		Assert.Equal(field.ProductionYield(city).yield, change.Before.Shields);
+		irrigation.OnComplete(player, field);
+		Assert.Equal(field.FoodYield(city).yield, change.After.Food);
+		Assert.Equal(field.ProductionYield(city).yield, change.After.Shields);
+		Assert.Equal(field.CommerceYield(city).yield, change.After.Commerce);
+	}
+
+	[Fact]
+	public void PreviewClearingAndCleanupNeverApplyTheRealEffects() {
+		field.overlayTerrainType = game.terrainTypes.First(t => t.Key == "forest");
+		field.hasHadForestCleared = false;
+		var chop = game.Terraforms.First(t => t.UIAction == C7Action.UnitClearForest);
+		int stored = city.shieldsStored;
+		var forecast = chop.PreviewYields(player, field).Value;
+		Assert.Same(field.baseTerrainType, forecast.Terrain);
+		Assert.Equal("forest", field.overlayTerrainType.Key);
+		Assert.False(field.hasHadForestCleared);
+		Assert.Equal(stored, city.shieldsStored);
+
+		field.Pollute();
+		var clean = game.Terraforms.First(t => t.CleansPollution()).PreviewYields(player, field).Value;
+		Assert.True(field.HasPollution());
+		Assert.Equal(0, clean.Before.Food);
+		Assert.Equal(forecast.Before, clean.After);
+	}
+
+	[Fact]
+	public void ForecastAccountsForFractionalProgressOfOtherWorkers() {
+		var helper = Worker(field);
+		var worker = Worker(field);
+		helper.WorkerJob = mine;
+		helper.WorkerProgressTowardsJob = field.overlayTerrainType.movementCost * mine.TurnsToComplete - 4.5f;
+		player.civilization.traits.Add(Civilization.Trait.Industrious);
+		helper.nationality = new Civilization("Foreign");
+		Assert.Equal(4.5f, helper.workerSpeed() + worker.workerSpeed());
+		Assert.Equal(1, worker.TurnsToCompleteTerraform(mine));
 	}
 
 	[Fact]

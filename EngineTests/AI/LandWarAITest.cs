@@ -46,6 +46,56 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		enemy.playerRelationships[ai.id].multiTurnDeals.Clear();
 	}
 
+	[Fact]
+	public async Task PeacefulReserveMovesOnceAndLeavesBestDefenderAtHome() {
+		CityInteractions.BuildCity(front, ai, "Home");
+		CityInteractions.BuildCity(target, ai, "Empty");
+		ai.government.militaryPoliceLimit = 2;
+		var strongest = Spawn(ai, "Spearman", front);
+		var first = Spawn(ai, "Warrior", front);
+		var second = Spawn(ai, "Warrior", front);
+		var third = Spawn(ai, "Warrior", front);
+		foreach (var guard in new[] { strongest, first, second, third }) guard.Fortify();
+		GarrisonAI.Reinforce(ai, []);
+		GarrisonAI.Reinforce(ai, []);
+		var relief = Assert.Single(front.unitsOnTile, u => u.currentAI is DefenderAI);
+		Assert.NotSame(strongest, relief);
+		Assert.False(relief.isFortified);
+		await relief.currentAI.PlayTurn(ai, relief);
+		Assert.Same(target, relief.location);
+		Assert.Equal(3, front.unitsOnTile.Count(u => u.isFortified));
+	}
+
+	[Fact]
+	public void ReserveKeepsPoliceAndRespectsOtherAssignments() {
+		CityInteractions.BuildCity(front, ai, "Home");
+		CityInteractions.BuildCity(target, ai, "Empty");
+		ai.government.militaryPoliceLimit = 3;
+		var guards = Enumerable.Range(0, 3).Select(_ => Spawn(ai, "Warrior", front)).ToList();
+		foreach (var guard in guards) guard.Fortify();
+		GarrisonAI.Reinforce(ai, []);
+		Assert.All(guards, u => Assert.True(u.isFortified));
+		ai.government.militaryPoliceLimit = 1;
+		GarrisonAI.Reinforce(ai, [guards[0]]);
+		Assert.All(guards, u => Assert.True(u.isFortified));
+		War();
+		GarrisonAI.Reinforce(ai, []);
+		Assert.All(guards, u => Assert.True(u.isFortified));
+	}
+
+	[Fact]
+	public void FullGarrisonStillWantsBetterTroopsAndProtectsUnrest() {
+		var city = CityInteractions.BuildCity(front, ai, "Home");
+		ai.government.militaryPoliceLimit = 2;
+		var warrior = Spawn(ai, "Warrior", front).unitType;
+		Spawn(ai, "Warrior", front);
+		Spawn(ai, "Warrior", front);
+		Assert.True(GarrisonAI.Redundant(city, warrior));
+		Assert.False(GarrisonAI.Redundant(city, game.unitPrototypes.Single(t => t.name == "Spearman")));
+		city.isInCivilDisorder = true;
+		Assert.False(GarrisonAI.Redundant(city, warrior));
+	}
+
 	private MapUnit Spawn(Player owner, string name, Tile tile) {
 		game.SpawnUnit(owner, game.unitPrototypes.First(p => p.name == name), tile);
 		MapUnit unit = owner.units.Last();
@@ -714,6 +764,47 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		Assert.True(bomber.CanFlyMission());
 		Assert.Equal(defender.maxHitPoints, defender.hitPointsRemaining);
 		Assert.Null(AirAI.BombingTarget(game, ai, bomber, [enemy]));
+	}
+
+	[Fact]
+	public async Task OccupyingAFieldDisplacesOnlyItsWorkerUntilTheBlockadeLifts() {
+		City city = CityInteractions.BuildCity(target, enemy, "Farm");
+		var worker = city.residents.Single();
+		var field = worker.tileWorked;
+		Assert.NotSame(Tile.NONE, field);
+		var soldier = Spawn(ai, "Warrior", field.neighbors.Values.First(t => t != target && t.IsLand()));
+		Assert.True(await soldier.Move(soldier.location.DirectionTo(field)));
+		Assert.Contains(field, city.GetWorkableTiles());
+		Assert.Same(worker, field.personWorkingTile);
+
+		War();
+		city.RelocateBlockedWorker(worker, game);
+		Assert.DoesNotContain(field, city.GetWorkableTiles());
+		Assert.Contains(field, city.GetWorkableTiles(includeOccupied: true));
+		Assert.Null(field.personWorkingTile);
+		Assert.NotSame(field, worker.tileWorked);
+		Assert.Same(worker, worker.tileWorked.personWorkingTile);
+		soldier.RemoveFromPlay();
+		Assert.Contains(field, city.GetWorkableTiles());
+	}
+
+	[Fact]
+	public async Task GunBreachesWallsEvenAtOneHitPointThenSparesTheTown() {
+		War();
+		var city = CityInteractions.BuildCity(target, enemy, "Fort");
+		city.AddBuilding(game.Buildings.Single(b => b.civilopediaEntry == "BLDG_Walls"));
+		var guard = Spawn(enemy, "Spearman", target);
+		guard.hitPointsRemaining = 1;
+		var gun = Spawn(ai, "Catapult", front);
+		var spare = Spawn(ai, "Catapult", front);
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		await LandWarAI.Execute(ai);
+
+		Assert.Single(new[] { gun, spare }, g => g.hasAttackedThisTurn);
+		Assert.False(city.HasWalls());
+		Assert.Equal(1, guard.hitPointsRemaining);
+		Assert.Single(city.residents);
 	}
 
 	[Fact]

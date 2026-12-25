@@ -38,11 +38,13 @@ namespace C7Engine {
 			public bool Overextended(int support) => support > 0 && 2 * support >= Available;
 		}
 
-		public static IProducible Choose(City city, Player player) {
+		public static IProducible Choose(City city, Player player) => Choose(city, player, null);
+
+		internal static IProducible Choose(City city, Player player, SettlerLocationAI.WaitingSettlers sites) {
 			List<IProducible> options = city.ListProductionOptions(EngineStorage.gameData).ToList();
 			if (options.Count == 0)
 				return null;
-			ProducibleStats stats = CalculateStats(city, options);
+			ProducibleStats stats = CalculateStats(city, options, sites);
 
 			IProducible best = null;
 			float bestScore = int.MinValue;
@@ -416,11 +418,17 @@ namespace C7Engine {
 				return score + populationCostPenalty + 50;
 			}
 
+			if (!atWar && !hasUnescortedSettler && cityGuarded
+					&& GarrisonAI.Redundant(city, unit))
+				return -2000; // Behind wealth, but still legal in scenarios without it.
+
 			if (isSettler) {
 				// Don't build settlers if we don't have anywhere to go or if we
 				// already have enough settlers under construction to fill all
 				// the spots.
-				if (stats.numberOfReachableOpenCitySpots <= SettlersUnderConstruction(player)) {
+				if (!player.isHuman
+						? !SettlementAI.CanExpand(city, unit, stats.numberOfReachableOpenCitySpots)
+						: stats.numberOfReachableOpenCitySpots <= SettlersUnderConstruction(player)) {
 					return int.MinValue;
 				}
 
@@ -437,12 +445,16 @@ namespace C7Engine {
 				}
 			}
 
+			bool? localShortage = null;
 			if (isWorker) {
-				// If we have unworked tiles and fewer workers than cities, boost
-				// the odds of producing a worker.
+				if (!player.isHuman && unit.IsLandUnit() && !isSettler) {
+					var demand = WorkerAI.LocalDemand(city, unit);
+					if (!demand.needed) return -2000;
+					localShortage = demand.essential;
+				}
+				// The planner already checked capacity on this continent.
 				int numUnworkedTiles = NumUnworkedTiles(city);
-				int numWorkers = player.units.Count(x => x.unitType.isWorker);
-				if (numUnworkedTiles > 0 && numWorkers < player.cities.Count * 1.5f) {
+				if (numUnworkedTiles > 0 && (localShortage.HasValue || player.units.Count(x => x.unitType.isWorker) < player.cities.Count * 1.5f)) {
 					score += populationCostPenalty * Math.Min(3.0f, 1 + numUnworkedTiles);
 				}
 
@@ -459,7 +471,7 @@ namespace C7Engine {
 			if (!player.isHuman && cityGuarded && stats.RecruitmentStrainsBudget && !isSettler
 					&& unit != stats.expeditionOrder && !player.government.transitionType) {
 				bool defender = unit.IsLandUnit() && unit.defense > 0;
-				bool essentialWorker = isWorker && CountOwnedOrInProduction(player, city, u => u.isWorker) < player.cities.Count;
+				bool essentialWorker = localShortage ?? (isWorker && CountOwnedOrInProduction(player, city, u => u.isWorker) < player.cities.Count);
 				if (defender && stats.needsReinforcements)
 					score = Math.Max(score, 100 + unit.defense);
 				else if (!essentialWorker && !(defender && hasUnescortedSettler))
@@ -470,6 +482,9 @@ namespace C7Engine {
 		}
 
 		private static float ScoreBuilding(ProducibleStats stats, City city, Player player, Building building) {
+			// A routine local build choice must not move the empire's capital.
+			if (building.isCenterOfEmpire && player.cities.Any(c => c.IsCapital()))
+				return int.MinValue;
 			if (Forbidden(player, building)) {
 				return int.MinValue;
 			}
@@ -522,7 +537,7 @@ namespace C7Engine {
 			// Mass Transit and Recycling Centers are worth it where the city
 			// pollutes (our weight).
 			if (building.removesPopulationPollution || building.reducesBuildingPollution) {
-				List<Building> now = city.GetBuildings().Select(b => b.building).ToList();
+				List<Building> now = city.ActiveBuildings().ToList();
 				int saved = CityPollution.Points(city, player.rules, now) - CityPollution.Points(city, player.rules, now.Append(building));
 				score += saved * pollutionPointWeight;
 			}
@@ -681,7 +696,7 @@ namespace C7Engine {
 			return 0;
 		}
 
-		private static ProducibleStats CalculateStats(City city, List<IProducible> options) {
+		private static ProducibleStats CalculateStats(City city, List<IProducible> options, SettlerLocationAI.WaitingSettlers sites = null) {
 			// Each city competes for the same free slots. Count active orders
 			// elsewhere and one candidate here, never the order it replaces.
 			var player = city.owner;
@@ -690,7 +705,7 @@ namespace C7Engine {
 				role = DomesticAI.RoleFor(city),
 				victory = VictoryPlan.Evaluate(player, EngineStorage.gameData),
 				projectedSupport = player.TotalUnitsAllowedUnitsAndSupportCostRaw(player.government, recruits).Item3,
-				numberOfReachableOpenCitySpots = NumberOfReachableOpenCitySpots(city),
+				numberOfReachableOpenCitySpots = NumberOfReachableOpenCitySpots(city, sites),
 				budget = city.owner.AggregateFlows(),
 			};
 			// Beakers from libraries and scientists cannot pay for troops.
@@ -741,22 +756,28 @@ namespace C7Engine {
 		internal static bool ConsiderExpedition(City city, int? openSpots = null) =>
 			(openSpots ?? NumberOfReachableOpenCitySpots(city)) <= 2 * city.owner.cities.Count;
 
-		private static int NumberOfReachableOpenCitySpots(City city) {
+		internal static int NumberOfReachableOpenCitySpots(City city, SettlerLocationAI.WaitingSettlers sites = null) {
 			int result = 0;
 
 			// Note: GetScoredSettlerCandidates already excludes tiles with
 			// settlers moving towards them.
-			Dictionary<Tile, float> scoredLocations = SettlerLocationAI.GetScoredSettlerCandidates(city.location, city.owner);
+			Dictionary<Tile, float> scoredLocations = sites?.Available(city.location).ToDictionary()
+				?? SettlerLocationAI.GetScoredSettlerCandidates(city.location, city.owner);
+			bool useAiPlanning = sites != null || !city.owner.isHuman;
 			List<KeyValuePair<Tile, float>> orderedScores = scoredLocations.OrderByDescending(t => t.Value).ToList();
 
 			foreach ((Tile tile, float score) in orderedScores) {
-				if (scoredLocations.ContainsKey(tile)) {
+				if (scoredLocations.ContainsKey(tile) && (!useAiPlanning || tile.OwningPlayer() == null || tile.OwningPlayer() == city.owner)) {
 					++result;
 
 					// Remove all the spots that would become invalid locations
 					// if we built this city.
 					foreach (Tile n in tile.neighbors.Values) {
 						scoredLocations.Remove(n);
+						// The site picker rejects both rings surrounding a city.
+						if (useAiPlanning && Tile.IsTileValid(n))
+							foreach (Tile outer in n.neighbors.Values)
+								scoredLocations.Remove(outer);
 					}
 				}
 			}

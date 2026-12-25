@@ -2,22 +2,90 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using C7GameData;
+using C7GameData.Save;
 using Serilog;
 
 namespace C7Engine {
 	public static class Autosave {
 		private static readonly ILogger log = Log.ForContext(typeof(Autosave));
 
+		private const string ResumeFile = "Resume.json";
+
+		private static IEnumerable<string> Checkpoints(string folder) =>
+			Directory.EnumerateFiles(folder, "*.json")
+				.Where(path => Path.GetFileName(path) == ResumeFile || ParseTurn(path).HasValue)
+				.OrderByDescending(File.GetLastWriteTimeUtc)
+				.ThenByDescending(path => Path.GetFileName(path) == ResumeFile)
+				.ThenByDescending(ParseTurn);
+
+		private static string LatestInFolder(string folder) => Checkpoints(folder).FirstOrDefault();
+
+		// Continue is the only automatic recovery path. Never substitute a
+		// different campaign or a manual save, even if it is more recent.
+		public static (string Path, SaveGame Save) ReadForContinue(string root, string checkpoint) {
+			string folder = Path.GetDirectoryName(Path.GetFullPath(checkpoint));
+			// Old saves directly under Auto can belong to unrelated games.
+			bool legacy = folder == Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+			IEnumerable<string> candidates = legacy ? [checkpoint] :
+				Checkpoints(folder).Where(p => p != checkpoint).Prepend(checkpoint);
+			Exception failure = null;
+			foreach (string path in candidates) {
+				try {
+					var save = IosSaveJson.Read(path);
+					if (save?.Map?.tiles is not { Count: > 0 } tiles ||
+							tiles.Count * 2L != (long)save.Map.tilesWide * save.Map.tilesTall ||
+							save.Players?.Any(p => p?.human == true) != true)
+						throw new InvalidDataException("Incomplete campaign checkpoint");
+					return (path, save);
+				} catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException
+						or FormatException or OverflowException or UnauthorizedAccessException) {
+					log.Warning(ex, "Unable to resume from {Checkpoint}", path);
+					failure ??= ex;
+				}
+			}
+			throw new InvalidDataException("No readable checkpoint in this campaign.", failure);
+		}
+
+		public static string LatestCheckpoint(string root) {
+			try {
+				if (Directory.Exists(root))
+					return Directory.EnumerateDirectories(root).Append(root)
+						.Select(LatestInFolder).Where(path => path != null)
+						.OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+			} catch (Exception ex) {
+				log.Warning(ex, "Unable to find the last autosave");
+			}
+			return null;
+		}
+
+		public static bool Suspend(GameData game, string folder) {
+			try {
+				SaveManager.Save(game, Path.Combine(folder, ResumeFile));
+				log.Information("Saved suspended game on turn {Turn}", game.turn);
+				return true;
+			} catch (Exception ex) {
+				log.Error(ex, "Failed to save suspended game");
+				return false;
+			}
+		}
+
 		// Only the latest turn of a campaign continues in place. Older turns,
 		// manual saves and legacy files in Auto start a separate timeline.
 		public static string CampaignFolder(string root, string loadedPath, Player player) {
-			if (loadedPath != null && Path.GetExtension(loadedPath) == ".json" && ParseTurn(loadedPath) is int turn) {
-				string folder = Path.GetDirectoryName(Path.GetFullPath(loadedPath));
-				if (Path.GetDirectoryName(folder) == Path.TrimEndingDirectorySeparator(Path.GetFullPath(root))
-						&& Path.GetFileName(folder).StartsWith("C7-", StringComparison.Ordinal) && File.Exists(loadedPath)) {
+			if (loadedPath != null && Path.GetExtension(loadedPath) == ".json" && File.Exists(loadedPath)) {
+				string path = Path.GetFullPath(loadedPath);
+				string folder = Path.GetDirectoryName(path);
+				if (Path.GetDirectoryName(folder) == Path.TrimEndingDirectorySeparator(Path.GetFullPath(root))) {
 					try {
-						if (!Directory.EnumerateFiles(folder, "*.json").Any(path => ParseTurn(path) > turn))
+						bool resume = Path.GetFileName(path) == ResumeFile;
+						string checkpoint = Path.Combine(folder, ResumeFile);
+						// Existing iPad campaigns predate the C7- prefix.
+						if (resume && LatestInFolder(folder) == path) return folder;
+						if ((Path.GetFileName(folder).StartsWith("C7-", StringComparison.Ordinal) || File.Exists(checkpoint))
+								&& ParseTurn(path) is int turn && !Directory.EnumerateFiles(folder, "*.json").Any(p => ParseTurn(p) > turn)
+								&& (!File.Exists(checkpoint) || File.GetLastWriteTimeUtc(checkpoint) < File.GetLastWriteTimeUtc(path)))
 							return folder;
 					} catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
 						log.Warning(ex, "Unable to inspect {Folder}, starting a new autosave folder", folder);

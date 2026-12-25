@@ -71,6 +71,7 @@ namespace C7Engine {
 			NavalWarAI.ExpediteCarrier(player, gameData);
 			MaybeUpgradeUnits(player, gameData);
 			await DoUnitActions(player);
+			SettlementAI.ReviewOrders(player);
 			PillageEnemySquares(player);
 
 			// Before ending the turn, adjust our sliders. We do this after unit
@@ -642,6 +643,8 @@ namespace C7Engine {
 		}
 
 		internal static async Task DoUnitActions(Player player) {
+			bool useAiPlanning = !player.isHuman;
+			using var sight = useAiPlanning ? player.tileKnowledge.BatchAiMoves() : null;
 			// Reorder the list so that settlers are second to last, giving our escorts a
 			// chance to configure themselves without wasting a turn.
 			// Finally reorder so that the workers are last, so in case a settler builds a new city,
@@ -674,10 +677,14 @@ namespace C7Engine {
 			var assigned = await LandWarAI.Execute(player);
 			await CampaignAI.Muster(player, assigned);
 			await NavalWarAI.Execute(player, assigned);
+			if (useAiPlanning)
+				GarrisonAI.Reinforce(player, assigned);
 			if (player.units.Any(u => ModernizationAI.Bomber(u.unitType) && u.CanFlyMission())) {
 				AirAI.ScoutForStrike(player, assigned, NavalWarAI.KnownTargets(player)
 					.OrderByDescending(t => t.cityAtTile.id == player.campaign?.Objective));
 			}
+			SettlerLocationAI.WaitingSettlers waiting = null;
+			WorkerAI.IdleWorkers idle = null;
 			foreach (MapUnit unit in orderedUnits) {
 				// Units in an army move with it, and dead units don't move.
 				if (assigned.Contains(unit) || unit.IsInArmy() || !player.units.Contains(unit)) {
@@ -692,6 +699,12 @@ namespace C7Engine {
 					continue;
 				}
 
+				if (useAiPlanning && unit.unitType.isSettler && await SettlementAI.TryRecover(unit)) {
+					waiting = null;
+					idle = null;
+					continue;
+				}
+
 				// For each unit, if there's already an AI task assigned, it will attempt to complete its goal.
 				// It may fail due to conditions having changed since that goal was assigned; in that case it will
 				// get a new task to try to complete.
@@ -699,8 +712,19 @@ namespace C7Engine {
 				// Cap our attempts at 2 to avoid getting stuck in bad situations.
 				for (int attempt = 0; attempt < 2; ++attempt) {
 					if (unit.currentAI == null) {
-						unit.currentAI = GetAIForUnit(unit, player);
+						if (useAiPlanning && unit.unitType.isSettler)
+							waiting ??= new(player);
+						if (useAiPlanning && unit.unitType.isWorker)
+							idle ??= new();
+						unit.currentAI = GetAIForUnit(unit, player, waiting, idle);
 					}
+
+					// Only waiting for an escort leaves the map unchanged. Drop
+					// scores before any move, city founding or other action.
+					if (waiting != null && (unit.currentAI is not SettlerAI settler || !settler.WaitsForEscort(unit)))
+						waiting = null;
+					if (idle != null && unit.currentAI is not WorkerAI { HasNoPlan: true })
+						idle = null;
 
 					// If the unit is still the process of doing its plan, allow
 					// it to continue next turn.
@@ -730,7 +754,10 @@ namespace C7Engine {
 			}
 		}
 
-		public static UnitAI GetAIForUnit(MapUnit unit, Player player) {
+		public static UnitAI GetAIForUnit(MapUnit unit, Player player) => GetAIForUnit(unit, player, null);
+
+		private static UnitAI GetAIForUnit(MapUnit unit, Player player, SettlerLocationAI.WaitingSettlers waiting,
+				WorkerAI.IdleWorkers idle = null) {
 			//figure out an AI behavior
 			//TODO: Use strategies, not names
 			if (unit.IsAirUnit()) {
@@ -750,9 +777,9 @@ namespace C7Engine {
 				return new DefenderAI(DefenderAI.MakeAiDataForDefendInPlace(unit, player));
 			} else if (unit.unitType.isSettler) {
 				// By ability: the names are in the language of the edition.
-				return new SettlerAI(SettlerAI.MakeAiData(unit, player));
+				return new SettlerAI(SettlerAI.MakeAiData(unit, player, waiting));
 			} else if (unit.unitType.isWorker) {
-				return new WorkerAI(WorkerAI.MakeAiData(unit, player));
+				return new WorkerAI(WorkerAI.MakeAiData(unit, player, idle: idle));
 			} else if (unit.location.cityAtTile != null && unit.CanDefendOnLand() && unit.location.unitsOnTile.Count(u => u.CanDefendOnLand() && u != unit) == 0) {
 				return new DefenderAI(DefenderAI.MakeAiDataForDefendInPlace(unit, player));
 			} else if (LandWarAI.IsArtillery(unit.unitType)) {
@@ -832,8 +859,8 @@ namespace C7Engine {
 				return null;
 			}
 
-			List<Tile> reachableBarbCampsTiles = player.tileKnowledge.AllKnownTiles()
-				.Where(t => unit.CanEnter(t) && t.HasBarbarianCamp()).ToList();
+			// Preserve discovery order for ties within the three-square search.
+			var reachableBarbCampsTiles = NearbyCamps(unit, player);
 
 			Tile closestBarbCamp = Tile.NONE;
 			int closestBarbDistance = int.MaxValue;
@@ -855,6 +882,12 @@ namespace C7Engine {
 				return new CombatAI(caid);
 			}
 			return null;
+		}
+
+		internal static IEnumerable<Tile> NearbyCamps(MapUnit unit, Player player) {
+			foreach (var tile in player.tileKnowledge.knownTiles)
+				if (tile.HasBarbarianCamp() && tile.DistanceTo(unit.location) <= 3 && unit.CanEnter(tile))
+					yield return tile;
 		}
 
 		internal static async Task AttemptTrading(Player us) {

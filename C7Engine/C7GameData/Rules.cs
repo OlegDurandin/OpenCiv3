@@ -28,8 +28,20 @@ namespace C7GameData {
 	public class Rules {
 		// read from the BIQ's RULE section when importing Civ3 data
 		public int GoldenAgeDuration = 20;
+		// Defense against bombardment. Older saves lack the RULE fields.
+		public int BuildingDefensiveBonus = 16;
+		public int CitizenDefensiveBonus = 16;
 		// Not in Civ3's BIQ, so this is also the default for Civ3 imports and anything that doesn't specify it
 		public GoldenAgeBonus GoldenAgeBonuses = new() { Shields = 1, Commerce = 1 };
+		// Null keeps the legacy save format when the option is not set.
+		public bool? AcceleratedProduction;
+		internal bool FastProduction => AcceleratedProduction == true;
+
+		// Apply speed after difficulty and trait discounts. Never turn a
+		// positive cost into a free item, or charge for continuous Wealth.
+		internal int ProductionCost(int cost) =>
+			FastProduction && cost > 0 && cost != int.MaxValue ? System.Math.Max(1, cost / 2) : cost;
+
 		public int MaximumResearchTime;
 		public int MinimumResearchTime;
 		public int ShieldValueInGold;

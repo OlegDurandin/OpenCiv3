@@ -41,16 +41,7 @@ namespace C7GameData {
 		// has to be per-player because tech costs vary based on how many civs
 		// a player have already researched the tech.
 		public int GoldEquivalentFor(GameData gameData, Player p) {
-			int result = 0;
-			if (gold.HasValue) {
-				result += gold.Value;
-			}
-			foreach (Tech t in techs) {
-				result += gameData.TechCostFor(t, p);
-			}
-			if (goldPerTurn.HasValue) {
-				result += goldPerTurn.Value * Trade.DealDuration(gameData);
-			}
+			int result = GoldAndTechValueFor(gameData, p);
 			foreach (Resource r in resources) {
 				result += Trade.ResourceValue(gameData, r, p);
 			}
@@ -67,15 +58,29 @@ namespace C7GameData {
 			foreach (MapUnit w in workers) {
 				result += Trade.WorkerValue(w);
 			}
-
 			return result;
 		}
 
-		// Whether nothing is offered, not counting a peace treaty.
-		public bool IsEmpty() {
-			return (gold ?? 0) == 0 && techs.Count == 0 && (goldPerTurn ?? 0) == 0 && resources.Count == 0
-				&& !worldMap && !territoryMap && contacts.Count == 0 && cities.Count == 0 && workers.Count == 0;
+		internal int GoldAndTechValueFor(GameData gameData, Player p) {
+			int result = 0;
+			if (gold.HasValue) {
+				result += gold.Value;
+			}
+			foreach (Tech t in techs) {
+				result += gameData.TechCostFor(t, p);
+			}
+			if (goldPerTurn.HasValue) {
+				result += goldPerTurn.Value * Trade.DealDuration(gameData);
+			}
+			return result;
 		}
+
+		// These items change hands immediately and cannot be recalled.
+		internal bool HasUpfrontGoods() => (gold ?? 0) != 0 || techs.Count != 0 || worldMap || territoryMap
+			|| contacts.Count != 0 || cities.Count != 0 || workers.Count != 0;
+
+		// Whether nothing is offered, not counting a peace treaty.
+		public bool IsEmpty() => !HasUpfrontGoods() && (goldPerTurn ?? 0) == 0 && resources.Count == 0;
 
 		// In mixed deals the payment might cover permanent items as well.
 		internal bool OnlyResourcesAndGold() => !partOfPeaceTreaty && !HasAgreements()

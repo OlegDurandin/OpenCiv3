@@ -33,6 +33,7 @@ namespace C7GameData.Save {
 			Immobile,
 			Draftable,
 			King,
+			CreateCraters,
 		}
 
 		public string name { get; set; }
