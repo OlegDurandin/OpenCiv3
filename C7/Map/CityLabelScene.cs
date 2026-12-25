@@ -24,7 +24,7 @@ public partial class CityLabelScene : Node2D {
 	HBoxContainer mainContainer = new();
 	PanelContainer popSizePanel = new();
 	VBoxContainer centerContainer = new();
-	PanelContainer capitalPanel = new();
+	PanelContainer capitalPanel;
 	HSeparator centerDivider = new();
 
 	HSeparator borderTop = new();
@@ -215,15 +215,13 @@ public partial class CityLabelScene : Node2D {
 			popSizeLabel.Theme = popSizeTheme;
 		}
 
-		// Update the panel with the capital star
-		bool hasCapitalIndicator = capitalPanel.GetParent() == mainContainer;
-
-		if (city.IsCapital() && !hasCapitalIndicator) {
+		// Keep the star owned by the label even if the capital moves.
+		bool isCapital = city.IsCapital();
+		if (isCapital && capitalPanel == null) {
 			SetupCapitalPanel();
 			mainContainer.AddChild(capitalPanel);
-		} else if (!city.IsCapital() && hasCapitalIndicator) {
-			mainContainer.RemoveChild(capitalPanel);
 		}
+		if (capitalPanel != null) capitalPanel.Visible = isCapital;
 
 		labelPanel.Position = new Vector2(tileCenter.X - labelPanel.Size.X / 2, tileCenter.Y + 24);
 
