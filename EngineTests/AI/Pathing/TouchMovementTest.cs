@@ -151,6 +151,37 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public async Task FleetMovesCargoWithItsEscortAndCancelsOnlyThePreviewedRoute() {
+		CityInteractions.BuildCity(start, player, "Port");
+		var coast = game.map.tiles.First(t => t.IsCoast()).baseTerrainType;
+		foreach (var tile in new[] { middle, goal, middle.neighbors[TileDirection.NORTHEAST] })
+			tile.baseTerrainType = tile.overlayTerrainType = coast;
+		var galley = Spawn("Galley");
+		var frigate = Spawn("Frigate");
+		var soldier = Spawn();
+		soldier.BoardTransport(galley);
+		var ships = new[] { galley, frigate };
+		galley.movementPoints.reset(1);
+		Assert.False(TouchFleet.ReadyToSail(game, player, game.turn, start, [galley, soldier]));
+		Assert.False(TouchFleet.ReadyToSail(game, player, game.turn, start, [galley, galley]));
+		Assert.True(TouchFleet.ReadyToSail(game, player, game.turn, start, ships));
+		var group = new GroupMove(ships);
+		var path = group.Plan(goal);
+		Assert.Equal(2, group.Turns(path));
+		Assert.True(await group.Execute(player, path));
+		Assert.All(ships, s => Assert.Same(middle, s.location));
+		Assert.Same(middle, soldier.location);
+		Assert.True(soldier.IsLoadedIn(galley));
+		var id = galley.path.GroupId.Value;
+		Assert.False(TouchFleet.Stop(game, player, game.turn, middle, id, [galley]));
+		Assert.False(TouchFleet.Stop(game, player, game.turn + 1, middle, id, ships));
+		Assert.Equal(1, frigate.path.PathLength());
+		Assert.True(TouchFleet.Stop(game, player, game.turn, middle, id, ships));
+		Assert.All(ships, s => Assert.True(s.path.PathLength() <= 0));
+		Assert.True(soldier.IsLoadedIn(galley));
+	}
+
+	[Fact]
 	public void RosterSeparatesSpentMovesFromOrdersAndInjuries() {
 		var worker = Spawn("Worker");
 		var soldier = Spawn();

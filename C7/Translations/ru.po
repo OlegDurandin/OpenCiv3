@@ -4143,3 +4143,15 @@ msgstr "Высадить ({0})"
 
 msgid "Tap a numbered landing site"
 msgstr "Выберите номер на берегу"
+
+msgid "Convoy orders"
+msgstr "Приказы флоту"
+
+msgid "Plot course"
+msgstr "Задать курс"
+
+msgid "Aboard: {0}/{1}"
+msgstr "На борту {0}/{1}"
+
+msgid "Convoy speed: {0}"
+msgstr "Скорость конвоя — {0}"

@@ -82,6 +82,8 @@ Tap **Units → Armies** to see your armies and military leaders. Tap **On map**
 
 Tap **Units → Convoys** to inspect ships and passengers grouped by location. **Embark** lets you select troops or fill the available berths. In port, tap a transport first to pick a specific ship. At sea, troops board from adjacent shores using their normal movement. Check the ship numbers before confirming. **Disembark** in a friendly port lets you unload just the passengers you select.
 
+You can also open **Convoy orders** from a ship's card or a stack on the map. Tap **Plot course** to review the ships, remove any that should stay behind and add escorts. Tap **Plot course** again to choose a destination. Ships in a group stop together when the slowest runs out of moves. **Cancel group route** stops the remaining journey without unloading passengers.
+
 At sea, tap **Disembark**, mark the passengers and tap **Choose shore**. Numbered markers show adjacent visible land that every selected passenger can enter without attacking. Tap a number to see the terrain and coordinates, then tap **Land** to confirm. **Back** preserves your selection. Landing costs movement and can draw zone of control fire.
 
 After founding a city, tap **Cities** above the minimap. The button also shows how many cities are in civil disorder. The list puts cities with alerts first and marks the capital with a star. Tap the left column to manage a city or the right column to edit its production queue. Reopening the list during the same turn restores the last filter and scroll position and refreshes the forecasts.

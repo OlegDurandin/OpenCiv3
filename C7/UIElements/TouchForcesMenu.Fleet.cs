@@ -1,4 +1,5 @@
 using C7Engine;
+using C7Engine.Pathing;
 using C7GameData;
 using Godot;
 using System;
@@ -43,6 +44,22 @@ public partial class TouchForcesMenu {
 		string ShipName(MapUnit ship) => $"#{Array.IndexOf(ships, ship) + 1}  {ship.GetDisplayName()}";
 		void Return() => Manifest(tile, offset, focus);
 		rows.Clear();
+		foreach (var route in ships.Where(s => s.path?.GroupId != null && s.path.PathLength() > 0)
+				.GroupBy(s => s.path.GroupId.Value)) {
+			var members = route.ToArray();
+			if (focus != null && !members.Contains(focus)) continue;
+			var destination = members[0].path.destination;
+			string stop = TrFormat("Cancel group route ({0})", members.Length);
+			rows.Add(new($"{stop}  ·  {destination.XCoordinate}, {destination.YCoordinate}   ›", () => {
+				var player = owner;
+				int start = turn;
+				var id = route.Key;
+				rows.Clear();
+				foreach (var member in members) rows.Add(new(Detail(member), Unit: member));
+				Page(stop, Return, Tr("Cancel route"), () => Submit(tile, Tr("Orders cancelled"),
+					data => Stop(data, player, start, tile, id, members)));
+			}, Heading: true));
+		}
 		int free = visible.Where(Transport).Sum(s => s.FreeCapacity());
 		if (free > 0 && (focus == null || tile.IsLand())) {
 			rows.Add(new(TrFormat("Embark · {0} free places", free) + "   ›",
@@ -69,7 +86,51 @@ public partial class TouchForcesMenu {
 		Page(Where(ships[0]) + "\n" + titleText, () => {
 			if (focus == null) Fleets(offset);
 			else Manifest(tile, offset);
-		}, Tr("On map"), () => Locate(focus ?? ships[0], tile));
+		}, Tr("Plot course"), ships.Any(GroupMove.Eligible) ? () => Sail(tile, ships, focus, Return) : null,
+			Tr("On map"), () => Locate(focus ?? ships[0], tile));
+	}
+
+	private void Sail(Tile tile, MapUnit[] ships, MapUnit focus, Action back) {
+		var ready = ships.Where(GroupMove.Eligible).ToArray();
+		var selected = focus == null ? ready.ToHashSet() : ready.Where(s => s == focus).ToHashSet();
+		void Show(int scroll) {
+			rows.Clear();
+			foreach (var ship in ships) {
+				bool available = GroupMove.Eligible(ship);
+				bool marked = selected.Contains(ship);
+				string status = available ? TrFormat("Moves {0}/{1}", ship.movementPoints.getMixedNumber(), ship.MaxMovementPoints())
+					: ship.IsBusy() || ship.IsOnSentry ? StandingOrder(ship).status : Tr("No moves left");
+				string role = Transport(ship) ? TrFormat("Aboard: {0}/{1}", Cargo(ship).Count(), ship.Capacity())
+					: TrFormat("Defense: {0}", ship.unitType.defense);
+				string mark = !available ? "–" : marked ? "✓" : "○";
+				rows.Add(new($"{mark}  #{rows.Count + 1}  {Detail(ship)}\n{role}   ·   {status}", available ? () => {
+					if (!selected.Add(ship)) selected.Remove(ship);
+					Show(Offset);
+				} : null, marked, Unit: ship));
+			}
+			var members = ships.Where(selected.Contains).ToArray();
+			string text = FleetSummary(members);
+			if (members.Length > 0)
+				text += "\n" + TrFormat("Convoy speed: {0}", members.Min(u => u.MaxMovementPoints()));
+			Page(text, back, Tr("Plot course"), members.Length == 0 ? null : () => {
+				if (!ReadyToSail(EngineStorage.gameData, owner, turn, tile, members)) {
+					back();
+					return;
+				}
+				CloseAndDelete();
+				game.CenterTouchFleet(tile);
+				if (members.Length > 1) game.BeginGroupMove(members);
+				else {
+					game.SelectUnit(members[0]);
+					game.StartTouchMove(members[0]);
+				}
+			}, selected.Count == ready.Length ? Tr("Clear selection") : Tr("Select all"), () => {
+				if (selected.Count == ready.Length) selected.Clear();
+				else selected.UnionWith(ready);
+				Show(Offset);
+			}, scroll);
+		}
+		Show(0);
 	}
 
 	private void Embark(Tile tile, MapUnit focus, Func<MapUnit, string> shipName, Action back) {

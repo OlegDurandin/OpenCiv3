@@ -382,6 +382,11 @@ public partial class TouchUnitMenu : RightClickMenu {
 
 	public TouchUnitMenu(Game game, Tile tile, List<MapUnit> units, Func<bool> leaveCity = null, Action backToRoster = null) : base(game, pinActions: true) {
 		this.leaveCity = leaveCity;
+		if (TouchUI.Enabled && leaveCity == null && units.Any(u => TouchFleet.Ship(game.controller, u))) {
+			AddItem(Tr("Convoy orders") + "   ›", () => {
+				if (PrepareOrder()) TouchForcesMenu.OpenFleet(game, TouchRoster.Filter.Fleet, 0, tile);
+			}).CustomMinimumSize = new Vector2(0, 48);
+		}
 		if (leaveCity == null && tile.cityAtTile?.owner == game.controller) {
 			AddItem(TrFormat("Zoom to {0}", tile.cityAtTile.name), () => {
 				CloseAndDelete();

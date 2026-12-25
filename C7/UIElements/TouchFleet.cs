@@ -1,4 +1,6 @@
 using C7GameData;
+using C7Engine.Pathing;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -16,6 +18,18 @@ internal static class TouchFleet {
 
 	internal static MapUnit[] Ships(Player owner, Tile tile) =>
 		tile.unitsOnTile.Where(u => Ship(owner, u)).ToArray();
+
+	internal static bool ReadyToSail(GameData data, Player owner, int turn, Tile tile, MapUnit[] ships) =>
+		data.turn == turn && ships.Length > 0 && ships.Distinct().Count() == ships.Length
+		&& ships.All(s => Here(owner, s, tile) && Ship(owner, s) && GroupMove.Eligible(s));
+
+	internal static bool Stop(GameData data, Player owner, int turn, Tile tile, Guid id, MapUnit[] ships) {
+		if (data.turn != turn || ships.Length == 0 || ships.Any(s => !Here(owner, s, tile) || !Ship(owner, s))) return false;
+		var current = owner.units.Where(s => s.path?.GroupId == id && s.path.PathLength() > 0);
+		if (!current.ToHashSet().SetEquals(ships)) return false;
+		GroupMove.Cancel(owner, id);
+		return true;
+	}
 
 	internal static IEnumerable<MapUnit> Cargo(MapUnit ship) =>
 		ship.location.unitsOnTile.Where(u => u.IsLoadedIn(ship));
