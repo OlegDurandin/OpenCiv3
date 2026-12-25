@@ -41,4 +41,35 @@ internal static class TouchForces {
 		// A unit upgrade only changes that unit and the treasury.
 		return orders.All(q => UnitUpgrade.Upgrade(data, q.Unit));
 	}
+
+	// A fortified defender can enlist. Never silently interrupt a route,
+	// worker job, patrol or automation to make a unit available.
+	private static bool Available(MapUnit unit) =>
+		unit.movementPoints.canMove && !unit.IsLoaded() && !unit.IsOnSentry && !unit.onAirSuperiority
+		&& !unit.isAutomated && unit.WorkerJob == null && !(unit.path?.PathLength() > 0);
+
+	internal static bool CanForm(MapUnit leader) =>
+		leader.IsMilitaryLeader() && Available(leader) && leader.CanBuildArmy()
+		&& MapUnit.CanSupportAnotherArmy(leader.owner);
+
+	internal static bool Form(GameData data, Player owner, int turn, MapUnit leader, Tile origin) =>
+		data.turn == turn && Present(owner, leader, origin) && CanForm(leader) && leader.BuildArmy() != null;
+
+	internal static bool CanAdd(MapUnit army, MapUnit unit) =>
+		army.IsArmy() && !army.IsLoaded() && unit.location == army.location
+		&& unit.owner == army.owner && unit.hitPointsRemaining > 0 && unit.CanJoinArmy()
+		&& Available(unit) && unit.GetTransportsToBoard(army.location).Contains(army);
+
+	internal record Recruit(MapUnit Unit, UnitPrototype Type);
+
+	internal static bool Reinforce(GameData data, Player owner, int turn, MapUnit army, Tile origin,
+			MapUnit[] members, Recruit[] recruits) {
+		if (data.turn != turn || !Present(owner, army, origin) || !army.IsArmy()
+				|| !army.ArmyMembers().SequenceEqual(members) || recruits.Length == 0
+				|| recruits.Length > army.FreeCapacity() || recruits.Select(r => r.Unit).Distinct().Count() != recruits.Length
+				|| recruits.Any(r => !Present(owner, r.Unit, origin) || r.Unit.unitType != r.Type || !CanAdd(army, r.Unit)))
+			return false;
+		foreach (var recruit in recruits) recruit.Unit.BoardTransport(army);
+		return true;
+	}
 }

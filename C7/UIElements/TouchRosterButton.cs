@@ -103,6 +103,10 @@ public partial class TouchRosterMenu : TouchListMenu {
 			CloseAndDelete();
 			TouchForcesMenu.OpenUpgrades(game, active, Offset, shown);
 		});
+		Command(footer, Tr("Armies"), () => {
+			CloseAndDelete();
+			TouchForcesMenu.OpenArmies(game, active, Offset);
+		});
 		BuildRows(units.Length, RowWidth, RowHeight, CreateRow);
 	}
 

@@ -4044,3 +4044,48 @@ msgstr "Улучшено — {0} · Потрачено {1} зол."
 
 msgid "Within budget"
 msgstr "По бюджету"
+
+msgid "Armies"
+msgstr "Армии"
+
+msgid "Military leader"
+msgstr "Военачальник"
+
+msgid "No armies or military leaders."
+msgstr "Пока нет армий и военачальников."
+
+msgid "Creating an army consumes this leader."
+msgstr "После создания армии военачальник исчезнет."
+
+msgid "The leader must be available to act."
+msgstr "Военачальник должен быть готов к действию."
+
+msgid "Army created."
+msgstr "Армия создана."
+
+msgid "On map"
+msgstr "На карте"
+
+msgid "In army"
+msgstr "В армии"
+
+msgid "Army is full."
+msgstr "Армия укомплектована."
+
+msgid "No available combat units here."
+msgstr "Здесь нет свободных боевых юнитов."
+
+msgid "Places: {0}/{1} · Speed: {2} · HP: {3}"
+msgstr "Состав {0}/{1} · Скорость {2} · Здоровье {3}"
+
+msgid "Add these units to the army?"
+msgstr "Включить выбранных бойцов в армию?"
+
+msgid "These units cannot leave the army."
+msgstr "Вывести этих бойцов из армии будет нельзя."
+
+msgid "Reinforce"
+msgstr "Пополнить"
+
+msgid "Units added to army: {0}"
+msgstr "В армию добавлено отрядов — {0}"

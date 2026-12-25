@@ -16,7 +16,7 @@ public partial class TouchForcesMenu : TouchListMenu {
 	private readonly Label title;
 	private readonly Button extra, next;
 	private Action previous, alternate, proceed;
-	private record Row(string Text, Action Tap = null, bool Selected = false, bool Heading = false);
+	private record Row(string Text, Action Tap = null, bool Selected = false, bool Heading = false, MapUnit Unit = null);
 	private readonly List<Row> rows = [];
 
 	private TouchForcesMenu(Game game, TouchRoster.Filter filter, int offset) : base(game) {
@@ -44,7 +44,7 @@ public partial class TouchForcesMenu : TouchListMenu {
 	private Action<int> CreateRow(Control line) {
 		var button = new Button {
 			Size = new Vector2(Width, Height), MouseFilter = MouseFilterEnum.Pass,
-			Alignment = HorizontalAlignment.Left, ClipText = true,
+			Alignment = HorizontalAlignment.Left, ClipText = true, ClipContents = true,
 			TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
 		};
 		line.AddChild(button);
@@ -57,6 +57,14 @@ public partial class TouchForcesMenu : TouchListMenu {
 		selected.BgColor = new Color("a7d4cb");
 		button.AddThemeStyleboxOverride("disabled", normal);
 		button.AddThemeColorOverride("font_disabled_color", new Color("695631"));
+		var hover = (StyleBoxFlat)button.GetThemeStylebox("hover").Duplicate();
+		var down = (StyleBoxFlat)button.GetThemeStylebox("pressed").Duplicate();
+		button.AddThemeStyleboxOverride("hover", hover);
+		button.AddThemeStyleboxOverride("pressed", down);
+		var sprite = new Sprite2D { Position = new Vector2(30, 30), Scale = Vector2.One * 0.72f };
+		var tint = new Sprite2D();
+		sprite.AddChild(tint);
+		button.AddChild(sprite);
 		Row current = null, pressed = null;
 		button.ButtonDown += () => pressed = current;
 		button.Pressed += () => {
@@ -64,6 +72,12 @@ public partial class TouchForcesMenu : TouchListMenu {
 		};
 		return index => {
 			if (ReferenceEquals(current, rows[index])) return;
+			var unit = rows[index].Unit;
+			if (unit != null && unit != current?.Unit) SpriteUtils.UpdateUnitSprites(game, unit, sprite, tint);
+			sprite.Visible = unit != null;
+			float margin = sprite.Visible ? 58 : 10;
+			normal.ContentMarginLeft = selected.ContentMarginLeft = heading.ContentMarginLeft = margin;
+			hover.ContentMarginLeft = down.ContentMarginLeft = margin;
 			current = rows[index];
 			button.Disabled = current.Tap == null;
 			button.Text = current.Text;
@@ -131,7 +145,7 @@ public partial class TouchForcesMenu : TouchListMenu {
 			foreach (var q in group) {
 				bool marked = selected.Contains(q);
 				rows.Add(new((marked ? "✓  " : "○  ") + Detail(q.Unit) + "\n      →  " +
-					TrFormat("{0} · {1} gold", TrName(q.To.name), q.Cost), () => Toggle([q]), marked));
+					TrFormat("{0} · {1} gold", TrName(q.To.name), q.Cost), () => Toggle([q]), marked, Unit: q.Unit));
 			}
 		}
 		foreach (var q in offers.Where(q => q.Reason != Block.None)) {
@@ -141,7 +155,7 @@ public partial class TouchForcesMenu : TouchListMenu {
 				Block.Training => q.Unit.IsWaterUnit() ? Tr("Needs a harbor.") : q.Unit.IsAirUnit() ? Tr("Needs an airport.") : Tr("Needs barracks."),
 				_ => Tr("Check technology and strategic resources.")
 			};
-			rows.Add(new(Detail(q.Unit) + "\n" + why));
+			rows.Add(new(Detail(q.Unit) + "\n" + why, Unit: q.Unit));
 		}
 		if (rows.Count == 0) rows.Add(new(Tr("No upgrades for these units.")));
 		string total = TrFormat("Selected: {0} · Cost: {1} · Treasury: {2}", selected.Count, cost, owner.gold);
@@ -149,7 +163,7 @@ public partial class TouchForcesMenu : TouchListMenu {
 		Page(total + "\n" + balance, roster, Tr("Review"), selected.Count == 0 || remaining < 0 ? null : () => {
 			int saved = Offset;
 			rows.Clear();
-			foreach (var q in orders) rows.Add(new(Detail(q.Unit) + "\n→  " + TrFormat("{0} · {1} gold", TrName(q.To.name), q.Cost)));
+			foreach (var q in orders) rows.Add(new(Detail(q.Unit) + "\n→  " + TrFormat("{0} · {1} gold", TrName(q.To.name), q.Cost), Unit: q.Unit));
 			Page(total + "\n" + balance, () => Upgrades(saved), Tr("Upgrade"), () => {
 				var player = owner;
 				int start = turn;
@@ -165,5 +179,101 @@ public partial class TouchForcesMenu : TouchListMenu {
 			else selected.UnionWith(Affordable(offers, owner.gold));
 			Upgrades(Offset);
 		}, offset);
+	}
+
+	internal static void OpenArmies(Game game, TouchRoster.Filter filter, int offset) {
+		if (!TouchUI.Enabled || !game.CanInspectMap) return;
+		var menu = new TouchForcesMenu(game, filter, offset);
+		menu.Armies();
+	}
+
+	private void Armies(int offset = 0) {
+		rows.Clear();
+		var forces = owner.units.Where(u => TouchRoster.Listed(owner, u)).ToArray();
+		int number = 0;
+		foreach (var army in forces.Where(u => u.IsArmy())) {
+			var members = army.ArmyMembers().ToArray();
+			var names = string.Join(", ", members.Select(m => m.GetDisplayName()));
+			string label = $"#{++number}   {army.GetDisplayName()}   ·   {Where(army)}";
+			if (members.Length > 0) label += "   ·   " + TrFormat("HP {0}/{1}", army.CombatHitPoints(), army.CombatMaxHitPoints());
+			rows.Add(new($"{label}\n{members.Length}/{army.Capacity()}   {names}   ›",
+				() => Army(army, members, Offset), Unit: army));
+		}
+		foreach (var leader in forces.Where(u => u.IsMilitaryLeader())) {
+			string text = CanForm(leader) ? Tr("Build Army") : Tr("Military leader");
+			rows.Add(new(Detail(leader) + "\n" + text + "   ›", () => Leader(leader, Offset), Heading: true, Unit: leader));
+		}
+		if (rows.Count == 0) rows.Add(new(Tr("No armies or military leaders.")));
+		Page(Tr("Armies") + "   ·   " + number, roster, offset: offset);
+	}
+
+	private void Locate(MapUnit unit, Tile origin) {
+		CloseAndDelete();
+		game.VisitRosterUnit(unit, origin, TouchRoster.Filter.All, 0);
+	}
+
+	private void Leader(MapUnit leader, int offset) {
+		var origin = leader.location;
+		var player = owner;
+		int start = turn;
+		bool ready = CanForm(leader);
+		rows.Clear();
+		string reason = ready ? Tr("Creating an army consumes this leader.")
+			: origin.cityAtTile?.owner != player ? Tr("Move to one of your cities.")
+			: !MapUnit.CanSupportAnotherArmy(player) ? Tr("We do not have enough cities to support another army.")
+			: Tr("The leader must be available to act.");
+		rows.Add(new(reason));
+		Page(Detail(leader), () => Armies(offset), Tr("Build Army"), ready ? () =>
+			Submit(origin, Tr("Army created."), data => Form(data, player, start, leader, origin)) : null,
+			Tr("On map"), () => Locate(leader, origin));
+	}
+
+	private void Army(MapUnit army, MapUnit[] members, int offset) {
+		var origin = army.location;
+		int capacity = army.Capacity();
+		int free = capacity - members.Length;
+		var candidates = origin.unitsOnTile.Where(u => CanAdd(army, u)).ToArray();
+		var chosen = new HashSet<MapUnit>();
+
+		void Show(int scroll) {
+			rows.Clear();
+			foreach (var member in members) rows.Add(new(Tr("In army") + "   ·   " + Detail(member), Unit: member));
+			if (candidates.Length == 0) {
+				rows.Add(new(free <= 0 ? Tr("Army is full.") : army.IsLoaded() ? Tr("On board")
+					: origin.cityAtTile?.owner != owner ? Tr("Move to one of your cities.") : Tr("No available combat units here.")));
+			}
+			foreach (var unit in candidates) {
+				bool marked = chosen.Contains(unit);
+				string stats = $"{unit.unitType.attack}.{unit.unitType.defense}.{unit.MaxMovementPoints()}";
+				rows.Add(new((marked ? "✓  " : "○  ") + Detail(unit) + "\n      " + stats + "   ·   " + TrName(unit.experienceLevel.displayName),
+					!marked && chosen.Count >= free ? null : () => {
+						if (!chosen.Add(unit)) chosen.Remove(unit);
+						Show(Offset);
+					}, marked, Unit: unit));
+			}
+			var added = candidates.Where(chosen.Contains).ToArray();
+			var formation = members.Concat(added).ToArray();
+			int speed = formation.Length == 0 ? army.MaxMovementPoints() : formation.Min(m => m.MaxMovementPoints());
+			string title = army.GetDisplayName() + "   ·   " + Where(army) + "\n" + TrFormat("Places: {0}/{1} · Speed: {2} · HP: {3}", formation.Length, capacity,
+				speed, formation.Sum(u => u.hitPointsRemaining));
+			Page(title, () => Armies(offset), Tr("Review"), added.Length == 0 ? null : () => {
+				int saved = Offset;
+				var player = owner;
+				int start = turn;
+				var orders = added.Select(u => new Recruit(u, u.unitType)).ToArray();
+				rows.Clear();
+				foreach (var unit in added) rows.Add(new("+  " + Detail(unit), Unit: unit));
+				string warning = army.unitType.actions.Contains(UnitAction.Unload)
+					? Tr("Add these units to the army?") : Tr("These units cannot leave the army.");
+				Page(title + "\n" + warning, () => Show(saved), Tr("Reinforce"), () => {
+					Submit(origin, TrFormat("Units added to army: {0}", orders.Length), data => {
+						if (!Reinforce(data, player, start, army, origin, members, orders)) return false;
+						new MsgUnitMoved(army).send();
+						return true;
+					});
+				});
+			}, Tr("On map"), () => Locate(army, origin), scroll);
+		}
+		Show(0);
 	}
 }

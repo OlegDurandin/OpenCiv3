@@ -284,6 +284,61 @@ public class LeadersAndArmiesTest : IClassFixture<SaveGameFixture>, IDisposable 
 	}
 
 	[Fact]
+	public void TouchArmyCreationChecksSupportAndConsumesOnlyTheChosenLeader() {
+		GiveCities(us, 3);
+		var origin = us.cities[0].location;
+		var leader = Spawn(us, "Leader", origin);
+		Assert.False(TouchForces.Form(gameData, us, gameData.turn, leader, origin));
+		GiveCities(us, 4);
+		Assert.False(TouchForces.Form(gameData, us, gameData.turn - 1, leader, origin));
+		Assert.True(TouchForces.Form(gameData, us, gameData.turn, leader, origin));
+		Assert.DoesNotContain(leader, us.units);
+		Assert.Single(us.units, u => u.IsArmy());
+	}
+
+	[Fact]
+	public void TouchReinforcementIsAllOrNothingAndUsesTheSelectedArmy() {
+		var city = Found(us, "Frontier");
+		var tile = city.location;
+		var other = ArmyWith(city);
+		var army = ArmyWith(city, "Swordsman");
+		var members = army.ArmyMembers().ToArray();
+		var first = Spawn(us, "Horseman", tile);
+		var second = Spawn(us, "Warrior", tile);
+		var spare = Spawn(us, "Archer", tile);
+		first.isFortified = true;
+		bool Add(params MapUnit[] units) => TouchForces.Reinforce(gameData, us, gameData.turn, army, tile,
+			members, units.Select(u => new TouchForces.Recruit(u, u.unitType)).ToArray());
+		Assert.False(Add(first, first));
+		Assert.False(Add(first, second, spare));
+		Assert.False(Add(first, Spawn(us, "Worker", tile)));
+		Assert.False(Add(first, Spawn(them, "Warrior", tile)));
+		spare.isAutomated = true;
+		Assert.False(Add(first, spare));
+		Assert.False(first.IsLoaded());
+		Assert.True(Add(first, second));
+		Assert.True(army.IsFull());
+		Assert.True(first.IsLoadedIn(army));
+		Assert.True(second.IsLoadedIn(army));
+		Assert.Empty(other.ArmyMembers());
+		Assert.False(TouchRoster.Listed(us, second));
+	}
+
+	[Fact]
+	public void TouchReinforcementRejectsChangedMembersOrSpentMoves() {
+		var city = Found(us, "Frontier");
+		var army = ArmyWith(city);
+		var candidate = Spawn(us, "Swordsman", city.location);
+		var order = new TouchForces.Recruit(candidate, candidate.unitType);
+		Assert.True(TouchForces.CanAdd(army, candidate));
+		Spawn(us, "Warrior", city.location).BoardTransport(army);
+		Assert.False(TouchForces.Reinforce(gameData, us, gameData.turn, army, city.location, [], [order]));
+		candidate.movementPoints.onConsumeAll();
+		Assert.False(TouchForces.CanAdd(army, candidate));
+		Assert.False(candidate.IsLoaded());
+	}
+
+	[Fact]
 	public void OnlyLandCombatUnitsJoinAnArmyAndOnlyInACity() {
 		GiveCities(us, 1);
 		City city = us.cities[0];
