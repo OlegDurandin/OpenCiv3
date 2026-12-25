@@ -63,6 +63,7 @@ public partial class TouchPencil : Label {
 	public override void _Process(double delta) {
 		var action = (PencilAction)orders.ReadPencil(actions, out var location);
 		if (action != PencilAction.None) {
+			game.FramePacing?.Wake();
 			Dismiss();
 			if (action != PencilAction.InspectTile || OverMap(location)) game.PencilGesture(action, location);
 			return;
@@ -75,6 +76,7 @@ public partial class TouchPencil : Label {
 			Dismiss();
 			return;
 		}
+		game.FramePacing?.Wake();
 		object next = game.PencilTarget(point, OverMap(point));
 		if (next == null) {
 			Dismiss();

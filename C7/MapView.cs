@@ -289,6 +289,7 @@ public partial class MapView : Node2D {
 	public void setCameraLocation(Vector2 location, CameraPosition cameraPosition = CameraPosition.Relative, CameraSnap cameraSnap = CameraSnap.Off) {
 		location = constrainCameraLocation(location, cameraPosition, cameraSnap);
 
+		if (location != internalCameraLocation) game?.FramePacing?.Wake();
 		internalCameraLocation = location;
 		foreach (LooseView looseView in looseViews) {
 			looseView.Position = -location;

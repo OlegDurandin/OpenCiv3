@@ -225,8 +225,16 @@ public partial class Game : Node {
 
 	bool errorOnLoad = false;
 
+	internal TouchFramePacing FramePacing { get; private set; }
+
 	public override void _EnterTree() {
 		loadTimer.Start();
+		if (TouchUI.Enabled) FramePacing = new(Engine.MaxFps, limit => Engine.MaxFps = limit);
+	}
+
+	public override void _ExitTree() {
+		FramePacing?.Wake();
+		FramePacing = null;
 	}
 
 	// Called when the node enters the scene tree for the first time.
@@ -727,6 +735,10 @@ public partial class Game : Node {
 		if (!EngineStorage.HasPendingAnimations())
 			EngineStorage.ProcessNextMessageToEngine();
 
+		FramePacing?.Update(delta, CurrentState == GameState.ComputerTurn || mapGesture.HasContacts
+			|| IsMovingCamera || cameraKeys.Count != 0 || EngineStorage.HasPendingAnimations()
+			|| EngineStorage.HasPendingMessagesToUI());
+
 		if (CurrentState == GameState.ComputerTurn && TouchUI.Enabled) {
 			if (EngineStorage.HasPendingMessagesToUI()) TouchTurnInbox.Process(controller.id, HandleEngineMessage);
 		} else if (EngineStorage.TryDequeueNextMessageToUI(out MessageToUI msg))
@@ -901,8 +913,10 @@ public partial class Game : Node {
 	}
 
 	public override void _Notification(int what) {
-		if (what == NotificationApplicationFocusIn || what == NotificationApplicationResumed)
+		if (what == NotificationApplicationFocusIn || what == NotificationApplicationResumed) {
+			FramePacing?.Wake();
 			savedOnFocusLoss = false;
+		}
 		if (!savedOnFocusLoss && (what == NotificationApplicationFocusOut || what == NotificationApplicationPaused))
 			savedOnFocusLoss = SaveForResume();
 		if (what == NotificationWMMouseExit || what == NotificationWMWindowFocusOut)
@@ -1032,6 +1046,7 @@ public partial class Game : Node {
 	}
 
 	public override void _Input(InputEvent @event) {
+		FramePacing?.Wake();
 		if (@event is InputEventScreenTouch or InputEventScreenDrag) {
 			mapPointer = null;
 			ContinueMapGesture(@event);

@@ -68,6 +68,15 @@ To copy both scenario folders from your own Complete installation after the base
 
 Rules-only BIQs without a playable map are unsupported. Back up any edited files before reimporting folders with matching names.
 
+## iPad power and redraw checks
+
+During a game, three seconds without input or camera movement lowers the frame limit to 30 FPS. Touch, Pencil hover, keyboard input, queued animations and AI turns return to the original limit. A lower project cap is preserved. Leaving the game restores the original limit.
+
+The minimap reuses its image and texture. New discoveries and turn changes trigger an immediate scan. Terrain changes without a UI notification can take up to half a second to appear. The main map reuses the visible tile list and retains terrain and fog draw commands between changes. Unit and route layers continue updating every frame.
+
+For a device check, use a large explored map with the same zoom, brightness and save on both builds. Compare a stationary minute, a minute of scrolling and several AI turns in Instruments. Check a city before and after a citizen move, return to the map, then move a scout along a border. Check fog, roads, resource visibility and minimap bounds after movement. Record energy impact and peak memory separately from CPU time spent in draw callbacks.
+
+
 ## Touch controls
 
 Tap **Map** above the minimap. **Pin center** stores an explored square in the current autosave campaign's `ipad-pins.txt` (up to 64 bookmarks). **Fronts** groups visible enemy stacks on adjacent tiles. **Events** keeps the last 64 location messages of this session. Tap a row to jump there without changing orders. Reopen **Map** and tap **Back** to return to the previous explored location.
