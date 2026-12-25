@@ -1038,7 +1038,7 @@ public partial class Game : Node {
 			if (up.Canceled && mapGesture.IsRouting) CancelTouchOrder();
 			var command = mapGesture.End(up.Index, new(up.Position.X, up.Position.Y), Time.GetTicksMsec(), up.Canceled);
 			if (command == MapGesture.Command.Preview) {
-				DragTouchOrder(up.Position);
+				DragTouchOrder(new Vector2(mapGesture.RoutePoint.X, mapGesture.RoutePoint.Y));
 				return;
 			}
 			if (command == MapGesture.Command.None)
@@ -1053,9 +1053,12 @@ public partial class Game : Node {
 				}
 				HandleRightMouseButton(new InputEventMouseButton { Position = up.Position, ButtonIndex = MouseButton.Right });
 			} else if (TouchUI.Enabled && rallyCity == null) {
-				if (orderUnit != null)
-					PreviewTouchOrder(tile);
-				else if (tile.cityAtTile?.owner == controller)
+				if (orderUnit != null) {
+					// Drifting onto the previous target can adjust a preview,
+					// but must not accidentally issue a move.
+					var down = mapGesture.TapStart;
+					PreviewTouchOrder(tile, confirmRepeatedTap: tile == orderTarget && PositionToTile(new(down.X, down.Y)) == tile);
+				} else if (tile.cityAtTile?.owner == controller)
 					doubleClickHandler.Accept(new InputEventMouseButton { Position = up.Position, Device = (int)InputEvent.DeviceIdEmulation });
 				else
 					TouchSelectTile(tile, up.Position);
@@ -1125,6 +1128,7 @@ public partial class Game : Node {
 			if (GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit)) {
 				dragUnit = CurrentlySelectedUnit;
 				dragOrigin = CanDragUnit(dragUnit) ? dragUnit.location : null;
+				dragCell = null;
 				mapGesture.Begin(down.Index, new(down.Position.X, down.Position.Y), Time.GetTicksMsec(),
 					dragOrigin != null && PositionToTile(down.Position) == dragOrigin);
 				GetViewport().SetInputAsHandled();

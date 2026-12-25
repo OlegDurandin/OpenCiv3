@@ -23,6 +23,7 @@ public partial class Game {
 	private int rangeTurn;
 	private MapUnit dragUnit;
 	private Tile dragOrigin;
+	private (int X, int Y)? dragCell;
 
 	private bool CanDragUnit(MapUnit unit) => TouchUI.Enabled && rallyCity == null && bombardInfo == null
 		&& IsMapUnitValid(unit) && unit.owner == controller && unit.CanBeActive() && !unit.IsOnSentry
@@ -47,8 +48,20 @@ public partial class Game {
 			return;
 		}
 		var tile = PositionToTile(position);
+		// Track the virtual copy of the diamond under the finger so the
+		// same margin works while edge scrolling across the world seam.
+		if (dragCell is { } cell && Tile.IsTileValid(tile) && tile != dragOrigin && lastTile != null && tile != lastTile) {
+			var center = mapView.screenLocationOfTileCoords(cell.X, cell.Y);
+			var delta = position - center;
+			var size = mapView.scaledCellSize;
+			if (C7.Map.MapGesture.RetainRouteAim(new(delta.X, delta.Y), new(size.X, size.Y)) is { } aim) {
+				tile = lastTile;
+				position = center + new Vector2(aim.X, aim.Y);
+			}
+		}
 		if (mapGesture.IsRouting) UpdateRouteLens(position);
 		if (!Tile.IsTileValid(tile) || tile == dragOrigin) {
+			dragCell = null;
 			if (!mapGesture.IsRouting) CancelTouchOrder();
 			else if (lastTile != null) {
 				lastTile = null;
@@ -56,6 +69,7 @@ public partial class Game {
 			}
 			return;
 		}
+		dragCell = mapView.tileCoordsInMainCamera(position);
 		if (tile != lastTile)
 			PreviewTouchOrder(tile, confirmRepeatedTap: false);
 	}

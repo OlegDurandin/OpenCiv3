@@ -10,6 +10,7 @@ internal sealed class MapGesture {
 	internal enum Command { None, Tap, Context, Preview }
 	internal readonly record struct Motion(Vector2 Pan, Vector2 Anchor, float Scale);
 	private const float Slop = 10;
+	private const float LiftSlop = 6;
 	private const ulong HoldMs = 500;
 	private const ulong RouteHoldMs = 300;
 	private const float RouteEdgeWidth = 56;
@@ -21,6 +22,17 @@ internal sealed class MapGesture {
 	internal bool IsRouting { get; private set; }
 	internal bool HasContacts => contacts.Count != 0;
 	internal Vector2 RoutePoint { get; private set; }
+	internal Vector2 TapStart { get; private set; }
+
+	// A tile is a diamond. Keep the current aim through a small wobble
+	// across an edge, reducing the margin when zoomed far out.
+	internal static Vector2? RetainRouteAim(Vector2 offset, Vector2 halfSize) {
+		if (halfSize.X <= 0 || halfSize.Y <= 0) return null;
+		float radius = Math.Abs(offset.X) / halfSize.X + Math.Abs(offset.Y) / halfSize.Y;
+		if (radius > 1 + Math.Min(0.18f, 4 / halfSize.Y)) return null;
+		// Project the reticle just inside the selected edge in the lens.
+		return radius > 0.9f ? offset * (0.9f / radius) : offset;
+	}
 
 	// A stationary finger keeps scrolling. Ease in at the inner edge and
 	// limit diagonal speed and long frames after a costly route calculation.
@@ -43,6 +55,7 @@ internal sealed class MapGesture {
 	internal void Begin(int id, Vector2 point, ulong time, bool canRoute = false) {
 		IsRouting = false;
 		if (contacts.Count == 0) {
+			TapStart = point;
 			this.canRoute = canRoute;
 			startTime = time;
 			moved = false;
@@ -85,6 +98,10 @@ internal sealed class MapGesture {
 		if (!contacts.Remove(id, out var from)) return Command.None;
 		if (IsRouting) {
 			IsRouting = false;
+			// A small shift as the finger lifts must not replace the visible
+			// preview. Still accept a final drag delivered with the release.
+			if (!canceled && Vector2.DistanceSquared(RoutePoint, point) > LiftSlop * LiftSlop)
+				RoutePoint = point;
 			return canceled ? Command.None : Command.Preview;
 		}
 		if (canceled || moved

@@ -165,7 +165,9 @@ Turquoise outlines show explored tiles reachable this turn by ordinary movement.
 
 Red outlines mark adjacent targets you can attack. Amber outlines mark attacks that require declaring war. Tap a target to see the first defender, remaining health and the estimated chance of winning that fight. A retreat counts as a loss for the retreating side. More defenders may still hold the tile after a victory. Tap **Attack** to proceed. A declaration of war still requires its own confirmation.
 
-A magnifier shows the map under your finger while you drag a route. Keep your finger near an edge to scroll the map. Moving closer to the edge speeds it up. Move back towards the middle to stop scrolling and fine-tune the destination. Release to leave the preview on screen.
+A magnifier shows the map under your finger while you drag a route. The reticle stays on the selected tile during slight movements along a diamond edge or when you lift your finger. Move farther inside the next tile to change the preview. To confirm a move by tapping again, start and finish the tap on the same destination.
+
+Keep your finger near an edge to scroll the map. Moving closer to the edge speeds it up. Move back towards the middle to stop scrolling and fine-tune the destination. Release to leave the preview on screen.
 
 Double-tap a friendly city to open it. Drag immediately to pan and pinch to zoom without confirming a move. Outside targeting mode, hold for half a second and release to open the context menu or inspect a tile.
 

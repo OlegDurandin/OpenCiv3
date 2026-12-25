@@ -5,6 +5,35 @@ using Xunit;
 namespace EngineTests;
 
 public class MapGestureTest {
+	[Theory]
+	[InlineData(95, 3, 90, 0)]
+	[InlineData(90, -6, 90, 0)]
+	[InlineData(99, 2, 99, 2)]
+	public void RouteReleaseIgnoresLiftJitterButAcceptsFinalMovement(int x, int y, int endX, int endY) {
+		var gesture = new MapGesture();
+		gesture.Begin(1, new(5, 6), 0, true);
+		gesture.Drag(1, new(90, 0), 400);
+		Assert.Equal(new Vector2(5, 6), gesture.TapStart);
+		Assert.Equal(MapGesture.Command.Preview, gesture.End(1, new(x, y), 500, false));
+		Assert.Equal(new Vector2(endX, endY), gesture.RoutePoint);
+	}
+
+	[Theory]
+	[InlineData(32, 18, 1, true)]
+	[InlineData(-32, -21, 1, false)]
+	[InlineData(0, 36, 1, true)]
+	[InlineData(0, 37, 1, false)]
+	[InlineData(0, 10, 0.25f, false)]
+	[InlineData(0, 9, 0.25f, true)]
+	[InlineData(128, 5, 2, false)]
+	public void DragAimHoldsOnlyTheImmediateDiamondEdge(int x, int y, float zoom, bool keep) {
+		var halfSize = new Vector2(64, 32) * zoom;
+		var aim = MapGesture.RetainRouteAim(new(x, y), halfSize);
+		Assert.Equal(keep, aim.HasValue);
+		if (aim is { } point)
+			Assert.True(System.Math.Abs(point.X) / halfSize.X + System.Math.Abs(point.Y) / halfSize.Y < 1);
+	}
+
 	[Fact]
 	public void PencilInspectionWaitsForAllMapContactsAndCancelDiscardsReleases() {
 		var gesture = new MapGesture();
