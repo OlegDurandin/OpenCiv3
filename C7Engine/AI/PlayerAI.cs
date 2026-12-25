@@ -71,8 +71,7 @@ namespace C7Engine {
 			NavalWarAI.ExpediteCarrier(player, gameData);
 			MaybeUpgradeUnits(player, gameData);
 			await DoUnitActions(player);
-			if (OperatingSystem.IsIOS())
-				IosSettlement.ReviewOrders(player);
+			SettlementAI.ReviewOrders(player);
 			PillageEnemySquares(player);
 
 			// Before ending the turn, adjust our sliders. We do this after unit
@@ -644,8 +643,8 @@ namespace C7Engine {
 		}
 
 		internal static async Task DoUnitActions(Player player) {
-			bool ipadAI = OperatingSystem.IsIOS() && !player.isHuman;
-			using var sight = ipadAI ? player.tileKnowledge.BatchIosMoves() : null;
+			bool useAiPlanning = !player.isHuman;
+			using var sight = useAiPlanning ? player.tileKnowledge.BatchAiMoves() : null;
 			// Reorder the list so that settlers are second to last, giving our escorts a
 			// chance to configure themselves without wasting a turn.
 			// Finally reorder so that the workers are last, so in case a settler builds a new city,
@@ -678,8 +677,8 @@ namespace C7Engine {
 			var assigned = await LandWarAI.Execute(player);
 			await CampaignAI.Muster(player, assigned);
 			await NavalWarAI.Execute(player, assigned);
-			if (ipadAI)
-				IosGarrison.Reinforce(player, assigned);
+			if (useAiPlanning)
+				GarrisonAI.Reinforce(player, assigned);
 			if (player.units.Any(u => ModernizationAI.Bomber(u.unitType) && u.CanFlyMission())) {
 				AirAI.ScoutForStrike(player, assigned, NavalWarAI.KnownTargets(player)
 					.OrderByDescending(t => t.cityAtTile.id == player.campaign?.Objective));
@@ -700,7 +699,7 @@ namespace C7Engine {
 					continue;
 				}
 
-				if (ipadAI && unit.unitType.isSettler && await IosSettlement.TryRecover(unit)) {
+				if (useAiPlanning && unit.unitType.isSettler && await SettlementAI.TryRecover(unit)) {
 					waiting = null;
 					idle = null;
 					continue;
@@ -713,9 +712,9 @@ namespace C7Engine {
 				// Cap our attempts at 2 to avoid getting stuck in bad situations.
 				for (int attempt = 0; attempt < 2; ++attempt) {
 					if (unit.currentAI == null) {
-						if (ipadAI && unit.unitType.isSettler)
+						if (useAiPlanning && unit.unitType.isSettler)
 							waiting ??= new(player);
-						if (ipadAI && unit.unitType.isWorker)
+						if (useAiPlanning && unit.unitType.isWorker)
 							idle ??= new();
 						unit.currentAI = GetAIForUnit(unit, player, waiting, idle);
 					}
@@ -860,11 +859,8 @@ namespace C7Engine {
 				return null;
 			}
 
-			// The iPad can reject everything outside the three-square search
-			// before checking entry rules. Preserve discovery order for ties.
-			IEnumerable<Tile> reachableBarbCampsTiles = OperatingSystem.IsIOS()
-				? NearbyCamps(unit, player)
-				: player.tileKnowledge.AllKnownTiles().Where(t => unit.CanEnter(t) && t.HasBarbarianCamp()).ToList();
+			// Preserve discovery order for ties within the three-square search.
+			var reachableBarbCampsTiles = NearbyCamps(unit, player);
 
 			Tile closestBarbCamp = Tile.NONE;
 			int closestBarbDistance = int.MaxValue;

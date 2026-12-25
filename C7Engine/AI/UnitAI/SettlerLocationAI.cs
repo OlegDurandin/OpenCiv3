@@ -36,16 +36,12 @@ namespace C7Engine {
 
 		private static Dictionary<Tile, float> AssignTileScores(Tile startTile, Player player, IEnumerable<Tile> candidates, List<MapUnit> playerSettlers, HashSet<Tile> excludedTiles = null) {
 			// Only tiles the settler failed to reach (issue #213) are excluded.
-			if (OperatingSystem.IsIOS()) {
-				var reserved = ReservedSites(playerSettlers);
-				candidates = candidates.Where(t => t.IsAllowCities() && !reserved.Contains(t)
-					&& (excludedTiles == null || !excludedTiles.Contains(t)));
-				// Overlapping sites share the same Tile objects. Reuse those
-				// as keys instead of formatting coordinates on every lookup.
-				return ScoreSites(startTile, player, candidates, static t => t);
-			}
-			candidates = candidates.Where(t => !SettlerAlreadyMovingTowardsTile(t, playerSettlers) && t.IsAllowCities() && (excludedTiles == null || !excludedTiles.Contains(t)));
-			return ScoreSites(startTile, player, candidates, static t => $"Tile_{t.XCoordinate}_{t.YCoordinate}");
+			var reserved = ReservedSites(playerSettlers);
+			candidates = candidates.Where(t => t.IsAllowCities() && !reserved.Contains(t)
+				&& (excludedTiles == null || !excludedTiles.Contains(t)));
+			// Overlapping sites share the same Tile objects. Reuse those
+			// as keys instead of formatting coordinates on every lookup.
+			return ScoreSites(startTile, player, candidates);
 		}
 
 		// After loading a save, consecutive unescorted settlers often need
@@ -62,7 +58,7 @@ namespace C7Engine {
 				}
 				if (!continents.TryGetValue(start.continent, out var scores)) {
 					var sites = known.Where(t => t.continent == start.continent && t.IsAllowCities() && !IsInvalidCityLocation(t));
-					scores = ScoreSites(start, player, sites, static t => t, beforeDistance: true);
+					scores = ScoreSites(start, player, sites, beforeDistance: true);
 					continents.Add(start.continent, scores);
 				}
 
@@ -90,12 +86,12 @@ namespace C7Engine {
 			}
 		}
 
-		private static Dictionary<Tile, float> ScoreSites<TKey>(Tile startTile, Player player, IEnumerable<Tile> candidates,
-				Func<Tile, TKey> keyOf, bool beforeDistance = false) {
+		private static Dictionary<Tile, float> ScoreSites(Tile startTile, Player player, IEnumerable<Tile> candidates,
+				bool beforeDistance = false) {
 			Dictionary<Tile, float> scores = new();
-			var memo = new Dictionary<TKey, float>();
+			var memo = new Dictionary<Tile, float>();
 			foreach (Tile t in candidates) {
-				float score = GetTileYieldScore(t, player, memo, keyOf(t));
+				float score = GetTileYieldScore(t, player, memo);
 
 				// Consider all tiles within the BFC for total score.
 				// Score contribution decreases linearly with distance, by 1/R with each step:
@@ -110,7 +106,7 @@ namespace C7Engine {
 					if (rank <= 0)
 						continue;
 					var adjustment = Math.Max(0, (maxRank - rank + 1f) / maxRank);
-					score += GetTileYieldScore(workable, player, memo, keyOf(workable)) * adjustment;
+					score += GetTileYieldScore(workable, player, memo) * adjustment;
 				}
 
 				//Prefer hills for defense, and coast for boats and such.
@@ -140,8 +136,8 @@ namespace C7Engine {
 			return score > 0 && adjusted <= 0 ? 1 : adjusted;
 		}
 
-		private static float GetTileYieldScore<TKey>(Tile t, Player owner, Dictionary<TKey, float> memo, TKey key) {
-			if (memo.TryGetValue(key, out var value))
+		private static float GetTileYieldScore(Tile t, Player owner, Dictionary<Tile, float> memo) {
+			if (memo.TryGetValue(t, out var value))
 				return value;
 
 			float score = owner.civilization.Adjustments.FoodYieldBonus * t.FoodYield(owner).yield;
@@ -155,11 +151,11 @@ namespace C7Engine {
 				}
 			}
 
-			memo[key] = score;
+			memo[t] = score;
 			return score;
 		}
 
-		// Build the exclusion set once per search on iPad. A reserved landing
+		// Build the exclusion set once per search. A reserved landing
 		// uses straight-line distance. An inland order follows land neighbors.
 		internal static HashSet<Tile> ReservedSites(List<MapUnit> settlers) {
 			HashSet<Tile> result = [];
@@ -191,37 +187,6 @@ namespace C7Engine {
 				}
 			}
 
-			return false;
-		}
-
-		/// <summary>
-		/// Returns true if one of the settlers in the list (which should be the list of the current AI's settlers) is
-		/// already heading to a tile near the requested tile.
-		/// Does not return true if only another AI's settlers are headed there, as the AI shouldn't know the other
-		/// AI's plans.
-		/// </summary>
-		/// <param name="tile">The tile under consideration for a future city.</param>
-		/// <param name="playerSettlers">The settlers owned by the AI considering building a city.</param>
-		/// <returns></returns>
-		private static bool SettlerAlreadyMovingTowardsTile(Tile tile, List<MapUnit> playerSettlers) {
-			foreach (MapUnit otherSettler in playerSettlers) {
-				if (otherSettler.settlementTarget is Tile reserved && reserved.DistanceTo(tile) <= 2)
-					return true;
-				if (otherSettler.currentAI is SettlerAI otherSettlerAI) {
-					Tile otherDestination = ((SettlerAI)(otherSettler.currentAI)).data.destination;
-					if (otherDestination == tile) {
-						return true;
-					}
-					if (otherDestination.GetLandNeighbors().Exists(innerRingTile => innerRingTile == tile)) {
-						return true;
-					}
-					foreach (Tile innerRingTile in otherDestination.GetLandNeighbors()) {
-						if (innerRingTile.GetLandNeighbors().Exists(outerRingTile => outerRingTile == tile)) {
-							return true;
-						}
-					}
-				}
-			}
 			return false;
 		}
 	}

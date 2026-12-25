@@ -21,16 +21,16 @@ namespace C7GameData {
 		private bool sightPending;
 		public HashSet<Tile> activeTiles {
 			get {
-				if (sightPending) RecomputeIosSight();
+				if (sightPending) RecomputeActiveTiles();
 				return visible;
 			}
 		}
 
-		// During an iPad AI movement phase, several steps may pass before
+		// During an AI movement phase, several steps may pass before
 		// anyone asks what this player sees. Discoveries and map memory
 		// still update at every step. Flush before any visibility query
 		// and when returning control, including an early exit.
-		internal System.IDisposable BatchIosMoves() => new SightBatch(this);
+		internal System.IDisposable BatchAiMoves() => new SightBatch(this);
 
 		private sealed class SightBatch : System.IDisposable {
 			private readonly TileKnowledge knowledge;
@@ -40,7 +40,7 @@ namespace C7GameData {
 			}
 			public void Dispose() {
 				knowledge.batchingMoves = false;
-				if (knowledge.sightPending) knowledge.RecomputeIosSight();
+				if (knowledge.sightPending) knowledge.RecomputeActiveTiles();
 			}
 		}
 
@@ -297,22 +297,10 @@ namespace C7GameData {
 			RecomputeActiveTiles();
 		}
 
-		public void RecomputeActiveTiles() {
-			if (System.OperatingSystem.IsIOS()) {
-				RecomputeIosSight();
-				return;
-			}
-			activeTiles.Clear();
-			activeTiles.UnionWith(reconTiles);
-			foreach (Tile t in knownTiles) {
-				activeTiles.UnionWith(GetTilesVisibleFrom(t));
-			}
-		}
-
 		// An AI turn may rebuild sight once per unit. Most known squares
 		// contribute nothing. Preserve the discovery order used by AI tie
-		// breaks and accumulate directly into the existing set on iPad.
-		internal void RecomputeIosSight() {
+		// breaks and accumulate directly into the existing set.
+		public void RecomputeActiveTiles() {
 			sightPending = false;
 			visible.Clear();
 			visible.UnionWith(reconTiles);

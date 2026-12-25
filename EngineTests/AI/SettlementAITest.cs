@@ -8,7 +8,7 @@ using Xunit;
 
 namespace EngineTests.AI;
 
-public class IosSettlementTest : MapBase {
+public class SettlementAITest : MapBase {
 	private readonly Player player = new() { civilization = new Civilization(), id = ID.FromString("Player-1") };
 
 	private City Town(int continent = 1) {
@@ -35,14 +35,14 @@ public class IosSettlementTest : MapBase {
 		var first = Town();
 		var second = Town();
 		var settler = Settler(first.location);
-		Assert.False(IosSettlement.HasCapacity(second, 1));
-		Assert.True(IosSettlement.HasCapacity(second, 2));
+		Assert.False(SettlementAI.HasCapacity(second, 1));
+		Assert.True(SettlementAI.HasCapacity(second, 2));
 		settler.currentAI = new SettlerAI(new() { destination = MakePlainsTile() });
-		Assert.True(IosSettlement.HasCapacity(second, 1));
-		Assert.False(IosSettlement.HasCapacity(second, 0));
+		Assert.True(SettlementAI.HasCapacity(second, 1));
+		Assert.False(SettlementAI.HasCapacity(second, 0));
 		first.SetItemBeingProduced(settler.unitType);
-		Assert.False(IosSettlement.HasCapacity(second, 200));
-		Assert.True(IosSettlement.HasCapacity(first, 1));
+		Assert.False(SettlementAI.HasCapacity(second, 200));
+		Assert.True(SettlementAI.HasCapacity(first, 1));
 	}
 
 	[Fact]
@@ -50,13 +50,13 @@ public class IosSettlementTest : MapBase {
 		var home = Town();
 		var island = Town(2);
 		var unit = Settler(home.location);
-		Assert.False(IosSettlement.HasCapacity(home, 200));
-		Assert.True(IosSettlement.HasCapacity(island, 1));
+		Assert.False(SettlementAI.HasCapacity(home, 200));
+		Assert.True(SettlementAI.HasCapacity(island, 1));
 		unit.loadedOnUnitId = ID.None("Boat");
-		Assert.True(IosSettlement.HasCapacity(home, 1));
+		Assert.True(SettlementAI.HasCapacity(home, 1));
 		unit.loadedOnUnitId = null;
 		unit.settlementTarget = MakePlainsTile();
-		Assert.True(IosSettlement.HasCapacity(home, 1));
+		Assert.True(SettlementAI.HasCapacity(home, 1));
 	}
 
 	[Fact]
@@ -65,7 +65,7 @@ public class IosSettlementTest : MapBase {
 		var city = Town();
 		var settler = Settler(city.location);
 		city.SetItemBeingProduced(settler.unitType);
-		IosSettlement.ReviewOrders(player);
+		SettlementAI.ReviewOrders(player);
 		Assert.Same(settler.unitType, city.itemBeingProduced);
 	}
 
@@ -80,12 +80,12 @@ public class IosSettlementTest : MapBase {
 		var site = AddNeighborsAndUpdateMap(plain, MakePlainsTile(), TileDirection.EAST);
 		ComputeAllNeighbors([city.location, border, plain, site]);
 		player.tileKnowledge.knownTiles.UnionWith([city.location, border, plain, site]);
-		Assert.True(IosSettlement.CanExpand(city, type, 1));
+		Assert.True(SettlementAI.CanExpand(city, type, 1));
 		border.owningCity = new City(MakePlainsTile(), MakePlayer(), "Border", ID.None(""));
-		Assert.False(IosSettlement.CanExpand(city, type, 1));
+		Assert.False(SettlementAI.CanExpand(city, type, 1));
 		border.owningCity = null;
 		player.tileKnowledge.knownTiles.Remove(site);
-		Assert.False(IosSettlement.CanExpand(city, type, 1));
+		Assert.False(SettlementAI.CanExpand(city, type, 1));
 	}
 
 	[Fact]
@@ -95,19 +95,19 @@ public class IosSettlementTest : MapBase {
 		startTile.overlayTerrainType.allowCities = false;
 		var site = AddNeighborsAndUpdateMap(startTile, MakePlainsTile(), TileDirection.EAST);
 		var unit = Settler(startTile);
-		Assert.Null(IosSettlement.RecoveryStep(unit, true));
+		Assert.Null(SettlementAI.RecoveryStep(unit, true));
 		player.tileKnowledge.knownTiles.Add(site);
-		Assert.Same(site, IosSettlement.RecoveryStep(unit, true));
+		Assert.Same(site, SettlementAI.RecoveryStep(unit, true));
 		site.owningCity = new City(MakePlainsTile(), MakePlayer(), "Rival", ID.None(""));
-		Assert.Null(IosSettlement.RecoveryStep(unit, true));
-		Assert.DoesNotContain(site, IosSettlement.Reachable(unit));
+		Assert.Null(SettlementAI.RecoveryStep(unit, true));
+		Assert.DoesNotContain(site, SettlementAI.Reachable(unit));
 		site.owningCity = null;
 		site.overlayTerrainType.impassable = true;
-		Assert.Null(IosSettlement.RecoveryStep(unit, true));
+		Assert.Null(SettlementAI.RecoveryStep(unit, true));
 		site.overlayTerrainType.impassable = false;
-		Assert.Contains(site, IosSettlement.Reachable(unit));
+		Assert.Contains(site, SettlementAI.Reachable(unit));
 		Settler(startTile).currentAI = new SettlerAI(new() { destination = site });
-		Assert.Null(IosSettlement.RecoveryStep(unit, true));
+		Assert.Null(SettlementAI.RecoveryStep(unit, true));
 	}
 
 	[Fact]
@@ -115,14 +115,14 @@ public class IosSettlementTest : MapBase {
 		InitilizeStartTile(MakePlainsTile(), new TileLocation(50, 50));
 		var danger = AddNeighborsAndUpdateMap(startTile, MakePlainsTile(), TileDirection.NORTH);
 		var unit = Settler(startTile);
-		Assert.Same(startTile, IosSettlement.RecoveryStep(unit, true));
+		Assert.Same(startTile, SettlementAI.RecoveryStep(unit, true));
 		var raider = MakeLandUnit();
 		raider.owner.civilization = new Civilization { isBarbarian = true };
 		raider.unitType.attack = 1;
 		raider.location = danger;
 		danger.unitsOnTile.Add(raider);
 		player.tileKnowledge.activeTiles.Add(danger);
-		Assert.Null(IosSettlement.RecoveryStep(unit, true));
+		Assert.Null(SettlementAI.RecoveryStep(unit, true));
 	}
 
 	[Fact]
@@ -132,11 +132,11 @@ public class IosSettlementTest : MapBase {
 		unit.movementPoints.reset(1);
 		var escort = MakeLandUnit();
 		unit.currentAI = new SettlerAI(new() { destination = MakePlainsTile(), escort = escort });
-		Assert.False(await IosSettlement.TryRecover(unit));
+		Assert.False(await SettlementAI.TryRecover(unit));
 		Assert.Same(escort, ((SettlerAI)unit.currentAI).data.escort);
 		unit.currentAI = null;
 		unit.settlementTarget = MakePlainsTile();
-		Assert.False(await IosSettlement.TryRecover(unit));
+		Assert.False(await SettlementAI.TryRecover(unit));
 		Assert.NotNull(unit.settlementTarget);
 		Assert.True(unit.movementPoints.canMove);
 	}

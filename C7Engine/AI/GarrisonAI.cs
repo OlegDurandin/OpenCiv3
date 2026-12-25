@@ -7,7 +7,7 @@ using C7GameData;
 
 namespace C7Engine.AI;
 
-internal static class IosGarrison {
+internal static class GarrisonAI {
 	private static bool Regular(UnitPrototype type) =>
 		type.IsLandUnit() && type.defense > 0 && !type.isKing && !type.isLeader
 		&& !type.isWorker && !type.isSettler && !type.isArmy && !type.immobile

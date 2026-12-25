@@ -56,8 +56,8 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		var second = Spawn(ai, "Warrior", front);
 		var third = Spawn(ai, "Warrior", front);
 		foreach (var guard in new[] { strongest, first, second, third }) guard.Fortify();
-		IosGarrison.Reinforce(ai, []);
-		IosGarrison.Reinforce(ai, []);
+		GarrisonAI.Reinforce(ai, []);
+		GarrisonAI.Reinforce(ai, []);
 		var relief = Assert.Single(front.unitsOnTile, u => u.currentAI is DefenderAI);
 		Assert.NotSame(strongest, relief);
 		Assert.False(relief.isFortified);
@@ -73,13 +73,13 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		ai.government.militaryPoliceLimit = 3;
 		var guards = Enumerable.Range(0, 3).Select(_ => Spawn(ai, "Warrior", front)).ToList();
 		foreach (var guard in guards) guard.Fortify();
-		IosGarrison.Reinforce(ai, []);
+		GarrisonAI.Reinforce(ai, []);
 		Assert.All(guards, u => Assert.True(u.isFortified));
 		ai.government.militaryPoliceLimit = 1;
-		IosGarrison.Reinforce(ai, [guards[0]]);
+		GarrisonAI.Reinforce(ai, [guards[0]]);
 		Assert.All(guards, u => Assert.True(u.isFortified));
 		War();
-		IosGarrison.Reinforce(ai, []);
+		GarrisonAI.Reinforce(ai, []);
 		Assert.All(guards, u => Assert.True(u.isFortified));
 	}
 
@@ -90,10 +90,10 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		var warrior = Spawn(ai, "Warrior", front).unitType;
 		Spawn(ai, "Warrior", front);
 		Spawn(ai, "Warrior", front);
-		Assert.True(IosGarrison.Redundant(city, warrior));
-		Assert.False(IosGarrison.Redundant(city, game.unitPrototypes.Single(t => t.name == "Spearman")));
+		Assert.True(GarrisonAI.Redundant(city, warrior));
+		Assert.False(GarrisonAI.Redundant(city, game.unitPrototypes.Single(t => t.name == "Spearman")));
 		city.isInCivilDisorder = true;
-		Assert.False(IosGarrison.Redundant(city, warrior));
+		Assert.False(GarrisonAI.Redundant(city, warrior));
 	}
 
 	private MapUnit Spawn(Player owner, string name, Tile tile) {

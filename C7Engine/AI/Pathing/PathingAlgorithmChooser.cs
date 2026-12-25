@@ -6,9 +6,9 @@ namespace C7Engine.Pathing {
 	 */
 	public class PathingAlgorithmChooser {
 		public static PathingAlgorithm GetAlgorithm(MapUnit unit, bool rally = false) =>
-			Choose(unit, rally, System.OperatingSystem.IsIOS());
+			Choose(unit, rally, useLandSearch: true);
 
-		internal static PathingAlgorithm Choose(MapUnit unit, bool rally, bool ios) {
+		internal static PathingAlgorithm Choose(MapUnit unit, bool rally, bool useLandSearch) {
 			// The AI keeps its troops out of the land of those it is at peace
 			// with, unless they have a right of passage (see Trespass); troops
 			// already in such land may still walk out of it.
@@ -39,8 +39,12 @@ namespace C7Engine.Pathing {
 				return unit.CanEnterPeacefully(neighbor) && !unit.RisksSinkingAt(neighbor);
 			}
 
-			if (ios && unit.owner is { isHuman: false } && unit.IsLandUnit() && !unit.IsWaterUnit())
-				return new IosLandPath(Passable);
+			// The indexed search requires a complete staggered grid. Detached
+			// units and sparse maps can still use the neighbor-based walker.
+			if (useLandSearch && unit.owner is { isHuman: false } && unit.IsLandUnit() && !unit.IsWaterUnit()
+					&& unit.location?.map is { numTilesWide: > 0, numTilesTall: > 0 } map
+					&& map.tiles.Count == map.numTilesWide * map.numTilesTall / 2)
+				return new LandPathSearch(Passable);
 
 			return new AStarAlgorithm(
 				new UnitWalker(unit),

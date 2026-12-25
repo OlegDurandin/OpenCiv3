@@ -54,8 +54,8 @@ namespace C7GameData {
 			};
 		}
 
-		// Avoid formatting an ID for every dictionary lookup on iPad.
-		public override int GetHashCode() => OperatingSystem.IsIOS() ? HashCode.Combine(key, n) : ToString().GetHashCode();
+		// Avoid formatting an ID for every dictionary lookup.
+		public override int GetHashCode() => HashCode.Combine(key, n);
 
 		public static bool operator ==(ID lhs, ID rhs) {
 			if (lhs is null && rhs is null) {

@@ -200,7 +200,7 @@ namespace C7GameData {
 		public void UpdateTileOwners(bool popGoodyHuts = true) {
 			// A border sweep changes claims, but not terrain or units. Remember
 			// discoveries separately for each side of a disputed border.
-			Dictionary<Player, HashSet<Tile>> observed = OperatingSystem.IsIOS() ? new() : null;
+			Dictionary<Player, HashSet<Tile>> observed = new();
 			foreach (City city in cities) {
 				if (city.residents.Count == 0) {
 					continue; // skip destroyed cities
@@ -218,13 +218,9 @@ namespace C7GameData {
 					}
 
 					var owner = t.owningCity.owner;
-					if (observed == null) {
-						owner.tileKnowledge.AddTileToKnown(t, recomputeActiveTiles: false);
-					} else {
-						if (!observed.TryGetValue(owner, out var seen))
-							observed.Add(owner, seen = new());
-						owner.tileKnowledge.ObserveBorder(t, seen);
-					}
+					if (!observed.TryGetValue(owner, out var seen))
+						observed.Add(owner, seen = new());
+					owner.tileKnowledge.ObserveBorder(t, seen);
 				}
 			}
 
@@ -233,7 +229,7 @@ namespace C7GameData {
 				player.UpdateResourcesInBorders(map.tiles.Where(t => t.owningCity?.owner == player));
 
 				foreach (Tile t in player.tileKnowledge.knownTiles.Where(t => t.owningCity == null &&
-					(OperatingSystem.IsIOS() ? HasOwnedEdge(t) : t.GetEdgeNeighbors().Any(e => e.owningCity != null))).ToList()) {
+					HasOwnedEdge(t)).ToList()) {
 					// Law VII
 					TryResolveOpposingNeighbors(t, TileDirection.NORTHWEST, TileDirection.SOUTHEAST);
 					if (t.owningCity != null) continue;

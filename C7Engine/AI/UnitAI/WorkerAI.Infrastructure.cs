@@ -8,7 +8,7 @@ using C7GameData.AIData;
 namespace C7Engine;
 
 public partial class WorkerAI {
-	// Review ordinary land workers when an iPad AI city picks its next
+	// Review ordinary land workers when an AI city picks its next
 	// project. A distant island cannot improve fields on this landmass.
 	internal static (bool needed, bool essential) LocalDemand(City city, UnitPrototype type) {
 		var player = city.owner;
@@ -169,7 +169,7 @@ public partial class WorkerAI {
 		if (missing.Count > 0) {
 			// Finish the last gap outside a town before starting a resource
 			// spur. Longer connections must not starve strategic resources.
-			if (OperatingSystem.IsIOS() && !player.isHuman && isolated.Count != 0
+			if (!player.isHuman && isolated.Count != 0
 					&& FinishTownLink(worker, road, hub, isolated, reserved) is { } link)
 				return link;
 			var plan = RoadTo(worker, road, towns, missing, reserved);

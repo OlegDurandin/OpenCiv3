@@ -127,15 +127,6 @@ namespace C7GameData.Save {
 			return save;
 		}
 
-		private void populateGameDataTileUnitsAndCities(GameData data) {
-			foreach (Tile tile in data.map.tiles) {
-				tile.unitsOnTile = data.mapUnits.Where(unit => unit.location == tile).ToList();
-				var city = data.cities.Find(city => city.location == tile);
-				if (city != null)
-					tile.cityAtTile = city;
-			}
-		}
-
 		public GameData ToGameData(BehaviorEngine behaviors) {
 			GameData data = InitializeGameData();
 
@@ -456,11 +447,6 @@ namespace C7GameData.Save {
 			data.cities = Cities.ConvertAll(city =>
 				city.ToCity(data.map, data.players, data.unitPrototypes, Civilizations, data.Buildings, CitizenTypes, data.Inflows)
 			);
-
-			// ToMapUnit already appends each unit to its tile in save order.
-			// The loop below links every city. Avoid a full scan of all units
-			// and cities for each tile when resuming a large game on iPad.
-			if (!OperatingSystem.IsIOS()) populateGameDataTileUnitsAndCities(data);
 
 			// Once cities are known, players can reference cities.
 			data.players.ForEach(player => {

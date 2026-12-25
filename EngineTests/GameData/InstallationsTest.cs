@@ -100,7 +100,7 @@ public class InstallationsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		var third = Neutral(10);
 		var scout = Spawn(rival, "Warrior", first);
 		sight.knownTiles.Clear();
-		sight.RecomputeIosSight();
+		sight.RecomputeActiveTiles();
 		var original = sight.activeTiles;
 
 		void MoveTo(Tile target) {
@@ -110,7 +110,7 @@ public class InstallationsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 			sight.AddTileToKnown(target, true);
 		}
 
-		using (sight.BatchIosMoves()) {
+		using (sight.BatchAiMoves()) {
 			sight.AddTileToKnown(first, true);
 			Assert.True(sight.isTileKnown(first));
 			Assert.DoesNotContain(first, original);
@@ -137,9 +137,8 @@ public class InstallationsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		var sight = human.tileKnowledge;
 		sight.knownTiles.UnionWith(gameData.map.tiles);
 		void Compare() {
+			var expected = sight.reconTiles.Concat(sight.knownTiles.SelectMany(sight.GetTilesVisibleFrom)).Distinct().ToList();
 			sight.RecomputeActiveTiles();
-			var expected = sight.activeTiles.ToList();
-			sight.RecomputeIosSight();
 			Assert.Equal(expected, sight.activeTiles.ToList());
 		}
 		Compare();

@@ -38,7 +38,7 @@ namespace C7Engine {
 					PathingAlgorithm algorithm = PathingAlgorithmChooser.GetAlgorithm(unit, rally: waiting != null);
 					settlerAiData.pathToDestination = algorithm.PathFrom(unit.location, settlerAiData.destination, unit);
 					if (waiting != null && settlerAiData.destination != unit.location && settlerAiData.pathToDestination.PathLength() <= 0) {
-						settlerAiData.destination = waiting.Find(unit.location, IosSettlement.Reachable(unit).ToHashSet());
+						settlerAiData.destination = waiting.Find(unit.location, SettlementAI.Reachable(unit).ToHashSet());
 						if (settlerAiData.destination == Tile.NONE) {
 							// A temporary blockade must not disband the settler or
 							// tie up an escort. Retry after the next turn's moves.

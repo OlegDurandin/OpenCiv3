@@ -78,9 +78,9 @@ public class WorkerImprovementTest : IClassFixture<SaveGameFixture> {
 				.Select(t => (t, WorkerAI.GetTileImprovement(t, worker, false, shortage)))
 				.Where(pair => pair.Item2 != null).ToList();
 			if (!shortage) Assert.True(expected.Count > 1);
-			Assert.Equal(expected, WorkerAI.IosJobs(worker, candidates, shortage).ToList());
-			Assert.Equal(expected, WorkerAI.IosJobs(worker, candidates, shortage, idle).ToList());
-			Assert.Equal(expected, WorkerAI.IosJobs(Worker(field), candidates, shortage, idle).ToList());
+			Assert.Equal(expected, WorkerAI.RankedJobs(worker, candidates, shortage).ToList());
+			Assert.Equal(expected, WorkerAI.RankedJobs(worker, candidates, shortage, idle).ToList());
+			Assert.Equal(expected, WorkerAI.RankedJobs(Worker(field), candidates, shortage, idle).ToList());
 		}
 	}
 
@@ -92,7 +92,7 @@ public class WorkerImprovementTest : IClassFixture<SaveGameFixture> {
 			foreach (var tile in city.location.neighbors.Values)
 				foreach (bool shortage in new[] { false, true })
 					Assert.Same(WorkerAI.GetTileImprovement(tile, worker, false, shortage),
-						WorkerAI.BestIosImprovement(tile, worker, shortage));
+						WorkerAI.BestAiImprovement(tile, worker, shortage));
 		}
 		Compare();
 		CreateShortage();

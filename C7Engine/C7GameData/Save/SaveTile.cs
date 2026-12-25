@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using System.Linq;
-using System.Reflection;
 
 namespace C7GameData.Save {
 
@@ -29,15 +28,7 @@ namespace C7GameData.Save {
 			if (tile.isPineForest) {
 				features.Add("pineForest");
 			}
-			if (System.OperatingSystem.IsIOS()) {
-				AddRiverFeatures(tile);
-			} else {
-				foreach (FieldInfo fi in tile.GetType().GetFields()) {
-					if (fi.Name.StartsWith("river") && fi.FieldType == typeof(bool) && (bool)fi.GetValue(tile)) {
-						features.Add(fi.Name);
-					}
-				}
-			}
+			AddRiverFeatures(tile);
 
 			if (tile.hasHadForestCleared) {
 				features.Add("hasHadForestCleared");
@@ -58,7 +49,7 @@ namespace C7GameData.Save {
 			}
 		}
 
-		// Avoid reflection and boxing eight flags per tile in the iPad autosave.
+		// Avoid reflection and boxing eight flags per tile during autosave.
 		internal void AddRiverFeatures(Tile tile) {
 			if (tile.riverNorth) features.Add(nameof(Tile.riverNorth));
 			if (tile.riverNortheast) features.Add(nameof(Tile.riverNortheast));

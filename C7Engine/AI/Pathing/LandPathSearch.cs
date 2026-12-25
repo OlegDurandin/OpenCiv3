@@ -7,7 +7,7 @@ namespace C7Engine.Pathing;
 
 // AI land searches can visit most of the continent. Store the search in
 // map order, with no per-edge objects or references retained in the pool.
-internal sealed class IosLandPath(Func<Tile, Tile, bool> passable) : PathingAlgorithm {
+internal sealed class LandPathSearch(Func<Tile, Tile, bool> passable) : PathingAlgorithm {
 	private enum State : byte { Unknown, Blocked, Reached }
 	private struct Visit {
 		internal double Cost;

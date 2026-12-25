@@ -7,7 +7,7 @@ namespace C7Engine.AI;
 
 // Land expansion competes for local escorts. An island with a single town
 // must still be able to expand when the mainland has a backlog.
-internal static class IosSettlement {
+internal static class SettlementAI {
 	// Allow a second expedition once the first town has expanded, then
 	// another for every three towns. This is a ceiling, not a target.
 	private static int Limit(Player player, int continent) =>

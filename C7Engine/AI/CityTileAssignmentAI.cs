@@ -174,10 +174,7 @@ public static class CityTileAssignmentAI {
 
 	// Towns assign workers one at a time. A field in two city radii may
 	// still be occupied when the town that needs it most takes its turn.
-	internal static void ShareFoodTiles(Player player, GameData game) =>
-		ShareFoodTiles(player, game, OperatingSystem.IsIOS());
-
-	internal static void ShareFoodTiles(Player player, GameData game, bool ipad) {
+	internal static void ShareFoodTiles(Player player, GameData game) {
 		if (player.isHuman)
 			return;
 
@@ -196,7 +193,7 @@ public static class CityTileAssignmentAI {
 				// With less than three harvests in reserve, let a province
 				// cover its whole deficit at a small cost to output. A donor
 				// may pause growth, but must still feed all its residents.
-				if (ipad && city.rankIndex >= 10 && !player.government.transitionType
+				if (city.rankIndex >= 10 && !player.government.transitionType
 						&& city.foodStored >= deficit && city.foodStored < 3 * deficit
 						&& TryImproveHarvest(city, game, HarvestPolicy.Province))
 					continue;

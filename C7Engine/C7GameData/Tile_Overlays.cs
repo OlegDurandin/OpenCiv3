@@ -221,7 +221,7 @@ public partial class Tile {
 		}
 
 		public int GetBaseYieldBonus(YieldType type) {
-			if (System.OperatingSystem.IsIOS() && terrainImprovementByLayer.Count == 0) return 0;
+			if (terrainImprovementByLayer.Count == 0) return 0;
 			return terrainImprovementByLayer.Values.Sum(ti => ti.GetYieldBonus(tile.overlayTerrainType, type));
 		}
 

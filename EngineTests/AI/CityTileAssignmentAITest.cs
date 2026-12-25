@@ -113,13 +113,12 @@ public class CityTileAssignmentAITest : MapBase {
 	}
 
 	[Theory]
-	[InlineData(true, 10, 1, 0, true)]
-	[InlineData(true, 10, 2, 1, true)]
-	[InlineData(true, 10, 3, 0, false)]
-	[InlineData(true, 10, 1, 5, false)]
-	[InlineData(true, 9, 1, 0, false)]
-	[InlineData(false, 10, 1, 0, false)]
-	public void ProvinceCanPauseNearbyGrowthAtLimitedCost(bool ipad, int rank, int stored, int shields, bool swap) {
+	[InlineData(10, 1, 0, true)]
+	[InlineData(10, 2, 1, true)]
+	[InlineData(10, 3, 0, false)]
+	[InlineData(10, 1, 5, false)]
+	[InlineData(9, 1, 0, false)]
+	public void ProvinceCanPauseNearbyGrowthAtLimitedCost(int rank, int stored, int shields, bool swap) {
 		var (game, city, tiles) = MakeCity();
 		game.gameDifficulty.NumberOfCitizensBornContent = 5;
 		var player = city.owner;
@@ -143,7 +142,7 @@ public class CityTileAssignmentAITest : MapBase {
 		AddWorker(city, city.GetWorkableTiles().Except(shared).First());
 		Assert.Equal(1, neighbor.FoodGrowthPerTurn());
 		Assert.Equal(-1, city.FoodGrowthPerTurn());
-		CityTileAssignmentAI.ShareFoodTiles(player, game, ipad);
+		CityTileAssignmentAI.ShareFoodTiles(player, game);
 		Assert.Equal(swap ? 0 : -1, city.FoodGrowthPerTurn());
 		Assert.Equal(swap ? 0 : 1, neighbor.FoodGrowthPerTurn());
 		Assert.Same(swap ? farmer : donor, shared[0].personWorkingTile);
