@@ -88,6 +88,38 @@ public partial class City {
 		return null;
 	}
 
+	// The center requests a fresh allocation without changing governor policy.
+	// An explicit tile edit takes manual control only if it succeeds.
+	public bool TryAssignCitizen(GameData game, Player player, Tile tile) {
+		if (owner != player || !Tile.IsTileValid(tile)) return false;
+		if (tile == location) {
+			ReassignCitizens(game, manageMoods: true);
+			return true;
+		}
+		if (!GetWorkableTiles().Contains(tile)) return false;
+
+		if (tile.personWorkingTile is CityResident worker) {
+			if (worker.city != this || worker.isResisting) return false;
+			var specialist = owner.GetKnownSpecialists(game).FirstOrDefault();
+			if (specialist == null) return false;
+			tile.personWorkingTile = null;
+			worker.tileWorked = Tile.NONE;
+			worker.citizenType = specialist;
+		} else {
+			// Prefer a free specialist over a laborer, even on a barren tile.
+			var resident = residents.Where(r => !r.isResisting).MinBy(r =>
+				r.tileWorked == Tile.NONE ? -1 : r.tileWorked.FoodYield(this).yield +
+					r.tileWorked.ProductionYield(this).yield + r.tileWorked.CommerceYield(this).yield);
+			if (resident == null) return false;
+			if (resident.tileWorked != Tile.NONE) resident.tileWorked.personWorkingTile = null;
+			resident.tileWorked = tile;
+			tile.personWorkingTile = resident;
+			resident.citizenType = game.citizenTypes.Find(x => x.IsDefaultCitizen);
+		}
+		SetGovernor(game, GovernorFocus.Manual);
+		return true;
+	}
+
 	public void SetGovernor(GameData game, GovernorFocus focus) {
 		Governor = focus;
 		if (focus != GovernorFocus.Manual)

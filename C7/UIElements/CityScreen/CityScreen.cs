@@ -18,7 +18,7 @@ public partial class CityScreen : Control {
 	private ILogger log = LogManager.ForContext<CityScreen>();
 	public TileAssignmentLayer tileAssignmentLayer;
 	public MapView mapView;
-	public List<CitizenType> citizenTypes;
+	private readonly CityGesture gesture = new();
 	private List<TextureButton> popHeads = new();
 	private List<TextureRect> popHeadEffects = new();
 
@@ -181,105 +181,76 @@ public partial class CityScreen : Control {
 		Hidden += OnExit;
 	}
 
-	public override void _UnhandledInput(InputEvent @event) {
-		// Only capture mouse events if we're visible.
-		if (!this.Visible) {
-			return;
-		}
-
-		// If we left clicked on a tile, handle reassigning a citizen accordingly.
-		if (@event is InputEventMouseButton eventMouseButton) {
-			if (eventMouseButton.ButtonIndex == MouseButton.Left) {
-				GetViewport().SetInputAsHandled();
-				if (eventMouseButton.IsPressed()) {
-					EngineStorage.ReadGameData((GameData gameData) => {
-						if (productionMenu.Visible) {
-							productionMenu.Hide();
-							return;
-						}
-
-						Tile tile = mapView.tileOnScreenAt(gameData.map, eventMouseButton.Position);
-						if (tile != null) {
-							HandleReassignment(gameData, tile);
-
-							// Recalculate moods after changing tile assignments.
-							tileAssignmentLayer.city.RecalculateCitizenMoods(gameData);
-
-							RenderPopHeads(tileAssignmentLayer.city);
-							RenderFoodDetails(tileAssignmentLayer.city);
-							RenderCommerceDetails(tileAssignmentLayer.city);
-							RenderProductionDetails(gameData, tileAssignmentLayer.city);
-						}
-					});
-				}
-			}
-		}
+	public override void _Notification(int what) {
+		if (what == NotificationWMWindowFocusOut || what == NotificationApplicationPaused || what == NotificationApplicationFocusOut)
+			gesture.Cancel();
 	}
 
-	private void HandleReassignment(GameData gameData, Tile tile) {
-		City city = tileAssignmentLayer.city;
+	private bool InCityMap(Vector2 point) {
+		Vector2 local = background.MakeCanvasPositionLocal(point);
+		// The original 1024 x 768 artwork leaves this band open for the map.
+		return local.X >= 0 && local.X < background.Size.X && local.Y >= 94 && local.Y < 508
+			&& !(productionMenu.Visible && productionMenu.GetGlobalRect().HasPoint(point))
+			&& !popHeads.Any(head => head.GetGlobalRect().HasPoint(point));
+	}
 
-		// We only support clicking on workable tiles or the city center.
-		if (!city.GetWorkableTiles().Contains(tile) && tile != city.location) {
+	public override void _Input(InputEvent input) {
+		if (!TouchUI.Enabled || !IsVisibleInTree() || input is not (InputEventScreenTouch or InputEventScreenDrag)) return;
+		if (mapView.game.HasOtherModal()) {
+			gesture.Cancel();
 			return;
 		}
-
-		// We can't assign citizens to other cities.
-		if (tile.cityAtTile != null && tile.cityAtTile != city) {
-			return;
-		}
-
-		// We can't assign citizens to tiles worked by other cities.
-		if (tile.personWorkingTile != null && tile.personWorkingTile.city != city) {
-			return;
-		}
-
-		// If we're already working a tile and click on it, turn the citizen
-		// into a specialist.
-		if (tile.personWorkingTile != null && tile.personWorkingTile.city == city) {
-			CityResident resident = tile.personWorkingTile;
-			tile.personWorkingTile = null;
-			resident.tileWorked = Tile.NONE;
-			resident.citizenType = city.owner.GetKnownSpecialists(gameData)[0];
-			return;
-		}
-
-		// We've clicked on an unworked tile, move the "worst" citizen to that
-		// tile.
-		if (tile.cityAtTile == null) {
-			int worstYield = int.MaxValue;
-			CityResident worst = null;
-
-			foreach (CityResident cr in city.residents.Where(r => !r.isResisting)) {
-				int tileYield = cr.tileWorked == Tile.NONE ? 0 : cr.tileWorked.FoodYield(city).yield +
-								cr.tileWorked.ProductionYield(city).yield +
-								cr.tileWorked.CommerceYield(city).yield;
-				if (tileYield < worstYield) {
-					worstYield = tileYield;
-					worst = cr;
+		if (input is InputEventScreenDrag drag) {
+			if (drag.Index != gesture.Finger) return;
+			gesture.Move(new(drag.Position.X, drag.Position.Y));
+		} else if (input is InputEventScreenTouch touch) {
+			Vector2 p = touch.Position;
+			if (touch.Pressed) {
+				if (gesture.Finger >= 0) {
+					gesture.Cancel();
+				} else {
+					if (!InCityMap(p)) return;
+					gesture.Begin(touch.Index, new(p.X, p.Y));
+				}
+			} else {
+				if (gesture.Finger != touch.Index) return;
+				if (touch.Canceled || !InCityMap(p)) gesture.Cancel();
+				switch (gesture.End(new(p.X, p.Y))) {
+					case CityGesture.Command.Tap:
+						HandleMapTap(new(gesture.Start.X, gesture.Start.Y));
+						break;
+					case CityGesture.Command.Next when !productionMenu.Visible: SwitchToNextCity(); break;
+					case CityGesture.Command.Previous when !productionMenu.Visible: SwitchToPreviousCity(); break;
 				}
 			}
-
-			// Everyone may be resisting.
-			if (worst == null) {
-				return;
-			}
-
-			// Move the worst citizen to our new tile, being sure to update
-			// backpointers from the tile.
-			worst.tileWorked.personWorkingTile = null;
-			worst.tileWorked = tile;
-			tile.personWorkingTile = worst;
-			worst.citizenType = citizenTypes.Find(x => x.IsDefaultCitizen);
-			return;
 		}
+		GetViewport().SetInputAsHandled();
+	}
 
-		// If we've clicked the city center, re-assign all the citizens using
-		// the basic AI, but specify that we want to manage moods by using
-		// entertainers if necessary.
-		if (tile.cityAtTile == city) {
-			city.ReassignCitizens(gameData, manageMoods: true);
-		}
+	public override void _UnhandledInput(InputEvent input) {
+		if (!Visible || input is not InputEventMouseButton { ButtonIndex: MouseButton.Left } mouse) return;
+		GetViewport().SetInputAsHandled();
+		if (!mouse.Pressed || (TouchUI.Enabled && mouse.Device == InputEvent.DeviceIdEmulation)) return;
+		HandleMapTap(mouse.Position);
+	}
+
+	private void HandleMapTap(Vector2 point) {
+		if (CloseProductionMenu()) return;
+		EngineStorage.ReadGameData(game => {
+			City city = tileAssignmentLayer.city;
+			Tile tile = mapView.tileOnScreenAt(game.map, point);
+			if (city.TryAssignCitizen(game, mapView.game.controller, tile)) RefreshCity(game, city);
+		});
+	}
+
+	private void RefreshCity(GameData game, City city) {
+		if (lastInspectedCity != city || !Visible) return;
+		city.RecalculateCitizenMoods(game);
+		RenderPopHeads(city);
+		RenderFoodDetails(city);
+		RenderCommerceDetails(city);
+		RenderProductionDetails(game, city);
+		RenderCulture(city);
 	}
 
 	private void OnShowCityScreen(ParameterWrapper<City> city) {
@@ -289,6 +260,7 @@ public partial class CityScreen : Control {
 	}
 
 	private void OnShowCityScreenLocked(GameData gameData, ParameterWrapper<City> city) {
+		gesture.Cancel();
 		this.Show();
 		lastInspectedCity = city.Value;
 		productionButton.Disabled = city.Value.owner != mapView.game.controller;
@@ -308,6 +280,7 @@ public partial class CityScreen : Control {
 	}
 
 	private void OnExit() {
+		gesture.Cancel();
 		productionMenu.Hide();
 		tileAssignmentLayer.city = null;
 		mapView.centerCameraOnTile(lastInspectedCity.location.neighbors[TileDirection.SOUTH]);
@@ -853,15 +826,7 @@ public partial class CityScreen : Control {
 		productionButton.AddChild(productionButtonLabel);
 		productionButton.TooltipText = productionButtonLabel.Text + "\n" + Tr("Production queue and governor");
 
-		productionMenu.AddItems(gameData, city, () => {
-			if (lastInspectedCity != city || !Visible) return;
-			city.RecalculateCitizenMoods(gameData);
-			RenderPopHeads(city);
-			RenderFoodDetails(city);
-			RenderCommerceDetails(city);
-			RenderProductionDetails(gameData, city);
-			RenderCulture(city);
-		});
+		productionMenu.AddItems(gameData, city, () => RefreshCity(gameData, city));
 	}
 
 	public void ShowProductionMenu() {
@@ -1037,18 +1002,16 @@ public partial class CityScreen : Control {
 			tb.TextureNormal = PopHead.GetTexture(cr, eraNum);
 			tb.SetPosition(new Vector2(xPos, POP_HEAD_OFFSET_Y));
 
-			List<CitizenType> specialistTypes = null;
-			EngineStorage.ReadGameData((GameData gameData) => { specialistTypes = city.owner.GetKnownSpecialists(gameData); });
-
-			int index = specialistTypes.FindIndex(x => x.Id == cr.citizenType.Id);
-			tb.Pressed += () => {
-				city.SetGovernor(EngineStorage.gameData, GovernorFocus.Manual);
-				cr.citizenType = specialistTypes[(index + 1) % specialistTypes.Count];
-				++index;
-				RenderPopHeads(city);
-
-				EngineStorage.ReadGameData((GameData gameData) => { RenderCommerceDetails(city); });
-			};
+			tb.Disabled = city.owner != mapView.game.controller || cr.isResisting;
+			tb.Pressed += () => EngineStorage.ReadGameData(game => {
+				if (lastInspectedCity != city || city.owner != mapView.game.controller || cr.isResisting) return;
+				var types = city.owner.GetKnownSpecialists(game);
+				if (types.Count == 0) return;
+				int index = types.FindIndex(x => x.Id == cr.citizenType.Id);
+				city.SetGovernor(game, GovernorFocus.Manual);
+				cr.citizenType = types[(index + 1) % types.Count];
+				RefreshCity(game, city);
+			});
 
 			background.AddChild(tb);
 
@@ -1056,7 +1019,7 @@ public partial class CityScreen : Control {
 			foreach (KeyValuePair<string, int> entry in GetSpecialistEffectInfo(cr)) {
 				if (!effectIcons.TryGetValue(entry.Key, out ImageTexture texture)) continue;
 				for (int i = 0; i < entry.Value; i++) {
-					TextureRect icon = new();
+					TextureRect icon = new() { MouseFilter = MouseFilterEnum.Ignore };
 					icon.Texture = texture;
 
 					float iconHalfWidth = icon.Texture.GetWidth() / 2.0f;
@@ -1082,23 +1045,19 @@ public partial class CityScreen : Control {
 		}
 	}
 
-	private void SwitchToNextCity() {
-		EngineStorage.ReadGameData((GameData gameData) => {
-			City currentCity = tileAssignmentLayer.city;
-			List<City> cities = currentCity.owner.cities;
-			City nextCity = cities[(cities.IndexOf(currentCity) + 1) % cities.Count];
-			nextCity.RecalculateCitizenMoods(gameData);
-			OnShowCityScreenLocked(gameData, new ParameterWrapper<City>(nextCity));
-		});
-	}
+	private void SwitchToNextCity() => SwitchCity(1);
+	private void SwitchToPreviousCity() => SwitchCity(-1);
 
-	private void SwitchToPreviousCity() {
-		EngineStorage.ReadGameData((GameData gameData) => {
-			City currentCity = tileAssignmentLayer.city;
-			List<City> cities = currentCity.owner.cities;
-			City previousCity = cities[(cities.IndexOf(currentCity) + cities.Count - 1) % cities.Count];
-			previousCity.RecalculateCitizenMoods(gameData);
-			OnShowCityScreenLocked(gameData, new ParameterWrapper<City>(previousCity));
+	private void SwitchCity(int direction) {
+		EngineStorage.ReadGameData(game => {
+			City current = tileAssignmentLayer.city;
+			if (current == null || current.owner != mapView.game.controller) return;
+			var cities = current.owner.cities;
+			int index = cities.IndexOf(current);
+			if (index < 0 || cities.Count < 2) return;
+			var city = cities[(index + direction + cities.Count) % cities.Count];
+			city.RecalculateCitizenMoods(game);
+			OnShowCityScreenLocked(game, new ParameterWrapper<City>(city));
 		});
 	}
 

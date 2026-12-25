@@ -437,7 +437,6 @@ public partial class Game : Node {
 			// are visible and map UI locations back to map locations.
 			cityScreen.tileAssignmentLayer = mapView.tileAssignmentLayer;
 			cityScreen.mapView = mapView;
-			cityScreen.citizenTypes = gameData.citizenTypes;
 
 			// Allow the advisors to trigger popups.
 			advisor.domesticAdvisor.SetPopupOverlay(popupOverlay);
@@ -1562,8 +1561,10 @@ public partial class Game : Node {
 		}
 	}
 
-	public bool HasVisibleModal() {
-		if (popupOverlay.Visible || cityScreen.Visible || diplomacy.Visible)
+	public bool HasVisibleModal() => cityScreen.Visible || HasOtherModal();
+
+	internal bool HasOtherModal() {
+		if (popupOverlay.Visible || diplomacy.Visible)
 			return true;
 
 		if (advisor.Visible || gameViews.Visible || preferences.Visible)

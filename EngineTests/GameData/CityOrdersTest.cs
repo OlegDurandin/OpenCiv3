@@ -48,6 +48,45 @@ public class CityOrdersTest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public void ManualAssignmentsFreeAndReuseTheResidentAndCenterRestoresLabor() {
+		city.SetGovernor(game, GovernorFocus.Production);
+		var worker = Assert.Single(city.residents);
+		Tile tile = worker.tileWorked;
+		Assert.True(city.TryAssignCitizen(game, player, tile));
+		Assert.Equal(GovernorFocus.Manual, city.Governor);
+		Assert.Null(tile.personWorkingTile);
+		Assert.Same(Tile.NONE, worker.tileWorked);
+		Assert.False(worker.IsLaborer);
+
+		Assert.True(city.TryAssignCitizen(game, player, target));
+		Assert.Same(worker, target.personWorkingTile);
+		Assert.Same(target, worker.tileWorked);
+		Assert.True(worker.IsLaborer);
+		Assert.True(city.TryAssignCitizen(game, player, target));
+		Assert.True(city.TryAssignCitizen(game, player, city.location));
+		Assert.Same(worker, worker.tileWorked.personWorkingTile);
+	}
+
+	[Fact]
+	public void InvalidAssignmentsPreserveTheGovernorAndExistingWorker() {
+		city.SetGovernor(game, GovernorFocus.Growth);
+		var worker = Assert.Single(city.residents);
+		Tile tile = worker.tileWorked;
+		var foreign = game.players.First(p => !p.isHuman && !p.isBarbarians);
+		Assert.False(city.TryAssignCitizen(game, foreign, tile));
+		Assert.False(city.TryAssignCitizen(game, foreign, city.location));
+		Assert.False(city.TryAssignCitizen(game, player, Tile.NONE));
+		worker.isResisting = true;
+		Assert.False(city.TryAssignCitizen(game, player, tile));
+		Assert.False(city.TryAssignCitizen(game, player, target));
+		worker.isResisting = false;
+		game.citizenTypes.RemoveAll(t => !t.IsDefaultCitizen);
+		Assert.False(city.TryAssignCitizen(game, player, tile));
+		Assert.Same(worker, tile.personWorkingTile);
+		Assert.Equal(GovernorFocus.Growth, city.Governor);
+	}
+
+	[Fact]
 	public void OrdersTakePriorityAndRepeatedUnitsKeepTheirPosition() {
 		city.SetGovernor(game, GovernorFocus.Growth);
 		Assert.True(city.QueueProduction(game, improvement));
