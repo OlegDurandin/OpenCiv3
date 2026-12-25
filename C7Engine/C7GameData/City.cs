@@ -1194,26 +1194,22 @@ namespace C7GameData {
 			return new(commerce, waste, cap);
 		}
 
-		// Civilopedia: a city celebrates We Love the King Day when it is not
-		// starving, has no unhappy citizens, has more happy than content
-		// citizens and is big enough. Call after the moods are recalculated.
+		// At least half the population must be happy, with no unhappy
+		// residents, resistance or food deficit. Specialists count toward
+		// population but their cached laborer mood is not a happy face.
+		// https://forums.civfanatics.com/threads/frequently-asked-questions-civ3-play-the-world-conquests.170282/
 		public bool QualifiesForWeLoveTheKingDay() {
-			if (isInCivilDisorder || ResisterCount() > 0 || residents.Count < owner.rules.MinimumPopulationForWeLoveTheKing) {
+			if (isInCivilDisorder || residents.Count == 0 || residents.Count < owner.rules.MinimumPopulationForWeLoveTheKing)
 				return false;
-			}
-			if (FoodGrowthPerTurn() < 0) {
-				return false;
-			}
 
-			int happy = 0, content = 0, unhappy = 0;
-			foreach (CityResident r in residents.Where(r => r.IsLaborer)) {
-				switch (r.mood) {
-					case CityResident.Mood.Happy: ++happy; break;
-					case CityResident.Mood.Content: ++content; break;
-					case CityResident.Mood.Unhappy: ++unhappy; break;
-				}
+			int happy = 0;
+			foreach (CityResident resident in residents) {
+				if (resident.isResisting) return false;
+				if (!resident.IsLaborer) continue;
+				if (resident.mood == CityResident.Mood.Unhappy) return false;
+				if (resident.mood == CityResident.Mood.Happy) ++happy;
 			}
-			return unhappy == 0 && happy > content;
+			return 2 * happy >= residents.Count && FoodGrowthPerTurn() >= 0;
 		}
 
 		// Does the per turn culture updating for the city and returns whether
