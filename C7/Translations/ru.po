@@ -1981,6 +1981,12 @@ msgid "{0} gold/turn to happiness"
 msgstr "{0} зол./ход — развлечения"
 
 #: res://UIElements/CityScreen/CityScreen.cs
+msgid "Production {0}/turn    Waste {1}"
+msgstr "Производство {0}/ход    Потери {1}"
+
+msgid "{0} beakers/turn"
+msgstr "{0} очк. науки за ход"
+
 msgid "PRODUCTION: {0} per turn"
 msgstr "ПРОИЗВОДСТВО: {0} за ход"
 

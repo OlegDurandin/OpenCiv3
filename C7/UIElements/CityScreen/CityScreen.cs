@@ -800,39 +800,46 @@ public partial class CityScreen : Control {
 			child.QueueFree();
 		}
 		CommerceBreakdown value = city.CurrentCommerceYield();
-		int total = value.taxes + value.wealth + value.beakers + value.happiness + value.corrupted;
+		// On iPad the header totals the visible rows. Losses are listed separately.
+		int total = value.taxes + value.wealth + value.beakers + value.happiness;
+		if (!TouchUI.Enabled) total += value.corrupted;
 		income.Text = Tr("Income") + "   " + TrFormat("{0}/turn", total);
 		if (value.corrupted > 0) income.Text += "    " + TrFormat("Corruption: {0}", value.corrupted);
 		var owner = city.owner;
 		AddCommerceRow(0, "icons.treasury", value.taxes + value.wealth, owner.taxRate,
 			TrFormat("{0} gold/turn to taxes", value.taxes + value.wealth));
 		AddCommerceRow(32, "icons.beaker", value.beakers, owner.scienceRate,
-			TrFormat("{0} gold/turn to science  ({1} corrupt)", value.beakers, value.corrupted));
+			TouchUI.Enabled ? TrFormat("{0} beakers/turn", value.beakers)
+				: TrFormat("{0} gold/turn to science  ({1} corrupt)", value.beakers, value.corrupted));
 		AddCommerceRow(64, "icons.happy_face", value.happiness, owner.luxuryRate,
 			TrFormat("{0} gold/turn to happiness", value.happiness));
 	}
 
 	private void AddCommerceRow(int y, string icon, int amount, int rate, string tooltip) {
+		// Reserve room for three-digit yields and a 100% slider on the mini.
+		int labelWidth = TouchUI.Enabled ? 86 : 50;
+		int iconX = 480 - labelWidth - 27;
 		var row = new Control { Position = new(0, y), Size = new(480, 30), TooltipText = tooltip };
 		commerceRows.AddChild(row);
 		row.AddChild(new TextureRect {
-			Texture = TextureLoader.Load(icon), Position = new(403, 1), Size = new(27, 27),
+			Texture = TextureLoader.Load(icon), Position = new(iconX, 1), Size = new(27, 27),
 			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 			MouseFilter = MouseFilterEnum.Ignore
 		});
 		var label = new Label {
-			Position = new(430, 0), Size = new(50, 29), Text = $"{amount} ({rate * 10}%)",
+			Position = new(480 - labelWidth, 0), Size = new(labelWidth, 29), Text = $"{amount} ({rate * 10}%)",
 			HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
 		};
-		label.AddThemeFontSizeOverride("font_size", 10);
+		label.AddThemeFontSizeOverride("font_size", TouchUI.Enabled ? 13 : 10);
 		row.AddChild(label);
 		// Overlap coins for large cities. The number remains exact even at the display limit.
 		var coin = TextureLoader.Load("icons.good_gold");
 		int count = Math.Min(amount, 180);
-		float spacing = Math.Min(30f, 355f / Math.Max(1, count - 1));
+		int lastCoinX = iconX - 42;
+		float spacing = Math.Min(30f, (lastCoinX - 6f) / Math.Max(1, count - 1));
 		for (int i = count - 1; i >= 0; --i) {
 			row.AddChild(new TextureRect {
-				Texture = coin, Position = new(361 - Mathf.Round(i * spacing), 4), Size = new(21, 21),
+				Texture = coin, Position = new(lastCoinX - Mathf.Round(i * spacing), 4), Size = new(21, 21),
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 				MouseFilter = MouseFilterEnum.Ignore
 			});
@@ -898,7 +905,9 @@ public partial class CityScreen : Control {
 		CorruptableValue shields = city.CurrentProductionYield();
 		RenderShieldBox(city.owner.ShieldCost(city.itemBeingProduced), city.shieldsStored);
 		RenderShieldRow(shields.useful, shields.corrupt);
-		productionLabel.Text = TrFormat("PRODUCTION: {0} per turn", shields.useful + shields.corrupt);
+		productionLabel.Text = TouchUI.Enabled && shields.corrupt > 0
+			? TrFormat("Production {0}/turn    Waste {1}", shields.useful, shields.corrupt)
+			: TrFormat("PRODUCTION: {0} per turn", shields.useful + shields.corrupt);
 		completeInLabel.Text = city.TurnsUntilProductionFinished() == int.MaxValue
 			? "--"
 			: TrPlural("Complete in {0} turn", "Complete in {0} turns", city.TurnsUntilProductionFinished());
