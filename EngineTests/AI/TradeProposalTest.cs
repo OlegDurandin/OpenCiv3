@@ -81,6 +81,34 @@ public class TradeProposalTest {
 	}
 
 	[Fact]
+	public void PartialResearchIsDeductedOnceEvenPastTheHalfwayMark() {
+		int full = game.TechCostFor(writing, first);
+		first.SetCurrentlyResearchedTech(writing.id);
+		first.beakers = full * 3 / 4;
+		first.gold = full - first.beakers;
+		var quote = EconomicAI.TechnologyExchange(first, human, game).Value;
+		Assert.Equal(first.gold, quote.give.gold);
+		Assert.Same(writing, Assert.Single(quote.want.techs));
+		Assert.True(first.WouldAcceptDealFrom(game, human, quote.want, quote.give));
+	}
+
+	[Fact]
+	public void NegotiationsRejectSkippedPrerequisitesLaterErasAndDuplicateAdvances() {
+		var offer = new TradeOffer { techs = { writing } };
+		var prerequisite = new Tech { id = ID.FromString("tech-2") };
+		writing.Prerequisites.Add(prerequisite);
+		Assert.False(first.WouldAcceptDealFrom(game, human, offer, new()));
+		Assert.Null(Negotiation.CounterOffer(game, first, human, offer, new()));
+		first.knownTechs.Add(prerequisite.id);
+		writing.EraCivilopediaName = EraUtils.EraIndexToEra(2);
+		Assert.False(first.WouldAcceptDealFrom(game, human, offer, new()));
+		writing.EraCivilopediaName = null;
+		Assert.True(first.WouldAcceptDealFrom(game, human, offer, new()));
+		offer.techs.Add(writing);
+		Assert.False(first.WouldAcceptDealFrom(game, human, offer, new()));
+	}
+
+	[Fact]
 	public async Task ATradeCannotSkipMissingPrerequisites() {
 		writing.Prerequisites.Add(new Tech { id = ID.FromString("tech-2") });
 		Assert.Null(await Attempt(first));
