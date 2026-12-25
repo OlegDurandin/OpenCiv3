@@ -28,6 +28,28 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		EngineStorage.messagesToUI.Clear();
 	}
 
+	[Theory]
+	[InlineData("The Pyramids", true)]
+	[InlineData("Heroic Epic", true)]
+	[InlineData("Barracks", false)]
+	public void CompletionNoticeOnlyForConstructedWonders(string name, bool celebrate) {
+		var city = Found(human, "Memphis");
+		var building = Named(name);
+		city.SetItemBeingProduced(building);
+		city.SetStoredShields(human.ShieldCost(building));
+		city.HandleCityProduction(gameData);
+		var notices = EngineStorage.messagesToUI.OfType<MsgWonderCompleted>();
+		if (!celebrate) {
+			Assert.Empty(notices);
+			return;
+		}
+		var notice = Assert.Single(notices);
+		Assert.Equal(city.name, notice.cityName);
+		Assert.Same(building, notice.building);
+		Assert.Equal(human.id, notice.controllerId);
+		Assert.Same(city.location, notice.location);
+	}
+
 	private Building Named(string name) => gameData.Buildings.Find(b => b.name == name);
 	private Tech TechNamed(string name) => gameData.techs.Find(t => t.Name == name);
 	private CitizenType Specialist(string name) => gameData.citizenTypes.Find(c => c.SingularName == name);

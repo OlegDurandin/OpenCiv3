@@ -411,6 +411,10 @@ namespace C7GameData {
 				SpaceRace.OnPartBuilt(gameData, this, part);
 			} else if (producedItem is Building building) {
 				AddBuilding(building);
+				// Only actual production warrants a celebration, never loading,
+				// capture, or a free building granted by another wonder.
+				if (owner.isHuman && (building.IsGreatWonder() || building.isSmallWonder))
+					new MsgWonderCompleted(this, building).send();
 				if (building.isCenterOfEmpire) {
 					// Completing a Palace relocates the capital. The old city's
 					// accumulated culture stays there, as do any small wonders.

@@ -405,6 +405,13 @@ namespace C7Engine {
 		}
 	}
 
+	// Clients without a dedicated celebration still get the normal notice.
+	public class MsgWonderCompleted(City city, Building wonder) : MsgShowTemporaryPopup(
+			city.owner.id, Translation.TrFormat("{0} built {1}.", city.name, Translation.Tr(wonder.name)), city.location) {
+		public readonly string cityName = city.name;
+		public readonly Building building = wonder;
+	}
+
 	public class MsgShowTemporaryPopup : MessageToUI {
 		public ID controllerId;
 		public string message;

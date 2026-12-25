@@ -18,6 +18,14 @@ public class PediaIconsTest {
 	}
 
 	[Fact]
+	public void WonderSplashUsesTheScenarioEntryAndSkipsMissingPaths() {
+		var icons = Parse("#WON_SPLASH_BLDG_Empty\n#WON_SPLASH_BLDG_Custom\nArt\\Wonder Splash\\custom.pcx\n");
+		Assert.Equal("Art/Wonder Splash/custom.pcx", icons.GetWonderSplashPath("BLDG_CUSTOM"));
+		Assert.Null(icons.GetWonderSplashPath("BLDG_Empty"));
+		Assert.Null(icons.GetWonderSplashPath(null));
+	}
+
+	[Fact]
 	public void BuildingIconsUseTheFirstEraVariant() {
 		PediaIcons icons = Parse("""
 		#ICON_BLDG_Barracks
@@ -129,6 +137,7 @@ public class PediaIconsTest {
 		string path = Path.Combine(Civ3Location.GetCiv3Path(), "Conquests", "Text", "PediaIcons.txt");
 		PediaIcons icons = new(path);
 
+		Assert.NotNull(icons.GetWonderSplashPath("BLDG_Pyramids"));
 		Assert.NotNull(icons.GetCivilopediaIconPath("BLDG_Barracks"));
 		Assert.NotNull(icons.GetCivilopediaSmallIconPath("BLDG_Barracks"));
 		Assert.NotNull(icons.GetCivilopediaIconPath("RACE_AMERICAN"));
