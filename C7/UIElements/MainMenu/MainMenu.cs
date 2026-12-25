@@ -77,11 +77,8 @@ public partial class MainMenu : Node {
 			if (checkpoint != null) {
 				var resume = new Civ3MenuButton { Text = Tr("Continue game") };
 				resume.Pressed += () => {
-					if (!File.Exists(checkpoint)) {
-						LoadGame();
-						return;
-					}
 					PlayButtonPressedSound();
+					Global.ContinueCampaign = true;
 					Global.LoadGamePath = checkpoint;
 					GetTree().ChangeSceneToFile("res://C7Game.tscn");
 				};

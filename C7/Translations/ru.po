@@ -29,6 +29,14 @@ msgid "Continue game"
 msgstr "Продолжить"
 
 #: res://Game.cs
+msgid "Game recovered"
+msgstr "Партия восстановлена"
+
+#: res://Game.cs
+msgid "The latest save could not be read. Restored turn {0} in a separate campaign."
+msgstr "Не удалось прочитать последнее сохранение. Восстановлен ход {0} в отдельной партии."
+
+#: res://Game.cs
 #: res://UIElements/RightClickMenu.cs
 msgid "This unit has already moved."
 msgstr "Этот юнит уже сделал ход."

@@ -18,6 +18,7 @@ public partial class GlobalSingleton : Node {
 	// which then should blank it again to prevent reloading same if going back to main menu
 	// and back to game
 	public string LoadGamePath;
+	public bool ContinueCampaign;
 
 	// Generated game data used when starting a new game
 	public SaveGame SaveGame;
@@ -52,6 +53,7 @@ public partial class GlobalSingleton : Node {
 
 	public void ResetLoadGameFields() {
 		LoadGamePath = null;
+		ContinueCampaign = false;
 		SaveGame = null;
 	}
 

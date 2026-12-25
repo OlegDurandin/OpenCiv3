@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using C7GameData;
+using C7GameData.Save;
 using Serilog;
 
 namespace C7Engine {
@@ -11,11 +13,40 @@ namespace C7Engine {
 
 		private const string ResumeFile = "Resume.json";
 
-		private static string LatestInFolder(string folder) =>
+		private static IEnumerable<string> Checkpoints(string folder) =>
 			Directory.EnumerateFiles(folder, "*.json")
 				.Where(path => Path.GetFileName(path) == ResumeFile || ParseTurn(path).HasValue)
 				.OrderByDescending(File.GetLastWriteTimeUtc)
-				.FirstOrDefault();
+				.ThenByDescending(path => Path.GetFileName(path) == ResumeFile)
+				.ThenByDescending(ParseTurn);
+
+		private static string LatestInFolder(string folder) => Checkpoints(folder).FirstOrDefault();
+
+		// Continue is the only automatic recovery path. Never substitute a
+		// different campaign or a manual save, even if it is more recent.
+		public static (string Path, SaveGame Save) ReadForContinue(string root, string checkpoint) {
+			string folder = Path.GetDirectoryName(Path.GetFullPath(checkpoint));
+			// Old saves directly under Auto can belong to unrelated games.
+			bool legacy = folder == Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+			IEnumerable<string> candidates = legacy ? [checkpoint] :
+				Checkpoints(folder).Where(p => p != checkpoint).Prepend(checkpoint);
+			Exception failure = null;
+			foreach (string path in candidates) {
+				try {
+					var save = IosSaveJson.Read(path);
+					if (save?.Map?.tiles is not { Count: > 0 } tiles ||
+							tiles.Count * 2L != (long)save.Map.tilesWide * save.Map.tilesTall ||
+							save.Players?.Any(p => p?.human == true) != true)
+						throw new InvalidDataException("Incomplete campaign checkpoint");
+					return (path, save);
+				} catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException
+						or FormatException or OverflowException or UnauthorizedAccessException) {
+					log.Warning(ex, "Unable to resume from {Checkpoint}", path);
+					failure ??= ex;
+				}
+			}
+			throw new InvalidDataException("No readable checkpoint in this campaign.", failure);
+		}
 
 		public static string LatestCheckpoint(string root) {
 			try {

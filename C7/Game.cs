@@ -309,7 +309,7 @@ public partial class Game : Node {
 
 		EmitSignal(SignalName.GameInitialized);
 
-		campaignFolder = Autosave.CampaignFolder(SavePaths.AutosaveFolder, Global.LoadGamePath, controller);
+		campaignFolder = Autosave.CampaignFolder(SavePaths.AutosaveFolder, recoveredCheckpoint ? null : Global.LoadGamePath, controller);
 		if (TouchUI.Enabled) {
 			Atlas = new();
 			Atlas.Load(campaignFolder, EngineStorage.gameData.map, controller);
@@ -327,9 +327,16 @@ public partial class Game : Node {
 		}
 
 		Global.ResetLoadGameFields();
+		if (recoveredCheckpoint) {
+			EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+				new InformationPopup(controller.id, Tr("Game recovered"),
+					TrFormat("The latest save could not be read. Restored turn {0} in a separate campaign.", TurnHandling.GetTurnNumber()),
+					Advisor.None, Mood.None)));
+		}
 	}
 
 	private string campaignFolder;
+	private bool recoveredCheckpoint;
 	internal TouchAtlas Atlas { get; private set; }
 	private bool savedOnFocusLoss;
 
@@ -389,6 +396,13 @@ public partial class Game : Node {
 		// Initializes the game data and returns the "human" player
 		if (Global.SaveGame != null) {
 			controller = await CreateGame.createGame(Global.SaveGame, options.GameModeLoader, options.RulesetLoader);
+		} else if (TouchUI.Enabled && Global.ContinueCampaign) {
+			var (path, save) = Autosave.ReadForContinue(SavePaths.AutosaveFolder, Global.LoadGamePath);
+			recoveredCheckpoint = path != Global.LoadGamePath;
+			Global.LoadGamePath = path;
+			// A missing scenario asset is not a reason to roll back another turn.
+			save.LoadScenarioMedia(options.GetPediaIconsPath, options.GetCivilopediaTextPath);
+			controller = await CreateGame.createGame(save, options.GameModeLoader, options.RulesetLoader);
 		} else if (Global.LoadGamePath != null) {
 			controller = await CreateGame.createGame(Global.LoadGamePath, options);
 		} else {

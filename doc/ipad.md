@@ -56,6 +56,8 @@ On iPad, each campaign gets its own directory in `Saves/Auto`. Starting another 
 
 During a player turn the app writes `Resume.json` on loss of focus, suspension or retirement to the menu. It skips unfinished animations and AI turns. **Continue game** opens the most recent checkpoint. Use **Load Game** to open a different turn or a manual save. Move old campaigns to another location in Files if space runs low.
 
+If the latest checkpoint is missing or its JSON is unreadable, **Continue game** checks earlier checkpoints in that campaign, newest first. It reports the recovered turn and starts a separate branch, leaving the damaged files in place. It never substitutes another campaign, a manual save or an unrelated legacy turn. Missing scenario media and errors after deserialization still require manual attention.
+
 ## Scenarios
 
 With Civilization III media enabled, choose **Load Scenario** to open a BIQ with a map. The Files app exposes the OpenCiv3 Documents directory under On My iPad. Copy a custom BIQ and its accompanying media directory to `Civ3/Conquests/Scenarios`. The built-in campaigns live in the adjacent `Conquests` folder. Go up one level in the picker to switch folders.

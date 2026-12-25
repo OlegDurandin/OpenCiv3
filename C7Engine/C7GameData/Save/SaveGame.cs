@@ -630,14 +630,17 @@ namespace C7GameData.Save {
 
 		public static SaveGame Load(string path, Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath) {
 			SaveGame result = OperatingSystem.IsIOS() ? IosSaveJson.Read(path) : LoadFromJSON(File.ReadAllText(path));
-
-			// This lambda has side effects in the Game.cs code.
-			if (result.ScenarioSearchPath?.Count() > 0) {
-				string pediaIconsPath = getPediaIconsPath(result.ScenarioSearchPath);
-				result.Codex = new Codex(getCivilopediaTextPath(result.ScenarioSearchPath));
-				result.pediaIcons = new PediaIcons(pediaIconsPath);
-			}
+			result.LoadScenarioMedia(getPediaIconsPath, getCivilopediaTextPath);
 			return result;
+		}
+
+		public void LoadScenarioMedia(Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath) {
+			// This lambda has side effects in the Game.cs code.
+			if (ScenarioSearchPath?.Count() > 0) {
+				string pediaIconsPath = getPediaIconsPath(ScenarioSearchPath);
+				Codex = new Codex(getCivilopediaTextPath(ScenarioSearchPath));
+				pediaIcons = new PediaIcons(pediaIconsPath);
+			}
 		}
 
 		internal static SaveGame LoadFromJSON(string json) {
