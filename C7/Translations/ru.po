@@ -3843,3 +3843,12 @@ msgstr "Автоматизация"
 
 msgid "Guard"
 msgstr "Охрана"
+
+msgid "Build now"
+msgstr "Сейчас"
+
+msgid "Replace #{0}"
+msgstr "Заменить №{0}"
+
+msgid "Continuous production never finishes. Choose Build now to change it."
+msgstr "Производство бессрочное. Нажмите «Сейчас», чтобы сменить проект."

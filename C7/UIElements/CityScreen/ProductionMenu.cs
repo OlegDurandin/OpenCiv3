@@ -15,7 +15,10 @@ public partial class ProductionMenu : Civ3TextureRect {
 	private VBoxContainer orders;
 	private VBoxContainer choices;
 	private ScrollContainer orderScroll;
-	private const int TouchRow = 42;
+	private const int TouchRow = 44;
+	private const int TouchWidth = 280;
+	private Button buildNow, append;
+	private bool editingQueue;
 	private int dragFinger = -1;
 	private int dragSource;
 	private Vector2 dragStart, dragPoint;
@@ -31,7 +34,7 @@ public partial class ProductionMenu : Civ3TextureRect {
 	private Action refresh;
 	private int selected;
 	private bool shift;
-	private bool Adding => shift || heading.ButtonPressed;
+	private bool Adding => shift || (TouchUI.Enabled ? editingQueue : heading.ButtonPressed);
 
 	private enum Command { Up, Down, Remove, Clear, Save, Load, Governor }
 
@@ -72,21 +75,25 @@ public partial class ProductionMenu : Civ3TextureRect {
 
 		bool touch = TouchUI.Enabled;
 		if (touch) {
-			heading.Position = new(4, 2);
-			heading.Size = new(150, 40);
-			heading.ClipText = true;
-			tools.Position = new(156, 2);
-			tools.Size = new(44, 40);
+			// Keep the panel inside the city map, clear of the production portrait.
+			Position = new(1017 - TouchWidth, 100);
+			Size = new(TouchWidth, 404);
+			Theme.DefaultFontSize = 14;
+			heading.Hide();
+			buildNow = ModeButton(Tr("Build now"), 5, 104, false);
+			append = ModeButton(Tr("+ Queue"), 112, 116, true);
+			tools.Position = new(231, 2);
+			tools.Size = new(44, TouchRow);
 			tools.AddThemeFontSizeOverride("font_size", 20);
 		}
-		orderScroll = touch ? MakeList(44, TouchRow * 3, out orders) : MakeList(29, 61, out orders);
-		int divider = touch ? 46 + TouchRow * 3 : 93;
+		orderScroll = touch ? MakeList(48, TouchRow * 4, out orders) : MakeList(29, 61, out orders);
+		int divider = touch ? 50 + TouchRow * 4 : 93;
 		for (int y = divider; y <= divider + 2; y += 2)
-			AddChild(new ColorRect { Color = Green, Position = new(2, y), Size = new(199, 1), MouseFilter = MouseFilterEnum.Ignore });
-		MakeList(divider + 6, 347 - divider, out choices);
+			AddChild(new ColorRect { Color = Green, Position = new(2, y), Size = new(touch ? TouchWidth - 4 : 199, 1), MouseFilter = MouseFilterEnum.Ignore });
+		MakeList(divider + 6, touch ? 168 : 347 - divider, out choices);
 		if (touch) {
 			preview = new Label {
-				Size = new(180, TouchRow), ClipText = true, VerticalAlignment = VerticalAlignment.Center,
+				Size = new(TouchWidth - 24, TouchRow), ClipText = true, VerticalAlignment = VerticalAlignment.Center,
 				MouseFilter = MouseFilterEnum.Ignore, Visible = false
 			};
 			var style = new StyleBoxFlat { BgColor = new("fff1d2ed"), BorderColor = Green, ContentMarginRight = TouchRow };
@@ -95,7 +102,7 @@ public partial class ProductionMenu : Civ3TextureRect {
 			preview.AddThemeColorOverride("font_color", Green);
 			AddChild(preview);
 			insertion = new ColorRect {
-				Color = Blue, Size = new(180, 3), MouseFilter = MouseFilterEnum.Ignore, Visible = false
+				Color = Blue, Size = new(TouchWidth - 24, 3), MouseFilter = MouseFilterEnum.Ignore, Visible = false
 			};
 			AddChild(insertion);
 		}
@@ -104,6 +111,10 @@ public partial class ProductionMenu : Civ3TextureRect {
 			HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
 			MouseFilter = MouseFilterEnum.Ignore, Visible = false
 		};
+		if (touch) {
+			notice.Position = new(4, 316);
+			notice.Size = new(TouchWidth - 8, 84);
+		}
 		var paper = new StyleBoxFlat { BgColor = new("fff1cf"), BorderColor = Green };
 		paper.SetBorderWidthAll(1);
 		paper.SetContentMarginAll(4);
@@ -120,9 +131,31 @@ public partial class ProductionMenu : Civ3TextureRect {
 		};
 	}
 
+	private Button ModeButton(string text, int x, int width, bool queue) {
+		var button = new Button {
+			Text = text, Position = new(x, 2), Size = new(width, TouchRow), FocusMode = FocusModeEnum.None
+		};
+		button.Pressed += () => {
+			editingQueue = queue;
+			SelectSlot(city.ProductionQueue.Count);
+			if (queue) orderScroll.EnsureControlVisible(slots[selected]);
+		};
+		AddChild(button);
+		return button;
+	}
+
+	private void HighlightMode(Button button, bool active) {
+		var style = new StyleBoxFlat { BgColor = active ? Green : new Color("fff1d2"), BorderColor = Green };
+		style.SetBorderWidthAll(1);
+		foreach (string state in new[] { "normal", "hover", "pressed" }) {
+			button.AddThemeStyleboxOverride(state, style);
+			button.AddThemeColorOverride(state == "normal" ? "font_color" : $"font_{state}_color", active ? Colors.White : Green);
+		}
+	}
+
 	private ScrollContainer MakeList(int y, int height, out VBoxContainer rows) {
 		var scroll = new ScrollContainer {
-			Position = new(7, y), Size = new(190, height), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+			Position = new(7, y), Size = new(TouchUI.Enabled ? TouchWidth - 14 : 190, height), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
 			MouseForcePassScrollEvents = false, ScrollDeadzone = 8
 		};
 		AddChild(scroll);
@@ -175,13 +208,14 @@ public partial class ProductionMenu : Civ3TextureRect {
 		notice.Hide();
 		tools.GetPopup().Hide();
 		heading.SetPressedNoSignal(false);
+		editingQueue = false;
 		shift = Input.IsKeyPressed(Key.Shift);
 		times.Clear();
 		ClearRows(choices);
 		foreach (var item in city.ListProductionOptions(game)) AddChoice(item);
 		choices.GetParent<ScrollContainer>().ScrollVertical = 0;
 		RefreshQueue(city.ProductionQueue.Count);
-		UpdateMode();
+		if (!TouchUI.Enabled) UpdateMode();
 	}
 
 	private void AddChoice(IProducible item) {
@@ -195,15 +229,16 @@ public partial class ProductionMenu : Civ3TextureRect {
 			Position = new(0, 5), Size = new(32, 32), MouseFilter = MouseFilterEnum.Ignore,
 			ExpandMode = ExpandModeEnum.IgnoreSize, StretchMode = StretchModeEnum.KeepAspectCentered
 		});
+		int timeX = TouchUI.Enabled ? 188 : 128;
 		var title = new Label {
-			Text = name, Position = new(35, 0), Size = new(93, 42), AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			Text = name, Position = new(35, 0), Size = new(timeX - 35, 42), AutowrapMode = TextServer.AutowrapMode.WordSmart,
 			VerticalAlignment = VerticalAlignment.Center, MaxLinesVisible = 2, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
 		};
 		var time = new Label {
-			Position = new(128, 0), Size = new(50, 42), HorizontalAlignment = HorizontalAlignment.Right,
+			Position = new(timeX, 0), Size = new(TouchUI.Enabled ? 68 : 50, 42), HorizontalAlignment = HorizontalAlignment.Right,
 			VerticalAlignment = VerticalAlignment.Center, ClipText = true
 		};
-		time.AddThemeFontSizeOverride("font_size", 10);
+		time.AddThemeFontSizeOverride("font_size", TouchUI.Enabled ? 12 : 10);
 		button.AddChild(title);
 		button.AddChild(time);
 		times.Add((item, time));
@@ -223,6 +258,21 @@ public partial class ProductionMenu : Civ3TextureRect {
 	}
 
 	private void UpdateMode() {
+		if (TouchUI.Enabled) {
+			HighlightMode(buildNow, !Adding);
+			HighlightMode(append, Adding && selected == city.ProductionQueue.Count);
+			for (int i = 0; i < slots.Count; i++) {
+				bool active = Adding && i == selected;
+				var row = slots[i];
+				row.AddThemeColorOverride("font_color", active ? Green : Ink);
+				if (row.GetThemeStylebox("normal") is StyleBoxFlat background)
+					background.BgColor = active ? new Color("cce8d6") : Colors.Transparent;
+				if (i < city.ProductionQueue.Count) {
+					string prefix = active ? TrFormat("Replace #{0}", i + 2) : $"{i + 2}.";
+					row.Text = $"  {prefix}  {TrName(city.ProductionQueue[i].name)}";
+				}
+			}
+		}
 		heading.Text = Adding ? Tr("Adding orders") : Tr("Change production");
 		foreach (string state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
 			heading.AddThemeColorOverride(state, Adding ? new Color("c82710") : Green);
@@ -244,8 +294,12 @@ public partial class ProductionMenu : Civ3TextureRect {
 			string name = i < city.ProductionQueue.Count ? TrName(city.ProductionQueue[i].name) : Tr("Empty slot");
 			row.Text = $"  {i + 2}.  {name}";
 			row.TooltipText = name + "\n" + heading.TooltipText;
-			if (TouchUI.Enabled && MovableCount > 1 && i < MovableCount) AddGrip(row);
-			row.Pressed += () => SelectSlot(slot);
+			if (TouchUI.Enabled) {
+				bool grip = MovableCount > 1 && i < MovableCount;
+				if (grip) AddGrip(row);
+				row.AddThemeStyleboxOverride("normal", new StyleBoxFlat { ContentMarginRight = grip ? TouchRow : 0 });
+			}
+			row.Pressed += () => SelectSlot(slot, tapped: true);
 			slots.Add(row);
 		}
 		SelectSlot(Math.Clamp(index, 0, slots.Count - 1));
@@ -298,8 +352,8 @@ public partial class ProductionMenu : Civ3TextureRect {
 		int target = drop ? SlotAt(touch.Position) : -1;
 		bool moved = IsProcessing() || dragStart.DistanceTo(touch.Position) > 8;
 		CancelDrag();
-		if (drop && moved && city.MoveOrderTo(dragSource, target)) RefreshQueue(target);
-		else if (drop && !moved && target == dragSource) SelectSlot(target);
+		if (drop && moved && city.MoveOrderTo(dragSource, target)) RefreshQueue(editingQueue ? city.ProductionQueue.Count : target);
+		else if (drop && !moved && target == dragSource) SelectSlot(target, tapped: true);
 		return true;
 	}
 
@@ -360,8 +414,13 @@ public partial class ProductionMenu : Civ3TextureRect {
 		orderScroll.EnsureControlVisible(slots[selected]);
 	}
 
-	private void SelectSlot(int slot) {
+	private void SelectSlot(int slot, bool tapped = false) {
 		selected = slot;
+		if (TouchUI.Enabled) {
+			if (tapped) editingQueue = true;
+			UpdateMode();
+			return;
+		}
 		for (int i = 0; i < slots.Count; ++i)
 			slots[i].AddThemeColorOverride("font_color", i == slot ? Blue : Ink);
 	}
@@ -369,6 +428,10 @@ public partial class ProductionMenu : Civ3TextureRect {
 	private void Choose(IProducible item) {
 		if (Adding) {
 			var previous = city.itemBeingProduced;
+			if (TouchUI.Enabled && previous is Inflow) {
+				Notify(Tr("Continuous production never finishes. Choose Build now to change it."));
+				return;
+			}
 			if (!city.SetProductionOrder(game, selected, item)) {
 				Notify(Tr("Cannot add this order. Buildings cannot repeat and continuous projects must come last."));
 				return;
