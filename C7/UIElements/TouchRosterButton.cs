@@ -8,17 +8,19 @@ using Filter = TouchRoster.Filter;
 
 public partial class TouchRosterButton : Button {
 	private readonly Game game;
-	private readonly bool cities;
+	private readonly bool cities, atlas;
 	private readonly TouchCityMenu.Bookmark bookmark = new();
 	private double refreshIn;
 	private (int ready, int total) counts = (-1, -1);
 
-	public TouchRosterButton(Game game, bool cities = false) {
+	public TouchRosterButton(Game game, bool cities = false, bool atlas = false) {
 		this.game = game;
 		this.cities = cities;
-		Name = cities ? "CityRoster" : "UnitRoster";
+		this.atlas = atlas;
+		Name = atlas ? "MapAtlas" : cities ? "CityRoster" : "UnitRoster";
 		FocusMode = FocusModeEnum.None;
-		Size = new Vector2(135, 48);
+		Size = new Vector2(atlas ? 92 : 135, 48);
+		if (atlas) Text = Tr("Map");
 		AddThemeFontSizeOverride("font_size", 14);
 		foreach (string state in new[] { "normal", "hover", "pressed" }) {
 			var style = new StyleBoxFlat {
@@ -32,7 +34,8 @@ public partial class TouchRosterButton : Button {
 		}
 		Pressed += () => {
 			if (GetTree().HasGroup("touch_order_menu")) return;
-			if (cities) TouchCityMenu.ShowCities(game, bookmark);
+			if (atlas) TouchForcesMenu.OpenAtlas(game);
+			else if (cities) TouchCityMenu.ShowCities(game, bookmark);
 			else TouchRosterMenu.ShowRoster(game);
 		};
 	}
@@ -44,7 +47,9 @@ public partial class TouchRosterButton : Button {
 			refreshIn = 0;
 			return;
 		}
-		Position = new Vector2(cities ? 149 : 7, GetViewportRect().Size.Y - 206);
+		int column = atlas ? (player.cities.Count > 0 ? 2 : 1) : cities ? 1 : 0;
+		Position = new Vector2(7 + column * 142, GetViewportRect().Size.Y - 206);
+		if (atlas) return;
 		refreshIn -= delta;
 		if (refreshIn > 0) return;
 		refreshIn = 0.4;

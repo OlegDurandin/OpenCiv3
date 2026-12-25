@@ -38,6 +38,7 @@ public partial class MiniMap : Control {
 		if (TouchUI.Enabled) {
 			AddChild(new TouchRosterButton(mapView.game));
 			AddChild(new TouchRosterButton(mapView.game, cities: true));
+			AddChild(new TouchRosterButton(mapView.game, atlas: true));
 		}
 
 		MouseFilter = MouseFilterEnum.Pass;

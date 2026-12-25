@@ -4299,3 +4299,57 @@ msgstr "Цель"
 
 msgid "Choose a target"
 msgstr "Укажите цель"
+
+msgid "Fronts"
+msgstr "Фронты"
+
+msgid "Events"
+msgstr "События"
+
+msgid "Bookmarks"
+msgstr "Закладки"
+
+msgid "Visible enemy forces"
+msgstr "Видимые силы противника"
+
+msgid "Units: {0}"
+msgstr "Отрядов — {0}"
+
+msgid "No enemy units in sight."
+msgstr "Вражеских отрядов не видно."
+
+msgid "Recent messages · tap to locate"
+msgstr "Нажмите на сообщение, чтобы перейти к месту события"
+
+msgid "No messages yet."
+msgstr "Сообщений пока нет."
+
+msgid "Turn {0}"
+msgstr "Ход {0}"
+
+msgid "Tap a bookmark to remove it"
+msgstr "Нажмите на закладку, чтобы убрать её"
+
+msgid "Map center · {0}"
+msgstr "Центр карты · {0}"
+
+msgid "Center on explored land to bookmark it."
+msgstr "Переместите центр карты на разведанную клетку."
+
+msgid "Bookmark the center to return here later."
+msgstr "Добавьте закладку, чтобы быстро вернуться сюда."
+
+msgid "Pin center"
+msgstr "Запомнить"
+
+msgid "Done"
+msgstr "Готово"
+
+msgid "Bookmarks could not be saved."
+msgstr "Не удалось записать закладки."
+
+msgid "Founded {0}"
+msgstr "Основан город {0}"
+
+msgid "Unrest in {0}"
+msgstr "Волнения в городе {0}"

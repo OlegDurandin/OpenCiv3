@@ -36,6 +36,7 @@
     <Compile Include="../C7/UIElements/TouchRoster.cs" Link="UIElements/TouchRoster.cs" />
     <Compile Include="../C7/UIElements/TouchForces.cs" Link="UIElements/TouchForces.cs" />
     <Compile Include="../C7/UIElements/TouchFleet.cs" Link="UIElements/TouchFleet.cs" />
+    <Compile Include="../C7/UIElements/TouchAtlas.cs" Link="UIElements/TouchAtlas.cs" />
     <Compile Include="../C7/UIElements/TouchAir.cs" Link="UIElements/TouchAir.cs" />
     <Compile Include="../C7/UIElements/TouchGold.cs" Link="UIElements/TouchGold.cs" />
     <Compile Include="../C7/UIElements/TouchCitizen.cs" Link="UIElements/TouchCitizen.cs" />

@@ -296,6 +296,10 @@ public partial class Game : Node {
 		EmitSignal(SignalName.GameInitialized);
 
 		campaignFolder = Autosave.CampaignFolder(SavePaths.AutosaveFolder, Global.LoadGamePath, controller);
+		if (TouchUI.Enabled) {
+			Atlas = new();
+			Atlas.Load(campaignFolder, EngineStorage.gameData.map, controller);
+		}
 		if (!System.IO.Directory.Exists(campaignFolder)) {
 			if (OS.HasFeature("ios") && Global.LoadGamePath != null)
 				SaveForResume();
@@ -312,6 +316,7 @@ public partial class Game : Node {
 	}
 
 	private string campaignFolder;
+	internal TouchAtlas Atlas { get; private set; }
 	private bool savedOnFocusLoss;
 
 	private bool SaveForResume() {
@@ -472,6 +477,7 @@ public partial class Game : Node {
 				ShowCityScreenForCity(gameData, mSCS.city);
 				break;
 			case MsgCityCreated mCC:
+				if (mCC.city.owner == controller) Atlas?.Record(gameData.turn, TrFormat("Founded {0}", mCC.city.name), mCC.city.location);
 				ShowCityScreenForCity(gameData, mCC.city);
 				break;
 			case MsgCityDestroyed mCD:
@@ -633,6 +639,7 @@ public partial class Game : Node {
 				EmitRefuseContactSignal(mRC);
 				break;
 			case MsgCityRiotWarning mRW:
+				if (mRW.city.owner == controller) Atlas?.Record(gameData.turn, TrFormat("Unrest in {0}", mRW.city.name), mRW.city.location);
 				if (mRW.city.owner.id == controller.id)
 					this.ensureLocationIsInView(mRW.city.location);
 				EmitCityRiotWarningSignal(mRW);

@@ -198,6 +198,46 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.True(planes[0].hasAttackedThisTurn);
 	}
 
+	[Fact]
+	public void AtlasGroupsOnlyVisibleHostileNeighbors() {
+		var enemy = game.players.First(p => p.isBarbarians);
+		var type = Spawn().unitType;
+		game.SpawnUnit(enemy, type, middle);
+		game.SpawnUnit(enemy, type, goal);
+		game.SpawnUnit(enemy, type, goal);
+		game.SpawnUnit(game.players.First(p => !p.isHuman && !p.isBarbarians), type, start);
+		player.tileKnowledge.activeTiles.UnionWith([start, middle, goal]);
+		var front = Assert.Single(TouchAtlas.Fronts(player));
+		Assert.Equal(3, front.Count);
+		Assert.Same(goal, front.Tile);
+		player.tileKnowledge.activeTiles.Remove(goal);
+		Assert.Equal(1, Assert.Single(TouchAtlas.Fronts(player)).Count);
+	}
+
+	[Fact]
+	public void AtlasLimitsSessionHistoryAndRestoresOnlyValidBookmarks() {
+		var atlas = new TouchAtlas();
+		for (int i = 0; i < 80; i++) atlas.Record(i, "Alert", middle);
+		atlas.Record(79, "Alert", middle);
+		Assert.Equal(64, atlas.Events.Count);
+		Assert.Equal(79, atlas.Events[0].Turn);
+		var folder = System.IO.Directory.CreateTempSubdirectory();
+		try {
+			atlas.Load(folder.FullName, game.map, player);
+			Assert.True(atlas.Toggle(start, player));
+			Assert.True(atlas.Toggle(middle, player));
+			Assert.True(atlas.Toggle(start, player));
+			System.IO.File.AppendAllText(System.IO.Path.Combine(folder.FullName, "ipad-pins.txt"),
+				$"bad\n-1,1\n999999,99\n{middle.XCoordinate},{middle.YCoordinate}\n");
+			var reload = new TouchAtlas();
+			reload.Load(folder.FullName, game.map, player);
+			Assert.Same(middle, Assert.Single(reload.Pins));
+			Assert.Empty(reload.Events);
+		} finally {
+			folder.Delete(true);
+		}
+	}
+
 	private MapUnit Spawn(string name = "Warrior") {
 		game.SpawnUnit(player, game.unitPrototypes.First(p => p.name == name), start);
 		var unit = player.units.Last();

@@ -72,6 +72,7 @@ public partial class TemporaryPopup : Label {
 	}
 
 	public static void Show(MapView mapView, Node parent, string msg, Tile rootPosition) {
+		if (parent is Game game) game.Atlas?.Record(C7Engine.EngineStorage.gameData.turn, msg, rootPosition);
 		TemporaryPopup popup = new(mapView, rootPosition, msg, 2);
 		parent.AddChild(popup);
 

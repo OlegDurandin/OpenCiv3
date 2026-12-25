@@ -14,7 +14,7 @@ public partial class TouchForcesMenu : TouchListMenu {
 	private readonly int turn;
 	private readonly Action roster;
 	private readonly Label title;
-	private readonly Button extra, next;
+	private readonly Button extra, next, backButton;
 	private Action previous, alternate, proceed;
 	private record Row(string Text, Action Tap = null, bool Selected = false, bool Heading = false, MapUnit Unit = null);
 	private readonly List<Row> rows = [];
@@ -34,7 +34,7 @@ public partial class TouchForcesMenu : TouchListMenu {
 		title.AddThemeStyleboxOverride("normal", new StyleBoxFlat { BgColor = new Color("e6d3a5") });
 		title.AddThemeColorOverride("font_color", new Color("513b1c"));
 		NewBar(0).AddChild(title);
-		Command(footer, Tr("Back"), () => previous());
+		backButton = Command(footer, Tr("Back"), () => previous());
 		extra = Command(footer, "", () => alternate());
 		next = Command(footer, "", () => { if (game.CanInspectMap) proceed?.Invoke(); });
 		next.AddThemeColorOverride("font_color", new Color("075fa1"));
