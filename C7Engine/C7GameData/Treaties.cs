@@ -307,7 +307,9 @@ public static class Treaties {
 			PlayerRelationship.RegisterMultiTurnDeal(a, b, Deal(DealType.Alliance, DealSubType.MilitaryAlliance, enemy));
 			foreach (Player ally in new[] { a, b }) {
 				if (!PlayerRelationship.AtWar(ally, enemy)) {
-					ally.DeclareWarOn(enemy, gameData.turn, honoringTreaty: true);
+					// Joining an offensive alliance is voluntary. A staged
+					// invasion still breaks passage, unlike a defensive call.
+					ally.DeclareWarOn(enemy, gameData.turn);
 					new MsgWarDeclarationNotification(ally, enemy).send();
 				}
 			}
@@ -352,8 +354,10 @@ public static class Treaties {
 		bool truce = deals.Any(d => d.dealSubType == DealSubType.Peace && d.TurnsRemaining(currentTurn) > 0);
 		bool passage = deals.Any(d => d.dealSubType == DealSubType.RightOfPassage && d.TurnsRemaining(currentTurn) > 0);
 		int alliances = deals.Count(d => d.dealSubType == DealSubType.MilitaryAlliance && d.TurnsRemaining(currentTurn) > 0);
-		int pacts = deals.Count(d => d.dealSubType == DealSubType.MutualProtectionPact && d.TurnsRemaining(currentTurn) > 0);
-		return new WarBreaches((truce ? 1 : 0) + (passage ? 1 : 0) + alliances + pacts, alliances, passage && sneakAttack);
+		// War cancels every bilateral commitment, including promises
+		// to embargo a third party. Count only the binding terms.
+		int agreements = deals.Count(d => IsAgreement(d) && CancellingBreaksIt(d, currentTurn));
+		return new WarBreaches((truce ? 1 : 0) + agreements, alliances, passage && sneakAttack);
 	}
 
 	// Campaign planning must count the same reinforcements an invasion
@@ -415,6 +419,11 @@ public static class Treaties {
 		bool friendly = towardsThem == Attitude.Band.Polite || towardsThem == Attitude.Band.Gracious;
 		bool hostile = towardsThem == Attitude.Band.Annoyed || towardsThem == Attitude.Band.Furious;
 		int price = 0;
+
+		// Apply the same trust check to negotiated military commitments
+		// as to AI recruitment, including offers sweetened with cash.
+		if ((offer.mutualProtection || offer.allianceAgainst != null) && !Reputation.TrustedWithCredit(other, ai))
+			return null;
 
 		if (offer.rightOfPassage) {
 			if (hostile || other.abusedRightOfPassage) {

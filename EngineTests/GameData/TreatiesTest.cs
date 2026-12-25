@@ -515,6 +515,57 @@ public class TreatiesTest {
 		Assert.Equal(1 + 2, Points(bystander, us));
 	}
 
+	[Theory]
+	[InlineData(19, 1)]
+	[InlineData(20, 0)]
+	public void TurningOnAnEmbargoPartnerCountsOnlyWhileBinding(int turn, int marks) {
+		Sign(new TradeOffer { embargoAgainst = enemy });
+		gameData.turn = turn;
+		us.DeclareWarOn(them, turn);
+		Assert.Equal(marks, us.dealsBroken);
+		Assert.Equal(4 + 4 * marks, Points(them, us));
+		Assert.Equal(1 + marks, Points(bystander, us));
+		Assert.False(Treaties.Embargoed(us, enemy));
+		Assert.False(Treaties.Embargoed(them, enemy));
+	}
+
+	[Fact]
+	public void DuplicateDeclarationPreservesWarHistory() {
+		us.DeclareWarOn(them, 2);
+		var victim = them.playerRelationships[us.id];
+		victim.unitsLostThisWar = 3;
+		victim.warWearinessPoints = 44;
+		us.DeclareWarOn(them, 7);
+		Assert.Equal(2, victim.warStartTurn);
+		Assert.Equal(1, victim.warDeclarationCount);
+		Assert.Equal(3, victim.unitsLostThisWar);
+		Assert.Equal(44, victim.warWearinessPoints);
+	}
+
+	[Fact]
+	public void AllianceCannotHideAStagedInvasion() {
+		Arm(us, 2);
+		us.units.Single().location = Home(enemy);
+		Sign(new TradeOffer { allianceAgainst = enemy });
+		Assert.True(us.abusedRightOfPassage);
+		Assert.False(them.abusedRightOfPassage);
+		Assert.Null(Treaties.Price(bystander, us, new TradeOffer { rightOfPassage = true }, gameData));
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void CashCannotBuyMilitaryTrustUntilTheBreachFades(bool pact) {
+		them.playerRelationships[us.id].giftGold = 50;
+		them.playerRelationships[enemy.id].attitudeMemory = 20;
+		var offer = new TradeOffer { mutualProtection = pact, allianceAgainst = pact ? null : enemy, gold = 500 };
+		Reputation.OnWordBroken(us, "test", bystander);
+		Assert.False(them.WouldAcceptDealFrom(gameData, us, offer, new TradeOffer()));
+		gameData.turn += Reputation.MarkFadesAfterTurns;
+		Reputation.DoTurn(gameData);
+		Assert.True(them.WouldAcceptDealFrom(gameData, us, offer, new TradeOffer()));
+	}
+
 	[Fact]
 	public void AnEmbargoStopsTradeAndAngersItsTarget() {
 		Sign(new TradeOffer() { embargoAgainst = enemy });

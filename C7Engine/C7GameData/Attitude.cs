@@ -147,7 +147,7 @@ public static class Attitude {
 	// The aggressor's victim remembers each declaration, more for repeats;
 	// everyone else who knows the aggressor holds the first two against it.
 	// Each agreement the war breaks costs more still, with everyone. A war
-	// a pact or an alliance obliges one to costs only the victim's memory.
+	// forced by a defensive pact costs only the victim's memory.
 	internal static void OnWarDeclared(Player aggressor, Player defender, Treaties.WarBreaches breaches, bool honoringTreaty, IEnumerable<Player> players) {
 		if (PlayerRelationship.TryGetRelationship(defender, aggressor, out PlayerRelationship victim)) {
 			victim.attitudeMemory += 4 * Math.Min(victim.warDeclarationCount, 3);
