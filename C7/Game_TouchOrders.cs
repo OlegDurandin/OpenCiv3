@@ -17,6 +17,8 @@ public partial class Game {
 	private Tile orderOrigin;
 	private Tile orderTarget;
 	private GroupMove orderGroup;
+	private MapUnit[] groupMembers;
+	internal Tile TouchFirstStop { get; private set; }
 	private MovementRange touchRange;
 	private int rangeTurn;
 	private MapUnit dragUnit;
@@ -101,11 +103,13 @@ public partial class Game {
 		routeLens.Show();
 	}
 
-	internal void BeginGroupMove(GroupMove group) {
+	internal void BeginGroupMove(MapUnit[] members) {
+		var group = new GroupMove(members);
 		if (CurrentState != GameState.PlayerTurn || HasVisibleModal() || !group.Ready(controller)) return;
 		CancelTouchOrder();
 		SelectUnit(group.Leader);
 		orderGroup = group;
+		groupMembers = members;
 		SetGotoMode(true);
 	}
 
@@ -168,6 +172,8 @@ public partial class Game {
 		orderUnit = CurrentlySelectedUnit;
 		orderOrigin = orderUnit.location;
 		orderTarget = target;
+		TouchFirstStop = target != null && gotoInfo?.moveCost > 1
+			? C7.Map.TouchRoute.FirstStop(gotoInfo.path, groupMembers ?? [orderUnit]) : null;
 		string title = orderGroup == null ? orderUnit.GetDisplayName() : TrFormat("Move together ({0})", orderGroup.Count);
 		orderHint.Text = (opponent ?? title) + "\n" + hint;
 		orderConfirm.Text = confirm ?? Tr(bombardInfo == null ? "Move" : "Confirm");
@@ -188,6 +194,8 @@ public partial class Game {
 		orderButtons?.SetTargeting(false);
 		orderUnit = null;
 		orderGroup = null;
+		groupMembers = null;
+		TouchFirstStop = null;
 		orderTarget = orderOrigin = null;
 	}
 
@@ -247,7 +255,7 @@ public partial class Game {
 			var path = GetTouchRange()?.PathTo(tile) ?? orderGroup.Plan(tile);
 			gotoInfo = new GotoInfo {
 				destinationTile = tile, path = path, pathCoords = path.GetPathCoords(),
-				intent = Intent.MoveFreely, moveCost = orderGroup.Turns(path, out var stop), firstStop = stop
+				intent = Intent.MoveFreely, moveCost = orderGroup.Turns(path)
 			};
 		} else {
 			gotoInfo = GetGotoInfo(tile);
@@ -301,7 +309,9 @@ public partial class Game {
 		if (units.Count > 1 || (units.Count == 1 && (!units[0].CanBeActive() || units[0].IsOnSentry))) {
 			new TouchUnitMenu(this, tile, units).Open(position);
 		} else if (units.Count == 1 && units[0] == CurrentlySelectedUnit) {
-			unitSelector.ClearSelection();
+			unitSelector.ClearTouchSelection();
+			GetNode<UnitButtons>("CanvasLayer/Control/UnitButtons").Hide();
+			GetNode<LowerRightInfoBox>("CanvasLayer/Control/GameStatus/LowerRightInfoBox").HideUnitInfo();
 		} else if (units.Count == 1) {
 			SelectUnit(units[0], position);
 		} else if (tile.cityAtTile?.owner != controller && IsMapUnitValid(CurrentlySelectedUnit)

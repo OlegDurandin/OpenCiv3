@@ -12,7 +12,6 @@ using static Game;
 public partial class UnitSelector : Node {
 	[Signal] public delegate void NewAutoselectedUnitEventHandler();
 	[Signal] public delegate void NoMoreAutoselectableUnitsEventHandler();
-	[Signal] public delegate void SelectionClearedEventHandler();
 
 	[Export] private Game game;
 
@@ -128,12 +127,12 @@ public partial class UnitSelector : Node {
 
 	// Browsing the map is different from running out of moves. Don't start
 	// the end-turn blinker or immediately jump back to the same unit.
-	internal void ClearSelection() {
+	internal void ClearTouchSelection() {
+		if (!TouchUI.Enabled) return;
 		manualDeselect = true;
 		CurrentlySelectedUnit = MapUnit.NONE;
 		pendingNextUnit = null;
 		autoselectHeldUntilMsec = 0;
-		EmitSignal(SignalName.SelectionCleared);
 	}
 
 	/**

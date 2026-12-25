@@ -115,8 +115,8 @@ public class GotoLayer : LooseLayer {
 			}
 		}
 		// Mark the last step payable this turn along the actual planned route.
-		if (TouchUI.Enabled && info.moveCost > 1 && info.firstStop != null && info.firstStop != info.destinationTile
-				&& centers.TryGetValue(info.firstStop, out var stop)) {
+		if (TouchUI.Enabled && game.TouchFirstStop is { } firstStop && firstStop != info.destinationTile
+				&& centers.TryGetValue(firstStop, out var stop)) {
 			float scale = 1f / looseView.mapView.cameraZoom;
 			looseView.DrawCircle(stop, 10 * scale, new Color("382a13"));
 			looseView.DrawCircle(stop, 8 * scale, new Color("ffe593"));

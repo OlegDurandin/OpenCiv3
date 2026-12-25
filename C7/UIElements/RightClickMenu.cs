@@ -267,8 +267,8 @@ public partial class TouchUnitMenu : RightClickMenu {
 		}, parent: bar);
 		all.CustomMinimumSize = new Vector2(146, 46);
 		move = AddItem("", () => {
-			var group = new GroupMove(toggles.Where(p => p.Value.ButtonPressed).Select(p => p.Key));
-			if (group.Ready(game.controller) && PrepareOrder()) game.BeginGroupMove(group);
+			var members = toggles.Where(p => p.Value.ButtonPressed).Select(p => p.Key).ToArray();
+			if (members.Length >= 2 && PrepareOrder()) game.BeginGroupMove(members);
 		}, parent: bar);
 		move.CustomMinimumSize = new Vector2(205, 46);
 		move.SizeFlagsHorizontal = SizeFlags.ExpandFill;

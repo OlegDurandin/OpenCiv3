@@ -37,11 +37,7 @@ namespace C7GameData {
 			return path != null ? path.Count : -1;
 		}
 
-		public int PathCost(Player player, Tile from, float perTurnMovePoints, float remainingMovementPoints, MapUnit unit = null) =>
-			PathCost(player, from, perTurnMovePoints, remainingMovementPoints, unit, out _);
-
-		public int PathCost(Player player, Tile from, float perTurnMovePoints, float remainingMovementPoints, MapUnit unit, out Tile firstStop) {
-			firstStop = null;
+		public int PathCost(Player player, Tile from, float perTurnMovePoints, float remainingMovementPoints, MapUnit unit = null) {
 			// If we have no path (such as if we are a land unit trying to move to the water)
 			// return -1 so we don't display a goto cursor.
 			if (path == null || path.Count == 0) { return -1; }
@@ -58,7 +54,6 @@ namespace C7GameData {
 					? GetMovementCost(unit, from, from.DirectionTo(tile), tile)
 					: GetMovementCost(player, from, from.DirectionTo(tile), tile);
 				movementPoints.onUnitMove(cost);
-				if (turns == 0) firstStop = tile;
 
 				// If we can't do any more moves, bump up the turn cost and reset
 				// our MP to the base value.

@@ -19,7 +19,7 @@ public partial class UnitButtons : VBoxContainer {
 
 	// A record holding a button and the base tooltip (without any indication
 	// of how many turns an action might take).
-	public record ButtonAndTooltip(TextureButton button, string baseTooltip, Terraform job = null) {
+	public record ButtonAndTooltip(BaseButton button, string baseTooltip, Terraform job = null) {
 		public string Tooltip {
 			get => TouchUI.Enabled ? button.GetMeta("order_hint", "").AsString() : button.TooltipText;
 			set {
@@ -73,8 +73,13 @@ public partial class UnitButtons : VBoxContainer {
 		if (held == null) return;
 		// Godot dispatches the emulated mouse release before the original
 		// touch cancellation. Invalidate the press before the GUI sees it.
-		if (input is InputEventMouseButton { Canceled: true } or InputEventScreenTouch { Canceled: true }
-				or InputEventScreenTouch { Pressed: true, Index: > 0 }) {
+		if (input is InputEventScreenTouch { Pressed: true, Index: > 0 }) {
+			// A second finger cancels the press. Don't let it start a map order.
+			GetViewport().SetInputAsHandled();
+			EndHold();
+			return;
+		}
+		if (input is InputEventMouseButton { Canceled: true } or InputEventScreenTouch { Canceled: true }) {
 			EndHold();
 			return;
 		}
@@ -105,7 +110,7 @@ public partial class UnitButtons : VBoxContainer {
 			return;
 		}
 		foreach (var info in buttonMap.Values) {
-			if (!info.button.Visible || info.button.Disabled || !info.button.GetGlobalRect().HasPoint(point)) continue;
+			if (!info.button.IsVisibleInTree() || info.button.Disabled || !info.button.GetGlobalRect().HasPoint(point)) continue;
 			if (shown != info) ShowHint(info);
 			return;
 		}
@@ -154,6 +159,94 @@ public partial class UnitButtons : VBoxContainer {
 
 	[Export]
 	HBoxContainer advancedControls;
+
+	private GridContainer moreOrders;
+	private Button more;
+
+	// Five context-sensitive shortcuts and one fixed place for the remaining
+	// orders. Keep destructive and automated actions off the first row.
+	private static readonly string[] shortcuts = [
+		C7Action.UnitGoto, C7Action.UnitBuildCity, C7Action.UnitBuildRoad, C7Action.UnitBuildRailroad,
+		C7Action.UnitBuildMine, C7Action.UnitIrrigate, C7Action.UnitBombard, C7Action.UnitBombing,
+		C7Action.UnitRecon, C7Action.UnitLoad, C7Action.UnitUnload, C7Action.UnitWait,
+		C7Action.UnitFortify, C7Action.UnitHold, C7Action.UnitSentry
+	];
+
+	private string Caption(string action) => Tr(action switch {
+		C7Action.UnitGoto => "Move", C7Action.UnitBuildCity => "Found city",
+		C7Action.UnitBuildRoad => "Road", C7Action.UnitBuildRailroad => "Rail",
+		C7Action.UnitBuildMine => "Mine", C7Action.UnitIrrigate => "Irrigation",
+		C7Action.UnitBuildFortress => "Fortress", C7Action.UnitBuildBarricade => "Barricade",
+		C7Action.UnitBuildAirfield => "Airfield", C7Action.UnitBuildRadarTower => "Radar",
+		C7Action.UnitBuildOutpost => "Outpost", C7Action.UnitAirlift => "Airlift unit",
+		C7Action.UnitHurryBuilding => "Rush build", C7Action.UnitJoinCity => "Join population",
+		C7Action.UnitAirSuperiority => "Air patrol", C7Action.UnitSentryEnemyOnly => "Enemy watch",
+		C7Action.UnitAutomatePollution => "Auto cleanup",
+		C7Action.UnitBombard => "Shell", C7Action.UnitBombing => "Air strike",
+		C7Action.UnitRecon => "Scout area", C7Action.UnitHold => "Skip turn",
+		C7Action.UnitAutomate => "Automation", C7Action.UnitSentry => "Guard",
+		_ => C7Action.ToTooltip(action) ?? action
+	});
+
+	private Button TouchButton(string action = null) {
+		var button = new Button {
+			FocusMode = FocusModeEnum.None, ClipText = true,
+			Text = action == null ? Tr("More") : Caption(action),
+			Icon = action == null ? null : TextureLoader.Load("ui.unit_control." + action + ".normal")
+		};
+		foreach (string state in new[] { "normal", "hover", "pressed" }) {
+			var panel = new StyleBoxFlat {
+				BgColor = new Color(state == "pressed" ? "a7d4cb" : state == "hover" ? "ffedb9" : "f9eac6"),
+				BorderColor = new Color("856741")
+			};
+			panel.SetBorderWidthAll(2);
+			panel.SetCornerRadiusAll(4);
+			panel.SetContentMarginAll(3);
+			button.AddThemeStyleboxOverride(state, panel);
+			button.AddThemeColorOverride(state == "normal" ? "font_color" : $"font_{state}_color",
+				new Color(action == C7Action.UnitDisband ? "922d16" : "352712"));
+		}
+		button.AddThemeFontSizeOverride("font_size", 14);
+		button.AddThemeConstantOverride("icon_max_width", 32);
+		return button;
+	}
+
+	private static void FitCaption(Button button, int width) {
+		var font = button.GetThemeFont("font");
+		int size = 14;
+		while (size > 11 && font.GetStringSize(button.Text, fontSize: size).X > width) size--;
+		button.AddThemeFontSizeOverride("font_size", size);
+	}
+
+	private void ExpandOrders(bool expanded) {
+		EndHold();
+		specializedControls.Visible = expanded;
+		more.Text = expanded ? Tr("Close") : Tr("More");
+	}
+
+	private void LayoutOrders() {
+		ExpandOrders(false);
+		var main = shortcuts.Where(key => buttonMap.TryGetValue(key, out var item) && item.button.Visible).Take(5).ToList();
+		int extra = 0;
+		foreach (var (key, item) in buttonMap) {
+			if (!item.button.Visible) continue;
+			var button = (Button)item.button;
+			bool quick = main.Contains(key);
+			Container row = quick ? primaryControls : moreOrders;
+			if (button.GetParent() != row) button.Reparent(row, false);
+			button.CustomMinimumSize = quick ? new Vector2(78, 64) : new Vector2(170, 48);
+			button.IconAlignment = quick ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+			button.VerticalIconAlignment = quick ? VerticalAlignment.Top : VerticalAlignment.Center;
+			button.Alignment = quick ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+			FitCaption(button, quick ? 70 : 124);
+			if (!quick) extra++;
+		}
+		for (int i = 0; i < main.Count; i++) primaryControls.MoveChild(buttonMap[main[i]].button, i);
+		more.Visible = extra > 0;
+		primaryControls.MoveChild(more, -1);
+		if (buttonMap[C7Action.UnitDisband].button is { Visible: true } disband)
+			moreOrders.MoveChild(disband, -1);
+	}
 
 	private static readonly string[] terraformOrder = [
 		C7Action.UnitBuildRoad,
@@ -218,7 +311,18 @@ public partial class UnitButtons : VBoxContainer {
 		AddNewButton(specializedControls, C7Action.UnitAutomate);
 		AddNewButton(specializedControls, C7Action.UnitAutomatePollution);
 
-		// Row index 4 and later not yet added
+		if (TouchUI.Enabled) {
+			Alignment = AlignmentMode.End;
+			OffsetBottom = -14;
+			advancedControls.Hide();
+			moreOrders = new GridContainer { Columns = 2 };
+			specializedControls.AddChild(moreOrders);
+			more = TouchButton();
+			more.CustomMinimumSize = new Vector2(78, 64);
+			more.Pressed += () => ExpandOrders(!specializedControls.Visible);
+			primaryControls.AddChild(more);
+			ExpandOrders(false);
+		}
 	}
 
 	private void SetUpTerraformButtons() {
@@ -235,15 +339,13 @@ public partial class UnitButtons : VBoxContainer {
 	}
 
 	private void AddNewButton(HBoxContainer row, string action, Terraform job = null) {
-		TextureButton button = new();
+		BaseButton button = TouchUI.Enabled ? TouchButton(action) : new TextureButton();
 		button.Hide();
-		TextureLoader.SetButtonTextures(button, "ui.unit_control." + action);
+		if (button is TextureButton desktop) TextureLoader.SetButtonTextures(desktop, "ui.unit_control." + action);
 		var tooltipText = C7Action.ToTooltip(action);
 		var info = new ButtonAndTooltip(button, tooltipText == null ? "" : Tr(tooltipText), job);
 		info.Tooltip = info.baseTooltip;
 		if (TouchUI.Enabled) {
-			button.CustomMinimumSize = new Vector2(42, 44);
-			button.StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered;
 			button.ButtonDown += () => {
 				EndHold();
 				dragged = false;
@@ -257,8 +359,10 @@ public partial class UnitButtons : VBoxContainer {
 			};
 		}
 		button.Pressed += () => {
-			if (!TouchUI.Enabled || (held == info && !dragged && Time.GetTicksMsec() - downAt < HoldMs))
+			if (!TouchUI.Enabled || (held == info && !dragged && Time.GetTicksMsec() - downAt < HoldMs)) {
+				if (TouchUI.Enabled) ExpandOrders(false);
 				EmitSignal(SignalName.ActionRequested, action);
+			}
 			button.ReleaseFocus();
 		};
 
@@ -281,6 +385,7 @@ public partial class UnitButtons : VBoxContainer {
 	}
 
 	internal void SetTargeting(bool active) {
+		if (active && !targeting) ExpandOrders(false);
 		targeting = active;
 		Visible = !active && displayedUnit?.CanBeActive() == true;
 	}
@@ -342,6 +447,7 @@ public partial class UnitButtons : VBoxContainer {
 			}
 		}
 
+		if (TouchUI.Enabled) LayoutOrders();
 		this.Visible = !targeting;
 	}
 

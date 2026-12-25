@@ -220,7 +220,7 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 		ShowUnitInfo(showRank);
 	}
 
-	private void HideUnitInfo() {
+	internal void HideUnitInfo() {
 		terrainType.Visible = false;
 		unitType.Visible = false;
 		unitRank.Visible = false;

@@ -3792,3 +3792,54 @@ msgstr "Укреплён"
 
 msgid "Select a unit to inspect"
 msgstr "Выберите юнит для просмотра"
+
+msgid "More"
+msgstr "Ещё"
+
+msgid "Found city"
+msgstr "Город"
+
+msgid "Rail"
+msgstr "Жел. дор."
+
+msgid "Airfield"
+msgstr "Аэродром"
+
+msgid "Radar"
+msgstr "Радар"
+
+msgid "Outpost"
+msgstr "Застава"
+
+msgid "Airlift unit"
+msgstr "Авиапереброска"
+
+msgid "Rush build"
+msgstr "Ускорить"
+
+msgid "Join population"
+msgstr "Влиться в город"
+
+msgid "Enemy watch"
+msgstr "Ждать врага"
+
+msgid "Auto cleanup"
+msgstr "Очистка (авто)"
+
+msgid "Shell"
+msgstr "Обстрел"
+
+msgid "Air strike"
+msgstr "Авиаудар"
+
+msgid "Scout area"
+msgstr "Разведка"
+
+msgid "Skip turn"
+msgstr "Пропуск"
+
+msgid "Automation"
+msgstr "Автоматизация"
+
+msgid "Guard"
+msgstr "Охрана"

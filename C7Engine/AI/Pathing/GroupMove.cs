@@ -58,10 +58,7 @@ public sealed class GroupMove {
 		return finder.PathFrom(origin, target, Leader);
 	}
 
-	public int Turns(TilePath route) => Turns(route, out _);
-
-	public int Turns(TilePath route, out Tile firstStop) {
-		firstStop = null;
+	public int Turns(TilePath route) {
 		if (route.PathLength() <= 0) return -1;
 		var points = members.Select(u => u.movementPoints).ToArray();
 		int turns = 1;
@@ -74,7 +71,6 @@ public sealed class GroupMove {
 			}
 			for (int i = 0; i < members.Length; i++)
 				points[i].onUnitMove(TilePath.GetMovementCost(members[i], from, from.DirectionTo(step), step));
-			if (turns == 1) firstStop = step;
 			from = step;
 		}
 		return turns;
