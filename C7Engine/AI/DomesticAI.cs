@@ -176,7 +176,6 @@ internal static class DomesticAI {
 		bool bestSolvent = false, currentSolvent = false;
 		double bestValue = double.NegativeInfinity, currentValue = double.NegativeInfinity;
 		foreach (var government in choices) {
-			if (WarWeariness.WouldRevolt(player, government)) continue;
 			var forecast = Forecast(player, game, government);
 			double value = GovernmentValue(player, game, government, war, forecast);
 			bool solvent = forecast.Balance >= 0;
@@ -202,10 +201,8 @@ internal static class DomesticAI {
 
 		// Re-evaluate after anarchy: war, technologies and the army can change.
 		var next = BestGovernment(player, game, PlayerRelationship.IsInAnyWar(player, game.players), out _);
-		if (next == null)
+		if (!player.AdoptGovernment(game, next))
 			return;
-		player.government = next;
-		player.DoCorruptionCalculations(game);
 		Log.Information("{Player} adopts {Government}", player, next.name);
 	}
 
@@ -258,9 +255,8 @@ internal static class DomesticAI {
 		if (player.gold < reserve)
 			return reserve;
 
-		player.inAnarchyUntilTurn = game.turn + player.GetTurnsOfAnarchyForTransition(game);
-		player.government = anarchy;
-		player.DoCorruptionCalculations(game);
+		if (!player.BeginRevolution(game))
+			return 0;
 		Log.Information("{Player} begins a revolution until turn {Turn}", player, player.inAnarchyUntilTurn);
 		return 0;
 	}
