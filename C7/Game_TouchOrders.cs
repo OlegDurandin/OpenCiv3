@@ -237,8 +237,10 @@ public partial class Game {
 
 	private void TouchSelectTile(Tile tile, Vector2 position) {
 		var units = tile.unitsOnTile.Where(u => u.owner == controller && !u.IsInArmy()).ToList();
-		if (units.Count > 1 || (units.Count == 1 && (units[0].IsBusy() || units[0].IsOnSentry))) {
+		if (units.Count > 1 || (units.Count == 1 && (!units[0].CanBeActive() || units[0].IsOnSentry))) {
 			new TouchUnitMenu(this, tile, units).Open(position);
+		} else if (units.Count == 1 && units[0] == CurrentlySelectedUnit) {
+			unitSelector.ClearSelection();
 		} else if (units.Count == 1) {
 			SelectUnit(units[0], position);
 		} else if (tile.cityAtTile?.owner != controller && IsMapUnitValid(CurrentlySelectedUnit)

@@ -200,6 +200,33 @@ public partial class TouchUnitMenu : RightClickMenu {
 	private Button move;
 	private Button all;
 	private readonly Func<bool> leaveCity;
+	private Button stopOrder;
+	private Button inspectedRow;
+	private Action interrupt;
+
+	private void Inspect(Button row = null, string action = null, Action commit = null) {
+		inspectedRow?.RemoveThemeStyleboxOverride("normal");
+		inspectedRow = row;
+		interrupt = commit;
+		if (row != null) row.AddThemeStyleboxOverride("normal", row.GetThemeStylebox("pressed"));
+		stopOrder.Disabled = row == null;
+		stopOrder.Text = action ?? Tr("Select a unit to inspect");
+	}
+
+	private (string status, string action) StandingOrder(MapUnit unit) {
+		if (unit.WorkerJob is { } job) {
+			string title = Tr(C7Action.ToTooltip(job.UIAction) ?? job.Name);
+			return (TrPlural("{1} ({0} turn)", "{1} ({0} turns)", unit.TurnsToCompleteTerraform(job), title), Tr("Stop work"));
+		}
+		if (unit.isAutomated) return (Tr("Automated"), Tr("Stop automation"));
+		if (unit.path?.PathLength() > 0) {
+			var target = unit.path.destination;
+			return ($"→ {target.XCoordinate}, {target.YCoordinate}", Tr("Cancel route"));
+		}
+		if (unit.IsOnSentry) return (Tr("On sentry"), Tr("Wake unit"));
+		if (unit.onAirSuperiority) return (Tr("Air patrol"), Tr("Wake unit"));
+		return (Tr("Fortified"), Tr("Wake unit"));
+	}
 
 	// Inspecting a garrison leaves the city open. Only a valid order can
 	// return to the map, where unit selection and worker prompts are handled.
@@ -220,6 +247,7 @@ public partial class TouchUnitMenu : RightClickMenu {
 			if (toggle.ButtonPressed) selected++;
 			toggle.Text = toggle.ButtonPressed ? "−" : "+";
 		}
+		if (stopOrder != null && selected > 0) Inspect();
 		move.Text = TrFormat("Move together ({0})", selected);
 		move.Disabled = selected < 2;
 		all.Text = toggles.Values.All(b => b.Disabled || b.ButtonPressed) ? Tr("Clear selection") : Tr("Select all");
@@ -286,6 +314,16 @@ public partial class TouchUnitMenu : RightClickMenu {
 		// A single portrait only controls that unit. The whole garrison
 		// menu shows the complete group and its cancellation command.
 		if (leaveCity == null || units.Count > 1) AddStackOrders(units, ready, tile);
+		if (units.Any(u => u.IsBusy() || u.IsOnSentry)) {
+			stopOrder = AddItem("", () => interrupt?.Invoke(), parent: fixedActions);
+			stopOrder.CustomMinimumSize = new Vector2(0, 48);
+			stopOrder.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+			stopOrder.Alignment = HorizontalAlignment.Center;
+			stopOrder.AddThemeColorOverride("font_color", new Color("8b331e"));
+			stopOrder.AddThemeColorOverride("font_disabled_color", new Color("756543"));
+			stopOrder.AddThemeStyleboxOverride("disabled", stopOrder.GetThemeStylebox("normal"));
+			Inspect();
+		}
 		foreach (var unit in units.OrderByDescending(u => u.CanBeActive() && !u.IsOnSentry)) {
 			var line = new HBoxContainer();
 			line.AddThemeConstantOverride("separation", 0);
@@ -294,21 +332,20 @@ public partial class TouchUnitMenu : RightClickMenu {
 			string text = unit.GetDisplayName();
 			if (unit.IsArmy()) text += $" ({unit.ArmyMembers().Count}/{unit.Capacity()})";
 			else if (unit.IsCombatUnit()) text += "  ·  " + Tr(unit.experienceLevel.displayName);
-			if (busy) {
-				string action = unit.WorkerJob != null ? Tr("Stop work")
-					: unit.isAutomated ? Tr("Stop automation")
-					: unit.path?.PathLength() > 0 ? Tr("Cancel route")
-					: Tr("Wake unit");
-				text = action + "  ·  " + text;
-			}
+			var order = busy ? StandingOrder(unit) : default;
+			var originalJob = unit.WorkerJob;
+			var originalPath = unit.path;
+			if (busy) text += "  ·  " + order.status;
 			string stats = TrFormat("Moves {0}/{1}", unit.movementPoints.getMixedNumber(), unit.MaxMovementPoints());
 			if (unit.IsCombatUnit())
 				stats += "   " + TrFormat("HP {0}/{1}", unit.CombatHitPoints(), unit.CombatMaxHitPoints())
 					+ $"   {unit.unitType.attack}.{unit.unitType.defense}";
-			Button row = AddItem(text + "\n" + stats, () => {
+			// A busy row only changes the pinned action. Recheck the order on commit.
+			void Activate() {
 				if (unit.owner != game.controller || unit.location != tile || unit.hitPointsRemaining <= 0
 						|| unit.IsInArmy() || (leaveCity != null && unit.IsLoaded())
-						|| busy != (unit.IsBusy() || unit.IsOnSentry) || (!busy && !unit.movementPoints.canMove)) {
+						|| busy != (unit.IsBusy() || unit.IsOnSentry) || (!busy && !unit.movementPoints.canMove)
+						|| (busy && (unit.WorkerJob != originalJob || unit.path != originalPath || order != StandingOrder(unit)))) {
 					CloseAndDelete();
 					return;
 				}
@@ -319,7 +356,21 @@ public partial class TouchUnitMenu : RightClickMenu {
 				} else {
 					game.SelectUnit(unit);
 				}
-			}, parent: line);
+			}
+			Button row = AddItem(text + "\n" + stats, null, parent: line);
+			void InspectOrder() => Inspect(row, order.action + "  ·  " + unit.GetDisplayName(), Activate);
+			row.Pressed += () => {
+				if (toggles.Values.Any(t => t.ButtonPressed)) {
+					if (toggles.TryGetValue(unit, out var toggle) && !toggle.Disabled) {
+						toggle.SetPressedNoSignal(!toggle.ButtonPressed);
+						RefreshSelection();
+					}
+					return;
+				}
+				if (busy) InspectOrder();
+				else Activate();
+			};
+			if (busy && units.Count == 1) InspectOrder();
 			row.Disabled = !busy && !unit.movementPoints.canMove;
 			row.CustomMinimumSize = new Vector2(306, 60);
 			row.SizeFlagsHorizontal = SizeFlags.ExpandFill;

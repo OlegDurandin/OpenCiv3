@@ -12,6 +12,7 @@ using static Game;
 public partial class UnitSelector : Node {
 	[Signal] public delegate void NewAutoselectedUnitEventHandler();
 	[Signal] public delegate void NoMoreAutoselectableUnitsEventHandler();
+	[Signal] public delegate void SelectionClearedEventHandler();
 
 	[Export] private Game game;
 
@@ -23,6 +24,7 @@ public partial class UnitSelector : Node {
 	private bool KeepCSUWhenFortified = false;
 
 	private bool NoMoreAutoselectableUnitsEmitted = false;
+	private bool manualDeselect;
 
 	// Automatic selection waits until this time (Time.GetTicksMsec), so a
 	// message about the current unit can be read before the view moves on.
@@ -41,6 +43,7 @@ public partial class UnitSelector : Node {
 
 	public override void _Ready() {
 		game.PlayerTurnEnd += () => {
+			manualDeselect = false;
 			NoMoreAutoselectableUnitsEmitted = false;
 			CurrentlySelectedUnit = MapUnit.NONE;
 			autoselectHeldUntilMsec = 0;
@@ -51,7 +54,7 @@ public partial class UnitSelector : Node {
 
 	public override void _Process(double delta) {
 		if (game.CurrentState != GameState.PlayerTurn) return;
-		if (NoMoreAutoselectableUnitsEmitted) return;
+		if (manualDeselect || NoMoreAutoselectableUnitsEmitted) return;
 		if (EngineStorage.HasPendingAnimations()) return;
 		// Let the UI handle what just happened (e.g. a popped goody hut,
 		// which holds autoselection) before deciding to move on.
@@ -123,6 +126,16 @@ public partial class UnitSelector : Node {
 		SetSelectedUnit(UnitInteractions.getNextSelectedUnit());
 	}
 
+	// Browsing the map is different from running out of moves. Don't start
+	// the end-turn blinker or immediately jump back to the same unit.
+	internal void ClearSelection() {
+		manualDeselect = true;
+		CurrentlySelectedUnit = MapUnit.NONE;
+		pendingNextUnit = null;
+		autoselectHeldUntilMsec = 0;
+		EmitSignal(SignalName.SelectionCleared);
+	}
+
 	/**
 	 * Currently (11/14/2021), all unit selection goes through here.
 	 * Both code paths are in Game.cs for now, so it's local, but we may
@@ -144,6 +157,7 @@ public partial class UnitSelector : Node {
 			return false;
 		}
 
+		manualDeselect = false;
 		this.CurrentlySelectedUnit = unit;
 		this.KeepCSUWhenFortified = unit.isFortified; // If fortified, make sure the autoselector doesn't immediately skip past the unit
 		this.autoselectHeldUntilMsec = 0;

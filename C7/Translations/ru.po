@@ -3777,3 +3777,18 @@ msgstr "Вместо улучшения «{0}»"
 
 msgid "Consumes participating workers"
 msgstr "После стройки все занятые на ней рабочие исчезнут"
+
+msgid "Automated"
+msgstr "Автоматизация"
+
+msgid "On sentry"
+msgstr "Охраняет"
+
+msgid "Air patrol"
+msgstr "Патрулирует"
+
+msgid "Fortified"
+msgstr "Укреплён"
+
+msgid "Select a unit to inspect"
+msgstr "Выберите юнит для просмотра"
