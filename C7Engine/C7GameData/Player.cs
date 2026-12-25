@@ -362,9 +362,12 @@ namespace C7GameData {
 			}
 		}
 
-		// honoringTreaty is for a war a pact or an alliance obliges us to.
+		// honoringTreaty is for automatic intervention under a defensive pact.
 		public void DeclareWarOn(Player other, int currentTurn, bool honoringTreaty = false, bool provoked = false) {
 			EnsureRelationshipExists(other);
+			// A repeated order must not reset losses, refusal or war weariness.
+			if (!TryGetRelationship(this, other, out var relation) || relation.AtWar())
+				return;
 
 			// Staging troops inside foreign borders costs future passage even
 			// without a signed agreement. Only a broken deal costs trade credit.
