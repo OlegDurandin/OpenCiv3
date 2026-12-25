@@ -3675,3 +3675,6 @@ msgstr "Сейчас в казне {0} зол. После сделки оста�
 #: res://UIElements/NewGame/PlayerSetup.cs
 msgid "Accelerated production"
 msgstr "Ускоренное производство"
+
+msgid "Resistance has ended in {0}."
+msgstr "{0} — сопротивление подавлено."

@@ -161,6 +161,12 @@ namespace C7Engine {
 			newOwner.cities.Add(city);
 			city.ClearOrders();
 			city.owner = newOwner;
+			city.lastConquestTurn = conquest ? gameData.turn : null;
+			// The old ruler's celebration and riot streak don't carry over.
+			// Evaluate unrest normally at the next turn boundary.
+			city.celebratingWeLoveTheKingDay = false;
+			city.isInCivilDisorder = false;
+			city.turnsInCivilDisorder = 0;
 			city.perPlayerCulture.TryAdd(newOwner, 0);
 
 			// Only physical buildings can be lost. Wonder grants follow the new owner.
@@ -179,6 +185,14 @@ namespace C7Engine {
 			// happen before choosing production, which looks at the network.
 			gameData.InvalidateCachedTradeNetwork();
 
+			gameData.CheckForCivDestructionAndNotifyUi(previousOwner, city.location);
+			RelocateCapitalIfLost(previousOwner, palace);
+
+			// Reassignment and production planning use the new empire's ranks,
+			// trade connections and corruption centers, including a moved palace.
+			previousOwner.DoCorruptionCalculations(gameData);
+			newOwner.DoCorruptionCalculations(gameData);
+
 			// Both the transferred town and neighboring cities can lose fields.
 			// Move only displaced laborers, preserving manual specialists.
 			foreach (Tile field in previousBorders) {
@@ -186,21 +200,9 @@ namespace C7Engine {
 					worker.city.RelocateBlockedWorker(worker, gameData);
 			}
 
-			// Returning to their own civilization ends these citizens' resistance
-			// even when the previous garrison was lost in a cultural conversion.
-			foreach (CityResident resident in city.residents.Where(r => r.isResisting && r.nationality == newOwner.civilization)) {
-				resident.isResisting = false;
-				CityTileAssignmentAI.AssignNewCitizenToTile(gameData, resident);
-			}
-
-			// Change production to something the new owner would be able to build
+			Resistance.OnOwnerChanged(city, gameData);
+			city.RecalculateCitizenMoods(gameData);
 			city.SetItemBeingProduced(ChooseProducible.Choose(city, newOwner));
-
-			gameData.CheckForCivDestructionAndNotifyUi(previousOwner, city.location);
-			RelocateCapitalIfLost(previousOwner, palace);
-
-			previousOwner.DoCorruptionCalculations(gameData);
-			newOwner.DoCorruptionCalculations(gameData);
 		}
 
 		// Civ3 destroys a captured city of size 1 that has no culture at all,

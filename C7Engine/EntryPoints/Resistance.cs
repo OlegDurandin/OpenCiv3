@@ -109,6 +109,24 @@ namespace C7Engine {
 			}
 		}
 
+		// Returning citizens resume work immediately. Other resisters still
+		// require a garrison even when their homeland is at peace.
+		internal static void OnOwnerChanged(City city, GameData game) {
+			foreach (var resident in city.residents) {
+				if (resident.isResisting) {
+					if (resident.nationality != city.owner.civilization)
+						continue;
+					resident.isResisting = false;
+				} else if (resident.IsLaborer || city.owner.HasTech(resident.citizenType.PrerequisiteTech)) {
+					continue;
+				}
+				// Specialists whose technology is missing cannot supply free
+				// police, construction or research to the new ruler.
+				resident.citizenType = game.citizenTypes.First(t => t.IsDefaultCitizen);
+				CityTileAssignmentAI.AssignNewCitizenToTile(game, resident);
+			}
+		}
+
 		public static void StartResisting(CityResident resident) {
 			if (resident.tileWorked != Tile.NONE) {
 				resident.tileWorked.personWorkingTile = null;
@@ -162,6 +180,8 @@ namespace C7Engine {
 				CityTileAssignmentAI.AssignNewCitizenToTile(gameData, resident);
 			}
 			if (quelled > 0) {
+				if (city.owner.isHuman && city.ResisterCount() == 0)
+					new MsgShowTemporaryPopup(city.owner.id, Translation.TrFormat("Resistance has ended in {0}.", city.name), city.location).send();
 				log.Information($"{city.name}: {quelled} resisters quelled, {city.ResisterCount()} left");
 			}
 		}
@@ -172,7 +192,7 @@ namespace C7Engine {
 				return;
 			}
 			foreach (CityResident resident in city.residents) {
-				if (resident.isResisting || resident.nationality == city.owner.civilization) {
+				if (resident.isResisting || resident.nationality == null || resident.nationality == city.owner.civilization) {
 					continue;
 				}
 				if (GameData.rng.NextDouble() * 100 < chance) {

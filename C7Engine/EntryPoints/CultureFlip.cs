@@ -45,6 +45,10 @@ namespace C7Engine {
 			if (!owner.rules.AllowCulturalConversions || other == owner || other.isBarbarians || owner.isBarbarians || other.defeated || city.IsCapital()) {
 				return 0;
 			}
+			// TurnHandling increments the calendar before checking conversions.
+			// The first interturn after conquest is safe for the garrison.
+			if (city.lastConquestTurn is int captured && EngineStorage.gameData.turn - captured <= 1)
+				return 0;
 			City ourCapital = owner.cities.Find(c => c.IsCapital());
 			City theirCapital = other.cities.Find(c => c.IsCapital());
 			if (theirCapital == null) {
