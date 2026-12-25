@@ -4413,3 +4413,6 @@ msgstr "Транспорты с десантом"
 
 msgid "Escorts"
 msgstr "Корабли охранения"
+
+msgid "Accelerated production"
+msgstr "Ускоренное производство"

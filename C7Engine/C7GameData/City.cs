@@ -257,11 +257,11 @@ namespace C7GameData {
 		public int FoodNeededToGrow() {
 			Rules rules = owner.rules;
 			if (residents.Count <= rules.MaximumLevel1CitySize) {
-				return rules.FoodNeededToGrowForLevel1Cities;
+				return rules.ProductionCost(rules.FoodNeededToGrowForLevel1Cities);
 			} else if (residents.Count <= rules.MaximumLevel2CitySize) {
-				return rules.FoodNeededToGrowForLevel2Cities;
+				return rules.ProductionCost(rules.FoodNeededToGrowForLevel2Cities);
 			} else {
-				return rules.FoodNeededToGrowForLevel3Cities;
+				return rules.ProductionCost(rules.FoodNeededToGrowForLevel3Cities);
 			}
 		}
 

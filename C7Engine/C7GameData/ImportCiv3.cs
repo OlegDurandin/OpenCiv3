@@ -114,8 +114,10 @@ namespace C7GameData {
 			// scenario property that is off in conquests.biq even though
 			// standard games have conversions on.
 			save.Rules.AllowCulturalConversions = savData.Game.AllowCulturalConversions;
-			if (OperatingSystem.IsIOS())
+			if (OperatingSystem.IsIOS()) {
 				ImportScienceOption(save.Rules, savData.Game);
+				save.Rules.AcceleratedProduction = savData.Game.AcceleratedProduction;
+			}
 
 			ImportSavHistory();
 			ImportSavVictory();
@@ -303,8 +305,10 @@ namespace C7GameData {
 			save.Seed = biq.Wmap[0].MapSeed;
 
 			ImportSharedBiqData();
-			if (OperatingSystem.IsIOS())
+			if (OperatingSystem.IsIOS()) {
 				ResolveScenarioOwners(biq, save.Civilizations.Count);
+				save.Rules.AcceleratedProduction = biq.Game[0].AcceleratedProduction;
+			}
 			ImportBicLeaders();
 			ImportBicUnits();
 			ImportBicCities();

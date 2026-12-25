@@ -1384,7 +1384,8 @@ namespace C7GameData {
 			Difficulty difficulty = EngineStorage.gameData.gameDifficulty;
 			float costFactor = isHuman ? 1.0f : difficulty.AiCostFactor / (float)(difficulty.HumanCostFactor);
 
-			return producible.ShieldCost(this, costFactor);
+			int cost = producible.ShieldCost(this, costFactor);
+			return rules?.ProductionCost(cost) ?? cost;
 		}
 
 		public bool HasUnitsOnTile(Tile location) {

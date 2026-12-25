@@ -504,6 +504,10 @@ namespace C7GameData {
 			float knowledgeFactor = 1.0f - knownCivsThatKnowTheTech / (civsLeft * 1.75f);
 			float researchCost = map.techRate * 10 * tech.Cost  * knowledgeFactor/ (difficultyFactor * 10);
 
+			// Stored beakers are already in the current game's units.
+			if (rules?.FastProduction == true && researchCost > 0)
+				researchCost = Math.Max(1f, researchCost / 2);
+
 			// Only include the progress factor if this is the tech actively
 			// being researched.
 			if (player.currentlyResearchedTech == tech.id) {

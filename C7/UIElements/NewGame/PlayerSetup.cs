@@ -186,6 +186,23 @@ public partial class PlayerSetup : Control {
 		Rule("Respawn AI Players", rules.RespawnAI, v => rules.RespawnAI = v);
 		Rule("Allow Wonder Victory", rules.AllowWonderVictory, v => rules.AllowWonderVictory = v, true);
 		Rule("Preserve Random Seed", rules.PreserveRandomSeed, v => rules.PreserveRandomSeed = v, true);
+		if (TouchUI.Enabled) {
+			// The two-column rules grid is full. Use the free space in its header.
+			bool fast = C7Settings.GetBoolOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AcceleratedProduction, false);
+			save.Rules.AcceleratedProduction = fast;
+			var speed = new Civ3Checkbox {
+				Text = Tr("Accelerated production"), ButtonPressed = fast,
+				Position = new Vector2(477, 472)
+			};
+			background.AddChild(speed);
+			speed.FontSize = 13;
+			speed.CustomMinimumSize = new Vector2(224, 20);
+			defaults.Add((speed, false));
+			speed.Toggled += enabled => {
+				save.Rules.AcceleratedProduction = enabled;
+				UpdateStandard();
+			};
+		}
 		standard.Pressed += () => {
 			foreach (var (button, enabled) in defaults) button.ButtonPressed = enabled;
 			UpdateStandard();
@@ -553,6 +570,8 @@ public partial class PlayerSetup : Control {
 			}));
 			C7Settings.SetValue(C7Settings.LastGame.SectionName, C7Settings.LastGame.Opponents, opponentsValue);
 
+			if (TouchUI.Enabled)
+				C7Settings.SetBool(C7Settings.Rules.SectionName, C7Settings.Rules.AcceleratedProduction, save.Rules.AcceleratedProduction == true);
 			PersistVictoryConditions(gameSetup.victoryConditions);
 
 			C7Settings.SaveSettings();
