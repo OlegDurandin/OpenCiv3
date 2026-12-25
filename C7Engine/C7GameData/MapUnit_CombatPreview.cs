@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace C7GameData;
+
+public partial class MapUnit {
+	// Only show actionable, visible, adjacent targets. In particular a human
+	// pathfinder can plan through fog, which is not evidence of an enemy.
+	public Intent AttackIntentAt(Tile target) {
+		if (!Tile.IsTileValid(target) || !location.neighbors.ContainsValue(target) || hitPointsRemaining <= 0
+				|| !owner.HasExploredTile(target) || !owner.tileKnowledge.isActiveTile(target)
+				|| !CanBeActive() || IsOnSentry || !CanAttack() || !CanAttackThisTurn()
+				|| !CanEnterForcefully(target, out var intent)) return Intent.Disabled;
+		return intent is Intent.Fight or Intent.WarDeclaration ? intent : Intent.Disabled;
+	}
+
+	// The same supporting unit fires in combat and in the forecast. When
+	// previewing a declaration, treat the intended defender as hostile.
+	private (MapUnit unit, double strength) DefensiveFire(MapUnit defender, MapUnit fighter,
+			TileDirection direction, IEnumerable<MapUnit> stack, Player declaringAgainst = null) {
+		MapUnit best = NONE;
+		double strength = 0;
+		foreach (var candidate in stack) {
+			if (candidate == defender || candidate.IsLoaded() || candidate.IsAirUnit()
+					|| candidate.IsLandUnit() != defender.IsLandUnit() || candidate.defensiveBombardsRemaining <= 0
+					|| (candidate.owner != declaringAgainst && candidate.owner.IsAtPeaceWith(owner))) continue;
+			double value = candidate.StrengthVersus(fighter, CombatRole.DefensiveBombard, direction);
+			if (value > strength) (best, strength) = (candidate, value);
+		}
+		return (best, strength);
+	}
+
+	public record AttackPreview(MapUnit Defender, double? WinChance);
+
+	// Chance to defeat or drive off the first defender, not to take the
+	// square. Retreat replaces a fatal hit, so it never changes the winner.
+	public AttackPreview PreviewAttack(Tile target) {
+		var intent = AttackIntentAt(target);
+		if (intent == Intent.Disabled) return null;
+		var visible = target.UnitsVisibleTo(owner);
+		var defender = target.FindTopDefender(this, visible);
+		if (defender == NONE || !defender.IsCombatUnit())
+			return new AttackPreview(defender, null);
+
+		var direction = location.DirectionTo(target);
+		var attackerFighter = Combatant(defender, CombatRole.Attack);
+		var defenderFighter = defender.Combatant(attackerFighter, CombatRole.Defense);
+		attackerFighter = Combatant(defenderFighter, CombatRole.Attack);
+		var attack = HitStrengths(defenderFighter, CombatRole.Attack, direction);
+		var defense = defender.HitStrengths(attackerFighter, CombatRole.Defense, direction);
+		double chance = BattleChance(attack, defense);
+		if (attack.Length > 1) {
+			var reverse = direction.Reversed();
+			var (support, strength) = DefensiveFire(defender, attackerFighter, reverse, visible,
+				intent == Intent.WarDeclaration ? defender.owner : null);
+			if (support != NONE) {
+				double resistance = attackerFighter.StrengthVersus(support, CombatRole.DefensiveBombardDefense, reverse);
+				double hit = strength / (strength + resistance);
+				var victim = Combatant(support, CombatRole.DefensiveBombardDefense);
+				var wounded = HitStrengths(defenderFighter, CombatRole.Attack, direction, victim);
+				chance = (1 - hit) * chance + hit * BattleChance(wounded, defense);
+			}
+		}
+		return double.IsFinite(chance) ? new AttackPreview(defender, chance) : null;
+	}
+
+	// Imagine successive hits without touching the actual units. Like
+	// Combatant(), pick the healthiest army member, then the strongest.
+	private double[] HitStrengths(MapUnit opponent, CombatRole role, TileDirection direction, MapUnit wounded = null) {
+		if (!IsArmy())
+			return Enumerable.Repeat(StrengthVersus(opponent, role, direction),
+				hitPointsRemaining - (wounded == this ? 1 : 0)).ToArray();
+
+		return ArmyMembers().SelectMany(member => {
+			int health = member.hitPointsRemaining - (wounded == member ? 1 : 0);
+			double rank = member.StrengthVersus(opponent, role, null);
+			double strength = member.StrengthVersus(opponent, role, direction);
+			return Enumerable.Range(1, health).Select(hp => (hp, rank, strength));
+		}).OrderByDescending(hit => hit.hp).ThenByDescending(hit => hit.rank)
+			.Select(hit => hit.strength).ToArray();
+	}
+
+	// With a hits already taken by the attacker and d by the defender,
+	// each round moves to (a+1,d) or (a,d+1). Work backwards using one row.
+	private static double BattleChance(double[] attack, double[] defense) {
+		var wins = new double[defense.Length + 1];
+		wins[defense.Length] = 1;
+		for (int a = attack.Length - 1; a >= 0; a--) {
+			for (int d = defense.Length - 1; d >= 0; d--) {
+				double p = attack[a] / (attack[a] + defense[d]);
+				wins[d] = p * wins[d + 1] + (1 - p) * wins[d];
+			}
+		}
+		return wins[0];
+	}
+}

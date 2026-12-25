@@ -11,18 +11,30 @@ public sealed class MovementRange {
 	private readonly Tile origin;
 	private readonly float points;
 	private readonly GroupMove group;
+	private readonly Dictionary<Tile, MapUnit.Intent> targets = new();
+	private readonly bool attacked;
 
 	public bool Matches(MapUnit current, GroupMove selection = null) =>
-		unit == current && group == selection && origin == current.location && points == current.movementPoints.remaining;
+		unit == current && group == selection && origin == current.location && points == current.movementPoints.remaining
+			&& attacked == current.hasAttackedThisTurn;
 
 	public bool Contains(Tile tile) => previous.ContainsKey(tile);
+	public MapUnit.Intent AttackAt(Tile tile) => targets.GetValueOrDefault(tile, MapUnit.Intent.Disabled);
 
 	public MovementRange(MapUnit unit, GroupMove group = null) {
 		this.unit = unit;
 		this.group = group;
 		origin = unit.location;
 		points = unit.movementPoints.remaining;
-		if (!unit.CanBeActive() || unit.IsOnSentry || unit.IsLoaded()) return;
+		attacked = unit.hasAttackedThisTurn;
+		if (!unit.CanBeActive() || unit.IsOnSentry) return;
+		if (group == null) {
+			foreach (var tile in origin.neighbors.Values) {
+				var intent = unit.AttackIntentAt(tile);
+				if (intent != MapUnit.Intent.Disabled) targets[tile] = intent;
+			}
+		}
+		if (unit.IsLoaded()) return;
 
 		var best = new Dictionary<Tile, float> { [origin] = points };
 		var queue = new PriorityQueue<Tile, float>();

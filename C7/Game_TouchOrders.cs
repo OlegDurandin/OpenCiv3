@@ -108,13 +108,13 @@ public partial class Game {
 		orderConfirm = AddOrderButton("", "285e4c", ConfirmTouchOrder);
 	}
 
-	private void ShowTouchOrder(string hint, string confirm = null, Tile target = null) {
+	private void ShowTouchOrder(string hint, string confirm = null, Tile target = null, string opponent = null) {
 		if (orderBar == null) CreateOrderBar();
 		orderUnit = CurrentlySelectedUnit;
 		orderOrigin = orderUnit.location;
 		orderTarget = target;
 		string title = orderGroup == null ? orderUnit.GetDisplayName() : TrFormat("Move together ({0})", orderGroup.Count);
-		orderHint.Text = title + "\n" + hint;
+		orderHint.Text = (opponent ?? title) + "\n" + hint;
 		orderConfirm.Text = confirm ?? "";
 		orderConfirm.Visible = target != null;
 		orderBar.Show();
@@ -146,6 +146,8 @@ public partial class Game {
 		var mission = bombardInfo;
 		var group = orderGroup;
 		bool valid = TouchOrderValid();
+		if (move?.intent is Intent.Fight or Intent.WarDeclaration)
+			valid = valid && orderUnit.AttackIntentAt(target) == move.intent;
 		CancelTouchOrder();
 		if (!valid) return;
 		if (group != null && move?.destinationTile == target)
@@ -198,8 +200,32 @@ public partial class Game {
 			});
 			return;
 		}
+		if (gotoInfo.intent is Intent.Fight or Intent.WarDeclaration) {
+			var preview = CurrentlySelectedUnit.PreviewAttack(tile);
+			if (preview == null) {
+				ShowTouchOrder(Tr(CurrentlySelectedUnit.CanAttackThisTurn() ? "Cannot attack this target" : "Already attacked this turn"));
+				return;
+			}
+			string opponent = null;
+			if (IsMapUnitValid(preview.Defender)) {
+				var defender = preview.Defender;
+				opponent = defender.GetDisplayName();
+				if (defender.IsCombatUnit())
+					opponent += "  ·  " + TrFormat("HP {0}/{1}", defender.CombatHitPoints(), defender.CombatMaxHitPoints());
+			}
+			string forecast = preview.WinChance is double chance
+				? TrFormat("Victory chance: {0}", chance switch {
+					> 0 and < 0.01 => "< 1%",
+					> 0.99 and < 1 => "> 99%",
+					_ => $"{System.Math.Round(chance * 100)}%"
+				})
+				: Tr("No combat defender");
+			if (gotoInfo.intent == Intent.WarDeclaration)
+				forecast += "\n" + Tr("Requires declaring war");
+			ShowTouchOrder(forecast, Tr("Attack"), tile, opponent);
+			return;
+		}
 		string action = gotoInfo.intent switch {
-			Intent.Fight or Intent.WarDeclaration => Tr("Attack"),
 			Intent.Load => Tr("Load"),
 			Intent.Unload => Tr("Unload"),
 			_ => Tr("Move")

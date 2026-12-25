@@ -493,15 +493,8 @@ public partial class MapUnit {
 			attacker.SpendArmyMembersMoves();
 
 		// Defensive bombard
-		MapUnit defensiveBombarder = MapUnit.NONE;
-		double defensiveBombarderStrength = 0.0;
-		foreach (MapUnit candidate in defender.location.unitsOnTile.Where(u => u != defender && !u.IsLoaded() && !u.IsAirUnit() && u.IsLandUnit() == defender.IsLandUnit() && !u.owner.IsAtPeaceWith(attacker.owner) && u.defensiveBombardsRemaining > 0)) {
-			double strength = candidate.StrengthVersus(attackerFighter, CombatRole.DefensiveBombard, defenderDefenseDirection);
-			if (strength > defensiveBombarderStrength) {
-				defensiveBombarder = candidate;
-				defensiveBombarderStrength = strength;
-			}
-		}
+		var (defensiveBombarder, defensiveBombarderStrength) = DefensiveFire(
+			defender, attackerFighter, defenderDefenseDirection, defender.location.unitsOnTile);
 		// In the original game, defensive bombard does not trigger against attackers with 1 HP. See:
 		// https://github.com/C7-Game/Prototype/pull/250#discussion_r893051111
 		if (defensiveBombarder != MapUnit.NONE && attacker.CombatHitPoints() > 1) {

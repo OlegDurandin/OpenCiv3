@@ -80,6 +80,8 @@ With a unit selected, tap an empty or enemy tile to preview the route and travel
 
 Turquoise outlines show explored tiles reachable this turn by ordinary movement. Hold the selected unit for a third of a second and drag to preview a route, including onto a friendly stack. Releasing leaves the order pending. Drag back to the starting tile to cancel.
 
+Red outlines mark adjacent targets you can attack. Amber outlines mark attacks that require declaring war. Tap a target to see the first defender, remaining health and the estimated chance of winning that fight. A retreat counts as a loss for the retreating side. More defenders may still hold the tile after a victory. Tap **Attack** or tap the same target again to proceed. A declaration of war still requires its own confirmation.
+
 While dragging a route, keep your finger near an edge to scroll the map. Moving closer to the edge speeds it up. Move back towards the middle to stop scrolling and fine-tune the destination. Release to leave the preview on screen.
 
 Double-tap a friendly city to open it. Drag immediately to pan and pinch to zoom without confirming a move. Outside targeting mode, hold for half a second and release to open the context menu or inspect a tile.

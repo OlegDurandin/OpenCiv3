@@ -3747,3 +3747,18 @@ msgstr "Выбрать всех"
 
 msgid "Clear selection"
 msgstr "Снять выбор"
+
+msgid "Victory chance: {0}"
+msgstr "Шанс победы — {0}"
+
+msgid "No combat defender"
+msgstr "Нет боевой защиты"
+
+msgid "Requires declaring war"
+msgstr "Нужно объявить войну"
+
+msgid "Already attacked this turn"
+msgstr "Уже атаковал в этот ход"
+
+msgid "Cannot attack this target"
+msgstr "Атака невозможна"

@@ -35,6 +35,8 @@ public class GotoLayer : LooseLayer {
 	private MovementRange range;
 	private readonly Vector2[] outline = new Vector2[5];
 	private readonly Color rangeColor = new("89f7ddbe");
+	private readonly Color attackColor = new("ff4939");
+	private readonly Color warColor = new("ffbc39");
 	Theme whiteFontTheme = new();
 	Theme redFontTheme = new();
 	FontFile gotoLabelFont = new();
@@ -78,13 +80,19 @@ public class GotoLayer : LooseLayer {
 	}
 
 	public override void drawObject(LooseView looseView, GameData gameData, Tile tile, Vector2 tileCenter) {
-		if (range?.Contains(tile) != true) return;
+		if (range == null) return;
+		var intent = range.AttackAt(tile);
+		bool attack = intent != Intent.Disabled;
+		if (!attack && !range.Contains(tile)) return;
 		Vector2 inset = MapView.cellSize * 0.9f;
 		outline[0] = outline[4] = tileCenter + new Vector2(0, -inset.Y);
 		outline[1] = tileCenter + new Vector2(inset.X, 0);
 		outline[2] = tileCenter + new Vector2(0, inset.Y);
 		outline[3] = tileCenter + new Vector2(-inset.X, 0);
-		looseView.DrawPolyline(outline, rangeColor, 1.5f / looseView.mapView.cameraZoom);
+		float scale = 1f / looseView.mapView.cameraZoom;
+		if (attack) looseView.DrawPolyline(outline, new Color("381609bd"), 5 * scale);
+		Color color = intent == Intent.Fight ? attackColor : intent == Intent.WarDeclaration ? warColor : rangeColor;
+		looseView.DrawPolyline(outline, color, (attack ? 3f : 1.5f) * scale);
 	}
 
 	// The route persists while a touch player pans. Draw each segment once
