@@ -53,6 +53,39 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void IpadCheckpointCanReplaceAndReadADesktopSave() {
+		var save = fixture.standaloneSaveGame;
+		string path = Path.GetTempFileName();
+		try {
+			save.Save(path);
+			long size = new FileInfo(path).Length;
+			var expected = save.ToJson();
+			Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(expected, IosSaveJson.Read(path).ToJson()));
+			save.Save(path, streamForIos: true);
+			Assert.True(new FileInfo(path).Length < size);
+			Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(expected, SaveGame.LoadFromJSON(File.ReadAllText(path)).ToJson()));
+			Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(expected, IosSaveJson.Read(path).ToJson()));
+			File.WriteAllText(path, expected.ToJsonString(), System.Text.Encoding.Unicode);
+			Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(expected, IosSaveJson.Read(path).ToJson()));
+		} finally {
+			File.Delete(path);
+		}
+	}
+
+	[Fact]
+	public void IpadRiverFeaturesMatchEveryDesktopDirection() {
+		var tile = new Tile(ID.None("tile"));
+		var rivers = typeof(Tile).GetFields().Where(f => f.Name.StartsWith("river") && f.FieldType == typeof(bool));
+		foreach (var river in rivers) {
+			river.SetValue(tile, true);
+			var saved = new SaveTile();
+			saved.AddRiverFeatures(tile);
+			Assert.Equal(river.Name, Assert.Single(saved.features));
+			river.SetValue(tile, false);
+		}
+	}
+
+	[Fact]
 	public void NativeSaveFormatMatchesDesktop() {
 		var save = fixture.standaloneSaveGame;
 		var options = SaveJsonContext.CreateOptions();

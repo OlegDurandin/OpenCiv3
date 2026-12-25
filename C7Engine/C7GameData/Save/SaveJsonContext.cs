@@ -6,6 +6,24 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace C7GameData.Save;
 
+// Keep the generated metadata across turns. A compact UTF-8 stream also
+// avoids allocating a second, map-sized byte array for each checkpoint.
+internal static class IosSaveJson {
+	internal static readonly JsonSerializerOptions Options = SaveJsonContext.CreateOptions(indented: false);
+
+	internal static SaveGame Read(string path) {
+		using var file = System.IO.File.OpenRead(path);
+		// File.ReadAllText used to accept BOM-marked UTF-16 and UTF-32 saves.
+		int first = file.ReadByte();
+		file.Position = 0;
+		if (first is 0xFF or 0xFE or 0) {
+			using var reader = new System.IO.StreamReader(file);
+			return JsonSerializer.Deserialize<SaveGame>(reader.ReadToEnd(), Options);
+		}
+		return JsonSerializer.Deserialize<SaveGame>(file, Options);
+	}
+}
+
 // The iOS runtime cannot generate serializers or construct generic enum
 // converters at run time. Keep the desktop format, including camel-case flags.
 [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata,
@@ -19,10 +37,10 @@ namespace C7GameData.Save;
 [JsonSerializable(typeof(SaveUnitPrototype.Flag), TypeInfoPropertyName = "UnitPrototypeFlag")]
 [JsonSerializable(typeof(HashSet<SaveUnitPrototype.Flag>), TypeInfoPropertyName = "UnitPrototypeFlags")]
 internal partial class SaveJsonContext : JsonSerializerContext {
-	internal static JsonSerializerOptions CreateOptions() {
+	internal static JsonSerializerOptions CreateOptions(bool indented = true) {
 		var options = new JsonSerializerOptions {
 			PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-			WriteIndented = true,
+			WriteIndented = indented,
 			IncludeFields = true,
 			Converters = { new Json2DArrayConverter(), new IDJsonConverter() },
 			TypeInfoResolver = Default.WithAddedModifier(TypeInfoResolver.IgnoreDefaultValues)

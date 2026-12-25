@@ -32,7 +32,8 @@ namespace C7GameData.Save {
 	public class SaveGame {
 
 		private static JsonSerializerOptions JsonOptions {
-			get => !System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported
+			get => OperatingSystem.IsIOS() ? IosSaveJson.Options
+				: !System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported
 				? SaveJsonContext.CreateOptions()
 				: new JsonSerializerOptions {
 				PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -456,8 +457,10 @@ namespace C7GameData.Save {
 				city.ToCity(data.map, data.players, data.unitPrototypes, Civilizations, data.Buildings, CitizenTypes, data.Inflows)
 			);
 
-			// add references to map tiles after units and cities are defined
-			populateGameDataTileUnitsAndCities(data);
+			// ToMapUnit already appends each unit to its tile in save order.
+			// The loop below links every city. Avoid a full scan of all units
+			// and cities for each tile when resuming a large game on iPad.
+			if (!OperatingSystem.IsIOS()) populateGameDataTileUnitsAndCities(data);
 
 			// Once cities are known, players can reference cities.
 			data.players.ForEach(player => {
@@ -601,12 +604,18 @@ namespace C7GameData.Save {
 
 		public GameMode.Config GameModeConfig = new("civ3");
 
-		public void Save(string path) {
-			byte[] json = JsonSerializer.SerializeToUtf8Bytes(this, JsonOptions);
+		public void Save(string path) => Save(path, OperatingSystem.IsIOS());
+
+		internal void Save(string path, bool streamForIos) {
 			// Keep the previous save intact if writing the replacement fails.
 			string temp = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)), Path.GetRandomFileName());
 			try {
-				File.WriteAllBytes(temp, json);
+				if (streamForIos) {
+					using var file = File.Create(temp);
+					JsonSerializer.Serialize(file, this, IosSaveJson.Options);
+				} else {
+					File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(this, JsonOptions));
+				}
 				File.Move(temp, path, overwrite: true);
 			} finally {
 				File.Delete(temp);
@@ -620,7 +629,7 @@ namespace C7GameData.Save {
 		}
 
 		public static SaveGame Load(string path, Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath) {
-			SaveGame result = LoadFromJSON(File.ReadAllText(path));
+			SaveGame result = OperatingSystem.IsIOS() ? IosSaveJson.Read(path) : LoadFromJSON(File.ReadAllText(path));
 
 			// This lambda has side effects in the Game.cs code.
 			if (result.ScenarioSearchPath?.Count() > 0) {
