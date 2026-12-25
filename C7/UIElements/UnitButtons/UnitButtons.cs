@@ -166,10 +166,11 @@ public partial class UnitButtons : VBoxContainer {
 	private Button more;
 	private const string Convoy = "Convoy";
 
-	// Five context-sensitive shortcuts and one fixed place for the remaining
-	// orders. Keep destructive and automated actions off the first row.
+	// Five context-sensitive shortcuts. Keep Explore beside Move even
+	// when the unit also has transport or combat orders.
 	private static readonly string[] shortcuts = [
-		C7Action.UnitGoto, Convoy, C7Action.UnitBuildCity, C7Action.UnitBuildRoad, C7Action.UnitBuildRailroad,
+		C7Action.UnitGoto, C7Action.UnitExplore, Convoy, C7Action.UnitBuildCity,
+		C7Action.UnitBuildRoad, C7Action.UnitBuildRailroad,
 		C7Action.UnitBuildMine, C7Action.UnitIrrigate, C7Action.UnitBombard, C7Action.UnitBombing,
 		C7Action.UnitRecon, C7Action.UnitLoad, C7Action.UnitUnload, C7Action.UnitWait,
 		C7Action.UnitFortify, C7Action.UnitHold, C7Action.UnitSentry
