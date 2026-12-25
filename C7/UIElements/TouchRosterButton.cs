@@ -41,6 +41,22 @@ public partial class TouchRosterButton : Button {
 			else if (cities) TouchCityMenu.ShowCities(game, bookmark);
 			else TouchRosterMenu.ShowRoster(game);
 		};
+		if (atlas) {
+			var box = new Button {
+				Name = "AreaSelect", Text = Tr("Box select"), Position = new(98, 0),
+				Size = new(92, 48), FocusMode = FocusModeEnum.None
+			};
+			foreach (string state in new[] { "normal", "hover", "pressed" }) {
+				box.AddThemeStyleboxOverride(state, GetThemeStylebox(state));
+				box.AddThemeColorOverride(state == "normal" ? "font_color" : $"font_{state}_color", new Color("443319"));
+			}
+			box.AddThemeFontSizeOverride("font_size", 14);
+			box.Pressed += () => {
+				if (game.CanInspectMap && !GetTree().HasGroup("touch_order_menu"))
+					game.GetNode("CanvasLayer").AddChild(new TouchAreaPicker(game));
+			};
+			AddChild(box);
+		}
 		if (!atlas && !cities) {
 			stopExplore = new Button {
 				Name = "StopExploration", Position = new Vector2(0, -56), Size = new Vector2(275, 48),

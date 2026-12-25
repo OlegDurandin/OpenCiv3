@@ -459,6 +459,27 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.False(EngineStorage.HasPendingMessagesToUI());
 	}
 
+	[Fact]
+	public void AreaOrdersValidateEveryOriginBeforeApplying() {
+		var a = Spawn();
+		var b = game.SpawnUnit(player, a.unitType, middle);
+		b.OnBeginTurn();
+		Assert.False(TouchSquad.ApplyArea(player, [(a, start), (b, goal)], UnitAction.Hold));
+		Assert.False(TouchSquad.ApplyArea(player, [(a, start), (b, middle)], UnitAction.Automate));
+		Assert.True(a.CanBeActive());
+		Assert.True(TouchSquad.ApplyArea(player, [(a, start), (b, middle)], UnitAction.Hold));
+		Assert.False(a.movementPoints.canMove);
+		Assert.False(b.movementPoints.canMove);
+	}
+
+	[Fact]
+	public void AreaSelectionIncludesWrappedCopiesOnlyWhenVisible() {
+		Assert.True(TouchSquad.InRange(-5, 90, 100, 100));
+		Assert.True(TouchSquad.InRange(205, 5, 20, 100));
+		Assert.False(TouchSquad.InRange(205, 6, 20, 100));
+		Assert.False(TouchSquad.InRange(-5, 90, 100, 0));
+	}
+
 	private MapUnit Spawn(string name = "Warrior") {
 		game.SpawnUnit(player, game.unitPrototypes.First(p => p.name == name), start);
 		var unit = player.units.Last();

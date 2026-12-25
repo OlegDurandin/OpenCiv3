@@ -4392,3 +4392,18 @@ msgstr "Основан город {0}"
 
 msgid "Unrest in {0}"
 msgstr "Волнения в городе {0}"
+
+msgid "Box select"
+msgstr "Рамка"
+
+msgid "Drag a box around ready units"
+msgstr "Обведите рамкой готовые к приказам отряды"
+
+msgid "No ready units. Draw another box."
+msgstr "Нет готовых отрядов. Выделите другую область."
+
+msgid "Selected units · {0}/{1}"
+msgstr "Выбрано отрядов · {0}/{1}"
+
+msgid "Group orders"
+msgstr "Приказы группе"
