@@ -240,6 +240,7 @@ public partial class Game : Node {
 		try {
 			await InitializeGame();
 			await StartGame();
+			if (TouchUI.Enabled) GetNode("CanvasLayer").AddChild(new TouchPencil(this));
 		} catch (Exception ex) {
 			errorOnLoad = true;
 			string message = ex.Message;

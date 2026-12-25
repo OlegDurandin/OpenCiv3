@@ -45,4 +45,5 @@ scene_key=UIApplicationSceneManifest.UISceneConfigurations.UIWindowSceneSessionR
 test "$(plutil -extract "$scene_key" raw -o - "$app/Info.plist")" = OpenCiv3SceneDelegate
 # The managed UI finds the Pencil bridge by name at runtime.
 nm -gjU "$app/OpenCiv3" | grep -Fx '_OpenCiv3PencilHover' >/dev/null
+nm -gjU "$app/OpenCiv3" | grep -Fx '_OpenCiv3PencilAction' >/dev/null
 echo "Unsigned build: $app"

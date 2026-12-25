@@ -275,22 +275,7 @@ public partial class Game {
 				ShowTouchOrder(Tr(CurrentlySelectedUnit.CanAttackThisTurn() ? "Cannot attack this target" : "Already attacked this turn"));
 				return;
 			}
-			string opponent = null;
-			if (IsMapUnitValid(preview.Defender)) {
-				var defender = preview.Defender;
-				opponent = defender.GetDisplayName();
-				if (defender.IsCombatUnit())
-					opponent += "  ·  " + TrFormat("HP {0}/{1}", defender.CombatHitPoints(), defender.CombatMaxHitPoints());
-			}
-			string forecast = preview.WinChance is double chance
-				? TrFormat("Victory chance: {0}", chance switch {
-					> 0 and < 0.01 => "< 1%",
-					> 0.99 and < 1 => "> 99%",
-					_ => $"{System.Math.Round(chance * 100)}%"
-				})
-				: Tr("No combat defender");
-			if (gotoInfo.intent == Intent.WarDeclaration)
-				forecast += "\n" + Tr("Requires declaring war");
+			var (opponent, forecast) = FormatAttackPreview(preview, gotoInfo.intent == Intent.WarDeclaration);
 			ShowTouchOrder(forecast, Tr("Attack"), tile, opponent);
 			return;
 		}
@@ -300,6 +285,26 @@ public partial class Game {
 			_ => Tr("Move")
 		};
 		ShowTouchOrder(TrPlural("{0} turn", "{0} turns", gotoInfo.moveCost), action, tile);
+	}
+
+	private (string opponent, string forecast) FormatAttackPreview(AttackPreview preview, bool declareWar) {
+		string opponent = null;
+		if (IsMapUnitValid(preview.Defender)) {
+			var defender = preview.Defender;
+			opponent = defender.GetDisplayName();
+			if (defender.IsCombatUnit())
+				opponent += "  ·  " + TrFormat("HP {0}/{1}", defender.CombatHitPoints(), defender.CombatMaxHitPoints());
+		}
+		string forecast = preview.WinChance is double chance
+			? TrFormat("Victory chance: {0}", chance switch {
+				> 0 and < 0.01 => "< 1%",
+				> 0.99 and < 1 => "> 99%",
+				_ => $"{System.Math.Round(chance * 100)}%"
+			})
+			: Tr("No combat defender");
+		if (declareWar)
+			forecast += "\n" + Tr("Requires declaring war");
+		return (opponent, forecast);
 	}
 
 	private string MissionName() => Tr(C7Action.ToTooltip(C7Action.ToActionString(bombardInfo.mission)) ?? "Bombard");

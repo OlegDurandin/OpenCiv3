@@ -15,6 +15,7 @@ public partial class TechBox : TextureButton {
 	private int smallFontSize = 11;
 
 	private Label techNameLabel;
+	internal string PencilSummary { get; private set; }
 
 	private int queueNumber;
 
@@ -110,6 +111,10 @@ public partial class TechBox : TextureButton {
 		};
 
 		TooltipText = techName + "\n" + Tr("Right-click for technology details");
+		if (TouchUI.Enabled) {
+			AddToGroup("pencil_tech");
+			PencilSummary = CodexCatalog.TechnologySummary(techName, tech, effects);
+		}
 		this.MouseEntered += ShowTooltip;
 		this.MouseExited += UpdateLabelTheme;
 

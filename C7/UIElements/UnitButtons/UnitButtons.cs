@@ -40,17 +40,19 @@ public partial class UnitButtons : VBoxContainer {
 	private bool targeting;
 	private nint pencilHover;
 
-	// The iPad host reports hover only. It never injects a tap, changes the
-	// pointer position, or issues orders. Older exports can still use holds.
-	private unsafe bool TryPencilPosition(out Vector2 point) {
+	// Hover never injects taps or changes the pointer position.
+	internal bool TryPencilPosition(out Vector2 point) => ReadPencil(pencilHover, out point) != 0;
+
+	internal unsafe int ReadPencil(nint source, out Vector2 point) {
 		point = default;
-		if (pencilHover == 0) return false;
+		if (source == 0) return 0;
 		float x, y;
-		var read = (delegate* unmanaged[Cdecl]<float*, float*, int>)pencilHover;
-		if (read(&x, &y) == 0) return false;
+		var read = (delegate* unmanaged[Cdecl]<float*, float*, int>)source;
+		int result = read(&x, &y);
+		if (result == 0) return 0;
 		Vector2 pixels = new Vector2(x, y) * GetWindow().Size;
 		point = GetViewport().GetScreenTransform().AffineInverse() * pixels;
-		return true;
+		return result;
 	}
 
 	private void EndHold() {

@@ -19,6 +19,7 @@ internal sealed class MapGesture {
 	private bool moved;
 	private bool canRoute;
 	internal bool IsRouting { get; private set; }
+	internal bool HasContacts => contacts.Count != 0;
 	internal Vector2 RoutePoint { get; private set; }
 
 	// A stationary finger keeps scrolling. Ease in at the inner edge and

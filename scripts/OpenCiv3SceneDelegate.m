@@ -4,6 +4,8 @@
 // mouse motion: doing so can pan the map or change a pending destination.
 static BOOL hovering;
 static CGPoint pencilPosition;
+static int pendingAction;
+static CGPoint actionPosition;
 
 __attribute__((visibility("default"), used))
 int OpenCiv3PencilHover(float *x, float *y) {
@@ -13,11 +15,22 @@ int OpenCiv3PencilHover(float *x, float *y) {
     return 1;
 }
 
+// Consume once. A squeeze can arrive after the tip leaves hover range.
+__attribute__((visibility("default"), used))
+int OpenCiv3PencilAction(float *x, float *y) {
+    int action = pendingAction;
+    pendingAction = 0;
+    *x = (float)actionPosition.x;
+    *y = (float)actionPosition.y;
+    return action;
+}
+
 // Godot 4.4 owns a single window and initializes the renderer in its app
 // delegate. Attach that same window to UIKit's scene, including on reconnect.
-@interface OpenCiv3SceneDelegate : UIResponder <UIWindowSceneDelegate>
+@interface OpenCiv3SceneDelegate : UIResponder <UIWindowSceneDelegate, UIPencilInteractionDelegate>
 @property(nonatomic, strong) UIWindow *window;
 @property(nonatomic, strong) UIHoverGestureRecognizer *pencil;
+@property(nonatomic, strong) UIPencilInteraction *pencilActions;
 @end
 
 @implementation OpenCiv3SceneDelegate
@@ -32,11 +45,44 @@ int OpenCiv3PencilHover(float *x, float *y) {
     [self.window makeKeyAndVisible];
 
     hovering = NO;
+    pendingAction = 0;
+    [self.pencilActions.view removeInteraction:self.pencilActions];
+    self.pencilActions = [[UIPencilInteraction alloc] init];
+    self.pencilActions.delegate = self;
+    [self.window addInteraction:self.pencilActions];
     [self.pencil.view removeGestureRecognizer:self.pencil];
     self.pencil = [[UIHoverGestureRecognizer alloc] initWithTarget:self action:@selector(pencilMoved:)];
     self.pencil.allowedTouchTypes = @[@(UITouchTypePencil)];
     self.pencil.cancelsTouchesInView = NO;
     [self.window addGestureRecognizer:self.pencil];
+}
+
+- (void)pencilInteractionDidTap:(UIPencilInteraction *)interaction {
+    if (UIPencilInteraction.preferredTapAction != UIPencilPreferredActionIgnore) pendingAction = 1;
+}
+
+- (void)pencilInteraction:(UIPencilInteraction *)interaction didReceiveTap:(UIPencilInteractionTap *)tap
+        API_AVAILABLE(ios(17.5)) {
+    [self pencilInteractionDidTap:interaction];
+}
+
+- (void)pencilInteraction:(UIPencilInteraction *)interaction didReceiveSqueeze:(UIPencilInteractionSqueeze *)squeeze
+        API_AVAILABLE(ios(17.5)) {
+    if (squeeze.phase != UIPencilInteractionPhaseEnded ||
+        UIPencilInteraction.preferredSqueezeAction == UIPencilPreferredActionIgnore) return;
+    if (squeeze.hoverPose) {
+        CGRect bounds = self.window.bounds;
+        CGPoint point = squeeze.hoverPose.location;
+        if (!CGRectContainsPoint(bounds, point)) return;
+        actionPosition = CGPointMake((point.x - CGRectGetMinX(bounds)) / CGRectGetWidth(bounds),
+                                     (point.y - CGRectGetMinY(bounds)) / CGRectGetHeight(bounds));
+    } else if (hovering) {
+        actionPosition = pencilPosition;
+    } else {
+        pendingAction = 3; // No tip location. Inspect the selected unit.
+        return;
+    }
+    pendingAction = 2;
 }
 
 - (void)pencilMoved:(UIHoverGestureRecognizer *)gesture {
@@ -52,6 +98,9 @@ int OpenCiv3PencilHover(float *x, float *y) {
 
 - (void)sceneDidDisconnect:(UIScene *)scene {
     hovering = NO;
+    pendingAction = 0;
+    [self.pencilActions.view removeInteraction:self.pencilActions];
+    self.pencilActions = nil;
     [self.window removeGestureRecognizer:self.pencil];
     self.pencil = nil;
 }
@@ -65,6 +114,7 @@ int OpenCiv3PencilHover(float *x, float *y) {
 
 - (void)sceneWillResignActive:(UIScene *)scene {
     hovering = NO;
+    pendingAction = 0;
     UIApplication *app = UIApplication.sharedApplication;
     [app.delegate applicationWillResignActive:app];
 }

@@ -244,6 +244,16 @@ public static class CodexCatalog {
 		return articles;
 	}
 
+	internal static string TechnologySummary(string title, Tech tech, TechEffects effects) {
+		var article = new CodexArticle { Links = new TechnologyLinks() };
+		article.StatLines.Add(title);
+		AddTechnologyEffects(article, tech, effects);
+		article.StatLines.AddRange(article.Links.Summary);
+		if (tech.Prerequisites.Count > 0)
+			article.StatLines.Add(TrFormat("Prerequisites: {0}", Join(tech.Prerequisites.Select(t => TrName(t.Name)))));
+		return string.Join("\n", article.StatLines);
+	}
+
 	private static void AddTechnologyEffects(CodexArticle article, Tech tech, TechEffects effects) {
 		void Group(string format, IEnumerable<CodexUnlock> unlocks) {
 			var items = unlocks.ToList();

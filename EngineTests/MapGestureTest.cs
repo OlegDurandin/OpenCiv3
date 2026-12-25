@@ -6,6 +6,24 @@ namespace EngineTests;
 
 public class MapGestureTest {
 	[Fact]
+	public void PencilInspectionWaitsForAllMapContactsAndCancelDiscardsReleases() {
+		var gesture = new MapGesture();
+		Assert.False(gesture.HasContacts);
+		gesture.Begin(1, Vector2.Zero, 0);
+		gesture.Begin(2, Vector2.One, 10);
+		gesture.End(2, Vector2.One, 20, false);
+		Assert.True(gesture.HasContacts);
+		gesture.End(1, Vector2.Zero, 30, false);
+		Assert.False(gesture.HasContacts);
+		gesture.Begin(3, Vector2.Zero, 50, true);
+		gesture.Drag(3, new(80, 0), 400);
+		Assert.True(gesture.IsRouting);
+		gesture.Cancel();
+		Assert.False(gesture.HasContacts);
+		Assert.Equal(MapGesture.Command.None, gesture.End(3, new(80, 0), 450, false));
+	}
+
+	[Fact]
 	public void OnlyAnActiveRouteScrollsAndTheEdgeControlsSpeed() {
 		var gesture = new MapGesture();
 		var size = new Vector2(1152, 768);
