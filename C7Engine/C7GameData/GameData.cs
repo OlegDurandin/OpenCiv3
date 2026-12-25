@@ -197,6 +197,9 @@ namespace C7GameData {
 		// popGoodyHuts: whether huts now inside a civ's borders are consumed,
 		// which shouldn't happen when merely loading a game.
 		public void UpdateTileOwners(bool popGoodyHuts = true) {
+			// A border sweep changes claims, but not terrain or units. Remember
+			// discoveries separately for each side of a disputed border.
+			Dictionary<Player, HashSet<Tile>> observed = OperatingSystem.IsIOS() ? new() : null;
 			foreach (City city in cities) {
 				if (city.residents.Count == 0) {
 					continue; // skip destroyed cities
@@ -209,12 +212,18 @@ namespace C7GameData {
 					// that conflict.
 					if (t.owningCity != null && ResolveTileOwnershipConflict(t.owningCity, city, t, out City winnerCity)) {
 						t.owningCity = winnerCity;
-						t.owningCity.owner.tileKnowledge.AddTileToKnown(t, recomputeActiveTiles: false);
-						continue;
+					} else {
+						t.owningCity = city;
 					}
 
-					t.owningCity = city;
-					t.owningCity.owner.tileKnowledge.AddTileToKnown(t, recomputeActiveTiles: false);
+					var owner = t.owningCity.owner;
+					if (observed == null) {
+						owner.tileKnowledge.AddTileToKnown(t, recomputeActiveTiles: false);
+					} else {
+						if (!observed.TryGetValue(owner, out var seen))
+							observed.Add(owner, seen = new());
+						owner.tileKnowledge.ObserveBorder(t, seen);
+					}
 				}
 			}
 

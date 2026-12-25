@@ -38,11 +38,13 @@ namespace C7Engine {
 			public bool Overextended(int support) => support > 0 && 2 * support >= Available;
 		}
 
-		public static IProducible Choose(City city, Player player) {
+		public static IProducible Choose(City city, Player player) => Choose(city, player, null);
+
+		internal static IProducible Choose(City city, Player player, SettlerLocationAI.WaitingSettlers sites) {
 			List<IProducible> options = city.ListProductionOptions(EngineStorage.gameData).ToList();
 			if (options.Count == 0)
 				return null;
-			ProducibleStats stats = CalculateStats(city, options);
+			ProducibleStats stats = CalculateStats(city, options, sites);
 
 			IProducible best = null;
 			float bestScore = int.MinValue;
@@ -694,7 +696,7 @@ namespace C7Engine {
 			return 0;
 		}
 
-		private static ProducibleStats CalculateStats(City city, List<IProducible> options) {
+		private static ProducibleStats CalculateStats(City city, List<IProducible> options, SettlerLocationAI.WaitingSettlers sites = null) {
 			// Each city competes for the same free slots. Count active orders
 			// elsewhere and one candidate here, never the order it replaces.
 			var player = city.owner;
@@ -703,7 +705,7 @@ namespace C7Engine {
 				role = DomesticAI.RoleFor(city),
 				victory = VictoryPlan.Evaluate(player, EngineStorage.gameData),
 				projectedSupport = player.TotalUnitsAllowedUnitsAndSupportCostRaw(player.government, recruits).Item3,
-				numberOfReachableOpenCitySpots = NumberOfReachableOpenCitySpots(city),
+				numberOfReachableOpenCitySpots = NumberOfReachableOpenCitySpots(city, sites),
 				budget = city.owner.AggregateFlows(),
 			};
 			// Beakers from libraries and scientists cannot pay for troops.
@@ -754,13 +756,14 @@ namespace C7Engine {
 		internal static bool ConsiderExpedition(City city, int? openSpots = null) =>
 			(openSpots ?? NumberOfReachableOpenCitySpots(city)) <= 2 * city.owner.cities.Count;
 
-		private static int NumberOfReachableOpenCitySpots(City city) {
+		internal static int NumberOfReachableOpenCitySpots(City city, SettlerLocationAI.WaitingSettlers sites = null) {
 			int result = 0;
 
 			// Note: GetScoredSettlerCandidates already excludes tiles with
 			// settlers moving towards them.
-			Dictionary<Tile, float> scoredLocations = SettlerLocationAI.GetScoredSettlerCandidates(city.location, city.owner);
-			bool ipadAI = OperatingSystem.IsIOS() && !city.owner.isHuman;
+			Dictionary<Tile, float> scoredLocations = sites?.Available(city.location).ToDictionary()
+				?? SettlerLocationAI.GetScoredSettlerCandidates(city.location, city.owner);
+			bool ipadAI = sites != null || OperatingSystem.IsIOS() && !city.owner.isHuman;
 			List<KeyValuePair<Tile, float>> orderedScores = scoredLocations.OrderByDescending(t => t.Value).ToList();
 
 			foreach ((Tile tile, float score) in orderedScores) {

@@ -75,6 +75,24 @@ public class InstallationsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void IpadOverlappingBordersKeepDiscoveryOrderAndRadarSight() {
+		var reference = new TileKnowledge(human);
+		var batched = new TileKnowledge(human);
+		var seen = new System.Collections.Generic.HashSet<Tile>();
+		Spawn(human, "Warrior", home.location).unitType.hasRadar = true;
+		var claims = home.GetTilesWithinBorders();
+		foreach (var tile in claims.Concat(claims.AsEnumerable().Reverse())) {
+			reference.AddTileToKnown(tile, false);
+			batched.ObserveBorder(tile, seen);
+		}
+		Assert.Equal(reference.knownTiles.ToList(), batched.knownTiles.ToList());
+		Assert.Equal(reference.borderTiles.ToList(), batched.borderTiles.ToList());
+		Assert.Equal(reference.KnownTerrainImprovements.Keys.ToList(), batched.KnownTerrainImprovements.Keys.ToList());
+		foreach (var (id, improvements) in reference.KnownTerrainImprovements)
+			Assert.Equal(improvements.ToList(), batched.KnownTerrainImprovements[id].ToList());
+	}
+
+	[Fact]
 	public void IPadMovesShareSightScansButDiscoverTilesAndRefreshOnDemand() {
 		var sight = rival.tileKnowledge;
 		var first = Neutral(6);

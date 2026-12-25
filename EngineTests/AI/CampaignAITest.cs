@@ -167,11 +167,20 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		known.Clear();
 		known.UnionWith(game.map.tiles.Where(t => t.continent == home.location.continent));
 		var waiting = new SettlerLocationAI.WaitingSettlers(us);
+		void CheckOrders(City city) {
+			var fresh = new SettlerLocationAI.WaitingSettlers(us);
+			Assert.Equal(fresh.Available(city.location).ToList(), waiting.Available(city.location).ToList());
+			Assert.Equal(ChooseProducible.NumberOfReachableOpenCitySpots(city, fresh),
+				ChooseProducible.NumberOfReachableOpenCitySpots(city, waiting));
+		}
+		CheckOrders(home);
 		Tile best = SettlerLocationAI.FindSettlerLocation(home.location, us);
 		Assert.NotSame(Tile.NONE, best);
 		Assert.Same(best, waiting.Find(home.location));
 		var plan = new SettlerAI(new SettlerAIData { destination = best });
 		first.currentAI = plan;
+		CheckOrders(rear);
+		Assert.DoesNotContain(waiting.Available(home.location), pair => pair.Key == best);
 		Assert.True(plan.WaitsForEscort(first));
 		Assert.NotSame(best, waiting.Find(home.location));
 		Assert.Same(SettlerLocationAI.FindSettlerLocation(rear.location, us), waiting.Find(rear.location));
@@ -179,6 +188,7 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		plan.data.escort = second;
 		Assert.False(plan.WaitsForEscort(first));
 		first.currentAI = null;
+		CheckOrders(home);
 		Assert.Same(best, waiting.Find(home.location));
 		known.Clear();
 		Assert.Same(Tile.NONE, waiting.Find(home.location));

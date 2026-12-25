@@ -60,6 +60,19 @@ namespace C7GameData {
 			}
 		}
 
+		internal void ObserveBorder(Tile location, HashSet<Tile> seen) {
+			knownTiles.Add(location);
+			borderTiles.Remove(location);
+			// Keep the normal line of sight for sentries, radar and outposts.
+			if (_player.HasUnitsOnTile(location) || location.IsOutpostOf(_player)) {
+				foreach (var tile in GetTilesVisibleFrom(location))
+					if (seen.Add(tile)) Discover(tile);
+			} else if (location.IsOwnedByPlayer(_player)) {
+				foreach (var tile in location.neighbors.Values)
+					if (seen.Add(tile)) Discover(tile);
+			}
+		}
+
 		public void AddTileToKnown(Tile location, bool recomputeActiveTiles) {
 			knownTiles.Add(location);
 			borderTiles.Remove(location);
@@ -79,26 +92,22 @@ namespace C7GameData {
 			// 	System.Console.WriteLine($"10k runs took: {stopwatch.ElapsedMilliseconds} milliseconds");
 			// }
 
-			foreach (Tile t in GetTilesVisibleFrom(location)) {
-				knownTiles.Add(t);
-				borderTiles.Remove(t);
-
-				TileSeen(t);
-
-				foreach (Tile border in t.neighbors.Values) {
-					if (border == Tile.NONE) {
-						continue;
-					}
-					if (!knownTiles.Contains(border)) {
-						borderTiles.Add(border);
-					}
-				}
-			}
+			foreach (Tile t in GetTilesVisibleFrom(location))
+				Discover(t);
 
 			if (recomputeActiveTiles) {
 				if (batchingMoves) sightPending = true;
 				else RecomputeActiveTiles();
 			}
+		}
+
+		private void Discover(Tile tile) {
+			knownTiles.Add(tile);
+			borderTiles.Remove(tile);
+			TileSeen(tile);
+			foreach (Tile border in tile.neighbors.Values)
+				if (border != Tile.NONE && !knownTiles.Contains(border))
+					borderTiles.Add(border);
 		}
 
 		// Learns the given tiles from another civ's map, with the terrain

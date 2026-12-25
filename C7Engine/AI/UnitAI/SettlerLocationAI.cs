@@ -54,7 +54,7 @@ namespace C7Engine {
 			private readonly Dictionary<int, Dictionary<Tile, float>> continents = new();
 			private int knownCount;
 
-			internal Tile Find(Tile start, HashSet<Tile> reachable = null) {
+			internal IEnumerable<KeyValuePair<Tile, float>> Available(Tile start, HashSet<Tile> reachable = null) {
 				var known = player.tileKnowledge.knownTiles;
 				if (knownCount != known.Count) {
 					continents.Clear();
@@ -69,12 +69,18 @@ namespace C7Engine {
 				// Recheck reservations in discovery order for every unit. A new
 				// order can reserve a site or release a previous landing target.
 				var reserved = ReservedSites(player.units.FindAll(u => u.unitType.isSettler));
-				Tile best = Tile.NONE;
-				float highest = 0;
 				foreach (var (site, value) in scores) {
 					if (reserved.Contains(site) || reachable != null && !reachable.Contains(site)
 							|| site.OwningPlayer() is Player owner && owner != player) continue;
 					float score = AdjustForDistance(start, site, player, value);
+					if (score > 0) yield return new(site, score);
+				}
+			}
+
+			internal Tile Find(Tile start, HashSet<Tile> reachable = null) {
+				Tile best = Tile.NONE;
+				float highest = 0;
+				foreach (var (site, score) in Available(start, reachable)) {
 					if (score > highest) {
 						best = site;
 						highest = score;

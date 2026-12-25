@@ -49,11 +49,14 @@ internal static class IosSettlement {
 	// advanced orders, queued projects and the shields already invested.
 	internal static void ReviewOrders(Player player) {
 		if (player.isHuman || player.isBarbarians) return;
+		// Changing build orders cannot change the terrain. Discard these
+		// scores at the end of the review, before any city or unit moves.
+		SettlerLocationAI.WaitingSettlers sites = null;
 		foreach (var city in player.cities.Where(c => c.itemBeingProduced is UnitPrototype { isSettler: true }
 				&& c.ProductionQueue.Count == 0).OrderBy(c => c.shieldsStored)) {
 			if (HasCapacity(city, int.MaxValue)) continue;
 			// Normal scoring still permits a prepared overseas expedition.
-			if (ChooseProducible.Choose(city, player) is { } replacement)
+			if (ChooseProducible.Choose(city, player, sites ??= new(player)) is { } replacement)
 				city.SetItemBeingProduced(replacement);
 		}
 	}
