@@ -12,6 +12,7 @@ public partial class UnitLayer : LooseLayer {
 	private ImageTexture unitMovementIndicators;
 	private readonly UniqueUnitSprites uniqueSprites = new();
 	private bool useDetailedUnits;
+	private readonly List<MapUnit> touchUnits = TouchUI.Enabled ? new() : null;
 
 	// The unit animations, effect animations, and cursor are all drawn as children attached to the looseView but aren't created and attached in
 	// any particular order so we must use the ZIndex property to ensure they're properly layered.
@@ -291,6 +292,7 @@ public partial class UnitLayer : LooseLayer {
 				break;
 			}
 
+			if (touchUnits != null && TouchMapRefresh.SameDefense(u, bestDefender)) continue;
 			if (u.HasPriorityAsDefender(bestDefender, currentlySelectedUnit))
 				bestDefender = u;
 		}
@@ -338,7 +340,17 @@ public partial class UnitLayer : LooseLayer {
 
 		// Invisible units (submarines) are only drawn when the player can see them.
 		Player viewer = looseView.mapView.game.controller;
-		List<MapUnit> visibleUnits = gameData.revealMap ? tile.unitsOnTile : tile.UnitsVisibleTo(viewer);
+		List<MapUnit> visibleUnits = tile.unitsOnTile;
+		if (!gameData.revealMap) {
+			if (touchUnits != null) {
+				touchUnits.Clear();
+				foreach (var candidate in visibleUnits)
+					if (candidate.IsVisibleTo(viewer)) touchUnits.Add(candidate);
+				visibleUnits = touchUnits;
+			} else {
+				visibleUnits = tile.UnitsVisibleTo(viewer);
+			}
+		}
 		if (visibleUnits.Count == 0) {
 			return;
 		}

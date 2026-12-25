@@ -297,6 +297,44 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void OnlyIdenticalGarrisonDefendersBypassComparison() {
+		var first = Spawn();
+		var second = Spawn();
+		var attacker = Spawn("Archer");
+		Assert.True(TouchMapRefresh.SameDefense(first, first));
+		Assert.True(TouchMapRefresh.SameDefense(first, second));
+		Assert.False(second.HasPriorityAsDefender(first, attacker));
+		Assert.False(TouchMapRefresh.SameDefense(first, attacker));
+		second.hitPointsRemaining--;
+		Assert.False(TouchMapRefresh.SameDefense(first, second));
+		second.hitPointsRemaining++;
+		second.isFortified = true;
+		Assert.False(TouchMapRefresh.SameDefense(first, second));
+		Assert.False(TouchMapRefresh.SameDefense(Spawn("Army"), Spawn("Army")));
+	}
+
+	[Fact]
+	public void PanningRepositionsCitiesWithoutRecomputingTheirYields() {
+		var refresh = new TouchMapRefresh();
+		int Tick(int left, bool city = false) {
+			refresh.Update(new(left, 1, left + 20, 20, 30, false), game, player, false, null, city, .11);
+			return refresh.CityRevision;
+		}
+		int first = Tick(1);
+		for (int x = 2; x <= 5; x++) Assert.Equal(first, Tick(x));
+		Assert.True(Tick(6) > first);
+		int entered = Tick(6, true);
+		Assert.True(Tick(6, true) > entered);
+		int back = Tick(6);
+		Assert.Equal(back, Tick(7));
+		game.turn++;
+		Assert.True(Tick(7) > back);
+		int turn = refresh.CityRevision;
+		refresh.Invalidate();
+		Assert.True(Tick(7) > turn);
+	}
+
+	[Fact]
 	public void ForeignNoticesDoNotDelayTheTurnOrConsumePrompts() {
 		EngineStorage.messagesToUI.Clear();
 		var other = game.players.First(p => !p.isHuman);

@@ -25,6 +25,16 @@ public partial class CityScene : Node2D {
 	public Player Owner { get; }
 	private CityGraphicsDetails cachedDetails;
 	private Vector2I tileCenter;
+	private (int Revision, string Name, IProducible Item, int Size, int Food, int Shields, bool Capital, bool Disorder) lastDisplay;
+
+	internal void RefreshTouch(int revision, Vector2I center) {
+		var display = (revision, city.name, city.itemBeingProduced, city.residents.Count,
+			city.foodStored, city.shieldsStored, city.IsCapital(), city.isInCivilDisorder);
+		if (lastDisplay == display && center == tileCenter) return;
+		lastDisplay = display;
+		SetTileCenter(center);
+		_Draw();
+	}
 
 	private AnimatedSprite2D disorderSprite;
 	private static SpriteFrames disorderFrames = TextureLoader.LoadAnimation("animations.disorder", "disorder");

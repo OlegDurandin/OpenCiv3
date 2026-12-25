@@ -14,13 +14,29 @@ internal sealed class TouchMapRefresh {
 	private Tile inspection;
 	private bool showingCity;
 	private double remaining;
+	private double cityRemaining;
+	internal int CityRevision { get; private set; }
 
-	internal void Invalidate() => remaining = 0;
+	internal void Invalidate() => remaining = cityRemaining = 0;
+
+	// A tied defender never replaces the first. Only skip identical
+	// garrison comparisons after selection and animation priority checks.
+	internal static bool SameDefense(MapUnit a, MapUnit b) =>
+		a == b || (a.owner == b.owner && a.unitType == b.unitType && a.location == b.location
+			&& a.hitPointsRemaining == b.hitPointsRemaining && a.isFortified == b.isFortified
+			&& a.loadedOnUnitId == null && b.loadedOnUnitId == null && !a.IsArmy());
 
 	internal Changes Update(Window window, GameData data, Player player, bool grid, Tile inspected, bool city, double delta) {
 		bool moved = previous != window;
 		previous = window;
 		var next = (data.turn, data.cities.Count, player.knownTechs.Count, grid, data.showGridCoordinates);
+		// Moving the camera changes positions, not city yields. Keep the
+		// fallback independent of panning so a long gesture can't starve it.
+		cityRemaining -= delta;
+		if (cityRemaining <= 0 || terrain != next || city || showingCity) {
+			CityRevision++;
+			cityRemaining = 0.5;
+		}
 		remaining -= delta;
 		// Workers can finish an improvement without a dedicated UI message.
 		bool repaint = moved || terrain != next || remaining <= 0;

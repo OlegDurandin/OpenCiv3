@@ -55,6 +55,7 @@ public partial class MapView : Node2D {
 	private LooseView terrainView, fogOfWarView, tileAssignmentView;
 
 	internal void InvalidateTerrain() => touchRefresh?.Invalidate();
+	internal int CityRevision => touchRefresh.CityRevision;
 
 	public ViewMode ViewMode { get; private set; } = ViewMode.Game;
 

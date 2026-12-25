@@ -104,7 +104,12 @@ public partial class CityLabelScene : Node2D {
 		popSizeLabel.Theme = popSizeTheme;
 
 		ApplyStyles();
+		// Text changes can finish layout after the redraw that requested it.
+		if (TouchUI.Enabled) labelPanel.Resized += CenterLabel;
 	}
+
+	private void CenterLabel() =>
+		labelPanel.Position = new Vector2(tileCenter.X - labelPanel.Size.X / 2, tileCenter.Y + 24);
 
 	private void SetupCenterPanel() {
 		centerContainer.AddChild(borderTop);
@@ -223,7 +228,7 @@ public partial class CityLabelScene : Node2D {
 		}
 		if (capitalPanel != null) capitalPanel.Visible = isCapital;
 
-		labelPanel.Position = new Vector2(tileCenter.X - labelPanel.Size.X / 2, tileCenter.Y + 24);
+		CenterLabel();
 
 		// Force the layout to recalculate
 		labelPanel.Size = Vector2.Zero;

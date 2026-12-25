@@ -54,8 +54,12 @@ public class CityLayer : LooseLayer {
 			citySceneLookup[city] = scene;
 		} else {
 			scene.Show();
-			scene.SetTileCenter(tileCenter2I);
-			scene._Draw();
+			if (looseView.mapView.TouchWindow != null) {
+				scene.RefreshTouch(looseView.mapView.CityRevision, tileCenter2I);
+			} else {
+				scene.SetTileCenter(tileCenter2I);
+				scene._Draw();
+			}
 
 			if (looseView.HasCityLabelToHideFromTileInfo(tile))
 				scene.HideLabel();
