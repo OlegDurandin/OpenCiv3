@@ -228,8 +228,7 @@ internal static class CampaignAI {
 		if (MissileAI.KnownNuclearPower(us, enemy))
 			opposition *= us.units.Any(u => u.unitType.nuclearWeapon) ? 1.25 : 1.75;
 		foreach (Player partner in game.GetKnownRivals(us)) {
-			if (partner != enemy && Treaties.Has(partner, enemy, DealSubType.MutualProtectionPact)
-				&& !Treaties.Has(partner, us, DealSubType.MutualProtectionPact) && !game.AreInLockedPeace(us, partner)) {
+			if (Treaties.WouldDefend(partner, enemy, us, game)) {
 				opposition += partner.CalculateMilitaryStrength();
 			}
 		}

@@ -72,6 +72,8 @@ public static class NuclearStrike {
 			attacker.DeclareWarOn(victim, gameData.turn);
 		}
 
+		Treaties.OnAttack(attacker, target.OwningPlayer(), target, gameData);
+
 		// Record the launch before interception. The permanent diplomatic
 		// penalty still applies only if the warhead actually detonates.
 		foreach (Player victim in victims) {

@@ -68,6 +68,7 @@ public partial class MapUnit {
 		// barbarians, in which case we'll just take some gold.
 		City city = tile.cityAtTile;
 		if (tile.HasCity() && !owner.IsAtPeaceWith(city.owner)) {
+			Treaties.OnAttack(owner, city.owner, tile, EngineStorage.gameData);
 			if (owner.isBarbarians) {
 				int goldTaken = RansackGold(city);
 				city.owner.gold -= goldTaken;
@@ -493,6 +494,7 @@ public partial class MapUnit {
 		if (Double.IsNaN(attackerOdds))
 			return result;
 
+		Treaties.OnAttack(attacker.owner, defender.owner, defender.location, EngineStorage.gameData);
 		attacker.hasAttackedThisTurn = true;
 		if (attacker.IsArmy())
 			attacker.SpendArmyMembersMoves();
@@ -679,6 +681,7 @@ public partial class MapUnit {
 
 		// Iterate over a copy: RemoveFromPlay mutates tile.unitsOnTile, which would otherwise break the enumeration.
 		foreach (MapUnit mu in tile.unitsOnTile.Where(u => !u.IsCombatUnit() && !u.owner.IsAtPeaceWith(attacker.owner)).ToList()) {
+			Treaties.OnAttack(attacker.owner, mu.owner, tile, EngineStorage.gameData);
 			// Await so each animation plays out, in order, before the unit is removed or changes hands.
 			await mu.animateAsync(canCapture ? MapUnit.AnimatedAction.CAPTURE : MapUnit.AnimatedAction.DEATH);
 

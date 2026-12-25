@@ -25,8 +25,7 @@ namespace C7GameData;
 //   one sooner breaks it (see Cancel).
 //   - Right of passage: each side's units pass freely through the other's
 //     territory and use its roads (see Player.CanMoveFreely).
-//   - Mutual protection pact: whoever declares war on one side is at war with
-//     both.
+//   - Mutual protection pact: an attack on home soil calls in the partner.
 //   - Military alliance against a third civ: both go to war with it. Making
 //     a separate peace with it breaks the alliance.
 //   - Trade embargo against a third civ: neither side trades luxuries or
@@ -357,22 +356,25 @@ public static class Treaties {
 		return new WarBreaches((truce ? 1 : 0) + (passage ? 1 : 0) + alliances + pacts, alliances, passage && sneakAttack);
 	}
 
-	// Those with a pact with the victim go to war with the aggressor.
-	public static void HonorPacts(Player aggressor, Player victim, GameData gameData) {
-		foreach (Player partner in gameData.players.ToList()) {
-			if (partner == aggressor || partner == victim || partner.defeated || partner.isBarbarians) {
+	// Campaign planning must count the same reinforcements an invasion
+	// will actually call up, even if the aggressor also has a pact.
+	internal static bool WouldDefend(Player partner, Player victim, Player aggressor, GameData game) =>
+		partner != victim && partner != aggressor && partner.isIncludedInGame
+		&& Has(partner, victim, DealSubType.MutualProtectionPact)
+		&& PlayerRelationship.TryGetRelationship(partner, aggressor, out var relation) && !relation.AtWar()
+		&& !game.AreInLockedPeace(partner, aggressor);
+
+	// A declaration alone cannot trigger a pact (or a chain of pacts).
+	// If both sides have one, the first home territory attacked decides.
+	// https://forums.civfanatics.com/threads/mutual-protection-pacts-turned-around.672816/
+	internal static void OnAttack(Player aggressor, Player victim, Tile tile, GameData gameData) {
+		if (gameData == null || victim == null || tile.OwningPlayer() != victim
+				|| !PlayerRelationship.TryGetRelationship(aggressor, victim, out var war) || !war.AtWar())
+			return;
+
+		foreach (Player partner in gameData.players) {
+			if (!WouldDefend(partner, victim, aggressor, gameData))
 				continue;
-			}
-			if (!Has(partner, victim, DealSubType.MutualProtectionPact) || PlayerRelationship.AtWar(partner, aggressor)) {
-				continue;
-			}
-			// A pact with both sides can't be honored.
-			if (Has(partner, aggressor, DealSubType.MutualProtectionPact) || gameData.AreInLockedPeace(partner, aggressor)) {
-				continue;
-			}
-			if (!partner.playerRelationships.ContainsKey(aggressor.id)) {
-				continue;
-			}
 			log.Information($"{partner} honors its pact with {victim} and declares war on {aggressor}");
 			partner.DeclareWarOn(aggressor, gameData.turn, honoringTreaty: true);
 			new MsgWarDeclarationNotification(partner, aggressor).send();

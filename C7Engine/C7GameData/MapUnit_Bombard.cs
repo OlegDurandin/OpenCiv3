@@ -99,6 +99,9 @@ namespace C7GameData {
 				return;
 			hasAttackedThisTurn = true;
 
+			Player victim = hasForeignCity ? tile.cityAtTile.owner : hasTargetUnit ? target.owner : tile.OwningPlayer();
+			Treaties.OnAttack(owner, victim, tile, EngineStorage.gameData);
+
 			// A plane flies to the target and may be met on the way (see
 			// AirDefense); either way the mission takes its turn.
 			if (IsAirUnit()) {
