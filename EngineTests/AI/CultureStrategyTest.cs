@@ -54,6 +54,51 @@ public class CultureStrategyTest : IClassFixture<SaveGameFixture>, System.IDispo
 	private Building SmallWonder => gameData.Buildings.First(b => b.isSmallWonder);
 
 	[Fact]
+	public void WonderRaceUsesKnownAdvancesButNotForeignProduction() {
+		var wonder = gameData.Buildings.First(b => b.IsGreatWonder() && b.requiredTech != null);
+		wonder.shieldCost = 10;
+		ai.EnsureRelationshipExists(rival);
+		rival.knownTechs.Remove(wonder.requiredTech.id);
+		Assert.Equal(int.MinValue, ChooseProducible.WonderBid(city, wonder, gameData));
+		gameData.SpawnUnit(ai, gameData.unitPrototypes.First(p => p.name == "Warrior"), city.location);
+		int alone = ChooseProducible.WonderBid(city, wonder, gameData);
+		Assert.True(alone > 0);
+		rival.knownTechs.Add(wonder.requiredTech.id);
+		int race = ChooseProducible.WonderBid(city, wonder, gameData);
+		Assert.True(race > alone);
+		rivalCity.SetItemBeingProduced(wonder);
+		rivalCity.SetStoredShields(8);
+		Assert.Equal(race, ChooseProducible.WonderBid(city, wonder, gameData));
+	}
+
+	[Fact]
+	public void SmallEmpiresAvoidParallelWondersUnlessNearlyFinished() {
+		gameData.SpawnUnit(ai, gameData.unitPrototypes.First(p => p.name == "Warrior"), city.location);
+		var wonder = GreatWonder;
+		wonder.shieldCost = 80;
+		var other = Found(ai, "Corinth");
+		other.SetItemBeingProduced(gameData.Buildings.First(b => b.IsGreatWonder() && b != wonder));
+		Assert.Equal(int.MinValue, ChooseProducible.WonderBid(city, wonder, gameData));
+		city.SetStoredShields(ai.ShieldCost(wonder) - 1);
+		Assert.True(ChooseProducible.WonderBid(city, wonder, gameData) > 0);
+	}
+
+	[Fact]
+	public void LostRaceKeepsShieldsAndRespectsGovernorRestrictions() {
+		ai.civilization.noWonders = true;
+		ai.civilization.noSmallWonders = true;
+		var wonder = GreatWonder;
+		city.SetItemBeingProduced(wonder);
+		city.SetStoredShields(30);
+		rivalCity.SetItemBeingProduced(wonder);
+		rivalCity.SetStoredShields(rival.ShieldCost(wonder));
+		rivalCity.HandleCityProduction(gameData);
+		Assert.NotNull(city.itemBeingProduced);
+		Assert.False(city.itemBeingProduced is Building b && (b.IsGreatWonder() || b.isSmallWonder));
+		Assert.Equal(30, city.shieldsStored);
+	}
+
+	[Fact]
 	public void TheConquestsGovernorsComeFromTheRuleset() {
 		Assert.True(fixture.ruleset.Civilizations.First(c => c.civilopediaEntry == "RACE_GREEKS").cultureOften);
 		Assert.False(fixture.ruleset.Civilizations.First(c => c.civilopediaEntry == "RACE_ZULU").cultureOften);

@@ -22,6 +22,7 @@ public static class CityTileAssignmentAI {
 				_ => 0
 			};
 			score += role switch {
+				CityRole.Growth => 30 * usefulFood,
 				CityRole.Production => 25 * Shields,
 				CityRole.Trade or CityRole.Research => 25 * Commerce,
 				_ => 0

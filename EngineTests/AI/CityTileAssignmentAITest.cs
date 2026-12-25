@@ -52,6 +52,23 @@ public class CityTileAssignmentAITest : MapBase {
 	}
 
 	[Fact]
+	public void PopulationLimitedOrderFavorsGrowthOnlyForAI() {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 5;
+		city.owner.isHuman = false;
+		tiles[0].overlayTerrainType.baseFoodProduction = 3;
+		tiles[1].overlayTerrainType.baseFoodProduction = 2;
+		tiles[1].overlayTerrainType.baseShieldProduction = 1;
+		AddWorker(city, tiles[1]);
+		city.SetItemBeingProduced(new UnitPrototype { populationCost = 1 });
+		Assert.Equal(CityRole.Growth, DomesticAI.RoleFor(city));
+		city.ReassignCitizens(game, true);
+		Assert.NotNull(tiles[0].personWorkingTile);
+		city.owner.isHuman = true;
+		Assert.Equal(CityRole.Balanced, DomesticAI.RoleFor(city));
+	}
+
+	[Fact]
 	public void GovernorValuesTheFoodProvidedByLocalBuildings() {
 		var (game, city, tiles) = MakeCity();
 		game.gameDifficulty.NumberOfCitizensBornContent = 2;
