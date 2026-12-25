@@ -111,6 +111,7 @@ namespace C7GameData {
 
 		// The last turns a unit was airlifted out of and into the city: one
 		// each way a turn (manual p.208). -1 for never.
+		public int? lastConquestTurn;
 		public int lastAirliftOutTurn = -1;
 		public int lastAirliftInTurn = -1;
 

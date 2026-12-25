@@ -4446,3 +4446,6 @@ msgstr "Защитный выстрел {0}"
 
 msgid "Bombard {0} · Range {1}"
 msgstr "Обстрел {0} · Дальность {1}"
+
+msgid "Resistance has ended in {0}."
+msgstr "{0} — сопротивление подавлено."

@@ -69,6 +69,7 @@ namespace C7GameData.Save {
 		public int confusedCitizens;
 		public bool celebratingWeLoveTheKingDay;
 		public int turnsInCivilDisorder;
+		public int? lastConquestTurn;
 		public int lastAirliftOutTurn = -1;
 		public int lastAirliftInTurn = -1;
 		public List<SaveCityResident> residents = new List<SaveCityResident>();
@@ -97,6 +98,7 @@ namespace C7GameData.Save {
 			confusedCitizens = city.confusedCitizens;
 			celebratingWeLoveTheKingDay = city.celebratingWeLoveTheKingDay;
 			turnsInCivilDisorder = city.turnsInCivilDisorder;
+			lastConquestTurn = city.lastConquestTurn;
 			lastAirliftOutTurn = city.lastAirliftOutTurn;
 			lastAirliftInTurn = city.lastAirliftInTurn;
 			residents = city.residents.ConvertAll(resident => {
@@ -145,6 +147,7 @@ namespace C7GameData.Save {
 				celebratingWeLoveTheKingDay = celebratingWeLoveTheKingDay,
 				turnsInCivilDisorder = turnsInCivilDisorder,
 				isInCivilDisorder = turnsInCivilDisorder > 0,
+				lastConquestTurn = lastConquestTurn,
 				lastAirliftOutTurn = lastAirliftOutTurn,
 				lastAirliftInTurn = lastAirliftInTurn,
 				capital = capital,
@@ -160,7 +163,8 @@ namespace C7GameData.Save {
 
 			city.residents = residents.ConvertAll(resident => {
 				return new CityResident {
-					citizenType = citizenTypes.Find(x => x.Id == resident.citizenType),
+					citizenType = resident.resisting ? citizenTypes.Find(x => x.IsDefaultCitizen)
+						: citizenTypes.Find(x => x.Id == resident.citizenType),
 					// Cities founded before founding citizens got a nationality saved none.
 					nationality = civilizations.Find(civ => civ.name == resident.nationality) ?? city.owner.civilization,
 					tileWorked = resident.resisting || resident.tileWorked is { X: -1, Y: -1 }

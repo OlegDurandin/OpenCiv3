@@ -12,6 +12,7 @@ namespace EngineTests.GameData;
 // resisters don't work, troops quell them, and foreigners slowly take on
 // their city's nationality.
 public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
+	private readonly SaveGameFixture fixture;
 	private readonly C7GameData.GameData gameData;
 	private readonly Player us;
 	private readonly Player them;
@@ -26,6 +27,7 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 	}
 
 	public ResistanceTest(SaveGameFixture fixture) {
+		this.fixture = fixture;
 		EngineStorage.animationsEnabled = false;
 		// Engine message queue is static; parallelization is disabled repo-wide (XunitSettings.cs)
 		EngineStorage.messagesToUI.Clear();
@@ -133,6 +135,104 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.All(target.residents.Where(r => r.nationality == us.civilization), r => Assert.False(r.isResisting));
 		Assert.Equal(4, target.ResisterCount());
 		Assert.All(target.residents.Where(r => r.isResisting), r => Assert.Equal(Tile.NONE, r.tileWorked));
+	}
+
+	[Fact]
+	public void FirstInterturnAfterConquestIsSafeEvenAfterReload() {
+		gameData.rules.AllowCulturalConversions = true;
+		gameData.turn = 17;
+		Grow(target, them, 2);
+		target.perPlayerCulture[them] = 100;
+		theirCapital.perPlayerCulture[them] = 200;
+		Roll(.999);
+		CityInteractions.CaptureCity(us, target);
+		var guard = Spawn(us, "Warrior", target.location);
+		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var town = loaded.cities.Single(c => c.id == target.id);
+		var oldOwner = loaded.players.Single(p => p.id == them.id);
+		Assert.Equal(17, town.lastConquestTurn);
+		Roll(0);
+		loaded.turn++;
+		Assert.Equal(0, CultureFlip.Chance(town, oldOwner));
+		CultureFlip.CheckAllCities(loaded);
+		Assert.Equal(us.id, town.owner.id);
+		Assert.Contains(loaded.mapUnits, u => u.id == guard.id);
+		loaded.turn++;
+		Assert.True(CultureFlip.Chance(town, oldOwner) > 0);
+		CultureFlip.CheckAllCities(loaded);
+		Assert.Same(oldOwner, town.owner);
+		Assert.DoesNotContain(loaded.mapUnits, u => u.id == guard.id);
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void NewRulerDoesNotInheritCelebrationOrRiot(bool riot) {
+		target.isInCivilDisorder = riot;
+		target.turnsInCivilDisorder = riot ? 3 : 0;
+		target.celebratingWeLoveTheKingDay = !riot;
+		Roll(.999);
+		CityInteractions.CaptureCity(us, target);
+		Assert.False(target.isInCivilDisorder);
+		Assert.Equal(0, target.turnsInCivilDisorder);
+		Assert.False(target.celebratingWeLoveTheKingDay);
+		Assert.Equal(1, target.rankIndex);
+		Assert.Equal(target.corruption, target.waste);
+		Assert.True(target.CurrentProductionYield().useful > 0);
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void OnlyAvailableSpecialistsSurviveTransfer(bool trained) {
+		var citizen = target.residents.Single();
+		var police = gameData.citizenTypes.First(t => t.Corruption > 0);
+		Assert.NotNull(police.PrerequisiteTech);
+		if (trained) us.knownTechs.Add(police.PrerequisiteTech);
+		else us.knownTechs.Remove(police.PrerequisiteTech);
+		citizen.tileWorked.personWorkingTile = null;
+		citizen.tileWorked = Tile.NONE;
+		citizen.citizenType = police;
+		CityInteractions.TradeCity(target, us);
+		Assert.Equal(trained ? 1 : 0, target.PoliceReduction());
+		Assert.Same(them.civilization, citizen.nationality);
+		if (trained) Assert.Same(police, citizen.citizenType);
+		else Assert.Same(citizen, citizen.tileWorked.personWorkingTile);
+	}
+
+	[Fact]
+	public void PeacefulThirdPartyStillNeedsAGarrisonAfterTransfer() {
+		var neutral = gameData.players.First(p => p != us && p != them && !p.isHuman && !p.isBarbarians);
+		Grow(target, neutral, 1);
+		MakeResisters(target, 2);
+		CityInteractions.FlipCity(target, us);
+		Assert.Null(target.lastConquestTurn);
+		Assert.True(target.residents.Single(r => r.nationality == them.civilization).isResisting);
+		var worker = target.residents.Single(r => r.nationality == neutral.civilization);
+		Assert.True(worker.isResisting);
+		Spawn(us, "Warrior", target.location);
+		Roll(0); // The enemy citizen keeps resisting, the neutral one stops.
+		Resistance.QuellResisters(target, gameData);
+		Assert.False(worker.isResisting);
+		Assert.Same(worker, worker.tileWorked.personWorkingTile);
+	}
+
+	[Fact]
+	public void AssimilationEndsHomelandUnrestAndRemovesForeignPopulationPressure() {
+		gameData.rules.AllowCulturalConversions = true;
+		them.government = Government("Democracy");
+		Grow(target, us, 1);
+		var foreign = target.residents.Last();
+		var field = foreign.tileWorked;
+		double risk = CultureFlip.Chance(target, us);
+		Assert.Equal(1, Resistance.HomeCountryUnhappiness(target, gameData));
+		Roll(0);
+		Resistance.Assimilate(target);
+		Assert.Same(them.civilization, foreign.nationality);
+		Assert.Same(field, foreign.tileWorked);
+		Assert.Equal(0, Resistance.HomeCountryUnhappiness(target, gameData));
+		Assert.True(CultureFlip.Chance(target, us) < risk);
 	}
 
 	[Fact]
@@ -334,6 +434,38 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.Equal(foreigners, ourCapital.residents.Count(r => r.nationality == them.civilization));
 		Assert.Equal(1, ourCapital.ResisterCount());
 		Assert.All(ourCapital.residents.Where(r => r.isResisting), r => Assert.Equal(Tile.NONE, r.tileWorked));
+	}
+
+	[Fact]
+	public void EndingResistanceNotifiesOnceAndRestoresWork() {
+		them.isHuman = true;
+		Grow(target, us, 2);
+		foreach (var worker in target.residents.Where(r => r.nationality == us.civilization))
+			Resistance.StartResisting(worker);
+		Spawn(them, "Spearman", target.location);
+		EngineStorage.messagesToUI.Clear();
+		Roll(.999);
+		Resistance.QuellResisters(target, gameData);
+		Assert.Equal(1, target.ResisterCount());
+		Assert.Empty(EngineStorage.messagesToUI.OfType<MsgShowTemporaryPopup>());
+		Resistance.QuellResisters(target, gameData);
+		Resistance.QuellResisters(target, gameData);
+		Assert.Equal(0, target.ResisterCount());
+		var notice = Assert.Single(EngineStorage.messagesToUI.OfType<MsgShowTemporaryPopup>());
+		Assert.Equal(them.id, notice.controllerId);
+		Assert.Same(target.location, notice.location);
+		Assert.All(target.residents.Where(r => r.IsLaborer), r => Assert.Same(r, r.tileWorked.personWorkingTile));
+	}
+
+	[Fact]
+	public void SavedResistersCannotSupplyPoliceBenefits() {
+		MakeResisters(target, 1);
+		SaveCity saved = new(target);
+		saved.residents.Single().citizenType = gameData.citizenTypes.First(t => t.Corruption > 0).Id;
+		var loaded = saved.ToCity(gameData.map, gameData.players, gameData.unitPrototypes, gameData.civilizations,
+			gameData.Buildings, gameData.citizenTypes, gameData.Inflows);
+		Assert.Equal(1, loaded.ResisterCount());
+		Assert.Equal(0, loaded.PoliceReduction());
 	}
 
 	[Fact]
