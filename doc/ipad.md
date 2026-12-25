@@ -74,7 +74,9 @@ Tap a unit to select it. If several units share the tile, tap the one you want i
 
 With a unit selected, tap an empty or enemy tile to preview the route and travel time. Use **Goto** first for a friendly occupied tile or city. Tap another tile to adjust the destination. Tap the target again or use the action button to commit. Bombardment and air missions also wait for confirmation. **Cancel** or a half-second hold on the map clears the preview. You can also tap the moving unit's starting tile to cancel its route preview.
 
-Double-tap a friendly city to open it. Drag to pan and pinch to zoom without confirming a move. Outside targeting mode, hold for half a second and release to open the context menu or inspect a tile.
+Turquoise outlines show explored tiles reachable this turn by ordinary movement. Hold the selected unit for a third of a second and drag to preview a route, including onto a friendly stack. Releasing leaves the order pending. Drag back to the starting tile to cancel.
+
+Double-tap a friendly city to open it. Drag immediately to pan and pinch to zoom without confirming a move. Outside targeting mode, hold for half a second and release to open the context menu or inspect a tile.
 
 On the science screen, tap a technology to research it. Hold for half a second and release for help. Tap **+ Queue** between the era controls to append research choices. Tap it again to return to single selection.
 

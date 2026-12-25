@@ -891,6 +891,7 @@ public partial class Game : Node {
 		if (what == NotificationWMMouseExit || what == NotificationWMWindowFocusOut)
 			mapPointer = null;
 		if (what == NotificationWMWindowFocusOut || what == NotificationApplicationPaused) {
+			if (mapGesture.IsRouting) CancelTouchOrder();
 			mapGesture.Cancel();
 			cameraKeys.Clear();
 			IsMovingCamera = false;
@@ -944,19 +945,32 @@ public partial class Game : Node {
 	// map, keep tracking it even when the finger crosses the HUD.
 	private void ContinueMapGesture(InputEvent input) {
 		if (CurrentState != GameState.PlayerTurn || HasVisibleModal()) {
+			if (mapGesture.IsRouting) CancelTouchOrder();
 			mapGesture.Cancel();
+			return;
+		}
+		if (input is InputEventScreenTouch { Pressed: true } second && mapGesture.IsRouting) {
+			CancelTouchOrder();
+			mapGesture.Begin(second.Index, new(second.Position.X, second.Position.Y), Time.GetTicksMsec());
+			GetViewport().SetInputAsHandled();
 			return;
 		}
 		if (input is InputEventScreenDrag drag && mapGesture.Owns(drag.Index)) {
 			GetViewport().SetInputAsHandled();
-			if (mapGesture.Drag(drag.Index, new(drag.Position.X, drag.Position.Y)) is { } motion) {
+			if (mapGesture.Drag(drag.Index, new(drag.Position.X, drag.Position.Y), Time.GetTicksMsec()) is { } motion) {
 				mapView.moveCamera(new Vector2(motion.Pan.X, motion.Pan.Y));
 				if (motion.Scale != 1)
 					mapView.setCameraZoom(mapView.cameraZoom * motion.Scale, new Vector2(motion.Anchor.X, motion.Anchor.Y));
-			}
+			} else if (mapGesture.IsRouting)
+				DragTouchOrder(drag.Position);
 		} else if (input is InputEventScreenTouch { Pressed: false } up && mapGesture.Owns(up.Index)) {
 			GetViewport().SetInputAsHandled();
+			if (up.Canceled && mapGesture.IsRouting) CancelTouchOrder();
 			var command = mapGesture.End(up.Index, new(up.Position.X, up.Position.Y), Time.GetTicksMsec(), up.Canceled);
+			if (command == MapGesture.Command.Preview) {
+				DragTouchOrder(up.Position);
+				return;
+			}
 			if (command == MapGesture.Command.None)
 				return;
 			Tile tile = PositionToTile(up.Position);
@@ -1038,7 +1052,10 @@ public partial class Game : Node {
 			return;
 		if (@event is InputEventScreenTouch { Pressed: true, Canceled: false } down) {
 			if (GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit)) {
-				mapGesture.Begin(down.Index, new(down.Position.X, down.Position.Y), Time.GetTicksMsec());
+				dragUnit = CurrentlySelectedUnit;
+				dragOrigin = CanDragUnit(dragUnit) ? dragUnit.location : null;
+				mapGesture.Begin(down.Index, new(down.Position.X, down.Position.Y), Time.GetTicksMsec(),
+					dragOrigin != null && PositionToTile(down.Position) == dragOrigin);
 				GetViewport().SetInputAsHandled();
 			}
 			return;
@@ -1951,7 +1968,8 @@ public partial class Game : Node {
 			if (unit != null && !unit.GetAvailableActions().Contains(UnitAction.Goto)) {
 				result = null;
 			} else if (unit != null && unit.location != tile) {
-				result.path = PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, tile, unit);
+				result.path = touchRange?.Matches(unit) == true ? touchRange.PathTo(tile) : null;
+				result.path ??= PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, tile, unit);
 				result.moveCost =
 					result.path.PathCost(unit.owner, unit.location, unit.MaxMovementPoints(), unit.movementPoints.remaining, unit);
 				result.pathCoords = result.path.GetPathCoords();

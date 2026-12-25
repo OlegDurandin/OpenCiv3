@@ -1,5 +1,6 @@
 using System;
 using C7GameData;
+using C7Engine.Pathing;
 using Godot;
 using static C7GameData.MapUnit;
 
@@ -31,6 +32,9 @@ public class GotoLayer : LooseLayer {
 	private TextureRect staticCursorRect = null;
 	private ImageTexture staticCursor = null;
 	private Label gotoLabel = null;
+	private MovementRange range;
+	private readonly Vector2[] outline = new Vector2[5];
+	private readonly Color rangeColor = new("89f7ddbe");
 	Theme whiteFontTheme = new();
 	Theme redFontTheme = new();
 	FontFile gotoLabelFont = new();
@@ -70,9 +74,18 @@ public class GotoLayer : LooseLayer {
 		gotoLabel?.Hide();
 
 		looseView.mapView.game.animationController.updateAnimations();
+		range = TouchUI.Enabled ? looseView.mapView.game.GetTouchRange() : null;
 	}
 
-	public override void drawObject(LooseView looseView, GameData gameData, Tile tile, Vector2 tileCenter) { }
+	public override void drawObject(LooseView looseView, GameData gameData, Tile tile, Vector2 tileCenter) {
+		if (range?.Contains(tile) != true) return;
+		Vector2 inset = MapView.cellSize * 0.9f;
+		outline[0] = outline[4] = tileCenter + new Vector2(0, -inset.Y);
+		outline[1] = tileCenter + new Vector2(inset.X, 0);
+		outline[2] = tileCenter + new Vector2(0, inset.Y);
+		outline[3] = tileCenter + new Vector2(-inset.X, 0);
+		looseView.DrawPolyline(outline, rangeColor, 1.5f / looseView.mapView.cameraZoom);
+	}
 
 	// The route persists while a touch player pans. Draw each segment once
 	// per frame, and keep the marker anchored to the actual destination.

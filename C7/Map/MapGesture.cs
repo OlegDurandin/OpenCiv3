@@ -6,19 +6,27 @@ namespace C7.Map;
 // A touch only becomes a command on release. Once the gesture moves the
 // camera or gains a second contact it can never issue an order.
 internal sealed class MapGesture {
-	internal enum Command { None, Tap, Context }
+	internal enum Command { None, Tap, Context, Preview }
 	internal readonly record struct Motion(Vector2 Pan, Vector2 Anchor, float Scale);
 	private const float Slop = 10;
 	private const ulong HoldMs = 500;
+	private const ulong RouteHoldMs = 300;
 	private readonly Dictionary<int, Vector2> contacts = new();
 	private ulong startTime;
 	private bool moved;
+	private bool canRoute;
+	internal bool IsRouting { get; private set; }
 
 	internal bool Owns(int id) => contacts.ContainsKey(id);
-	internal void Cancel() => contacts.Clear();
+	internal void Cancel() {
+		contacts.Clear();
+		IsRouting = false;
+	}
 
-	internal void Begin(int id, Vector2 point, ulong time) {
+	internal void Begin(int id, Vector2 point, ulong time, bool canRoute = false) {
+		IsRouting = false;
 		if (contacts.Count == 0) {
+			this.canRoute = canRoute;
 			startTime = time;
 			moved = false;
 		} else {
@@ -27,14 +35,17 @@ internal sealed class MapGesture {
 		contacts[id] = point;
 	}
 
-	internal Motion? Drag(int id, Vector2 point) {
+	internal Motion? Drag(int id, Vector2 point, ulong time = 0) {
 		if (!contacts.TryGetValue(id, out var from))
 			return null;
 		// Keep the initial point until cumulative travel exceeds tap slop.
 		if (!moved && Vector2.DistanceSquared(from, point) <= Slop * Slop)
 			return null;
+		if (!moved)
+			IsRouting = canRoute && time >= startTime + RouteHoldMs;
 		moved = true;
 		contacts[id] = point;
+		if (IsRouting) return null;
 		if (contacts.Count == 1)
 			return new Motion(from - point, point, 1);
 		if (contacts.Count == 2) {
@@ -51,7 +62,12 @@ internal sealed class MapGesture {
 	}
 
 	internal Command End(int id, Vector2 point, ulong time, bool canceled) {
-		if (!contacts.Remove(id, out var from) || canceled || moved
+		if (!contacts.Remove(id, out var from)) return Command.None;
+		if (IsRouting) {
+			IsRouting = false;
+			return canceled ? Command.None : Command.Preview;
+		}
+		if (canceled || moved
 				|| Vector2.DistanceSquared(from, point) > Slop * Slop)
 			return Command.None;
 		return time - startTime >= HoldMs ? Command.Context : Command.Tap;

@@ -1,4 +1,5 @@
 using C7Engine;
+using C7Engine.Pathing;
 using C7GameData;
 using Godot;
 using System.Linq;
@@ -12,6 +13,40 @@ public partial class Game {
 	private MapUnit orderUnit;
 	private Tile orderOrigin;
 	private Tile orderTarget;
+	private MovementRange touchRange;
+	private int rangeTurn;
+	private MapUnit dragUnit;
+	private Tile dragOrigin;
+
+	private bool CanDragUnit(MapUnit unit) => TouchUI.Enabled && rallyCity == null && bombardInfo == null
+		&& IsMapUnitValid(unit) && unit.owner == controller && unit.CanBeActive() && !unit.IsOnSentry
+		&& unit.unitType.actions.Contains(UnitAction.Goto);
+
+	internal MovementRange GetTouchRange() {
+		var unit = CurrentlySelectedUnit;
+		if (!CanDragUnit(unit) || CurrentState != GameState.PlayerTurn || HasVisibleModal())
+			return touchRange = null;
+		if (touchRange == null || !touchRange.Matches(unit) || rangeTurn != EngineStorage.gameData.turn) {
+			rangeTurn = EngineStorage.gameData.turn;
+			touchRange = new MovementRange(unit);
+		}
+		return touchRange;
+	}
+
+	private void DragTouchOrder(Vector2 position) {
+		if (dragUnit != CurrentlySelectedUnit || !CanDragUnit(dragUnit) || dragUnit.location != dragOrigin) {
+			mapGesture.Cancel();
+			CancelTouchOrder();
+			return;
+		}
+		var tile = PositionToTile(position);
+		if (!Tile.IsTileValid(tile) || tile == dragOrigin) {
+			CancelTouchOrder();
+			return;
+		}
+		if (tile != lastTile)
+			PreviewTouchOrder(tile, confirmRepeatedTap: false);
+	}
 
 	private void CreateOrderBar() {
 		orderBar = new PanelContainer { Name = "TouchOrderBar", Visible = false };
@@ -104,12 +139,12 @@ public partial class Game {
 
 	// Touch has no hover. Keep the route visible until a second tap on the
 	// same square or an explicit confirmation, even while panning or zooming.
-	private void PreviewTouchOrder(Tile tile) {
+	private void PreviewTouchOrder(Tile tile, bool confirmRepeatedTap = true) {
 		if (orderUnit != null && !TouchOrderValid()) {
 			CancelTouchOrder();
 			return;
 		}
-		if (tile == orderTarget) {
+		if (confirmRepeatedTap && tile == orderTarget) {
 			ConfirmTouchOrder();
 			return;
 		}

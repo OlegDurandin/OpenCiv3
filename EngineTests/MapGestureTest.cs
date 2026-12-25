@@ -6,6 +6,35 @@ namespace EngineTests;
 
 public class MapGestureTest {
 	[Fact]
+	public void HoldingAUnitThenDraggingOnlyPreviewsAndNeverPans() {
+		var gesture = new MapGesture();
+		gesture.Begin(1, Vector2.Zero, 100, true);
+		Assert.Null(gesture.Drag(1, new(5, 0), 180));
+		Assert.Null(gesture.Drag(1, new(50, 0), 410));
+		Assert.True(gesture.IsRouting);
+		Assert.Null(gesture.Drag(1, new(90, 0), 600));
+		Assert.Equal(MapGesture.Command.Preview, gesture.End(1, new(90, 0), 700, false));
+		Assert.False(gesture.IsRouting);
+	}
+
+	[Fact]
+	public void QuickPanOnUnitCannotBecomeRouteAndPinchCancelsRoute() {
+		var gesture = new MapGesture();
+		gesture.Begin(1, Vector2.Zero, 0, true);
+		Assert.NotNull(gesture.Drag(1, new(24, 0), 50));
+		Assert.NotNull(gesture.Drag(1, new(50, 0), 550));
+		Assert.Equal(MapGesture.Command.None, gesture.End(1, new(50, 0), 600, false));
+		gesture.Begin(1, Vector2.Zero, 700, true);
+		gesture.Drag(1, new(25, 0), 1100);
+		Assert.True(gesture.IsRouting);
+		gesture.Begin(2, new(75, 0), 1150);
+		Assert.False(gesture.IsRouting);
+		Assert.Equal(2f, gesture.Drag(2, new(125, 0), 1200).Value.Scale);
+		Assert.Equal(MapGesture.Command.None, gesture.End(2, new(125, 0), 1300, false));
+		Assert.Equal(MapGesture.Command.None, gesture.End(1, new(25, 0), 1400, false));
+	}
+
+	[Fact]
 	public void TapAndHoldAreExclusiveAndCancellationIsSilent() {
 		var gesture = new MapGesture();
 		gesture.Begin(7, new(5, 6), 100);
