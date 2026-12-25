@@ -423,7 +423,7 @@ namespace C7Engine {
 				return score + populationCostPenalty + 50;
 			}
 
-			if (!atWar && !hasUnescortedSettler && cityGuarded
+			if (!stats.needsReinforcements && !atWar && !hasUnescortedSettler && cityGuarded
 					&& GarrisonAI.Redundant(city, unit))
 				return -2000; // Behind wealth, but still legal in scenarios without it.
 
@@ -480,23 +480,34 @@ namespace C7Engine {
 					&& unit != stats.expeditionOrder && !player.government.transitionType) {
 				bool defender = unit.IsLandUnit() && unit.defense > 0;
 				bool essentialWorker = localShortage ?? (isWorker && CountOwnedOrInProduction(player, city, u => u.isWorker) < player.cities.Count);
-				if (defender && stats.needsReinforcements)
-					score = Math.Max(score, 100 + unit.defense);
-				else if (!essentialWorker && !(defender && hasUnescortedSettler))
+				if (!(defender && stats.needsReinforcements) && !essentialWorker && !(defender && hasUnescortedSettler))
 					score = Math.Min(score, -1);
 			}
 
+			if (stats.needsReinforcements && unit.IsLandUnit() && unit.defense > 0)
+				score = Math.Max(score, 100 + unit.defense);
 			return score;
+		}
+
+		// A lone guard facing visible attackers should not be left
+		// waiting for a long civilian project, even in a rich empire.
+		private static bool NeedsRelief(City city) {
+			var player = city.owner;
+			return city.location.unitsOnTile.Count(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand()) == 1
+				&& city.location.GetTilesWithinRankDistance(2)
+					.Where(t => player.tileKnowledge.isActiveTile(t))
+					.Any(t => t.UnitsVisibleTo(player).Any(u => u.owner != player && AtWar(player, u.owner)
+						&& u.IsLandUnit() && !u.IsLoaded() && u.CanAttack()));
 		}
 
 		// Infer competition from known advances, never a rival's queue or
 		// shield box. A close race rewards speed, not a long speculative build.
-		internal static int WonderBid(City city, Building wonder, GameData game) {
+		internal static int WonderBid(City city, Building wonder, GameData game, bool? needsRelief = null) {
 			var player = city.owner;
 			if (city.isInCivilDisorder || city.ResisterCount() > 0 || city.FoodGrowthPerTurn() < 0
 					|| city.id == player.campaign?.Muster || HasUnescortedSettler(city)
 					|| !city.location.unitsOnTile.Any(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand())
-					|| !VictoryPlan.TimelyProject(city, wonder, game))
+					|| (needsRelief ?? NeedsRelief(city)) || !VictoryPlan.TimelyProject(city, wonder, game))
 				return int.MinValue;
 
 			int turns = city.TurnsToProduce(wonder);
@@ -531,7 +542,7 @@ namespace C7Engine {
 
 			if (!player.isHuman && building.IsGreatWonder() && !ModernizationAI.OpensNuclearProgram(building)
 					&& !VictoryPlan.Apollo(building)) {
-				int bid = WonderBid(city, building, EngineStorage.gameData);
+				int bid = WonderBid(city, building, EngineStorage.gameData, stats.needsReinforcements);
 				if (bid == int.MinValue) return int.MinValue;
 				score += bid;
 			}
@@ -759,13 +770,7 @@ namespace C7Engine {
 				stats.crowdsOutResearch = taxes + stats.budget.fromOtherCivs < stats.projectedSupport
 					+ stats.budget.maintenance + stats.budget.toOtherCivs;
 			}
-			if (!player.isHuman && stats.RecruitmentStrainsBudget && city.location.unitsOnTile
-					.Count(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand()) == 1) {
-				stats.needsReinforcements = city.location.GetTilesWithinRankDistance(2)
-					.Where(t => player.tileKnowledge.isActiveTile(t))
-					.Any(t => t.UnitsVisibleTo(player).Any(u => u.owner != player && (u.owner.isBarbarians || AtWar(player, u.owner))
-						&& u.IsLandUnit() && !u.IsLoaded() && u.CanAttack()));
-			}
+			stats.needsReinforcements = !player.isHuman && NeedsRelief(city);
 			if (ConsiderExpedition(city, stats.numberOfReachableOpenCitySpots)) {
 				stats.expeditionOrder = NavalWarAI.ExpeditionOrder(city, options.OfType<UnitPrototype>());
 			}

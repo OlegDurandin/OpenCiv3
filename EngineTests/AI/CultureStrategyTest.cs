@@ -54,6 +54,22 @@ public class CultureStrategyTest : IClassFixture<SaveGameFixture>, System.IDispo
 	private Building SmallWonder => gameData.Buildings.First(b => b.isSmallWonder);
 
 	[Fact]
+	public void VisibleRaidersTakePriorityOverStartingAWonderEvenWithGold() {
+		var warrior = gameData.unitPrototypes.First(p => p.name == "Warrior");
+		var wonder = GreatWonder;
+		wonder.shieldCost = 10;
+		ai.gold = 1000;
+		gameData.SpawnUnit(ai, warrior, city.location);
+		var approach = city.location.GetLandNeighbors().First();
+		gameData.SpawnUnit(gameData.players.First(p => p.isBarbarians), warrior, approach);
+		ai.tileKnowledge.activeTiles.Remove(approach);
+		Assert.True(ChooseProducible.WonderBid(city, wonder, gameData) > 0);
+		ai.tileKnowledge.activeTiles.Add(approach);
+		Assert.Equal(int.MinValue, ChooseProducible.WonderBid(city, wonder, gameData));
+		Assert.True(ChooseProducible.Score(city, ai, warrior) >= 100);
+	}
+
+	[Fact]
 	public void WonderRaceUsesKnownAdvancesButNotForeignProduction() {
 		var wonder = gameData.Buildings.First(b => b.IsGreatWonder() && b.requiredTech != null);
 		wonder.shieldCost = 10;
