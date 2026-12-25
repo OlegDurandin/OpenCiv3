@@ -64,6 +64,8 @@ public partial class CityScreen : Control {
 	private Label income;
 	private Control commerceRows;
 	private HBoxContainer garrison;
+	private Button garrisonButton;
+	private TouchUnitMenu garrisonMenu;
 	private Control pollutionRow;
 	private Label cityStatus;
 	private BaseButton draftButton;
@@ -114,10 +116,33 @@ public partial class CityScreen : Control {
 		background.AddChild(commerceRows);
 
 		Detail(161, 715, 115).Text = Tr("Pollution");
-		Detail(288, 715, 140).Text = Tr("Garrison");
 		var units = new ScrollContainer {
 			Position = new(287, 732), Size = new(479, 36), VerticalScrollMode = ScrollContainer.ScrollMode.Disabled
 		};
+		if (TouchUI.Enabled) {
+			// Share the bottom strip with the portraits so the city artwork
+			// and income rows stay in place even on a mini.
+			garrisonButton = new Button {
+				Name = "GarrisonButton", Position = new(288, 716), Size = new(118, 46),
+				ClipText = true, FocusMode = FocusModeEnum.None, Flat = true
+			};
+			garrisonButton.AddThemeFontSizeOverride("font_size", 13);
+			garrisonButton.AddThemeColorOverride("font_color", new Color("075fa1"));
+			garrisonButton.AddThemeColorOverride("font_disabled_color", new Color("655234"));
+			garrisonButton.Pressed += () => OpenGarrison(lastInspectedCity);
+			background.AddChild(garrisonButton);
+			units.Position = new(410, 715);
+			units.Size = new(356, 50);
+			var bar = units.GetHScrollBar();
+			bar.AddThemeStyleboxOverride("scroll", new StyleBoxFlat { BgColor = new("c7bb9880") });
+			foreach (string state in new[] { "grabber", "grabber_highlight", "grabber_pressed" }) {
+				var handle = new StyleBoxFlat { BgColor = new("578469") };
+				handle.SetContentMarginAll(2);
+				bar.AddThemeStyleboxOverride(state, handle);
+			}
+		} else {
+			Detail(288, 715, 140).Text = Tr("Garrison");
+		}
 		background.AddChild(units);
 		garrison = new HBoxContainer();
 		units.AddChild(garrison);
@@ -195,7 +220,7 @@ public partial class CityScreen : Control {
 	}
 
 	public override void _Input(InputEvent input) {
-		if (!TouchUI.Enabled || !IsVisibleInTree() || input is not (InputEventScreenTouch or InputEventScreenDrag)) return;
+		if (!TouchUI.Enabled || !IsVisibleInTree() || garrisonMenu != null || input is not (InputEventScreenTouch or InputEventScreenDrag)) return;
 		if (mapView.game.HasOtherModal()) {
 			gesture.Cancel();
 			productionMenu.CancelDrag();
@@ -266,6 +291,8 @@ public partial class CityScreen : Control {
 
 	private void OnShowCityScreenLocked(GameData gameData, ParameterWrapper<City> city) {
 		gesture.Cancel();
+		garrisonMenu?.CloseAndDelete();
+		garrison.GetParent<ScrollContainer>().ScrollHorizontal = 0;
 		this.Show();
 		lastInspectedCity = city.Value;
 		productionButton.Disabled = city.Value.owner != mapView.game.controller;
@@ -286,6 +313,7 @@ public partial class CityScreen : Control {
 
 	private void OnExit() {
 		gesture.Cancel();
+		garrisonMenu?.CloseAndDelete();
 		productionMenu.Hide();
 		tileAssignmentLayer.city = null;
 		mapView.centerCameraOnTile(lastInspectedCity.location.neighbors[TileDirection.SOUTH]);
@@ -454,6 +482,40 @@ public partial class CityScreen : Control {
 		date.Text = game.timeOptions.GetDisplayTime(game.turn);
 	}
 
+	private IEnumerable<MapUnit> GarrisonUnits(City city) =>
+		city.location.UnitsVisibleTo(mapView.game.controller).Where(u => u.owner == city.owner && !u.IsLoaded() && u.hitPointsRemaining > 0);
+
+	private bool CanCommandGarrison(City city) {
+		var game = mapView.game;
+		return city != null && IsVisibleInTree() && city == tileAssignmentLayer.city && city.owner == game.controller
+			&& city.location.cityAtTile == city && game.CurrentState == Game.GameState.PlayerTurn && !game.HasOtherModal();
+	}
+
+	private void OpenGarrison(City city, MapUnit unit = null) {
+		if (garrisonMenu != null || !CanCommandGarrison(city)) return;
+		var units = GarrisonUnits(city).ToList();
+		if (units.Count == 0 || (unit != null && !units.Contains(unit))) return;
+		if (unit != null && unit.CanBeActive() && !unit.IsOnSentry) {
+			Hide();
+			mapView.game.SelectUnit(unit);
+			mapView.OnCenterCameraOnUnit();
+			return;
+		}
+
+		// Looking at a busy or exhausted unit never wakes it. Keep the city
+		// behind the menu until the player explicitly commits an order.
+		gesture.Cancel();
+		CloseProductionMenu();
+		garrisonMenu = new TouchUnitMenu(mapView.game, city.location, unit == null ? units : [unit], () => {
+			if (!CanCommandGarrison(city)) return false;
+			Hide();
+			mapView.centerCameraOnTile(city.location);
+			return true;
+		});
+		garrisonMenu.TreeExiting += () => garrisonMenu = null;
+		garrisonMenu.Open(garrisonButton.GlobalPosition);
+	}
+
 	private void RenderGarrison(City city) {
 		foreach (Node child in garrison.GetChildren()) {
 			garrison.RemoveChild(child);
@@ -461,7 +523,7 @@ public partial class CityScreen : Control {
 		}
 		var viewer = mapView.game.controller;
 		var indicators = TextureLoader.Load("ui.unit_control.movement_indicators");
-		foreach (var unit in city.location.UnitsVisibleTo(viewer).Where(u => u.owner == city.owner && !u.IsLoaded())) {
+		foreach (var unit in GarrisonUnits(city)) {
 			var icon = new TextureRect {
 				Texture = RightClickChooseProductionMenu.GetProducibleIcon(unit.unitType, unit.owner),
 				CustomMinimumSize = new(32, 32), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
@@ -474,7 +536,37 @@ public partial class CityScreen : Control {
 				});
 			}
 			if (unit.IsCombatUnit()) icon.TooltipText += $"  {unit.CombatHitPoints()}/{unit.CombatMaxHitPoints()}";
-			garrison.AddChild(icon);
+			if (garrisonButton == null || viewer != city.owner) {
+				garrison.AddChild(icon);
+				continue;
+			}
+
+			var portrait = new Button {
+				CustomMinimumSize = new(46, 44), Flat = true, FocusMode = FocusModeEnum.None,
+				TooltipText = icon.TooltipText, MouseFilter = MouseFilterEnum.Pass
+			};
+			portrait.Pressed += () => OpenGarrison(city, unit);
+			icon.MouseFilter = MouseFilterEnum.Ignore;
+			icon.Position = new(7, 4);
+			portrait.AddChild(icon);
+			if (unit.IsCombatUnit()) {
+				int max = unit.CombatMaxHitPoints();
+				float hp = Mathf.Clamp((float)unit.CombatHitPoints() / Math.Max(1, max), 0, 1);
+				var track = new ColorRect {
+					Position = new(6, 37), Size = new(34, 5), Color = new("493c23"), MouseFilter = MouseFilterEnum.Ignore
+				};
+				track.AddChild(new ColorRect {
+					Position = Vector2.One, Size = new(Mathf.Round(32 * hp), 3),
+					Color = UnitLayer.GetHpColor(hp, max), MouseFilter = MouseFilterEnum.Ignore
+				});
+				portrait.AddChild(track);
+			}
+			garrison.AddChild(portrait);
+		}
+		if (garrisonButton != null) {
+			int count = garrison.GetChildCount();
+			garrisonButton.Text = Tr("Garrison") + $" ({count})";
+			garrisonButton.Disabled = viewer != city.owner || count == 0;
 		}
 	}
 

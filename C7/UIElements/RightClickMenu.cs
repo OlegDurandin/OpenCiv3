@@ -182,6 +182,16 @@ public partial class TouchUnitMenu : RightClickMenu {
 	private readonly Dictionary<MapUnit, Button> toggles = new();
 	private Button move;
 	private Button all;
+	private readonly Func<bool> leaveCity;
+
+	// Inspecting a garrison leaves the city open. Only a valid order can
+	// return to the map, where unit selection and worker prompts are handled.
+	private bool PrepareOrder() {
+		CloseAndDelete();
+		if (game.CurrentState != Game.GameState.PlayerTurn) return false;
+		if (leaveCity != null && !leaveCity()) return false;
+		return !game.HasVisibleModal();
+	}
 
 	private void RefreshSelection() {
 		var first = toggles.FirstOrDefault(p => p.Value.ButtonPressed).Key;
@@ -212,8 +222,7 @@ public partial class TouchUnitMenu : RightClickMenu {
 		all.CustomMinimumSize = new Vector2(146, 46);
 		move = AddItem("", () => {
 			var group = new GroupMove(toggles.Where(p => p.Value.ButtonPressed).Select(p => p.Key));
-			CloseAndDelete();
-			game.BeginGroupMove(group);
+			if (group.Ready(game.controller) && PrepareOrder()) game.BeginGroupMove(group);
 		}, parent: bar);
 		move.CustomMinimumSize = new Vector2(205, 46);
 		move.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -229,8 +238,7 @@ public partial class TouchUnitMenu : RightClickMenu {
 			string label = TrFormat("Cancel group route ({0})", group.Count())
 				+ $"  ·  {destination.XCoordinate}, {destination.YCoordinate}";
 			AddItem(label, () => {
-				CloseAndDelete();
-				if (game.CurrentState != Game.GameState.PlayerTurn || game.HasVisibleModal()) return;
+				if (!PrepareOrder()) return;
 				var owner = game.controller;
 				new ActionToEngineMsg(() => GroupMove.Cancel(owner, group.Key)).send();
 				new MsgShowTemporaryPopup(owner.id, Tr("Orders cancelled"), tile).send();
@@ -247,8 +255,9 @@ public partial class TouchUnitMenu : RightClickMenu {
 		}
 	}
 
-	public TouchUnitMenu(Game game, Tile tile, List<MapUnit> units) : base(game) {
-		if (tile.cityAtTile?.owner == game.controller) {
+	public TouchUnitMenu(Game game, Tile tile, List<MapUnit> units, Func<bool> leaveCity = null) : base(game) {
+		this.leaveCity = leaveCity;
+		if (leaveCity == null && tile.cityAtTile?.owner == game.controller) {
 			AddItem(TrFormat("Zoom to {0}", tile.cityAtTile.name), () => {
 				CloseAndDelete();
 				game.ShowCityScreenForCity(EngineStorage.gameData, tile.cityAtTile);
@@ -256,7 +265,9 @@ public partial class TouchUnitMenu : RightClickMenu {
 		}
 		var ready = units.Where(GroupMove.Eligible).GroupBy(u => u.IsWaterUnit())
 			.Where(g => g.Count() >= 2).SelectMany(g => g).ToHashSet();
-		AddStackOrders(units, ready, tile);
+		// A single portrait only controls that unit. The whole garrison
+		// menu shows the complete group and its cancellation command.
+		if (leaveCity == null || units.Count > 1) AddStackOrders(units, ready, tile);
 		foreach (var unit in units.OrderByDescending(u => u.CanBeActive() && !u.IsOnSentry)) {
 			var line = new HBoxContainer();
 			line.AddThemeConstantOverride("separation", 0);
@@ -277,9 +288,13 @@ public partial class TouchUnitMenu : RightClickMenu {
 				stats += "   " + TrFormat("HP {0}/{1}", unit.CombatHitPoints(), unit.CombatMaxHitPoints())
 					+ $"   {unit.unitType.attack}.{unit.unitType.defense}";
 			Button row = AddItem(text + "\n" + stats, () => {
-				CloseAndDelete();
-				if (game.CurrentState != Game.GameState.PlayerTurn || game.HasVisibleModal()
-						|| unit.owner != game.controller || unit.location != tile || unit.hitPointsRemaining <= 0) return;
+				if (unit.owner != game.controller || unit.location != tile || unit.hitPointsRemaining <= 0
+						|| unit.IsInArmy() || (leaveCity != null && unit.IsLoaded())
+						|| busy != (unit.IsBusy() || unit.IsOnSentry) || (!busy && !unit.movementPoints.canMove)) {
+					CloseAndDelete();
+					return;
+				}
+				if (!PrepareOrder()) return;
 				if (busy && !unit.movementPoints.canMove && unit.WorkerJob == null) {
 					unit.CancelStandingOrders();
 					new MsgShowTemporaryPopup(game.controller.id, Tr("Orders cancelled"), tile).send();
