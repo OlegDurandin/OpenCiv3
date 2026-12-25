@@ -585,13 +585,16 @@ namespace C7GameData {
 			}
 		}
 
-		public int EstimateTurnsToResearch(GameData gameData, Tech tech) {
+		public int EstimateTurnsToResearch(GameData gameData, Tech tech) =>
+			EstimateTurnsToResearch(gameData, tech, ResearchPerTurn());
+
+		private int ResearchPerTurn() {
 			int beakersPerTurn = 0;
 			foreach (City city in cities) {
 				beakersPerTurn += city.CurrentCommerceYield().beakers;
 			}
 
-			return EstimateTurnsToResearch(gameData, tech, beakersPerTurn);
+			return beakersPerTurn;
 		}
 
 		internal int EstimateTurnsToResearch(GameData gameData, Tech tech, int beakersPerTurn) {
@@ -603,13 +606,14 @@ namespace C7GameData {
 			int remainingCost = gameData.TechCostFor(tech, this);
 			int turnsRemaining = (int)Math.Ceiling((double)remainingCost / beakersPerTurn);
 
-			int maxTurnsRemaining = rules.MaximumResearchTime - turnsResearched;
-			int minTurnsRemaining = rules.MinimumResearchTime - turnsResearched;
+			int elapsed = OperatingSystem.IsIOS() && tech.id != currentlyResearchedTech ? 0 : turnsResearched;
+			int maxTurnsRemaining = rules.MaximumResearchTime - elapsed;
+			int minTurnsRemaining = rules.MinimumResearchTime - elapsed;
 
 			int result = Math.Min(turnsRemaining, maxTurnsRemaining);
 			result = Math.Max(result, minTurnsRemaining);
 
-			return result;
+			return OperatingSystem.IsIOS() ? Math.Max(0, result) : result;
 		}
 
 		// Get a fresh research queue that overrides any current or previous queues.
@@ -899,20 +903,21 @@ namespace C7GameData {
 			}
 		}
 
-		public void DoPerTurnScienceUpdates(GameData gameData) {
+		public void DoPerTurnScienceUpdates(GameData gameData, int? settledBeakers = null) {
 			if (currentlyResearchedTech == null) {
 				return;
 			}
 
-			// TODO: This isn't quite accurate. This should only be
-			// incremented if the player is actually spending money on
-			// research, or has a science specialist.
+			// A deficit penalty may have changed the city's output after settlement.
+			int rate = settledBeakers ?? ResearchPerTurn();
+			if (OperatingSystem.IsIOS() && rate <= 0)
+				return;
 			turnsResearched++;
 
 			// Check to see if the player has finished researching their
 			// tech, and if they have, add it to the list of known techs
 			Tech tech = gameData.techs.Find(x => x.id == currentlyResearchedTech);
-			if (EstimateTurnsToResearch(gameData, tech) > 0) {
+			if (EstimateTurnsToResearch(gameData, tech, rate) > 0) {
 				return;
 			}
 

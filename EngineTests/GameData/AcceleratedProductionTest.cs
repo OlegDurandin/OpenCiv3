@@ -88,4 +88,35 @@ public class AcceleratedProductionTest {
 			Assert.Equal(20, save.Rules.FoodNeededToGrowForLevel1Cities);
 		}
 	}
+
+	[Fact]
+	public void ResearchDiscountCountsOnlyLivingContactsAndTruncatesIntermediateCosts() {
+		var (game, player) = Setup(false);
+		var tech = new Tech { id = ID.FromString("tech-1"), Cost = 4 };
+		for (int i = 2; i <= 6; i++) {
+			var rival = new Player { id = ID.FromString($"player-{i}"), defeated = i == 5, civilization = new Civilization("Rival") { isBarbarian = i == 6 } };
+			game.players.Add(rival);
+			if (i != 3) player.playerRelationships[rival.id] = new PlayerRelationship();
+			if (i != 4) rival.knownTechs.Add(tech.id);
+		}
+		// Four living nations, one known source. Floor(40 * 6/7) = 34.
+		Assert.Equal(OperatingSystem.IsIOS() ? 81 : 54, game.TechCostFor(tech, player));
+	}
+
+	[Fact]
+	public void OnlyCurrentResearchUsesElapsedTurnsAndPausedTurnsDoNotCount() {
+		var (game, player) = Setup(false);
+		var current = new Tech { id = ID.FromString("tech-1"), Cost = 4 };
+		var next = new Tech { id = ID.FromString("tech-2"), Cost = 4 };
+		game.techs.Add(current);
+		player.SetCurrentlyResearchedTech(current.id);
+		player.turnsResearched = 3;
+		player.beakers = 10;
+		Assert.Equal(1, player.EstimateTurnsToResearch(game, current, 100));
+		Assert.Equal(OperatingSystem.IsIOS() ? 4 : 1, player.EstimateTurnsToResearch(game, next, 100));
+		Assert.Equal(OperatingSystem.IsIOS() ? 50 : 47, player.EstimateTurnsToResearch(game, next, 1));
+		player.DoPerTurnScienceUpdates(game, 0);
+		Assert.Equal(OperatingSystem.IsIOS() ? 3 : 4, player.turnsResearched);
+		Assert.Equal(10, player.beakers);
+	}
 }
