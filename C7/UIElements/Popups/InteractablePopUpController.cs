@@ -150,9 +150,8 @@ public partial class InteractablePopUpController : Control {
 
 		if (value.advisorDetails.advisor != AdvisorHead.Advisor.None) {
 			this.advisorIconContainer.Show();
-			TextureRect advisorHead = new();
-			advisorHead.Texture = AdvisorHead.GetPopupImage(value.advisorDetails.advisor, value.advisorDetails.mood, value.contollerEraIndex);
-			this.advisorTextureRect.Texture = advisorHead.Texture;
+			this.advisorTextureRect.Texture = AdvisorHead.GetPopupImage(
+				value.advisorDetails.advisor, value.advisorDetails.mood, value.contollerEraIndex);
 		}
 
 		this.headerLabel.Text = value.header;
@@ -392,10 +391,13 @@ public partial class InteractablePopUpController : Control {
 		}
 		this.activeCheckboxes.Clear();
 
+		// The selected answer can close the dialog inside its own input
+		// handler. Keep it in the tree until Godot finishes dispatching.
 		foreach (var child in buttonContainer.GetChildren()) {
-			buttonContainer.RemoveChild(child);
+			if (child is Control row) row.Hide();
 			child.QueueFree();
 		}
+		buttonGroup = null;
 		this.confirmAndExitMargin.Hide();
 		this.cancel.Hide();
 		this.confirm.Hide();
