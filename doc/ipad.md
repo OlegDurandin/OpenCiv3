@@ -54,7 +54,7 @@ Restart OpenCiv3 after the transfer. The first launch with imported media select
 
 On iPad, each campaign gets its own directory in `Saves/Auto`. Starting another game keeps the earlier directories. Opening an older turn creates a separate branch. The first turn and the configured number of recent turns are kept per campaign. Legacy autosaves remain in place.
 
-During a player turn the app writes `Resume.json` on loss of focus, suspension or retirement to the menu. It skips unfinished animations and AI turns. **Continue game** opens the most recent checkpoint. Use **Load Game** to open a different turn or a manual save. Move old campaigns to another location in Files if space runs low.
+During a player turn the app writes `Resume.json` on loss of focus, suspension or retirement to the menu. It skips unfinished animations and AI turns. With turn autosaves enabled it also replaces this file after queued orders finish, just before handing control to the AI. If the app is terminated during the AI turn, **Continue game** restores the player’s orders. Press **End Turn** again to replay the AI turn. Once the next turn is saved, that newer checkpoint takes precedence. Use **Load Game** to open a different turn or a manual save. Move old campaigns to another location in Files if space runs low.
 
 If the latest checkpoint is missing or its JSON is unreadable, **Continue game** checks earlier checkpoints in that campaign, newest first. It reports the recovered turn and starts a separate branch, leaving the damaged files in place. It never substitutes another campaign, a manual save or an unrelated legacy turn. Missing scenario media and errors after deserialization still require manual attention.
 

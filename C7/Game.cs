@@ -889,7 +889,9 @@ public partial class Game : Node {
 		EmitSignal(SignalName.TurnEnded);
 		log.Information("Starting computer turn");
 		CurrentState = GameState.ComputerTurn;
-		new MsgEndTurn().send(); // Triggers actual backend processing
+		new MsgEndTurn {
+			ResumeFolder = TouchUI.Enabled && PreferencesSettings.GetAutosaveTurns() > 0 ? campaignFolder : null
+		}.send();
 		EmitSignal(SignalName.PlayerTurnEnd);
 	}
 
@@ -941,7 +943,8 @@ public partial class Game : Node {
 			savedOnFocusLoss = SaveForResume();
 		if (what == NotificationWMMouseExit || what == NotificationWMWindowFocusOut)
 			mapPointer = null;
-		if (what == NotificationWMWindowFocusOut || what == NotificationApplicationPaused) {
+		if (what == NotificationWMWindowFocusOut || what == NotificationApplicationPaused
+				|| (TouchUI.Enabled && what == NotificationApplicationFocusOut)) {
 			if (mapGesture.IsRouting) CancelTouchOrder();
 			mapGesture.Cancel();
 			cameraKeys.Clear();
