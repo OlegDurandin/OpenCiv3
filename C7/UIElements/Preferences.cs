@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using C7.UIElements;
 using Godot;
 
@@ -43,6 +44,7 @@ public partial class Preferences : Control {
 
 	private AudioManager _audioManager;
 	internal event Action<bool> BatterySaverChanged;
+	private Label deviceInfo;
 
 	public override void _Ready() {
 		_audioManager = GlobalAudio.manager;
@@ -95,13 +97,43 @@ public partial class Preferences : Control {
 			Text = "Battery saver (30 FPS)",
 		};
 		// Use the free column beside the language and autosave controls.
-		promptForResearch.GetParent().GetParent().AddChild(toggle);
+		var grid = promptForResearch.GetParent().GetParent();
+		grid.AddChild(toggle);
 		toggle.CustomMinimumSize = new Vector2(260, 44);
 		toggle.ButtonPressed = PreferencesSettings.GetBatterySaver();
 		toggle.Toggled += enabled => {
 			PreferencesSettings.SetBatterySaver(enabled);
 			BatterySaverChanged?.Invoke(enabled);
 		};
+		deviceInfo = new Label { Name = "DeviceInfo", VerticalAlignment = VerticalAlignment.Center };
+		deviceInfo.AddThemeFontSizeOverride("font_size", 14);
+		deviceInfo.AddThemeColorOverride("font_color", new Color("36280f"));
+		grid.AddChild(deviceInfo);
+		VisibilityChanged += RefreshDeviceInfo;
+		RefreshDeviceInfo();
+	}
+
+	private unsafe void RefreshDeviceInfo() {
+		if (!IsVisibleInTree()) return;
+		var lines = new List<string>();
+		var handle = NativeLibrary.GetMainProgramHandle();
+		if (NativeLibrary.TryGetExport(handle, "OpenCiv3Battery", out var battery)) {
+			int start, minutes;
+			int level = ((delegate* unmanaged[Cdecl]<int*, int*, int>)battery)(&start, &minutes);
+			if (level >= 0)
+				lines.Add(start >= 0 && minutes > 0
+					? Localization.TrFormat("Battery {0}% → {1}% in {2} min", start, level, minutes)
+					: Localization.TrFormat("Battery {0}%", level));
+		}
+		if (NativeLibrary.TryGetExport(handle, "OpenCiv3ProfileExpiry", out var expiry)) {
+			long seconds = ((delegate* unmanaged[Cdecl]<long>)expiry)();
+			if (seconds > 0) {
+				var date = DateTimeOffset.FromUnixTimeSeconds(seconds).ToLocalTime();
+				lines.Add(Localization.TrFormat("Signed until {0}", date.ToString("dd.MM.yyyy HH:mm")));
+				lines.Add(Localization.TrFormat("{0} h remaining", Math.Max(0, (int)(date - DateTimeOffset.Now).TotalHours)));
+			}
+		}
+		deviceInfo.Text = string.Join("\n", lines);
 	}
 
 	private void SetupAutosave() {

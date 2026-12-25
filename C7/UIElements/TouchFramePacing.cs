@@ -6,6 +6,7 @@ internal sealed class TouchFramePacing(int normalLimit, Action<int> setLimit) {
 	private int current = normalLimit;
 	private bool saving;
 	private double quiet;
+	internal bool Resting => saving && quiet >= IdleSeconds;
 
 	private void Apply(int target) {
 		int limit = normalLimit > 0 && target > 0 ? Math.Min(normalLimit, target) : target;

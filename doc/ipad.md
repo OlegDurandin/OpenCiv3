@@ -72,6 +72,10 @@ Rules-only BIQs without a playable map are unsupported. Back up any edited files
 
 ## iPad power and redraw checks
 
+Open **Preferences → Game** to sample the charge since the app became active or the charger was unplugged. After one minute the readout shows the starting and current percentages and elapsed minutes. Reopen Preferences to refresh it. Charging or leaving the foreground resets the interval. This measures the whole device, including display power. A development installation also shows the local expiry date and full hours remaining when the embedded profile supplies them.
+
+While Battery saver is idle, roster counts and periodic empire totals refresh every three seconds. Changes to turn, treasury, research and other tracked fields still refresh the totals immediately.
+
 The iPad status panel updates when the treasury, research, government, empire size or turn changes. Moving a citizen refreshes yields and status on the next draw. Changes without dedicated events are picked up every half second. Check that switching cities updates the visible area and closing the city removes the assignment overlay.
 
 On iPad, **Preferences → Game → Battery saver (30 FPS)** is on by default. During a game it limits active play to 30 FPS and drops to 15 FPS after three quiet seconds. Touch, Pencil hover, keyboard input, camera movement, queued animations and AI turns restore the active limit. Turn the option off for the original active limit and 30 FPS at rest. Changes apply immediately and persist across games. A lower project cap is preserved. Leaving the game restores the original limit.

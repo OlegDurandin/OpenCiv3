@@ -46,4 +46,6 @@ test "$(plutil -extract "$scene_key" raw -o - "$app/Info.plist")" = OpenCiv3Scen
 # The managed UI finds the Pencil bridge by name at runtime.
 nm -gjU "$app/OpenCiv3" | grep -Fx '_OpenCiv3PencilHover' >/dev/null
 nm -gjU "$app/OpenCiv3" | grep -Fx '_OpenCiv3PencilAction' >/dev/null
+nm -gjU "$app/OpenCiv3" | grep -Fx '_OpenCiv3Battery' >/dev/null
+nm -gjU "$app/OpenCiv3" | grep -Fx '_OpenCiv3ProfileExpiry' >/dev/null
 echo "Unsigned build: $app"

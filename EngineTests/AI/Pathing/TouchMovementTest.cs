@@ -366,6 +366,23 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void QuietEmpireSlowsPollingButNotChangesOrWakeup() {
+		var pacing = new TouchFramePacing(60, _ => { });
+		pacing.SetBatterySaver(true);
+		var refresh = new TouchStatusRefresh();
+		bool Tick(double elapsed) => refresh.ShouldRefresh(player, game.turn, elapsed, pacing.Resting);
+		Assert.True(Tick(.01));
+		pacing.Update(3, false);
+		Assert.False(Tick(2));
+		Assert.True(Tick(1));
+		player.gold++;
+		Assert.True(Tick(.01));
+		Assert.False(Tick(1));
+		pacing.Wake();
+		Assert.True(Tick(.01));
+	}
+
+	[Fact]
 	public void EmpireStatusRespondsToChangesAndPeriodicallyPicksUpUnsignalledYields() {
 		var refresh = new TouchStatusRefresh();
 		bool Tick(double elapsed = .01) => refresh.ShouldRefresh(player, game.turn, elapsed);

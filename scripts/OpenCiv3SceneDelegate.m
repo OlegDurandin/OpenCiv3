@@ -7,6 +7,49 @@ static CGPoint pencilPosition;
 static int pendingAction;
 static CGPoint actionPosition;
 
+// Sample only when an unplugged foreground session starts and when
+// Preferences opens. Background time and charging invalidate the baseline.
+static int initialLevel = -1;
+static NSTimeInterval started;
+static int batteryPercent(void) {
+    float level = UIDevice.currentDevice.batteryLevel;
+    return level < 0 ? -1 : (int)(level * 100 + 0.5f);
+}
+
+__attribute__((visibility("default"), used))
+int OpenCiv3Battery(int *initial, int *minutes) {
+    int current = batteryPercent();
+    BOOL unplugged = UIDevice.currentDevice.batteryState == UIDeviceBatteryStateUnplugged;
+    if (!unplugged || current < 0) initialLevel = -1;
+    else if (initialLevel < 0 || current > initialLevel) {
+        initialLevel = current;
+        started = NSProcessInfo.processInfo.systemUptime;
+    }
+    *initial = initialLevel;
+    *minutes = initialLevel < 0 ? 0 : (int)((NSProcessInfo.processInfo.systemUptime - started) / 60);
+    return current;
+}
+
+// For display only. Store builds may not include a development profile.
+__attribute__((visibility("default"), used))
+int64_t OpenCiv3ProfileExpiry(void) {
+    NSURL *url = [NSBundle.mainBundle URLForResource:@"embedded" withExtension:@"mobileprovision"];
+    if (!url) return 0;
+    NSData *data = [NSData dataWithContentsOfURL:url];
+    if (!data) return 0;
+    NSRange begin = [data rangeOfData:[@"<?xml" dataUsingEncoding:NSUTF8StringEncoding]
+                              options:0 range:NSMakeRange(0, data.length)];
+    if (begin.location == NSNotFound) return 0;
+    NSRange end = [data rangeOfData:[@"</plist>" dataUsingEncoding:NSUTF8StringEncoding]
+                            options:0 range:NSMakeRange(begin.location, data.length - begin.location)];
+    if (end.location == NSNotFound) return 0;
+    NSData *plist = [data subdataWithRange:NSMakeRange(begin.location, NSMaxRange(end) - begin.location)];
+    id values = [NSPropertyListSerialization propertyListWithData:plist options:0 format:NULL error:NULL];
+    if (![values isKindOfClass:NSDictionary.class]) return 0;
+    NSDate *date = values[@"ExpirationDate"];
+    return [date isKindOfClass:NSDate.class] ? (int64_t)date.timeIntervalSince1970 : 0;
+}
+
 __attribute__((visibility("default"), used))
 int OpenCiv3PencilHover(float *x, float *y) {
     if (!hovering) return 0;
@@ -97,6 +140,7 @@ int OpenCiv3PencilAction(float *x, float *y) {
 }
 
 - (void)sceneDidDisconnect:(UIScene *)scene {
+    [self stopBatterySample];
     hovering = NO;
     pendingAction = 0;
     [self.pencilActions.view removeInteraction:self.pencilActions];
@@ -107,12 +151,29 @@ int OpenCiv3PencilAction(float *x, float *y) {
 
 // UIKit routes these notifications to the scene instead of the app delegate.
 // Forward them to the engine so rendering and input resume after suspension.
+- (void)resetBatterySample:(NSNotification *)note {
+    initialLevel = -1;
+    int level, minutes;
+    OpenCiv3Battery(&level, &minutes);
+}
+
+- (void)stopBatterySample {
+    [NSNotificationCenter.defaultCenter removeObserver:self name:UIDeviceBatteryStateDidChangeNotification object:nil];
+    UIDevice.currentDevice.batteryMonitoringEnabled = NO;
+    initialLevel = -1;
+}
+
 - (void)sceneDidBecomeActive:(UIScene *)scene {
+    UIDevice.currentDevice.batteryMonitoringEnabled = YES;
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(resetBatterySample:)
+                                              name:UIDeviceBatteryStateDidChangeNotification object:nil];
+    [self resetBatterySample:nil];
     UIApplication *app = UIApplication.sharedApplication;
     [app.delegate applicationDidBecomeActive:app];
 }
 
 - (void)sceneWillResignActive:(UIScene *)scene {
+    [self stopBatterySample];
     hovering = NO;
     pendingAction = 0;
     UIApplication *app = UIApplication.sharedApplication;

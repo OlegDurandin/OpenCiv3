@@ -8,18 +8,18 @@ internal sealed class TouchStatusRefresh {
 		int GoldenAgeEnds, int ScienceAgeEnds);
 
 	private State previous;
-	private double remaining;
+	private double elapsed;
 
-	internal void Invalidate() => remaining = 0;
+	internal void Invalidate() => previous = default;
 
-	internal bool ShouldRefresh(Player player, int turn, double delta) {
+	internal bool ShouldRefresh(Player player, int turn, double delta, bool resting = false) {
 		var next = new State(player, turn, player.gold, player.cities.Count, player.units.Count,
 			player.government, player.scienceRate, player.luxuryRate, player.currentlyResearchedTech,
 			player.beakers, player.knownTechs.Count, player.goldenAgeEnds, player.scienceAgeEnds);
-		remaining -= delta;
-		if (remaining > 0 && previous == next) return false;
+		elapsed += delta;
+		if (elapsed < (resting ? 3 : 0.5) && previous == next) return false;
 		previous = next;
-		remaining = 0.5;
+		elapsed = 0;
 		return true;
 	}
 }

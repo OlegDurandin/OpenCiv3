@@ -656,6 +656,18 @@ msgstr "НАСТРОЙКИ"
 msgid "Battery saver (30 FPS)"
 msgstr "Экономия заряда (30 кадр/с)"
 
+msgid "Battery {0}% → {1}% in {2} min"
+msgstr "Заряд {0}% → {1}% за {2} мин"
+
+msgid "Battery {0}%"
+msgstr "Заряд {0}%"
+
+msgid "Signed until {0}"
+msgstr "Подпись до {0}"
+
+msgid "{0} h remaining"
+msgstr "Осталось {0} ч"
+
 #: res://UIElements/Preferences.cs
 msgid "Enable autosaving    #Saves to keep: "
 msgstr "Автосохранение    Хранить сохранений: "

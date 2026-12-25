@@ -271,7 +271,7 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 				return;
 			}
 			Player player = gD.GetFirstHumanPlayer();
-			if (touchStatus != null && !touchStatus.ShouldRefresh(player, gD.turn, delta)) return;
+			if (touchStatus != null && !touchStatus.ShouldRefresh(player, gD.turn, delta, game?.FramePacing?.Resting == true)) return;
 
 			// Gold per turn and turn indicator.
 			{

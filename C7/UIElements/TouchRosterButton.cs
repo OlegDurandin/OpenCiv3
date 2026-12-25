@@ -10,7 +10,7 @@ public partial class TouchRosterButton : Button {
 	private readonly Game game;
 	private readonly bool cities, atlas;
 	private readonly TouchCityMenu.Bookmark bookmark = new();
-	private double refreshIn;
+	private double elapsed = double.PositiveInfinity;
 	private (int ready, int total) counts = (-1, -1);
 
 	public TouchRosterButton(Game game, bool cities = false, bool atlas = false) {
@@ -44,15 +44,15 @@ public partial class TouchRosterButton : Button {
 		var player = game.controller;
 		Visible = player != null && game.TouchMapIdle && (!cities || player.cities.Count > 0);
 		if (!Visible) {
-			refreshIn = 0;
+			elapsed = double.PositiveInfinity;
 			return;
 		}
 		int column = atlas ? (player.cities.Count > 0 ? 2 : 1) : cities ? 1 : 0;
 		Position = new Vector2(7 + column * 142, GetViewportRect().Size.Y - 206);
 		if (atlas) return;
-		refreshIn -= delta;
-		if (refreshIn > 0) return;
-		refreshIn = 0.4;
+		elapsed += delta;
+		if (elapsed < (game.FramePacing?.Resting == true ? 3 : 0.4)) return;
+		elapsed = 0;
 		if (cities) {
 			int count = player.cities.Count;
 			int disorder = player.cities.Count(c => c.isInCivilDisorder);
