@@ -317,6 +317,10 @@ public partial class C7Animation {
 	public string folderPath { get; private set; } // For example "Art/Units/Warrior" or "Art/Animations/Trajectory"
 	public string iniFileName { get; private set; }
 	private MapUnit unit;
+	// A paused death pose must survive until the simulation removes the
+	// unit from its square, even if its hit points already reached zero.
+	internal bool UnitRemoved => unit != null && unit.hitPointsRemaining <= 0
+		&& (unit.location == null || !unit.location.unitsOnTile.Contains(unit));
 	public AnimatedEffect effect;
 	public MapUnit.AnimatedAction action { get; private set; }
 

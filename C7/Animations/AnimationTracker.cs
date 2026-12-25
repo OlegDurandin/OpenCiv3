@@ -19,6 +19,7 @@ public partial class AnimationTracker {
 	}
 
 	private Dictionary<ID, ActiveAnimation> activeAnims = new Dictionary<ID, ActiveAnimation>();
+	private readonly List<ID> touchFinished = TouchUI.Enabled ? new() : null;
 
 	public long getCurrentTimeMS() {
 		return DateTime.Now.Ticks / TimeSpan.TicksPerMillisecond;
@@ -94,6 +95,10 @@ public partial class AnimationTracker {
 	}
 
 	public void update() {
+		if (touchFinished != null) {
+			UpdateTouchAnimations();
+			return;
+		}
 		long currentTimeMS = (! endAllImmediately) ? getCurrentTimeMS() : long.MaxValue;
 		var keysToRemove = new List<ID>();
 		foreach (var guidAAPair in activeAnims.Where(guidAAPair => guidAAPair.Value.endTimeMS <= currentTimeMS)) {
@@ -107,6 +112,31 @@ public partial class AnimationTracker {
 		}
 		foreach (var key in keysToRemove)
 			activeAnims.Remove(key);
+	}
+
+	private void UpdateTouchAnimations() {
+		if (activeAnims.Count == 0) return;
+		long now = endAllImmediately ? long.MaxValue : getCurrentTimeMS();
+		touchFinished.Clear();
+		foreach (var (id, current) in activeAnims) {
+			if (current.endTimeMS <= now && (current.completionEvent != null
+					|| current.ending == AnimationEnding.Stop || current.anim.UnitRemoved))
+				touchFinished.Add(id);
+		}
+
+		foreach (var id in touchFinished) {
+			if (!activeAnims.TryGetValue(id, out var current) || current.endTimeMS > now) continue;
+			var completed = current.completionEvent;
+			if (current.ending == AnimationEnding.Stop || current.anim.UnitRemoved) {
+				activeAnims.Remove(id);
+			} else {
+				// ActiveAnimation is a struct. Write back the cleared callback
+				// so loops and held poses don't retain or re-deliver a message.
+				current.completionEvent = null;
+				activeAnims[id] = current;
+			}
+			completed?.Invoke();
+		}
 	}
 
 	public MapUnit.Appearance getUnitAppearance(MapUnit unit) {

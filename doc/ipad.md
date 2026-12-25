@@ -80,6 +80,9 @@ For a device check, use a large explored map with the same zoom, brightness and 
 
 ### Late-game checks
 
+* On iPad the AI records discoveries as units move and rebuilds current sight when a decision needs it or the movement phase ends. Check a unit revealing a target, a stack leaving a square, and a radar or outpost loss. Compare both visible tiles and their order when diagnosing a different AI decision.
+* Regular unit animations upload a facing on first display. Test movement and combat in all eight directions, then a worker loop, a disband and a single-direction missile. The last death frame should remain visible until removal. A repeating worker should keep animating without blocking the next order.
+* Load the same save three times after a large battle. Compare live texture memory at the same camera position. The 8 MiB limit applies to cached decoded FLIC pixels and palettes only. Uploaded frames are shared across units with the same art, action and facing and live with the game scene.
 * Pan past several cities with stacked defenders. Select a different unit, fortify it, change city production and move a citizen. Check the top unit, city label, growth estimate and shield count after returning to the map. Yield changes without a dedicated event can take up to half a second to refresh.
 * For a repeatable turn comparison, enable **Preserve Random Seed**, keep at least seven autosaves and load the same checkpoint on each build. Use a world that the AI players have explored too. Advance six turns with identical orders and replies. Time the first turn separately and record any waits for player input.
 * Compare each pair of saved turns as JSON, including random state, units, production orders and explored tiles. iPad now writes compact UTF-8 JSON. Whitespace can differ from older saves. Check that the last checkpoint reloads and the next turn can finish.
