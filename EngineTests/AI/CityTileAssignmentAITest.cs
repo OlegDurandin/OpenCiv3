@@ -700,10 +700,49 @@ public class CityTileAssignmentAITest : MapBase {
 		Assert.Same(entertainer, hillWorker.citizenType);
 	}
 
-	[Fact]
-	public void AiRestoresOrderWhenOneEntertainerIsNotEnough() {
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void GovernorCountsLuxuryIncomeFromTheLastAssignmentBeforeHiringEntertainers(bool human) {
 		var (game, city, tiles) = MakeCity();
-		city.owner.isHuman = false;
+		city.owner.isHuman = human;
+		city.owner.scienceRate = 0;
+		city.owner.luxuryRate = 4;
+		city.owner.taxRate = 6;
+		tiles[0].overlayTerrainType.baseFoodProduction = 2;
+		tiles[1].overlayTerrainType.baseCommerceProduction = 5;
+		AddWorker(city);
+		AddWorker(city);
+
+		city.SetGovernor(game, GovernorFocus.Balanced);
+
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+		Assert.NotNull(tiles[0].personWorkingTile);
+		Assert.NotNull(tiles[1].personWorkingTile);
+		Assert.Equal(City.Mood.Happy, city.RecalculateCitizenMoods(game));
+	}
+
+	[Fact]
+	public void ManualCityKeepsItsFarmWhenTheNewResidentIsUnhappy() {
+		var (game, city, tiles) = MakeCity();
+		city.owner.isHuman = true;
+		tiles[0].overlayTerrainType.baseFoodProduction = 2;
+		tiles[1].overlayTerrainType.baseShieldProduction = 3;
+		var farmer = AddWorker(city, tiles[0]);
+		var worker = AddWorker(city);
+		CityTileAssignmentAI.AssignNewCitizenToTile(game, worker);
+		Assert.Same(tiles[0], farmer.tileWorked);
+		Assert.Same(tiles[1], worker.tileWorked);
+		Assert.Equal(City.Mood.Unhappy, city.RecalculateCitizenMoods(game));
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void GovernorRestoresOrderWhenOneEntertainerIsNotEnough(bool human) {
+		var (game, city, tiles) = MakeCity();
+		city.owner.isHuman = human;
+		city.Governor = GovernorFocus.Balanced;
 		for (int i = 0; i < 4; ++i) {
 			tiles[i].overlayTerrainType.baseFoodProduction = 2;
 			AddWorker(city, tiles[i]);

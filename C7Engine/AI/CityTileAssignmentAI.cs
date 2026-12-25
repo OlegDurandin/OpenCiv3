@@ -91,6 +91,10 @@ public static class CityTileAssignmentAI {
 			resident.citizenType = city.owner.GetKnownSpecialists(game).MaxBy(t => t.Luxuries) ?? resident.citizenType;
 		}
 
+		// During a full reassignment later workers can still add luxury
+		// income. Judge order only once the whole population is in place.
+		if (city.residents.Count - city.ResisterCount() < totalResidents)
+			return;
 		if (city.RecalculateCitizenMoods(game) != City.Mood.Unhappy || !manageMoods)
 			return;
 
@@ -112,8 +116,8 @@ public static class CityTileAssignmentAI {
 			replacement.citizenType = entertainer;
 			// Losing a worked tile can also cost luxury income. Once all
 			// workers are placed, recheck the whole town after each change.
-		} while (city.RecalculateCitizenMoods(game) == City.Mood.Unhappy && !city.owner.isHuman
-			&& city.residents.Count - city.ResisterCount() >= totalResidents);
+		} while (city.RecalculateCitizenMoods(game) == City.Mood.Unhappy
+			&& (!city.owner.isHuman || city.Governor != GovernorFocus.Manual));
 	}
 
 	// With one spare food and no unworked food left, the next citizen
