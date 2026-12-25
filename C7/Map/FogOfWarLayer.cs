@@ -8,6 +8,15 @@ public class FogOfWarLayer : LooseLayer {
 
 	private readonly ImageTexture fogOfWarTexture;
 	private readonly Vector2 tileSize;
+	private System.Collections.Generic.HashSet<Tile> citySight;
+
+	internal void PrepareCitySight(MapView view) {
+		if (view.ViewMode != ViewMode.CityScreen) return;
+		citySight ??= new();
+		citySight.Clear();
+		citySight.UnionWith(view.lastInspectedCity.GetWorkableTiles());
+		citySight.Add(view.lastInspectedCity.location);
+	}
 
 	public FogOfWarLayer() {
 		fogOfWarTexture = TextureLoader.Load("terrain.fog_of_war");
@@ -64,6 +73,7 @@ public class FogOfWarLayer : LooseLayer {
 		if (looseView.mapView.ViewMode == ViewMode.Game)
 			return tileKnowledge.isActiveTile(tile);
 		if (looseView.mapView.ViewMode == ViewMode.CityScreen) {
+			if (citySight != null) return citySight.Contains(tile);
 			// workable tiles don't include the city tile
 			var isCityTile = looseView.mapView.lastInspectedCity.location == tile;
 			var isWorkableTile = looseView.mapView.lastInspectedCity.GetWorkableTiles().Contains(tile);

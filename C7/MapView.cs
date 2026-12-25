@@ -50,6 +50,11 @@ public partial class MapView : Node2D {
 	}
 
 	private List<LooseView> looseViews = new();
+	private readonly TouchMapRefresh touchRefresh = TouchUI.Enabled ? new() : null;
+	internal LooseView.TileWindow TouchWindow { get; private set; }
+	private LooseView terrainView, fogOfWarView, tileAssignmentView;
+
+	internal void InvalidateTerrain() => touchRefresh?.Invalidate();
 
 	public ViewMode ViewMode { get; private set; } = ViewMode.Game;
 
@@ -144,7 +149,8 @@ public partial class MapView : Node2D {
 		// LooseView objects to get the ordering correct between textures and
 		// nodes. Without this unit health bars (which are textures) would
 		// be drawn behind cities (which are child nodes).
-		LooseView terrainView = new(this);
+		if (touchRefresh != null) TouchWindow = new();
+		terrainView = new(this);
 		terrainView.layers.Add(new TerrainLayer());
 		this.riverLayer = new RiverLayer();
 		terrainView.layers.Add(this.riverLayer);
@@ -166,11 +172,11 @@ public partial class MapView : Node2D {
 		this.cityLayer = new();
 		cityView.layers.Add(this.cityLayer);
 
-		LooseView tileAssignmentView = new(this);
+		tileAssignmentView = new(this);
 		this.tileAssignmentLayer = new();
 		tileAssignmentView.layers.Add(this.tileAssignmentLayer);
 
-		LooseView fogOfWarView = new(this);
+		fogOfWarView = new(this);
 		fogOfWarView.layers.Add(new FogOfWarLayer());
 
 		LooseView unitView = new(this);
@@ -198,6 +204,7 @@ public partial class MapView : Node2D {
 	}
 
 	public void ApplyCleanMapPreferences() {
+		InvalidateTerrain();
 		this.riverLayer.visible = !CleanMapSettings.IsHiding(CleanMapToggle.HideRiversFloodPlains);
 		this.forestLayer.visible = !CleanMapSettings.IsHiding(CleanMapToggle.HideForestsJungles);
 		this.borderLayer.visible = !CleanMapSettings.IsHiding(CleanMapToggle.HideTerritoryBoundaries);
@@ -211,6 +218,22 @@ public partial class MapView : Node2D {
 	}
 
 	public override void _Process(double delta) {
+		if (touchRefresh != null) {
+			var data = C7Engine.EngineStorage.gameData;
+			var player = data.GetFirstHumanPlayer();
+			var region = getVisibleRegion();
+			var flags = touchRefresh.Update(new(region.upperLeftX, region.upperLeftY, region.lowerRightX,
+				region.lowerRightY, player.tileKnowledge.knownTiles.Count, data.revealMap),
+				data, player, gridLayer.visible, game.tileInfo?.targetTile, ViewMode == ViewMode.CityScreen, delta);
+			if (flags.Window) TouchWindow.Dirty = true;
+			foreach (var view in looseViews) {
+				if (view == terrainView && !flags.Terrain) continue;
+				if (view == fogOfWarView && !flags.Fog) continue;
+				if (view == tileAssignmentView && !flags.Assignments) continue;
+				view.QueueRedraw();
+			}
+			return;
+		}
 		// Redraw everything. This is necessary so that animations play. Maybe we could only update the unit layer but long term I think it's
 		// better to redraw everything every frame like a typical modern video game.
 		foreach (LooseView looseView in looseViews) {

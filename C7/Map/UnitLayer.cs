@@ -323,13 +323,15 @@ public partial class UnitLayer : LooseLayer {
 		if (tileEffect != null) {
 			(_, float progress, _) = looseView.mapView.game.animationController.animTracker.getCurrentActionAndProgress(tile);
 			drawEffectAnimFrame(looseView, tileEffect, progress, tileCenter);
-		} else if (Volcanoes.IsActive(gameData, tile) && looseView.mapView.game.controller.tileKnowledge.isTileKnown(tile)) {
+		} else if ((looseView.mapView.TouchWindow == null || gameData.activeVolcanoes.Count > 0)
+				&& Volcanoes.IsActive(gameData, tile) && looseView.mapView.game.controller.tileKnowledge.isTileKnown(tile)) {
 			// An active volcano smokes until it erupts (Civilopedia: a black
 			// cloud of smoke may show some turns before).
 			C7Animation smoke = VolcanoSmoke(looseView);
 			drawEffectAnimFrame(looseView, smoke, SmokeProgress(smoke), tileCenter + VolcanoSmokeRise);
 		}
 
+		if (looseView.mapView.TouchWindow != null && tile.unitsOnTile.Count == 0) return;
 		if (!UnitsVisible(gameData, looseView.mapView.game.controller, tile)) {
 			return;
 		}

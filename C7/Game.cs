@@ -456,6 +456,9 @@ public partial class Game : Node {
 
 	public void HandleEngineMessage(MessageToUI msg) {
 		GameData gameData = EngineStorage.gameData;
+		if (msg is MsgTerrainChanged or MsgCityCreated or MsgCityDestroyed or MsgCityRaised
+				or MsgCityFlipped or MsgCityCaptureOrDestroy or MsgBarbarianCampDispersed or MsgGoodyHutPopped or MsgStartTurn)
+			mapView?.InvalidateTerrain();
 
 		switch (msg) {
 			case MsgNewGame mNGP:

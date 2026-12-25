@@ -265,6 +265,37 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.False(cache.Changed(1, start, knowledge));
 	}
 
+	[Fact]
+	public void MapKeepsDrawingAnimationsWhileReusingStaticLayers() {
+		var refresh = new TouchMapRefresh();
+		var view = new TouchMapRefresh.Window(1, 1, 20, 20, 30, false);
+		TouchMapRefresh.Changes Tick(bool city = false, Tile inspect = null, double elapsed = .01) =>
+			refresh.Update(view, game, player, false, inspect, city, elapsed);
+		player.tileKnowledge.activeTiles.Clear();
+		player.tileKnowledge.activeTiles.Add(middle);
+		Assert.True(Tick().Window);
+		Assert.Equal(default, Tick());
+		player.tileKnowledge.activeTiles.Remove(middle);
+		player.tileKnowledge.activeTiles.Add(goal);
+		var sight = Tick();
+		Assert.True(sight.Fog);
+		Assert.False(sight.Window);
+		Assert.True(Tick(inspect: start).Fog);
+		Assert.True(Tick().Fog);
+		Assert.True(Tick(city: true).Assignments);
+		Assert.True(Tick().Assignments);
+		Assert.False(Tick().Assignments);
+		Assert.True(Tick(elapsed: .6).Terrain);
+		refresh.Invalidate();
+		Assert.True(Tick().Terrain);
+		view = view with { Left = -1 };
+		Assert.True(Tick().Window);
+		view = view with { Known = 31 };
+		Assert.True(Tick().Window);
+		view = view with { Reveal = true };
+		Assert.True(Tick().Window);
+	}
+
 	private MapUnit Spawn(string name = "Warrior") {
 		game.SpawnUnit(player, game.unitPrototypes.First(p => p.name == name), start);
 		var unit = player.units.Last();

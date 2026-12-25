@@ -20,7 +20,13 @@ public partial class LooseView : Node2D {
 		this.mapView = mapView;
 	}
 
-	protected struct VisibleTile {
+	internal sealed class TileWindow {
+		internal bool Dirty = true;
+		internal readonly List<VisibleTile> Known = new(), Unknown = new();
+		internal readonly Dictionary<Tile, Vector2> Centers = new();
+	}
+
+	protected internal struct VisibleTile {
 		public Tile tile;
 		public Vector2 tileCenter;
 	}
@@ -32,10 +38,23 @@ public partial class LooseView : Node2D {
 			// Iterating over visible tiles is unfortunately pretty expensive. Assemble a list of Tile references and centers first so we don't
 			// have to reiterate for each layer. Doing this improves framerate significantly.
 			MapView.VisibleRegion visRegion = mapView.getVisibleRegion();
-			visibleKnownTiles = new List<VisibleTile>();
-			visibleUnKnownTiles = new List<VisibleTile>();
-			tileCenters.Clear();
-			GetVisibleTiles(visRegion, gD);
+			if (mapView.TouchWindow is { } window) {
+				visibleKnownTiles = window.Known;
+				visibleUnKnownTiles = window.Unknown;
+				tileCenters = window.Centers;
+				if (window.Dirty) {
+					visibleKnownTiles.Clear();
+					visibleUnKnownTiles.Clear();
+					tileCenters.Clear();
+					GetVisibleTiles(visRegion, gD);
+					window.Dirty = false;
+				}
+			} else {
+				visibleKnownTiles = new List<VisibleTile>();
+				visibleUnKnownTiles = new List<VisibleTile>();
+				tileCenters.Clear();
+				GetVisibleTiles(visRegion, gD);
+			}
 
 			Stopwatch stopwatch = new Stopwatch();
 			stopwatch.Start();
@@ -63,6 +82,7 @@ public partial class LooseView : Node2D {
 
 			if (!gD.revealMap) {
 				foreach (FogOfWarLayer layer in layers.Where(layer => layer is FogOfWarLayer).Cast<FogOfWarLayer>()) {
+					if (mapView.TouchWindow != null) layer.PrepareCitySight(mapView);
 					for (int Y = visRegion.upperLeftY; Y < visRegion.lowerRightY; Y++) {
 						if (gD.map.isRowAt(Y)) {
 							for (int X = visRegion.getRowStartX(Y); X < visRegion.lowerRightX; X += 2) {
