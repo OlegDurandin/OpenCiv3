@@ -1,5 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Linq;
+using EngineTests.Utils;
 using QueryCiv3.Biq;
 using C7GameData;
 using C7GameData.Save;
@@ -67,5 +69,44 @@ public class Civ3ImportTest {
 		var date = new QueryCiv3.Sav.DATE { Year = year };
 		Assert.Equal(expected, ImportCiv3.FoundingTurn(date, new TimeOptions(), 27));
 		Assert.Null(ImportCiv3.FoundingTurn(date, new TimeOptions { baseUnit = TimeUnit.Months }, 27));
+	}
+}
+
+public class IpadSavImportTest : IClassFixture<SaveGameFixture> {
+	private readonly SaveGameFixture fixture;
+
+	public IpadSavImportTest(SaveGameFixture fixture) => this.fixture = fixture;
+
+	[Theory]
+	[InlineData(0, false, false)]
+	[InlineData(4, true, false)]
+	[InlineData(32, false, true)]
+	[InlineData(36, true, true)]
+	public void UnitHistorySurvivesResumeAndOnlyAttackResetsNextTurn(byte flags, bool attacked, bool produced) {
+		var source = new QueryCiv3.Sav.UNIT();
+		MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref source, 1))[48] = flags;
+		var save = fixture.saveGame.Clone();
+		var target = save.Units.First(u => u.owner == save.Players.First(p => p.human).id);
+		ImportCiv3.ImportCombatHistory(target, source);
+		var data = save.Clone().ToGameData(fixture.behaviors);
+		var unit = data.players.Single(p => p.isHuman).units.Single(u => u.id == target.id);
+		Assert.Equal(attacked, unit.hasAttackedThisTurn);
+		Assert.Equal(!attacked || unit.unitType.blitz, unit.CanAttackThisTurn());
+		Assert.Equal(produced, unit.hasProducedLeader);
+		unit.OnBeginTurn();
+		Assert.True(unit.CanAttackThisTurn());
+		Assert.Equal(produced, unit.hasProducedLeader);
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void ScientificLeaderOptionOverridesScenarioInBothDirections(bool enabled) {
+		var game = new QueryCiv3.Sav.GAME();
+		MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref game, 1))[18] = (byte)(enabled ? 7 : 3);
+		var save = fixture.saveGame.Clone();
+		save.Rules.AllowScientificLeaders = !enabled;
+		ImportCiv3.ImportScienceOption(save.Rules, game);
+		Assert.Equal(enabled, save.Clone().ToGameData(fixture.behaviors).rules.AllowScientificLeaders);
 	}
 }

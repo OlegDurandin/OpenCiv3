@@ -112,6 +112,8 @@ namespace C7GameData {
 			// scenario property that is off in conquests.biq even though
 			// standard games have conversions on.
 			save.Rules.AllowCulturalConversions = savData.Game.AllowCulturalConversions;
+			if (OperatingSystem.IsIOS())
+				ImportScienceOption(save.Rules, savData.Game);
 
 			ImportSavHistory();
 			ImportSavVictory();
@@ -1263,6 +1265,16 @@ namespace C7GameData {
 			}
 		}
 
+		// GAME records the option chosen for this particular campaign, which
+		// can differ from the default embedded in its scenario.
+		internal static void ImportScienceOption(Rules rules, in QueryCiv3.Sav.GAME game) =>
+			rules.AllowScientificLeaders = game.AllowScientificLeaders;
+
+		internal static void ImportCombatHistory(SaveUnit target, in QueryCiv3.Sav.UNIT unit) {
+			target.hasAttackedThisTurn = unit.AttackedThisTurn;
+			target.hasProducedLeader = unit.GeneratedLeader;
+		}
+
 		private void ImportSavUnits() {
 			var shadowIdMap = new Dictionary<int, ID>();
 			var loadMap = new Dictionary<ID, int>();
@@ -1291,6 +1303,8 @@ namespace C7GameData {
 				};
 				// since this is a .sav unit, we need to adjust things like the hp, remaining moves, etc
 				// TODO: there are surely more things to add here, e.x. has this unit used its defensive bombardment this round?
+				if (OperatingSystem.IsIOS())
+					ImportCombatHistory(saveUnit, unit);
 				saveUnit.hitPointsRemaining += prototype.HPBonus - unit.Damage;
 				saveUnit.movePointsRemaining -= (unit.MovementUsed / 3f);
 				if (unit.Fortified) {
