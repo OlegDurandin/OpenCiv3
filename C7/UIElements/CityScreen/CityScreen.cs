@@ -122,6 +122,13 @@ public partial class CityScreen : Control {
 			Position = new(287, 732), Size = new(479, 36), VerticalScrollMode = ScrollContainer.ScrollMode.Disabled
 		};
 		if (TouchUI.Enabled) {
+			var view = new Button {
+				Name = "CityView", Position = new(844, 18), Size = new(96, 48), Text = Tr("City view"),
+				FocusMode = FocusModeEnum.None, ClipText = true
+			};
+			view.AddThemeFontSizeOverride("font_size", 14);
+			view.Pressed += () => mapView.game.OpenCityView(lastInspectedCity);
+			background.AddChild(view);
 			jumpButton = new Button {
 				Name = "JumpToCity", Flat = true, FocusMode = FocusModeEnum.None, Size = new(230, 44),
 				Position = cityName.Position, Text = "▾", Alignment = HorizontalAlignment.Right

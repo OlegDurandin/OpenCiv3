@@ -171,6 +171,12 @@ public partial class Game : Node {
 
 	[Export]
 	private PopupOverlay popupOverlay;
+	private readonly Queue<MsgWonderCompleted> celebrations = new();
+
+	internal void OpenCityView(City city) {
+		if (city == null || HasOtherModal()) return;
+		popupOverlay.ShowPopup(new CityPanorama(city), PopupOverlay.PopupCategory.Info);
+	}
 	[Export]
 	private CityScreen cityScreen;
 	[Export]
@@ -692,6 +698,12 @@ public partial class Game : Node {
 				break;
 			// The engine sends English text: fixed messages are translated
 			// here, messages with game data in them are shown as sent.
+			case MsgWonderCompleted wonder when TouchUI.Enabled:
+				if (wonder.controllerId == controller.id && !EngineStorage.gameData.observerMode) {
+					celebrations.Enqueue(wonder);
+					InterestingEvent();
+				}
+				break;
 			case MsgShowTemporaryPopup mSTP:
 				if (mSTP.controllerId != this.controller.id) return;
 				if (EngineStorage.gameData.observerMode) return; // TODO: make configurable
@@ -763,6 +775,12 @@ public partial class Game : Node {
 			if (EngineStorage.HasPendingMessagesToUI()) TouchTurnInbox.Process(controller.id, HandleEngineMessage);
 		} else if (EngineStorage.TryDequeueNextMessageToUI(out MessageToUI msg))
 			HandleEngineMessage(msg);
+		else if (celebrations.Count > 0 && CurrentState == GameState.PlayerTurn && !HasVisibleModal()) {
+			// Give pending decisions priority. Show one wonder at a time.
+			var notice = celebrations.Dequeue();
+			if (notice.controllerId == controller.id)
+				popupOverlay.ShowPopup(new WonderCelebration(notice), PopupOverlay.PopupCategory.Info);
+		}
 	}
 
 	// If "location" is not already near the center of the screen, moves the camera to bring it into view.

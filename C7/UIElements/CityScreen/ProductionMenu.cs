@@ -15,6 +15,8 @@ public partial class ProductionMenu : Civ3TextureRect {
 	private VBoxContainer orders;
 	private VBoxContainer choices;
 	private ScrollContainer orderScroll;
+	private ScrollContainer choiceScroll;
+	private readonly List<ColorRect> dividers = new();
 	private const int TouchRow = 44;
 	private const int TouchWidth = 280;
 	private Button buildNow, append;
@@ -88,9 +90,12 @@ public partial class ProductionMenu : Civ3TextureRect {
 		}
 		orderScroll = touch ? MakeList(48, TouchRow * 4, out orders) : MakeList(29, 61, out orders);
 		int divider = touch ? 50 + TouchRow * 4 : 93;
-		for (int y = divider; y <= divider + 2; y += 2)
-			AddChild(new ColorRect { Color = Green, Position = new(2, y), Size = new(touch ? TouchWidth - 4 : 199, 1), MouseFilter = MouseFilterEnum.Ignore });
-		MakeList(divider + 6, touch ? 168 : 347 - divider, out choices);
+		for (int y = divider; y <= divider + 2; y += 2) {
+			var line = new ColorRect { Color = Green, Position = new(2, y), Size = new(touch ? TouchWidth - 4 : 199, 1), MouseFilter = MouseFilterEnum.Ignore };
+			AddChild(line);
+			dividers.Add(line);
+		}
+		choiceScroll = MakeList(divider + 6, touch ? 168 : 347 - divider, out choices);
 		if (touch) {
 			preview = new Label {
 				Size = new(TouchWidth - 24, TouchRow), ClipText = true, VerticalAlignment = VerticalAlignment.Center,
@@ -219,14 +224,16 @@ public partial class ProductionMenu : Civ3TextureRect {
 	}
 
 	private void AddChoice(IProducible item) {
-		var button = Row(choices, 42);
+		var stats = TouchUI.Enabled ? item as UnitPrototype : null;
+		int height = stats == null ? 42 : stats.bombard > 0 ? 62 : 46;
+		var button = Row(choices, height);
 		var name = TrName(item.name);
-		if (item is UnitPrototype u)
+		if (!TouchUI.Enabled && item is UnitPrototype u)
 			name += $"  {u.attack}{(u.bombard > 0 ? $"({u.bombard})" : "")}.{u.defense}.{u.movement}";
 		button.TooltipText = name;
 		button.AddChild(new TextureRect {
 			Texture = RightClickChooseProductionMenu.GetProducibleIcon(item, city.owner),
-			Position = new(0, 5), Size = new(32, 32), MouseFilter = MouseFilterEnum.Ignore,
+			Position = new(0, (height - 32) / 2), Size = new(32, 32), MouseFilter = MouseFilterEnum.Ignore,
 			ExpandMode = ExpandModeEnum.IgnoreSize, StretchMode = StretchModeEnum.KeepAspectCentered
 		});
 		int timeX = TouchUI.Enabled ? 188 : 128;
@@ -239,6 +246,24 @@ public partial class ProductionMenu : Civ3TextureRect {
 			VerticalAlignment = VerticalAlignment.Center, ClipText = true
 		};
 		time.AddThemeFontSizeOverride("font_size", TouchUI.Enabled ? 12 : 10);
+		if (stats != null) {
+			title.AutowrapMode = TextServer.AutowrapMode.Off;
+			title.ClipText = true;
+			title.Size = new(timeX - 36, 23);
+			time.Size = new(68, 23);
+			string values = TrFormat("Attack {0} · Defense {1} · Moves {2}", stats.attack, stats.defense, stats.movement);
+			if (stats.bombard > 0)
+				values += "\n" + TrFormat(stats.bombardRange == 0 ? "Defensive shot {0}" : "Bombard {0} · Range {1}", stats.bombard, stats.bombardRange);
+			var details = new Label {
+				Text = values, Position = new(35, 22), Size = new(220, height - 22),
+				ClipText = true, MouseFilter = MouseFilterEnum.Ignore
+			};
+			details.AddThemeColorOverride("font_color", new Color("5b482c"));
+			details.AddThemeFontSizeOverride("font_size", 12);
+			details.AddThemeConstantOverride("line_spacing", 0);
+			button.AddChild(details);
+			button.TooltipText = name + "\n" + values;
+		}
 		button.AddChild(title);
 		button.AddChild(time);
 		times.Add((item, time));
@@ -301,6 +326,16 @@ public partial class ProductionMenu : Civ3TextureRect {
 			}
 			row.Pressed += () => SelectSlot(slot, tapped: true);
 			slots.Add(row);
+		}
+		if (TouchUI.Enabled) {
+			// Give unused queue rows back to the catalogue on small screens.
+			int rows = Math.Min(4, slots.Count);
+			orderScroll.Size = new(orderScroll.Size.X, TouchRow * rows);
+			int divider = 50 + TouchRow * rows;
+			for (int i = 0; i < dividers.Count; i++)
+				dividers[i].Position = new(2, divider + 2 * i);
+			choiceScroll.Position = new(7, divider + 6);
+			choiceScroll.Size = new(choiceScroll.Size.X, 400 - divider - 6);
 		}
 		SelectSlot(Math.Clamp(index, 0, slots.Count - 1));
 		// Wait for the scroll bar to pick up the new size of the VBox.

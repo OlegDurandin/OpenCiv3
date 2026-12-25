@@ -524,7 +524,7 @@ public static class CodexCatalog {
 		return string.IsNullOrEmpty(path) ? null : TextureLoader.LoadByPath(path);
 	}
 
-	private static PediaIcons ResolvePediaIcons(GameData gameData) {
+	internal static PediaIcons ResolvePediaIcons(GameData gameData) {
 		try {
 			Util.setModPath(gameData.scenarioSearchPath ?? "");
 			gameData.pediaIcons = new PediaIcons(Util.Civ3MediaPath("Text/PediaIcons.txt"));

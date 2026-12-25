@@ -4422,3 +4422,27 @@ msgstr "Корабли охранения"
 
 msgid "Accelerated production"
 msgstr "Ускоренное производство"
+
+msgid "City view"
+msgstr "Обзор"
+
+msgid "Culture {0} (+{1})"
+msgstr "Культура {0} (+{1})"
+
+msgid "No buildings yet"
+msgstr "Построек пока нет"
+
+msgid "Great Wonder completed in {0}"
+msgstr "{0} — построено Великое чудо"
+
+msgid "Small Wonder completed in {0}"
+msgstr "{0} — построено Малое чудо"
+
+msgid "Attack {0} · Defense {1} · Moves {2}"
+msgstr "Атака {0} · Защита {1} · Ход {2}"
+
+msgid "Defensive shot {0}"
+msgstr "Защитный выстрел {0}"
+
+msgid "Bombard {0} · Range {1}"
+msgstr "Обстрел {0} · Дальность {1}"

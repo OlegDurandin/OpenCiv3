@@ -38,6 +38,7 @@ namespace C7GameData {
 
 		private readonly Dictionary<string, int> unitSmallIconsIndex = new();
 
+		private readonly Dictionary<string, string> wonderSplashes = new(StringComparer.OrdinalIgnoreCase);
 		private readonly string pediaIconsPath;
 
 		public PediaIcons(string path) {
@@ -51,6 +52,14 @@ namespace C7GameData {
 
 			string animNamePrefix = "#ANIMNAME_";
 			for (int i = 0; i < lines.Length - 1; ++i) {
+				const string splash = "#WON_SPLASH_";
+				if (lines[i].StartsWith(splash, StringComparison.OrdinalIgnoreCase)) {
+					string pathLine = lines[i + 1].Trim();
+					if (pathLine.Length > 0 && !pathLine.StartsWith('#'))
+						wonderSplashes[lines[i][splash.Length..].Trim()] = pathLine.Replace('\\', '/');
+					continue;
+				}
+
 				if (lines[i].StartsWith(animNamePrefix)) {
 					string civilopediaName = lines[i].Substring(animNamePrefix.Length);
 
@@ -127,6 +136,9 @@ namespace C7GameData {
 			}
 			return techLargeIconMapping.TryGetValue(civilopediaEntry, out string iconPath) ? iconPath : null;
 		}
+
+		public string GetWonderSplashPath(string entry) =>
+			entry != null && wonderSplashes.TryGetValue(entry, out var path) ? path : null;
 
 		public string GetCivilopediaIconPath(string civilopediaEntry) {
 			if (string.IsNullOrEmpty(civilopediaEntry)) {
