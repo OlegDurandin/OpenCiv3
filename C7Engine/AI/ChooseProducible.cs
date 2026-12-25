@@ -416,6 +416,10 @@ namespace C7Engine {
 				return score + populationCostPenalty + 50;
 			}
 
+			if (OperatingSystem.IsIOS() && !atWar && !hasUnescortedSettler && cityGuarded
+					&& IosGarrison.Redundant(city, unit))
+				return -2000; // Behind wealth, but still legal in scenarios without it.
+
 			if (isSettler) {
 				// Don't build settlers if we don't have anywhere to go or if we
 				// already have enough settlers under construction to fill all

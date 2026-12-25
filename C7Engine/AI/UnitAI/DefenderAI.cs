@@ -55,6 +55,15 @@ namespace C7Engine.AI.UnitAI {
 				// A garrison order can outlive the city or a change of ownership.
 				if (data.destination.cityAtTile?.owner != player)
 					return C7GameData.UnitAI.Result.Done;
+				// A peaceful transfer must stop if borders change or the route
+				// is blocked. The ordinary repath may allow hostile entry.
+				if (data.pathToDestination?.PeacefulOnly == true) {
+					var next = data.pathToDestination.PeekNext();
+					if (!unit.location.neighbors.ContainsValue(next) || !Tile.IsTileValid(next)
+							|| (next.OwningPlayer() is Player owner && owner != player)
+							|| !unit.CanEnterPeacefully(next, out var intent) || intent != MapUnit.Intent.MoveFreely)
+						return C7GameData.UnitAI.Result.Error;
+				}
 				log.Debug("Moving defender towards " + data.destination);
 				return this.TryToMoveAlongPath(unit, ref data.pathToDestination);
 			}

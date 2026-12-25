@@ -678,6 +678,8 @@ namespace C7Engine {
 			var assigned = await LandWarAI.Execute(player);
 			await CampaignAI.Muster(player, assigned);
 			await NavalWarAI.Execute(player, assigned);
+			if (ipadAI)
+				IosGarrison.Reinforce(player, assigned);
 			if (player.units.Any(u => ModernizationAI.Bomber(u.unitType) && u.CanFlyMission())) {
 				AirAI.ScoutForStrike(player, assigned, NavalWarAI.KnownTargets(player)
 					.OrderByDescending(t => t.cityAtTile.id == player.campaign?.Objective));
