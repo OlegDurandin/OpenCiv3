@@ -46,6 +46,7 @@ public partial class RightClickMenu : VBoxContainer {
 				SizeFlagsHorizontal = SizeFlags.ExpandFill;
 			}
 			frame = pinActions ? fixedActions : scroll;
+			frame.AddToGroup("touch_order_menu");
 			frame.Hide();
 			layer.AddChild(frame);
 			scroll.AddChild(this);

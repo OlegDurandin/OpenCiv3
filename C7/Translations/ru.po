@@ -3768,3 +3768,12 @@ msgstr "Выбрать тип · {0} ({1})"
 
 msgid "Cancel group route ({0})"
 msgstr "Отменить маршрут группы ({0})"
+
+msgid "Tile yield per turn · {0}"
+msgstr "Доходность клетки за ход · {0}"
+
+msgid "Replaces {0}"
+msgstr "Вместо улучшения «{0}»"
+
+msgid "Consumes participating workers"
+msgstr "После стройки все занятые на ней рабочие исчезнут"

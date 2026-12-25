@@ -43,4 +43,6 @@ test -f "$app/Frameworks/C7.framework/C7"
 # A validly signed app can still be rejected by UIKit before Godot starts.
 scene_key=UIApplicationSceneManifest.UISceneConfigurations.UIWindowSceneSessionRoleApplication.0.UISceneDelegateClassName
 test "$(plutil -extract "$scene_key" raw -o - "$app/Info.plist")" = OpenCiv3SceneDelegate
+# The managed UI finds the Pencil bridge by name at runtime.
+nm -gjU "$app/OpenCiv3" | grep -Fx '_OpenCiv3PencilHover' >/dev/null
 echo "Unsigned build: $app"

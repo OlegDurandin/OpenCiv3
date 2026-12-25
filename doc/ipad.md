@@ -74,7 +74,9 @@ Tap a unit to select it. If several units share the tile, tap the one you want i
 
 Use **+** beside two or more ready units, **Select type** for matching units or **Select all**, then **Move together**. In long lists, the group controls stay at the top and **Cancel** stays at the bottom while the unit rows scroll. In a port, pick a ship or a land unit first to select its group. The route must cross explored tiles that every member can enter without attacking, boarding or risking sinking. The group stops together when any member runs out of movement. Tap the stack and use **Cancel group route** to stop the whole group, or tap a unit to detach it. The group and remaining route survive saving and loading.
 
-Hold an order icon for half a second to read its description, including work time or upgrade cost where applicable. Release to dismiss the hint. A short tap issues the order.
+Hold an order icon for half a second, then slide across the icons to compare orders. Lift to dismiss the preview. Only a short tap issues an order. On iPads with Apple Pencil hover, point at the icons without touching the screen to preview them. A Pencil contact works like a finger on devices that deliver it as a touch.
+
+Worker previews show the estimated work time and the tile's food, shields and commerce per turn before and after the improvement. These are tile yields under current conditions. They exclude one-time rewards and city-wide changes such as trade connections. The preview warns when an improvement replaces another or uses up the workers. Orders with unknown scripted effects show the work time only.
 
 With a unit selected, tap an empty or enemy tile to preview the route and travel time. Use **Goto** first for a friendly occupied tile or city. Tap another tile to adjust the destination. Tap the target again or use the action button to commit. Bombardment and air missions also wait for confirmation. **Cancel** or a half-second hold on the map clears the preview. You can also tap the moving unit's starting tile to cancel its route preview.
 
