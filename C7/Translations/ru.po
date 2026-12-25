@@ -645,6 +645,10 @@ msgid "PREFERENCES"
 msgstr "НАСТРОЙКИ"
 
 #: res://UIElements/Preferences.cs
+msgid "Battery saver (30 FPS)"
+msgstr "Экономия заряда (30 кадр/с)"
+
+#: res://UIElements/Preferences.cs
 msgid "Enable autosaving    #Saves to keep: "
 msgstr "Автосохранение    Хранить сохранений: "
 

@@ -229,11 +229,17 @@ public partial class Game : Node {
 
 	public override void _EnterTree() {
 		loadTimer.Start();
-		if (TouchUI.Enabled) FramePacing = new(Engine.MaxFps, limit => Engine.MaxFps = limit);
+		if (TouchUI.Enabled) {
+			FramePacing = new(Engine.MaxFps, limit => Engine.MaxFps = limit);
+			FramePacing.SetBatterySaver(PreferencesSettings.GetBatterySaver());
+			preferences.BatterySaverChanged += FramePacing.SetBatterySaver;
+		}
 	}
 
 	public override void _ExitTree() {
-		FramePacing?.Wake();
+		if (FramePacing == null) return;
+		preferences.BatterySaverChanged -= FramePacing.SetBatterySaver;
+		FramePacing.Restore();
 		FramePacing = null;
 	}
 

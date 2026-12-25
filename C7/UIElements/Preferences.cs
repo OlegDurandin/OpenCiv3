@@ -42,6 +42,7 @@ public partial class Preferences : Control {
 	[Export] TextureRect background;
 
 	private AudioManager _audioManager;
+	internal event Action<bool> BatterySaverChanged;
 
 	public override void _Ready() {
 		_audioManager = GlobalAudio.manager;
@@ -67,6 +68,7 @@ public partial class Preferences : Control {
 
 		SetupAutosave();
 		SetupLanguageSelector();
+		if (TouchUI.Enabled) SetupBatterySaver();
 
 		ConnectVolumeSlider(masterVolumeRow, masterVolume, masterVolumeLabel, AudioManager.MasterBus,
 			() => { }); // music is always playing (through master)
@@ -85,6 +87,21 @@ public partial class Preferences : Control {
 
 		TextureLoader.SetButtonTextures(close, "ui.exit");
 		close.Pressed += HidePreferences;
+	}
+
+	private void SetupBatterySaver() {
+		var toggle = new Civ3Checkbox {
+			Name = "BatterySaver",
+			Text = "Battery saver (30 FPS)",
+		};
+		// Use the free column beside the language and autosave controls.
+		promptForResearch.GetParent().GetParent().AddChild(toggle);
+		toggle.CustomMinimumSize = new Vector2(260, 44);
+		toggle.ButtonPressed = PreferencesSettings.GetBatterySaver();
+		toggle.Toggled += enabled => {
+			PreferencesSettings.SetBatterySaver(enabled);
+			BatterySaverChanged?.Invoke(enabled);
+		};
 	}
 
 	private void SetupAutosave() {

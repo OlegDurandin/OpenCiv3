@@ -1,18 +1,29 @@
 using System;
 
-// Reduce idle redraws without slowing orders, scrolling, or the AI's queues.
-// Restore the project's own cap (including 0 for uncapped) on exit.
+// The game owns the cap only while its scene is active. Zero means uncapped.
 internal sealed class TouchFramePacing(int normalLimit, Action<int> setLimit) {
 	private const double IdleSeconds = 3;
-	private const int IdleLimit = 30;
+	private int current = normalLimit;
+	private bool saving;
 	private double quiet;
-	private bool throttled;
+
+	private void Apply(int target) {
+		int limit = normalLimit > 0 && target > 0 ? Math.Min(normalLimit, target) : target;
+		if (current == limit) return;
+		current = limit;
+		setLimit(limit);
+	}
+
+	internal void SetBatterySaver(bool enabled) {
+		saving = enabled;
+		Wake();
+	}
+
+	internal void Restore() => Apply(normalLimit);
 
 	internal void Wake() {
 		quiet = 0;
-		if (!throttled) return;
-		throttled = false;
-		setLimit(normalLimit);
+		Apply(saving ? 30 : normalLimit);
 	}
 
 	internal void Update(double delta, bool busy) {
@@ -20,10 +31,8 @@ internal sealed class TouchFramePacing(int normalLimit, Action<int> setLimit) {
 			Wake();
 			return;
 		}
-		if (throttled || normalLimit is > 0 and <= IdleLimit) return;
+		if (quiet >= IdleSeconds) return;
 		quiet += delta;
-		if (quiet < IdleSeconds) return;
-		throttled = true;
-		setLimit(IdleLimit);
+		if (quiet >= IdleSeconds) Apply(saving ? 15 : 30);
 	}
 }

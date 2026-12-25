@@ -25,8 +25,16 @@ public static class PreferencesSettings {
 	public const bool DefaultAdvancedUnitButtons = false;
 	public const string DetailedUniqueUnits = nameof(DetailedUniqueUnits);
 	public const bool DefaultDetailedUniqueUnits = true;
+	private const string BatterySaver = "IPadBatterySaver";
 	public const string Language = nameof(Language);
 	public const string DefaultLanguage = Localization.SystemLanguage;
+
+	public static bool GetBatterySaver() => C7Settings.GetBoolOrDefault(SectionName, BatterySaver, true);
+
+	public static void SetBatterySaver(bool value) {
+		C7Settings.SetBool(SectionName, BatterySaver, value);
+		C7Settings.SaveSettings();
+	}
 
 	public static bool GetPromptForResearch() {
 		return C7Settings.GetBoolOrDefault(SectionName, PromptForResearch, DefaultPromptForResearch);
