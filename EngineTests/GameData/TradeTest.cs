@@ -302,6 +302,64 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void SeveredRouteStopsGoodsAndLinkedPaymentsOnlyAtSettlement() {
+		GiveSources(sellerCapital, wine, 2);
+		var goods = new TradeOffer { resources = { wine } };
+		buyer.ExecuteDeal(gameData, seller, goods, new TradeOffer { goldPerTurn = 2 });
+		buyer.ExecuteDeal(gameData, seller, new(), new TradeOffer { goldPerTurn = 3 });
+		Assert.True(Has(buyerCapital, wine));
+		var roads = gameData.map.tiles.Where(t => t.HasRoad() && !t.HasCity()).ToList();
+		foreach (var tile in roads) tile.overlays.Remove(tile.overlays.ImprovementAtLayer(TerrainImprovement.Layer.Roads));
+		gameData.InvalidateCachedTradeNetwork();
+		Assert.False(Has(buyerCapital, wine));
+		Assert.Null(Negotiation.CounterOffer(gameData, seller, buyer, new(), goods));
+		Trade.EndInterruptedSupplies(gameData);
+		Assert.Equal(3, buyer.AggregateFlows().toOtherCivs);
+		Assert.Equal(3, seller.AggregateFlows().fromOtherCivs);
+		Assert.True(PlayerRelationship.AtPeace(seller, buyer));
+		Assert.Equal(0, seller.dealsBroken);
+		var road = gameData.terrainImprovements.Find(t => t.key == Tile.TileOverlays.ROAD);
+		foreach (var tile in roads) tile.overlays.Add(road);
+		gameData.InvalidateCachedTradeNetwork();
+		Assert.False(Has(buyerCapital, wine));
+		Assert.Contains(wine, Trade.ResourcesFor(gameData, seller, buyer));
+	}
+
+	[Fact]
+	public void SeparateSameTurnSuppliesSurviveReloadAndLoseOnlyTheMissingSource() {
+		GiveSources(sellerCapital, wine, 2);
+		GiveSources(buyerCapital, silk, 2);
+		buyer.ExecuteDeal(gameData, seller, new() { resources = { wine } }, new() { goldPerTurn = 2 });
+		seller.ExecuteDeal(gameData, buyer, new() { resources = { silk } }, new() { goldPerTurn = 4 });
+		var save = new SaveGame();
+		foreach (var (a, b) in new[] { (buyer, seller), (seller, buyer) })
+			save.Players.Add(new SavePlayer { playerRelationships = { [b.id.ToString()] = a.playerRelationships[b.id] } });
+		var loaded = save.Clone();
+		buyer.playerRelationships[seller.id] = loaded.Players[0].playerRelationships[seller.id.ToString()];
+		seller.playerRelationships[buyer.id] = loaded.Players[1].playerRelationships[buyer.id.ToString()];
+		foreach (var tile in gameData.map.tiles.Where(t => t.Resource == wine)) tile.Resource = Resource.NONE;
+		gameData.InvalidateCachedTradeNetwork();
+		Trade.EndInterruptedSupplies(gameData);
+		Assert.False(Has(buyerCapital, wine));
+		Assert.True(Has(sellerCapital, silk));
+		Assert.Equal(0, buyer.AggregateFlows().toOtherCivs);
+		Assert.Equal(4, seller.AggregateFlows().toOtherCivs);
+	}
+
+	[Fact]
+	public void QuoteCannotSellTheLastCopyOrChargeForDuplicateGoods() {
+		GiveSources(sellerCapital, wine, 2);
+		buyer.gold = 500;
+		var goods = new TradeOffer { resources = { wine, wine } };
+		Assert.Null(Negotiation.CounterOffer(gameData, seller, buyer, new(), goods));
+		goods.resources.Remove(wine);
+		Assert.NotNull(Negotiation.CounterOffer(gameData, seller, buyer, new(), goods));
+		sellerCapital.location.Resource = Resource.NONE;
+		gameData.InvalidateCachedTradeNetwork();
+		Assert.Null(Negotiation.CounterOffer(gameData, seller, buyer, new(), goods));
+	}
+
+	[Fact]
 	public void TheSellerKeepsOnlyWhatItDidntSell() {
 		GiveSources(sellerCapital, wine, 3);
 
