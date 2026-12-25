@@ -113,6 +113,44 @@ public class CityTileAssignmentAITest : MapBase {
 	}
 
 	[Theory]
+	[InlineData(true, 10, 1, 0, true)]
+	[InlineData(true, 10, 2, 1, true)]
+	[InlineData(true, 10, 3, 0, false)]
+	[InlineData(true, 10, 1, 5, false)]
+	[InlineData(true, 9, 1, 0, false)]
+	[InlineData(false, 10, 1, 0, false)]
+	public void ProvinceCanPauseNearbyGrowthAtLimitedCost(bool ipad, int rank, int stored, int shields, bool swap) {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 5;
+		var player = city.owner;
+		player.isHuman = false;
+		city.rankIndex = rank;
+		city.foodStored = stored;
+		var neighbor = new City(tiles[1], player, "Neighbor", ID.FromString("city-2"));
+		neighbor.location.cityAtTile = neighbor;
+		player.cities.Add(neighbor);
+		var shared = city.GetWorkableTiles().Intersect(neighbor.GetWorkableTiles()).ToList();
+		shared[0].overlayTerrainType.baseFoodProduction = 2;
+		shared[1].overlayTerrainType.baseFoodProduction = 1;
+		shared[2].overlayTerrainType.baseFoodProduction = 1;
+		// Moving a productive field to the province can turn useful shields into waste.
+		city.waste = 0.8f;
+		shared[0].overlayTerrainType.baseShieldProduction = shields;
+		shared[2].overlayTerrainType.baseShieldProduction = shields;
+		var donor = AddWorker(neighbor, shared[0]);
+		AddWorker(neighbor, shared[2]);
+		var farmer = AddWorker(city, shared[1]);
+		AddWorker(city, city.GetWorkableTiles().Except(shared).First());
+		Assert.Equal(1, neighbor.FoodGrowthPerTurn());
+		Assert.Equal(-1, city.FoodGrowthPerTurn());
+		CityTileAssignmentAI.ShareFoodTiles(player, game, ipad);
+		Assert.Equal(swap ? 0 : -1, city.FoodGrowthPerTurn());
+		Assert.Equal(swap ? 0 : 1, neighbor.FoodGrowthPerTurn());
+		Assert.Same(swap ? farmer : donor, shared[0].personWorkingTile);
+		Assert.Equal(stored, city.foodStored);
+	}
+
+	[Theory]
 	[InlineData(0, false)]
 	[InlineData(5, false)]
 	[InlineData(6, true)]
