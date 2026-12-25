@@ -8,6 +8,40 @@ using C7GameData.AIData;
 namespace C7Engine;
 
 public partial class WorkerAI {
+	// Review ordinary land workers when an iPad AI city picks its next
+	// project. A distant island cannot improve fields on this landmass.
+	internal static (bool needed, bool essential) LocalDemand(City city, UnitPrototype type) {
+		var player = city.owner;
+		int continent = city.location.continent;
+		var towns = player.cities.Where(c => c.location.continent == continent).ToList();
+		int orders = towns.Count(c => c != city && c.itemBeingProduced is UnitPrototype { isWorker: true });
+		var workers = player.units.Where(u => u.unitType.isWorker && !u.IsLoaded()
+			&& u.location.continent == continent).ToList();
+		if (workers.Count == 0 && orders == 0) return (true, true);
+
+		// Compare actual work rates so two captured workers contribute as
+		// much as one native worker. Existing jobs still count toward supply.
+		var preview = type.GetInstance(ID.None(type.name), type, player, location: city.location);
+		float rate = preview.workerSpeed();
+		float supply = workers.Sum(u => u.workerSpeed()) + orders * rate;
+		bool essential = supply < towns.Count * rate;
+		var plan = MakeAiData(preview, player, pollutionOnly: false, recruitment: true);
+		if (plan == null) return (false, false);
+		if (supply >= 1.5f * towns.Count * rate && !plan.relieveShortage && !plan.workerMove.CleansPollution())
+			return (false, false);
+
+		// A job may be open simply because an idle worker has not moved
+		// yet. Check access before relying on it across a closed border.
+		foreach (var worker in workers) {
+			if (worker.WorkerJob != null || worker.currentAI is WorkerAI { data: not null }
+					|| !worker.CanPerformTerraformAction(plan.workerMove, plan.destination)) continue;
+			if (worker.location == plan.destination || PathingAlgorithmChooser.GetAlgorithm(worker, rally: true)
+					.PathFrom(worker.location, plan.destination, worker).PathLength() > 0)
+				return (false, false);
+		}
+		return (true, essential);
+	}
+
 	// Derive reservations from live orders so death, cancellation and capture
 	// release them without another registry or a change to the save format.
 	private static HashSet<Tile> ReservedByOthers(MapUnit worker) {

@@ -17,7 +17,10 @@ namespace C7Engine {
 
 		public bool PollutionOnly => data?.pollutionOnly ?? false;
 
-		public static WorkerAIData MakeAiData(MapUnit unit, Player player, bool pollutionOnly = false) {
+		public static WorkerAIData MakeAiData(MapUnit unit, Player player, bool pollutionOnly = false) =>
+			MakeAiData(unit, player, pollutionOnly, recruitment: false);
+
+		private static WorkerAIData MakeAiData(MapUnit unit, Player player, bool pollutionOnly, bool recruitment) {
 			// Saved games retain the work in progress, not the route that led
 			// here. Finish this job before choosing the next stretch.
 			if (unit.WorkerJob is Terraform started && (!pollutionOnly || started.CleansPollution())
@@ -90,7 +93,9 @@ namespace C7Engine {
 			var result = Connect(unit, resources, reserved)
 				?? Irrigate(unit, slowGrowth, reserved)
 				?? GetPlanToImproveNearestUnimproved(unit, player, highPriorityTiles);
-			if (result != null) {
+			// A new worker costs a citizen. Reserve colonies and unworked
+			// low-priority land for workers already in the field.
+			if (result != null || recruitment) {
 				return result;
 			}
 
@@ -164,11 +169,14 @@ namespace C7Engine {
 			return this.TryToMoveAlongPath(unit, ref data.pathToDestination);
 		}
 
-		private static Terraform? GetTileImprovement(Tile t, MapUnit unit, bool pollutionOnly, bool relieveShortage) {
+		internal static Terraform? GetTileImprovement(Tile t, MapUnit unit, bool pollutionOnly, bool relieveShortage) {
 			if (pollutionOnly) {
 				return EngineStorage.gameData.Terraforms
 					.FirstOrDefault(tf => tf.CleansPollution() && unit.CanPerformTerraformAction(tf, t));
 			}
+
+			if (System.OperatingSystem.IsIOS() && !unit.owner.isHuman)
+				return BestIosImprovement(t, unit, relieveShortage);
 
 			Player player = unit.owner;
 			var best = (
@@ -181,6 +189,28 @@ namespace C7Engine {
 				select at
 			).FirstOrDefault();
 
+			return best;
+		}
+
+		// Workers and recruitment previews can inspect hundreds of squares.
+		// Keep the same score, completion-time and ruleset order without
+		// allocating and sorting a query for each square.
+		internal static Terraform BestIosImprovement(Tile tile, MapUnit unit, bool relieveShortage) {
+			Terraform best = null;
+			int highest = 0;
+			foreach (var job in EngineStorage.gameData.Terraforms) {
+				if (!unit.unitType.terraformActions.Contains(job) || !unit.owner.HasTech(job.RequiredTech))
+					continue;
+				if (relieveShortage && !job.CleansPollution()
+						&& !(job.Improvement?.GetYieldBonus(tile.overlayTerrainType, Tile.YieldType.Food) > 0))
+					continue;
+				if (!unit.CanPerformTerraformAction(job, tile)) continue;
+				int score = job.CalculateAIScore(unit.owner, tile);
+				if (score > highest || (score == highest && best != null && job.TurnsToComplete < best.TurnsToComplete)) {
+					highest = score;
+					best = job;
+				}
+			}
 			return best;
 		}
 

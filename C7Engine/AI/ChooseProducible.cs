@@ -443,12 +443,16 @@ namespace C7Engine {
 				}
 			}
 
+			bool? localShortage = null;
 			if (isWorker) {
-				// If we have unworked tiles and fewer workers than cities, boost
-				// the odds of producing a worker.
+				if (OperatingSystem.IsIOS() && !player.isHuman && unit.IsLandUnit() && !isSettler) {
+					var demand = WorkerAI.LocalDemand(city, unit);
+					if (!demand.needed) return -2000;
+					localShortage = demand.essential;
+				}
+				// The iPad planner already checked capacity on this continent.
 				int numUnworkedTiles = NumUnworkedTiles(city);
-				int numWorkers = player.units.Count(x => x.unitType.isWorker);
-				if (numUnworkedTiles > 0 && numWorkers < player.cities.Count * 1.5f) {
+				if (numUnworkedTiles > 0 && (localShortage.HasValue || player.units.Count(x => x.unitType.isWorker) < player.cities.Count * 1.5f)) {
 					score += populationCostPenalty * Math.Min(3.0f, 1 + numUnworkedTiles);
 				}
 
@@ -465,7 +469,7 @@ namespace C7Engine {
 			if (!player.isHuman && cityGuarded && stats.RecruitmentStrainsBudget && !isSettler
 					&& unit != stats.expeditionOrder && !player.government.transitionType) {
 				bool defender = unit.IsLandUnit() && unit.defense > 0;
-				bool essentialWorker = isWorker && CountOwnedOrInProduction(player, city, u => u.isWorker) < player.cities.Count;
+				bool essentialWorker = localShortage ?? (isWorker && CountOwnedOrInProduction(player, city, u => u.isWorker) < player.cities.Count);
 				if (defender && stats.needsReinforcements)
 					score = Math.Max(score, 100 + unit.defense);
 				else if (!essentialWorker && !(defender && hasUnescortedSettler))

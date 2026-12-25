@@ -67,6 +67,22 @@ public class WorkerImprovementTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void IpadWorkerRankingMatchesOrdinarySelection() {
+		var worker = Worker(field);
+		// Human automation always uses the ordinary ranking on both platforms.
+		void Compare() {
+			foreach (var tile in city.location.neighbors.Values)
+				foreach (bool shortage in new[] { false, true })
+					Assert.Same(WorkerAI.GetTileImprovement(tile, worker, false, shortage),
+						WorkerAI.BestIosImprovement(tile, worker, shortage));
+		}
+		Compare();
+		CreateShortage();
+		field.overlays.Add(mine.Improvement);
+		Compare();
+	}
+
+	[Fact]
 	public void WorkerForecastUsesNetYieldsAndLeavesExistingDevelopmentIntact() {
 		SetTerrain(field, "grassland");
 		var plain = irrigation.PreviewYields(player, field).Value;
