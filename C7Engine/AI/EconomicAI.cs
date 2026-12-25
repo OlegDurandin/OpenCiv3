@@ -50,7 +50,10 @@ internal static class EconomicAI {
 		bool alternative = game.GetKnownRivals(buyer).Any(p => p != seller && p.isIncludedInGame
 			&& seller.playerRelationships.ContainsKey(p.id) && p.KnowsAboutResource(resource)
 			&& !PlayerRelationship.AtWar(p, buyer) && !Treaties.Embargoed(p, buyer)
-			&& network.SurplusOf(p, resource) > 0 && network.CapitalsConnected(p, buyer));
+			&& network.SurplusOf(p, resource) > 0 && network.CapitalsConnected(p, buyer)
+			// A buyer refusing this supplier's promises cannot use it to
+			// negotiate a lower price. Don't inspect private campaign plans.
+			&& (buyer.isHuman || Reputation.TrustedWithCredit(p, buyer)));
 		return alternative ? 0 : Trade.DealDuration(game);
 	}
 

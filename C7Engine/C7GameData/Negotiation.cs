@@ -101,8 +101,9 @@ public static class Negotiation {
 		}
 		if (due > 0) {
 			payment.gold = due;
-		} else if (due < 0 && ai.gold > 0) {
-			goods.gold = Math.Min(-due, ai.gold);
+		} else if (due < 0) {
+			int available = payment.partOfPeaceTreaty ? ai.gold : DomesticAI.SpendableGold(ai, game);
+			if (available > 0) goods.gold = Math.Min(-due, available);
 		}
 		// Never turn a request into an unsolicited gift or an empty deal.
 		if (goods.IsEmpty() && !goods.HasAgreements() && !goods.partOfPeaceTreaty) {
@@ -166,12 +167,12 @@ public static class Negotiation {
 			.Where(i => !Reputation.RefusesCredit(ai, other, otherGives, i))
 			.Select(i => (item: i, value: ItemValue(gameData, i, ai, other, ai)));
 		foreach (var (item, value) in items.OrderByDescending(i => i.value)) {
-			if (value <= budget) {
+			if (value > 0 && value <= budget) {
 				Add(result, item);
 				budget -= value;
 			}
 		}
-		int gold = Math.Min(budget, Math.Max(0, ai.gold));
+		int gold = Math.Min(budget, Math.Max(0, DomesticAI.SpendableGold(ai, gameData)));
 		if (gold > 0) {
 			result.gold = gold;
 			if (Reputation.RefusesCredit(ai, other, otherGives, result)) result.gold = null;
@@ -192,31 +193,41 @@ public static class Negotiation {
 			.Where(i => !Reputation.RefusesCredit(ai, other, i, aiGives))
 			.Select(i => (item: i, value: ItemValue(gameData, i, other, ai, ai)))
 			.OrderByDescending(i => i.value);
+		List<(TradeOffer item, int value)> selected = new();
 		TradeOffer cover = null;
+		int coverPrice = 0;
 		foreach (var (item, value) in items) {
-			if (need <= 0) break;
+			if (need <= 0 || value <= 0) break;
 			if (value > need) {
 				// Descending prices leave the cheapest unused item as a fallback.
 				cover = item;
+				coverPrice = value;
 				continue;
 			}
+			selected.Add((item, value));
 			Add(result, item);
 			need -= value;
 		}
-		if (need > 0 && other.gold > 0) {
-			int gold = Math.Min(need, other.gold);
-			result.gold = gold;
-			need -= gold;
-		}
 		if (need > 0) {
 			int duration = Trade.DealDuration(gameData);
-			int perTurn = (need + duration - 1) / duration;
-			result.goldPerTurn = perTurn;
-			if (perTurn > Trade.MaxGoldPerTurn(other) || Reputation.RefusesCredit(ai, other, result, aiGives)) {
+			int shortfall = Math.Max(0, need - Math.Max(0, other.gold));
+			int perTurn = (shortfall + duration - 1) / duration;
+			if (perTurn > 0) result.goldPerTurn = perTurn;
+			// Subtract the entire installment stream before asking for cash.
+			// E.g. 39 in the treasury and a price of 40 means 20 now + 1/turn.
+			int cash = need - perTurn * duration;
+			if (cash > 0) result.gold = cash;
+			if (perTurn > 0 && (perTurn > Trade.MaxGoldPerTurn(other)
+					|| Reputation.RefusesCredit(ai, other, result, aiGives))) {
 				if (cover == null) return null;
-				// The fallback alone already covered the shortfall before cash.
-				result.gold = result.goldPerTurn = null;
+				result = AgreementsOf(aiGives);
 				Add(result, cover);
+				// Drop earlier items the larger fallback made unnecessary.
+				int excess = coverPrice - need;
+				foreach (var (item, value) in selected) {
+					if (value <= excess) excess -= value;
+					else Add(result, item);
+				}
 			}
 		}
 		return (!result.IsEmpty() || result.HasAgreements()) && ai.WouldAcceptDealFrom(gameData, other, result, aiGives)

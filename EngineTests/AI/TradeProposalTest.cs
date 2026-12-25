@@ -81,6 +81,21 @@ public class TradeProposalTest {
 	}
 
 	[Fact]
+	public void AnUnaffordableCashBalanceDoesNotStackRedundantAdvances() {
+		Tech wheel = new() { id = ID.FromString("tech-2"), Cost = 5 };
+		game.techs.Add(wheel);
+		human.knownTechs.Add(wheel.id);
+		int price = game.TechCostFor(writing, first) - 1;
+		Assert.InRange(game.TechCostFor(wheel, first), 1, price - 1);
+		var goods = new TradeOffer { gold = price };
+		var ask = Negotiation.WhatDoYouWant(game, first, human, goods);
+		Assert.Same(writing, Assert.Single(ask.techs));
+		Assert.Null(ask.gold);
+		Assert.Null(ask.goldPerTurn);
+		Assert.True(first.WouldAcceptDealFrom(game, human, ask, goods));
+	}
+
+	[Fact]
 	public void PartialResearchIsDeductedOnceEvenPastTheHalfwayMark() {
 		int full = game.TechCostFor(writing, first);
 		first.SetCurrentlyResearchedTech(writing.id);
