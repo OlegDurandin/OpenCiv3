@@ -10,6 +10,7 @@ using Godot;
 // It reproduces the stock Civ3 Civilopedia's layout and navigation.
 public partial class CodexPopup : Popup {
 	public ID InitialTechnology { get; init; }
+	public Civilization.Trait? InitialTrait { get; init; }
 
 	private const int WindowWidth = 1024;
 	private const int WindowHeight = 768;
@@ -126,11 +127,14 @@ public partial class CodexPopup : Popup {
 		}
 
 		CreateChrome();
-		CodexArticle technology = InitialTechnology == null ? null
-			: Articles(CodexSection.Technologies).Find(a => a.TechnologyId == InitialTechnology);
-		Navigate(technology == null
+		CodexArticle initial = null;
+		if (InitialTechnology != null)
+			initial = Articles(CodexSection.Technologies).Find(a => a.TechnologyId == InitialTechnology);
+		else if (InitialTrait != null)
+			initial = Articles(CodexSection.GameConcepts).Find(a => a.Trait == InitialTrait);
+		Navigate(initial == null
 			? new Page(PageKind.Main, null, null, false)
-			: new Page(PageKind.Entry, CodexSection.Technologies, technology, false));
+			: new Page(PageKind.Entry, initial.Section, initial, false));
 	}
 
 	private void CreateChrome() {
@@ -217,7 +221,8 @@ public partial class CodexPopup : Popup {
 		closeButton.AddThemeColorOverride("font_color", new Color("5a6e52"));
 		closeButton.AddThemeColorOverride("font_hover_color", new Color("a85a20"));
 		closeButton.AddThemeColorOverride("font_pressed_color", new Color("a85a20"));
-		closeButton.Pressed += Close;
+		// Finish dispatching the touch release before removing its target.
+		closeButton.Pressed += () => Callable.From(Close).CallDeferred();
 		AddChild(closeButton);
 	}
 

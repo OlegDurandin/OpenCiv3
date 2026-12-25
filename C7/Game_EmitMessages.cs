@@ -12,18 +12,22 @@ using static Localization;
 public partial class Game {
 	public void EmitDawnOfCivilizationSignal(MsgNewGame msg) {
 		var message = "PLACEHOLDER MSG";
-		var delimeter = Tr(" and ");
+		var delimiter = Tr(" and ");
+		var links = new List<Action>();
+		string Link(string label, Func<CodexPopup> open) {
+			links.Add(() => popupOverlay.ShowMessageHelp(interactablePopUpController, open));
+			return $"[url={links.Count - 1}][color=Blue]{label}[/color][/url]";
+		}
 		EngineStorage.ReadGameData(data => {
 			var controller = data.players.First(p => p.id == msg.controllerId);
 			var year = data.timeOptions.GetDisplayTime(data.turn);
 			var knownTechs = controller.knownTechs;
 
-			// [url=whatever][color=Blue]wrap[/color][/url]
-			var traits = string.Join(delimeter, controller.civilization.traits.Select(
-				trait => $"[url={trait}][color=Blue]{TraitName(trait)}[/color][/url]"));
+			var traits = string.Join(delimiter, controller.civilization.traits.Select(
+				trait => Link(TraitName(trait), () => new CodexPopup { InitialTrait = trait })));
 
-			var techs = string.Join(delimeter, knownTechs.Select(techId => data.techs.First(t => t.id == techId)).Select(
-				tech => $"[url={tech.CivilopediaEntry}][color=Blue]{TrName(tech.Name)}[/color][/url]"));
+			var techs = string.Join(delimiter, knownTechs.Select(techId => data.techs.First(t => t.id == techId)).Select(
+				tech => Link(TrName(tech.Name), () => new CodexPopup { InitialTechnology = tech.id })));
 
 			var king = $"[b]{TrName(controller.civilization.leader)}[/b]";
 
@@ -44,7 +48,7 @@ public partial class Game {
 				Mood.None,
 				630,
 				margins: new Margins(top: 50)
-			)
+			) { linkActions = links }
 		));
 	}
 

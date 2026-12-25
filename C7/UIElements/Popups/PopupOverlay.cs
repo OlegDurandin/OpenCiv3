@@ -27,6 +27,7 @@ public partial class PopupOverlay : HBoxContainer {
 
 	Control currentChild = null;
 	private Popup suspendedPopup;
+	private Control suspendedMessage;
 
 	// Set when a popup defers its decision until an advisor screen is closed.
 	private Action advisorCloseAction;
@@ -59,6 +60,8 @@ public partial class PopupOverlay : HBoxContainer {
 		}
 		Reconnect();
 		Hide();
+		suspendedMessage?.Show();
+		suspendedMessage = null;
 	}
 
 	public bool ShowingPopup => currentChild is not null;
@@ -80,6 +83,15 @@ public partial class PopupOverlay : HBoxContainer {
 		suspendedPopup = currentChild as Popup;
 		suspendedPopup?.Hide();
 		ShowPopup(new CodexPopup { InitialTechnology = tech.id }, PopupCategory.Info);
+	}
+
+	// Interactive messages live above this overlay. Keep the engine waiting
+	// for the original confirmation while the player browses the Codex.
+	public void ShowMessageHelp(Control message, Func<CodexPopup> createHelp) {
+		if (ShowingPopup || !message.Visible) return;
+		suspendedMessage = message;
+		message.Hide();
+		ShowPopup(createHelp(), PopupCategory.Info);
 	}
 
 	private void ApplyLayout(Popup child) {

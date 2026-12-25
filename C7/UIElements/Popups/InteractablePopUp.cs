@@ -18,6 +18,7 @@ public class InteractablePopUp {
 	protected Player controller { get; init; }
 	public string header { get; init; }
 	public string message { get; init; }
+	public IReadOnlyList<Action> linkActions { get; init; }
 	public AdvisorGraphicsDetails advisorDetails { get; init; }
 	public LineEditComponent lineEditComponent { get; init; }
 	public int contollerEraIndex { get; init; } = 0;

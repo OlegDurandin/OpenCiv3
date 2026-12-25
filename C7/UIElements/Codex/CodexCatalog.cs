@@ -34,6 +34,7 @@ public class CodexArticle {
 	public CodexSection Section;
 	public string Key;
 	public ID TechnologyId;
+	public Civilization.Trait? Trait;
 	public TechnologyLinks Links;
 	public string Name;
 	public ImageTexture Icon;
@@ -421,11 +422,7 @@ public static class CodexCatalog {
 
 	private static List<CodexArticle> BuildGameConcepts(GameData gameData) {
 		List<CodexArticle> articles = new();
-		if (gameData.Codex == null) {
-			return articles;
-		}
-
-		foreach (string key in gameData.Codex.GameConceptKeys) {
+		foreach (string key in gameData.Codex?.GameConceptKeys ?? []) {
 			CodexEntry entry = gameData.Codex.GetEntry(key);
 			if (entry == null) {
 				continue;
@@ -437,6 +434,21 @@ public static class CodexCatalog {
 				Body = entry.Body,
 				Description = entry.Description,
 			};
+			articles.Add(article);
+		}
+		// Also provide a useful destination when playing without Civilopedia.txt.
+		foreach (var trait in Enum.GetValues<Civilization.Trait>()) {
+			string name = Tr(trait.ToString());
+			var civilizations = gameData.Civilizations.Where(c => !c.isBarbarian && c.traits.Contains(trait))
+				.Select(c => TrName(c.name)).ToList();
+			if (civilizations.Count == 0) continue;
+			var article = new CodexArticle {
+				Key = $"GCON_Trait_{trait}",
+				Trait = trait,
+				Name = name,
+				Body = gameData.Codex?.GetTraitText(trait, name),
+			};
+			article.StatLines.Add(Tr("Tribes") + " — " + Join(civilizations));
 			articles.Add(article);
 		}
 		return articles;

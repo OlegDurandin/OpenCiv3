@@ -13,6 +13,21 @@ using Xunit;
 namespace EngineTests.GameData;
 
 public class CodexTest {
+	[Fact]
+	public void DawnLinksPickTheMatchingTraitAcrossBothStrengthsPages() {
+		var codex = Codex.Parse(
+			"#GCON_Strengths\n^Overview\n^{Экспансионисты}\t\t\n^Start with a $LINK<scout=PRTO_Scout>.\n" +
+			"^{Милитаристы}\n^Other effects.\n#DESC_GCON_Strengths\n^{Ученые}\n^Research bonus.\n" +
+			"^{Seafaring}\n^Naval bonus.");
+
+		Assert.Equal("Start with a [scout](key:PRTO_Scout).",
+			codex.GetTraitText(Civilization.Trait.Expansionist, "Экспансионисты"));
+		Assert.Equal("Research bonus.", codex.GetTraitText(Civilization.Trait.Scientific, "Ученые"));
+		Assert.Equal("Naval bonus.", codex.GetTraitText(Civilization.Trait.Seafaring, "Мореплаватели"));
+		Assert.Null(codex.GetTraitText(Civilization.Trait.Religious, "Мистики"));
+		Assert.Null(new Codex().GetTraitText(Civilization.Trait.Scientific, "Ученые"));
+	}
+
 	private static CodexEntry ReadEntry(string text, int codePage, string key) {
 		Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 		string path = Path.GetTempFileName();

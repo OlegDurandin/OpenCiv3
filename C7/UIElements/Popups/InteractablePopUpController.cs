@@ -43,6 +43,7 @@ public partial class InteractablePopUpController : Control {
 	private LayoutPreset layoutPreset = DEFAULT_LAYOUT_PRESET;
 
 	private LineEditComponent lineEditComponent;
+	private IReadOnlyList<Action> linkActions;
 
 	private MarginContainer checkboxContainer;
 	private VBoxContainer checkboxList;
@@ -87,6 +88,12 @@ public partial class InteractablePopUpController : Control {
 		this.confirm.Pressed += this.OnConfirm;
 		this.cancel.Pressed += this.OnCancel;
 		this.lineEdit.TextSubmitted += this.LineTextSubmitted;
+		mainTextLabel.MetaClicked += meta => {
+			if (Visible && linkActions != null && int.TryParse(meta.AsString(), out int index)
+					&& index >= 0 && index < linkActions.Count) {
+				linkActions[index]();
+			}
+		};
 	}
 
 	// An intermediary method so that we can edit and submit text without having to grab/release focus
@@ -152,6 +159,7 @@ public partial class InteractablePopUpController : Control {
 
 		this.mainTextContainer.Visible = true;
 		this.mainTextLabel.Visible = true;
+		linkActions = value.linkActions;
 		this.mainTextLabel.Text = value.message;
 
 		if (string.IsNullOrEmpty(this.mainTextLabel.Text)) {
@@ -357,6 +365,7 @@ public partial class InteractablePopUpController : Control {
 
 	private void CloseAndDelete() {
 		this.Hide();
+		linkActions = null;
 
 		this.layoutPreset = DEFAULT_LAYOUT_PRESET;
 		this.mainContainer.SetAnchorsPreset(layoutPreset);
