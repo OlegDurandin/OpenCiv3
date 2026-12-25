@@ -747,6 +747,8 @@ public partial class Game : Node {
 	public override void _Process(double delta) {
 		if (orderUnit != null && !TouchOrderValid())
 			CancelTouchOrder();
+		else if (moveDue != 0 && Time.GetTicksMsec() >= moveDue)
+			ConfirmTouchOrder();
 		ProcessActions();
 		ProcessCameraScrolling(delta);
 		if (rallyCity != null && (HasVisibleModal() || CurrentState != GameState.PlayerTurn || rallyCity.owner != controller))
@@ -945,7 +947,7 @@ public partial class Game : Node {
 			mapPointer = null;
 		if (what == NotificationWMWindowFocusOut || what == NotificationApplicationPaused
 				|| (TouchUI.Enabled && what == NotificationApplicationFocusOut)) {
-			if (mapGesture.IsRouting) CancelTouchOrder();
+			if (moveDue != 0 || mapGesture.IsRouting) CancelTouchOrder();
 			mapGesture.Cancel();
 			cameraKeys.Clear();
 			IsMovingCamera = false;
@@ -1125,6 +1127,11 @@ public partial class Game : Node {
 		if (@event is InputEventMouse && @event.Device == InputEvent.DeviceIdEmulation)
 			return;
 		if (@event is InputEventScreenTouch { Pressed: true, Canceled: false } down) {
+			if (TouchUI.Enabled && (moveDue != 0 || TouchUI.NearButton(GetViewport(), down.Position))) {
+				if (moveDue != 0) CancelTouchOrder();
+				GetViewport().SetInputAsHandled();
+				return;
+			}
 			if (GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit)) {
 				dragUnit = CurrentlySelectedUnit;
 				dragOrigin = CanDragUnit(dragUnit) ? dragUnit.location : null;

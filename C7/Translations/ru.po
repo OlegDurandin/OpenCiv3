@@ -4407,3 +4407,9 @@ msgstr "Выбрано отрядов · {0}/{1}"
 
 msgid "Group orders"
 msgstr "Приказы группе"
+
+msgid "Moving shortly · Cancel to stop"
+msgstr "Старт через мгновение"
+
+msgid "Move now"
+msgstr "Идти сейчас"

@@ -9,7 +9,28 @@ internal static class TouchUI {
 
 	internal static void SetRowHeight(ScrollContainer list, int height) => list.SetMeta(RowHeight, height);
 
+	// Only invoked for presses that the GUI declined. A narrow miss must
+	// neither activate a neighbouring command nor issue a map order.
+	internal static bool NearButton(Viewport viewport, Vector2 point) {
+		foreach (var node in viewport.GetTree().GetNodesInGroup("touch_buttons")) {
+			if (node is not BaseButton button || !button.IsVisibleInTree() || button.GetViewport() != viewport
+					|| button.MouseFilter == Control.MouseFilterEnum.Ignore || button.Size.X <= 0 || button.Size.Y <= 0) continue;
+			var bounds = button.GetGlobalTransformWithCanvas() * new Rect2(Vector2.Zero, button.Size);
+			if (!bounds.Grow(7).HasPoint(point)) continue;
+			bool clipped = false;
+			for (var parent = button.GetParent() as Control; parent != null; parent = parent.GetParent() as Control) {
+				if (parent.ClipContents && !(parent.GetGlobalTransformWithCanvas() * new Rect2(Vector2.Zero, parent.Size)).HasPoint(point)) {
+					clipped = true;
+					break;
+				}
+			}
+			if (!clipped) return true;
+		}
+		return false;
+	}
+
 	internal static void Configure(Node node) {
+		if (node is BaseButton) node.AddToGroup("touch_buttons");
 		switch (node) {
 			case PopupMenu popup:
 				popup.AddThemeConstantOverride("v_separation", 20);
