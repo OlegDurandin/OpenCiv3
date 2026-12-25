@@ -83,7 +83,19 @@ public partial class TemporaryPopup : Label {
 			TempPopupQueue.TryAdd(rootPosition, newQueue);
 		}
 
-		popup.ShowPopup();
+		if (TouchUI.Enabled) {
+			// A quick exit (or loading a save) can free the map before the
+			// notification expires. Keep the timer and queue entry scene-bound.
+			var timer = new Timer { OneShot = true };
+			popup.AddChild(timer);
+			timer.Timeout += popup.QueueFree;
+			popup.TreeExiting += () => {
+				var pending = TempPopupQueue[rootPosition];
+				if (pending.Count == 1) TempPopupQueue.Remove(rootPosition);
+				else TempPopupQueue[rootPosition] = new(pending.Where(item => item != popup));
+			};
+			timer.Start(popup.durationInMillis / 1000.0);
+		} else popup.ShowPopup();
 	}
 
 	public async void ShowPopup() {

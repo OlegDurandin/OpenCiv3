@@ -14,7 +14,17 @@ public partial class TouchFleetLanding : Control {
 	private readonly Label hint;
 	private readonly PanelContainer bar;
 	private int selected = -1;
-	private Vector2 center, cell;
+	private Vector2 center, cell, viewportSize;
+	private UnitButtons orders;
+
+	public override void _Ready() {
+		orders = map.game.GetNode<UnitButtons>("CanvasLayer/Control/UnitButtons");
+		orders.SetTargeting(true);
+	}
+
+	public override void _ExitTree() {
+		if (IsInstanceValid(orders) && orders.IsInsideTree()) orders.SetTargeting(false);
+	}
 
 	internal TouchFleetLanding(MapView map, Tile origin, Tile[] beaches, int count, Action back, Action<Tile> land) {
 		this.map = map;
@@ -101,7 +111,8 @@ public partial class TouchFleetLanding : Control {
 
 	public override void _Process(double delta) {
 		var position = map.screenLocationOfTileAbsolute(origin);
-		if (position == center && cell == map.scaledCellSize && bar.Size == bar.GetCombinedMinimumSize()) return;
+		if (position == center && cell == map.scaledCellSize && Size == viewportSize && bar.Size == bar.GetCombinedMinimumSize()) return;
+		viewportSize = Size;
 		center = position;
 		cell = map.scaledCellSize;
 		var spacing = cell.Max(new Vector2(54, 28));
