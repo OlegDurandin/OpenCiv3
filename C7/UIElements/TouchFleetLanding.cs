@@ -73,12 +73,21 @@ public partial class TouchFleetLanding : Control {
 			return button;
 		}
 		Command(Tr("Back"), "80502d", back);
+		void Arrow(string text, int step) {
+			if (beaches.Length < 2) return;
+			var arrow = Command(text, "5b5035", () => Select(selected < 0
+				? (step > 0 ? 0 : beaches.Length - 1)
+				: (selected + step + beaches.Length) % beaches.Length));
+			arrow.CustomMinimumSize = new(50, 50);
+		}
+		Arrow("◀", -1);
 		hint = new Label {
 			CustomMinimumSize = new Vector2(312, 50), HorizontalAlignment = HorizontalAlignment.Center,
 			VerticalAlignment = VerticalAlignment.Center, ClipText = true
 		};
 		hint.AddThemeColorOverride("font_color", new Color("352712"));
 		controls.AddChild(hint);
+		Arrow("▶", 1);
 		confirm = Command(TrFormat("Land ({0})", count), "285e4c", () => {
 			if (selected < 0 || !map.game.CanInspectMap) return;
 			confirm.Disabled = true;
@@ -99,12 +108,33 @@ public partial class TouchFleetLanding : Control {
 		return style;
 	}
 
+	private int shoreFinger = -1;
+	private Vector2 shoreDown;
+
+	public override void _GuiInput(InputEvent input) {
+		if (input is InputEventScreenDrag drag && drag.Index == shoreFinger && drag.Position.DistanceTo(shoreDown) > 12)
+			shoreFinger = -1;
+		if (input is not InputEventScreenTouch touch) return;
+		AcceptEvent();
+		if (touch.Pressed && !touch.Canceled) {
+			shoreFinger = touch.Index;
+			shoreDown = touch.Position;
+			return;
+		}
+		if (touch.Index != shoreFinger) return;
+		shoreFinger = -1;
+		if (touch.Canceled || shoreDown.DistanceTo(touch.Position) > 12 || !map.game.CanInspectMap) return;
+		var tile = map.tileOnScreenAt(C7Engine.EngineStorage.gameData.map, touch.Position);
+		int index = Array.IndexOf(beaches, tile);
+		if (index >= 0) Select(index);
+	}
+
 	private void Select(int index) {
 		selected = index;
 		for (int i = 0; i < markers.Length; i++) markers[i].SetPressedNoSignal(i == index);
 		var tile = beaches[index];
 		string terrain = tile.cityAtTile?.name ?? TrName(tile.overlayTerrainType.DisplayName);
-		hint.Text = $"{index + 1}.  {terrain}  ({tile.XCoordinate}, {tile.YCoordinate})";
+		hint.Text = $"{index + 1}/{beaches.Length}  {terrain}  ({tile.XCoordinate}, {tile.YCoordinate})";
 		confirm.Disabled = false;
 		QueueRedraw();
 	}

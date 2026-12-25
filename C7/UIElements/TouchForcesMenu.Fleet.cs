@@ -98,6 +98,16 @@ public partial class TouchForcesMenu {
 		var selected = focus == null ? ready.ToHashSet() : ready.Where(s => s == focus).ToHashSet();
 		void Show(int scroll) {
 			rows.Clear();
+			void Preset(string label, MapUnit[] subset) {
+				if (subset.Length == 0 || subset.Length == ready.Length) return;
+				rows.Add(new($"{label} · {subset.Length}", () => {
+					selected = subset.ToHashSet();
+					Show(Offset);
+				}, selected.SetEquals(subset)));
+			}
+			Preset(Tr("Loaded transports"), ready.Where(s => Transport(s) && Cargo(s).Any()).ToArray());
+			Preset(Tr("Escorts"), ready.Where(s => !Transport(s) && s.IsCombatUnit()).ToArray());
+			int presetCount = rows.Count;
 			foreach (var ship in ships) {
 				bool available = GroupMove.Eligible(ship);
 				bool marked = selected.Contains(ship);
@@ -106,7 +116,7 @@ public partial class TouchForcesMenu {
 				string role = Transport(ship) ? TrFormat("Aboard: {0}/{1}", Cargo(ship).Count(), ship.Capacity())
 					: TrFormat("Defense: {0}", ship.unitType.defense);
 				string mark = !available ? "–" : marked ? "✓" : "○";
-				rows.Add(new($"{mark}  #{rows.Count + 1}  {Detail(ship)}\n{role}   ·   {status}", available ? () => {
+				rows.Add(new($"{mark}  #{rows.Count - presetCount + 1}  {Detail(ship)}\n{role}   ·   {status}", available ? () => {
 					if (!selected.Add(ship)) selected.Remove(ship);
 					Show(Offset);
 				} : null, marked, Unit: ship));

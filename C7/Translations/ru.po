@@ -4413,3 +4413,9 @@ msgstr "Старт через мгновение"
 
 msgid "Move now"
 msgstr "Идти сейчас"
+
+msgid "Loaded transports"
+msgstr "Транспорты с десантом"
+
+msgid "Escorts"
+msgstr "Корабли охранения"

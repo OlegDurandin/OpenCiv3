@@ -66,6 +66,8 @@ public partial class CityScreen : Control {
 	private HBoxContainer garrison;
 	private Button garrisonButton;
 	private TouchUnitMenu garrisonMenu;
+	private CityJumpMenu jumpMenu;
+	private Button jumpButton;
 	private Control pollutionRow;
 	private Label cityStatus;
 	private BaseButton draftButton;
@@ -120,6 +122,13 @@ public partial class CityScreen : Control {
 			Position = new(287, 732), Size = new(479, 36), VerticalScrollMode = ScrollContainer.ScrollMode.Disabled
 		};
 		if (TouchUI.Enabled) {
+			jumpButton = new Button {
+				Name = "JumpToCity", Flat = true, FocusMode = FocusModeEnum.None, Size = new(230, 44),
+				Position = cityName.Position, Text = "▾", Alignment = HorizontalAlignment.Right
+			};
+			jumpButton.AddThemeColorOverride("font_color", new Color("075fa1"));
+			jumpButton.Pressed += OpenCityList;
+			cityName.AddSibling(jumpButton);
 			// Share the bottom strip with the portraits so the city artwork
 			// and income rows stay in place even on a mini.
 			garrisonButton = new Button {
@@ -220,7 +229,7 @@ public partial class CityScreen : Control {
 	}
 
 	public override void _Input(InputEvent input) {
-		if (!TouchUI.Enabled || !IsVisibleInTree() || garrisonMenu != null || input is not (InputEventScreenTouch or InputEventScreenDrag)) return;
+		if (!TouchUI.Enabled || !IsVisibleInTree() || garrisonMenu != null || jumpMenu != null || input is not (InputEventScreenTouch or InputEventScreenDrag)) return;
 		if (mapView.game.HasOtherModal()) {
 			CancelCityGesture();
 			productionMenu.CancelDrag();
@@ -304,6 +313,7 @@ public partial class CityScreen : Control {
 	private void OnShowCityScreenLocked(GameData gameData, ParameterWrapper<City> city) {
 		CancelCityGesture();
 		garrisonMenu?.CloseAndDelete();
+		jumpMenu?.CloseAndDelete();
 		garrison.GetParent<ScrollContainer>().ScrollHorizontal = 0;
 		this.Show();
 		lastInspectedCity = city.Value;
@@ -312,6 +322,8 @@ public partial class CityScreen : Control {
 		mapView.centerCameraOnTile(city.Value.location.neighbors[TileDirection.SOUTH], MapView.CameraPosition.Absolute);
 		tileAssignmentLayer.city = city.Value;
 		cityName.Text = city.Value.name;
+		if (jumpButton != null)
+			jumpButton.Visible = city.Value.owner == mapView.game.controller && city.Value.owner.cities.Count > 1;
 		RenderPopHeads(city.Value);
 		RenderCulture(city.Value);
 		RenderFoodDetails(city.Value);
@@ -326,6 +338,7 @@ public partial class CityScreen : Control {
 	private void OnExit() {
 		CancelCityGesture();
 		garrisonMenu?.CloseAndDelete();
+		jumpMenu?.CloseAndDelete();
 		productionMenu.Hide();
 		tileAssignmentLayer.city = null;
 		mapView.centerCameraOnTile(lastInspectedCity.location.neighbors[TileDirection.SOUTH]);
@@ -1151,6 +1164,39 @@ public partial class CityScreen : Control {
 
 			popHeads.Add(tb);
 			xPos += PopHead.HEAD_SIZE;
+		}
+	}
+
+	private void OpenCityList() {
+		var current = tileAssignmentLayer.city;
+		if (current == null || current.owner != mapView.game.controller || jumpMenu != null || garrisonMenu != null) return;
+		CancelCityGesture();
+		productionMenu.Hide();
+		jumpMenu = new CityJumpMenu(mapView.game, current, target => {
+			EngineStorage.ReadGameData(data => {
+				if (tileAssignmentLayer.city != current || target.owner != mapView.game.controller
+						|| !target.owner.cities.Contains(target)) return;
+				target.RecalculateCitizenMoods(data);
+				OnShowCityScreenLocked(data, new ParameterWrapper<City>(target));
+			});
+		});
+		jumpMenu.TreeExiting += () => jumpMenu = null;
+		jumpMenu.Open(jumpButton.GlobalPosition + new Vector2(-85, 46));
+	}
+
+	private partial class CityJumpMenu : RightClickMenu {
+		internal CityJumpMenu(Game game, City current, Action<City> jump) : base(game, pinActions: true) {
+			foreach (var city in current.owner.cities.OrderByDescending(c => c.isInCivilDisorder).ThenBy(c => c.name)) {
+				string name = city.isInCivilDisorder ? "!  " + city.name : city.name;
+				string project = city.itemBeingProduced == null ? "—" : TrName(city.itemBeingProduced.name);
+				var row = AddItem($"{name}   ·   {project}", () => jump(city));
+				row.Disabled = city == current;
+				row.ClipText = true;
+				row.MouseFilter = MouseFilterEnum.Pass;
+				row.CustomMinimumSize = new(400, 48);
+				if (city.isInCivilDisorder) row.AddThemeColorOverride("font_color", new Color("9b311d"));
+			}
+			AddItem(Tr("Close"), CloseAndDelete, parent: fixedActions).CustomMinimumSize = new(0, 48);
 		}
 	}
 
