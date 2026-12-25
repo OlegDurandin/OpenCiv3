@@ -75,6 +75,31 @@ public class InstallationsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void IpadSightPreservesTileOrderAcrossReconRadarAndOutpostLoss() {
+		Learn(human, "Masonry");
+		var site = Neutral(4, Terrain("grassland"));
+		Build(Outpost, site);
+		var scout = Spawn(human, "Warrior", Neutral(6));
+		Spawn(rival, "Warrior", Neutral(7));
+		var sight = human.tileKnowledge;
+		sight.knownTiles.UnionWith(gameData.map.tiles);
+		void Compare() {
+			sight.RecomputeActiveTiles();
+			var expected = sight.activeTiles.ToList();
+			sight.RecomputeIosSight();
+			Assert.Equal(expected, sight.activeTiles.ToList());
+		}
+		Compare();
+		scout.unitType.hasRadar = true;
+		sight.RevealByAir([Neutral(9)]);
+		Compare();
+		sight.EndRecon();
+		site.outpostOwner = rival.id;
+		scout.location.unitsOnTile.Remove(scout);
+		Compare();
+	}
+
+	[Fact]
 	public void TheRulesComeFromTheBiq() {
 		Assert.Contains(Outpost, Proto("Worker").terraformActions);
 		Assert.Contains(RadarTower, Proto("Worker").terraformActions);

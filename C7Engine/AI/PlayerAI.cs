@@ -832,8 +832,11 @@ namespace C7Engine {
 				return null;
 			}
 
-			List<Tile> reachableBarbCampsTiles = player.tileKnowledge.AllKnownTiles()
-				.Where(t => unit.CanEnter(t) && t.HasBarbarianCamp()).ToList();
+			// The iPad can reject everything outside the three-square search
+			// before checking entry rules. Preserve discovery order for ties.
+			IEnumerable<Tile> reachableBarbCampsTiles = OperatingSystem.IsIOS()
+				? NearbyCamps(unit, player)
+				: player.tileKnowledge.AllKnownTiles().Where(t => unit.CanEnter(t) && t.HasBarbarianCamp()).ToList();
 
 			Tile closestBarbCamp = Tile.NONE;
 			int closestBarbDistance = int.MaxValue;
@@ -855,6 +858,12 @@ namespace C7Engine {
 				return new CombatAI(caid);
 			}
 			return null;
+		}
+
+		internal static IEnumerable<Tile> NearbyCamps(MapUnit unit, Player player) {
+			foreach (var tile in player.tileKnowledge.knownTiles)
+				if (tile.HasBarbarianCamp() && tile.DistanceTo(unit.location) <= 3 && unit.CanEnter(tile))
+					yield return tile;
 		}
 
 		internal static async Task AttemptTrading(Player us) {

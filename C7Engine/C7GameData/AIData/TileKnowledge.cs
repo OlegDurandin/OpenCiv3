@@ -126,9 +126,14 @@ namespace C7GameData {
 		}
 
 		public List<Tile> GetTilesVisibleToUnit(Tile unitLocation) {
+			HashSet<Tile> result = [];
+			AddUnitSight(unitLocation, result);
+			return [.. result];
+		}
+
+		private static void AddUnitSight(Tile unitLocation, HashSet<Tile> result) {
 			// TODO: Make visibility configurable in game rules
 			// Space for current tile, 8 inner ring tiles, 16 outer ring tiles
-			HashSet<Tile> result = [];
 			result.Add(unitLocation);
 			int unitHeight = unitLocation.overlayTerrainType.height;
 
@@ -140,7 +145,7 @@ namespace C7GameData {
 			var anyRadarUnits = unitLocation.unitsOnTile.Any(u => u.unitType.hasRadar);
 			if (anyRadarUnits) {
 				result.UnionWith(unitLocation.GetTilesWithinTileSquare(rules.RadarTileVisibility).Where(Tile.IsTileValid));
-				return [.. result];
+				return;
 			}
 
 			foreach (var (innerTileDirection, innerRingNeighbor) in unitLocation.neighbors) {
@@ -212,7 +217,6 @@ namespace C7GameData {
 					}
 				}
 			}
-			return [.. result];
 		}
 
 		public bool isTileKnown(Tile t) {
@@ -258,10 +262,39 @@ namespace C7GameData {
 		}
 
 		public void RecomputeActiveTiles() {
+			if (System.OperatingSystem.IsIOS()) {
+				RecomputeIosSight();
+				return;
+			}
 			activeTiles.Clear();
 			activeTiles.UnionWith(reconTiles);
 			foreach (Tile t in knownTiles) {
 				activeTiles.UnionWith(GetTilesVisibleFrom(t));
+			}
+		}
+
+		// An AI turn may rebuild sight once per unit. Most known squares
+		// contribute nothing. Preserve the discovery order used by AI tie
+		// breaks and accumulate directly into the existing set on iPad.
+		internal void RecomputeIosSight() {
+			activeTiles.Clear();
+			activeTiles.UnionWith(reconTiles);
+			foreach (Tile tile in knownTiles) {
+				bool occupied = false;
+				foreach (var unit in tile.unitsOnTile) {
+					if (unit.owner != _player) continue;
+					occupied = true;
+					break;
+				}
+				if (occupied) {
+					AddUnitSight(tile, activeTiles);
+				} else if (tile.IsOwnedByPlayer(_player)) {
+					foreach (Tile neighbor in tile.neighbors.Values)
+						activeTiles.Add(neighbor);
+				}
+				// Avoid looking up overlays on every tile of the explored map.
+				if (tile.outpostOwner == _player.id && tile.IsOutpostOf(_player))
+					activeTiles.UnionWith(Installations.SeenFromOutpost(_player, tile));
 			}
 		}
 

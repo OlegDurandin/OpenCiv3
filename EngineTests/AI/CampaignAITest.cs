@@ -147,6 +147,20 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public void IpadCampSearchKeepsKnownReachableCampsInDiscoveryOrder() {
+		var unit = Spawn(us, "Warrior", home.location);
+		var camp = new TerrainImprovement(Tile.TileOverlays.BARBARIAN_CAMP, TerrainImprovement.Layer.BarbarianCamp);
+		var known = us.tileKnowledge.knownTiles;
+		known.Clear();
+		foreach (int distance in new[] { 2, -2, 1, 4 }) {
+			Offset(distance).overlays.Add(camp);
+			known.Add(Offset(distance));
+		}
+		Offset(-1).overlays.Add(camp);
+		Assert.Equal(new[] { Offset(2), Offset(-2), Offset(1) }, PlayerAI.NearbyCamps(unit, us));
+	}
+
+	[Fact]
 	public void VolunteerReliefRequiresSharedIntelligenceAndCostsDefenderNothing() {
 		City allyBase = SetUpIntervention();
 		Assert.False(other.tileKnowledge.isTileKnown(objective.location));
