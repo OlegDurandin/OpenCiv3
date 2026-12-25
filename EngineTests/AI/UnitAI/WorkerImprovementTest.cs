@@ -67,6 +67,56 @@ public class WorkerImprovementTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void WorkerForecastUsesNetYieldsAndLeavesExistingDevelopmentIntact() {
+		SetTerrain(field, "grassland");
+		var plain = irrigation.PreviewYields(player, field).Value;
+		Assert.Equal(plain.Before, plain.After);
+		field.overlays.Add(game.terrainImprovements.First(i => i.key == Tile.TileOverlays.RAILROAD));
+		field.overlays.Add(mine.Improvement);
+		var change = irrigation.PreviewYields(player, field).Value;
+		Assert.True(change.After.Food > change.Before.Food);
+		Assert.True(change.After.Shields < change.Before.Shields);
+		Assert.True(field.HasRailroad());
+		Assert.Same(mine.Improvement, field.overlays.GetReplacementTarget(irrigation));
+		Assert.Equal(field.ProductionYield(city).yield, change.Before.Shields);
+		irrigation.OnComplete(player, field);
+		Assert.Equal(field.FoodYield(city).yield, change.After.Food);
+		Assert.Equal(field.ProductionYield(city).yield, change.After.Shields);
+		Assert.Equal(field.CommerceYield(city).yield, change.After.Commerce);
+	}
+
+	[Fact]
+	public void PreviewClearingAndCleanupNeverApplyTheRealEffects() {
+		field.overlayTerrainType = game.terrainTypes.First(t => t.Key == "forest");
+		field.hasHadForestCleared = false;
+		var chop = game.Terraforms.First(t => t.UIAction == C7Action.UnitClearForest);
+		int stored = city.shieldsStored;
+		var forecast = chop.PreviewYields(player, field).Value;
+		Assert.Same(field.baseTerrainType, forecast.Terrain);
+		Assert.Equal("forest", field.overlayTerrainType.Key);
+		Assert.False(field.hasHadForestCleared);
+		Assert.Equal(stored, city.shieldsStored);
+
+		field.Pollute();
+		var clean = game.Terraforms.First(t => t.CleansPollution()).PreviewYields(player, field).Value;
+		Assert.True(field.HasPollution());
+		Assert.Equal(0, clean.Before.Food);
+		Assert.Equal(forecast.Before, clean.After);
+	}
+
+	[Fact]
+	public void ForecastAccountsForFractionalProgressOfOtherWorkers() {
+		var helper = Worker(field);
+		var worker = Worker(field);
+		helper.WorkerJob = mine;
+		helper.WorkerProgressTowardsJob = field.overlayTerrainType.movementCost * mine.TurnsToComplete - 4.5f;
+		player.civilization.traits.Add(Civilization.Trait.Industrious);
+		helper.nationality = new Civilization("Foreign");
+		Assert.Equal(4.5f, helper.workerSpeed() + worker.workerSpeed());
+		Assert.Equal(1, worker.TurnsToCompleteTerraform(mine));
+	}
+
+	[Fact]
 	public void DespotismUsesActualYieldAndPreviewLeavesLayersAlone() {
 		SetTerrain(field, "grassland");
 		Assert.Equal(0, irrigation.CalculateAIScore(player, field));

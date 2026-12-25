@@ -15,7 +15,8 @@ public partial class Tile {
 		preview.overlays = new TileOverlays(preview);
 		foreach (var entry in overlays.terrainImprovementByLayer)
 			preview.overlays.terrainImprovementByLayer.Add(entry.Key, entry.Value);
-		preview.overlays.terrainImprovementByLayer[improvement.layer] = improvement;
+		if (improvement != null)
+			preview.overlays.terrainImprovementByLayer[improvement.layer] = improvement;
 		return preview;
 	}
 

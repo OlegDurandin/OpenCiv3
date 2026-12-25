@@ -830,7 +830,7 @@ namespace C7GameData {
 
 		public int TurnsToCompleteTerraform(Terraform t) {
 			// Figure out how much work remains to do on this particular job.
-			int remainingTerraformCost = GetWorkerJobCost(location, t) - (int)this.SumWorkerProgress(location, t);
+			float remainingTerraformCost = GetWorkerJobCost(location, t) - SumWorkerProgress(location, t);
 
 			// Figure out how fast all of the wokers doing this particular
 			// terraform will work.
