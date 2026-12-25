@@ -3762,3 +3762,9 @@ msgstr "Уже атаковал в этот ход"
 
 msgid "Cannot attack this target"
 msgstr "Атака невозможна"
+
+msgid "Select type · {0} ({1})"
+msgstr "Выбрать тип · {0} ({1})"
+
+msgid "Cancel group route ({0})"
+msgstr "Отменить маршрут группы ({0})"

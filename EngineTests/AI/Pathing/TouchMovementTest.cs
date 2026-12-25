@@ -71,6 +71,73 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public async Task FastUnitWaitsForItsEscortAndBothResumeTogetherAfterSaving() {
+		var fast = Spawn("Horseman");
+		var slow = Spawn();
+		fast.movementPoints.reset(5);
+		var group = new GroupMove([fast, slow]);
+		var route = group.Plan(goal);
+		Assert.Equal(2, group.Turns(route));
+		Assert.True(await group.Execute(player, route));
+		Assert.Equal(middle, fast.location);
+		Assert.Equal(middle, slow.location);
+		Assert.True(fast.movementPoints.canMove);
+		Assert.False(slow.movementPoints.canMove);
+		await fast.PerformBusyAction();
+		Assert.Equal(middle, fast.location);
+
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(fixture.behaviors);
+		var mounted = loaded.GetUnit(fast.id);
+		var escort = loaded.GetUnit(slow.id);
+		Assert.NotNull(mounted.path.GroupId);
+		Assert.Equal(mounted.path.GroupId, escort.path.GroupId);
+		mounted.OnBeginTurn();
+		escort.OnBeginTurn();
+		await escort.PerformBusyAction();
+		Assert.Same(loaded.map.tileAt(goal.XCoordinate, goal.YCoordinate), mounted.location);
+		Assert.Same(mounted.location, escort.location);
+		Assert.False(escort.IsBusy());
+		Assert.False(mounted.IsBusy());
+	}
+
+	[Fact]
+	public async Task CancellingOneOfTwoGroupsOnTheSameRouteDoesNotAffectTheOther() {
+		var first = Spawn();
+		var second = Spawn();
+		var third = Spawn();
+		var fourth = Spawn();
+		var group = new GroupMove([first, second]);
+		var other = new GroupMove([third, fourth]);
+		Assert.True(await group.Execute(player, group.Plan(goal)));
+		Assert.True(await other.Execute(player, other.Plan(goal)));
+		GroupMove.Cancel(player, first.path.GroupId.Value);
+		Assert.False(first.IsBusy());
+		Assert.False(second.IsBusy());
+		Assert.False(first.movementPoints.canMove);
+		Assert.True(third.IsBusy());
+		Assert.True(fourth.IsBusy());
+	}
+
+	[Fact]
+	public async Task NewlyBlockedPathStopsEveryoneBeforeEnteringTheTile() {
+		var first = Spawn();
+		var second = Spawn();
+		var group = new GroupMove([first, second]);
+		Assert.True(await group.Execute(player, group.Plan(goal)));
+		var barbarian = game.players.First(p => p.isBarbarians);
+		game.SpawnUnit(barbarian, first.unitType, goal);
+		player.tileKnowledge.RecomputeActiveTiles();
+		first.OnBeginTurn();
+		second.OnBeginTurn();
+		await second.PerformBusyAction();
+		Assert.Equal(middle, first.location);
+		Assert.Equal(middle, second.location);
+		Assert.False(first.IsBusy());
+		Assert.False(second.IsBusy());
+		Assert.False(first.hasAttackedThisTurn);
+	}
+
+	[Fact]
 	public void LoadingRejectsDiscontinuousRoutesInsteadOfSkippingTiles() {
 		var unit = Spawn();
 		unit.path = new TilePath(goal, new([goal]));

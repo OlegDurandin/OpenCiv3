@@ -8,6 +8,8 @@ namespace C7GameData {
 		public Tile destination { get; private set; } //stored in case we need to re-calculate
 		public Queue<Tile> path { get; private set; }
 		public bool PeacefulOnly { get; init; }
+		public Guid? GroupId { get; init; }
+		internal bool GroupMoving { get; set; }
 
 		private TilePath() {
 			destination = Tile.NONE;

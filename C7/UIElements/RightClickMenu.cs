@@ -222,6 +222,31 @@ public partial class TouchUnitMenu : RightClickMenu {
 		move.AddThemeStyleboxOverride("disabled", move.GetThemeStylebox("normal"));
 	}
 
+	private void AddStackOrders(List<MapUnit> units, HashSet<MapUnit> ready, Tile tile) {
+		foreach (var group in units.Where(u => u.path?.GroupId != null && u.path.PathLength() > 0)
+				.GroupBy(u => u.path.GroupId.Value)) {
+			var destination = group.First().path.destination;
+			string label = TrFormat("Cancel group route ({0})", group.Count())
+				+ $"  ·  {destination.XCoordinate}, {destination.YCoordinate}";
+			AddItem(label, () => {
+				CloseAndDelete();
+				if (game.CurrentState != Game.GameState.PlayerTurn || game.HasVisibleModal()) return;
+				var owner = game.controller;
+				new ActionToEngineMsg(() => GroupMove.Cancel(owner, group.Key)).send();
+				new MsgShowTemporaryPopup(owner.id, Tr("Orders cancelled"), tile).send();
+			}).CustomMinimumSize = new Vector2(0, 46);
+		}
+		if (ready.Count < 2) return;
+		AddGroupControls();
+		foreach (var type in ready.GroupBy(u => u.unitType).Where(g => g.Count() > 1)) {
+			AddItem(TrFormat("Select type · {0} ({1})", Tr(type.Key.name), type.Count()), () => {
+				foreach (var (unit, toggle) in toggles)
+					toggle.SetPressedNoSignal(unit.unitType == type.Key);
+				RefreshSelection();
+			}).CustomMinimumSize = new Vector2(0, 44);
+		}
+	}
+
 	public TouchUnitMenu(Game game, Tile tile, List<MapUnit> units) : base(game) {
 		if (tile.cityAtTile?.owner == game.controller) {
 			AddItem(TrFormat("Zoom to {0}", tile.cityAtTile.name), () => {
@@ -231,7 +256,7 @@ public partial class TouchUnitMenu : RightClickMenu {
 		}
 		var ready = units.Where(GroupMove.Eligible).GroupBy(u => u.IsWaterUnit())
 			.Where(g => g.Count() >= 2).SelectMany(g => g).ToHashSet();
-		if (ready.Count > 1) AddGroupControls();
+		AddStackOrders(units, ready, tile);
 		foreach (var unit in units.OrderByDescending(u => u.CanBeActive() && !u.IsOnSentry)) {
 			var line = new HBoxContainer();
 			line.AddThemeConstantOverride("separation", 0);

@@ -106,8 +106,10 @@ public partial class UnitSelector : Node {
 		bool shouldSkipFortified = unit.isFortified && !KeepCSUWhenFortified;
 		bool shouldSkipAutomated = unit.isAutomated;
 		bool shouldSkipSentry = unit.IsOnSentry;
+		// A faster member can still have moves left while waiting for the group.
+		bool waitingForGroup = unit.path?.GroupId != null && unit.path.PathLength() > 0;
 
-		return shouldSkipForMovement || shouldSkipFortified || shouldSkipAutomated || shouldSkipSentry;
+		return shouldSkipForMovement || shouldSkipFortified || shouldSkipAutomated || shouldSkipSentry || waitingForGroup;
 	}
 
 	// Delays automatic selection of the next unit, keeping any longer hold

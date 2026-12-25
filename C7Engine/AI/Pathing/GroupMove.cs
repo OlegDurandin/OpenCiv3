@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -5,8 +6,8 @@ using C7GameData;
 
 namespace C7Engine.Pathing;
 
-// One preview and destination. Each unit gets its own consumable queue,
-// so faster units can arrive earlier and orders can be cancelled separately.
+// Units march one square at a time. Individual queues let a unit leave
+// the formation without changing the route of the remaining members.
 public sealed class GroupMove {
 	private readonly MapUnit[] members;
 	private readonly Tile origin;
@@ -57,8 +58,23 @@ public sealed class GroupMove {
 		return finder.PathFrom(origin, target, Leader);
 	}
 
-	public int Turns(TilePath route) => members.Max(u =>
-		route.PathCost(owner, origin, u.MaxMovementPoints(), u.movementPoints.remaining, u));
+	public int Turns(TilePath route) {
+		if (route.PathLength() <= 0) return -1;
+		var points = members.Select(u => u.movementPoints).ToArray();
+		int turns = 1;
+		Tile from = origin;
+		foreach (var step in route.path) {
+			if (points.Any(p => !p.canMove)) {
+				turns++;
+				for (int i = 0; i < members.Length; i++)
+					points[i].reset(members[i].MaxMovementPoints());
+			}
+			for (int i = 0; i < members.Length; i++)
+				points[i].onUnitMove(TilePath.GetMovementCost(members[i], from, from.DirectionTo(step), step));
+			from = step;
+		}
+		return turns;
+	}
 
 	public async Task<bool> Execute(Player player, TilePath route) {
 		// Check the whole order before writing any paths. The selected units
@@ -73,10 +89,49 @@ public sealed class GroupMove {
 		}
 		if (from != route.destination) return false;
 
+		var group = Guid.NewGuid();
 		foreach (var unit in members)
-			unit.path = new TilePath(from, new Queue<Tile>(route.path)) { PeacefulOnly = true };
-		foreach (var unit in members)
-			await unit.MoveAlongPath();
+			unit.path = new TilePath(from, new Queue<Tile>(route.path)) { PeacefulOnly = true, GroupId = group };
+		await Continue(owner, group);
 		return true;
+	}
+
+	public static void Cancel(Player player, Guid group) {
+		foreach (var unit in player.units)
+			if (unit.path?.GroupId == group) unit.path = TilePath.NONE;
+	}
+
+	internal static async Task Continue(Player player, Guid group) {
+		var moving = player.units.Where(u => u.path?.GroupId == group && u.path.PathLength() > 0).ToArray();
+		if (moving.Length == 0 || moving.Any(u => u.path.GroupMoving)) return;
+		var paths = moving.Select(u => u.path).ToArray();
+		foreach (var path in paths) path.GroupMoving = true;
+		try {
+			while (paths[0].PathLength() > 0 && moving.All(u => u.movementPoints.canMove)) {
+				var from = moving[0].location;
+				var next = paths[0].PeekNext();
+				// Stop the formation before anybody attacks, boards a ship or
+				// continues past a newly blocked square on a subsequent turn.
+				if (!from.neighbors.ContainsValue(next) || moving.Any(u =>
+						u.owner != player || u.location != from || u.hitPointsRemaining <= 0
+						|| u.path?.GroupId != group || u.path.PeekNext() != next
+						|| !u.CanEnterPeacefully(next, out var intent) || intent != MapUnit.Intent.MoveFreely
+						|| u.RisksSinkingAt(next))) {
+					Cancel(player, group);
+					break;
+				}
+				for (int i = 0; i < moving.Length; i++) {
+					var unit = moving[i];
+					if (unit.path != paths[i]) return;
+					paths[i].Next();
+					if (!await unit.Move(from.DirectionTo(next), true) || unit.location != next) {
+						Cancel(player, group);
+						return;
+					}
+				}
+			}
+		} finally {
+			foreach (var path in paths) path.GroupMoving = false;
+		}
 	}
 }

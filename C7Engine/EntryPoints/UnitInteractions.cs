@@ -11,6 +11,7 @@ namespace C7Engine {
 		private static ILogger log = Log.ForContext<UnitInteractions>();
 
 		public static MapUnit getNextSelectedUnit() {
+			HashSet<System.Guid> scheduledGroups = new();
 			foreach (Player player in EngineStorage.gameData.players.Where(p => p.isHuman)) {
 				//TODO: Should pass in a player GUID instead of checking for human
 				//This current limits us to one human player, although it's better
@@ -21,6 +22,7 @@ namespace C7Engine {
 					}
 
 					if (unit.IsBusy()) {
+						if (unit.path?.GroupId is System.Guid group && !scheduledGroups.Add(group)) continue;
 						new MsgPerformUnitAction(unit).send();
 						continue;
 					}

@@ -13,6 +13,7 @@ namespace C7GameData.Save {
 		public TileLocation currentLocation;
 		public List<TileLocation> path;
 		public bool peacefulPath;
+		public System.Guid? moveGroup;
 		public int hitPointsRemaining;
 		public float movePointsRemaining;
 		public string action; // "fortified", "airSuperiority", "sentry" or "sentryEnemyOnly"
@@ -60,6 +61,7 @@ namespace C7GameData.Save {
 			if (unit.path?.PathLength() > 0) {
 				path = unit.path.path.ToList().ConvertAll(tile => new TileLocation(tile));
 				peacefulPath = unit.path.PeacefulOnly;
+				moveGroup = unit.path.GroupId;
 			}
 			hitPointsRemaining = unit.hitPointsRemaining;
 			action = unit.isFortified ? "fortified" : unit.onAirSuperiority ? "airSuperiority"
@@ -122,7 +124,7 @@ namespace C7GameData.Save {
 					from = next;
 				}
 				if (steps.Count == path.Count)
-					unit.path = new TilePath(from, steps) { PeacefulOnly = peacefulPath };
+					unit.path = new TilePath(from, steps) { PeacefulOnly = peacefulPath, GroupId = peacefulPath ? moveGroup : null };
 			}
 			unit.name = string.IsNullOrEmpty(name) ? unit.unitType.name : name;
 

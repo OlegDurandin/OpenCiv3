@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using C7Engine;
+using C7Engine.Pathing;
 using C7GameData.AIData;
 
 namespace C7GameData;
@@ -207,6 +208,10 @@ public partial class MapUnit {
 	}
 
 	public async Task MoveAlongPath() {
+		if (path?.GroupId is Guid group && path.PathLength() > 0) {
+			await GroupMove.Continue(owner, group);
+			return;
+		}
 		while (movementPoints.canMove && path?.PathLength() > 0) {
 			// A group move must not become an attack or board a transport if
 			// the next square changes after the player confirmed the route.
