@@ -301,6 +301,8 @@ namespace C7GameData {
 			save.Seed = biq.Wmap[0].MapSeed;
 
 			ImportSharedBiqData();
+			if (OperatingSystem.IsIOS())
+				ResolveScenarioOwners(biq, save.Civilizations.Count);
 			ImportBicLeaders();
 			ImportBicUnits();
 			ImportBicCities();
@@ -465,6 +467,29 @@ namespace C7GameData {
 			foreach (var r in data.Radt ?? []) result[(r.XCoordinate, r.YCoordinate)] = (RADAR_TOWER, r.PlayerID);
 			foreach (var o in data.Outp ?? []) result[(o.XCoordinate, o.YCoordinate)] = (OUTPOST, o.PlayerID);
 			return result;
+		}
+
+		// OwnerType 3 refers to a zero-based LEAD slot, not a RACE index.
+		// Normalize the private scenario copy before assigning starting units,
+		// buildings or kings. Leave barbarian tribe numbers and direct IDs alone.
+		internal static void ResolveScenarioOwners(BiqData scenario, int civCount) {
+			void Resolve(ref int type, ref int owner) {
+				if (type != 3) return;
+				if (scenario.Lead == null || owner < 0 || owner >= scenario.Lead.Length)
+					throw new System.IO.InvalidDataException($"Invalid BIQ player slot {owner}.");
+				int civ = scenario.Lead[owner].Civ;
+				if (civ <= 0 || civ >= civCount)
+					throw new System.IO.InvalidDataException($"BIQ player slot {owner} has no fixed civilization ({civ}).");
+				owner = civ;
+				type = 2;
+			}
+
+			foreach (ref var city in scenario.City.AsSpan())
+				Resolve(ref city.OwnerType, ref city.Owner);
+			foreach (ref var unit in scenario.Unit.AsSpan())
+				Resolve(ref unit.OwnerType, ref unit.Owner);
+			foreach (ref var start in scenario.Sloc.AsSpan())
+				Resolve(ref start.OwnerType, ref start.Owner);
 		}
 
 		// BIQs store all four kinds in CLNY. Resolve player slots to civs

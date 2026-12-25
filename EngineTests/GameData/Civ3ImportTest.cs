@@ -11,6 +11,39 @@ using static C7GameData.Tile.TileOverlays;
 namespace EngineTests.GameData;
 
 public class Civ3ImportTest {
+	private static QueryCiv3.BiqData Scenario() {
+		byte[] header = new byte[736];
+		"BICQ"u8.CopyTo(header);
+		return new QueryCiv3.BiqData(header) {
+			Lead = [new LEAD { Civ = 28 }, new LEAD { Civ = 27 }, new LEAD { Civ = 5 }, new LEAD { Civ = 29 }]
+		};
+	}
+
+	[Fact]
+	public void PlayerSlotsResolveBeforePlacingCitiesUnitsAndKings() {
+		var scenario = Scenario();
+		scenario.City = [new CITY { OwnerType = 3, Owner = 0 }, new CITY { OwnerType = 2, Owner = 1 }];
+		scenario.Unit = [new UNIT { OwnerType = 3, Owner = 2 }, new UNIT { OwnerType = 1, Owner = 53 }];
+		scenario.Sloc = [new SLOC { OwnerType = 3, Owner = 3 }];
+		ImportCiv3.ResolveScenarioOwners(scenario, 32);
+		Assert.Equal((2, 28), (scenario.City[0].OwnerType, scenario.City[0].Owner));
+		Assert.Equal(1, scenario.City[1].Owner);
+		Assert.Equal((2, 5), (scenario.Unit[0].OwnerType, scenario.Unit[0].Owner));
+		Assert.Equal((1, 53), (scenario.Unit[1].OwnerType, scenario.Unit[1].Owner));
+		Assert.Equal((2, 29), (scenario.Sloc[0].OwnerType, scenario.Sloc[0].Owner));
+	}
+
+	[Theory]
+	[InlineData(-1)]
+	[InlineData(4)]
+	[InlineData(0)]
+	public void InvalidPlayerSlotCannotSilentlyGiveUnitsToAnotherCiv(int slot) {
+		var scenario = Scenario();
+		scenario.Lead[0].Civ = -2;
+		scenario.Unit = [new UNIT { OwnerType = 3, Owner = slot }];
+		Assert.Throws<System.IO.InvalidDataException>(() => ImportCiv3.ResolveScenarioOwners(scenario, 32));
+	}
+
 	[Theory]
 	[InlineData(COLONY)]
 	[InlineData(AIRFIELD)]
