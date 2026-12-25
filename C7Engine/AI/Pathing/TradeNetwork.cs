@@ -44,27 +44,58 @@ namespace C7Engine.Pathing {
 		private Dictionary<Player, Dictionary<Resource, int>> imports = new();
 		private Dictionary<Player, Dictionary<Resource, int>> exports = new();
 
+		internal readonly List<(Player player, Player partner, MultiTurnDeal shipment)> Interrupted = new();
+
 		public TradeNetwork(GameData gameData) {
 			foreach (Player p in gameData.players) {
 				ComputeTradeNetwork(p, gameData);
-				CountTradedResources(p, gameData);
+				imports[p] = new();
+				exports[p] = new();
 			}
+			CountTradedResources(gameData);
 		}
 
-		private void CountTradedResources(Player player, GameData gameData) {
-			imports[player] = new();
-			exports[player] = new();
-			foreach (PlayerRelationship relationship in player.playerRelationships.Values) {
-				foreach (MultiTurnDeal deal in relationship.multiTurnDeals) {
-					if (deal.dealSubType != DealSubType.ResourcePerTurn && deal.dealSubType != DealSubType.LuxuryPerTurn) {
-						continue;
+		// Read one copy of each bilateral exchange. Honor older commitments
+		// first when a mine is lost, and never re-export an imported copy.
+		private void CountTradedResources(GameData game) {
+			var seen = new HashSet<ID>();
+			var shipments = new List<(Player a, Player b, MultiTurnDeal deal)>();
+			foreach (var a in game.players) {
+				seen.Add(a.id);
+				foreach (var (id, relation) in a.playerRelationships) {
+					if (seen.Contains(id)) continue;
+					foreach (var deal in relation.multiTurnDeals) {
+						if (deal.dealSubType is DealSubType.ResourcePerTurn or DealSubType.LuxuryPerTurn
+								&& game.GetPlayer(id) is Player b)
+							shipments.Add((a, b, deal));
 					}
-					Resource resource = gameData.Resources.Find(r => r.Key == deal.resourcePerTurn);
-					if (resource == null) {
-						continue;
+				}
+			}
+
+			// Old saves have no contract ID. Group their deliveries by
+			// partner and start turn, leaving unmarked gold debts alone.
+			foreach (var contract in shipments.OrderBy(s => s.deal.turnStartDeal)
+					.GroupBy(s => (s.a, s.b, s.deal.turnStartDeal, s.deal.supplyId))) {
+				var (a, b, first) = contract.First();
+				var deliveries = new List<(Player from, Player to, Resource resource)>();
+				bool blocked = Treaties.Embargoed(a, b);
+				foreach (var (_, _, deal) in contract) {
+					var (from, to) = deal.dealDetails == DealDetails.Outbound ? (a, b) : (b, a);
+					var resource = game.Resources.Find(r => r.Key == deal.resourcePerTurn);
+					if (resource == null || !CapitalsConnected(from, to)
+							|| CapitalSegment(from).resourceCounts.GetValueOrDefault(resource) <= exports[from].GetValueOrDefault(resource)) {
+						blocked = true;
+						break;
 					}
-					Dictionary<Resource, int> counts = deal.dealDetails == DealDetails.Inbound ? imports[player] : exports[player];
-					counts[resource] = counts.GetValueOrDefault(resource) + 1;
+					deliveries.Add((from, to, resource));
+				}
+				if (blocked) {
+					Interrupted.Add((a, b, first));
+					continue;
+				}
+				foreach (var (from, to, resource) in deliveries) {
+					exports[from][resource] = exports[from].GetValueOrDefault(resource) + 1;
+					imports[to][resource] = imports[to].GetValueOrDefault(resource) + 1;
 				}
 			}
 		}

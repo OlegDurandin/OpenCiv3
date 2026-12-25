@@ -123,11 +123,11 @@ public static class Trade {
 	public static int WorkerValue(MapUnit worker) => 3 * worker.unitType.shieldCost;
 
 	// Carries out what the giver promised the receiver, besides gold and techs.
-	public static void Give(GameData gameData, Player giver, Player receiver, TradeOffer offer, bool paysForResources = false) {
+	public static void Give(GameData gameData, Player giver, Player receiver, TradeOffer offer, bool paysForResources = false, int supplyId = 0) {
 		int duration = DealDuration(gameData);
 		if (offer.goldPerTurn is int gpt && gpt > 0) {
 			PlayerRelationship.RegisterMultiTurnDeal(giver, receiver, new MultiTurnDeal(DealType.Gold, DealSubType.GoldPerTurn,
-				DealDetails.Outbound, gpt, null, duration, gameData.turn, paysForResources: paysForResources));
+				DealDetails.Outbound, gpt, null, duration, gameData.turn, paysForResources: paysForResources, supplyId: paysForResources ? supplyId : 0));
 		}
 
 		foreach (Resource r in offer.resources) {
@@ -135,7 +135,7 @@ public static class Trade {
 			PlayerRelationship.RegisterMultiTurnDeal(giver, receiver, new MultiTurnDeal(
 				luxury ? DealType.Luxury : DealType.Resource,
 				luxury ? DealSubType.LuxuryPerTurn : DealSubType.ResourcePerTurn,
-				DealDetails.Outbound, 0, r.Key, duration, gameData.turn));
+				DealDetails.Outbound, 0, r.Key, duration, gameData.turn, supplyId: supplyId));
 		}
 		if (offer.resources.Count > 0) {
 			gameData.InvalidateCachedTradeNetwork();
@@ -190,6 +190,26 @@ public static class Trade {
 	public static int ContactValue(Player p) => 40 * EraFactor(p);
 
 	private static int EraFactor(Player p) => Math.Max(0, p.EraIndex()) + 1;
+
+	// A temporary interruption can be repaired until settlement. If still
+	// blocked, end the exchange before either treasury is charged. Losing
+	// a route alone does not identify which nation, if any, broke its word.
+	internal static void EndInterruptedSupplies(GameData game) {
+		var network = game.GetTradeNetwork();
+		if (network.Interrupted.Count == 0) return;
+		foreach (var (player, partner, shipment) in network.Interrupted) {
+			foreach (var (side, other) in new[] { (player, partner), (partner, player) }) {
+				if (!side.playerRelationships.TryGetValue(other.id, out var relation)) continue;
+				var ended = relation.multiTurnDeals.FindAll(d => d.supplyId == shipment.supplyId
+					&& d.turnStartDeal == shipment.turnStartDeal
+					&& (d.paysForResources || d.dealSubType is DealSubType.ResourcePerTurn or DealSubType.LuxuryPerTurn));
+				foreach (var item in ended) relation.multiTurnDeals.Remove(item);
+				if (side.isHuman && ended.Count > 0)
+					new MsgDealsEnded(side, other, ended).send();
+			}
+		}
+		game.InvalidateCachedTradeNetwork();
+	}
 
 	// Ends deals that have run their course, on both sides.
 	public static void ExpireDeals(GameData gameData) {
@@ -285,7 +305,7 @@ public static class Trade {
 				if (other != null && other.playerRelationships.TryGetValue(payer.id, out PlayerRelationship theirs)) {
 					MultiTurnDeal counterpart = theirs.multiTurnDeals.FirstOrDefault(d => d.dealSubType == DealSubType.GoldPerTurn
 						&& d.dealDetails == DealDetails.Inbound && d.goldPerTurn == deal.goldPerTurn
-						&& d.paysForResources == deal.paysForResources && d.turnStartDeal == deal.turnStartDeal);
+						&& d.paysForResources == deal.paysForResources && d.supplyId == deal.supplyId && d.turnStartDeal == deal.turnStartDeal);
 					theirs.multiTurnDeals.Remove(counterpart);
 				}
 				log.Information($"{payer} can't pay {other} {deal.goldPerTurn} gold per turn any more");

@@ -570,8 +570,10 @@ namespace C7GameData {
 			this.AcquireTechs(gameData, theirOffer.techs);
 
 			bool supplyDeal = ourOffer.OnlyResourcesAndGold() && theirOffer.OnlyResourcesAndGold();
-			Trade.Give(gameData, this, other, ourOffer, supplyDeal && theirOffer.resources.Count > 0);
-			Trade.Give(gameData, other, this, theirOffer, supplyDeal && ourOffer.resources.Count > 0);
+			int supplyId = ourOffer.resources.Count + theirOffer.resources.Count == 0 ? 0
+				: 1 + playerRelationships[other.id].multiTurnDeals.Max(d => d.supplyId);
+			Trade.Give(gameData, this, other, ourOffer, supplyDeal && theirOffer.resources.Count > 0, supplyId);
+			Trade.Give(gameData, other, this, theirOffer, supplyDeal && ourOffer.resources.Count > 0, supplyId);
 
 			TradeOffer agreements = theirOffer.HasAgreements() ? theirOffer : ourOffer;
 			if (agreements.HasAgreements()) {

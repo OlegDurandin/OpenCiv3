@@ -269,7 +269,7 @@ public class PlayerRelationship {
 		// add the deal for the other player
 		right.playerRelationships[left.id].multiTurnDeals.Add(new MultiTurnDeal(mtd.dealType, mtd.dealSubType,
 			mtd.dealDetails == DealDetails.Inbound ? DealDetails.Outbound : DealDetails.Inbound,
-			mtd.goldPerTurn, mtd.resourcePerTurn, mtd.dealDuration, mtd.turnStartDeal, mtd.againstPlayer, mtd.paysForResources));
+			mtd.goldPerTurn, mtd.resourcePerTurn, mtd.dealDuration, mtd.turnStartDeal, mtd.againstPlayer, mtd.paysForResources, mtd.supplyId));
 	}
 
 	private static void RegisterTwoWayDeal(Player left, Player right, MultiTurnDeal mtd) {
@@ -332,6 +332,8 @@ public class MultiTurnDeal {
 	public int goldPerTurn { get; private set; }
 	// Old saves do not identify what a payment bought. Leave those debts intact.
 	public bool paysForResources { get; private set; }
+	// Local to a pair of trading partners. Zero denotes a legacy shipment.
+	public int supplyId { get; private set; }
 	public string resourcePerTurn { get; private set; }
 	public int dealDuration { get; private set; }
 	public int turnStartDeal { get; private set; }
@@ -342,12 +344,13 @@ public class MultiTurnDeal {
 	public ID againstPlayer { get; private set; }
 
 	public MultiTurnDeal(DealType dealType, DealSubType dealSubType, DealDetails dealDetails, int goldPerTurn = 0,
-		string resourcePerTurn = null, int dealDuration = DEFAULT_DEAL_DURATION, int turnStartDeal = 0, ID againstPlayer = null, bool paysForResources = false) {
+		string resourcePerTurn = null, int dealDuration = DEFAULT_DEAL_DURATION, int turnStartDeal = 0, ID againstPlayer = null, bool paysForResources = false, int supplyId = 0) {
 		this.dealSubType = dealSubType;
 		this.dealType = dealType;
 		this.dealDetails = dealDetails;
 		this.goldPerTurn = goldPerTurn;
 		this.paysForResources = paysForResources;
+		this.supplyId = supplyId;
 		this.resourcePerTurn = resourcePerTurn;
 		this.dealDuration = dealDuration;
 		this.turnStartDeal = turnStartDeal;
@@ -404,7 +407,7 @@ public class MultiTurnDeal {
 					&& d.dealSubType == original.dealSubType
 					&& d.dealDetails == oppositeDetails
 					&& d.goldPerTurn == original.goldPerTurn
-					&& d.paysForResources == original.paysForResources
+					&& d.paysForResources == original.paysForResources && d.supplyId == original.supplyId
 					&& d.resourcePerTurn == original.resourcePerTurn
 					&& d.dealDuration == original.dealDuration
 					&& d.turnStartDeal == original.turnStartDeal

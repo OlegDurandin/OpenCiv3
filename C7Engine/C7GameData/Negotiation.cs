@@ -27,6 +27,16 @@ public static class Negotiation {
 		// A peace treaty doesn't lift a third party's embargo.
 		bool resources = aiGives.resources.Count > 0 || otherGives.resources.Count > 0;
 		if (resources && Treaties.Embargoed(ai, other)) return null;
+		// A draft may outlive its road, surplus or the buyer's shortage.
+		// Wartime connectivity changes when the peace treaty takes effect.
+		if (resources && !peace) {
+			bool Available(Player from, Player to, TradeOffer offer) {
+				if (offer.resources.Count == 0) return true;
+				var available = Trade.ResourcesFor(game, from, to);
+				return offer.resources.All(r => available.Remove(r));
+			}
+			if (!Available(ai, other, aiGives) || !Available(other, ai, otherGives)) return null;
+		}
 		if (peace) {
 			if ((Reputation.IsCredit(otherGives) && !PeaceTalks.CanPromisePayments(other, ai, game))
 					|| (Reputation.IsCredit(aiGives) && !PeaceTalks.CanPromisePayments(ai, other, game))) {
