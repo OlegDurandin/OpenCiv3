@@ -172,6 +172,15 @@ public partial class WorkerAI {
 			if (!player.isHuman && isolated.Count != 0
 					&& FinishTownLink(worker, road, hub, isolated, reserved) is { } link)
 				return link;
+			// Connect a first source before developing spare exports. Keep
+			// the ordinary search as a fallback for unreachable priorities.
+			if (!player.isHuman && missing.Count > 1) {
+				var available = hub.GetAccessibleResources(EngineStorage.gameData);
+				var firstSources = missing.Where(t => !available.Contains(t.Resource)).ToHashSet();
+				if (firstSources.Count > 0 && firstSources.Count < missing.Count
+						&& RoadTo(worker, road, towns, firstSources, reserved) is { } first)
+					return first;
+			}
 			var plan = RoadTo(worker, road, towns, missing, reserved);
 			if (plan != null)
 				return plan;

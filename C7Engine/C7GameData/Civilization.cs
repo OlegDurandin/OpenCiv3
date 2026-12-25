@@ -107,9 +107,8 @@ namespace C7GameData {
 		public class SettlerTileAdjustments {
 			public int DistancePenaltyRadius = 4;
 
-			// TODO: Eventually, there should be different weights based on whether the AI already
-			// has the resource or not (more important to secure ones that they don't have).
-			// But since we don't have trade networks yet, for now there's only one value.
+			// Resource bonuses are for first access. Additional sources
+			// retain part of the bonus for trade.
 
 			// multipliers
 			public float CommerceYieldBonus = 2;

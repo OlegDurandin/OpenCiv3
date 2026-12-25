@@ -90,8 +90,13 @@ namespace C7Engine {
 				bool beforeDistance = false) {
 			Dictionary<Tile, float> scores = new();
 			var memo = new Dictionary<Tile, float>();
+			var capital = player.cities.Find(c => c.IsCapital()) ?? player.cities.FirstOrDefault();
+			var game = EngineStorage.gameData;
+			var available = capital != null && game?.GetTradeNetwork().ConnectedToCapital(player, capital) == true
+				? capital.GetAccessibleResources(game) : null;
 			foreach (Tile t in candidates) {
-				float score = GetTileYieldScore(t, player, memo);
+				if (t.OwningPlayer() is Player owner && owner != player) continue;
+				float score = GetTileYieldScore(t, player, memo, available);
 
 				// Consider all tiles within the BFC for total score.
 				// Score contribution decreases linearly with distance, by 1/R with each step:
@@ -99,23 +104,28 @@ namespace C7Engine {
 				//	  city | 100% | 75% | 50% | 25% | 0% | 0% | ..
 				var maxRank = player.rules.MaxRankOfWorkableTiles;
 				foreach (Tile workable in t.GetTilesWithinRankDistance(maxRank)) {
-					// Charting a coastline does not reveal the yields of the island's interior.
-					if (workable == Tile.NONE || (t.continent != startTile.continent && !player.HasExploredTile(workable)))
+					// Only count known land the new town can actually work.
+					if (workable == Tile.NONE || !player.HasExploredTile(workable)
+							|| workable.HasCity() || workable.personWorkingTile != null
+							|| (workable.OwningPlayer() is Player neighbor && neighbor != player))
 						continue;
 					var rank = t.RankDistanceTo(workable);
 					if (rank <= 0)
 						continue;
 					var adjustment = Math.Max(0, (maxRank - rank + 1f) / maxRank);
-					score += GetTileYieldScore(workable, player, memo) * adjustment;
+					score += GetTileYieldScore(workable, player, memo, available) * adjustment;
 				}
 
 				//Prefer hills for defense, and coast for boats and such.
 				if (t.baseTerrainType.Key == "hills") {
 					score += player.civilization.Adjustments.HillsBonus;
 				}
-				if (t.NeighborsWater()) {
+				bool lake = t.neighbors.Values.Any(n => player.HasExploredTile(n) && n.isFreshWater && n.IsWater());
+				if (t.neighbors.Values.Any(n => player.HasExploredTile(n) && n.IsWater() && !n.isFreshWater))
 					score += player.civilization.Adjustments.WaterBonus;
-				}
+				// Fresh water removes the first population cap without an aqueduct.
+				if (lake || t.BordersRiver())
+					score += player.civilization.Adjustments.WaterBonus;
 
 				// Let defensibility play a role
 				score += (float)t.baseTerrainType.defenseBonus.amount * 20.0f;
@@ -136,18 +146,19 @@ namespace C7Engine {
 			return score > 0 && adjusted <= 0 ? 1 : adjusted;
 		}
 
-		private static float GetTileYieldScore(Tile t, Player owner, Dictionary<Tile, float> memo) {
+		private static float GetTileYieldScore(Tile t, Player owner, Dictionary<Tile, float> memo, HashSet<Resource> available) {
 			if (memo.TryGetValue(t, out var value))
 				return value;
 
 			float score = owner.civilization.Adjustments.FoodYieldBonus * t.FoodYield(owner).yield;
 			score += owner.civilization.Adjustments.ProductionYieldBonus * t.ProductionYield(owner).yield;
 			score += owner.civilization.Adjustments.CommerceYieldBonus * t.CommerceYield(owner).yield;
-			if (owner.KnowsAboutResource(t.Resource)) {
+			if (t.Resource != Resource.NONE && owner.KnowsAboutResource(t.Resource)) {
+				float weight = available?.Contains(t.Resource) == true ? 0.5f : 1f;
 				if (t.Resource.Category == ResourceCategory.STRATEGIC) {
-					score += owner.civilization.Adjustments.StrategicResourceBonus;
+					score += weight * owner.civilization.Adjustments.StrategicResourceBonus;
 				} else if (t.Resource.Category == ResourceCategory.LUXURY) {
-					score += owner.civilization.Adjustments.LuxuryResourceBonus;
+					score += weight * owner.civilization.Adjustments.LuxuryResourceBonus;
 				}
 			}
 

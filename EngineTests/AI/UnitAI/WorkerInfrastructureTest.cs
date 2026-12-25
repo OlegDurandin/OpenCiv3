@@ -61,6 +61,33 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void FirstLuxuryIsWorthMoreToSettlersThanAnExportCopy() {
+		player.isHuman = false;
+		var luxury = game.Resources.First(r => r.Category == ResourceCategory.LUXURY && r.Prerequisite == null);
+		strip[4].Resource = luxury;
+		float Score() => SettlerLocationAI.GetScoredSettlerCandidates(strip[0], player)[strip[4]];
+		float first = Score();
+		strip[0].Resource = luxury;
+		game.InvalidateCachedTradeNetwork();
+		Assert.True(Score() < first);
+	}
+
+	[Fact]
+	public void AiRoadCrewPrioritizesFirstAccessOverAnotherExport() {
+		player.isHuman = false;
+		town.perPlayerCulture[player] = 100;
+		game.UpdateTileOwners();
+		var goods = game.Resources.Where(r => r.Category == ResourceCategory.LUXURY && r.Prerequisite == null).Take(2).ToList();
+		strip[0].Resource = strip[1].Resource = goods[0];
+		strip[2].Resource = goods[1];
+		var worker = Worker(strip[2]);
+		Assert.Contains(goods[0], town.GetAccessibleResources(game));
+		var plan = WorkerAI.MakeAiData(worker, player);
+		Assert.True(plan.connectingRoad);
+		Assert.Same(strip[2], plan.destination);
+	}
+
+	[Fact]
 	public void LocalRecruitmentUsesIdleWorkersBeforeTakingPopulation() {
 		player.units.RemoveAll(u => u.unitType.isWorker);
 		var worker = Worker(strip[0]);
