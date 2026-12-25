@@ -208,7 +208,7 @@ public partial class CityScreen : Control {
 
 	public override void _Notification(int what) {
 		if (what == NotificationWMWindowFocusOut || what == NotificationApplicationPaused || what == NotificationApplicationFocusOut)
-			gesture.Cancel();
+			CancelCityGesture();
 	}
 
 	private bool InCityMap(Vector2 point) {
@@ -222,7 +222,7 @@ public partial class CityScreen : Control {
 	public override void _Input(InputEvent input) {
 		if (!TouchUI.Enabled || !IsVisibleInTree() || garrisonMenu != null || input is not (InputEventScreenTouch or InputEventScreenDrag)) return;
 		if (mapView.game.HasOtherModal()) {
-			gesture.Cancel();
+			CancelCityGesture();
 			productionMenu.CancelDrag();
 			return;
 		}
@@ -233,19 +233,30 @@ public partial class CityScreen : Control {
 		if (input is InputEventScreenDrag drag) {
 			if (drag.Index != gesture.Finger) return;
 			gesture.Move(new(drag.Position.X, drag.Position.Y));
+			if (transferHint?.Visible == true)
+				PreviewResident(InCityMap(drag.Position) ? mapView.tileOnScreenAt(EngineStorage.gameData.map, drag.Position) : null);
 		} else if (input is InputEventScreenTouch touch) {
 			Vector2 p = touch.Position;
 			if (touch.Pressed) {
 				if (gesture.Finger >= 0) {
-					gesture.Cancel();
+					CancelCityGesture();
 				} else {
 					if (!InCityMap(p)) return;
 					gesture.Begin(touch.Index, new(p.X, p.Y));
+					BeginResidentHold(p);
 				}
 			} else {
 				if (gesture.Finger != touch.Index) return;
-				if (touch.Canceled || !InCityMap(p)) gesture.Cancel();
+				if (touch.Canceled || !InCityMap(p)) CancelCityGesture();
+				var assignment = resident;
+				EndResidentHold();
 				switch (gesture.End(new(p.X, p.Y))) {
+					case CityGesture.Command.Transfer when assignment != null && !productionMenu.Visible:
+						EngineStorage.ReadGameData(data => {
+							if (lastInspectedCity == assignment.City && assignment.Move(data, mapView.game.controller, mapView.tileOnScreenAt(data.map, p)))
+								RefreshCity(data, assignment.City);
+						});
+						break;
 					case CityGesture.Command.Tap:
 						HandleMapTap(new(gesture.Start.X, gesture.Start.Y));
 						break;
@@ -290,7 +301,7 @@ public partial class CityScreen : Control {
 	}
 
 	private void OnShowCityScreenLocked(GameData gameData, ParameterWrapper<City> city) {
-		gesture.Cancel();
+		CancelCityGesture();
 		garrisonMenu?.CloseAndDelete();
 		garrison.GetParent<ScrollContainer>().ScrollHorizontal = 0;
 		this.Show();
@@ -312,7 +323,7 @@ public partial class CityScreen : Control {
 	}
 
 	private void OnExit() {
-		gesture.Cancel();
+		CancelCityGesture();
 		garrisonMenu?.CloseAndDelete();
 		productionMenu.Hide();
 		tileAssignmentLayer.city = null;
@@ -504,7 +515,7 @@ public partial class CityScreen : Control {
 
 		// Looking at a busy or exhausted unit never wakes it. Keep the city
 		// behind the menu until the player explicitly commits an order.
-		gesture.Cancel();
+		CancelCityGesture();
 		CloseProductionMenu();
 		garrisonMenu = new TouchUnitMenu(mapView.game, city.location, unit == null ? units : [unit], () => {
 			if (!CanCommandGarrison(city)) return false;

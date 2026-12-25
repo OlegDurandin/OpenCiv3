@@ -3,6 +3,25 @@ using Xunit;
 namespace EngineTests;
 
 public class CityGestureTest {
+	[Fact]
+	public void HoldingAResidentMakesADragDistinctFromSwitchingCities() {
+		var gesture = new CityGesture();
+		gesture.Begin(0, new(250, 150));
+		Assert.True(gesture.HoldResident());
+		Assert.Equal(CityGesture.Command.Transfer, gesture.End(new(350, 150)));
+		gesture.Begin(0, new(250, 150));
+		gesture.Move(new(275, 150));
+		Assert.False(gesture.HoldResident());
+		Assert.Equal(CityGesture.Command.Previous, gesture.End(new(350, 150)));
+		gesture.Begin(0, new(250, 150));
+		Assert.True(gesture.HoldResident());
+		Assert.Equal(CityGesture.Command.None, gesture.End(new(251, 150)));
+		gesture.Begin(0, new(250, 150));
+		Assert.True(gesture.HoldResident());
+		gesture.Cancel();
+		Assert.Equal(CityGesture.Command.None, gesture.End(new(350, 150)));
+	}
+
 	[Theory]
 	[InlineData(3, -6, "Tap")]
 	[InlineData(-90, 15, "Next")]

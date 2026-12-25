@@ -38,6 +38,68 @@ public class CityOrdersTest : IClassFixture<SaveGameFixture>, System.IDisposable
 
 	public void Dispose() => EngineStorage.messagesToUI.Clear();
 
+	[Fact]
+	public void PendingOnlyCanCopyReplaceAndClearWithoutSpendingShields() {
+		city.SetStoredShields(4);
+		city.QueueProduction(game, warrior);
+		var source = OtherCity();
+		source.SetItemBeingProduced(improvement);
+		Assert.True(source.QueueProduction(game, warrior));
+		var orders = TouchProductionBatch.Current(source).Select(ProductionOrder.From).ToArray();
+		var batch = new TouchProductionBatch(game, player, [city, source], orders, Mode.Pending);
+		Assert.Equal(Block.Duplicate, batch.Rows[1].Reason);
+		Assert.Equal(1, batch.Apply(game, player));
+		Assert.Same(warrior, city.itemBeingProduced);
+		Assert.Equal(new IProducible[] { improvement, warrior }, city.ProductionQueue);
+		Assert.Equal(Block.Unchanged, new TouchProductionBatch(game, player, [city], orders, Mode.Pending).Rows[0].Reason);
+		var clear = new TouchProductionBatch(game, player, [city, source], [], Mode.Pending);
+		source.QueueProduction(game, warrior);
+		Assert.Equal(1, clear.Apply(game, player));
+		Assert.Empty(city.ProductionQueue);
+		Assert.Equal(2, source.ProductionQueue.Count);
+		Assert.Same(warrior, city.itemBeingProduced);
+		Assert.Equal(4, city.shieldsStored);
+	}
+
+	[Fact]
+	public void PendingOnlyRejectsAnInvalidPlanBeforeClearingAnything() {
+		city.QueueProduction(game, improvement);
+		var unit = ProductionOrder.From(warrior);
+		Assert.Equal(0, new TouchProductionBatch(game, player, [city], [unit, new(ProducibleType.UNIT, "Missing")], Mode.Pending).Apply(game, player));
+		Assert.Same(improvement, Assert.Single(city.ProductionQueue));
+		var wealth = game.Inflows.First();
+		city.SetItemBeingProduced(wealth);
+		var batch = new TouchProductionBatch(game, player, [city], [unit], Mode.Pending);
+		Assert.Equal(Block.Continuous, batch.Rows[0].Reason);
+		Assert.Equal(0, batch.Apply(game, player));
+		Assert.Same(wealth, city.itemBeingProduced);
+	}
+
+	[Fact]
+	public void DragMovesTheChosenResidentAndRejectsChangedAssignments() {
+		city.SetGovernor(game, GovernorFocus.Growth);
+		var resident = Assert.Single(city.residents);
+		var from = resident.tileWorked;
+		var free = city.GetWorkableTiles().First(t => t != from);
+		var plan = TouchCitizen.Pick(player, city, from);
+		Assert.NotNull(plan);
+		Assert.False(plan.Move(game, player, city.location));
+		Assert.False(plan.Move(game, game.players.First(p => p != player), free));
+		resident.isResisting = true;
+		Assert.False(plan.Move(game, player, free));
+		resident.isResisting = false;
+		free.personWorkingTile = new CityResident();
+		Assert.False(plan.Move(game, player, free));
+		free.personWorkingTile = null;
+		Assert.Equal(GovernorFocus.Growth, city.Governor);
+		Assert.True(plan.Move(game, player, free));
+		Assert.Null(from.personWorkingTile);
+		Assert.Same(resident, free.personWorkingTile);
+		Assert.Same(free, resident.tileWorked);
+		Assert.Equal(GovernorFocus.Manual, city.Governor);
+		Assert.False(plan.Move(game, player, from));
+	}
+
 	private void Finish() {
 		city.SetStoredShields(player.ShieldCost(city.itemBeingProduced));
 		city.HandleCityProduction(game);

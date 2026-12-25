@@ -6,8 +6,8 @@ using System.Linq;
 // Keep previews read-only. In particular, applying a template must never
 // substitute the subset of projects available to a particular city.
 internal sealed class TouchProductionBatch {
-	internal enum Mode { Append, Now, Replace }
-	internal enum Block { None, Changed, Unavailable, Continuous, Duplicate, Exclusive }
+	internal enum Mode { Append, Now, Replace, Pending }
+	internal enum Block { None, Changed, Unavailable, Continuous, Duplicate, Exclusive, Unchanged }
 	internal record Row(City City, IProducible[] Before, Block Reason, string Project = null);
 
 	private readonly Player owner;
@@ -37,14 +37,18 @@ internal sealed class TouchProductionBatch {
 		var before = Current(city);
 		if (city.owner != owner || city.location.cityAtTile != city || !owner.cities.Contains(city))
 			return new(city, before, Block.Changed);
-		if (orders.Length == 0 || (mode == Mode.Now && orders.Length != 1))
+		if (mode == Mode.Pending && orders.Length == 0)
+			return new(city, before, before.Length > 1 ? Block.None : Block.Unchanged);
+		if (orders.Length == 0 || (mode == Mode.Now && orders.Length != 1)
+				|| (mode == Mode.Pending && before[0] == null))
 			return new(city, before, Block.Unavailable);
 		var options = new Dictionary<ProductionOrder, IProducible>();
 		foreach (var item in city.ListProductionOptions(data))
 			options.TryAdd(ProductionOrder.From(item), item);
 
-		var seen = mode == Mode.Append ? before.OfType<Building>().ToHashSet() : [];
-		IProducible previous = mode == Mode.Append ? before[^1] : null;
+		var retained = mode == Mode.Pending ? before.Take(1) : mode == Mode.Append ? before : [];
+		var seen = retained.OfType<Building>().ToHashSet();
+		IProducible previous = retained.LastOrDefault();
 		foreach (var order in orders) {
 			if (previous is Inflow)
 				return new(city, before, Block.Continuous, previous.name);
@@ -61,7 +65,8 @@ internal sealed class TouchProductionBatch {
 			items.Add(item);
 			previous = item;
 		}
-		return new(city, before, Block.None);
+		return new(city, before, mode == Mode.Pending && city.ProductionQueue.SequenceEqual(items)
+			? Block.Unchanged : Block.None);
 	}
 
 	internal int Apply(GameData data, Player player) {
@@ -75,8 +80,8 @@ internal sealed class TouchProductionBatch {
 
 			// Check has validated the entire sequence against the live options
 			// on this turn. No turn processing occurs between these UI edits.
-			if (mode == Mode.Replace) city.ClearProductionQueue();
-			if (mode != Mode.Append || city.itemBeingProduced == null) {
+			if (mode is Mode.Replace or Mode.Pending) city.ClearProductionQueue();
+			if (mode is Mode.Replace or Mode.Now || mode == Mode.Append && city.itemBeingProduced == null) {
 				city.SetItemBeingProduced(items[0]);
 				items.RemoveAt(0);
 			}

@@ -134,6 +134,10 @@ public partial class TouchProductionMenu : TouchListMenu {
 			}));
 		}
 		if (page is Page.All or Page.Templates) {
+			if (CopySources().Any())
+				entries.Add(new(Tr("Copy a city's production plan") + "   ›", CopyCity));
+			if (cities.Any(c => c.ProductionQueue.Count > 0))
+				entries.Add(new(Tr("Clear future orders") + "   ›", () => Preview([], false, Mode.Pending)));
 			if (cities.Length == 1 && cities[0].itemBeingProduced != null)
 				entries.Add(new(TrFormat("Save queue as template · {0}", cities[0].name) + "   ›", SaveTemplate));
 			else if (page == Page.Templates)
@@ -152,6 +156,18 @@ public partial class TouchProductionMenu : TouchListMenu {
 	}
 
 	private static string Summary(ProductionOrder[] orders) => string.Join(" → ", orders.Select(Title));
+	private IEnumerable<City> CopySources() => owner.cities.Where(c => c.itemBeingProduced != null
+		&& (cities.Length > 1 || c != cities[0]));
+
+	private void CopyCity() {
+		Begin(Tr("Copy a city's production plan"), Projects);
+		foreach (var city in CopySources().OrderBy(c => c.name)) {
+			var plan = TouchProductionBatch.Current(city).Select(ProductionOrder.From).ToArray();
+			entries.Add(new(city.name + "   ›\n" + Summary(plan), () => Preview(plan, true, Mode.Append, city)));
+		}
+		ShowRows(entries.Count);
+	}
+
 	private string SlotName(int slot) => TrFormat("Template {0} · {1}", slot, slots[slot]?.City ?? Tr("Empty slot"));
 
 	private void SaveTemplate() {
@@ -184,23 +200,33 @@ public partial class TouchProductionMenu : TouchListMenu {
 		for (int i = 0; i < orders.Length; i++) entries.Add(new($"{i + 1}.  {Title(orders[i])}"));
 	}
 
-	private void Preview(ProductionOrder[] orders, bool template, Mode mode) {
-		var batch = new TouchProductionBatch(EngineStorage.gameData, owner, cities, orders, mode);
+	private void Preview(ProductionOrder[] orders, bool template, Mode mode, City source = null) {
+		var destinations = cities.Where(c => c != source).ToArray();
+		var batch = new TouchProductionBatch(EngineStorage.gameData, owner, destinations, orders, mode);
 		int ready = batch.Rows.Count(r => r.Reason == Block.None);
-		Begin(TrFormat("Ready: {0} of {1}", ready, cities.Length), Projects, TrFormat("Apply ({0})", ready),
+		Begin(TrFormat("Ready: {0} of {1}", ready, destinations.Length), source == null ? Projects : CopyCity, TrFormat("Apply ({0})", ready),
 			ready == 0 ? null : () => {
 				int changed = batch.Apply(EngineStorage.gameData, game.controller);
-				new MsgShowTemporaryPopup(owner.id, TrFormat("Cities updated: {0} of {1}", changed, cities.Length), cities[0].location).send();
+				new MsgShowTemporaryPopup(owner.id, TrFormat("Cities updated: {0} of {1}", changed, destinations.Length), destinations[0].location).send();
 				ReturnToCities(false);
 			});
-		Option(Tr("+ Queue"), mode == Mode.Append, () => Preview(orders, template, Mode.Append));
-		Mode immediate = template ? Mode.Replace : Mode.Now;
-		Option(template ? Tr("Replace queue") : Tr("Build now"), mode == immediate, () => Preview(orders, template, immediate));
+		if (orders.Length > 0) {
+			void Switch(Mode target) => Preview(orders, template, target, source);
+			Option(Tr("+ Queue"), mode == Mode.Append, () => Switch(Mode.Append));
+			Option(Tr("Future orders"), mode == Mode.Pending, () => Switch(Mode.Pending));
+			Mode immediate = template ? Mode.Replace : Mode.Now;
+			Option(template ? Tr("Replace queue") : Tr("Build now"), mode == immediate, () => Switch(immediate));
+		}
+		if (source != null) entries.Add(new(TrFormat("Source city (unchanged): {0}", source.name)));
+		if (mode == Mode.Pending)
+			entries.Add(new(orders.Length == 0 ? Tr("Clear future orders and keep current production.")
+				: Tr("Replace future orders and keep current production."), Warning: true));
 		if (mode == Mode.Replace || mode == Mode.Now && orders[0].Type == ProducibleType.INFLOW)
 			entries.Add(new(Tr("Replaces current production and clears pending orders."), Warning: true));
 		ShowOrders(orders);
 		foreach (var row in batch.Rows.OrderBy(r => r.Reason == Block.None)) {
 			string reason = row.Reason switch {
+				Block.Unchanged => Tr("No change"),
 				Block.Changed => Tr("City changed"),
 				Block.Continuous => TrFormat("Continuous production · {0}", Title(new(ProducibleType.INFLOW, row.Project))),
 				Block.Duplicate => TrFormat("Already ordered · {0}", TrName(row.Project)),
@@ -212,8 +238,8 @@ public partial class TouchProductionMenu : TouchListMenu {
 			else {
 				int queued = row.Before.Length - 1;
 				string active = row.Before[0] == null ? Tr("No project") : Title(ProductionOrder.From(row.Before[0]));
-				string change = mode == Mode.Append && row.Before[0] != null
-					? TrFormat("Queued: {0} → {1}", queued, queued + orders.Length)
+				string change = mode == Mode.Pending || mode == Mode.Append && row.Before[0] != null
+					? TrFormat("Queued: {0} → {1}", queued, mode == Mode.Pending ? orders.Length : queued + orders.Length)
 					: active + " → " + Title(orders[0]);
 				entries.Add(new("✓  " + row.City.name + "   ·   " + change));
 			}

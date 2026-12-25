@@ -4215,3 +4215,30 @@ msgstr "Рабочих назначено — {0}"
 
 msgid "Road plan interrupted"
 msgstr "Прокладка дороги прервана"
+
+msgid "Drag to a free tile to reassign this citizen."
+msgstr "Перетащите жителя на свободную клетку."
+
+msgid "Cannot work this tile. Release to cancel."
+msgstr "Клетка недоступна. Отпустите для отмены."
+
+msgid "Copy a city's production plan"
+msgstr "Скопировать план города"
+
+msgid "Future orders"
+msgstr "Будущие заказы"
+
+msgid "Clear future orders"
+msgstr "Очистить будущие заказы"
+
+msgid "Clear future orders and keep current production."
+msgstr "Очистить очередь. Текущая стройка сохранится."
+
+msgid "Replace future orders and keep current production."
+msgstr "Заменить очередь. Текущая стройка сохранится."
+
+msgid "No change"
+msgstr "Без изменений"
+
+msgid "Source city (unchanged): {0}"
+msgstr "Город-образец · {0} (без изменений)"
