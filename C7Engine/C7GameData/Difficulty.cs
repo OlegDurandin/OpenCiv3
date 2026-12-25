@@ -34,7 +34,8 @@ namespace C7GameData {
 		public int PercentageOfOptimalCities;
 
 		public int AIToAITradeRate;
-		public int CorruptionPercentage;
+		// Missing scenario settings use normal corruption. Explicit zero disables it.
+		public int CorruptionPercentage = System.OperatingSystem.IsIOS() ? 100 : 0;
 
 		// Number of citizens quelled by military.
 		//

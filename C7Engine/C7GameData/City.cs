@@ -31,7 +31,7 @@ namespace C7GameData {
 		public CorruptableValue(int value, float corruption) {
 			// Apply the corruption amount, ensuring that there is always at
 			// least one shield/commerce if we started with at least one.
-			useful = (int)Math.Round(value * (1 - corruption));
+			useful = UsefulBeforeMinimum(value, corruption);
 			if (value > 0) {
 				useful = Math.Max(1, useful);
 			}
@@ -39,6 +39,13 @@ namespace C7GameData {
 			// Whatever is left over is corrupt.
 			corrupt = value - useful;
 		}
+
+		// In Conquests the rounded quantity is the loss, before policemen and
+		// the city cap. Keep uncapped losses for the police calculation below.
+		internal static int UsefulBeforeMinimum(int value, float rate) =>
+			OperatingSystem.IsIOS()
+				? value - (int)MathF.Round(value * rate, MidpointRounding.AwayFromZero)
+				: (int)Math.Round(value * (1 - rate));
 
 		public int useful;
 		public int corrupt;
@@ -684,7 +691,7 @@ namespace C7GameData {
 			int police = PoliceReduction();
 			if (police > 0 && rate > cap) {
 				// The first points restored may already be covered by the cap.
-				int beforeCap = (int)Math.Round(value * (1 - rate));
+				int beforeCap = CorruptableValue.UsefulBeforeMinimum(value, rate);
 				police -= result.useful - beforeCap;
 			}
 			return result.LessCorruptBy(police);
@@ -1112,7 +1119,7 @@ namespace C7GameData {
 
 			float distanceToPalace = centers.Min(x => location.RankDistanceTo(x.location));
 			if (government.corruptionType == Government.CorruptionType.Communal) {
-				distanceToPalace = maxD / 4;
+				distanceToPalace = OperatingSystem.IsIOS() ? MathF.Floor(maxD / 4) : maxD / 4;
 			}
 
 			bool connectedTocapital = EngineStorage.gameData?.GetTradeNetwork().ConnectedToCapital(owner, this) ?? false;
@@ -1181,6 +1188,13 @@ namespace C7GameData {
 				: commerce;
 
 			float cap = Math.Max(0, .9f - (.1f * improvements + .7f * wonders));
+			if (OperatingSystem.IsIOS()) {
+				// Apply the scenario's difficulty setting to both raw loss rates
+				// before local caps, including previews under other governments.
+				float scale = Math.Max(0, gameData.gameDifficulty.CorruptionPercentage) / 100f;
+				commerce *= scale;
+				waste *= scale;
+			}
 			return new(commerce, waste, cap);
 		}
 
