@@ -244,6 +244,27 @@ public class DiplomacyTest {
 	}
 
 	[Fact]
+	public void PeaceDoesNotLiftThirdPartyEmbargo() {
+		DeclareWar(them, us);
+		gameData.turn = 30;
+		Treaties.Sign(gameData, us, bystander, new TradeOffer { embargoAgainst = them });
+		var peace = new TradeOffer { partOfPeaceTreaty = true };
+		var supply = new TradeOffer { partOfPeaceTreaty = true, resources = { new Resource { Key = "Iron" } } };
+		Assert.NotNull(Negotiation.RequiredMargin(gameData, us, them, peace, peace));
+		Assert.Null(Negotiation.RequiredMargin(gameData, us, them, peace, supply));
+		Assert.Null(Negotiation.RequiredMargin(gameData, us, them, supply, peace));
+	}
+
+	[Fact]
+	public void RepeatedCancellationCostsOnlyOneMark() {
+		Treaties.Sign(gameData, us, them, new TradeOffer { rightOfPassage = true });
+		var deal = Treaties.AgreementsBetween(us, them).Single();
+		Treaties.Cancel(gameData, us, them, deal);
+		Treaties.Cancel(gameData, us, them, deal);
+		Assert.Equal(1, Reputation.KnownBreaches(us, them));
+	}
+
+	[Fact]
 	public void AnEvenWarEndsInAPlainPeace() {
 		DeclareWar(them, us);
 		gameData.turn = 30;

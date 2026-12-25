@@ -104,6 +104,73 @@ public class ReputationTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void CreditDependsOnContactAndWarWithVictimEvenAfterReload() {
+		var victim = gameData.players.First(p => p.isHuman);
+		other.EnsureRelationshipExists(victim);
+		Treaties.Sign(gameData, other, victim, new TradeOffer { rightOfPassage = true });
+		other.DeclareWarOn(victim, gameData.turn);
+		TradeOffer installments = new() { goldPerTurn = 1 };
+		TradeOffer cash = new() { gold = 10 };
+		Assert.True(Reputation.RefusesCredit(victim, other, installments, cash));
+		Assert.False(Reputation.RefusesCredit(ai, other, installments, cash));
+		ai.EnsureRelationshipExists(victim);
+		Assert.True(Reputation.RefusesCredit(ai, other, installments, cash));
+		Assert.False(PeaceTalks.CanPromisePayments(other, ai, gameData));
+
+		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var observer = loaded.players.Single(p => p.id == ai.id);
+		var debtor = loaded.players.Single(p => p.id == other.id);
+		var injured = loaded.players.Single(p => p.id == victim.id);
+		Assert.True(Reputation.RefusesCredit(observer, debtor, installments, cash));
+		observer.DeclareWarOn(injured, loaded.turn);
+		Assert.False(Reputation.RefusesCredit(observer, debtor, installments, cash));
+		PlayerRelationship.SignPeaceAfterWar(observer, injured, loaded);
+		Assert.True(Reputation.RefusesCredit(observer, debtor, installments, cash));
+	}
+
+	[Fact]
+	public void OldMarksFadeBeforeNamedVictims() {
+		other.dealsBroken = 1;
+		Reputation.OnWordBroken(other, "broken promise", ai);
+		gameData.turn += Reputation.MarkFadesAfterTurns;
+		Reputation.DoTurn(gameData);
+		Assert.Equal(1, Reputation.KnownBreaches(other, ai));
+		Assert.Equal(0, Reputation.KnownBreaches(other, gameData.players.First(p => p.isHuman)));
+		gameData.turn += Reputation.MarkFadesAfterTurns;
+		Reputation.DoTurn(gameData);
+		Assert.Empty(other.brokenDealPartners);
+	}
+
+	[Theory]
+	[InlineData(true, false, false, 1)]
+	[InlineData(false, false, false, 0)]
+	[InlineData(true, true, false, 0)]
+	[InlineData(true, false, true, 0)]
+	public void PactWarOnlyCostsCreditForLiveObligations(bool outbound, bool expired, bool forImports, int marks) {
+		Trade.Give(gameData, outbound ? other : ai, outbound ? ai : other, new TradeOffer { goldPerTurn = 2 }, forImports);
+		if (expired) gameData.turn += Trade.DealDuration(gameData);
+		other.DeclareWarOn(ai, gameData.turn, honoringTreaty: true);
+		Assert.Equal(marks, other.dealsBroken);
+		Assert.Equal(0, ai.dealsBroken);
+	}
+
+	[Theory]
+	[InlineData(true, 1)]
+	[InlineData(false, 0)]
+	public void EmbargoOnlyBlamesTheSignatoryCuttingPromisedExports(bool outbound, int marks) {
+		var partner = gameData.players.First(p => p.isHuman);
+		partner.EnsureRelationshipExists(other);
+		partner.EnsureRelationshipExists(ai);
+		PlayerRelationship.RegisterMultiTurnDeal(other, ai, new MultiTurnDeal(DealType.Resource, DealSubType.ResourcePerTurn,
+			outbound ? DealDetails.Outbound : DealDetails.Inbound, 0, "Iron", 20, gameData.turn));
+		Treaties.Sign(gameData, other, partner, new TradeOffer { embargoAgainst = ai });
+		Assert.Equal(marks, other.dealsBroken);
+		Assert.Equal(0, ai.dealsBroken);
+		Assert.Equal(0, partner.dealsBroken);
+	}
+
+	[Fact]
 	public void ReputationIsSaved() {
 		other.dealsBroken = 2;
 		other.abusedRightOfPassage = true;

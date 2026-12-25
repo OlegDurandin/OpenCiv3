@@ -80,7 +80,7 @@ public static class PeaceTalks {
 				.Where(d => d.dealSubType == DealSubType.MilitaryAlliance && d.againstPlayer == enemy.id);
 			foreach (var promise in promises) {
 				if (2 * (game.turn - promise.turnStartDeal) < promise.dealDuration
-					|| (war.citiesLostThisWar == 0 && otherFronts == 0 && ally.dealsBroken == 0)
+					|| (war.citiesLostThisWar == 0 && otherFronts == 0 && Reputation.TrustedWithCredit(ally, ai))
 					|| Losses(ally, enemy) + Losses(enemy, ally) > 0) {
 					return false;
 				}
@@ -98,7 +98,7 @@ public static class PeaceTalks {
 	// A separate peace that breaks a promise immediately ruins the payer's
 	// credit, even when its record was clean at the bargaining table.
 	internal static bool CanPromisePayments(Player payer, Player receiver, GameData game) =>
-		Reputation.TrustedWithCredit(payer) && !Treaties.HasAllianceAgainst(payer, receiver, game.turn);
+		Reputation.TrustedWithCredit(payer, receiver) && !Treaties.HasAllianceAgainst(payer, receiver, game.turn);
 
 	// Prefer cash. Finance only an exact settlement and leave at least
 	// half the current surplus available for rebuilding and new expenses.

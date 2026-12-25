@@ -488,7 +488,7 @@ namespace C7Engine {
 			var launch = enemies.ToDictionary(enemy => enemy, enemy => VictoryPlan.LaunchThreat(us, enemy, gameData));
 			var offers = new List<(Player ally, Player enemy, int price, double score)>();
 			foreach (var ally in rivals.Where(p => !p.isHuman && !AtWar(us, p))) {
-				if (ally.dealsBroken > 0 || Attitude.Of(us, ally, gameData) == Attitude.Band.Furious) {
+				if (!Reputation.TrustedWithCredit(ally, us) || Attitude.Of(us, ally, gameData) == Attitude.Band.Furious) {
 					continue;
 				}
 				foreach (var enemy in Treaties.Available(gameData, us, ally).allianceTargets.Where(enemies.Contains)) {

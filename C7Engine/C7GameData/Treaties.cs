@@ -138,7 +138,7 @@ public static class Treaties {
 	// Waive the normal fee for a first defensive pact. Each AI evaluates
 	// aggression from its own diplomatic history, independently of its partner.
 	private static bool NeedsProtection(GameData game, Player us, Player partner) {
-		if (us.dealsBroken > 0 || partner.dealsBroken > 0 || us.campaign != null
+		if (!Reputation.TrustedWithCredit(us, partner) || !Reputation.TrustedWithCredit(partner, us) || us.campaign != null
 				|| PlayerRelationship.IsInAnyWar(us, game.players) || PlayerRelationship.IsInAnyWar(partner, game.players)
 				|| us.playerRelationships.Values.Any(r => r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MutualProtectionPact)))
 			return false;
@@ -199,16 +199,19 @@ public static class Treaties {
 	// Ends the agreement on both sides. Doing so before its term is up
 	// breaks it.
 	public static void Cancel(GameData gameData, Player canceller, Player partner, MultiTurnDeal agreement) {
+		// A repeated cancellation (e.g. from a stale offer) isn't another breach.
+		bool Matches(MultiTurnDeal d) => d.dealSubType == agreement.dealSubType
+			&& d.againstPlayer == agreement.againstPlayer && d.turnStartDeal == agreement.turnStartDeal;
+		if (!IsAgreement(agreement) || !AgreementsBetween(canceller, partner).Any(Matches)) return;
 		bool broken = CancellingBreaksIt(agreement, gameData.turn);
 		foreach ((Player from, Player to) in new[] { (canceller, partner), (partner, canceller) }) {
 			if (PlayerRelationship.TryGetRelationship(from, to, out PlayerRelationship r)) {
-				r.multiTurnDeals.RemoveAll(d => d.dealSubType == agreement.dealSubType && d.againstPlayer == agreement.againstPlayer
-					&& d.turnStartDeal == agreement.turnStartDeal);
+				r.multiTurnDeals.RemoveAll(Matches);
 			}
 		}
 		if (broken) {
 			Attitude.OnAgreementBroken(canceller, partner, agreement.dealSubType, gameData.players);
-			Reputation.OnWordBroken(canceller, $"cancelled its {agreement.dealSubType} with {partner} early");
+			Reputation.OnWordBroken(canceller, $"cancelled its {agreement.dealSubType} with {partner} early", partner);
 		}
 		if (agreement.dealSubType == DealSubType.TradeEmbargo) {
 			gameData.InvalidateCachedTradeNetwork();
@@ -312,15 +315,21 @@ public static class Treaties {
 		}
 		if (offer.embargoAgainst is Player target) {
 			PlayerRelationship.RegisterMultiTurnDeal(a, b, Deal(DealType.Embargo, DealSubType.TradeEmbargo, target));
-			EndTradeBetween(a, target);
-			EndTradeBetween(b, target);
+			EndTradeBetween(a, target, gameData.turn);
+			EndTradeBetween(b, target, gameData.turn);
 			gameData.InvalidateCachedTradeNetwork();
 		}
 		log.Information($"{a} and {b} signed: {offer}");
 	}
 
 	// Ends the luxury and resource deals between the two, on both sides.
-	private static void EndTradeBetween(Player a, Player b) {
+	private static void EndTradeBetween(Player a, Player b, int turn) {
+		// Only the signatory chose to cut exports. The embargo target did not.
+		if (PlayerRelationship.TryGetRelationship(a, b, out var trade)
+				&& trade.multiTurnDeals.Any(d => d.dealDetails == DealDetails.Outbound && d.TurnsRemaining(turn) > 0
+					&& d.dealSubType is DealSubType.ResourcePerTurn or DealSubType.LuxuryPerTurn)) {
+			Reputation.OnWordBroken(a, $"embargo stopped exports to {b}", b);
+		}
 		foreach ((Player from, Player to) in new[] { (a, b), (b, a) }) {
 			if (PlayerRelationship.TryGetRelationship(from, to, out PlayerRelationship r)) {
 				r.multiTurnDeals.RemoveAll(d => d.dealSubType == DealSubType.ResourcePerTurn || d.dealSubType == DealSubType.LuxuryPerTurn
@@ -342,9 +351,9 @@ public static class Treaties {
 
 		var deals = r.multiTurnDeals;
 		bool truce = deals.Any(d => d.dealSubType == DealSubType.Peace && d.TurnsRemaining(currentTurn) > 0);
-		bool passage = deals.Any(d => d.dealSubType == DealSubType.RightOfPassage);
+		bool passage = deals.Any(d => d.dealSubType == DealSubType.RightOfPassage && d.TurnsRemaining(currentTurn) > 0);
 		int alliances = deals.Count(d => d.dealSubType == DealSubType.MilitaryAlliance && d.TurnsRemaining(currentTurn) > 0);
-		int pacts = deals.Count(d => d.dealSubType == DealSubType.MutualProtectionPact);
+		int pacts = deals.Count(d => d.dealSubType == DealSubType.MutualProtectionPact && d.TurnsRemaining(currentTurn) > 0);
 		return new WarBreaches((truce ? 1 : 0) + (passage ? 1 : 0) + alliances + pacts, alliances, passage && sneakAttack);
 	}
 
@@ -426,8 +435,7 @@ public static class Treaties {
 				return null;
 			}
 			if (!PlayerRelationship.AtWar(ai, enemy)) {
-				// Joining under an alliance bypasses the normal reputation
-				// penalty. Don't use it to evade a truce or a live contract.
+				// Avoid breaking a truce or a live contract by joining.
 				if (!CanThreatenWar(gameData, ai, enemy)) {
 					return null;
 				}

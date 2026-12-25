@@ -63,7 +63,7 @@ internal static class EconomicAI {
 	// moving money, including compensation for a more valuable export.
 	internal static (TradeOffer goods, TradeOffer payment)? ResourceDeal(Player seller, Player buyer,
 			Resource resource, GameData game, bool proposal = false) {
-		if (!Reputation.TrustedWithCredit(seller) || seller.campaign?.Enemy == buyer.id
+		if (!Reputation.TrustedWithCredit(seller, buyer) || seller.campaign?.Enemy == buyer.id
 			|| (!proposal && buyer.campaign?.Enemy == seller.id)) return null;
 		var priorities = VictoryPlan.Evaluate(seller, game).PriorityResources(seller, game);
 		var swaps = Imports(seller, buyer, game, priorities);
@@ -95,7 +95,7 @@ internal static class EconomicAI {
 				}
 				if (price > 0) side.gold = price;
 			}
-			if (Reputation.RefusesCredit(buyer, payment, goods)) continue;
+			if (Reputation.RefusesCredit(seller, buyer, payment, goods)) continue;
 			return (goods, payment);
 		}
 		return null;

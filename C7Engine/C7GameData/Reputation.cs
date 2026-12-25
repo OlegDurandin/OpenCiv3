@@ -23,13 +23,27 @@ public static class Reputation {
 
 	public const int MarkFadesAfterTurns = 50;
 
-	public static void OnWordBroken(Player p, string how) {
+	public static void OnWordBroken(Player p, string how, Player victim = null) {
+		if (victim != null)
+			p.brokenDealPartners.Add(victim.id);
 		p.dealsBroken++;
 		p.lastWordBrokenTurn = EngineStorage.gameData?.turn ?? 0;
 		log.Information($"{p} broke its word ({how}); deals broken: {p.dealsBroken}");
 	}
 
-	public static bool TrustedWithCredit(Player p) => p.dealsBroken == 0;
+	// Pre-history saves recorded only a count. Keep those marks global
+	// until they fade. A known victim's current enemies discount its report.
+	public static int KnownBreaches(Player p, Player observer) {
+		if (observer == null || observer == p || p.dealsBroken == 0) return p.dealsBroken;
+		int known = p.dealsBroken - p.brokenDealPartners.Count;
+		foreach (var victim in p.brokenDealPartners) {
+			if (observer.id == victim || (observer.playerRelationships.TryGetValue(victim, out var relation) && !relation.AtWar()))
+				known++;
+		}
+		return known;
+	}
+
+	public static bool TrustedWithCredit(Player p, Player observer = null) => KnownBreaches(p, observer) == 0;
 
 	// The turns until the player's next mark fades, or 0 if it has none.
 	public static int TurnsUntilAMarkFades(Player p, int turn) {
@@ -40,6 +54,9 @@ public static class Reputation {
 	public static void DoTurn(GameData gameData) {
 		foreach (Player p in gameData.players) {
 			if (p.dealsBroken > 0 && gameData.turn - p.lastWordBrokenTurn >= MarkFadesAfterTurns) {
+				// Unattributed marks from old saves precede the recorded ones.
+				if (p.dealsBroken == p.brokenDealPartners.Count)
+					p.brokenDealPartners.RemoveAt(0);
 				p.dealsBroken--;
 				p.lastWordBrokenTurn = gameData.turn;
 			}
@@ -52,8 +69,8 @@ public static class Reputation {
 	// A resource export always risks the supplier's reputation. Paying
 	// installments for ongoing imports leaves no up-front goods at risk.
 	// https://civfanatics.com/civ3/strategy/game-mechanics/trading-reputation/
-	public static bool RefusesCredit(Player other, TradeOffer otherGives, TradeOffer aiGives) {
-		if (TrustedWithCredit(other)) return false;
+	public static bool RefusesCredit(Player ai, Player other, TradeOffer otherGives, TradeOffer aiGives) {
+		if (TrustedWithCredit(other, ai)) return false;
 		if (otherGives.partOfPeaceTreaty || aiGives.partOfPeaceTreaty) return IsCredit(otherGives);
 		return otherGives.resources.Count > 0
 			|| (otherGives.goldPerTurn > 0 && aiGives.HasUpfrontGoods());
@@ -61,9 +78,11 @@ public static class Reputation {
 
 	// Whether a war the aggressor declares on the defender breaks its word:
 	// agreements or deals over time between them are cut short.
-	public static bool WarBreaksDeals(Player aggressor, Player defender, int treatiesBroken) {
+	public static bool WarBreaksDeals(Player aggressor, Player defender, int treatiesBroken, int turn) {
 		return treatiesBroken > 0
 			|| (PlayerRelationship.TryGetRelationship(aggressor, defender, out PlayerRelationship r)
-				&& r.multiTurnDeals.Any(d => d.dealSubType is DealSubType.GoldPerTurn or DealSubType.ResourcePerTurn or DealSubType.LuxuryPerTurn));
+				&& r.multiTurnDeals.Any(d => d.dealDetails == DealDetails.Outbound && d.TurnsRemaining(turn) > 0
+					&& (d.dealSubType is DealSubType.ResourcePerTurn or DealSubType.LuxuryPerTurn
+						|| (d.dealSubType == DealSubType.GoldPerTurn && !d.paysForResources))));
 	}
 }

@@ -19,19 +19,23 @@ public static class Negotiation {
 		bool peace = otherGives.partOfPeaceTreaty || aiGives.partOfPeaceTreaty || PlayerRelationship.AtWar(ai, other);
 		if (otherGives.goldPerTurn > 0 && otherGives.goldPerTurn > Trade.MaxGoldPerTurn(other)) return null;
 		if (aiGives.goldPerTurn > 0 && aiGives.goldPerTurn > Trade.MaxGoldPerTurn(ai) / (peace ? 2 : 1)) return null;
+		// A peace treaty doesn't lift a third party's embargo.
+		bool resources = aiGives.resources.Count > 0 || otherGives.resources.Count > 0;
+		if (resources && Treaties.Embargoed(ai, other)) return null;
 		if (peace) {
-			if (Reputation.IsCredit(otherGives) && !PeaceTalks.CanPromisePayments(other, ai, game)) {
+			if ((Reputation.IsCredit(otherGives) && !PeaceTalks.CanPromisePayments(other, ai, game))
+					|| (Reputation.IsCredit(aiGives) && !PeaceTalks.CanPromisePayments(ai, other, game))) {
 				return null;
 			}
 			return otherGives.partOfPeaceTreaty && aiGives.partOfPeaceTreaty && PlayerRelationship.AtWar(ai, other)
 				? PeaceTalks.Price(ai, other, game) : null;
 		}
-		if (aiGives.cities.Count > 0 || Reputation.RefusesCredit(other, otherGives, aiGives)
+		if (aiGives.cities.Count > 0 || Reputation.RefusesCredit(ai, other, otherGives, aiGives)
 			|| aiGives.techs.Any(t => EconomicAI.WithholdTech(ai, other, t, game))) {
 			return null;
 		}
-		if (aiGives.resources.Count > 0 || otherGives.resources.Count > 0) {
-			if (ai.campaign?.Enemy == other.id || Treaties.Embargoed(ai, other)
+		if (resources) {
+			if (ai.campaign?.Enemy == other.id
 					|| aiGives.resources.Any(r => EconomicAI.WithholdResource(ai, other, r, game))) return null;
 		}
 		TradeOffer terms = otherGives.HasAgreements() ? otherGives : aiGives;
@@ -144,7 +148,7 @@ public static class Negotiation {
 		if (!margin.HasValue) return null;
 		int budget = otherGives.GoldEquivalentFor(gameData, ai) - margin.Value;
 		var items = ItemsOf(gameData, ai, other)
-			.Where(i => !Reputation.RefusesCredit(other, otherGives, i))
+			.Where(i => !Reputation.RefusesCredit(ai, other, otherGives, i))
 			.Select(i => (item: i, value: ItemValue(gameData, i, ai, other, ai)));
 		foreach (var (item, value) in items.OrderByDescending(i => i.value)) {
 			if (value <= budget) {
@@ -155,7 +159,7 @@ public static class Negotiation {
 		int gold = Math.Min(budget, Math.Max(0, ai.gold));
 		if (gold > 0) {
 			result.gold = gold;
-			if (Reputation.RefusesCredit(other, otherGives, result)) result.gold = null;
+			if (Reputation.RefusesCredit(ai, other, otherGives, result)) result.gold = null;
 		}
 		return !result.IsEmpty() && ai.WouldAcceptDealFrom(gameData, other, otherGives, result) ? result : null;
 	}
@@ -170,7 +174,7 @@ public static class Negotiation {
 		if (!margin.HasValue) return null;
 		int need = aiGives.GoldEquivalentFor(gameData, ai) + margin.Value;
 		var items = ItemsOf(gameData, other, ai)
-			.Where(i => !Reputation.RefusesCredit(other, i, aiGives))
+			.Where(i => !Reputation.RefusesCredit(ai, other, i, aiGives))
 			.Select(i => (item: i, value: ItemValue(gameData, i, other, ai, ai)))
 			.OrderByDescending(i => i.value);
 		TradeOffer cover = null;
@@ -193,7 +197,7 @@ public static class Negotiation {
 			int duration = Trade.DealDuration(gameData);
 			int perTurn = (need + duration - 1) / duration;
 			result.goldPerTurn = perTurn;
-			if (perTurn > Trade.MaxGoldPerTurn(other) || Reputation.RefusesCredit(other, result, aiGives)) {
+			if (perTurn > Trade.MaxGoldPerTurn(other) || Reputation.RefusesCredit(ai, other, result, aiGives)) {
 				if (cover == null) return null;
 				// The fallback alone already covered the shortfall before cash.
 				result.gold = result.goldPerTurn = null;
