@@ -9,7 +9,9 @@ namespace C7Engine {
 		private static ILogger log = Log.ForContext<SettlerAI>();
 		public SettlerAIData data;
 
-		public static SettlerAIData MakeAiData(MapUnit unit, Player player) {
+		public static SettlerAIData MakeAiData(MapUnit unit, Player player) => MakeAiData(unit, player, null);
+
+		internal static SettlerAIData MakeAiData(MapUnit unit, Player player, SettlerLocationAI.WaitingSettlers waiting) {
 			SettlerAIData settlerAiData = new SettlerAIData();
 			settlerAiData.goal = SettlerAIData.SettlerGoal.BUILD_CITY;
 			if (unit.settlementTarget is Tile site && !unit.IsLoaded()) {
@@ -24,7 +26,7 @@ namespace C7Engine {
 				settlerAiData.destination = unit.location;
 				log.Information("No cities yet!  Set AI for unit to settler AI with destination of " + settlerAiData.destination);
 			} else {
-				settlerAiData.destination = SettlerLocationAI.FindSettlerLocation(unit.location, player);
+				settlerAiData.destination = waiting?.Find(unit.location) ?? SettlerLocationAI.FindSettlerLocation(unit.location, player);
 				if (settlerAiData.destination == Tile.NONE) {
 					//This is possible if all tiles within 4 tiles of a city are either not land, or already claimed
 					//by another colonist.  Longer-term, the AI shouldn't be building settlers if that is the case,
@@ -45,6 +47,9 @@ namespace C7Engine {
 		public SettlerAI(SettlerAIData d) {
 			data = d;
 		}
+
+		internal bool WaitsForEscort(MapUnit unit) => data.goal == SettlerAIData.SettlerGoal.BUILD_CITY
+			&& data.destination != unit.location && data.escort == null;
 
 		public void UpdateOnDeath() {
 			// When we're destroyed, clear out our reference to the unit we're

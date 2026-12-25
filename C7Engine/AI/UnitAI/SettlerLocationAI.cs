@@ -48,7 +48,43 @@ namespace C7Engine {
 			return ScoreSites(startTile, player, candidates, static t => $"Tile_{t.XCoordinate}_{t.YCoordinate}");
 		}
 
-		private static Dictionary<Tile, float> ScoreSites<TKey>(Tile startTile, Player player, IEnumerable<Tile> candidates, Func<Tile, TKey> keyOf) {
+		// After loading a save, consecutive unescorted settlers often need
+		// new plans. Only the terrain part of their scores can be shared.
+		internal sealed class WaitingSettlers(Player player) {
+			private readonly Dictionary<int, Dictionary<Tile, float>> continents = new();
+			private int knownCount;
+
+			internal Tile Find(Tile start) {
+				var known = player.tileKnowledge.knownTiles;
+				if (knownCount != known.Count) {
+					continents.Clear();
+					knownCount = known.Count;
+				}
+				if (!continents.TryGetValue(start.continent, out var scores)) {
+					var sites = known.Where(t => t.continent == start.continent && t.IsAllowCities() && !IsInvalidCityLocation(t));
+					scores = ScoreSites(start, player, sites, static t => t, beforeDistance: true);
+					continents.Add(start.continent, scores);
+				}
+
+				// Recheck reservations in discovery order for every unit. A new
+				// order can reserve a site or release a previous landing target.
+				var reserved = ReservedSites(player.units.FindAll(u => u.unitType.isSettler));
+				Tile best = Tile.NONE;
+				float highest = 0;
+				foreach (var (site, value) in scores) {
+					if (reserved.Contains(site)) continue;
+					float score = AdjustForDistance(start, site, player, value);
+					if (score > highest) {
+						best = site;
+						highest = score;
+					}
+				}
+				return best;
+			}
+		}
+
+		private static Dictionary<Tile, float> ScoreSites<TKey>(Tile startTile, Player player, IEnumerable<Tile> candidates,
+				Func<Tile, TKey> keyOf, bool beforeDistance = false) {
 			Dictionary<Tile, float> scores = new();
 			var memo = new Dictionary<TKey, float>();
 			foreach (Tile t in candidates) {
@@ -81,22 +117,20 @@ namespace C7Engine {
 				// Let defensibility play a role
 				score += (float)t.baseTerrainType.defenseBonus.amount * 20.0f;
 
-				//Lower scores if they are far away
-				float preDistanceScore = score;
-				int distance = startTile.DistanceTo(t);
-				if (distance > player.civilization.Adjustments.DistancePenaltyRadius) {
-					score += player.civilization.Adjustments.DistancePenalty * distance;
-				}
-
-				//Distance can never lower score beyond 1; the AI will always try to settle those worthless tundras.
-				//(This could actually be modified in the future, but for now is also a safety rail)
-				if (preDistanceScore > 0 && score <= 0) {
-					score = 1;
-				}
-				if (score > 0)
+				if (!beforeDistance)
+					score = AdjustForDistance(startTile, t, player, score);
+				if (beforeDistance || score > 0)
 					scores[t] = score;
 			}
 			return scores;
+		}
+
+		private static float AdjustForDistance(Tile start, Tile site, Player player, float score) {
+			int distance = start.DistanceTo(site);
+			if (distance <= player.civilization.Adjustments.DistancePenaltyRadius) return score;
+			float adjusted = score + player.civilization.Adjustments.DistancePenalty * distance;
+			// Distance alone cannot eliminate an otherwise viable site.
+			return score > 0 && adjusted <= 0 ? 1 : adjusted;
 		}
 
 		private static float GetTileYieldScore<TKey>(Tile t, Player owner, Dictionary<TKey, float> memo, TKey key) {

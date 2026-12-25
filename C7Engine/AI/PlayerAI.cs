@@ -642,7 +642,8 @@ namespace C7Engine {
 		}
 
 		internal static async Task DoUnitActions(Player player) {
-			using var sight = OperatingSystem.IsIOS() && !player.isHuman ? player.tileKnowledge.BatchIosMoves() : null;
+			bool ipadAI = OperatingSystem.IsIOS() && !player.isHuman;
+			using var sight = ipadAI ? player.tileKnowledge.BatchIosMoves() : null;
 			// Reorder the list so that settlers are second to last, giving our escorts a
 			// chance to configure themselves without wasting a turn.
 			// Finally reorder so that the workers are last, so in case a settler builds a new city,
@@ -679,6 +680,7 @@ namespace C7Engine {
 				AirAI.ScoutForStrike(player, assigned, NavalWarAI.KnownTargets(player)
 					.OrderByDescending(t => t.cityAtTile.id == player.campaign?.Objective));
 			}
+			SettlerLocationAI.WaitingSettlers waiting = null;
 			foreach (MapUnit unit in orderedUnits) {
 				// Units in an army move with it, and dead units don't move.
 				if (assigned.Contains(unit) || unit.IsInArmy() || !player.units.Contains(unit)) {
@@ -700,8 +702,15 @@ namespace C7Engine {
 				// Cap our attempts at 2 to avoid getting stuck in bad situations.
 				for (int attempt = 0; attempt < 2; ++attempt) {
 					if (unit.currentAI == null) {
-						unit.currentAI = GetAIForUnit(unit, player);
+						if (ipadAI && unit.unitType.isSettler)
+							waiting ??= new(player);
+						unit.currentAI = GetAIForUnit(unit, player, waiting);
 					}
+
+					// Only waiting for an escort leaves the map unchanged. Drop
+					// scores before any move, city founding or other action.
+					if (waiting != null && (unit.currentAI is not SettlerAI settler || !settler.WaitsForEscort(unit)))
+						waiting = null;
 
 					// If the unit is still the process of doing its plan, allow
 					// it to continue next turn.
@@ -731,7 +740,9 @@ namespace C7Engine {
 			}
 		}
 
-		public static UnitAI GetAIForUnit(MapUnit unit, Player player) {
+		public static UnitAI GetAIForUnit(MapUnit unit, Player player) => GetAIForUnit(unit, player, null);
+
+		private static UnitAI GetAIForUnit(MapUnit unit, Player player, SettlerLocationAI.WaitingSettlers waiting) {
 			//figure out an AI behavior
 			//TODO: Use strategies, not names
 			if (unit.IsAirUnit()) {
@@ -751,7 +762,7 @@ namespace C7Engine {
 				return new DefenderAI(DefenderAI.MakeAiDataForDefendInPlace(unit, player));
 			} else if (unit.unitType.isSettler) {
 				// By ability: the names are in the language of the edition.
-				return new SettlerAI(SettlerAI.MakeAiData(unit, player));
+				return new SettlerAI(SettlerAI.MakeAiData(unit, player, waiting));
 			} else if (unit.unitType.isWorker) {
 				return new WorkerAI(WorkerAI.MakeAiData(unit, player));
 			} else if (unit.location.cityAtTile != null && unit.CanDefendOnLand() && unit.location.unitsOnTile.Count(u => u.CanDefendOnLand() && u != unit) == 0) {

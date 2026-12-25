@@ -147,6 +147,39 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public void WaitingSettlersRecheckDistanceReservationsAndDiscoveries() {
+		var first = Spawn(us, "Settler", home.location);
+		var second = Spawn(us, "Settler", rear.location);
+		var known = us.tileKnowledge.knownTiles;
+		known.Clear();
+		known.UnionWith(game.map.tiles.Where(t => t.continent == home.location.continent));
+		var waiting = new SettlerLocationAI.WaitingSettlers(us);
+		Tile best = SettlerLocationAI.FindSettlerLocation(home.location, us);
+		Assert.NotSame(Tile.NONE, best);
+		Assert.Same(best, waiting.Find(home.location));
+		var plan = new SettlerAI(new SettlerAIData { destination = best });
+		first.currentAI = plan;
+		Assert.True(plan.WaitsForEscort(first));
+		Assert.NotSame(best, waiting.Find(home.location));
+		Assert.Same(SettlerLocationAI.FindSettlerLocation(rear.location, us), waiting.Find(rear.location));
+
+		plan.data.escort = second;
+		Assert.False(plan.WaitsForEscort(first));
+		first.currentAI = null;
+		Assert.Same(best, waiting.Find(home.location));
+		known.Clear();
+		Assert.Same(Tile.NONE, waiting.Find(home.location));
+		known.Add(best);
+		Assert.Same(best, waiting.Find(home.location));
+		plan.data.escort = null;
+		plan.data.destination = first.location;
+		Assert.False(plan.WaitsForEscort(first));
+		plan.data.goal = SettlerAIData.SettlerGoal.JOIN_CITY;
+		plan.data.destination = rear.location;
+		Assert.False(plan.WaitsForEscort(first));
+	}
+
+	[Fact]
 	public void IpadSettlementReservationsRespectCoastsAndMapEdges() {
 		var inland = Spawn(us, "Settler", home.location);
 		var destination = game.map.tiles.First(t => t.IsLand() && t.NeighborsWater());
