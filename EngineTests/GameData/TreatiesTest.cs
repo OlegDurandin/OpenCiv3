@@ -320,11 +320,14 @@ public class TreatiesTest {
 	}
 
 	[Fact]
-	public void APactBringsThePartnerIntoTheWar() {
+	public void PactWaitsForAnAttackInsideThePartnersBorders() {
 		Sign(new TradeOffer() { mutualProtection = true });
 
 		enemy.DeclareWarOn(them, gameData.turn);
-
+		Assert.False(PlayerRelationship.AtWar(us, enemy));
+		Treaties.OnAttack(enemy, them, Tile.NONE, gameData);
+		Assert.False(PlayerRelationship.AtWar(us, enemy));
+		Treaties.OnAttack(enemy, them, Home(them), gameData);
 		Assert.True(PlayerRelationship.AtWar(us, enemy));
 		Assert.False(PlayerRelationship.AtWar(us, them));
 		Assert.False(PlayerRelationship.AtWar(bystander, enemy));
@@ -336,9 +339,30 @@ public class TreatiesTest {
 
 		enemy.DeclareWarOn(them, gameData.turn);
 
+		Treaties.OnAttack(enemy, them, Home(them), gameData);
+		Assert.True(PlayerRelationship.AtWar(us, enemy));
 		// The bystander only saw the enemy start a war.
 		Assert.Equal(0, Points(bystander, us));
 		Assert.Equal(1, Points(bystander, enemy));
+	}
+
+	private static Tile Home(Player p) => new(ID.FromString("tile-1")) { owningCity = new City { owner = p } };
+
+	[Fact]
+	public void FirstHomeAttackDecidesOverlappingPactsWithoutChainingDeclarations() {
+		var pact = new TradeOffer { mutualProtection = true };
+		Sign(pact);
+		Treaties.Sign(gameData, us, enemy, pact);
+		Treaties.Sign(gameData, bystander, enemy, pact);
+		them.DeclareWarOn(enemy, gameData.turn);
+		// The declarer is attacked at home before making an attack itself.
+		Treaties.OnAttack(enemy, them, Home(them), gameData);
+		Treaties.OnAttack(enemy, them, Home(them), gameData);
+		Assert.True(PlayerRelationship.AtWar(us, enemy));
+		Assert.False(PlayerRelationship.AtWar(us, them));
+		Assert.Equal(1, enemy.playerRelationships[us.id].warDeclarationCount);
+		Assert.Equal(1, us.dealsBroken);
+		Assert.False(PlayerRelationship.AtWar(bystander, us));
 	}
 
 	[Fact]

@@ -142,6 +142,25 @@ public class PillageTest : IClassFixture<SaveGameFixture> {
 		Assert.False(Spawn(human, "Warrior", square).CanPillage());
 	}
 
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async System.Threading.Tasks.Task AttackingAnImprovementCallsTheDefensivePartner(bool shelling) {
+		CityInteractions.BuildCity(square.neighbors.Values.First(t => t.IsLand()), enemy, "Fields");
+		square.overlays.Add(Improvement(ROAD));
+		var partner = gameData.players.First(p => p != human && p != enemy && !p.isBarbarians && p.isIncludedInGame);
+		partner.EnsureRelationshipExists(enemy);
+		partner.EnsureRelationshipExists(human);
+		Treaties.Sign(gameData, partner, enemy, new TradeOffer { mutualProtection = true });
+		human.DeclareWarOn(enemy, gameData.turn);
+		Assert.False(PlayerRelationship.AtWar(partner, human));
+		if (shelling)
+			await Spawn(human, "Catapult", square.neighbors.Values.First(t => !t.HasCity())).Bombard(square);
+		else
+			Assert.True(Spawn(human, "Warrior", square).Pillage());
+		Assert.True(PlayerRelationship.AtWar(partner, human));
+	}
+
 	[Fact]
 	public void OnlyTheSquaresOfAnEnemy() {
 		Tile site = square.neighbors.Values.First(t => t.IsLand());

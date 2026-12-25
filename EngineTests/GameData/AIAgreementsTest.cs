@@ -86,6 +86,8 @@ public class AIAgreementsTest : IClassFixture<SaveGameFixture> {
 		Assert.True(partner.IsAtPeaceWith(enemy));
 		if (expected) {
 			enemy.DeclareWarOn(us, gameData.turn);
+			Assert.False(PlayerRelationship.AtWar(partner, enemy));
+			Treaties.OnAttack(enemy, us, us.cities.Single().location, gameData);
 			Assert.True(PlayerRelationship.AtWar(partner, enemy));
 		}
 	}

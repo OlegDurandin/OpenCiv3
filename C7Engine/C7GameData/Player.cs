@@ -385,11 +385,6 @@ namespace C7GameData {
 			DeclareWar(this, other, isSneakAttack, currentTurn, refuseContactUntilTurn, provoked);
 			Attitude.OnWarDeclared(this, other, breaches, honoringTreaty, EngineStorage.gameData?.players ?? new List<Player>());
 
-			// Those with a pact with the victim join in.
-			if (EngineStorage.gameData != null) {
-				Treaties.HonorPacts(this, other, EngineStorage.gameData);
-			}
-
 			// War ends the deals, resources included.
 			EngineStorage.gameData?.InvalidateCachedTradeNetwork();
 

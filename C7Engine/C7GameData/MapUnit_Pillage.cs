@@ -53,6 +53,7 @@ public partial class MapUnit {
 		}
 		Tile tile = location;
 		TerrainImprovement destroyed = PillageTarget(tile);
+		Treaties.OnAttack(owner, tile.OwningPlayer(), tile, EngineStorage.gameData);
 		DestroyImprovement(tile, destroyed);
 		NotifyImprovementLoss(tile);
 		if (!IsArmy())
