@@ -28,19 +28,34 @@ public class TerrainLayer : LooseLayer {
 	}
 
 	private List<TileToDraw> tilesToDraw = new List<TileToDraw>();
+	private int used;
+
+	// On iPad keep the buffer between redraws. Reset each slot before
+	// sorting because the previous draw reordered it by texture.
+	private void QueueTile(Tile tile, Vector2 center) {
+		if (used == tilesToDraw.Count) {
+			tilesToDraw.Add(new TileToDraw(tile, center));
+		} else {
+			var slot = tilesToDraw[used];
+			slot.tile = tile;
+			slot.tileCenter = center;
+		}
+		used++;
+	}
 
 	public override void drawObject(LooseView looseView, GameData gameData, Tile tile, Vector2 tileCenter) {
-		tilesToDraw.Add(new TileToDraw(tile, tileCenter));
-		tilesToDraw.Add(new TileToDraw(tile.neighbors[TileDirection.SOUTH], tileCenter + new Vector2(0, 64)));
-		tilesToDraw.Add(new TileToDraw(tile.neighbors[TileDirection.SOUTHWEST], tileCenter + new Vector2(-64, 32)));
-		tilesToDraw.Add(new TileToDraw(tile.neighbors[TileDirection.SOUTHEAST], tileCenter + new Vector2(64, 32)));
+		QueueTile(tile, tileCenter);
+		QueueTile(tile.neighbors[TileDirection.SOUTH], tileCenter + new Vector2(0, 64));
+		QueueTile(tile.neighbors[TileDirection.SOUTHWEST], tileCenter + new Vector2(-64, 32));
+		QueueTile(tile.neighbors[TileDirection.SOUTHEAST], tileCenter + new Vector2(64, 32));
 	}
 
 	public override void onEndDraw(LooseView looseView, GameData gameData) {
 
-		tilesToDraw.Sort();
+		tilesToDraw.Sort(0, used, null);
 
-		foreach (TileToDraw tTD in tilesToDraw) {
+		for (int i = 0; i < used; i++) {
+			TileToDraw tTD = tilesToDraw[i];
 			if (tTD.tile == Tile.NONE) { continue; }
 
 			ImageTexture texture = TextureLoader.Load("terrain.base", tTD.tile, useCache: true);
@@ -55,6 +70,7 @@ public class TerrainLayer : LooseLayer {
 			looseView.DrawTextureRect(texture, screenRect, tile: false);
 		}
 
-		tilesToDraw.Clear();
+		used = 0;
+		if (looseView.mapView.TouchWindow == null) tilesToDraw.Clear();
 	}
 }

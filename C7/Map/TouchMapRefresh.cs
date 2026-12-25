@@ -20,6 +20,14 @@ internal sealed class TouchMapRefresh {
 	internal void Invalidate() => remaining = cityRemaining = 0;
 	internal void InvalidateCity() => cityRemaining = 0;
 
+	// GetEdgeNeighbors builds a list and a copy. Large forest and marsh
+	// sprites require all four edges, including at the map boundary.
+	internal static bool HasFourFlatEdges(Tile tile) =>
+		tile.neighbors.TryGetValue(TileDirection.NORTHEAST, out var ne) && ne.IsFlatLand()
+		&& tile.neighbors.TryGetValue(TileDirection.NORTHWEST, out var nw) && nw.IsFlatLand()
+		&& tile.neighbors.TryGetValue(TileDirection.SOUTHEAST, out var se) && se.IsFlatLand()
+		&& tile.neighbors.TryGetValue(TileDirection.SOUTHWEST, out var sw) && sw.IsFlatLand();
+
 	// A tied defender never replaces the first. Only skip identical
 	// garrison comparisons after selection and animation priority checks.
 	internal static bool SameDefense(MapUnit a, MapUnit b) =>

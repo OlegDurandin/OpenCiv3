@@ -28,6 +28,8 @@ public class TileOverlayLayer : LooseLayer {
 	private Dictionary<string, int> rngs = new();
 
 	private List<TerrainImprovement> terrainImprovements;
+	private readonly bool touch = TouchUI.Enabled;
+	private HillsLayer touchHills;
 
 	FontFile debugFont = new();
 
@@ -54,9 +56,18 @@ public class TileOverlayLayer : LooseLayer {
 		rng = new Random(EngineStorage.gameData.seed).Next(0, 5000) * 2 + 1;
 
 		terrainImprovements = EngineStorage.gameData.terrainImprovements.ToList();
+		if (touch) {
+			// A stable sort preserves the ruleset order for equal z indices.
+			terrainImprovements = terrainImprovements.OrderBy(ti => ti.zIndex).ToList();
+		}
 
 		debugFont = ResourceLoader.Load<FontFile>("res://Fonts/NotoSans-Regular.ttf", null, ResourceLoader.CacheMode.Ignore);
 		debugFont.FixedSize = 12;
+	}
+
+	public override void onBeginDraw(LooseView looseView, GameData gameData) {
+		if (touch)
+			touchHills = looseView.layers.Find(layer => layer is HillsLayer && layer.visible) as HillsLayer;
 	}
 
 	public override void drawObject(LooseView looseView, GameData gameData, Tile tile, Vector2 tileCenter) {
@@ -64,11 +75,19 @@ public class TileOverlayLayer : LooseLayer {
 
 		MountainHack(looseView, gameData, tile, tileCenter);
 
-		var improvements = RenderableTerrainImprovements(tile);
+		if (touch && !gameData.observerMode) {
+			// Draw only improvements remembered by the player, even under fog.
+			if (!player.tileKnowledge.KnownTerrainImprovements.TryGetValue(tile.Id, out var known) || known.Count == 0) return;
+			foreach (var improvement in terrainImprovements)
+				if (known.Contains(improvement.key)) DrawImprovement(improvement);
+		} else {
+			foreach (var improvement in RenderableTerrainImprovements(tile).OrderBy(ti => ti.zIndex))
+				DrawImprovement(improvement);
+		}
 
-		foreach (TerrainImprovement ti in improvements.OrderBy(ti => ti.zIndex)) {
+		void DrawImprovement(TerrainImprovement ti) {
 			if (ShouldHideImprovement(ti.key)) {
-				continue;
+				return;
 			}
 
 			switch (ti.key) {
@@ -137,7 +156,7 @@ public class TileOverlayLayer : LooseLayer {
 	 */
 	private void MountainHack(LooseView looseView, GameData gameData, Tile tile, Vector2 tileCenter) {
 		List<LooseLayer> layers = looseView.layers;
-		HillsLayer hillsLayer = layers.OfType<HillsLayer>().FirstOrDefault(l => l.visible);
+		HillsLayer hillsLayer = touch ? touchHills : layers.OfType<HillsLayer>().FirstOrDefault(l => l.visible);
 
 		if (hillsLayer != null && tile.overlayTerrainType.isHilly()) {
 			hillsLayer.drawObject(looseView, gameData, tile, tileCenter);

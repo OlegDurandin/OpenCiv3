@@ -337,6 +337,14 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void IPadVegetationSizeMatchesTheOriginalAtEveryMapEdge() {
+		foreach (var tile in game.map.tiles) {
+			bool large = tile.GetEdgeNeighbors().Count(t => t.IsFlatLand()) > 3;
+			Assert.Equal(large, TouchMapRefresh.HasFourFlatEdges(tile));
+		}
+	}
+
+	[Fact]
 	public void IdleCityRetainsFogAndAssignmentsUntilChangesOrExit() {
 		var refresh = new TouchMapRefresh();
 		var window = new TouchMapRefresh.Window(1, 1, 20, 20, 30, false);

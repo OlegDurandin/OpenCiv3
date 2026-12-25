@@ -20,7 +20,10 @@ public class MarshLayer : LooseLayer {
 	}
 
 	public override void drawObject(LooseView looseView, GameData gameData, Tile tile, Vector2 tileCenter) {
-		bool renderLarge = tile.GetEdgeNeighbors().Count(t => t.IsFlatLand()) > 3;
+		if (looseView.mapView.TouchWindow != null && !tile.HasMarsh()) return;
+		bool renderLarge = looseView.mapView.TouchWindow != null
+			? TouchMapRefresh.HasFourFlatEdges(tile)
+			: tile.GetEdgeNeighbors().Count(t => t.IsFlatLand()) > 3;
 
 		if (tile.HasMarsh()) {
 			int marshRow = 0;

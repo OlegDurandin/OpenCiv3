@@ -35,7 +35,10 @@ public class ForestLayer : LooseLayer {
 	}
 
 	public override void drawObject(LooseView looseView, GameData gameData, Tile tile, Vector2 tileCenter) {
-		bool renderLarge = tile.GetEdgeNeighbors().Count(t => t.IsFlatLand()) > 3;
+		if (looseView.mapView.TouchWindow != null && !tile.HasJungle() && !tile.HasForest()) return;
+		bool renderLarge = looseView.mapView.TouchWindow != null
+			? TouchMapRefresh.HasFourFlatEdges(tile)
+			: tile.GetEdgeNeighbors().Count(t => t.IsFlatLand()) > 3;
 
 		if (tile.HasJungle()) {
 			// Jungle and forest is always rendered as small, unless its tile neighbors 4 other jungle/forest tiles across its edges (middle of cross)
