@@ -36,6 +36,7 @@
     <Compile Include="../C7/UIElements/TouchRoster.cs" Link="UIElements/TouchRoster.cs" />
     <Compile Include="../C7/UIElements/TouchForces.cs" Link="UIElements/TouchForces.cs" />
     <Compile Include="../C7/UIElements/TouchFleet.cs" Link="UIElements/TouchFleet.cs" />
+    <Compile Include="../C7/UIElements/TouchBattle.cs" Link="UIElements/TouchBattle.cs" />
     <Compile Include="../C7/UIElements/TouchCityStatus.cs" Link="UIElements/TouchCityStatus.cs" />
     <Compile Include="../C7/UIElements/TouchProductionBatch.cs" Link="UIElements/TouchProductionBatch.cs" />
     <Compile Include="../C7/UIElements/TouchProductionTemplate.cs" Link="UIElements/TouchProductionTemplate.cs" />

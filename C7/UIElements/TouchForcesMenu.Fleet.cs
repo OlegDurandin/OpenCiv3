@@ -60,6 +60,9 @@ public partial class TouchForcesMenu {
 					data => Stop(data, player, start, tile, id, members)));
 			}, Heading: true));
 		}
+		var wave = visible.Concat(seats.Select(s => s.Unit)).ToArray();
+		if (TouchBattle.Targets(owner, tile, wave).Any())
+			rows.Add(new(Tr("Battle orders") + "   ›", () => Battles(tile, wave, Return), Heading: true));
 		int free = visible.Where(Transport).Sum(s => s.FreeCapacity());
 		if (free > 0 && (focus == null || tile.IsLand())) {
 			rows.Add(new(TrFormat("Embark · {0} free places", free) + "   ›",

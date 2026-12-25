@@ -70,6 +70,8 @@ Rules-only BIQs without a playable map are unsupported. Back up any edited files
 
 ## Touch controls
 
+Tap **Battle orders** in a stack or convoy to see visible enemies already at war. Choose a target and attack type, change the selection, then **Review** the sequence before committing. Each percentage estimates defeat against the current first defender, including possible retreat. It does not predict deaths or the outcome of the whole wave. Fortified amphibious passengers show attack strength when odds are unavailable. A wave stops when the tile is taken. Artillery stops when it runs out of eligible defenders and never switches from them to shelling a city. A direct city bombardment warns about damage before confirmation.
+
 Tap a ready unit to select it. Tap it again on a tile by itself to clear selection and browse the map. This leaves the turn open. On a shared tile, tap a ready unit in the list. Tapping a busy row shows its current order and highlights the unit. Use the separate action above **Cancel** to stop its route, wake it or interrupt automation. You can cancel the remaining route after a unit has spent its movement points. Workers ask before abandoning a job.
 
 Tap **i** beside the selected unit portrait to inspect its location, orders, health and combat stats. From the card, center the map, start a move or inspect everyone on that tile. Opening the card leaves orders intact.

@@ -4158,3 +4158,21 @@ msgstr "На борту {0}/{1}"
 
 msgid "Convoy speed: {0}"
 msgstr "Скорость конвоя — {0}"
+
+msgid "Battle orders"
+msgstr "Боевые приказы"
+
+msgid "Storm beach"
+msgstr "Штурм берега"
+
+msgid "No visible hostile targets in range."
+msgstr "В пределах досягаемости нет видимых врагов."
+
+msgid "Risk of defeat vs first defender: {0}%"
+msgstr "Риск поражения против первого защитника — {0}%"
+
+msgid "Shelling may damage the city."
+msgstr "Обстрел может нанести урон городу."
+
+msgid "Used: {0}/{1} · Lost: {2}"
+msgstr "Задействовано — {0}/{1} · Потери — {2}"

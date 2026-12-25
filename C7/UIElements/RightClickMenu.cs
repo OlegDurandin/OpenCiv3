@@ -382,6 +382,12 @@ public partial class TouchUnitMenu : RightClickMenu {
 
 	public TouchUnitMenu(Game game, Tile tile, List<MapUnit> units, Func<bool> leaveCity = null, Action backToRoster = null) : base(game, pinActions: true) {
 		this.leaveCity = leaveCity;
+		if (TouchUI.Enabled && leaveCity == null && TouchBattle.Targets(game.controller, tile, units).Any()) {
+			AddItem(Tr("Battle orders") + "   ›", () => {
+				var group = toggles.Where(p => p.Value.ButtonPressed).Select(p => p.Key).ToArray();
+				if (PrepareOrder()) TouchForcesMenu.OpenBattle(game, tile, group.Length > 0 ? group : units.ToArray());
+			}).CustomMinimumSize = new Vector2(0, 48);
+		}
 		if (TouchUI.Enabled && leaveCity == null && units.Any(u => TouchFleet.Ship(game.controller, u))) {
 			AddItem(Tr("Convoy orders") + "   ›", () => {
 				if (PrepareOrder()) TouchForcesMenu.OpenFleet(game, TouchRoster.Filter.Fleet, 0, tile);

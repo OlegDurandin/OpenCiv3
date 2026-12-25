@@ -32,6 +32,76 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 
 	public void Dispose() => EngineStorage.messagesToUI.Clear();
 
+	[Fact]
+	public async Task BattleRejectsFogPeaceAndChangedAttackers() {
+		var a = Spawn();
+		var b = Spawn();
+		player.tileKnowledge.activeTiles.Add(middle);
+		var foreign = game.players.First(p => !p.isHuman && !p.isBarbarians);
+		var guard = game.SpawnUnit(foreign, a.unitType, middle);
+		Assert.Empty(TouchBattle.Targets(player, start, [a, b]));
+		guard.RemoveFromPlay();
+		var enemy = game.players.First(p => p.isBarbarians);
+		guard = game.SpawnUnit(enemy, a.unitType, middle);
+		player.tileKnowledge.activeTiles.Remove(middle);
+		Assert.Empty(TouchBattle.Targets(player, start, [a, b]));
+		player.tileKnowledge.activeTiles.Add(middle);
+		var plan = Assert.Single(TouchBattle.Targets(player, start, [a, b]));
+		Assert.All(plan.Forces, f => Assert.Equal(f.Unit.PreviewAttack(middle).WinChance, f.Chance));
+		b.SkipTurn();
+		Assert.Equal(0, (await TouchBattle.Execute(game, player, game.turn, start, plan)).Used);
+		Assert.False(a.hasAttackedThisTurn);
+	}
+
+	[Fact]
+	public async Task BattleStopsOnCaptureAndKeepsReservesInPlace() {
+		var a = Spawn();
+		var b = Spawn();
+		game.SpawnUnit(game.players.First(p => p.isBarbarians), Spawn("Worker").unitType, middle);
+		player.tileKnowledge.activeTiles.Add(middle);
+		var plan = Assert.Single(TouchBattle.Targets(player, start, [a, b]));
+		Assert.Equal(0, (await TouchBattle.Execute(game, player, game.turn + 1, start, plan)).Used);
+		Assert.Equal(1, (await TouchBattle.Execute(game, player, game.turn, start, plan)).Used);
+		Assert.Same(middle, a.location);
+		Assert.True(b.CanBeActive());
+		Assert.Same(start, b.location);
+	}
+
+	[Fact]
+	public async Task BattleUsesOnlyEligibleGunsAndStopsWhenThereIsNothingToHit() {
+		var a = Spawn("Catapult");
+		var b = Spawn("Catapult");
+		var guard = game.SpawnUnit(game.players.First(p => p.isBarbarians), Spawn().unitType, middle);
+		guard.hitPointsRemaining = 3;
+		player.tileKnowledge.activeTiles.Add(middle);
+		var plan = Assert.Single(TouchBattle.Targets(player, start, [a, b]));
+		Assert.Equal(TouchBattle.Mode.Fire, plan.Mode);
+		Assert.Equal(2, (await TouchBattle.Execute(game, player, game.turn, start, plan)).Used);
+		Assert.All(new[] { a, b }, u => Assert.True(u.hasAttackedThisTurn));
+		guard.hitPointsRemaining = 1;
+		Assert.Empty(TouchBattle.Targets(player, start, [Spawn("Catapult")]));
+	}
+
+	[Fact]
+	public async Task BattleAllowsOnlyAmphibiousPassengersOnHostileBeach() {
+		start.baseTerrainType = start.overlayTerrainType = game.map.tiles.First(t => t.IsCoast()).baseTerrainType;
+		var ship = Spawn("Galley");
+		var marine = Spawn();
+		marine.unitType.amphibious = true;
+		var regular = Spawn("Spearman");
+		marine.BoardTransport(ship);
+		regular.BoardTransport(ship);
+		game.SpawnUnit(game.players.First(p => p.isBarbarians), Spawn("Worker").unitType, middle);
+		player.tileKnowledge.activeTiles.Add(middle);
+		var plan = Assert.Single(TouchBattle.Targets(player, start, [marine, regular]));
+		Assert.Equal(TouchBattle.Mode.Landing, plan.Mode);
+		Assert.Same(marine, Assert.Single(plan.Forces).Unit);
+		Assert.Equal(1, (await TouchBattle.Execute(game, player, game.turn, start, plan)).Used);
+		Assert.True(regular.IsLoadedIn(ship));
+		Assert.Same(middle, marine.location);
+		Assert.False(marine.IsLoaded());
+	}
+
 	private MapUnit Spawn(string name = "Warrior") {
 		game.SpawnUnit(player, game.unitPrototypes.First(p => p.name == name), start);
 		var unit = player.units.Last();
