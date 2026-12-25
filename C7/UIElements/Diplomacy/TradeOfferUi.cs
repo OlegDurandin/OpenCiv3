@@ -52,19 +52,20 @@ public partial class TradeOfferUi : Tree {
 
 			if (itemKeys.TryGetValue(ti, out string key)) {
 				bool isGold = key == TradeItems.GoldKey || key == TradeItems.GoldPerTurnKey;
-				if (isGold && edit) {
+				if (isGold && (edit || TouchUI.Enabled)) {
 					// Allow right clicking the gold amount to change it.
 					bool perTurn = key == TradeItems.GoldPerTurnKey;
 					int current = (perTurn ? currentOffer.goldPerTurn : currentOffer.gold) ?? 0;
 					TradeItems.AskForGold(this, current, perTurn ? items.maxGoldPerTurn : items.gold, gold => {
 						if (perTurn) {
-							currentOffer.goldPerTurn = gold;
+							currentOffer.goldPerTurn = gold == 0 ? null : gold;
 						} else {
-							currentOffer.gold = gold;
+							currentOffer.gold = gold == 0 ? null : gold;
 						}
 						offerUpdated();
 						RefreshUiForOffer();
-					});
+					}, perTurn);
+					if (TouchUI.Enabled) return;
 				} else if (items.IsAgreement(key)) {
 					// Agreements bind both sides.
 					items.RemoveFrom(currentOffer, key);

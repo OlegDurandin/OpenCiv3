@@ -1652,6 +1652,7 @@ public partial class Game : Node {
 		}
 
 		if (currentAction == C7Action.Escape && diplomacy.Visible) {
+			if (TouchUI.Enabled && diplomacy.CloseDealPanel()) return;
 			diplomacy.Hide();
 			return;
 		}

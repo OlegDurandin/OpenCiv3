@@ -4242,3 +4242,39 @@ msgstr "Без изменений"
 
 msgid "Source city (unchanged): {0}"
 msgstr "Город-образец · {0} (без изменений)"
+
+msgid "Compare offers"
+msgstr "Сравнить условия"
+
+msgid "One-time payment"
+msgstr "Разовый платёж"
+
+msgid "Amount exceeds available gold"
+msgstr "Сумма превышает доступный запас"
+
+msgid "{0} turns · {1} gold in total"
+msgstr "Срок в ходах — {0} · Всего золота — {1}"
+
+msgid "Current terms"
+msgstr "Сейчас"
+
+msgid "Saved terms"
+msgstr "Сохранено"
+
+msgid "Save terms"
+msgstr "Запомнить"
+
+msgid "Restore terms"
+msgstr "Вернуть условия"
+
+msgid "Gold per turn"
+msgstr "Золото за ход"
+
+msgid "Max"
+msgstr "Макс."
+
+msgid "Apply"
+msgstr "Применить"
+
+msgid "Remove"
+msgstr "Убрать"

@@ -134,6 +134,8 @@ public partial class TradingTree : Tree {
 				}
 			}
 
+			// Expanding a section or opening the keypad doesn't change the offer.
+			if (TouchUI.Enabled && ti != peaceTreaty && !itemKeys.ContainsKey(ti)) return;
 			if (ti == peaceTreaty) {
 				currentOffer.partOfPeaceTreaty = true;
 				other.currentOffer.partOfPeaceTreaty = true;
@@ -147,12 +149,14 @@ public partial class TradingTree : Tree {
 						offerUpdated();
 						RefreshUiForOffer();
 					});
+					if (TouchUI.Enabled) return;
 				} else if (key == TradeItems.GoldPerTurnKey) {
 					TradeItems.AskForGold(this, 0, items.maxGoldPerTurn, gold => {
 						currentOffer.goldPerTurn = gold;
 						offerUpdated();
 						RefreshUiForOffer();
-					});
+					}, perTurn: true);
+					if (TouchUI.Enabled) return;
 				} else if (items.IsAgreement(key)) {
 					// Agreements bind both sides.
 					items.AddTo(currentOffer, key);

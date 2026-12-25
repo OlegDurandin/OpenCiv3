@@ -11,6 +11,8 @@ public partial class Diplomacy : CenterContainer {
 
 	private Control screen;
 
+	internal bool CloseDealPanel() => screen is DealScreen deal && deal.ClosePanel();
+
 	public override void _Ready() {
 		this.Hide();
 		Hidden += () => { new MsgDiplomacyCompleted().send(); };

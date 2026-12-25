@@ -70,6 +70,8 @@ Rules-only BIQs without a playable map are unsupported. Back up any edited files
 
 ## Touch controls
 
+- In negotiations tap gold on either side to enter or edit a payment. Clear and apply to remove it. Per-turn amounts show the full commitment. Compare offers keeps a snapshot of incoming terms or the first bid before a counteroffer. Save terms replaces the snapshot for this negotiation. Restoring it never sends an offer.
+
 In the city screen, hold a worked tile for about a third of a second. Drag to a free tile to compare food, production and commerce. A food deficit is flagged in red. Release on the highlighted tile to move that particular resident and switch to manual assignment. Release over the source, an occupied tile or outside the map to cancel. A quick horizontal swipe still switches cities.
 
 In **Cities → Select cities → Projects**, use **Copy a city's production plan** to take the active project and queue directly from another city. The source stays unchanged even when all cities are selected. **Future orders** replaces only the waiting list with the selected project or plan. **Clear future orders** removes that list. Both keep the current project and its shields. Review the counts and skipped cities before applying.

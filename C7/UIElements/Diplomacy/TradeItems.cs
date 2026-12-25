@@ -248,7 +248,11 @@ public class TradeItems {
 	}
 
 	// Asks the player for an amount of gold up to the given maximum.
-	public static void AskForGold(Node from, int current, int max, Action<int> onAmount) {
+	public static void AskForGold(Node from, int current, int max, Action<int> onAmount, bool perTurn = false) {
+		if (TouchUI.Enabled) {
+			from.GetParent<DealScreen>().EditGold(from, current, max, perTurn, onAmount);
+			return;
+		}
 		Diplomacy diplomacy = from.GetParent<DealScreen>().GetParent<Diplomacy>();
 		var handleTextInput = (string input) => {
 			if (!int.TryParse(input, out int amount)) {

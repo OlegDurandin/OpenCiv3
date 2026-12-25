@@ -164,6 +164,7 @@ public partial class DealScreen : TextureRect {
 			opponentResponse.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 			opponentResponse.Theme = fontTheme;
 			AddChild(opponentResponse);
+			if (TouchUI.Enabled) AddReview();
 		});
 		syncUis();
 		UpdateText();
@@ -237,6 +238,7 @@ public partial class DealScreen : TextureRect {
 					(opponentFillsTheirSide ? opponentOffer : humanOffer).ReplaceWith(counter);
 				}
 				draft = (bid, ask);
+				if (TouchUI.Enabled && savedTerms == null) savedTerms = draft;
 			});
 			if (!draft.HasValue) {
 				return;
