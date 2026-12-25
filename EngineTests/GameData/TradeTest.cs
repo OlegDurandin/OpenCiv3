@@ -197,6 +197,24 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void InstallmentsReduceCashInsteadOfOverchargingTheBuyer() {
+		seller.knownTechs.UnionWith(buyer.knownTechs);
+		GiveSources(sellerCapital, wine, 2);
+		buyer.taxRate = 10;
+		buyer.scienceRate = buyer.luxuryRate = 0;
+		var goods = new TradeOffer { resources = { wine } };
+		int value = goods.GoldEquivalentFor(gameData, seller);
+		buyer.gold = value - 1;
+		var ask = Negotiation.WhatDoYouWant(gameData, seller, buyer, goods);
+		var quote = Negotiation.CounterOffer(gameData, seller, buyer, new(), goods).Value;
+		Assert.Equal(1, ask.goldPerTurn);
+		Assert.Equal(value - Trade.DealDuration(gameData), ask.gold);
+		Assert.Equal(quote.otherGives.gold, ask.gold);
+		Assert.Equal(value, ask.GoldEquivalentFor(gameData, seller));
+		Assert.Equal(value - 1, buyer.gold);
+	}
+
+	[Fact]
 	public void AskedWhatItWantsTheAIAsksForEnough() {
 		// Isolate the resource counteroffer. An equally priced starting tech
 		// would otherwise be considered first and cover the entire price.
@@ -323,6 +341,23 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		gameData.InvalidateCachedTradeNetwork();
 		Assert.False(Has(buyerCapital, wine));
 		Assert.Contains(wine, Trade.ResourcesFor(gameData, seller, buyer));
+	}
+
+	[Fact]
+	public void RepairBeforeSettlementKeepsTheOriginalShipmentAndPayment() {
+		GiveSources(sellerCapital, wine, 2);
+		buyer.ExecuteDeal(gameData, seller, new() { resources = { wine } }, new() { goldPerTurn = 2 });
+		var roads = gameData.map.tiles.Where(t => t.HasRoad() && !t.HasCity()).ToList();
+		foreach (var tile in roads) tile.overlays.Remove(tile.overlays.ImprovementAtLayer(TerrainImprovement.Layer.Roads));
+		gameData.InvalidateCachedTradeNetwork();
+		Assert.False(Has(buyerCapital, wine));
+		var road = gameData.terrainImprovements.Find(t => t.key == Tile.TileOverlays.ROAD);
+		foreach (var tile in roads) tile.overlays.Add(road);
+		gameData.InvalidateCachedTradeNetwork();
+		Trade.EndInterruptedSupplies(gameData);
+		Assert.True(Has(buyerCapital, wine));
+		Assert.Equal(2, buyer.AggregateFlows().toOtherCivs);
+		Assert.Equal(2, seller.AggregateFlows().fromOtherCivs);
 	}
 
 	[Fact]
@@ -570,6 +605,22 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, quote.otherGives, quote.aiGives));
 		gameData.unitPrototypes.Last().requiredResources.Add(new Resource { Key = "TEST_FUEL" });
 		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, cash, supply));
+	}
+
+	[Fact]
+	public void AnAlternativeSupplierMustBeConnectedAndTrustedByTheBuyer() {
+		var metal = StrategicSupply(buyer, sellerCapital);
+		stranger.EnsureRelationshipExists(buyer);
+		var site = buyerCapital.location.neighbors.Values.First(t => t != Tile.NONE && IsFreeLand(t));
+		var rival = CityInteractions.BuildCity(site, stranger, "Other supplier");
+		GiveSources(rival, metal, 2);
+		Assert.Contains(metal, Trade.ResourcesFor(gameData, stranger, buyer));
+		Assert.Equal(0, EconomicAI.ScarcityPremium(seller, buyer, metal, gameData));
+		Reputation.OnWordBroken(stranger, "missed payments", buyer);
+		Assert.Equal(Trade.DealDuration(gameData), EconomicAI.ScarcityPremium(seller, buyer, metal, gameData));
+		gameData.turn += Reputation.MarkFadesAfterTurns;
+		Reputation.DoTurn(gameData);
+		Assert.Equal(0, EconomicAI.ScarcityPremium(seller, buyer, metal, gameData));
 	}
 
 	[Fact]
