@@ -191,6 +191,35 @@ public class TreatiesTest {
 	}
 
 	[Fact]
+	public void LockedAlliesStopPaymentsAndShipmentsTogetherButKeepTreaties() {
+		us.isHuman = true;
+		us.alliance = them.alliance = new Alliance(1, "League");
+		PlayerRelationship.RegisterMultiTurnDeal(us, them, MultiTurnDeal.DEFAULT_MUTUAL_PROTECTION_PACT);
+		PlayerRelationship.RegisterMultiTurnDeal(us, them, new MultiTurnDeal(DealType.DiplomaticAgreement,
+			DealSubType.RightOfPassage, DealDetails.Exchange));
+		PlayerRelationship.RegisterMultiTurnDeal(us, them, new MultiTurnDeal(DealType.Gold,
+			DealSubType.GoldPerTurn, DealDetails.Outbound, goldPerTurn: 7));
+		PlayerRelationship.RegisterMultiTurnDeal(them, us, new MultiTurnDeal(DealType.Luxury,
+			DealSubType.LuxuryPerTurn, DealDetails.Outbound, resourcePerTurn: "Wine"));
+
+		gameData.turn = 19;
+		Trade.ExpireDeals(gameData, expireAlliedTrade: true);
+		Assert.Equal(5, us.playerRelationships[them.id].multiTurnDeals.Count);
+		Assert.Equal(5, them.playerRelationships[us.id].multiTurnDeals.Count);
+		gameData.turn++;
+		Trade.ExpireDeals(gameData, expireAlliedTrade: true);
+		Trade.ExpireDeals(gameData, expireAlliedTrade: true);
+		foreach (var relation in new[] { us.playerRelationships[them.id], them.playerRelationships[us.id] }) {
+			Assert.Equal(3, relation.multiTurnDeals.Count);
+			Assert.Contains(relation.multiTurnDeals, d => d.dealSubType == DealSubType.Peace);
+			Assert.Contains(relation.multiTurnDeals, d => d.dealSubType == DealSubType.MutualProtectionPact);
+			Assert.Contains(relation.multiTurnDeals, d => d.dealSubType == DealSubType.RightOfPassage);
+		}
+		Assert.Equal(2, them.playerRelationships[us.id].dealsToRenew.Count);
+		EngineStorage.messagesToUI.Clear();
+	}
+
+	[Fact]
 	public void ARightOfPassageRunsUntilCancelledAndWarmsTheAIUp() {
 		Sign(new TradeOffer() { rightOfPassage = true });
 

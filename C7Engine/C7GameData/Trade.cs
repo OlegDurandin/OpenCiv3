@@ -185,12 +185,16 @@ public static class Trade {
 	private static int EraFactor(Player p) => Math.Max(0, p.EraIndex()) + 1;
 
 	// Ends deals that have run their course, on both sides.
-	public static void ExpireDeals(GameData gameData) {
+	public static void ExpireDeals(GameData gameData) =>
+		ExpireDeals(gameData, expireAlliedTrade: OperatingSystem.IsIOS());
+
+	internal static void ExpireDeals(GameData gameData, bool expireAlliedTrade) {
 		bool resourcesChanged = false;
 		foreach (Player player in gameData.players) {
 			foreach ((ID otherId, PlayerRelationship relationship) in player.playerRelationships) {
 				Player other = gameData.players.Find(p => p.id == otherId);
-				if (other == null || relationship.AtWar() || gameData.AreInLockedPeace(player, other)) {
+				// A locked alliance fixes diplomatic relations, not the term of a shipment.
+				if (other == null || relationship.AtWar() || (!expireAlliedTrade && gameData.AreInLockedPeace(player, other))) {
 					continue;
 				}
 				// Peace doesn't expire on its own, and agreements run until

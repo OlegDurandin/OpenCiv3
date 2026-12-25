@@ -829,10 +829,10 @@ public partial class Game : Node {
 			log.Information("Starting player turn");
 			PerformAutosave(gameData);
 
-			// TODO: Before we call this method to automatically end obsolete deals, we could make this more versatile.
-			// For example unless we have a good reason, as a human, receiving luxuries, gpt,
-			// or having an active RoP, doesn't hurt us.
-			PlayerRelationship.CheckForObsoleteDeals(controller, gameData.players, gameData.turn);
+			// On iPad the engine expires both sides together. A second,
+			// human-only pass would also remove cancellable treaties.
+			if (!TouchUI.Enabled)
+				PlayerRelationship.CheckForObsoleteDeals(controller, gameData.players, gameData.turn);
 
 			// If the player can now pick a new government, force them to do so.
 			// When the popup is closed we call OnPlayerStartTurn again. This isn't
