@@ -222,7 +222,8 @@ namespace C7GameData {
 				player.tileKnowledge.RecomputeActiveTiles();
 				player.UpdateResourcesInBorders(map.tiles.Where(t => t.owningCity?.owner == player));
 
-				foreach (Tile t in player.tileKnowledge.knownTiles.Where(t => t.owningCity == null && t.GetEdgeNeighbors().Any(e => e.owningCity != null)).ToList()) {
+				foreach (Tile t in player.tileKnowledge.knownTiles.Where(t => t.owningCity == null &&
+					(OperatingSystem.IsIOS() ? HasOwnedEdge(t) : t.GetEdgeNeighbors().Any(e => e.owningCity != null))).ToList()) {
 					// Law VII
 					TryResolveOpposingNeighbors(t, TileDirection.NORTHWEST, TileDirection.SOUTHEAST);
 					if (t.owningCity != null) continue;
@@ -234,6 +235,15 @@ namespace C7GameData {
 			if (popGoodyHuts) {
 				PopGoodyHutsInsideBorders();
 			}
+		}
+
+		// Expanding borders may inspect the entire known world for every
+		// player. Only the result of the edge test is needed, not an array.
+		internal static bool HasOwnedEdge(Tile tile) {
+			bool Owned(TileDirection direction) =>
+				tile.neighbors.TryGetValue(direction, out var neighbor) && neighbor.owningCity != null;
+			return Owned(TileDirection.NORTHEAST) || Owned(TileDirection.NORTHWEST)
+				|| Owned(TileDirection.SOUTHEAST) || Owned(TileDirection.SOUTHWEST);
 		}
 
 		// A hut inside a civ's borders is consumed by that civ, as if one of

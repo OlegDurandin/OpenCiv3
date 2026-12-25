@@ -76,6 +76,11 @@ The minimap reuses its image and texture. New discoveries and turn changes trigg
 
 For a device check, use a large explored map with the same zoom, brightness and save on both builds. Compare a stationary minute, a minute of scrolling and several AI turns in Instruments. Check a city before and after a citizen move, return to the map, then move a scout along a border. Check fog, roads, resource visibility and minimap bounds after movement. Record energy impact and peak memory separately from CPU time spent in draw callbacks.
 
+### Late-game checks
+
+* Pan past several cities with stacked defenders. Select a different unit, fortify it, change city production and move a citizen. Check the top unit, city label, growth estimate and shield count after returning to the map. Yield changes without a dedicated event can take up to half a second to refresh.
+* For a repeatable turn comparison, enable **Preserve Random Seed**, keep at least seven autosaves and load the same checkpoint on each build. Use a world that the AI players have explored too. Advance six turns with identical orders and replies. Time the first turn separately and record any waits for player input.
+* Compare each pair of saved turns as JSON, including random state, units, production orders and explored tiles. iPad now writes compact UTF-8 JSON. Whitespace can differ from older saves. Check that the last checkpoint reloads and the next turn can finish.
 
 ## Touch controls
 

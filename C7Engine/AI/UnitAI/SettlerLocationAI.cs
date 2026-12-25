@@ -35,14 +35,24 @@ namespace C7Engine {
 		}
 
 		private static Dictionary<Tile, float> AssignTileScores(Tile startTile, Player player, IEnumerable<Tile> candidates, List<MapUnit> playerSettlers, HashSet<Tile> excludedTiles = null) {
-			Dictionary<Tile, float> scores = new();
-			var memo = new Dictionary<string, float>();
-
 			// Only tiles the settler failed to reach (issue #213) are excluded.
+			if (OperatingSystem.IsIOS()) {
+				var reserved = ReservedSites(playerSettlers);
+				candidates = candidates.Where(t => t.IsAllowCities() && !reserved.Contains(t)
+					&& (excludedTiles == null || !excludedTiles.Contains(t)));
+				// Overlapping sites share the same Tile objects. Reuse those
+				// as keys instead of formatting coordinates on every lookup.
+				return ScoreSites(startTile, player, candidates, static t => t);
+			}
 			candidates = candidates.Where(t => !SettlerAlreadyMovingTowardsTile(t, playerSettlers) && t.IsAllowCities() && (excludedTiles == null || !excludedTiles.Contains(t)));
+			return ScoreSites(startTile, player, candidates, static t => $"Tile_{t.XCoordinate}_{t.YCoordinate}");
+		}
 
+		private static Dictionary<Tile, float> ScoreSites<TKey>(Tile startTile, Player player, IEnumerable<Tile> candidates, Func<Tile, TKey> keyOf) {
+			Dictionary<Tile, float> scores = new();
+			var memo = new Dictionary<TKey, float>();
 			foreach (Tile t in candidates) {
-				float score = GetTileYieldScore(t, player, memo);
+				float score = GetTileYieldScore(t, player, memo, keyOf(t));
 
 				// Consider all tiles within the BFC for total score.
 				// Score contribution decreases linearly with distance, by 1/R with each step:
@@ -57,7 +67,7 @@ namespace C7Engine {
 					if (rank <= 0)
 						continue;
 					var adjustment = Math.Max(0, (maxRank - rank + 1f) / maxRank);
-					score += GetTileYieldScore(workable, player, memo) * adjustment;
+					score += GetTileYieldScore(workable, player, memo, keyOf(workable)) * adjustment;
 				}
 
 				//Prefer hills for defense, and coast for boats and such.
@@ -89,8 +99,7 @@ namespace C7Engine {
 			return scores;
 		}
 
-		private static float GetTileYieldScore(Tile t, Player owner, Dictionary<string, float> memo) {
-			var key = $"Tile_{t.XCoordinate}_{t.YCoordinate}";
+		private static float GetTileYieldScore<TKey>(Tile t, Player owner, Dictionary<TKey, float> memo, TKey key) {
 			if (memo.TryGetValue(key, out var value))
 				return value;
 
@@ -107,6 +116,24 @@ namespace C7Engine {
 
 			memo[key] = score;
 			return score;
+		}
+
+		// Build the exclusion set once per search on iPad. A reserved landing
+		// uses straight-line distance. An inland order follows land neighbors.
+		internal static HashSet<Tile> ReservedSites(List<MapUnit> settlers) {
+			HashSet<Tile> result = [];
+			foreach (var settler in settlers) {
+				if (settler.settlementTarget is Tile site && Tile.IsTileValid(site))
+					result.UnionWith(site.GetTilesWithinTileSquare(2));
+				if (settler.currentAI is not SettlerAI plan || !Tile.IsTileValid(plan.data?.destination)) continue;
+				Tile destination = plan.data.destination;
+				result.Add(destination);
+				foreach (var neighbor in destination.GetLandNeighbors()) {
+					result.Add(neighbor);
+					result.UnionWith(neighbor.GetLandNeighbors());
+				}
+			}
+			return result;
 		}
 
 		private static bool IsInvalidCityLocation(Tile tile) {

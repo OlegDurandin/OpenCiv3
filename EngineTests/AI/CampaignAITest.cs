@@ -147,6 +147,27 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public void IpadSettlementReservationsRespectCoastsAndMapEdges() {
+		var inland = Spawn(us, "Settler", home.location);
+		var destination = game.map.tiles.First(t => t.IsLand() && t.NeighborsWater());
+		inland.currentAI = new SettlerAI(new SettlerAIData { destination = destination });
+		var landing = Spawn(us, "Settler", rear.location);
+		landing.settlementTarget = game.map.tiles.First(t => t.XCoordinate == 0);
+		var expected = destination.GetLandNeighbors().SelectMany(t => t.GetLandNeighbors())
+			.Concat(destination.GetLandNeighbors()).Append(destination).ToHashSet();
+		expected.UnionWith(game.map.tiles.Where(t => landing.settlementTarget.DistanceTo(t) <= 2));
+		var actual = SettlerLocationAI.ReservedSites([inland, landing]);
+		actual.Remove(Tile.NONE);
+		Assert.True(expected.SetEquals(actual));
+	}
+
+	[Fact]
+	public void IpadBorderCandidatesMatchEdgeNeighbors() {
+		foreach (var t in game.map.tiles)
+			Assert.Equal(t.GetEdgeNeighbors().Any(e => e.owningCity != null), C7GameData.GameData.HasOwnedEdge(t));
+	}
+
+	[Fact]
 	public void IpadCampSearchKeepsKnownReachableCampsInDiscoveryOrder() {
 		var unit = Spawn(us, "Warrior", home.location);
 		var camp = new TerrainImprovement(Tile.TileOverlays.BARBARIAN_CAMP, TerrainImprovement.Layer.BarbarianCamp);
