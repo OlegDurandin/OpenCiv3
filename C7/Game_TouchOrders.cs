@@ -10,8 +10,6 @@ public partial class Game {
 	private PanelContainer orderBar;
 	private Label orderHint;
 	private Button orderConfirm;
-	private ulong moveDue;
-	private int moveTurn;
 	private UnitButtons orderButtons;
 	private BackBufferCopy routeLens;
 	private ColorRect lensImage;
@@ -191,10 +189,6 @@ public partial class Game {
 		}
 
 		var cancel = AddOrderButton(Tr("Cancel"), "80502d", CancelTouchOrder);
-		// Stop the countdown on contact, even if the finger lifts after the deadline.
-		cancel.ButtonDown += () => {
-			if (moveDue != 0) CancelTouchOrder();
-		};
 		row.MoveChild(cancel, 0);
 		orderConfirm = AddOrderButton("", "285e4c", ConfirmTouchOrder);
 	}
@@ -221,7 +215,6 @@ public partial class Game {
 		&& orderUnit.CanBeActive() && CurrentState == GameState.PlayerTurn && !HasVisibleModal();
 
 	private void ClearTouchOrder() {
-		moveDue = 0;
 		routeLens?.Hide();
 		orderBar?.Hide();
 		orderButtons?.SetTargeting(false);
@@ -241,19 +234,6 @@ public partial class Game {
 
 	private void ConfirmTouchOrder() {
 		if (orderUnit == null || orderTarget == null) return;
-		if (TouchUI.Enabled && moveDue == 0 && gotoInfo?.intent == Intent.MoveFreely
-				&& gotoInfo.destinationTile == orderTarget && TouchOrderValid()) {
-			moveDue = Time.GetTicksMsec() + 850;
-			moveTurn = EngineStorage.gameData.turn;
-			orderHint.Text = Tr("Moving shortly · Cancel to stop");
-			orderConfirm.Text = Tr("Move now");
-			return;
-		}
-		if (moveDue != 0 && (moveTurn != EngineStorage.gameData.turn || gotoInfo?.intent != Intent.MoveFreely
-				|| gotoInfo.destinationTile != orderTarget || orderUnit.AttackIntentAt(orderTarget) != Intent.Disabled)) {
-			CancelTouchOrder();
-			return;
-		}
 		var target = orderTarget;
 		var move = gotoInfo;
 		var mission = bombardInfo;
