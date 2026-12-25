@@ -417,6 +417,19 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		return unit;
 	}
 
+	[Fact]
+	public void BlockedIpadDestinationDoesNotExploreTheContinent() {
+		var worker = Spawn("Worker");
+		player.isHuman = false;
+		int checks = 0;
+		var search = new IosLandPath((tile, destination) => {
+			++checks;
+			return tile != destination;
+		});
+		Assert.Empty(search.PathFrom(start, goal, worker).path);
+		Assert.Equal(1, checks);
+	}
+
 	[Theory]
 	[InlineData("Worker", true)]
 	[InlineData("Settler", false)]

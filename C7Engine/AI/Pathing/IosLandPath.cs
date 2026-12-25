@@ -26,6 +26,11 @@ internal sealed class IosLandPath(Func<Tile, Tile, bool> passable) : PathingAlgo
 				|| !destination.IsLand() || (start.IsLand() && start.continent != destination.continent))
 			return TilePath.EmptyPath(destination);
 
+		// Workers can try many sites occupied by foreign units. Entry depends
+		// on the unit and target, not on the direction of approach. Test the
+		// final step first instead of exhausting the entire connected region.
+		if (!passable(destination, destination)) return TilePath.EmptyPath(destination);
+
 		GameMap map = start.map;
 		var visits = ArrayPool<Visit>.Shared.Rent(map.tiles.Count);
 		try {
@@ -54,7 +59,7 @@ internal sealed class IosLandPath(Func<Tile, Tile, bool> passable) : PathingAlgo
 					ref Visit visit = ref visits[next];
 					if (visit.State == State.Blocked || (visit.State == State.Reached && visit.Cost <= cost))
 						continue;
-					if (visit.State == State.Unknown && !passable(neighbor, destination)) {
+					if (visit.State == State.Unknown && neighbor != destination && !passable(neighbor, destination)) {
 						visit.State = State.Blocked;
 						continue;
 					}
