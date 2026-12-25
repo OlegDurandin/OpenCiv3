@@ -115,6 +115,21 @@ public partial class RightClickMenu : VBoxContainer {
 		return button;
 	}
 
+	protected (string status, string action) StandingOrder(MapUnit unit) {
+		if (unit.WorkerJob is { } job) {
+			string title = Tr(C7Action.ToTooltip(job.UIAction) ?? job.Name);
+			return (TrPlural("{1} ({0} turn)", "{1} ({0} turns)", unit.TurnsToCompleteTerraform(job), title), Tr("Stop work"));
+		}
+		if (unit.isAutomated) return (Tr("Automated"), Tr("Stop automation"));
+		if (unit.path?.PathLength() > 0) {
+			var target = unit.path.destination;
+			return ($"→ {target.XCoordinate}, {target.YCoordinate}", Tr("Cancel route"));
+		}
+		if (unit.IsOnSentry) return (Tr("On sentry"), Tr("Wake unit"));
+		if (unit.onAirSuperiority) return (Tr("Air patrol"), Tr("Wake unit"));
+		return (Tr("Fortified"), Tr("Wake unit"));
+	}
+
 	protected void AddCityOrders(City city) {
 		AddItem(Tr("Production queue and governor"), () => {
 			CloseAndDelete();
@@ -219,21 +234,6 @@ public partial class TouchUnitMenu : RightClickMenu {
 		if (row != null) row.AddThemeStyleboxOverride("normal", row.GetThemeStylebox("pressed"));
 		stopOrder.Disabled = commit == null;
 		stopOrder.Text = action ?? Tr("Select a unit to inspect");
-	}
-
-	private (string status, string action) StandingOrder(MapUnit unit) {
-		if (unit.WorkerJob is { } job) {
-			string title = Tr(C7Action.ToTooltip(job.UIAction) ?? job.Name);
-			return (TrPlural("{1} ({0} turn)", "{1} ({0} turns)", unit.TurnsToCompleteTerraform(job), title), Tr("Stop work"));
-		}
-		if (unit.isAutomated) return (Tr("Automated"), Tr("Stop automation"));
-		if (unit.path?.PathLength() > 0) {
-			var target = unit.path.destination;
-			return ($"→ {target.XCoordinate}, {target.YCoordinate}", Tr("Cancel route"));
-		}
-		if (unit.IsOnSentry) return (Tr("On sentry"), Tr("Wake unit"));
-		if (unit.onAirSuperiority) return (Tr("Air patrol"), Tr("Wake unit"));
-		return (Tr("Fortified"), Tr("Wake unit"));
 	}
 
 	// Inspecting a garrison leaves the city open. Only a valid order can
@@ -380,7 +380,7 @@ public partial class TouchUnitMenu : RightClickMenu {
 		}
 	}
 
-	public TouchUnitMenu(Game game, Tile tile, List<MapUnit> units, Func<bool> leaveCity = null) : base(game, pinActions: true) {
+	public TouchUnitMenu(Game game, Tile tile, List<MapUnit> units, Func<bool> leaveCity = null, Action backToRoster = null) : base(game, pinActions: true) {
 		this.leaveCity = leaveCity;
 		if (leaveCity == null && tile.cityAtTile?.owner == game.controller) {
 			AddItem(TrFormat("Zoom to {0}", tile.cityAtTile.name), () => {
@@ -439,7 +439,7 @@ public partial class TouchUnitMenu : RightClickMenu {
 			}
 			bool card = units.Count == 1;
 			if (card) {
-				string state = busy ? order.status : unit.CanBeActive() ? Tr("Ready") : Tr("No moves left");
+				string state = busy ? order.status : unit.IsLoaded() ? Tr("On board") : unit.CanBeActive() ? Tr("Ready") : Tr("No moves left");
 				string name = unit.GetDisplayName();
 				if (unit.IsCombatUnit()) name += "  ·  " + TrName(unit.experienceLevel.displayName);
 				string place = tile.cityAtTile?.name ?? TrName(tile.overlayTerrainType.DisplayName);
@@ -527,6 +527,12 @@ public partial class TouchUnitMenu : RightClickMenu {
 		}
 		if (units.Count > 1) AddFilters();
 		if (move != null) RefreshSelection();
+		if (backToRoster != null) {
+			AddItem(Tr("Back to unit list"), () => {
+				CloseAndDelete();
+				backToRoster();
+			}, parent: fixedActions).CustomMinimumSize = new Vector2(0, 48);
+		}
 		AddTreeSeparator();
 		AddItem(Tr("Cancel"), CloseAndDelete, parent: fixedActions).CustomMinimumSize = new Vector2(0, 44);
 	}

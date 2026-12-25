@@ -40,6 +40,45 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void RosterSeparatesSpentMovesFromOrdersAndInjuries() {
+		var worker = Spawn("Worker");
+		var soldier = Spawn();
+		Assert.True(TouchRoster.Listed(player, soldier));
+		Assert.False(TouchRoster.Listed(game.players.First(p => p != player), soldier));
+		Assert.True(TouchRoster.Matches(worker, TouchRoster.Filter.Workers));
+		Assert.True(TouchRoster.Ready(worker));
+		worker.SkipTurn();
+		Assert.False(TouchRoster.Ready(worker));
+		Assert.False(TouchRoster.Matches(worker, TouchRoster.Filter.Assigned));
+		soldier.Sentry();
+		soldier.hitPointsRemaining--;
+		Assert.False(TouchRoster.Ready(soldier));
+		Assert.True(TouchRoster.Matches(soldier, TouchRoster.Filter.Assigned));
+		Assert.True(TouchRoster.Matches(soldier, TouchRoster.Filter.Wounded));
+		Assert.True(soldier.IsOnSentry);
+		soldier.hitPointsRemaining = 0;
+		Assert.False(TouchRoster.Listed(player, soldier));
+	}
+
+	[Fact]
+	public void RosterIncludesPassengersButCountsAnArmyOnce() {
+		var carrier = Spawn("Galley");
+		var soldier = Spawn();
+		soldier.loadedOnUnitId = carrier.id;
+		Assert.True(TouchRoster.Matches(carrier, TouchRoster.Filter.Fleet));
+		Assert.True(TouchRoster.Listed(player, soldier));
+		Assert.False(TouchRoster.Ready(soldier));
+		Assert.False(TouchRoster.Matches(soldier, TouchRoster.Filter.Fleet));
+		var army = Spawn("Army");
+		soldier.loadedOnUnitId = army.id;
+		Assert.False(TouchRoster.Listed(player, soldier));
+		Assert.True(TouchRoster.Listed(player, army));
+		Assert.False(TouchRoster.Matches(army, TouchRoster.Filter.Wounded));
+		soldier.hitPointsRemaining--;
+		Assert.True(TouchRoster.Matches(army, TouchRoster.Filter.Wounded));
+	}
+
+	[Fact]
 	public void SquadFiltersDistinguishBusyUnitsAndWorkers() {
 		var worker = Spawn("Worker");
 		var soldier = Spawn();

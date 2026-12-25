@@ -33,6 +33,7 @@
     <Compile Include="../C7/Map/MapGesture.cs" Link="Map/MapGesture.cs" />
     <Compile Include="../C7/Map/TouchRoute.cs" Link="Map/TouchRoute.cs" />
     <Compile Include="../C7/UIElements/TouchSquad.cs" Link="UIElements/TouchSquad.cs" />
+    <Compile Include="../C7/UIElements/TouchRoster.cs" Link="UIElements/TouchRoster.cs" />
     <Compile Include="../C7/UIElements/CityScreen/CityGesture.cs" Link="UIElements/CityGesture.cs" />
     <Compile Include="../C7/UIElements/ListTap.cs" Link="UIElements/ListTap.cs" />
     <None Remove="Microsoft.TestPlatform.ObjectModel" />

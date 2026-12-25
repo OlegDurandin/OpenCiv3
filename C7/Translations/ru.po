@@ -3882,3 +3882,21 @@ msgstr "Состав отряда изменился. Приказ отменё�
 
 msgid "Group order: {0} ({1})"
 msgstr "{0} · Отряд ({1})"
+
+msgid "Units · {0}/{1} ready"
+msgstr "Отряды · готовы {0}/{1}"
+
+msgid "Back to unit list"
+msgstr "К списку отрядов"
+
+msgid "With orders"
+msgstr "С приказом"
+
+msgid "Damaged units"
+msgstr "Повреждены"
+
+msgid "Fleet"
+msgstr "Флот"
+
+msgid "On board"
+msgstr "На борту"

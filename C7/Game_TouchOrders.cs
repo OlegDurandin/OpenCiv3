@@ -309,6 +309,20 @@ public partial class Game {
 
 	private string MissionName() => Tr(C7Action.ToTooltip(C7Action.ToActionString(bombardInfo.mission)) ?? "Bombard");
 
+	internal bool TouchMapIdle => CurrentState == GameState.PlayerTurn && !HasVisibleModal() && orderUnit == null
+		&& gotoInfo == null && bombardInfo == null && rallyCity == null && !mapGesture.IsRouting;
+
+	internal bool CanInspectMap => TouchMapIdle && !mapGesture.HasContacts;
+
+	internal void VisitRosterUnit(MapUnit unit, Tile origin, TouchRoster.Filter filter, int offset) {
+		if (!CanInspectMap || !TouchRoster.Listed(controller, unit) || unit.location != origin
+				|| !controller.units.Contains(unit) || !origin.unitsOnTile.Contains(unit)) return;
+		mapView.centerCameraOnTile(origin);
+		if (TouchRoster.Ready(unit)) SelectUnit(unit);
+		else new TouchUnitMenu(this, origin, [unit], backToRoster: () => TouchRosterMenu.ShowRoster(this, filter, offset))
+			.Open(new Vector2(16, GetViewport().GetVisibleRect().Size.Y));
+	}
+
 	internal void ShowTouchUnitDetails(Vector2 position) {
 		if (!TouchUI.Enabled || CurrentState != GameState.PlayerTurn || HasVisibleModal() || orderUnit != null
 				|| !IsMapUnitValid(CurrentlySelectedUnit) || GetTree().HasGroup("touch_order_menu")) return;

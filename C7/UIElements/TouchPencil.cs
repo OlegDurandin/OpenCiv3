@@ -101,9 +101,6 @@ public partial class TouchPencil : Label {
 }
 
 public partial class Game {
-	private bool PencilMapIdle => CurrentState == GameState.PlayerTurn && !HasVisibleModal() && orderUnit == null
-		&& gotoInfo == null && bombardInfo == null && rallyCity == null && !mapGesture.IsRouting;
-
 	internal object PencilTarget(Vector2 point, bool overMap) {
 		if (advisor.scienceAdvisor.IsVisibleInTree() && !popupOverlay.Visible && !interactablePopUpController.Visible
 				&& !preferences.Visible && !diplomacy.Visible && !gameViews.Visible && !cityScreen.Visible && !FileDialog.Visible) {
@@ -115,7 +112,7 @@ public partial class Game {
 			}
 			return null;
 		}
-		if (!overMap || !PencilMapIdle || mapGesture.HasContacts) return null;
+		if (!overMap || !CanInspectMap) return null;
 		Tile tile = PositionToTile(point);
 		return Tile.IsTileValid(tile) && controller.HasExploredTile(tile) ? tile : null;
 	}
@@ -141,10 +138,10 @@ public partial class Game {
 		if (action == PencilAction.CancelPreview) {
 			mapGesture.Cancel();
 			if (rallyCity != null) CancelRallyPoint();
-			else if (!PencilMapIdle) CancelTouchOrder();
+			else if (!TouchMapIdle) CancelTouchOrder();
 			return;
 		}
-		if (!PencilMapIdle || mapGesture.HasContacts) return;
+		if (!CanInspectMap) return;
 		if (action == PencilAction.InspectUnit) ShowTouchUnitDetails(GetViewport().GetVisibleRect().Size);
 		else if (action == PencilAction.InspectTile && PencilTarget(point, true) is Tile tile && controller.tileKnowledge.isActiveTile(tile))
 			HandleRightClickOnTile(tile, new InputEventMouseButton { Position = point, ButtonIndex = MouseButton.Right });
