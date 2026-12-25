@@ -4089,3 +4089,42 @@ msgstr "Пополнить"
 
 msgid "Units added to army: {0}"
 msgstr "В армию добавлено отрядов — {0}"
+
+msgid "Convoys"
+msgstr "Конвои"
+
+msgid "Ships: {0} · Troops: {1}/{2}"
+msgstr "Корабли — {0} · На борту {1}/{2}"
+
+msgid "Embark · {0} free places"
+msgstr "Погрузка · Свободно мест — {0}"
+
+msgid "Disembark · {0} aboard"
+msgstr "Высадка · На борту — {0}"
+
+msgid "No suitable berth. Deselect another unit."
+msgstr "Нет подходящего места. Снимите выбор с другого отряда."
+
+msgid "No available passengers here."
+msgstr "Нет доступных отрядов для погрузки."
+
+msgid "Embark · Selected: {0}/{1}"
+msgstr "Погрузка · Выбрано {0}/{1}"
+
+msgid "Embark: {0}"
+msgstr "К погрузке — {0}"
+
+msgid "This city will have no defenders."
+msgstr "Город останется без защитников."
+
+msgid "Fill ships"
+msgstr "Заполнить"
+
+msgid "Disembark · Selected: {0}/{1}"
+msgstr "Высадка · Выбрано {0}/{1}"
+
+msgid "Disembark in {0}"
+msgstr "Высадить в порту · {0}"
+
+msgid "Passengers moved: {0}/{1}"
+msgstr "Перемещено отрядов — {0}/{1}"

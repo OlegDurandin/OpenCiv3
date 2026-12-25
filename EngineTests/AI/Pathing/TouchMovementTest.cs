@@ -40,6 +40,84 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public async Task FleetFillsMultipleShipsAndUnloadsOnlyChosenPassengers() {
+		CityInteractions.BuildCity(start, player, "Port");
+		var first = Spawn("Galley");
+		var second = Spawn("Galley");
+		var troops = new[] { Spawn(), Spawn(), Spawn("Worker"), Spawn("Settler"), Spawn() };
+		var seats = TouchFleet.Allocate(player, start, troops);
+		Assert.Equal(4, seats.Length);
+		Assert.All(troops, u => Assert.False(u.IsLoaded()));
+		Assert.Equal(4, await TouchFleet.Board(game, player, game.turn, start, seats));
+		Assert.True(first.IsFull());
+		Assert.True(second.IsFull());
+		Assert.False(troops.Last().IsLoaded());
+		Assert.Equal(1, TouchFleet.Unload(game, player, game.turn, start, [seats[1]]));
+		Assert.False(seats[1].Unit.IsLoaded());
+		Assert.All(seats.Where(s => s != seats[1]), s => Assert.True(s.Unit.IsLoadedIn(s.Ship)));
+		Assert.Equal(3, troops.Count(u => u.IsLoaded()));
+		Assert.Equal(0, TouchFleet.Unload(game, player, game.turn, start, seats));
+		Assert.Equal(3, troops.Count(u => u.IsLoaded()));
+	}
+
+	[Fact]
+	public void FleetKeepsUnrestrictedDecksForMountedTroops() {
+		CityInteractions.BuildCity(start, player, "Port");
+		var galley = Spawn("Galley");
+		galley.unitType.canCarryFootUnitsOnly = true;
+		var caravel = Spawn("Caravel");
+		var infantry = new[] { Spawn(), Spawn() };
+		infantry[0].unitType.footSoldier = true;
+		var riders = new[] { Spawn("Horseman"), Spawn("Horseman"), Spawn("Horseman") };
+		riders[0].unitType.footSoldier = false;
+		var seats = TouchFleet.Allocate(player, start, infantry.Concat(riders));
+		Assert.Equal(5, seats.Length);
+		Assert.All(seats, s => Assert.Same(s.Unit.unitType.footSoldier ? galley : caravel, s.Ship));
+	}
+
+	[Fact]
+	public async Task FleetRevalidatesReservedShipAndDoesNotInterruptOrders() {
+		CityInteractions.BuildCity(start, player, "Port");
+		var first = Spawn("Galley");
+		var second = Spawn("Galley");
+		var a = Spawn();
+		var b = Spawn();
+		var sentry = Spawn();
+		sentry.Sentry();
+		var worker = Spawn("Worker");
+		worker.isAutomated = true;
+		var army = Spawn("Army");
+		var seats = TouchFleet.Allocate(player, start, [a, a, b, sentry, worker, army], second);
+		Assert.Equal(2, seats.Length);
+		Assert.Empty(TouchFleet.Allocate(player, start, [sentry, worker, army]));
+		Assert.Equal(0, await TouchFleet.Board(game, player, game.turn + 1, start, seats, second));
+		Spawn().BoardTransport(second);
+		Assert.Equal(0, await TouchFleet.Board(game, player, game.turn, start, seats, second));
+		Assert.False(a.IsLoaded());
+		Assert.False(b.IsLoaded());
+		Assert.True(first.IsEmpty());
+		Assert.True(sentry.IsOnSentry);
+		Assert.True(worker.isAutomated);
+	}
+
+	[Fact]
+	public async Task FleetPicksUpTroopsFromShoreUsingNormalMovement() {
+		middle.overlayTerrainType = middle.baseTerrainType = game.map.tiles.First(t => t.IsCoast()).baseTerrainType;
+		var first = game.SpawnUnit(player, game.unitPrototypes.First(p => p.name == "Galley"), middle);
+		var second = game.SpawnUnit(player, first.unitType, middle);
+		var troops = new[] { Spawn(), Spawn(), Spawn() };
+		var seats = TouchFleet.Allocate(player, middle, troops);
+		Assert.Equal(3, seats.Length);
+		Assert.Equal(3, await TouchFleet.Board(game, player, game.turn, middle, seats));
+		Assert.All(seats, s => {
+			Assert.True(s.Unit.IsLoadedIn(s.Ship));
+			Assert.Same(middle, s.Unit.location);
+			Assert.False(s.Unit.movementPoints.canMove);
+		});
+		Assert.Equal(0, TouchFleet.Unload(game, player, game.turn, middle, [new(troops[2], middle, second)]));
+	}
+
+	[Fact]
 	public void RosterSeparatesSpentMovesFromOrdersAndInjuries() {
 		var worker = Spawn("Worker");
 		var soldier = Spawn();

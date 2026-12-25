@@ -329,6 +329,8 @@ public partial class Game {
 		new TouchUnitMenu(this, CurrentlySelectedUnit.location, [CurrentlySelectedUnit]).Open(position);
 	}
 
+	internal void CenterTouchFleet(Tile tile) => mapView.centerCameraOnTile(tile);
+
 	internal void CenterTouchUnit() => mapView.OnCenterCameraOnUnit();
 
 	internal void StartTouchMove(MapUnit unit) {

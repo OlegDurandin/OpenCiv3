@@ -107,6 +107,12 @@ public partial class TouchRosterMenu : TouchListMenu {
 			CloseAndDelete();
 			TouchForcesMenu.OpenArmies(game, active, Offset);
 		});
+		if (units.Any(u => u.IsWaterUnit())) {
+			Command(footer, Tr("Convoys"), () => {
+				CloseAndDelete();
+				TouchForcesMenu.OpenFleet(game, active, Offset);
+			});
+		}
 		BuildRows(units.Length, RowWidth, RowHeight, CreateRow);
 	}
 

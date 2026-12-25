@@ -44,7 +44,7 @@ internal static class TouchForces {
 
 	// A fortified defender can enlist. Never silently interrupt a route,
 	// worker job, patrol or automation to make a unit available.
-	private static bool Available(MapUnit unit) =>
+	internal static bool Available(MapUnit unit) =>
 		unit.movementPoints.canMove && !unit.IsLoaded() && !unit.IsOnSentry && !unit.onAirSuperiority
 		&& !unit.isAutomated && unit.WorkerJob == null && !(unit.path?.PathLength() > 0);
 
