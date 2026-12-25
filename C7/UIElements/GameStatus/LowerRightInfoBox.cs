@@ -10,6 +10,9 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 	private ILogger log = LogManager.ForContext<LowerRightInfoBox>();
 
 	public Game game { get; set; }
+	private readonly TouchStatusRefresh touchStatus = TouchUI.Enabled ? new() : null;
+
+	internal void InvalidateStatus() => touchStatus?.Invalidate();
 
 	private const int fontSize = 12;
 	private const float offsetUnitThumbnailX = 14;
@@ -262,10 +265,13 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 		if (Engine.IsEditorHint())
 			return;
 
-		// Update our information each time we're drawn, just like the tile and
-		// city scenes.
 		EngineStorage.ReadGameData((GameData gD) => {
+			if (touchStatus != null && !IsVisibleInTree()) {
+				touchStatus.Invalidate();
+				return;
+			}
 			Player player = gD.GetFirstHumanPlayer();
+			if (touchStatus != null && !touchStatus.ShouldRefresh(player, gD.turn, delta)) return;
 
 			// Gold per turn and turn indicator.
 			{

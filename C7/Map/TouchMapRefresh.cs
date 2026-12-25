@@ -18,6 +18,7 @@ internal sealed class TouchMapRefresh {
 	internal int CityRevision { get; private set; }
 
 	internal void Invalidate() => remaining = cityRemaining = 0;
+	internal void InvalidateCity() => cityRemaining = 0;
 
 	// A tied defender never replaces the first. Only skip identical
 	// garrison comparisons after selection and animation priority checks.
@@ -33,7 +34,9 @@ internal sealed class TouchMapRefresh {
 		// Moving the camera changes positions, not city yields. Keep the
 		// fallback independent of panning so a long gesture can't starve it.
 		cityRemaining -= delta;
-		if (cityRemaining <= 0 || terrain != next || city || showingCity) {
+		bool cityChanged = city != showingCity;
+		bool updateCities = cityRemaining <= 0 || terrain != next || cityChanged;
+		if (updateCities) {
 			CityRevision++;
 			cityRemaining = 0.5;
 		}
@@ -53,8 +56,10 @@ internal sealed class TouchMapRefresh {
 			active.Clear();
 			active.UnionWith(visible);
 		}
-		bool assignments = city || showingCity;
-		bool fog = moved || sight || assignments || inspected != inspection || repaint;
+		// Clear the old assignment overlay once on exit. Moving a citizen
+		// changes the yields but doesn't change the city's field of view.
+		bool assignments = cityChanged || (city && (updateCities || repaint || sight));
+		bool fog = sight || cityChanged || inspected != inspection || repaint;
 		inspection = inspected;
 		showingCity = city;
 		return new(moved, repaint || sight, fog, assignments);

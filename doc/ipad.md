@@ -70,6 +70,8 @@ Rules-only BIQs without a playable map are unsupported. Back up any edited files
 
 ## iPad power and redraw checks
 
+The iPad status panel updates when the treasury, research, government, empire size or turn changes. Moving a citizen refreshes yields and status on the next draw. Changes without dedicated events are picked up every half second. Check that switching cities updates the visible area and closing the city removes the assignment overlay.
+
 On iPad, **Preferences → Game → Battery saver (30 FPS)** is on by default. During a game it limits active play to 30 FPS and drops to 15 FPS after three quiet seconds. Touch, Pencil hover, keyboard input, camera movement, queued animations and AI turns restore the active limit. Turn the option off for the original active limit and 30 FPS at rest. Changes apply immediately and persist across games. A lower project cap is preserved. Leaving the game restores the original limit.
 
 The minimap reuses its image and texture. New discoveries and turn changes trigger an immediate scan. Terrain changes without a UI notification can take up to half a second to appear. The main map reuses the visible tile list and retains terrain and fog draw commands between changes. Unit and route layers continue updating every frame.

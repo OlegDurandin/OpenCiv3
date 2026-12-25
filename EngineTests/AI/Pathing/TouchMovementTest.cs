@@ -324,6 +324,8 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		for (int x = 2; x <= 5; x++) Assert.Equal(first, Tick(x));
 		Assert.True(Tick(6) > first);
 		int entered = Tick(6, true);
+		Assert.Equal(entered, Tick(6, true));
+		refresh.InvalidateCity();
 		Assert.True(Tick(6, true) > entered);
 		int back = Tick(6);
 		Assert.Equal(back, Tick(7));
@@ -332,6 +334,50 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		int turn = refresh.CityRevision;
 		refresh.Invalidate();
 		Assert.True(Tick(7) > turn);
+	}
+
+	[Fact]
+	public void IdleCityRetainsFogAndAssignmentsUntilChangesOrExit() {
+		var refresh = new TouchMapRefresh();
+		var window = new TouchMapRefresh.Window(1, 1, 20, 20, 30, false);
+		TouchMapRefresh.Changes Tick(bool city = true, double delta = .01) =>
+			refresh.Update(window, game, player, false, null, city, delta);
+		Tick(false);
+		Assert.Equal(new TouchMapRefresh.Changes(false, false, true, true), Tick());
+		Assert.Equal(default, Tick());
+		refresh.InvalidateCity();
+		Assert.Equal(new TouchMapRefresh.Changes(false, false, false, true), Tick());
+		Assert.Equal(default, Tick());
+		refresh.Invalidate();
+		Assert.Equal(new TouchMapRefresh.Changes(false, true, true, true), Tick());
+		window = window with { Left = -1 };
+		Assert.True(Tick().Assignments);
+		Assert.True(Tick(delta: .6).Assignments);
+		Assert.Equal(new TouchMapRefresh.Changes(false, false, true, true), Tick(false));
+		Assert.Equal(default, Tick(false));
+	}
+
+	[Fact]
+	public void EmpireStatusRespondsToChangesAndPeriodicallyPicksUpUnsignalledYields() {
+		var refresh = new TouchStatusRefresh();
+		bool Tick(double elapsed = .01) => refresh.ShouldRefresh(player, game.turn, elapsed);
+		Assert.True(Tick());
+		Assert.False(Tick(.3));
+		Assert.True(Tick(.21));
+		player.gold++;
+		Assert.True(Tick());
+		player.scienceRate++;
+		Assert.True(Tick());
+		player.beakers++;
+		Assert.True(Tick());
+		Spawn();
+		Assert.True(Tick());
+		game.turn++;
+		Assert.True(Tick());
+		Assert.False(Tick());
+		refresh.Invalidate();
+		Assert.True(Tick());
+		Assert.False(Tick());
 	}
 
 	[Fact]

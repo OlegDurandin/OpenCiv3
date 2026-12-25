@@ -54,7 +54,17 @@ public partial class MapView : Node2D {
 	internal LooseView.TileWindow TouchWindow { get; private set; }
 	private LooseView terrainView, fogOfWarView, tileAssignmentView;
 
-	internal void InvalidateTerrain() => touchRefresh?.Invalidate();
+	internal void InvalidateTerrain() {
+		if (touchRefresh == null) return;
+		touchRefresh.Invalidate();
+		lowerRightInfoBox?.InvalidateStatus();
+	}
+
+	internal void InvalidateCity() {
+		if (touchRefresh == null) return;
+		touchRefresh.InvalidateCity();
+		lowerRightInfoBox?.InvalidateStatus();
+	}
 	internal int CityRevision => touchRefresh.CityRevision;
 
 	public ViewMode ViewMode { get; private set; } = ViewMode.Game;
@@ -126,10 +136,13 @@ public partial class MapView : Node2D {
 	}
 
 	private void OnCityScreenEntered(ParameterWrapper<City> city) {
+		// Adjacent cities can share the same visible window.
+		InvalidateTerrain();
 		ViewMode = ViewMode.CityScreen;
 		lastInspectedCity = city.Value;
 	}
 	private void OnCityScreenExited(ParameterWrapper<City> city) {
+		InvalidateCity();
 		ViewMode = ViewMode.Game;
 		lastInspectedCity = city.Value;
 	}

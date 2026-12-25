@@ -286,6 +286,7 @@ public partial class CityScreen : Control {
 
 	private void RefreshCity(GameData game, City city) {
 		if (lastInspectedCity != city || !Visible) return;
+		mapView.InvalidateCity();
 		city.RecalculateCitizenMoods(game);
 		RenderPopHeads(city);
 		RenderFoodDetails(city);

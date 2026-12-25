@@ -38,6 +38,7 @@
     <Compile Include="../C7/UIElements/TouchForces.cs" Link="UIElements/TouchForces.cs" />
     <Compile Include="../C7/UIElements/TouchFleet.cs" Link="UIElements/TouchFleet.cs" />
     <Compile Include="../C7/UIElements/TouchFramePacing.cs" Link="UIElements/TouchFramePacing.cs" />
+    <Compile Include="../C7/UIElements/GameStatus/TouchStatusRefresh.cs" Link="UIElements/GameStatus/TouchStatusRefresh.cs" />
     <Compile Include="../C7/UIElements/TouchTurnInbox.cs" Link="UIElements/TouchTurnInbox.cs" />
     <Compile Include="../C7/UIElements/TouchMiniMap.cs" Link="UIElements/TouchMiniMap.cs" />
     <Compile Include="../C7/UIElements/TouchAtlas.cs" Link="UIElements/TouchAtlas.cs" />
