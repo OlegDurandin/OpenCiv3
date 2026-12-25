@@ -725,20 +725,46 @@ namespace C7GameData {
 		}
 
 		public List<Government> GetAvailableGovernments(GameData gameData) {
-			List<Government> result = new();
-			foreach (Government g in gameData.governments) {
-				// You can't deliberately switch into the transition type, you
-				// have to switch from one non-transitional type to another.
-				if (g.transitionType) {
-					continue;
-				}
+			var known = gameData.governments.FindAll(g => !g.transitionType && HasTech(g.prerequisiteTech));
+			// Don't offer a government that would immediately collapse again.
+			// Scenarios without a stable alternative still need a working picker.
+			var stable = known.FindAll(g => !WarWeariness.WouldRevolt(this, g));
+			return stable.Count > 0 ? stable : known;
+		}
 
-				if (this.HasTech(g.prerequisiteTech)) {
+		internal bool BeginRevolution(GameData game, bool duringSettlement = false) {
+			var anarchy = game.governments.Find(g => g.transitionType);
+			if (anarchy == null || government == null || government.transitionType || cities.Count == 0)
+				return false;
+			if (!duringSettlement && !GetAvailableGovernments(game).Any(g => g != government))
+				return false;
 
-					result.Add(g);
-				}
-			}
-			return result;
+			// Empire size is measured under the outgoing government. A collapse
+			// during settlement already loses the current round of production.
+			int duration = GetTurnsOfAnarchyForTransition(game);
+			inAnarchyUntilTurn = game.turn + duration - (duringSettlement ? 1 : 0);
+			government = anarchy;
+			// TurnHandling refreshes the economy and settles moods immediately
+			// after war weariness. Mid-turn changes need their own preview.
+			if (!duringSettlement)
+				RefreshGovernmentEffects(game);
+			return true;
+		}
+
+		internal bool AdoptGovernment(GameData game, Government next) {
+			if (government?.transitionType != true || game.turn < inAnarchyUntilTurn
+					|| !GetAvailableGovernments(game).Contains(next))
+				return false;
+
+			government = next;
+			// Keep the end date for the AI's revolution cooldown.
+			RefreshGovernmentEffects(game);
+			return true;
+		}
+
+		private void RefreshGovernmentEffects(GameData game) {
+			DoCorruptionCalculations(game);
+			RecalculateCitizenMoods(game);
 		}
 
 		public bool HasTech(ID techId) {

@@ -235,12 +235,8 @@ namespace C7Engine {
 
 		public override void process() {
 			GameData gD = EngineStorage.gameData;
-			Government transitionGovt = gD.governments.Find(x => x.transitionType);
-			player.government = transitionGovt;
-			player.inAnarchyUntilTurn = gD.turn + player.GetTurnsOfAnarchyForTransition(gD);
-
-			// Update the domestic advisor once we know how long the anarchy is.
-			new MsgUpdateUiAfterDomesticChange().send();
+			if (player.BeginRevolution(gD))
+				new MsgUpdateUiAfterDomesticChange().send();
 		}
 	}
 
@@ -254,7 +250,7 @@ namespace C7Engine {
 		}
 
 		public override void process() {
-			player.government = government;
+			player.AdoptGovernment(EngineStorage.gameData, government);
 		}
 	}
 

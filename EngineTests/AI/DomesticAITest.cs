@@ -325,6 +325,81 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.Same(monarchy, ai.government);
 	}
 
+	[Fact]
+	public void PlayerRevolutionSurvivesReloadAndRejectsDuplicateOrPrematureOrders() {
+		UnlockGovernments();
+		ai.isHuman = true;
+		ai.civilization.traits.Add(Civilization.Trait.Religious);
+		game.turn = 20;
+		var original = ai.government;
+		var republic = game.governments.Single(g => g.name == "Republic");
+		new SelectGovernmentMsg(ai, republic).process();
+		Assert.Same(original, ai.government);
+		new StartGovernmentTransitionMsg(ai).process();
+		Assert.True(ai.government.transitionType);
+		Assert.Equal(22, ai.inAnarchyUntilTurn);
+		Assert.Equal(0, capital.CurrentProductionYield().useful);
+		game.turn++;
+		new StartGovernmentTransitionMsg(ai).process();
+		new SelectGovernmentMsg(ai, republic).process();
+		Assert.True(ai.government.transitionType);
+		Assert.Equal(22, ai.inAnarchyUntilTurn);
+
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var ruler = loaded.GetPlayer(ai.id);
+		Assert.Equal(22, ruler.inAnarchyUntilTurn);
+		loaded.turn = 22;
+		var next = loaded.governments.Single(g => g.name == "Republic");
+		new SelectGovernmentMsg(ruler, loaded.governments.First(g => !ruler.HasTech(g.prerequisiteTech))).process();
+		new SelectGovernmentMsg(ruler, ruler.government).process();
+		Assert.True(ruler.government.transitionType);
+		var city = ruler.cities.First();
+		city.corruption = -1;
+		new SelectGovernmentMsg(ruler, next).process();
+		Assert.Same(next, ruler.government);
+		Assert.True(city.corruption >= 0);
+		Assert.True(city.CurrentProductionYield().useful > 0);
+		Assert.Equal(22, ruler.inAnarchyUntilTurn);
+	}
+
+	[Fact]
+	public void ExhaustedFrontBlocksFragileGovernmentUntilPeace() {
+		UnlockGovernments();
+		var republic = game.governments.Single(g => g.name == "Republic");
+		republic.warWeariness = 2;
+		StartWar();
+		var enemy = game.players.Single(p => p.isHuman);
+		ai.playerRelationships[enemy.id].warWearinessPoints = 91;
+		Assert.True(ai.BeginRevolution(game));
+		game.turn = ai.inAnarchyUntilTurn;
+		Assert.DoesNotContain(republic, ai.GetAvailableGovernments(game));
+		Assert.False(ai.AdoptGovernment(game, republic));
+		PlayerRelationship.SignPeaceAfterWar(ai, enemy, game);
+		Assert.True(ai.AdoptGovernment(game, republic));
+	}
+
+	[Fact]
+	public void RevolutionRefreshesLuxuryHappinessWithoutSettlingAnExtraTurn() {
+		UnlockGovernments();
+		ai.scienceRate = ai.taxRate = 0;
+		ai.luxuryRate = 10;
+		game.gameDifficulty.NumberOfCitizensBornContent = 1;
+		var worker = capital.residents.First(r => r.IsLaborer);
+		ai.RecalculateCitizenMoods(game);
+		Assert.Equal(CityResident.Mood.Happy, worker.mood);
+		Assert.True(ai.BeginRevolution(game));
+		Assert.Equal(CityResident.Mood.Content, worker.mood);
+		game.turn = ai.inAnarchyUntilTurn;
+		capital.isInCivilDisorder = true;
+		capital.turnsInCivilDisorder = 2;
+		Assert.True(ai.AdoptGovernment(game, game.governments.Single(g => g.name == "Republic")));
+		Assert.Equal(CityResident.Mood.Happy, worker.mood);
+		Assert.True(capital.isInCivilDisorder);
+		Assert.Equal(2, capital.turnsInCivilDisorder);
+		Assert.Equal(500, ai.gold);
+	}
+
 	private void UnlockGovernments() {
 		foreach (var g in game.governments.Where(g => g.name is "Republic" or "Monarchy"))
 			ai.knownTechs.Add(g.prerequisiteTech);

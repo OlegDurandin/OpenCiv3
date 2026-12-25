@@ -165,7 +165,8 @@ public class WarWearinessTest {
 		OurRelationship.warWearinessPoints = 92;
 		WarWeariness.AccumulateTurn(us, gameData);
 		Assert.Same(anarchy, us.government);
-		int end = gameData.turn + 2;
+		// The collapse already consumes this settlement, leaving one more.
+		int end = gameData.turn + 1;
 		Assert.Equal(end, us.inAnarchyUntilTurn);
 		++gameData.turn;
 		WarWeariness.AccumulateTurn(us, gameData);

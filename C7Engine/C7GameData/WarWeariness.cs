@@ -63,10 +63,7 @@ public static class WarWeariness {
 
 		// High-weariness governments collapse at the third level on any
 		// single front. Use the normal transition timer and government picker.
-		if (player.cities.Count > 0 && WouldRevolt(player, player.government)
-				&& gameData.governments.Find(g => g.transitionType) is Government anarchy) {
-			player.inAnarchyUntilTurn = gameData.turn + player.GetTurnsOfAnarchyForTransition(gameData);
-			player.government = anarchy;
+		if (WouldRevolt(player, player.government) && player.BeginRevolution(gameData, duringSettlement: true)) {
 			if (player.isHuman)
 				new MsgShowTemporaryPopup(player.id, Translation.Tr("War weariness has brought down our government!"), player.cities[0].location).send();
 		}
