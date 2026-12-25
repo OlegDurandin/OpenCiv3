@@ -17,6 +17,7 @@ using static Localization;
 
 public class GotoInfo {
 	public Tile destinationTile = null;
+	public Tile firstStop;
 	public int moveCost = -1;
 	public TilePath path = null;
 	public HashSet<System.Numerics.Vector2> pathCoords;
@@ -1988,7 +1989,7 @@ public partial class Game : Node {
 				result.path = touchRange?.Matches(unit) == true ? touchRange.PathTo(tile) : null;
 				result.path ??= PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, tile, unit);
 				result.moveCost =
-					result.path.PathCost(unit.owner, unit.location, unit.MaxMovementPoints(), unit.movementPoints.remaining, unit);
+					result.path.PathCost(unit.owner, unit.location, unit.MaxMovementPoints(), unit.movementPoints.remaining, unit, out result.firstStop);
 				result.pathCoords = result.path.GetPathCoords();
 
 				// If we couldn't path onto the tile, but the tile is next to us and
@@ -2004,7 +2005,7 @@ public partial class Game : Node {
 
 					result.path = new TilePath(tile, pathQueue);
 					result.moveCost = result.path.PathCost(unit.owner, unit.location, unit.MaxMovementPoints(),
-						unit.movementPoints.remaining, unit);
+						unit.movementPoints.remaining, unit, out result.firstStop);
 					result.pathCoords = result.path.GetPathCoords();
 
 					// If we couldn't enter this tile without a war declaration,

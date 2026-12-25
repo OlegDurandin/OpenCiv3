@@ -10,6 +10,9 @@ public partial class Game {
 	private PanelContainer orderBar;
 	private Label orderHint;
 	private Button orderConfirm;
+	private UnitButtons orderButtons;
+	private BackBufferCopy routeLens;
+	private ColorRect lensImage;
 	private MapUnit orderUnit;
 	private Tile orderOrigin;
 	private Tile orderTarget;
@@ -35,12 +38,14 @@ public partial class Game {
 	}
 
 	private void DragTouchOrder(Vector2 position) {
+		if (!mapGesture.IsRouting) routeLens?.Hide();
 		if (dragUnit != CurrentlySelectedUnit || !CanDragUnit(dragUnit) || dragUnit.location != dragOrigin) {
 			mapGesture.Cancel();
 			CancelTouchOrder();
 			return;
 		}
 		var tile = PositionToTile(position);
+		if (mapGesture.IsRouting) UpdateRouteLens(position);
 		if (!Tile.IsTileValid(tile) || tile == dragOrigin) {
 			if (!mapGesture.IsRouting) CancelTouchOrder();
 			else if (lastTile != null) {
@@ -51,6 +56,49 @@ public partial class Game {
 		}
 		if (tile != lastTile)
 			PreviewTouchOrder(tile, confirmRepeatedTap: false);
+	}
+
+	// Copy only the patch under the finger, before the HUD is drawn. No
+	// texture readback or second map viewport is needed during a drag.
+	private void UpdateRouteLens(Vector2 point) {
+		if (routeLens == null) {
+			routeLens = new BackBufferCopy { Name = "RouteLens", CopyMode = BackBufferCopy.CopyModeEnum.Rect };
+			var layer = GetNode("CanvasLayer");
+			layer.AddChild(routeLens);
+			layer.MoveChild(routeLens, 0);
+			lensImage = new ColorRect {
+				Size = new Vector2(164, 112), MouseFilter = Control.MouseFilterEnum.Ignore,
+				Material = new ShaderMaterial { Shader = new Shader { Code = """
+					shader_type canvas_item;
+					uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
+					uniform vec2 focus;
+					uniform vec2 span;
+					void fragment() {
+						vec2 offset = UV - 0.5;
+						vec2 edge = (0.5 - abs(offset)) * vec2(164.0, 112.0);
+						float inset = min(edge.x, edge.y);
+						vec3 paper = vec3(1.0, 0.90, 0.62);
+						vec3 ink = vec3(0.23, 0.16, 0.08);
+						vec3 rgb = texture(screen, focus + offset * span).rgb;
+						if (inset < 4.0) rgb = inset < 1.0 || inset > 3.0 ? ink : paper;
+						float radius = length(offset * vec2(164.0, 112.0));
+						if (radius > 5.0 && radius < 9.0) rgb = abs(radius - 7.0) < 1.0 ? paper : ink;
+						COLOR = vec4(rgb, 1.0);
+					}
+					""" } }
+			};
+			routeLens.AddChild(lensImage);
+		}
+		var viewport = GetViewport().GetVisibleRect().Size;
+		var source = lensImage.Size / 1.7f;
+		routeLens.Rect = new Rect2(point - source / 2, source).Grow(2);
+		var shader = (ShaderMaterial)lensImage.Material;
+		shader.SetShaderParameter("focus", point / viewport);
+		shader.SetShaderParameter("span", source / viewport);
+		float y = point.Y - lensImage.Size.Y - 48;
+		lensImage.Position = new Vector2(Mathf.Clamp(point.X - lensImage.Size.X / 2, 8, viewport.X - lensImage.Size.X - 8),
+			y < 8 ? point.Y + 56 : y);
+		routeLens.Show();
 	}
 
 	internal void BeginGroupMove(GroupMove group) {
@@ -71,14 +119,16 @@ public partial class Game {
 		frame.SetContentMarginAll(5);
 		orderBar.AddThemeStyleboxOverride("panel", frame);
 		GetNode("CanvasLayer/Control").AddChild(orderBar);
-		orderBar.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+		orderButtons = GetNode<UnitButtons>("CanvasLayer/Control/UnitButtons");
+		orderBar.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
 		orderBar.GrowHorizontal = Control.GrowDirection.Both;
-		orderBar.Position += new Vector2(0, 6);
+		orderBar.GrowVertical = Control.GrowDirection.Begin;
+		orderBar.Position -= new Vector2(0, 14);
 		var row = new HBoxContainer();
 		row.AddThemeConstantOverride("separation", 8);
 		orderBar.AddChild(row);
 		orderHint = new Label {
-			CustomMinimumSize = new Vector2(246, 44),
+			CustomMinimumSize = new Vector2(252, 48),
 			VerticalAlignment = VerticalAlignment.Center,
 			HorizontalAlignment = HorizontalAlignment.Center,
 			TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
@@ -89,7 +139,7 @@ public partial class Game {
 
 		Button AddOrderButton(string text, string fill, System.Action action) {
 			var button = new Button {
-				Text = text, CustomMinimumSize = new Vector2(112, 46),
+				Text = text, CustomMinimumSize = new Vector2(112, 50),
 				FocusMode = Control.FocusModeEnum.None
 			};
 			var style = new StyleBoxFlat { BgColor = new Color(fill), BorderColor = new Color("644d29") };
@@ -98,13 +148,18 @@ public partial class Game {
 			button.AddThemeStyleboxOverride("normal", style);
 			button.AddThemeStyleboxOverride("hover", style);
 			button.AddThemeStyleboxOverride("pressed", new StyleBoxFlat { BgColor = new Color("49351f") });
+			button.AddThemeStyleboxOverride("disabled", new StyleBoxFlat { BgColor = new Color("dfd1af") });
+			foreach (string state in new[] { "font_color", "font_hover_color", "font_pressed_color" })
+				button.AddThemeColorOverride(state, new Color("fff7de"));
+			button.AddThemeColorOverride("font_disabled_color", new Color("6b5b40"));
 			button.AddThemeFontSizeOverride("font_size", 16);
 			button.Pressed += action;
 			row.AddChild(button);
 			return button;
 		}
 
-		AddOrderButton(Tr("Cancel"), "80502d", CancelTouchOrder);
+		var cancel = AddOrderButton(Tr("Cancel"), "80502d", CancelTouchOrder);
+		row.MoveChild(cancel, 0);
 		orderConfirm = AddOrderButton("", "285e4c", ConfirmTouchOrder);
 	}
 
@@ -115,8 +170,9 @@ public partial class Game {
 		orderTarget = target;
 		string title = orderGroup == null ? orderUnit.GetDisplayName() : TrFormat("Move together ({0})", orderGroup.Count);
 		orderHint.Text = (opponent ?? title) + "\n" + hint;
-		orderConfirm.Text = confirm ?? "";
-		orderConfirm.Visible = target != null;
+		orderConfirm.Text = confirm ?? Tr(bombardInfo == null ? "Move" : "Confirm");
+		orderConfirm.Disabled = target == null;
+		orderButtons.SetTargeting(true);
 		orderBar.Show();
 		orderBar.ResetSize();
 	}
@@ -127,13 +183,16 @@ public partial class Game {
 		&& orderUnit.CanBeActive() && CurrentState == GameState.PlayerTurn && !HasVisibleModal();
 
 	private void ClearTouchOrder() {
+		routeLens?.Hide();
 		orderBar?.Hide();
+		orderButtons?.SetTargeting(false);
 		orderUnit = null;
 		orderGroup = null;
 		orderTarget = orderOrigin = null;
 	}
 
 	private void CancelTouchOrder() {
+		routeLens?.Hide();
 		SetGotoMode(false);
 		setBombard(null);
 		if (orderUnit != null) ClearTouchOrder();
@@ -165,7 +224,9 @@ public partial class Game {
 			CancelTouchOrder();
 			return;
 		}
-		if (confirmRepeatedTap && tile == orderTarget) {
+		// Repeated taps may refine an attack or mission, never fire it.
+		if (confirmRepeatedTap && tile == orderTarget && bombardInfo == null
+				&& gotoInfo?.intent is Intent.MoveFreely or Intent.Load or Intent.Unload) {
 			ConfirmTouchOrder();
 			return;
 		}
@@ -186,7 +247,7 @@ public partial class Game {
 			var path = GetTouchRange()?.PathTo(tile) ?? orderGroup.Plan(tile);
 			gotoInfo = new GotoInfo {
 				destinationTile = tile, path = path, pathCoords = path.GetPathCoords(),
-				intent = Intent.MoveFreely, moveCost = orderGroup.Turns(path)
+				intent = Intent.MoveFreely, moveCost = orderGroup.Turns(path, out var stop), firstStop = stop
 			};
 		} else {
 			gotoInfo = GetGotoInfo(tile);

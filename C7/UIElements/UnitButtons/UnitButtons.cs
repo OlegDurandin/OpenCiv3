@@ -37,6 +37,7 @@ public partial class UnitButtons : VBoxContainer {
 	private Vector2 contact;
 	private bool dragged;
 	private MapUnit displayedUnit;
+	private bool targeting;
 	private nint pencilHover;
 
 	// The iPad host reports hover only. It never injects a tap, changes the
@@ -275,7 +276,13 @@ public partial class UnitButtons : VBoxContainer {
 
 	private void OnNoMoreAutoselectableUnits() {
 		EndHold();
+		displayedUnit = null;
 		this.Visible = false;
+	}
+
+	internal void SetTargeting(bool active) {
+		targeting = active;
+		Visible = !active && displayedUnit?.CanBeActive() == true;
 	}
 
 	private void OnNewUnitSelected(ParameterWrapper<MapUnit> wrappedMapUnit) {
@@ -335,7 +342,7 @@ public partial class UnitButtons : VBoxContainer {
 			}
 		}
 
-		this.Visible = true;
+		this.Visible = !targeting;
 	}
 
 	private string WorkerHint(MapUnit unit, Terraform job, string title) {

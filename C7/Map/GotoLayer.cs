@@ -114,6 +114,14 @@ public class GotoLayer : LooseLayer {
 				from = to;
 			}
 		}
+		// Mark the last step payable this turn along the actual planned route.
+		if (TouchUI.Enabled && info.moveCost > 1 && info.firstStop != null && info.firstStop != info.destinationTile
+				&& centers.TryGetValue(info.firstStop, out var stop)) {
+			float scale = 1f / looseView.mapView.cameraZoom;
+			looseView.DrawCircle(stop, 10 * scale, new Color("382a13"));
+			looseView.DrawCircle(stop, 8 * scale, new Color("ffe593"));
+			looseView.DrawCircle(stop, 4 * scale, new Color("382a13"));
+		}
 		if (centers.TryGetValue(info.destinationTile, out var target)) {
 			bool hideCost = info.moveCost < 0 || (attack && info.path?.PathLength() == 1);
 			DrawStaticGoToCursor(looseView, target, hideCost ? 0 : info.moveCost, hideCost);

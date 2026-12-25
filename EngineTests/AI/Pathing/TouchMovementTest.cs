@@ -48,7 +48,8 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.True(range.Contains(middle));
 		Assert.False(range.Contains(goal));
 		var route = group.Plan(goal);
-		Assert.Equal(2, group.Turns(route));
+		Assert.Equal(2, group.Turns(route, out var stop));
+		Assert.Same(middle, stop);
 		Assert.True(await group.Execute(player, route));
 		Assert.Equal(middle, warrior.location);
 		Assert.Equal(middle, worker.location);
@@ -77,7 +78,8 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		fast.movementPoints.reset(5);
 		var group = new GroupMove([fast, slow]);
 		var route = group.Plan(goal);
-		Assert.Equal(2, group.Turns(route));
+		Assert.Equal(2, group.Turns(route, out var stop));
+		Assert.Same(middle, stop);
 		Assert.True(await group.Execute(player, route));
 		Assert.Equal(middle, fast.location);
 		Assert.Equal(middle, slow.location);
@@ -200,6 +202,10 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	public void LastFractionAllowsOneStepButNeitherFogNorAnotherStep() {
 		var unit = Spawn();
 		unit.movementPoints.reset(1f / 3);
+		var route = new TilePath(goal, new([middle, goal]));
+		Assert.Equal(2, route.PathCost(player, start, 1, unit.movementPoints.remaining, unit, out var stop));
+		Assert.Same(middle, stop);
+		Assert.Equal(2, route.PathLength());
 		var range = new MovementRange(unit);
 		Assert.True(range.Contains(middle));
 		Assert.False(range.Contains(start));
@@ -220,6 +226,8 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		middle.overlays.Add(improvement);
 		var range = new MovementRange(unit);
 		Assert.Equal(new[] { middle, goal }, range.PathTo(goal).path.ToArray());
+		Assert.Equal(1, range.PathTo(goal).PathCost(player, start, 1, 1, unit, out var stop));
+		Assert.Same(goal, stop);
 		Assert.False(range.Contains(start));
 		Assert.Equal(1, unit.movementPoints.remaining);
 		Assert.False(unit.IsBusy());

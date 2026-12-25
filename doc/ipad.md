@@ -78,13 +78,13 @@ Hold an order icon for half a second, then slide across the icons to compare ord
 
 Worker previews show the estimated work time and the tile's food, shields and commerce per turn before and after the improvement. These are tile yields under current conditions. They exclude one-time rewards and city-wide changes such as trade connections. The preview warns when an improvement replaces another or uses up the workers. Orders with unknown scripted effects show the work time only.
 
-With a unit selected, tap an empty or enemy tile to preview the route and travel time. Use **Goto** first for a friendly occupied tile or city. Tap another tile to adjust the destination. Tap the target again or use the action button to commit. Bombardment and air missions also wait for confirmation. **Cancel** or a half-second hold on the map clears the preview. You can also tap the moving unit's starting tile to cancel its route preview.
+With a unit selected, tap an empty or enemy tile to preview the route and travel time. Use **Goto** first for a friendly occupied tile or city. Tap another tile to adjust the destination. On longer routes a gold ring marks the end of the current turn. Tap the target again for ordinary movement, boarding or unloading, or use the action button in the bottom bar. Attacks, bombardment and air missions require the action button. **Cancel** or a half-second hold on the map clears the preview. You can also tap the moving unit's starting tile to cancel its route preview.
 
 Turquoise outlines show explored tiles reachable this turn by ordinary movement. Hold the selected unit for a third of a second and drag to preview a route, including onto a friendly stack. Releasing leaves the order pending. Drag back to the starting tile to cancel.
 
-Red outlines mark adjacent targets you can attack. Amber outlines mark attacks that require declaring war. Tap a target to see the first defender, remaining health and the estimated chance of winning that fight. A retreat counts as a loss for the retreating side. More defenders may still hold the tile after a victory. Tap **Attack** or tap the same target again to proceed. A declaration of war still requires its own confirmation.
+Red outlines mark adjacent targets you can attack. Amber outlines mark attacks that require declaring war. Tap a target to see the first defender, remaining health and the estimated chance of winning that fight. A retreat counts as a loss for the retreating side. More defenders may still hold the tile after a victory. Tap **Attack** to proceed. A declaration of war still requires its own confirmation.
 
-While dragging a route, keep your finger near an edge to scroll the map. Moving closer to the edge speeds it up. Move back towards the middle to stop scrolling and fine-tune the destination. Release to leave the preview on screen.
+A magnifier shows the map under your finger while you drag a route. Keep your finger near an edge to scroll the map. Moving closer to the edge speeds it up. Move back towards the middle to stop scrolling and fine-tune the destination. Release to leave the preview on screen.
 
 Double-tap a friendly city to open it. Drag immediately to pan and pinch to zoom without confirming a move. Outside targeting mode, hold for half a second and release to open the context menu or inspect a tile.
 
