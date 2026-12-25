@@ -389,6 +389,12 @@ public partial class TouchUnitMenu : RightClickMenu {
 				if (PrepareOrder()) TouchForcesMenu.OpenWorks(game, tile, group.Length > 0 ? group : units.ToArray());
 			}).CustomMinimumSize = new Vector2(0, 48);
 		}
+		if (TouchUI.Enabled && leaveCity == null && units.Any(u =>
+				TouchAir.Ready(game.controller, u, UnitAction.Rebase) || TouchAir.Ready(game.controller, u, UnitAction.Bombing))) {
+			AddItem(Tr("Air orders") + "   ›", () => {
+				if (PrepareOrder()) TouchForcesMenu.OpenAir(game, tile, units.ToArray());
+			}).CustomMinimumSize = new Vector2(0, 48);
+		}
 		if (TouchUI.Enabled && leaveCity == null && TouchBattle.Targets(game.controller, tile, units).Any()) {
 			AddItem(Tr("Battle orders") + "   ›", () => {
 				var group = toggles.Where(p => p.Value.ButtonPressed).Select(p => p.Key).ToArray();

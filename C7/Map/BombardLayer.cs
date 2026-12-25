@@ -36,6 +36,14 @@ public class BombardLayer : LooseLayer {
 
 	public override void drawObject(LooseView looseView, GameData gameData, Tile tile, Vector2 tileCenter) {
 		var bombardInfo = looseView.mapView.game.bombardInfo;
+		// Keep air destinations in view after panning away from the source base.
+		if (bombardInfo?.FlightTargets is { } targets) {
+			if (targets.Contains(tile)) {
+				drawBombardTile(looseView, tileCenter);
+				if (bombardInfo.Flight?.Target == tile) drawTargetBombardTile(looseView, tileCenter);
+			}
+			return;
+		}
 		if (bombardInfo == null || bombardInfo.bombardingUnit.location != tile)
 			return;
 

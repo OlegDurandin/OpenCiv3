@@ -113,6 +113,18 @@ public partial class Game {
 		SetGotoMode(true);
 	}
 
+	internal void BeginAirOrder(TouchAir.Wing wing) {
+		if (!TouchUI.Enabled || !CanInspectMap || wing.Owner != controller || wing.Turn != EngineStorage.gameData.turn
+				|| wing.Selection.Length == 0 || wing.Selection.Any(u => u.location != wing.From || !TouchAir.Ready(controller, u, wing.Mission))) return;
+		SelectUnit(wing.Selection[0]);
+		setBombard(wing.Selection[0], wing.Mission);
+		bombardInfo.Wing = wing;
+		// Cache highlights for this preview only. A tap and execution both recheck the actual target.
+		bombardInfo.FlightTargets = (wing.Mission == UnitAction.Rebase ? MapUnit.AirBases(controller)
+			: wing.From.GetTilesWithinTileSquare(bombardInfo.Range)).Where(wing.CanTarget).ToHashSet();
+		ShowTouchOrder(Tr("Choose a target"), opponent: $"{MissionName()} · {wing.Selection.Length}");
+	}
+
 	private void CreateOrderBar() {
 		orderBar = new PanelContainer { Name = "TouchOrderBar", Visible = false };
 		var frame = new StyleBoxFlat {
@@ -221,7 +233,13 @@ public partial class Game {
 			new MsgMoveGroup(controller, group, move.path).send();
 		else if (move?.destinationTile == target)
 			ResolveMovement(move);
-		else if (mission?.mouseTile == target)
+		else if (mission?.Wing is { } wing && mission.Flight is { } flight && flight.Target == target) {
+			var summary = Tr("Used: {0}/{1} · Lost: {2}");
+			new ActionToEngineMsg(async () => {
+				var result = await wing.Execute(EngineStorage.gameData, flight);
+				new MsgShowTemporaryPopup(wing.Owner.id, string.Format(summary, result.used, flight.Planes.Length, result.lost), target).send();
+			}).send();
+		} else if (mission?.mouseTile == target && mission.Wing == null)
 			ResolveMission(mission, target);
 	}
 
@@ -240,7 +258,15 @@ public partial class Game {
 		}
 		if (bombardInfo != null) {
 			bombardInfo.mouseTile = tile;
-			if (bombardInfo.CanTarget(tile))
+			if (bombardInfo.Wing is { } wing) {
+				bombardInfo.Flight = wing.Preview(tile);
+				if (bombardInfo.Flight is { } plan) {
+					string where = tile.cityAtTile?.name ?? $"({tile.XCoordinate}, {tile.YCoordinate})";
+					string airAction = Tr(wing.Mission == UnitAction.Rebase ? "Rebase" : "Bombing");
+					string hint = plan.Enemy == null ? where : $"{TrName(plan.Enemy.civilization.name)} · {where}";
+					ShowTouchOrder(hint, airAction, tile, TrFormat("Aircraft: {0}/{1}", plan.Planes.Length, wing.Selection.Length));
+				} else ShowTouchOrder(Tr("Invalid target"), opponent: MissionName());
+			} else if (bombardInfo.CanTarget(tile))
 				ShowTouchOrder(MissionName(), Tr("Confirm"), tile);
 			else
 				ShowTouchOrder(Tr("Invalid target"));

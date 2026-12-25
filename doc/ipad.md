@@ -70,7 +70,9 @@ Rules-only BIQs without a playable map are unsupported. Back up any edited files
 
 ## Touch controls
 
-- In negotiations tap gold on either side to enter or edit a payment. Clear and apply to remove it. Per-turn amounts show the full commitment. Compare offers keeps a snapshot of incoming terms or the first bid before a counteroffer. Save terms replaces the snapshot for this negotiation. Restoring it never sends an offer.
+Open **Air orders** in a stack with ready aircraft. Pick a mission and tap aircraft to include or exclude them. Tap **Target**, then a highlighted square. Check the aircraft count before confirming. Rebasing uses available spaces at another base. Bombing requires visible enemy units or cities already at war. A second tap never launches a mission.
+
+In negotiations tap gold on either side to enter or edit a payment. Clear and apply to remove it. Per-turn amounts show the full commitment. Compare offers keeps a snapshot of incoming terms or the first bid before a counteroffer. Save terms replaces the snapshot for this negotiation. Restoring it never sends an offer.
 
 In the city screen, hold a worked tile for about a third of a second. Drag to a free tile to compare food, production and commerce. A food deficit is flagged in red. Release on the highlighted tile to move that particular resident and switch to manual assignment. Release over the source, an occupied tile or outside the map to cancel. A quick horizontal swipe still switches cities.
 

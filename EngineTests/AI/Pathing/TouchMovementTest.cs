@@ -160,6 +160,44 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.Same(where, worker.location);
 	}
 
+	[Fact]
+	public async Task AirOrdersRespectCarrierSlotsAndRecheckReservations() {
+		var planes = new[] { Spawn("Bomber"), Spawn("Fighter") };
+		var carrier = game.SpawnUnit(player, Spawn("Carrier").unitType, goal);
+		carrier.unitType.capacity = 1;
+		var wing = new TouchAir.Wing(player, game.turn, start, UnitAction.Rebase, planes);
+		Assert.Null(wing.Preview(start));
+		var plan = wing.Preview(goal);
+		Assert.Same(planes[0], Assert.Single(plan.Planes));
+		Assert.Equal(1, (await wing.Execute(game, plan)).used);
+		Assert.True(planes[0].IsLoadedIn(carrier));
+		Assert.Same(start, planes[1].location);
+		Assert.Null(wing.Preview(goal));
+		Assert.Equal(0, (await wing.Execute(game, plan)).used);
+	}
+
+	[Fact]
+	public async Task AirOrdersRecheckFogPeaceAndTurnBeforeBombing() {
+		var planes = new[] { Spawn("Bomber"), Spawn("Bomber") };
+		var wing = new TouchAir.Wing(player, game.turn, start, UnitAction.Bombing, planes);
+		var unit = Spawn().unitType;
+		var guard = game.SpawnUnit(game.players.First(p => !p.isHuman && !p.isBarbarians), unit, middle);
+		player.tileKnowledge.activeTiles.Add(middle);
+		Assert.Null(wing.Preview(middle));
+		guard.RemoveFromPlay();
+		guard = game.SpawnUnit(game.players.First(p => p.isBarbarians), unit, middle);
+		guard.hitPointsRemaining = 3;
+		var plan = wing.Preview(middle);
+		Assert.Equal(2, plan.Planes.Length);
+		player.tileKnowledge.activeTiles.Remove(middle);
+		Assert.Equal(0, (await wing.Execute(game, plan)).used);
+		player.tileKnowledge.activeTiles.Add(middle);
+		Assert.Equal(0, (await (wing with { Turn = game.turn - 1 }).Execute(game, plan)).used);
+		Assert.All(planes, plane => Assert.False(plane.hasAttackedThisTurn));
+		Assert.InRange((await wing.Execute(game, plan)).used, 1, 2);
+		Assert.True(planes[0].hasAttackedThisTurn);
+	}
+
 	private MapUnit Spawn(string name = "Warrior") {
 		game.SpawnUnit(player, game.unitPrototypes.First(p => p.name == name), start);
 		var unit = player.units.Last();

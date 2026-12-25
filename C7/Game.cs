@@ -81,6 +81,10 @@ public class BombardInfo {
 	// range; only the bases, or the square under the mouse, are marked.
 	public bool OutlinesRange => mission is not (UnitAction.Rebase or UnitAction.Airlift) && !bombardingUnit.unitType.icbm;
 
+	internal TouchAir.Wing Wing { get; set; }
+	internal TouchAir.Plan Flight { get; set; }
+	internal HashSet<Tile> FlightTargets { get; set; }
+
 	public bool CanTarget(Tile tile) => mission switch {
 		UnitAction.Bombard or UnitAction.Bombing => bombardingUnit.CanBombardTile(tile),
 		UnitAction.PrecisionBombing => bombardingUnit.CanPrecisionBombTile(tile),

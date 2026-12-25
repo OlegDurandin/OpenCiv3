@@ -4278,3 +4278,24 @@ msgstr "Применить"
 
 msgid "Remove"
 msgstr "Убрать"
+
+msgid "Rebase"
+msgstr "Перебазировать"
+
+msgid "Bombing"
+msgstr "Бомбить"
+
+msgid "Air orders"
+msgstr "Авиация"
+
+msgid "Aircraft: {0}/{1}"
+msgstr "Самолётов в вылете — {0} из {1}"
+
+msgid "Flight range: {0}"
+msgstr "Дальность полёта — {0}"
+
+msgid "Target"
+msgstr "Цель"
+
+msgid "Choose a target"
+msgstr "Укажите цель"
