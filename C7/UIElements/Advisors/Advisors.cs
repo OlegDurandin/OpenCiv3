@@ -25,6 +25,19 @@ public partial class Advisors : CenterContainer {
 		Hide();
 	}
 
+	internal bool RestoringReport { get; private set; }
+	internal event System.Action<City, System.Action> CityRequested;
+	internal event System.Action<UnitPrototype> UnitsRequested;
+
+	internal void VisitCity(City city) => CityRequested?.Invoke(city, RestoreReport);
+	internal void VisitUnits(UnitPrototype type) => UnitsRequested?.Invoke(type);
+
+	private void RestoreReport() {
+		RestoringReport = true;
+		try { ShowLatestAdvisor(); }
+		finally { RestoringReport = false; }
+	}
+
 	internal void AddSwitcher(Control parent) {
 		var tabs = new[] {
 			(C7Action.ShowDomesticAdvisor, "Domestic Advisor"),

@@ -7,10 +7,13 @@ using static Localization;
 
 // Snapshot the values while the advisor holds the game data lock. Sorting
 // afterwards only touches the displayed rows, never the player's lists.
-internal static class TouchAdvisorReport {
-	private record Row(string Name, string Left, string Right, int LeftValue, int RightValue);
+internal partial class TouchAdvisorReport : Panel {
+	private record Row(string Name, string Left, string Right, int LeftValue, int RightValue, System.Action Open);
+	private int column;
+	private bool reverse;
+	private ScrollContainer body;
 
-	internal static void Trade(Control parent, Label advice, GameData data, Player player) {
+	internal static void Trade(Advisors host, Control parent, Label advice, GameData data, Player player) {
 		var trade = data.GetTradeNetwork();
 		var rows = new List<Row>();
 		foreach (var city in player.cities) {
@@ -19,40 +22,47 @@ internal static class TouchAdvisorReport {
 				.Select(r => TrName(r.Key.Name)).OrderBy(n => n).ToArray();
 			var strategic = Names(ResourceCategory.STRATEGIC);
 			var luxuries = Names(ResourceCategory.LUXURY);
-			rows.Add(new(city.name, string.Join(", ", strategic), string.Join(", ", luxuries), strategic.Length, luxuries.Length));
+			rows.Add(new(city.name, string.Join(", ", strategic), string.Join(", ", luxuries), strategic.Length, luxuries.Length, () => host.VisitCity(city)));
 		}
-		advice.Text = Tr("Resources available to each city. Tap a column to sort by count.");
-		Draw(parent, Tr("City"), Tr("Strategic Resources"), Tr("Luxury Resources"), rows, 0);
+		advice.Text = Localization.Tr("Resources available to each city. Tap a column to sort by count.");
+		ShowRows(host, parent, Localization.Tr("City"), Localization.Tr("Strategic Resources"), Localization.Tr("Luxury Resources"), rows, 0);
 	}
 
-	internal static void Cultural(Control parent, Label advice, Player player) {
+	internal static void Cultural(Advisors host, Control parent, Label advice, Player player) {
 		var rows = new List<Row>();
 		foreach (var city in player.cities) {
 			int culture = city.GetCulture(), rate = city.GetCulturePerTurn();
 			long threshold = (long)System.Math.Pow(10, city.GetBorderExpansionLevel());
-			rows.Add(new(city.name, $"{culture} / {threshold}", rate.ToString("+0;-0;0"), culture, rate));
+			rows.Add(new(city.name, $"{culture} / {threshold}", rate.ToString("+0;-0;0"), culture, rate, () => host.VisitCity(city)));
 		}
 		advice.Text = TrFormat("Culture {0} (+{1})", CultureFlip.TotalCulture(player), rows.Sum(r => r.RightValue));
-		Draw(parent, Tr("City"), Tr("Culture / next border"), Tr("Per turn"), rows, 1);
+		ShowRows(host, parent, Localization.Tr("City"), Localization.Tr("Culture / next border"), Localization.Tr("Per turn"), rows, 1);
 	}
 
-	internal static void Military(Control parent, Player player, int total, int allowed) {
+	internal static void Military(Advisors host, Control parent, Player player, int total, int allowed) {
 		var rows = player.units.Where(u => TouchRoster.Listed(player, u)).GroupBy(u => u.unitType)
 			.Select(group => {
 				int count = group.Count(), ready = group.Count(TouchRoster.Ready);
-				return new Row(TrName(group.Key.name), count.ToString(), ready.ToString(), count, ready);
+				return new Row(TrName(group.Key.name), count.ToString(), ready.ToString(), count, ready, () => host.VisitUnits(group.Key));
 			}).ToList();
-		Draw(parent, Tr("Unit type"), Tr("In the field"), Tr("Ready for orders"), rows, 1,
+		ShowRows(host, parent, Localization.Tr("Unit type"), Localization.Tr("In the field"), Localization.Tr("Ready for orders"), rows, 1,
 			TrFormat("Units for support: {0}   ·   Free support: {1}", total, allowed));
 	}
 
-	private static void Draw(Control parent, string first, string second, string third, List<Row> rows,
+	private static void ShowRows(Advisors host, Control parent, string first, string second, string third, List<Row> rows,
 			int initial, string footer = null) {
-		if (parent.GetNodeOrNull<Panel>("AdvisorReport") is { } old) {
+		int offset = 0;
+		bool descending = initial != 0;
+		if (parent.GetNodeOrNull<TouchAdvisorReport>("AdvisorReport") is { } old) {
+			if (host.RestoringReport) {
+				initial = old.column;
+				descending = old.reverse;
+				offset = old.body.ScrollVertical;
+			}
 			parent.RemoveChild(old);
 			old.QueueFree();
 		}
-		var paper = new Panel { Name = "AdvisorReport", Position = new(32, 82), Size = new(752, 614) };
+		var paper = new TouchAdvisorReport { Name = "AdvisorReport", Position = new(32, 82), Size = new(752, 614) };
 		var edge = new StyleBoxFlat { BgColor = new("fff1d2"), BorderColor = new("846338") };
 		edge.SetBorderWidthAll(2);
 		paper.AddThemeStyleboxOverride("panel", edge);
@@ -61,6 +71,7 @@ internal static class TouchAdvisorReport {
 			Position = new(8, 64), Size = new(736, footer == null ? 540 : 496),
 			HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
 		};
+		paper.body = scroll;
 		paper.AddChild(scroll);
 		var list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
 		list.AddThemeConstantOverride("separation", 1);
@@ -69,8 +80,9 @@ internal static class TouchAdvisorReport {
 		string[] titles = [first, second, third];
 		var buttons = new Button[3];
 		int current = initial;
-		bool descending = initial != 0;
 		void Sort() {
+			paper.column = current;
+			paper.reverse = descending;
 			for (int i = 0; i < buttons.Length; i++)
 				buttons[i].Text = titles[i] + (i == current ? descending ? "  ↓" : "  ↑" : "");
 			foreach (var child in list.GetChildren()) {
@@ -84,18 +96,28 @@ internal static class TouchAdvisorReport {
 				var line = new HBoxContainer { CustomMinimumSize = new(0, 46) };
 				line.AddThemeConstantOverride("separation", 8);
 				list.AddChild(line);
+				var link = new Button {
+					Text = row.Name + "  ›", Alignment = HorizontalAlignment.Left, FocusMode = FocusModeEnum.None,
+					CustomMinimumSize = new(widths[0], 46), SizeFlagsVertical = SizeFlags.Fill,
+					AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Pass
+				};
+				link.AddThemeFontSizeOverride("font_size", 16);
+				link.AddThemeColorOverride("font_color", new("075fa1"));
+				link.AddThemeStyleboxOverride("normal", new StyleBoxFlat { BgColor = new("ffefc2"), ContentMarginLeft = 6 });
+				link.Pressed += row.Open;
+				line.AddChild(link);
 				string[] cells = [row.Name, row.Left, row.Right];
-				for (int i = 0; i < cells.Length; i++) {
+				for (int i = 1; i < cells.Length; i++) {
 					var text = new Label {
 						Text = cells[i].Length > 0 ? cells[i] : "—", CustomMinimumSize = new(widths[i], 0),
 						AutowrapMode = TextServer.AutowrapMode.WordSmart, VerticalAlignment = VerticalAlignment.Center,
-						SizeFlagsVertical = Control.SizeFlags.Fill, HorizontalAlignment = i == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Center
+						SizeFlagsVertical = Control.SizeFlags.Fill, HorizontalAlignment = HorizontalAlignment.Center
 					};
 					var stripe = new StyleBoxFlat { BgColor = new(list.GetChildCount() % 2 == 1 ? "f2dfb6" : "fff1d2") };
 					stripe.SetContentMarginAll(6);
 					text.AddThemeStyleboxOverride("normal", stripe);
 					text.AddThemeFontSizeOverride("font_size", 16);
-					text.AddThemeColorOverride("font_color", new(i == 0 ? "155635" : "392610"));
+					text.AddThemeColorOverride("font_color", new("392610"));
 					line.AddChild(text);
 				}
 			}
@@ -121,7 +143,7 @@ internal static class TouchAdvisorReport {
 		}
 		if (rows.Count == 0 || footer != null) {
 			var note = new Label {
-				Text = rows.Count == 0 ? Tr("No entries yet") : footer,
+				Text = rows.Count == 0 ? Localization.Tr("No entries yet") : footer,
 				Position = new(8, rows.Count == 0 ? 92 : 564), Size = new(736, 42),
 				HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
 			};
@@ -129,5 +151,6 @@ internal static class TouchAdvisorReport {
 			paper.AddChild(note);
 		}
 		Sort();
+		if (offset > 0) scroll.SetDeferred(ScrollContainer.PropertyName.ScrollVertical, offset);
 	}
 }

@@ -177,6 +177,8 @@ Double-tap a friendly city to open it. Drag immediately to pan and pinch to zoom
 
 Use **Advisors** in the upper left of an advisor screen to switch between all six reports. Tap column headings in Trade, Culture or Military to change the sort order. Trade lists the strategic resources and luxuries available to each city.
 
+Tap a city name in Domestic, Trade or Culture to manage that city. Closing it returns to the same report and scroll position. Taking command of the garrison takes you to the map. In Military, tap a unit type to list only those units. Tap a unit to inspect it on the map without changing orders. **Back to unit list** restores that list over the report.
+
 On the science screen choose **Research**, **+ Queue** or **Technology help**, then tap a technology. Help leaves the research queue unchanged. A half-second hold opens help from any mode. Technologies already known or from a later era also open help on a tap.
 
 In the Civilopedia, **Alphabet** lists the initials found in the current section. Use **All articles** for the full index and **Sections** for the main categories. Tap the icon or the title to read an entry. Back and forward restore your place in the list.

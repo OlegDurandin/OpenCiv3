@@ -39,7 +39,7 @@ public partial class CulturalAdvisor : Control {
 		EngineStorage.ReadGameData((GameData gameData) => {
 			Player player = gameData.GetFirstHumanPlayer();
 
-			if (TouchUI.Enabled) TouchAdvisorReport.Cultural(background, _dialogBoxLabel, player);
+			if (TouchUI.Enabled) TouchAdvisorReport.Cultural(GetParent<Advisors>(), background, _dialogBoxLabel, player);
 			_advisorHead.Texture = AdvisorHead.GetPopupImage(AdvisorHead.Advisor.Culture, AdvisorHead.Mood.Happy, player.EraIndex());
 		});
 	}

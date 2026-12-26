@@ -342,6 +342,8 @@ public partial class CityScreen : Control {
 		EmitSignal(SignalName.CityScreenEntered, new ParameterWrapper<City>(lastInspectedCity));
 	}
 
+	internal Action ReturnToReport { get; set; }
+
 	private void OnExit() {
 		CancelCityGesture();
 		garrisonMenu?.CloseAndDelete();
@@ -350,6 +352,9 @@ public partial class CityScreen : Control {
 		tileAssignmentLayer.city = null;
 		mapView.centerCameraOnTile(lastInspectedCity.location.neighbors[TileDirection.SOUTH]);
 		EmitSignal(SignalName.CityScreenExited, new ParameterWrapper<City>(lastInspectedCity));
+		var restore = ReturnToReport;
+		ReturnToReport = null;
+		restore?.Invoke();
 	}
 
 	private void RenderStrategicResources(GameData gameData, City city) {
@@ -528,6 +533,7 @@ public partial class CityScreen : Control {
 		var units = GarrisonUnits(city).ToList();
 		if (units.Count == 0 || (unit != null && !units.Contains(unit))) return;
 		if (unit != null && unit.CanBeActive() && !unit.IsOnSentry) {
+			ReturnToReport = null;
 			Hide();
 			mapView.game.SelectUnit(unit);
 			mapView.OnCenterCameraOnUnit();
@@ -540,6 +546,7 @@ public partial class CityScreen : Control {
 		CloseProductionMenu();
 		garrisonMenu = new TouchUnitMenu(mapView.game, city.location, unit == null ? units : [unit], () => {
 			if (!CanCommandGarrison(city)) return false;
+			ReturnToReport = null;
 			Hide();
 			mapView.centerCameraOnTile(city.location);
 			return true;

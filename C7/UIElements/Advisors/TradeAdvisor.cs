@@ -39,7 +39,7 @@ public partial class TradeAdvisor : Control {
 		EngineStorage.ReadGameData((GameData gameData) => {
 			Player player = gameData.GetFirstHumanPlayer();
 
-			if (TouchUI.Enabled) TouchAdvisorReport.Trade(background, _dialogBoxLabel, gameData, player);
+			if (TouchUI.Enabled) TouchAdvisorReport.Trade(GetParent<Advisors>(), background, _dialogBoxLabel, gameData, player);
 			_advisorHead.Texture = AdvisorHead.GetPopupImage(AdvisorHead.Advisor.Trade, AdvisorHead.Mood.Happy, player.EraIndex());
 		});
 	}

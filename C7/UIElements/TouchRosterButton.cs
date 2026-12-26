@@ -178,9 +178,21 @@ public partial class TouchRosterMenu : TouchListMenu {
 		menu.ShowUnits(filter, offset);
 	}
 
-	private TouchRosterMenu(Game game, MapUnit[] units, Filter filter) : base(game) {
+	private readonly Action<MapUnit, Tile, int> inspect;
+
+	internal static void ShowReport(Game game, MapUnit[] units, int offset, Action<MapUnit, Tile, int> inspect) {
+		var menu = new TouchRosterMenu(game, units, Filter.All, inspect);
+		menu.ShowUnits(Filter.All, offset);
+	}
+
+	private TouchRosterMenu(Game game, MapUnit[] units, Filter filter, Action<MapUnit, Tile, int> inspect = null) : base(game) {
+		this.inspect = inspect;
 		this.units = units;
 		active = filter;
+		if (inspect != null) {
+			BuildRows(units.Length, RowWidth, RowHeight, CreateRow);
+			return;
+		}
 		var top = NewBar(0);
 		var bottom = NewBar(1);
 		AddFilter(top, Filter.All, Tr("All"));
@@ -240,7 +252,8 @@ public partial class TouchRosterMenu : TouchListMenu {
 		row.Pressed += () => {
 			if (pressed == null || current != pressed) return;
 			CloseAndDelete();
-			game.VisitRosterUnit(current, origin, active, Offset);
+			if (inspect != null) inspect(current, origin, Offset);
+			else game.VisitRosterUnit(current, origin, active, Offset);
 		};
 
 		return index => {

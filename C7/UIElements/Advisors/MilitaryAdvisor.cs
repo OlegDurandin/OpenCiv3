@@ -59,7 +59,7 @@ public partial class MilitaryAdvisor : Control {
 			if (TouchUI.Enabled) {
 				_advisorHead.Texture = AdvisorHead.GetPopupImage(AdvisorHead.Advisor.Military, AdvisorHead.Mood.Happy, player.EraIndex());
 				_dialogBoxLabel.Text = TrFormat("Unit Support Cost\n{0} gold/turn", unitSupportCost);
-				TouchAdvisorReport.Military(background, player, totalUnits, allowedUnits);
+				TouchAdvisorReport.Military(GetParent<Advisors>(), background, player, totalUnits, allowedUnits);
 				return;
 			}
 			_totalUnitsLabel.SetTextAndCenterLabel(TrFormat("Total Units\n{0}", totalUnits));

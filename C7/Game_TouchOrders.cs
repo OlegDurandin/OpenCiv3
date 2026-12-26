@@ -403,6 +403,40 @@ public partial class Game {
 
 	internal bool CanInspectMap => TouchMapIdle && !mapGesture.HasContacts;
 
+	private void VisitAdvisorCity(City city, System.Action restore) {
+		if (!advisor.Visible || CurrentState != GameState.PlayerTurn || cityScreen.Visible) return;
+		EngineStorage.ReadGameData(data => {
+			if (city.owner != controller || city.location.cityAtTile != city || !controller.cities.Contains(city)) return;
+			advisor.Hide();
+			cityScreen.ReturnToReport = () => {
+				if (CanInspectMap) restore();
+			};
+			ShowCityScreenForCity(data, city);
+		});
+	}
+
+	private void VisitAdvisorUnits(UnitPrototype type) {
+		if (!advisor.Visible || CurrentState != GameState.PlayerTurn || GetTree().HasGroup("touch_order_menu")) return;
+		void ListUnits(int offset) {
+			var units = controller.units.Where(u => u.unitType == type && TouchRoster.Listed(controller, u))
+				.OrderByDescending(TouchRoster.Ready).ToArray();
+			if (units.Length == 0) return;
+			TouchRosterMenu.ShowReport(this, units, offset, (unit, origin, scroll) => {
+				if (!advisor.Visible || CurrentState != GameState.PlayerTurn || !TouchRoster.Listed(controller, unit)
+						|| unit.location != origin || !controller.units.Contains(unit) || !origin.unitsOnTile.Contains(unit)) return;
+				// Look first, even for ready units. Only an explicit order wakes a unit.
+				advisor.Hide();
+				mapView.centerCameraOnTile(origin);
+				new TouchUnitMenu(this, origin, [unit], backToRoster: () => {
+					if (!CanInspectMap) return;
+					advisor.Show();
+					ListUnits(scroll);
+				}).Open(new Vector2(16, GetViewport().GetVisibleRect().Size.Y));
+			});
+		}
+		ListUnits(0);
+	}
+
 	internal void VisitRosterUnit(MapUnit unit, Tile origin, TouchRoster.Filter filter, int offset) {
 		if (!CanInspectMap || !TouchRoster.Listed(controller, unit) || unit.location != origin
 				|| !controller.units.Contains(unit) || !origin.unitsOnTile.Contains(unit)) return;

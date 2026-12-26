@@ -216,6 +216,8 @@ public partial class DomesticAdvisor : Control {
 	}
 
 	public void ShowAdvisor() {
+		var scroll = cityListContainer.GetParent<ScrollContainer>();
+		int offset = TouchUI.Enabled && GetParent<Advisors>().RestoringReport ? scroll.ScrollVertical : 0;
 		Show();
 
 		EngineStorage.ReadGameData((GameData gameData) => {
@@ -278,6 +280,7 @@ public partial class DomesticAdvisor : Control {
 				cityListContainer.AddChild(MakeCityRow(city));
 			}
 		});
+		if (offset > 0) scroll.SetDeferred(ScrollContainer.PropertyName.ScrollVertical, offset);
 	}
 
 	private int CalculateSliderXPos(int sliderRate) {
@@ -319,6 +322,10 @@ public partial class DomesticAdvisor : Control {
 		cityName.ClipText = true;
 		cityName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
 		cityName.Pressed += () => {
+			if (TouchUI.Enabled) {
+				GetParent<Advisors>().VisitCity(city);
+				return;
+			}
 			GetParent<Advisors>().Hide();
 			new MsgShowCityScreen(city).send();
 		};
