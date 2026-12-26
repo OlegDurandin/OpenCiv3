@@ -112,18 +112,8 @@ public class BombardInfo {
 		if (bombardTarget == MapUnit.BombardTarget.None)
 			return false;
 
-		if (bombardTarget == MapUnit.BombardTarget.City) {
-			player = tile.owningCity.owner;
-			return bombarder.IsAtPeaceWith(player);
-		}
-
-		if (bombardTarget == MapUnit.BombardTarget.Unit) {
-			player = tile.unitsOnTile.First().owner;
-			return bombarder.IsAtPeaceWith(player);
-		}
-
-		if (bombardTarget == MapUnit.BombardTarget.Improvement) {
-			player = tile.OwningPlayer();
+		if (bombardTarget is MapUnit.BombardTarget.City or MapUnit.BombardTarget.Unit or MapUnit.BombardTarget.Improvement) {
+			player = bombardingUnit.BombardVictim(tile, bombardTarget);
 			return player != null && player != bombarder && bombarder.IsAtPeaceWith(player);
 		}
 
@@ -1879,16 +1869,12 @@ public partial class Game : Node {
 			return;
 		}
 
-		Action bombard = () => {new MsgBombard(CurrentlySelectedUnit.id, tile).send();};
-
 		EngineStorage.ReadGameData((GameData gameData) => {
-			if (info.RequiresWarDeclaration(tile, out var player)) {
-				MaybeDeclareWar(player, () => {
-					bombard.Invoke();
-				});
-			} else {
-				bombard.Invoke();
-			}
+			var order = new MsgBombard(info.bombardingUnit, tile, info.bombardTarget);
+			if (info.RequiresWarDeclaration(tile, out var player))
+				MaybeDeclareWar(player, () => order.send());
+			else
+				order.send();
 		});
 	}
 

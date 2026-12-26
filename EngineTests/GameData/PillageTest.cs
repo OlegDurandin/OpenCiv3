@@ -83,6 +83,49 @@ public class PillageTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public async System.Threading.Tasks.Task ForeignAirfieldOutsideBordersNeedsWarAndRespectsLockedPeace() {
+		square.overlays.Add(Improvement(AIRFIELD));
+		square.airfieldOwner = enemy.id;
+		var gun = Spawn(human, "Catapult", square.neighbors.Values.First());
+		Assert.Null(square.OwningPlayer());
+		Assert.True(gun.CanBombardTile(square, out var kind));
+		Assert.Same(enemy, gun.BombardVictim(square, kind));
+		await gun.Bombard(square);
+		Assert.False(gun.hasAttackedThisTurn);
+		Assert.True(square.HasAirfield);
+		human.alliance = enemy.alliance = new Alliance(1, "League");
+		Assert.False(gun.CanBombardTile(square));
+	}
+
+	[Fact]
+	public void AQueuedStrikeDoesNotSwitchFromAnArmyToTheRoadUnderIt() {
+		human.DeclareWarOn(enemy, gameData.turn);
+		var gun = Spawn(human, "Catapult", square.neighbors.Values.First());
+		square.overlays.Add(Improvement(ROAD));
+		var soldier = Spawn(enemy, "Infantry", square);
+		Assert.True(gun.CanBombardTile(square, out var kind));
+		Assert.Equal(MapUnit.BombardTarget.Unit, kind);
+		var order = new MsgBombard(gun, square, kind);
+		square.unitsOnTile.Remove(soldier);
+		order.process();
+		Assert.False(gun.hasAttackedThisTurn);
+		Assert.True(square.HasRoad());
+	}
+
+	[Fact]
+	public async System.Threading.Tasks.Task NeutralSoldiersCanBePreviewedButNotHitUntilWarIsDeclared() {
+		var gun = Spawn(human, "Catapult", square.neighbors.Values.First());
+		Spawn(enemy, "Infantry", square);
+		Assert.True(gun.CanBombardTile(square, out var kind));
+		Assert.Same(enemy, gun.BombardVictim(square, kind));
+		await gun.Bombard(square);
+		Assert.False(gun.hasAttackedThisTurn);
+		human.DeclareWarOn(enemy, gameData.turn);
+		await gun.Bombard(square);
+		Assert.True(gun.hasAttackedThisTurn);
+	}
+
+	[Fact]
 	public void LoadedSoldiersAreNeverSeparateBombardmentTargets() {
 		var ship = Spawn(enemy, "Galley", square);
 		var passenger = Spawn(enemy, "Infantry", square);
