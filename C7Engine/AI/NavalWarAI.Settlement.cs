@@ -85,6 +85,78 @@ internal sealed partial class NavalWarAI {
 		return null;
 	}
 
+	// Score both ends of a potential supply line. Only use charted
+	// water, unlocked trading depths and blockades the player can see.
+	internal static int HarborBonus(City city, Building harbor, GameData game) {
+		var owner = city.owner;
+		if (owner.cities.Count < 2 || !city.location.NeighborsOcean()
+				|| city.ActiveBuildings().Any(b => b.allowsWaterTrade)) return 0;
+		var network = game.GetTradeNetwork();
+		bool home = network.ConnectedToCapital(owner, city);
+		var partners = owner.cities.Where(c => c.location.continent != city.location.continent
+			&& network.ConnectedToCapital(owner, c) != home && c.location.NeighborsOcean()).ToList();
+		if (partners.Count == 0) return 0;
+
+		bool sea = game.techs.Any(t => t.EnablesTradeOverSea && owner.HasTech(t.id));
+		bool ocean = game.techs.Any(t => t.EnablesTradeOverOcean && owner.HasTech(t.id));
+		var goals = new Dictionary<Tile, int>();
+		int maximum = 0;
+		foreach (var partner in partners) {
+			int value = partner.ActiveBuildings().Any(b => b.allowsWaterTrade) ? 75
+				: partner.itemBeingProduced is Building { allowsWaterTrade: true } ? 60
+				: harbor.CanProduce(partner, partner.GetAccessibleResources(game)) ? 42 : 0;
+			if (value == 0) continue;
+			maximum = System.Math.Max(maximum, value);
+			foreach (var neighbor in partner.location.neighbors.Values.Where(t => Tile.IsTileValid(t) && t.IsWater()))
+				goals[neighbor] = System.Math.Max(value, goals.GetValueOrDefault(neighbor));
+		}
+		if (maximum == 0) return 0;
+		// A road-connected neighbor can serve the same waters. Check
+		// each basin separately for towns on an isthmus.
+		var covered = owner.cities.Where(c => c != city && c.location.continent == city.location.continent
+				&& network.ConnectedToCity(city, c.location)
+				&& (c.itemBeingProduced is Building { allowsWaterTrade: true }
+					|| c.ActiveBuildings().Any(b => b.allowsWaterTrade)))
+			.SelectMany(c => c.location.neighbors.Values).ToHashSet();
+		var seen = new HashSet<Tile>();
+		bool Reachable(Tile tile) {
+			if (!Tile.IsTileValid(tile) || !owner.HasExploredTile(tile) || !seen.Add(tile)
+					|| !(tile.IsCoast() || (sea && tile.IsSea()) || (ocean && tile.IsOcean()))) return false;
+			if (!owner.tileKnowledge.isActiveTile(tile)) return true;
+			bool Hostile(Player other) => other != null && other != owner && PlayerRelationship.AtWar(owner, other);
+			return !Hostile(tile.OwningPlayer()) && !tile.UnitsVisibleTo(owner).Any(u => Hostile(u.owner));
+		}
+
+		int bonus = 0;
+		var open = new Queue<Tile>();
+		foreach (var start in city.location.neighbors.Values) {
+			if (!Reachable(start)) continue;
+			int basin = 0;
+			bool served = false;
+			open.Enqueue(start);
+			while (open.TryDequeue(out var here)) {
+				served |= covered.Contains(here);
+				basin = System.Math.Max(basin, goals.GetValueOrDefault(here));
+				if (covered.Count == 0 && basin == maximum) return maximum;
+				foreach (var tile in here.neighbors.Values)
+					if (Reachable(tile)) open.Enqueue(tile);
+			}
+			if (!served) bonus = System.Math.Max(bonus, basin);
+		}
+		return bonus;
+	}
+
+	private MapUnit SpareWorker(Tile port, MapUnit ship, Tile site) {
+		if (ship.FreeCapacity() < 3) return null;
+		var worker = port.unitsOnTile.FirstOrDefault(u => u.owner == player && u.unitType.isWorker
+			&& !u.unitType.isSettler && !u.IsLoaded() && !assigned.Contains(u) && u.WorkerJob == null
+			&& u.currentAI is null or WorkerAI { HasNoPlan: true } && u.movementPoints.canMove
+			&& !site.IsImpassableTo(u.unitType) && u.GetTransportsToBoard(port).Contains(ship));
+		if (worker == null) return null;
+		int local = player.units.Count(u => u.unitType.isWorker && !u.IsLoaded() && u.location.continent == port.continent);
+		return local > player.cities.Count(c => c.location.continent == port.continent) ? worker : null;
+	}
+
 	private async Task DispatchSettlers(List<MapUnit> ships) {
 		foreach (var settler in player.units.Where(u => u.unitType.isSettler && !u.IsLoaded()
 			&& u.currentAI == null && !assigned.Contains(u) && u.location.cityAtTile?.owner == player
@@ -109,20 +181,27 @@ internal sealed partial class NavalWarAI {
 				if (ship.location != port || !settler.movementPoints.canMove || !guard.movementPoints.canMove
 					|| !settler.GetTransportsToBoard(port).Contains(ship) || !guard.GetTransportsToBoard(port).Contains(ship))
 					break;
+				var worker = SpareWorker(port, ship, site);
 				settler.settlementTarget = site;
 				guard.BoardTransport(ship);
 				settler.BoardTransport(ship);
-				await SailToSite(ship, settler, guard, path);
+				if (worker != null) {
+					Assign(worker);
+					worker.BoardTransport(ship);
+				}
+				await SailToSite(ship, settler, guard, path, worker);
 				break;
 			}
 		}
 	}
 
-	// Only a reserved settler and its escort are expedition cargo. A blocked
+	// The reserved settler may also have a spare worker aboard. A blocked
 	// route or a newly occupied beach sends both home via TransportTroops.
 	private async Task<bool> ContinueExpedition(MapUnit ship, MapUnit settler, List<MapUnit> cargo) {
 		Tile site = settler.settlementTarget;
-		if (cargo.Count != 2 || cargo.FirstOrDefault(u => u != settler && u.CanDefendOnLand()) is not MapUnit guard
+		var worker = cargo.FirstOrDefault(u => u != settler && u.unitType.isWorker && !u.unitType.isSettler);
+		if (cargo.Count != (worker == null ? 2 : 3)
+			|| cargo.FirstOrDefault(u => u != settler && u != worker && u.CanDefendOnLand()) is not MapUnit guard
 			|| !SettlerLocationAI.OpenCoast(player, site) || site.IsImpassableTo(settler.unitType)
 			|| site.IsImpassableTo(guard.unitType))
 			return false;
@@ -130,11 +209,11 @@ internal sealed partial class NavalWarAI {
 		if (Route(ship, stations) is not TilePath path)
 			return false;
 		assigned.UnionWith(cargo);
-		await SailToSite(ship, settler, guard, path);
+		await SailToSite(ship, settler, guard, path, worker);
 		return true;
 	}
 
-	private async Task SailToSite(MapUnit ship, MapUnit settler, MapUnit guard, TilePath path) {
+	private async Task SailToSite(MapUnit ship, MapUnit settler, MapUnit guard, TilePath path, MapUnit worker) {
 		await Sail(ship, path);
 		Tile site = settler.settlementTarget;
 		if (ship.location != path.destination || !player.tileKnowledge.isActiveTile(site)
@@ -148,7 +227,11 @@ internal sealed partial class NavalWarAI {
 			return;
 		}
 		var direction = ship.location.DirectionTo(site);
-		if (await guard.Move(direction) && guard.location == site && await settler.Move(direction) && settler.location == site)
+		if (await guard.Move(direction) && guard.location == site && await settler.Move(direction) && settler.location == site) {
 			guard.Fortify();
+			if (worker != null && worker.movementPoints.canMove
+					&& worker.CanEnterPeacefully(site, out intent) && intent == MapUnit.Intent.MoveFreely)
+				await worker.Move(direction);
+		}
 	}
 }
