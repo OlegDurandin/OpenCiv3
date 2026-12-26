@@ -635,6 +635,14 @@ public partial class RightClickTileMenu : RightClickMenu {
 		}
 		int unfortifiedCount = playerUnits.Count - fortifiedCount;
 
+		MapUnit renamed = playerUnits.Find(u => u == game.CurrentlySelectedUnit) ?? (playerUnits.Count == 1 ? playerUnits[0] : null);
+		if (renamed != null) {
+			AddItem(Tr("Rename unit"), () => {
+				CloseAndDelete();
+				game.AskUnitName(renamed);
+			});
+		}
+
 		if (fortifiedCount > 1) {
 			AddItem(TrPlural("Wake All ({0} unit)", "Wake All ({0} units)", fortifiedCount), () => ForAll(tile.XCoordinate, tile.YCoordinate, false));
 		}
@@ -649,7 +657,6 @@ public partial class RightClickTileMenu : RightClickMenu {
 					game.ShowCityScreenForCity(gameData, tile.cityAtTile);
 				});
 			});
-			// TODO: Rename city
 			AddTreeSeparator();
 			AddItem(Tr("Change Production"), () => {
 				// Close the first menu before opening the second menu.
@@ -664,6 +671,10 @@ public partial class RightClickTileMenu : RightClickMenu {
 				});
 			});
 			AddCityOrders(tile.cityAtTile);
+			AddItem(Tr("Rename city"), () => {
+				CloseAndDelete();
+				game.AskCityName(tile.cityAtTile);
+			});
 			AddItem(Tr("Abandon City"), () => {
 				this.CloseAndDelete();
 				EngineStorage.ReadGameData((GameData gameData) => {
@@ -801,6 +812,10 @@ public partial class RightClickCityMenu : RightClickMenu {
 				});
 			});
 			AddCityOrders(tile.cityAtTile);
+			AddItem(Tr("Rename city"), () => {
+				CloseAndDelete();
+				game.AskCityName(tile.cityAtTile);
+			});
 			AddItem(Tr("Abandon City"), () => {
 				this.CloseAndDelete();
 				EngineStorage.ReadGameData((GameData gameData) => {

@@ -1,6 +1,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using C7Engine;
 using Godot;
 using Serilog;
@@ -99,7 +100,7 @@ public partial class AudioManager : Node {
 		return 20.0f * (float)(Math.Log10(volume / 100.0f));
 	}
 
-	// TODO: playlists, mixing, transitions
+	// TODO: mixing, transitions
 	// See: https://www.youtube.com/watch?app=desktop&v=07Kyqqg31FI&t=346s
 
 	/*
@@ -157,6 +158,7 @@ public partial class AudioManager : Node {
 		if (stream == null)
 			return;
 
+		playlist = [];
 		if (currentMusicId != AudioStreamPlaybackPolyphonic.InvalidId) {
 			_polyMusicPlayer.Stop(currentMusicId);
 			currentMusicId = AudioStreamPlaybackPolyphonic.InvalidId;
@@ -165,7 +167,53 @@ public partial class AudioManager : Node {
 		currentMusicId = _polyMusicPlayer.Play(stream);
 	}
 
+	// The tracks of a game, played one after another, over and over.
+	private List<string> playlist = [];
+	private int nextTrack;
+
+	private static readonly string[] EraMusic = ["ancient", "middle", "industrial", "modern"];
+
+	/// Plays the music of an era, starting with the player's own culture.
+	/// Does nothing if it is already playing.
+	public void PlayEraMusic(int eraIndex, string cultureGroup) {
+		var tracks = AudioLoader.ListPaths("music." + EraMusic[Math.Clamp(eraIndex, 0, EraMusic.Length - 1)]);
+		// OrderBy keeps the order of the others.
+		List<string> wanted = tracks.OrderBy(t => t.name == cultureGroup ? 0 : 1).Select(t => t.path).ToList();
+		if (wanted.SequenceEqual(playlist))
+			return;
+
+		StopMusic();
+		playlist = wanted;
+		nextTrack = 0;
+		PlayNextTrack();
+	}
+
+	public override void _Process(double delta) {
+		if (playlist.Count > 0 && !_polyMusicPlayer.IsPlaying(currentMusicId))
+			PlayNextTrack();
+	}
+
+	private void PlayNextTrack() {
+		// Drop the tracks this installation doesn't have.
+		while (playlist.Count > 0) {
+			nextTrack %= playlist.Count;
+			AudioStream stream = AudioLoader.LoadFromPath(playlist[nextTrack]);
+			if (stream != null) {
+				if (stream is AudioStreamMP3 mp3) mp3.Loop = false;
+				if (stream is AudioStreamOggVorbis ogg) ogg.Loop = false;
+				currentMusicId = _polyMusicPlayer.Play(stream);
+				if (currentMusicId == AudioStreamPlaybackPolyphonic.InvalidId)
+					playlist = [];
+				nextTrack++;
+				return;
+			}
+			log.Warning("Music track {track} not found", playlist[nextTrack]);
+			playlist.RemoveAt(nextTrack);
+		}
+	}
+
 	public void StopMusic() {
+		playlist = [];
 		if (currentMusicId != AudioStreamPlaybackPolyphonic.InvalidId) {
 			_polyMusicPlayer.Stop(currentMusicId);
 			currentMusicId = AudioStreamPlaybackPolyphonic.InvalidId;

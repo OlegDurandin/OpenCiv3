@@ -201,6 +201,11 @@ return function(civ3_textures)
     crop_region = { 0, 0, 128, 64 },
   }
 
+  -- There is only one set of city pictures so far.
+  c7_textures.cities.extra_data.paths = { "Art/Cities/rMIDEAST.png" }
+  c7_textures.cities.extra_data.wallsPaths = { "Art/Cities/MIDEASTWALL.png" }
+  c7_textures.cities.extra_data.default_style = 1
+
   c7_textures.civ_colors = {}
   for i, hex_color in ipairs(civ_colors) do
     c7_textures.civ_colors["color_" .. (i-1)] = { path = "", hex_color = hex_color }

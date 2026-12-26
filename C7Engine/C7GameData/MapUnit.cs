@@ -993,9 +993,6 @@ namespace C7GameData {
 			}
 			result.AddRange(AvailableAirMissions());
 
-			// Eventually we will have advanced actions too, whose availability will rely on their base actions' availability.
-			// unit.availableActions.Add("rename");
-
 			return result;
 		}
 	}

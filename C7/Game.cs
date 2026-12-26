@@ -294,8 +294,11 @@ public partial class Game : Node {
 	}
 
 	private void InitializeAudio() {
-		GlobalAudio.manager.StopMusic();
-		// TODO: switch to in-game playlist / music logic
+		PlayEraMusic();
+	}
+
+	private void PlayEraMusic() {
+		GlobalAudio.manager.PlayEraMusic(controller.EraIndex(), controller.civilization.cultureGroup?.name);
 	}
 
 	private async Task StartGame() {
@@ -870,6 +873,7 @@ public partial class Game : Node {
 	}
 
 	private void OnPlayerStartTurn() {
+		PlayEraMusic();
 		EngineStorage.ReadGameData((GameData gameData) => {
 			log.Information("Starting player turn");
 			PerformAutosave(gameData);
@@ -1497,6 +1501,13 @@ public partial class Game : Node {
 			&& eventKeyDown.ShiftPressed
 			&& !eventKeyDown.AltPressed) {
 			EmitCleanMapPreferencesSignal();
+			return;
+		}
+
+		// Civ3's Shift+N.
+		if (eventKeyDown.Keycode == Godot.Key.N && eventKeyDown.ShiftPressed && !eventKeyDown.IsCommandOrControlPressed()
+				&& !eventKeyDown.AltPressed && CurrentState == GameState.PlayerTurn && HasCurrentlySelectedUnit() && !HasVisibleModal()) {
+			AskUnitName(CurrentlySelectedUnit);
 			return;
 		}
 

@@ -1111,6 +1111,23 @@ public partial class Game {
 		));
 	}
 
+	internal void AskCityName(City city) {
+		if (city.owner != controller) return;
+		AskName(Tr("Rename the city?"), city.name, Advisor.Culture,
+			name => new MsgRenameCity(city.id, controller.id, name).send());
+	}
+
+	internal void AskUnitName(MapUnit unit) {
+		if (unit == MapUnit.NONE || unit.owner != controller) return;
+		AskName(Tr("Rename the unit?"), Localization.Tr(unit.name), Advisor.Military,
+			name => new MsgRenameUnit(unit.id, controller.id, name).send());
+	}
+
+	private void AskName(string question, string current, Advisor advisor, System.Action<string> rename) {
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new TextInputPopUp(controller.id, question, Tr("Name:"), current, rename, advisor, Mood.Happy)));
+	}
+
 	private void EmitTerrainImprovementReplacementConfirmationSignal(MsgReplaceTerrainImprovementConfirmation msg) {
 		var message = TrFormat("A previous terrain enhancement ({0}) will be replaced \nby this operation. Do you wish to continue?",
 			Tr(msg.terrainImprovement.key.Capitalize()));

@@ -50,6 +50,21 @@ public static class AudioLoader {
 		return audioStream;
 	}
 
+	/// The paths in a table of the audio config by their names, in the order of
+	/// the names. Empty if there is no such table.
+	public static List<(string name, string path)> ListPaths(string configKey) {
+		List<(string name, string path)> result = [];
+		if (GetEntryByPath(configKey) is Table table) {
+			foreach (TablePair pair in table.Pairs) {
+				if (pair.Key.Type == DataType.String && pair.Value.Type == DataType.String) {
+					result.Add((pair.Key.String, pair.Value.String));
+				}
+			}
+		}
+		result.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+		return result;
+	}
+
 	private static object GetEntryByModPath(string configKey) {
 		object current = audioConfig;
 

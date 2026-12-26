@@ -4995,3 +4995,15 @@ msgstr "График"
 
 msgid "Victory conditions"
 msgstr "Условия победы"
+
+msgid "Rename the city?"
+msgstr "Переименовать город?"
+
+msgid "Rename the unit?"
+msgstr "Переименовать юнит?"
+
+msgid "Rename city"
+msgstr "Переименовать город"
+
+msgid "Rename unit"
+msgstr "Переименовать юнит"

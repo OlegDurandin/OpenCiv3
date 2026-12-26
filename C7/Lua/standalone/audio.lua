@@ -14,5 +14,8 @@ return function(civ3_audio)
     return value
   end
 
+  -- We have no music of our own for the game itself yet.
+  oc3_audio.music = {}
+
   return oc3_audio
 end

@@ -117,7 +117,8 @@ public partial class CityPanorama : Popup {
 		var houses = CityArt.Optional($"Art/City View/Miscellaneous/Filler-{culture}.pcx");
 		if (land != null) CityArt.Picture(scene, land, Vector2.Zero, scene.Size);
 		if (land == null || houses == null || houses.GetWidth() < 609 || houses.GetHeight() < 437) {
-			var details = new C7.Map.CityGraphicsDetails(city.SizeLevel() - 1, era, false);
+			var details = new C7.Map.CityGraphicsDetails(city.SizeLevel() - 1, era, false,
+				city.owner.civilization.cultureGroup?.index ?? -1);
 			CityArt.Picture(scene, TextureLoader.Load("cities", details), new(250, 150), new(524, 440))
 				.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
 			return;

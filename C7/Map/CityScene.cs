@@ -8,7 +8,9 @@ public record struct CityGraphicsDetails(
 	// A size rank of 0 is a town, 1 a city, etc.
 	int sizeRank,
 	int eraIndex,
-	bool hasWalls
+	bool hasWalls,
+	// The architecture follows the culture group of the city's owner.
+	int cultureGroup
 );
 
 public partial class CityScene : Node2D {
@@ -102,10 +104,10 @@ public partial class CityScene : Node2D {
 			++result.sizeRank;
 		}
 		result.eraIndex = city.owner.EraIndex();
+		result.cultureGroup = city.owner.civilization.cultureGroup?.index ?? -1;
 		return result;
 	}
 
-	//TODO: Support multiple city flavors and walls.
 	private void ConfigureCityGraphics(CityGraphicsDetails details) {
 		cityTexture = TextureLoader.Load("cities", details);
 
