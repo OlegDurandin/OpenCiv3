@@ -188,6 +188,10 @@ namespace C7GameData {
 		// nuclear missile aimed at one of its cities: the Civilopedia's 75%.
 		public int MissileInterceptChance = 75;
 
+		// Indexed by BLDG.SpaceshipPart. Legacy saves and the default
+		// ruleset have no RULE array and need one of each component.
+		public int[] SpaceshipPartRequirements;
+
 		// Each volcano erupts at least once in this many years (the editor's
 		// Disasters page; 5000 in Conquests).
 		public int EruptionPeriod = 5000;

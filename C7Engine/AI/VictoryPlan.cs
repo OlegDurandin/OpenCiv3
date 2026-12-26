@@ -24,7 +24,7 @@ internal readonly record struct VictoryPlan(VictoryAim Aim, City Focus = null, b
 		// Older saves may store components as buildings.
 		if (rival.spaceshipParts.Count == 0 && !rival.cities.Any(c => c.constructed_buildings.Any(b => b.building.spaceshipPart != null)))
 			return 0;
-		int total = SpaceRace.Parts(game).Count;
+		int total = SpaceRace.PartsNeeded(game);
 		int built = SpaceRace.PartsBuilt(rival, game);
 		if (built == 0 || built * 2 < total || built <= SpaceRace.PartsBuilt(observer, game)
 				|| game.GetKnownRivals(observer).Any(p => p != rival && p.isIncludedInGame && SpaceRace.PartsBuilt(p, game) > built))
@@ -51,11 +51,11 @@ internal readonly record struct VictoryPlan(VictoryAim Aim, City Focus = null, b
 		}
 
 		bool space = rules.AllowSpaceRaceVictory && game.Buildings.Any(b => Apollo(b) && !ChooseProducible.Forbidden(player, b))
-			&& game.Buildings.Any(b => b.spaceshipPart != null);
+			&& game.Buildings.Any(b => SpaceRace.Required(game.rules, b) > 0);
 		if (space && player.OwnsBuilding(Apollo)) {
 			int parts = SpaceRace.PartsBuilt(player, game);
 			if (parts > 0 || !culture.ProtectLead)
-				return new(VictoryAim.Space, null, parts * 2 >= SpaceRace.Parts(game).Count);
+				return new(VictoryAim.Space, null, parts * 2 >= SpaceRace.PartsNeeded(game));
 		}
 		if (culture.ProtectLead)
 			return culture;
@@ -179,8 +179,8 @@ internal readonly record struct VictoryPlan(VictoryAim Aim, City Focus = null, b
 		bool unlocked = player.OwnsBuilding(Apollo);
 		if (!unlocked && player.cities.Any(c => c.itemBeingProduced is Building b && Apollo(b)))
 			return;
-		var projects = game.Buildings.Where(b => (unlocked ? b.spaceshipPart != null && !SpaceRace.HasPart(player, b) : Apollo(b))
-				&& player.HasRequiredTechnology(b) && !ChooseProducible.Forbidden(player, b) && !player.IsProducing(b))
+		var projects = game.Buildings.Where(b => (unlocked ? b.spaceshipPart != null && SpaceRace.CanStartPart(player, b) : Apollo(b))
+				&& player.HasRequiredTechnology(b) && !ChooseProducible.Forbidden(player, b))
 			.OrderByDescending(b => player.ShieldCost(b)).ToList();
 		if (projects.Count == 0)
 			return;
@@ -197,7 +197,8 @@ internal readonly record struct VictoryPlan(VictoryAim Aim, City Focus = null, b
 			if (part == null)
 				continue;
 			city.SetItemBeingProduced(part);
-			projects.Remove(part);
+			if (!unlocked || !SpaceRace.CanStartPart(player, part))
+				projects.Remove(part);
 			if (!unlocked || projects.Count == 0)
 				break;
 		}

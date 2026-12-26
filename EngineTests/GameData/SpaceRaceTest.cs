@@ -63,6 +63,114 @@ public class SpaceRaceTest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	}
 
 	[Fact]
+	public void AiSplitsARepeatedComponentBetweenFactories() {
+		racer.isHuman = false;
+		gameData.rules.SpaceshipPartRequirements = [2];
+		Building part = Assert.Single(Parts);
+		// Even the corrupt town can finish this scenario's inexpensive part.
+		part.shieldCost = 10;
+		foreach (var city in racer.cities) {
+			city.location.Resource = gameData.Resources.Single(r => r.Key == "Aluminum");
+			city.AddUnit(gameData.unitPrototypes.Single(t => t.name == "Infantry"), gameData);
+			city.SetItemBeingProduced(gameData.Inflows.First());
+		}
+		gameData.InvalidateCachedTradeNetwork();
+		Assert.True(VictoryPlan.CanFinishPart(factory, part, gameData));
+		Assert.True(part.CanProduce(factory, factory.GetAccessibleResources(gameData)));
+		VictoryPlan.Evaluate(racer, gameData).ScheduleLaunch(racer, gameData);
+		Assert.Same(part, capital.itemBeingProduced);
+		Assert.Same(part, factory.itemBeingProduced);
+	}
+
+	[Fact]
+	public void PartialShipAndScenarioSurviveNativeAndDesktopSerialization() {
+		gameData.rules.SpaceshipPartRequirements = [3, 0];
+		Building part = Parts.Single();
+		racer.spaceshipParts.AddRange([part.name, part.name]);
+		SaveGame save = SaveGame.FromGameData(gameData);
+		var options = SaveJsonContext.CreateOptions();
+		var json = System.Text.Json.JsonSerializer.SerializeToNode(save, options);
+		var native = System.Text.Json.JsonSerializer.Deserialize<SaveGame>(json, options);
+		var loaded = native.Clone().ToGameData(fixture.behaviors);
+		var player = loaded.GetFirstHumanPlayer();
+
+		Assert.Equal(3, SpaceRace.PartsNeeded(loaded));
+		Assert.Equal(2, SpaceRace.PartsBuilt(player, loaded));
+		Assert.False(SpaceRace.IsComplete(player, loaded));
+	}
+
+
+	[Fact]
+	public void ScenarioCountsReserveSlotsAndLaunchOnlyAfterTheLastCopy() {
+		Building repeated = Parts[0], omitted = Parts[1];
+		gameData.rules.SpaceshipPartRequirements = [2, 0];
+		Assert.Same(repeated, Assert.Single(Parts));
+		Assert.False(CanBuild(factory, omitted));
+		Assert.True(CanBuild(factory, repeated));
+		factory.itemBeingProduced = repeated;
+		Assert.True(CanBuild(capital, repeated));
+		capital.itemBeingProduced = repeated;
+		Assert.False(SpaceRace.CanStartPart(racer, repeated));
+		Assert.True(CanBuild(factory, repeated));
+
+		Produce(factory, repeated);
+
+		Assert.False(gameData.gameOver);
+		Assert.False(SpaceRace.HasPart(racer, repeated));
+		Assert.False(CanBuild(factory, repeated));
+		Assert.True(CanBuild(capital, repeated));
+		var status = new SpaceRaceVictory().Evaluate(racer, gameData);
+		Assert.Equal(1, status.SpaceshipParts);
+		Assert.Equal(2, status.SpaceshipPartsNeeded);
+
+		Produce(capital, repeated);
+
+		Assert.True(gameData.gameOver);
+		Assert.Equal(racer, gameData.winner);
+		Assert.True(SpaceRace.HasPart(racer, repeated));
+		Assert.Equal(2, racer.spaceshipParts.Count);
+		Assert.Equal(2, new SavePlayer(racer).spaceshipParts.Count);
+	}
+
+	[Fact]
+	public void CapitalLossDestroysEvenAPartialSetOfComponents() {
+		gameData.rules.SpaceshipPartRequirements = [3];
+		Produce(factory, Parts.Single());
+		CityInteractions.CaptureCity(rival, capital);
+		Assert.Empty(racer.spaceshipParts);
+		Assert.False(SpaceRace.IsComplete(racer, gameData));
+	}
+
+	[Fact]
+	public void NoShipCannotLaunchOrBecomeAnAiObjective() {
+		gameData.rules.SpaceshipPartRequirements = [0];
+		racer.isHuman = false;
+		Assert.Empty(Parts);
+		Assert.False(SpaceRace.IsComplete(racer, gameData));
+		Assert.NotEqual(VictoryAim.Space, VictoryPlan.Evaluate(racer, gameData).Aim);
+		var victory = new SpaceRaceVictory();
+		Assert.False(victory.HasVictory(victory.Evaluate(racer, gameData)));
+	}
+
+	[Fact]
+	public void SavCountsUsePartIndicesAndAreLimitedByTheScenario() {
+		SaveGame save = new();
+		save.Rules.SpaceshipPartRequirements = [2, 0, 3, 1, 1];
+		save.Buildings = [
+			new() { name = "Capsule", spaceshipPart = 2 },
+			new() { name = "Dock" },
+			new() { name = "Thruster", spaceshipPart = 0 },
+			new() { name = "Unused", spaceshipPart = 1 },
+			new() { name = "Missing", spaceshipPart = 4 },
+			new() { name = "Invalid", spaceshipPart = 3 }
+		];
+		SavePlayer player = new();
+		ImportCiv3.RestoreSpaceshipParts(save, player, [8, 1, 1, -1]);
+		Assert.Equal(["Capsule", "Thruster", "Thruster"], player.spaceshipParts);
+	}
+
+
+	[Fact]
 	public void TheAiResearchesAnIndirectPrerequisiteOfItsLastPart() {
 		racer.isHuman = false;
 		racer.eraCivilopediaName = EraUtils.MODERN_ERA_CVLPD;
