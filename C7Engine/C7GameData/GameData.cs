@@ -410,6 +410,7 @@ namespace C7GameData {
 		}
 
 		internal void RemoveUnit(MapUnit unit) {
+			ScenarioFlags.Drop(this, unit);
 			// The units it carries go down with it.
 			if (Tile.IsTileValid(unit.location) && unit.unitType.capacity > 0) {
 				foreach (MapUnit cargo in unit.location.unitsOnTile.Where(u => u.IsLoadedIn(unit)).ToList()) {

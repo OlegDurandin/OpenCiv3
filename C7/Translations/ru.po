@@ -4455,3 +4455,9 @@ msgstr "Чума"
 
 msgid "{0} lost a citizen to {1}."
 msgstr "{0} теряет одного жителя. Причина — {1}."
+
+msgid "Escort acquired {0}."
+msgstr "Отряд сопровождает объект «{0}»."
+
+msgid "{0} delivered. Gold +{1}, victory points +{2}."
+msgstr "Доставлено — {0}. Золото +{1}, очки победы +{2}."

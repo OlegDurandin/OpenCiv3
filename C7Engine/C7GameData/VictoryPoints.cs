@@ -28,8 +28,7 @@ namespace C7GameData;
 //
 // In a random game each civilization's starting square is a victory location
 // (manual p. 177); a scenario places its own.
-//
-// Not done: the princess and the flags (capture the flag), which also score.
+// ScenarioFlags handles the separate reward for delivering a flag.
 public static class VictoryPoints {
 	private static readonly ILogger log = Log.ForContext(typeof(VictoryPoints));
 
@@ -91,7 +90,7 @@ public static class VictoryPoints {
 		return Coalition.Members(gameData, player).Sum(p => p.victoryPoints);
 	}
 
-	private static void Award(GameData gameData, Player player, int points, string reason) {
+	internal static void Award(GameData gameData, Player player, int points, string reason) {
 		if (player == null || player.isBarbarians || points <= 0) {
 			return;
 		}

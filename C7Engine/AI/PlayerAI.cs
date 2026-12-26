@@ -692,6 +692,15 @@ namespace C7Engine {
 					continue;
 				}
 
+				if (useAiPlanning && ScenarioFlags.Enabled(EngineStorage.gameData)) {
+					if (unit.unitType.isFlag) continue;
+					ScenarioFlags.Visit(EngineStorage.gameData, unit);
+					if (VictoryLocationAI.Deliver(unit, EngineStorage.gameData) is { } delivery) {
+						unit.Wake();
+						unit.currentAI = delivery;
+					}
+				}
+
 				// Don't waste time recalculating behaviors for fortified units.
 				// This means we'll have to unfortify all our units after
 				// interesting events like war declarations, but this seems like

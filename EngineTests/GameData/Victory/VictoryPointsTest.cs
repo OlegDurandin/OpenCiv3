@@ -103,6 +103,88 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.Equal(2, loaded.plague.Occurrences);
 	}
 
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void EscortDeliversOnceAfterReload(bool reverse) {
+		var capital = Found(us, "Home");
+		gameData.victoryConditions.CaptureTheFlag = !reverse;
+		gameData.victoryConditions.ReverseCaptureTheFlag = reverse;
+		gameData.rules.FlagGold = 200;
+		gameData.rules.FlagPoints = 1000;
+		gameData.rules.RespawnFlags = true;
+		var source = EmptyLand();
+		var worker = Unit("Worker");
+		worker.flags.Add(SaveUnitPrototype.Flag.FlagUnit);
+		var flag = gameData.SpawnUnit(us, worker, source);
+		var escort = gameData.SpawnUnit(us, Unit("Warrior"), source);
+		ScenarioFlags.Visit(gameData, escort);
+		Assert.Null(escort.flagOrigin);
+		gameData.rules.CaptureAnyFlag = true;
+		ScenarioFlags.Visit(gameData, escort);
+		Assert.NotNull(escort.flagOrigin);
+		Assert.DoesNotContain(flag, gameData.mapUnits);
+		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var carrier = loaded.GetUnit(escort.id);
+		var owner = carrier.owner;
+		int before = owner.gold;
+		var home = loaded.cities.Single(c => c.id == capital.id).location;
+		carrier.location.unitsOnTile.Remove(carrier);
+		carrier.location = home;
+		home.unitsOnTile.Add(carrier);
+		ScenarioFlags.Visit(loaded, carrier);
+		if (reverse) {
+			Assert.NotNull(carrier.flagOrigin);
+			Assert.Equal(before, owner.gold);
+			home.overlays.Add(loaded.terrainImprovements.Find(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
+			ScenarioFlags.Visit(loaded, carrier);
+		}
+		ScenarioFlags.Visit(loaded, carrier);
+		Assert.Null(carrier.flagOrigin);
+		Assert.Equal(before + 200, owner.gold);
+		Assert.Equal(1000, owner.victoryPoints);
+		Assert.Single(loaded.map.tileAt(source.XCoordinate, source.YCoordinate).unitsOnTile.Where(u => u.unitType.isFlag));
+	}
+
+	[Fact]
+	public async Task AiReturnsTreasureToAnOccupiedCapital() {
+		gameData.victoryConditions.CaptureTheFlag = true;
+		gameData.rules.CaptureAnyFlag = true;
+		var home = Found(rival, "Destination").location;
+		var start = home.neighbors.Values.First(t => t.IsLand() && t.unitsOnTile.Count == 0);
+		var escort = gameData.SpawnUnit(rival, Unit("Warrior"), start);
+		Unit("Worker").flags.Add(SaveUnitPrototype.Flag.FlagUnit);
+		gameData.SpawnUnit(rival, Unit("Worker"), start);
+		gameData.SpawnUnit(rival, Unit("Warrior"), home);
+		ScenarioFlags.Visit(gameData, escort);
+		C7GameData.UnitAI plan = C7Engine.AI.UnitAI.VictoryLocationAI.Deliver(escort, gameData);
+		Assert.NotNull(plan);
+		await plan.PlayTurn(rival, escort);
+		Assert.Equal(home, escort.location);
+		Assert.Null(escort.flagOrigin);
+		Assert.Equal(1000, rival.victoryPoints);
+	}
+
+	[Fact]
+	public void FallenEscortDropsCapturedFlagWithItsOriginalNationality() {
+		gameData.victoryConditions.CaptureTheFlag = true;
+		Found(us, "Home");
+		Found(rival, "Rival");
+		var source = EmptyLand();
+		Unit("Worker").flags.Add(SaveUnitPrototype.Flag.FlagUnit);
+		var flag = gameData.SpawnUnit(rival, Unit("Worker"), source);
+		var escort = gameData.SpawnUnit(us, Unit("Warrior"), source);
+		ScenarioFlags.Surrender(flag, us);
+		ScenarioFlags.Visit(gameData, escort);
+		Assert.Equal(rival.id, escort.flagOrigin.Owner);
+		gameData.RemoveUnit(escort);
+		var dropped = Assert.Single(source.unitsOnTile);
+		Assert.True(dropped.unitType.isFlag);
+		Assert.Equal(rival.id, dropped.flagOrigin.Owner);
+		Assert.Equal(0, us.victoryPoints);
+	}
+
 	private Tile EmptyLand() {
 		return gameData.map.tiles.First(t => t.IsLand() && t.cityAtTile == null && t.unitsOnTile.Count == 0
 			&& gameData.cities.All(c => c.location.DistanceTo(t) >= 4));

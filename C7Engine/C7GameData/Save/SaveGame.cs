@@ -219,7 +219,7 @@ namespace C7GameData.Save {
 				data.victories.Add(new WonderVictory());
 			}
 
-			if (conditions.VictoryLocations) {
+			if (conditions.VictoryLocations || ScenarioFlags.Enabled(data)) {
 				data.victories.Add(new VictoryPointsVictory());
 			}
 
