@@ -69,6 +69,34 @@ internal sealed class TouchAtlas {
 		}
 	}
 
+	internal record Reserve(MapUnit Unit, Tile Origin, UnitPrototype Type, int Health, City City);
+
+	internal static IEnumerable<MapUnit> Guards(Player owner, Tile tile) =>
+		tile.unitsOnTile.Where(u => TouchRoster.Listed(owner, u) && !u.IsLoaded() && u.CanDefendOnLand());
+
+	// Only one ordinary move. Don't pull troops from another town or
+	// cancel an existing assignment to reinforce this one.
+	private static bool CanRelieve(Player owner, City city, MapUnit unit) =>
+		city.owner == owner && city.location.cityAtTile == city && !unit.location.HasCity()
+		&& unit.location.neighbors.ContainsValue(city.location)
+		&& C7Engine.Pathing.GroupMove.Eligible(unit) && !unit.unitType.isWorker
+		&& unit.CanEnterPeacefully(city.location, out var intent) && intent == MapUnit.Intent.MoveFreely;
+
+	internal static Reserve[] Reserves(Player owner, City city) =>
+		city.location.neighbors.Values.Where(Tile.IsTileValid).Distinct()
+			.SelectMany(tile => Guards(owner, tile)).Where(u => CanRelieve(owner, city, u))
+			.OrderByDescending(u => u.DefensiveValue(MapUnit.NONE))
+			.Select(u => new Reserve(u, u.location, u.unitType, u.CombatHitPoints(), city)).ToArray();
+
+	internal static async System.Threading.Tasks.Task<bool> SendReserve(GameData data, Player owner, int turn, Reserve order) {
+		var u = order.Unit;
+		if (data.turn != turn || !owner.units.Contains(u) || !owner.cities.Contains(order.City)
+				|| u.location != order.Origin || u.unitType != order.Type || u.CombatHitPoints() != order.Health
+				|| !Guards(owner, order.Origin).Contains(u) || !CanRelieve(owner, order.City, u)) return false;
+		await u.Move(order.Origin.DirectionTo(order.City.location));
+		return u.location == order.City.location && owner.units.Contains(u);
+	}
+
 	// Proximity, not a path or a promise of an attack this turn. Scan around
 	// visible threats only, regardless of the total number of friendly cities.
 	internal static Threat[] Threats(Player owner) {
@@ -85,8 +113,7 @@ internal sealed class TouchAtlas {
 				foreach (var unit in stack) {
 					if (!(unit.IsLandUnit() && unit.CanAttack()) && unit.unitType.bombardRange < distance) continue;
 					if (!result.TryGetValue(city, out var risk)) {
-						int guards = location.unitsOnTile.Count(u => u.owner == owner && !u.IsLoaded()
-							&& u.hitPointsRemaining > 0 && u.CanDefendOnLand());
+						int guards = Guards(owner, location).Count();
 						risk = new(city, tile, unit.owner, distance, 0, guards);
 					}
 					if (distance < risk.Distance) risk = risk with { Tile = tile, Enemy = unit.owner, Distance = distance };

@@ -407,6 +407,9 @@ public partial class TouchUnitMenu : RightClickMenu {
 			}).CustomMinimumSize = new Vector2(0, 48);
 		}
 		if (leaveCity == null && tile.cityAtTile?.owner == game.controller) {
+			if (TouchUI.Enabled) AddItem(Tr("City defense") + "   ›", () => {
+				if (PrepareOrder()) TouchForcesMenu.OpenDefense(game, tile.cityAtTile);
+			}).CustomMinimumSize = new Vector2(0, 48);
 			AddItem(TrFormat("Zoom to {0}", tile.cityAtTile.name), () => {
 				CloseAndDelete();
 				game.ShowCityScreenForCity(EngineStorage.gameData, tile.cityAtTile);

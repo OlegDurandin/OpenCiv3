@@ -129,6 +129,8 @@ Tap **i** beside the selected unit portrait to inspect its location, orders, hea
 
 Tap the ready count above the minimap to find units anywhere in your civilization. The first number counts units ready for selection. The second counts all units, including passengers, with each army counted once. Filter by readiness, current orders, damage, workers or ships. Tap a ready unit to center the map and select it. Tapping another unit centers the map and opens its card without interrupting orders. **Back to unit list** restores your filter and scroll position.
 
+Open **City defense** from **Map → Threats** or the stack in a friendly city. Review the garrison and fortify selected available defenders. Tap a nearby reserve, then **Send help** to move that unit into the city. Only adjacent, unassigned land defenders outside other cities are offered. The normal movement cost and zone of control rules apply.
+
 In **Units → Group orders**, pick an order for units in the current filter, then select individuals, whole types or all eligible units. **Review** lists the exact recipients before **Apply**. Fortify, sentry (all or enemies only), skip and automate workers use available units. Wake only releases fortified units and sentries, leaving routes, work and automation intact. If any recipient is no longer eligible the entire order is cancelled. Enemy-only sentry is also available in box selection.
 
 In the unit list, **Upgrades** uses the current filter. Tap individual units or a unit type heading. **Within budget** selects affordable upgrades in display order, skipping any that exceed the remaining gold. Check the cost and remaining treasury, then tap **Review → Upgrade**. If the order has become invalid, the whole batch is cancelled before spending any gold.

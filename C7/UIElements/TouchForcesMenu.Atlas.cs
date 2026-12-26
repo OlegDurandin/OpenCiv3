@@ -11,6 +11,62 @@ public partial class TouchForcesMenu {
 		menu.AtlasPages(game.Atlas);
 	}
 
+	internal static void OpenDefense(Game game, City city, bool fromAtlas = false) {
+		if (!TouchUI.Enabled || !game.CanInspectMap || city?.owner != game.controller
+				|| city.location.cityAtTile != city) return;
+		var menu = new TouchForcesMenu(game, TouchRoster.Filter.All, 0);
+		menu.Defense(city, () => {
+			menu.CloseAndDelete();
+			if (fromAtlas) OpenAtlas(game);
+			else if (city.location.cityAtTile == city && city.owner == game.controller) {
+				var units = city.location.unitsOnTile.Where(u => TouchRoster.Listed(game.controller, u) && !u.IsLoaded()).ToList();
+				if (units.Count > 0) new TouchUnitMenu(game, city.location, units).Open(new Vector2(16, 100));
+			}
+		});
+	}
+
+	private void Defense(City city, System.Action back, int offset = 0) {
+		rows.Clear();
+		var tile = city.location;
+		var guards = TouchAtlas.Guards(owner, tile).ToArray();
+		var available = guards.Select(u => TouchSquad.Plan(owner, u, UnitAction.Fortify)).Where(o => o != null).ToArray();
+		var reserves = TouchAtlas.Reserves(owner, city);
+		string heading = city.name + "   ·   " + Tr("City defense");
+		string summary = guards.Length == 0 ? Tr("No defenders") : TrFormat("Defenders: {0}", guards.Length);
+		void Return() => Defense(city, back, offset);
+		if (available.Length > 0) rows.Add(new(TrFormat("Fortify defenders ({0})", available.Length) + "   ›",
+			() => ChooseUnits(city.name + "   ·   " + Tr("Fortify"), available, Return), Heading: true));
+		foreach (var guard in guards) {
+			string status = guard.IsBusy() || guard.IsOnSentry ? StandingOrder(guard).status
+				: guard.movementPoints.canMove ? Tr("Ready") : Tr("No moves left");
+			rows.Add(new(Detail(guard) + "\n" + status, Unit: guard));
+		}
+		rows.Add(new(TrFormat("Nearby reserves: {0}", reserves.Length)));
+		foreach (var order in reserves) {
+			var unit = order.Unit;
+			var defender = unit.Combatant(MapUnit.NONE, CombatRole.Defense);
+			string detail = Detail(unit) + "\n" + TrFormat("Defense: {0}", defender.unitType.defense) + "   →   " + city.name;
+			rows.Add(new(detail, () => {
+				int saved = Offset;
+				rows.Clear();
+				rows.Add(new(detail, Unit: unit));
+				rows.Add(new(Tr("Moving may draw zone of control fire.")));
+				Page(heading + "\n" + summary, () => Defense(city, back, saved), Tr("Send help"), () => {
+					var player = owner;
+					int start = turn;
+					string success = TrFormat("Reinforcements arrived in {0}.", city.name);
+					string failed = Tr("Reinforcements did not arrive.");
+					CloseAndDelete();
+					new ActionToEngineMsg(async () => {
+						bool arrived = await TouchAtlas.SendReserve(EngineStorage.gameData, player, start, order);
+						new MsgShowTemporaryPopup(player.id, arrived ? success : failed, tile).send();
+					}).send();
+				});
+			}, Unit: unit));
+		}
+		Page(heading + "\n" + summary, back, offset: offset);
+	}
+
 	private void AtlasPages(TouchAtlas atlas) {
 		var map = game.TouchMap;
 		var center = map.tileOnScreenAt(EngineStorage.gameData.map, map.getVisibleAreaSize() / 2);
@@ -65,6 +121,11 @@ public partial class TouchForcesMenu {
 							if (units.Count > 0) new TouchUnitMenu(game, city.location, units)
 								.Open(new Vector2(16, GetViewportRect().Size.Y));
 						}, Heading: true));
+						rows.Add(new(Tr("City defense") + "   ›", () => {
+							if (city.owner != owner || city.location.cityAtTile != city) return;
+							Jump(city.location);
+							OpenDefense(game, city, fromAtlas: true);
+						}));
 						string closest = TrFormat("Nearest: {0} · Distance: {1}", TrName(risk.Enemy.civilization.name), risk.Distance);
 						rows.Add(new($"{TrFormat("Enemies nearby: {0}", risk.Count)}   ›\n{closest}", () => Jump(risk.Tile)));
 					}

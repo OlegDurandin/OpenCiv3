@@ -4823,3 +4823,24 @@ msgstr "Атака остановлена после потери."
 
 msgid "Stopped: win chance below 50% or unknown."
 msgstr "Стоп. Шанс победы ниже 50% или неизвестен."
+
+msgid "City defense"
+msgstr "Оборона города"
+
+msgid "Fortify defenders ({0})"
+msgstr "Укрепить защитников ({0})"
+
+msgid "Nearby reserves: {0}"
+msgstr "Подкрепления рядом — {0}"
+
+msgid "Moving may draw zone of control fire."
+msgstr "В пути возможен обстрел из зоны контроля."
+
+msgid "Send help"
+msgstr "Отправить"
+
+msgid "Reinforcements arrived in {0}."
+msgstr "Подкрепление прибыло · {0}"
+
+msgid "Reinforcements did not arrive."
+msgstr "Подкрепление не дошло до города."

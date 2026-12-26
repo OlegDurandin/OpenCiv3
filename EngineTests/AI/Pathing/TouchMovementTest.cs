@@ -214,6 +214,36 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public async Task DefenseOnlyCallsAvailableNearbyFightersAndChecksTheCityAgain() {
+		var city = CityInteractions.BuildCity(middle, player, "Home");
+		var guard = Spawn("Spearman");
+		var watch = Spawn();
+		watch.Sentry(enemyOnly: true);
+		Spawn("Worker");
+		var busy = Spawn();
+		busy.isAutomated = true;
+		CityInteractions.BuildCity(goal, player, "Other");
+		var other = game.SpawnUnit(player, guard.unitType, goal);
+		other.OnBeginTurn();
+		var plan = Assert.Single(TouchAtlas.Reserves(player, city));
+		Assert.Same(guard, plan.Unit);
+		Assert.False(await TouchAtlas.SendReserve(game, player, game.turn + 1, plan));
+		guard.isFortified = true;
+		Assert.False(await TouchAtlas.SendReserve(game, player, game.turn, plan));
+		guard.Wake();
+		var rival = game.players.First(p => p.isBarbarians);
+		city.owner = rival;
+		Assert.False(await TouchAtlas.SendReserve(game, player, game.turn, plan));
+		city.owner = player;
+		Assert.Same(start, guard.location);
+		Assert.True(await TouchAtlas.SendReserve(game, player, game.turn, plan));
+		Assert.Same(guard, Assert.Single(TouchAtlas.Guards(player, middle)));
+		Assert.True(watch.IsOnSentry);
+		Assert.Same(goal, other.location);
+		Assert.False(await TouchAtlas.SendReserve(game, player, game.turn, plan));
+	}
+
+	[Fact]
 	public async Task RoadCrewBuildsMissingLinkAndStopsAtExistingRoad() {
 		var plans = new TouchWorks();
 		var worker = Spawn("Worker");
