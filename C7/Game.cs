@@ -231,8 +231,8 @@ public partial class Game : Node {
 			await StartGame();
 		} catch (Exception ex) {
 			errorOnLoad = true;
-			string message = ex.Message;
-			string[] stack = ex.StackTrace.Split("\r\n");   //for some reason it is returned with \r\n in the string as one line.  let's make it readable!
+			string message = Tr(ex.Message);
+			string[] stack = (ex is QueryCiv3.UnsupportedEditionException) ? [] : ex.StackTrace.Split("\r\n");   //for some reason it is returned with \r\n in the string as one line.  let's make it readable!
 			foreach (string line in stack) {
 				message = message + "\r\n" + line;
 			}
@@ -297,30 +297,33 @@ public partial class Game : Node {
 		Autosave.Perform(gameData, controller, PreferencesSettings.GetAutosaveTurns(), campaignFolder);
 	}
 
+	// When the game loading logic tries to load the PediaIcons file, set the
+	// scenario search path and then use our Civ3MediaPath searching logic to
+	// find the correct version of the file.
+	//
+	// This weird bit of indirection is necessary because the C7GameData project
+	// can't depend on the C7 project without a circular dependency, and the
+	// search logic has a Godot dependency, so it doesn't make sense to live
+	// in the C7GameData project.
+	//
+	// This also helps ensure the weird stateful behavior of the Util class works,
+	// since the search path/mod path is a static global variable - we want to
+	// be sure it is always set properly, so doing it during game creation
+	// is reasonable.
+	internal static string PediaIconsPath(string scenarioSearchPath) {
+		Util.setModPath(scenarioSearchPath);
+		return Util.Civ3MediaPath("Text/PediaIcons.txt");
+	}
+
+	internal static string CivilopediaTextPath(string scenarioSearchPath) {
+		Util.setModPath(scenarioSearchPath);
+		return Util.Civ3MediaPath("Text/Civilopedia.txt");
+	}
+
 	private GameParams CreateGameParams() {
 		return new(GamePaths.DefaultBicPath) {
-			GetPediaIconsPath = (scenarioSearchPath) => {
-				// When the game loading logic tries to load the PediaIcons file, set the
-				// scenario search path and then use our Civ3MediaPath searching logic to
-				// find the correct version of the file.
-				//
-				// This weird bit of indirection is necessary because the C7GameData project
-				// can't depend on the C7 project without a circular dependency, and the
-				// search logic has a Godot dependency, so it doesn't make sense to live
-				// in the C7GameData project.
-				//
-				// This also helps ensure the weird stateful behavior of the Util class works,
-				// since the search path/mod path is a static global variable - we want to
-				// be sure it is always set properly, so doing it during game creation
-				// is reasonable.
-				Util.setModPath(scenarioSearchPath);
-				log.Debug("RelativeModPath ", scenarioSearchPath);
-				return Util.Civ3MediaPath("Text/PediaIcons.txt");
-			},
-			GetCivilopediaTextPath = (scenarioSearchPath) => {
-				Util.setModPath(scenarioSearchPath);
-				return Util.Civ3MediaPath("Text/Civilopedia.txt");
-			},
+			GetPediaIconsPath = PediaIconsPath,
+			GetCivilopediaTextPath = CivilopediaTextPath,
 			GameModeLoader = (config) => {
 				Global.ActivateGameMode(config);
 				return Global.GameMode.behaviors;
@@ -334,7 +337,11 @@ public partial class Game : Node {
 		if (Global.SaveGame != null) {
 			controller = await CreateGame.createGame(Global.SaveGame, options.GameModeLoader, options.RulesetLoader);
 		} else if (Global.LoadGamePath != null) {
-			controller = await CreateGame.createGame(Global.LoadGamePath, options);
+			var loaded = Global.LoadedSave;
+			Global.LoadedSave = null;
+			controller = loaded != null
+				? await CreateGame.createGame(loaded, options.GameModeLoader, options.RulesetLoader)
+				: await CreateGame.createGame(Global.LoadGamePath, options);
 		} else {
 			throw new InvalidOperationException("Save data was not set");
 		}
@@ -475,6 +482,12 @@ public partial class Game : Node {
 					? TrFormat("A great scientist, {0}, has come to our capital!", mGLA.leaderName)
 					: TrFormat("A great leader, {0}, has emerged from our victory!", mGLA.leaderName);
 				TemporaryPopup.Show(this.mapView, this, leaderMessage, mGLA.location);
+				break;
+			case MsgUnitEnslaved mUE:
+				if (mUE.controllerId != this.controller.id) return;
+				if (EngineStorage.gameData.observerMode) return;
+				TemporaryPopup.Show(this.mapView, this,
+					TrFormat("Our {0} has enslaved the enemy, creating a new {1}!", TrName(mUE.captorName), TrName(mUE.slaveName)), mUE.location);
 				break;
 			case MsgCityFlipped mCF:
 				if (mCF.controllerId != this.controller.id) return;

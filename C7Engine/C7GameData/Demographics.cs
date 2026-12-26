@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using C7Engine;
+
+namespace C7GameData;
+
+// The Demographics screen (F11): thirteen measures of a nation with its rank
+// in the world, and the five best cities.
+//
+// What each measure counts was worked out by players:
+// https://civfanatics.com/civ3/strategy/game-mechanics/how-the-demographics-works/
+// (Bamspeedy). Not covered: the wonders and the Literature tech that raise
+// literacy there.
+public static class Demographics {
+	public enum Measure {
+		ApprovalRating,
+		Population,
+		GrossNationalProduct,
+		ManufacturedGoods,
+		LandArea,
+		Literacy,
+		Disease,
+		Pollution,
+		LifeExpectancy,
+		FamilySize,
+		MilitaryService,
+		AnnualIncome,
+		Productivity,
+	}
+
+	public record Entry(Measure Measure, double Value, int Rank);
+
+	public static List<Entry> For(GameData gameData, Player player) {
+		List<Player> nations = gameData.players.Where(p => !p.isBarbarians && !p.defeated).ToList();
+		// One pass over the map serves every nation.
+		ILookup<Player, Tile> land = gameData.map.tiles.Where(t => t.OwningPlayer() != null).ToLookup(t => t.OwningPlayer());
+
+		List<Entry> result = new();
+		foreach (Measure measure in Enum.GetValues<Measure>()) {
+			double ours = ValueOf(gameData, player, measure, land[player]);
+			// Nations with equal values share a rank.
+			int better = nations.Where(p => p != player)
+				.Count(p => Beats(measure, ValueOf(gameData, p, measure, land[p]), ours));
+			result.Add(new Entry(measure, ours, better + 1));
+		}
+		return result;
+	}
+
+	// Sickness and pollution are the only measures where less is better.
+	private static bool Beats(Measure measure, double theirs, double ours) =>
+		measure is Measure.Disease or Measure.Pollution ? theirs < ours : theirs > ours;
+
+	private static double ValueOf(GameData gameData, Player player, Measure measure, IEnumerable<Tile> territory) {
+		List<City> cities = player.cities;
+		int citizens = cities.Sum(c => c.residents.Count);
+		switch (measure) {
+			case Measure.ApprovalRating:
+				return Percent(cities.Sum(c => c.residents.Count(r => r.citizenType.IsDefaultCitizen
+					&& !r.isResisting && r.mood == CityResident.Mood.Happy)), citizens);
+			case Measure.Population:
+				return cities.Sum(c => People(c.residents.Count));
+			case Measure.GrossNationalProduct:
+				return cities.Sum(GrossCommerce);
+			case Measure.ManufacturedGoods:
+				return cities.Sum(c => c.CurrentProductionYield().useful);
+			case Measure.LandArea:
+				// The sea inside our borders counts too.
+				return territory.Count() * 100;
+			case Measure.Literacy:
+				return ShareServed(gameData, player, citizens, b => b.researchBonus > 0);
+			case Measure.Disease:
+				return Percent(territory.Count(t => TropicalDisease.Threatens(player, t)), territory.Count());
+			case Measure.Pollution:
+				return territory.Count(t => t.HasPollution());
+			case Measure.LifeExpectancy:
+				return Math.Clamp(ShareServed(gameData, player, citizens,
+					b => b.doublesCityGrowthRate || b.allowsCitySize2 || b.allowsCitySize3), 20, 99);
+			case Measure.FamilySize:
+				return cities.Count == 0 ? 1 : Math.Max(1, cities.Average(c => c.FoodGrowthPerTurn()) / 2);
+			case Measure.MilitaryService:
+				return citizens == 0 ? 0
+					: 10.0 * player.units.Count(u => u.unitType.attack > 0 || u.unitType.defense > 0) / citizens;
+			case Measure.AnnualIncome:
+				return Math.Max(1, ConnectedResources(gameData, player)) + (HasTradeRoute(gameData, player) ? 1 : 0);
+			case Measure.Productivity:
+				return cities.Sum(c => {
+					CommerceBreakdown commerce = c.CurrentCommerceYieldRaw();
+					return commerce.taxes + commerce.beakers + commerce.happiness
+						+ c.CurrentProductionYield().useful + Math.Max(0, c.FoodGrowthPerTurn());
+				});
+			default:
+				throw new ArgumentOutOfRangeException(nameof(measure));
+		}
+	}
+
+	// The number of people the city screen shows: 10,000 for the first
+	// citizen, 20,000 more for the second and so on.
+	public static int People(int size) => size * (size + 1) / 2 * 10000;
+
+	private static double Percent(double part, double whole) => whole <= 0 ? 0 : 100 * part / whole;
+
+	private static int GrossCommerce(City city) =>
+		city.location.CommerceYield(city).yield
+		+ city.residents.Where(r => r.tileWorked != Tile.NONE).Sum(r => r.tileWorked.CommerceYield(city).yield);
+
+	// The share of citizens living with such buildings, each kind of building
+	// (library, university, research lab) giving an equal part of the whole.
+	private static double ShareServed(GameData gameData, Player player, int citizens, Func<Building, bool> serves) {
+		List<Building> kinds = gameData.Buildings.Where(b => !b.IsGreatWonder() && !b.isSmallWonder && serves(b)).ToList();
+		if (kinds.Count == 0) return 0;
+		double served = player.cities.Sum(c =>
+			(double)c.residents.Count * c.constructed_buildings.Count(b => kinds.Contains(b.building)) / kinds.Count);
+		return Percent(served, citizens);
+	}
+
+	private static City Capital(Player player) => player.cities.Find(c => c.IsCapital()) ?? player.cities.FirstOrDefault();
+
+	private static int ConnectedResources(GameData gameData, Player player) {
+		City capital = Capital(player);
+		return capital == null ? 0 : capital.GetLuxuries(gameData).Count + capital.GetStrategicResources(gameData).Count;
+	}
+
+	private static bool HasTradeRoute(GameData gameData, Player player) =>
+		Capital(player) != null && gameData.GetKnownRivals(player)
+			.Any(r => Capital(r) != null && gameData.GetTradeNetwork().CapitalsConnected(player, r));
+
+	// Ours: nobody has worked out how Civ3 chooses its top five. Most players
+	// say culture (CivFanatics 30833, 185450, 355471); size decides a tie.
+	public static List<City> TopCities(GameData gameData, int count = 5) =>
+		gameData.cities.Where(c => c.owner is { isBarbarians: false })
+			.OrderByDescending(c => c.GetCulture())
+			.ThenByDescending(c => c.residents.Count)
+			.ThenBy(c => c.name, StringComparer.Ordinal)
+			.Take(count).ToList();
+
+	// The power graph is "determined by cities, treasury, culture, advances,
+	// resources, military strength, nuclear weapons and wonders" (the game's
+	// own text), but its formula is unknown.
+	//
+	// Ours: fitted to the values stored in original Conquests saves. For small
+	// nations these show 203 for a first city, 10 for an advance, half a point
+	// for a gold piece and 80 for a warrior, whose strength is 15. With 263
+	// for every further city it stays within about a tenth of the original on
+	// average, a quarter at worst (nations of 1 to 17 cities, two games).
+	public static int Power(Player player) =>
+		Power(player.cities.Count, player.knownTechs.Count, player.gold,
+			player.CalculateMilitaryStrength() - Player.MilitaryStrengthBase);
+
+	internal static int Power(int cities, int techs, int gold, float strength) =>
+		(int)((cities > 0 ? 203 + 263 * (cities - 1) : 0) + 10 * techs + Math.Max(0, gold) / 2 + strength * 80 / 15);
+}

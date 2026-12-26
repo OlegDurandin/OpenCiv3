@@ -6,6 +6,10 @@ using System.Runtime.InteropServices;
 using QueryCiv3.Sav;
 
 namespace QueryCiv3 {
+	public class UnsupportedEditionException() : IOException(Text) {
+		public const string Text = "This file was made by the original Civilization III or Play the World. Only Conquests files (SAV and BIQ) can be opened.";
+	}
+
 	public class SavData {
 		public BiqData Bic;
 		public Civ3File Sav;
@@ -75,7 +79,8 @@ namespace QueryCiv3 {
 
 		public RPLT[] Rplt;
 		public RPLE[][] RpltRple;
-		public string[][] RpltRpleDescription;
+		// Raw, as the edition's encoding isn't known yet when the file is read.
+		public byte[][][] RpltRpleDescription;
 
 		public CTZN[][] CityCtzn;
 		public CITY_Building[][] CityBuilding;
@@ -132,6 +137,10 @@ namespace QueryCiv3 {
 		public void Load(byte[] savBytes) {
 			if (savBytes.Length < BIQ_SECTION_START || !savBytes.AsSpan().StartsWith("CIV3"u8))
 				throw new InvalidDataException("Missing or incomplete CIV3 save header.");
+			// Major version 24 is Conquests. The sections of the older editions
+			// have other sizes.
+			if (savBytes[6] is 17 or 18)
+				throw new UnsupportedEditionException();
 			Sav = new Civ3File(savBytes);
 			position = BIQ_SECTION_START;
 			DateIndex = CityIndex = 0;
@@ -229,18 +238,18 @@ namespace QueryCiv3 {
 						int rpltLength = CheckCount<RPLT>(BinaryPrimitives.ReadInt32LittleEndian(Read(4)));
 						Rplt = new RPLT[rpltLength];
 						RpltRple = new RPLE[rpltLength][];
-						RpltRpleDescription = new string[rpltLength][];
+						RpltRpleDescription = new byte[rpltLength][][];
 						for (int i = 0; i < rpltLength; i++) {
 							Copy(ref Rplt[i]);
 							int events = CheckCount<RPLE>(Rplt[i].EventCount);
 							RpltRple[i] = new RPLE[events];
-							RpltRpleDescription[i] = new string[events];
+							RpltRpleDescription[i] = new byte[events][];
 							for (int j = 0; j < events; j++) {
 								Copy(ref RpltRple[i][j]);
 								int length = Remaining.IndexOf((byte)0);
 								if (length < 0)
 									throw new InvalidDataException($"Unterminated SAV replay text at byte {position}.");
-								RpltRpleDescription[i][j] = Util.Civ3Encoding.GetString(Read(length + 1)[..length]);
+								RpltRpleDescription[i][j] = Read(length + 1)[..length].ToArray();
 							}
 						}
 						break;

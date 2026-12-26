@@ -28,6 +28,9 @@ namespace C7GameData.Save {
 			if (tile.isPineForest) {
 				features.Add("pineForest");
 			}
+			if (tile.overlayTerrainType.isLandmark) {
+				features.Add("landmark");
+			}
 			AddRiverFeatures(tile);
 
 			if (tile.hasHadForestCleared) {
@@ -90,6 +93,12 @@ namespace C7GameData.Save {
 				outpostOwner = outpostOwner,
 				radarTowerOwner = radarTowerOwner,
 			};
+
+			if (features.Contains("landmark") && tile.overlayTerrainType?.landmark is TerrainType landmark) {
+				// Open ground is its own base, a forest stands on another terrain.
+				if (tile.baseTerrainType == tile.overlayTerrainType) tile.baseTerrainType = landmark;
+				tile.overlayTerrainType = landmark;
+			}
 
 			tile.Resource = tile.ResourceKey == Resource.NONE.Key ? Resource.NONE : resources.Find(r => r.Key == tile.ResourceKey);
 			overlays.ForEach(key => tile.overlays.Add(improvements.Find(ti => ti.key == key)));

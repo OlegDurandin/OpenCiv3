@@ -22,6 +22,7 @@ namespace C7Engine {
 			gameData.cities.Add(newCity);
 			owner.cities.Add(newCity);
 			tileWithNewCity.cityAtTile = newCity;
+			Replay.Record(gameData, ReplayKind.CityFounded, owner, tileWithNewCity, name);
 
 			CityResident firstResident = new CityResident();
 			firstResident.nationality = owner.civilization;
@@ -161,6 +162,7 @@ namespace C7Engine {
 			newOwner.cities.Add(city);
 			city.ClearOrders();
 			city.owner = newOwner;
+			Replay.Record(gameData, ReplayKind.CityTaken, newOwner, city.location, city.name);
 			city.lastConquestTurn = conquest ? gameData.turn : null;
 			// The old ruler's celebration and riot streak don't carry over.
 			// Evaluate unrest normally at the next turn boundary.
@@ -282,6 +284,7 @@ namespace C7Engine {
 			tile.cityAtTile.owner.cities.Remove(tile.cityAtTile);
 
 			gameData.cities.Remove(tile.cityAtTile);
+			Replay.Record(gameData, ReplayKind.CityDestroyed, owner, tile, tile.cityAtTile.name);
 			gameData.UpdateTileOwnersOnCityDestruction(tile.cityAtTile);
 
 			new MsgCityDestroyed(tile.cityAtTile).send();

@@ -322,6 +322,21 @@ namespace C7Engine {
 		}
 	}
 
+	// The player's unit won a battle and enslaved the loser.
+	public class MsgUnitEnslaved : MessageToUI {
+		public ID controllerId;
+		public string captorName;
+		public string slaveName;
+		public Tile location;
+
+		public MsgUnitEnslaved(ID controllerId, string captorName, string slaveName, Tile location) {
+			this.controllerId = controllerId;
+			this.captorName = captorName;
+			this.slaveName = slaveName;
+			this.location = location;
+		}
+	}
+
 	// A city defected to another civilization because of its culture: one
 	// message to the player who lost it, one to the player who gained it.
 	public class MsgCityFlipped : MessageToUI {

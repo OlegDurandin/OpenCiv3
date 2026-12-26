@@ -25,7 +25,7 @@ public static class SaveUpgrade {
 	// Saves written from this revision on already have everything the
 	// ruleset has. Increase it when the ruleset gains something older saves
 	// should pick up.
-	public const int CurrentRevision = 17;
+	public const int CurrentRevision = 20;
 
 	// The revisions that brought the space race, the cultural victory and
 	// the wonder victory. New games could not allow them before, so older
@@ -33,6 +33,13 @@ public static class SaveUpgrade {
 	private const int SpaceRaceRevision = 5;
 	private const int CulturalVictoryRevision = 6;
 	private const int WonderVictoryRevision = 8;
+
+	// Terrain that causes disease, terrain some units cross freely, Fascism's
+	// two drawbacks and future technologies.
+	private const int DiseaseRevision = 19;
+
+	// What each civilization's AI builds often.
+	private const int BuildPreferencesRevision = 20;
 
 	// Lists of rule definitions. Civilizations are left out on purpose: their
 	// name lists are used up during play.
@@ -86,6 +93,13 @@ public static class SaveUpgrade {
 					&& ruleset.UnitPrototypes.Any(u => u.civilopediaEntry == armor.civilopediaEntry
 						&& u.requiredResources.Contains("Aluminum")))
 				changed |= armor.requiredResources.Add("Aluminum");
+			foreach (var unit in copy.UnitPrototypes) {
+				if (ruleset.UnitPrototypes.Any(u => u.civilopediaEntry == unit.civilopediaEntry && u.name == unit.name
+						&& u.flags.Contains(SaveUnitPrototype.Flag.Enslave)))
+					changed |= unit.flags.Add(SaveUnitPrototype.Flag.Enslave);
+			}
+			changed |= AddDiseaseRevision(copy, ruleset);
+			changed |= AddBuildPreferences(copy, ruleset);
 			if (!changed) return save;
 			copy.Codex = save.Codex;
 			copy.pediaIcons = save.pediaIcons;
@@ -132,10 +146,60 @@ public static class SaveUpgrade {
 		SaveGame upgraded = SaveGame.FromJson(saveJson);
 		upgraded.Codex = save.Codex;
 		upgraded.pediaIcons = save.pediaIcons;
+		if (save.RulesetRevision < DiseaseRevision && AddDiseaseRevision(upgraded, ruleset)) ++changes;
+		if (save.RulesetRevision < BuildPreferencesRevision && AddBuildPreferences(upgraded, ruleset)) ++changes;
 		upgraded.RulesetRevision = CurrentRevision;
 		log.Information("Upgraded a save from ruleset revision {From} to {To}: {Changes} rule fields updated",
 			save.RulesetRevision, CurrentRevision, changes);
 		return upgraded;
+	}
+
+	// These are plain numbers and switches: an older save reads back as having
+	// them set to zero, which the merge takes for the save's own choice.
+	private static bool AddDiseaseRevision(SaveGame save, SaveGame ruleset) {
+		bool changed = false;
+		foreach (var terrain in save.TerrainTypes) {
+			var source = ruleset.TerrainTypes.Find(t => t.Key == terrain.Key);
+			if (source?.causesDisease != true || terrain.causesDisease) continue;
+			terrain.causesDisease = true;
+			terrain.diseaseCuredBySanitation = source.diseaseCuredBySanitation;
+			terrain.diseaseStrength = source.diseaseStrength;
+			changed = true;
+		}
+		foreach (var tech in save.Techs) {
+			if (ruleset.Techs.Any(t => t.id == tech.id && t.CivilopediaEntry == tech.CivilopediaEntry
+					&& t.flags.Contains(SaveTech.Flag.DisablesDiseases)))
+				changed |= tech.flags.Add(SaveTech.Flag.DisablesDiseases);
+		}
+		foreach (var unit in save.UnitPrototypes) {
+			var source = ruleset.UnitPrototypes.Find(u => u.civilopediaEntry == unit.civilopediaEntry && u.name == unit.name);
+			if (source == null || source.ignoredTerrain.IsSubsetOf(unit.ignoredTerrain)) continue;
+			unit.ignoredTerrain.UnionWith(source.ignoredTerrain);
+			changed = true;
+		}
+		foreach (var government in save.Governments) {
+			var source = ruleset.Governments.Find(g => g.civilopediaEntry == government.civilopediaEntry && g.name == government.name);
+			if (source == null || government.xenophobic == source.xenophobic && government.forcedResettlement == source.forcedResettlement) continue;
+			government.xenophobic |= source.xenophobic;
+			government.forcedResettlement |= source.forcedResettlement;
+			changed = true;
+		}
+		if (save.Rules.FutureTechCost == 0 && ruleset.Rules.FutureTechCost > 0) {
+			save.Rules.FutureTechCost = ruleset.Rules.FutureTechCost;
+			changed = true;
+		}
+		return changed;
+	}
+
+	private static bool AddBuildPreferences(SaveGame save, SaveGame ruleset) {
+		bool changed = false;
+		foreach (var civ in save.Civilizations.Where(c => c.buildOften.Count == 0)) {
+			var source = ruleset.Civilizations.Find(c => c.civilopediaEntry == civ.civilopediaEntry && c.name == civ.name);
+			if (source == null || source.buildOften.Count == 0) continue;
+			civ.buildOften.UnionWith(source.buildOften);
+			changed = true;
+		}
+		return changed;
 	}
 
 	private static string Key(JsonObject definition) {

@@ -70,7 +70,7 @@ namespace QueryCiv3.Biq {
 		public bool RiverWest { get => Util.GetFlag(C3CBonuses[1], 1); }
 		public bool RiverEast { get => Util.GetFlag(C3CBonuses[1], 2); }
 		public bool RiverSouth { get => Util.GetFlag(C3CBonuses[1], 3); }
-		public bool IsLandmark { get => Util.GetFlag(C3CBonuses[3], 1); }
+		public bool IsLandmark { get => Util.GetFlag(C3CBonuses[1], 5); }
 
 		private fixed byte UnknownBuffer5[2];
 	}

@@ -97,6 +97,14 @@ namespace C7GameData {
 		// builds great or small wonders.
 		public bool cultureOften;
 		public bool cultureNever;
+		// The other kinds of production it is told to build often or never.
+		// See BuildPreferences.
+		public enum BuildKind {
+			OffensiveLandUnits, DefensiveLandUnits, Artillery, Settlers, Workers, NavalUnits, AirUnits,
+			Growth, Production, Happiness, Science, Wealth, Trade, Exploration,
+		}
+		public HashSet<BuildKind> buildOften = [];
+		public HashSet<BuildKind> buildNever = [];
 		public bool noWonders;
 		public bool noSmallWonders;
 

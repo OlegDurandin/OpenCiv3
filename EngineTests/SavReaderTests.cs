@@ -38,7 +38,7 @@ public class SavReaderTests {
 		replay[8 + 13] = 1;
 		"RPLE"u8.CopyTo(replay.AsSpan(8 + 17));
 		replay.AsSpan(8 + 17 + 18, 1100).Fill((byte)'A');
-		Assert.Equal(new string('A', 1100), Parse(replay).RpltRpleDescription[0][0]);
+		Assert.Equal(System.Linq.Enumerable.Repeat((byte)'A', 1100), Parse(replay).RpltRpleDescription[0][0]);
 		Assert.Throws<InvalidDataException>(() => Parse(replay[..^1]));
 	}
 

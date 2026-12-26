@@ -2307,6 +2307,10 @@ msgid "Hurry Building"
 msgstr "Ускорить строительство"
 
 #: res://Game.cs
+msgid "Our {0} has enslaved the enemy, creating a new {1}!"
+msgstr "Наш отряд «{0}» поработил врага. Новый юнит: {1}!"
+
+#: res://Game.cs
 msgid "A great leader, {0}, has emerged from our victory!"
 msgstr "Наша победа породила великого лидера: {0}!"
 
@@ -3729,3 +3733,24 @@ msgstr "Начать революцию"
 
 msgid "Our people are eager to try a new form of government, {0}! Shall we start a revolution?"
 msgstr "Нашему народу не терпится испытать новую форму правления — «{0}»! Начнём революцию?"
+
+msgid "Future Technology"
+msgstr "Технология будущего"
+
+msgid "Forced resettlement has cost our cities {0} citizens."
+msgstr "Насильственное переселение: наши города потеряли жителей: {0}."
+
+msgid "The coastal fortress of {0} has fired on our {1}."
+msgstr "Береговая крепость города {0} обстреляла наш юнит «{1}»."
+
+msgid "Disease has struck {0}. A citizen has died."
+msgstr "Город {0} охвачен эпидемией. Погиб один житель."
+
+msgid "Our {0} has died of jungle fever!"
+msgstr "Наш юнит «{0}» погиб от тропической лихорадки!"
+
+msgid "Cannot open this scenario. Check that the BIQ contains a map and its media is installed."
+msgstr "Не удалось открыть сценарий. Проверьте, есть ли карта в файле BIQ и установлены ли ресурсы сценария."
+
+msgid "This file was made by the original Civilization III or Play the World. Only Conquests files (SAV and BIQ) can be opened."
+msgstr "Этот файл сделан в базовой Civilization III или Play the World. Открываются только файлы Conquests (SAV и BIQ)."

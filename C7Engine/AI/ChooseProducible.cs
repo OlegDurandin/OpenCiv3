@@ -52,7 +52,7 @@ namespace C7Engine {
 			foreach (IProducible option in options) {
 				// Get the item score, with a +/- 10% random adjustment to make
 				// things seem appropriately random.
-				float score = ScoreProducible(stats, city, player, option);
+				float score = BuildPreferences.Apply(player, option, ScoreProducible(stats, city, player, option));
 				float variation = GameData.rng.Next(90, 110) / 100.0f;
 				if (score == int.MinValue)
 					continue;

@@ -177,6 +177,7 @@ namespace QueryCiv3.Biq {
 		public bool Teleportable { get => Util.GetFlag(Flags3[5], 7); }
 		public bool StealthAttack { get => Util.GetFlag(Flags3[6], 0); }
 		public bool Charm { get => Util.GetFlag(Flags3[6], 1); }
+		public bool Enslave { get => Util.GetFlag(Flags3[6], 2); }
 		public bool Sacrifice { get => Util.GetFlag(Flags3[6], 4); }
 
 		public bool BuildColony { get => Util.GetFlag(Flags3[8], 0); }
@@ -209,7 +210,7 @@ namespace QueryCiv3.Biq {
 		public PRTOTERR IgnoreMovementCost;
 		public int RequireSupport;
 		private fixed byte UnknownBuffer[16];
-		public int EnslaveResults;
+		public int EnslaveResults; // A PRTO index, or -1 for the default (every unit of the Conquests files)
 		private fixed byte UnknownBuffer2[4];
 		public int NumberOfStealthTargets;
 

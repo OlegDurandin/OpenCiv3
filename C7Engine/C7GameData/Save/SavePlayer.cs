@@ -34,6 +34,7 @@ namespace C7GameData.Save {
 
 		// The tech queue the player is currently researching.
 		public List<ID> researchQueue = new();
+		public int futureTechs;
 
 		// How many free tech advances the player still has to spend.
 		public int freeTechsRemaining;
@@ -167,11 +168,12 @@ namespace C7GameData.Save {
 			player.turnsResearched = turnsResearched;
 
 			foreach (ID techId in researchQueue) {
-				Tech tech = techs.Find(x => x.id == techId);
+				Tech tech = techId == Rules.FutureTechId ? rules.FutureTech : techs.Find(x => x.id == techId);
 				player.AddTechItemToResearchQueue(tech);
 			}
 
 			player.freeTechsRemaining = freeTechsRemaining;
+			player.futureTechs = futureTechs;
 			player.usedNuclearWeapons = usedNuclearWeapons;
 			player.spaceshipParts = new List<string>(spaceshipParts ?? []);
 
@@ -206,6 +208,7 @@ namespace C7GameData.Save {
 			currentlyResearchedTech = player.currentlyResearchedTech;
 			researchQueue = new List<ID>(player.ResearchQueue.Select(t => t.id));
 			freeTechsRemaining = player.freeTechsRemaining;
+			futureTechs = player.futureTechs;
 			mobilized = player.mobilized;
 			usedNuclearWeapons = player.usedNuclearWeapons;
 			spaceshipParts = new List<string>(player.spaceshipParts);

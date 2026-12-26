@@ -58,6 +58,20 @@ namespace C7GameData {
 		public string pollutionEffect = null;
 		public const string RevealBase = "base";
 
+		// The editor's disease settings (see TropicalDisease): whether citizens
+		// and units on it may die, how often, and whether an advance ends it.
+		public bool causesDisease;
+		public bool diseaseCuredBySanitation;
+		public int diseaseStrength;
+
+		// The special variant scenarios can put on the map, such as the Cedars
+		// of Lebanon: same kind of terrain (and same key), its own name, yields,
+		// movement cost and defense. Null when the scenario defines none.
+		public TerrainType landmark;
+		public bool isLandmark;
+		// Improvement bonuses are listed by terrain; the variant has its own.
+		public const string LandmarkSuffix = " landmark";
+
 		//some stuff about graphics would probably make sense, too
 
 		public bool isHilly() {
@@ -137,6 +151,9 @@ namespace C7GameData {
 				allowedFoliageAction = LoadFoliageAction(civ3Terrain),
 				pollutionEffect = civ3Terrain.PollutionEffect < 0 ? null
 					: civTerrainKeyLookup.GetValueOrDefault(civ3Terrain.PollutionEffect, RevealBase),
+				causesDisease = civ3Terrain.CausesDisease,
+				diseaseCuredBySanitation = civ3Terrain.DiseaseCuredBySanitation,
+				diseaseStrength = civ3Terrain.CausesDisease ? civ3Terrain.DiseaseStrength : 0,
 			};
 
 			// Civ3's only unit-specific terrain restriction. It is not absolute:
@@ -157,7 +174,25 @@ namespace C7GameData {
 				c7Terrain.height = 0;
 			}
 
+			if (civ3Terrain.LandmarkEnabled != 0) {
+				c7Terrain.landmark = c7Terrain.MakeLandmark(civ3Terrain);
+			}
 			return c7Terrain;
+		}
+
+		private TerrainType MakeLandmark(TERR civ3Terrain) {
+			var variant = (TerrainType)MemberwiseClone();
+			variant.isLandmark = true;
+			variant.DisplayName = civ3Terrain.LandmarkName;
+			variant.baseFoodProduction = civ3Terrain.LandmarkFood;
+			variant.baseShieldProduction = civ3Terrain.LandmarkShields;
+			variant.baseCommerceProduction = civ3Terrain.LandmarkCommerce;
+			variant.movementCost = civ3Terrain.LandmarkMovementBonus;
+			variant.defenseBonus = new StrengthBonus {
+				description = civ3Terrain.LandmarkName,
+				amount = civ3Terrain.LandmarkDefensiveBonus / 100.0
+			};
+			return variant;
 		}
 
 		private static Civ3FoliageAction LoadFoliageAction(TERR civ3Terrain) {
@@ -167,6 +202,9 @@ namespace C7GameData {
 
 			return Civ3FoliageAction.None;
 		}
+
+		public static int Civ3TerrainCount => civTerrainKeyLookup.Count;
+		public static string Civ3Key(int civ3Index) => civTerrainKeyLookup[civ3Index];
 
 		//This only works for Conquests due to the new terrains being added in the middle of the list.
 		private static Dictionary<int, string> civTerrainKeyLookup = new Dictionary<int, string>() {

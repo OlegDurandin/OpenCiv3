@@ -117,6 +117,7 @@ namespace C7GameData {
 			save.Rules.AcceleratedProduction = savData.Game.AcceleratedProduction;
 
 			ImportSavHistory();
+			ImportSavReplay();
 			ImportSavVictory();
 
 			SetMapDimensions(savData, save);
@@ -177,6 +178,9 @@ namespace C7GameData {
 				}
 				if (civ3Tile.PineForest) {
 					tile.features.Add("pineForest");
+				}
+				if (civ3Tile.IsLandmark) {
+					tile.features.Add("landmark");
 				}
 				if (civ3Tile.RiverNorth) {
 					tile.features.Add("riverNorth");
@@ -274,6 +278,38 @@ namespace C7GameData {
 			}
 		}
 
+		// Civ3 keeps the replay of a game in its save.
+		private void ImportSavReplay() {
+			if (savData.Rplt == null) return;
+			Dictionary<int, ID> civPlayerMap = BuildCivIdPlayerMap();
+			for (int i = 0; i < savData.Rplt.Length; i++) {
+				int turn = savData.Rplt[i].TurnNumber;
+				Dictionary<ID, List<(int, int)>> borders = [];
+				for (int j = 0; j < savData.RpltRple[i].Length; j++) {
+					var entry = savData.RpltRple[i][j];
+					ID player = civPlayerMap.GetValueOrDefault(entry.Player);
+					ReplayKind? kind = entry.EventType switch {
+						1 => ReplayKind.CityFounded, 4 => ReplayKind.CityTaken, 5 => ReplayKind.WonderBuilt,
+						6 => ReplayKind.Borders, 14 => ReplayKind.GoldenAge, _ => null
+					};
+					if (kind == ReplayKind.Borders) {
+						// Squares given up by everyone belong to no known player.
+						ID key = player ?? Replay.Nobody;
+						if (!borders.TryGetValue(key, out var squares)) borders[key] = squares = [];
+						squares.Add((entry.XLocation, entry.YLocation));
+					} else if (kind != null && player != null) {
+						save.Replay.Add(new ReplayEvent {
+							Turn = turn, Kind = kind.Value, Player = player, Name = Util.Civ3Encoding.GetString(savData.RpltRpleDescription[i][j]),
+							X = entry.XLocation, Y = entry.YLocation,
+						});
+					}
+				}
+				foreach (var (player, squares) in borders) {
+					save.Replay.Add(Replay.BorderEvent(turn, player, squares));
+				}
+			}
+		}
+
 		private Dictionary<int, ID> BuildCivIdPlayerMap() {
 			var civ3CivIdToPlayerId = new Dictionary<int, ID>();
 			var civs = savData.TurnCiv[0];
@@ -296,6 +332,8 @@ namespace C7GameData {
 		}
 
 		private SaveGame importBiq(string biqPath, string defaultBiqPath, Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath, bool allowWorldGeneration) {
+			if (System.IO.Path.GetExtension(biqPath).ToUpperInvariant() is ".BIC" or ".BIX")
+				throw new UnsupportedEditionException();
 			biq = BiqData.LoadFile(biqPath);
 			bool generate = biq.Wmap is not { Length: > 0 };
 			if (generate && !allowWorldGeneration)
@@ -407,6 +445,9 @@ namespace C7GameData {
 				if (civ3Tile.PineForest) {
 					tile.features.Add("pineForest");
 				}
+				if (civ3Tile.IsLandmark) {
+					tile.features.Add("landmark");
+				}
 				if (civ3Tile.RiverNorth) {
 					tile.features.Add("riverNorth");
 				}
@@ -510,10 +551,10 @@ namespace C7GameData {
 			void Resolve(ref int type, ref int owner) {
 				if (type != 3) return;
 				if (scenario.Lead == null || owner < 0 || owner >= scenario.Lead.Length)
-					throw new System.IO.InvalidDataException($"Invalid BIQ player slot {owner}.");
+					throw new System.IO.InvalidDataException($"Section LEAD: invalid player slot {owner}.");
 				int civ = scenario.Lead[owner].Civ;
 				if (civ <= 0 || civ >= civCount)
-					throw new System.IO.InvalidDataException($"BIQ player slot {owner} has no fixed civilization ({civ}).");
+					throw new System.IO.InvalidDataException($"Section LEAD: player slot {owner} has no fixed civilization ({civ}).");
 				owner = civ;
 				type = 2;
 			}
@@ -722,6 +763,44 @@ namespace C7GameData {
 			save.CultureGroups = cultureGroups.OrderBy(c => c.index).ToHashSet();
 		}
 
+		private static HashSet<Civilization.BuildKind> BuildOften(RACE race) {
+			HashSet<Civilization.BuildKind> result = [];
+			if (race.OffensiveLandUnitsOften) result.Add(Civilization.BuildKind.OffensiveLandUnits);
+			if (race.DefensiveLandUnitsOften) result.Add(Civilization.BuildKind.DefensiveLandUnits);
+			if (race.ArtilleryLandUnitsOften) result.Add(Civilization.BuildKind.Artillery);
+			if (race.SettlersOften) result.Add(Civilization.BuildKind.Settlers);
+			if (race.WorkersOften) result.Add(Civilization.BuildKind.Workers);
+			if (race.NavalUnitsOften) result.Add(Civilization.BuildKind.NavalUnits);
+			if (race.AirUnitsOften) result.Add(Civilization.BuildKind.AirUnits);
+			if (race.GrowthOften) result.Add(Civilization.BuildKind.Growth);
+			if (race.ProductionOften) result.Add(Civilization.BuildKind.Production);
+			if (race.HappinessOften) result.Add(Civilization.BuildKind.Happiness);
+			if (race.ScienceOften) result.Add(Civilization.BuildKind.Science);
+			if (race.WealthOften) result.Add(Civilization.BuildKind.Wealth);
+			if (race.TradeOften) result.Add(Civilization.BuildKind.Trade);
+			if (race.ExploreOften) result.Add(Civilization.BuildKind.Exploration);
+			return result;
+		}
+
+		private static HashSet<Civilization.BuildKind> BuildNever(RACE race) {
+			HashSet<Civilization.BuildKind> result = [];
+			if (race.OffensiveLandUnitsNever) result.Add(Civilization.BuildKind.OffensiveLandUnits);
+			if (race.DefensiveLandUnitsNever) result.Add(Civilization.BuildKind.DefensiveLandUnits);
+			if (race.ArtilleryLandUnitsNever) result.Add(Civilization.BuildKind.Artillery);
+			if (race.SettlersNever) result.Add(Civilization.BuildKind.Settlers);
+			if (race.WorkersNever) result.Add(Civilization.BuildKind.Workers);
+			if (race.NavalUnitsNever) result.Add(Civilization.BuildKind.NavalUnits);
+			if (race.AirUnitsNever) result.Add(Civilization.BuildKind.AirUnits);
+			if (race.GrowthNever) result.Add(Civilization.BuildKind.Growth);
+			if (race.ProductionNever) result.Add(Civilization.BuildKind.Production);
+			if (race.HappinessNever) result.Add(Civilization.BuildKind.Happiness);
+			if (race.ScienceNever) result.Add(Civilization.BuildKind.Science);
+			if (race.WealthNever) result.Add(Civilization.BuildKind.Wealth);
+			if (race.TradeNever) result.Add(Civilization.BuildKind.Trade);
+			if (race.ExploreNever) result.Add(Civilization.BuildKind.Exploration);
+			return result;
+		}
+
 		private void ImportRaces() {
 			BiqData theBiq = biq.Race is null ? defaultBiq : biq;
 			int i = 0;
@@ -742,6 +821,8 @@ namespace C7GameData {
 					shunnedGovernment = GovernmentName(race.ShunnedGovernment),
 					cultureOften = race.CultureOften,
 					cultureNever = race.CultureNever,
+					buildOften = BuildOften(race),
+					buildNever = BuildNever(race),
 					noWonders = race.NoWonders,
 					noSmallWonders = race.NoSmallWonders,
 				};
@@ -918,7 +999,11 @@ namespace C7GameData {
                                           true);
 
 				// Record what the player is currently researching.
-				if (leader.Researching > -1) {
+				player.futureTechs = Math.Max(0, leader.FutureTechsKnown);
+				// Anything past the end of the list is a future technology.
+				if (leader.Researching >= save.Techs.Count) {
+					player.currentlyResearchedTech = Rules.FutureTechId;
+				} else if (leader.Researching > -1) {
 					player.currentlyResearchedTech = save.Techs[leader.Researching].id;
 				}
 
@@ -932,7 +1017,7 @@ namespace C7GameData {
 				// Populate player's research queue
 				for (int t = 0; t < savData.LeadTechQueue[slot].Length; ++t) {
 					int techItem = savData.LeadTechQueue[slot][t];
-					player.researchQueue.Add(save.Techs[techItem].id);
+					player.researchQueue.Add(techItem < save.Techs.Count ? save.Techs[techItem].id : Rules.FutureTechId);
 				}
 
 				player.gold = leader.Gold;
@@ -1748,6 +1833,8 @@ namespace C7GameData {
 					if (targets.Length == 0 || prototype.stealthTargets.Count > 0)
 						prototype.flags.Add(SaveUnitPrototype.Flag.StealthAttack);
 				}
+				ImportEnslavement(prototype, prto, Prto);
+				prototype.ignoredTerrain = ImportIgnoredTerrain(prto);
 				if (prto.Type == PRTO.TYPE_SEA) {
 					prototype.categories.Add("Sea");
 				} else if (prto.Type == PRTO.TYPE_LAND) {
@@ -1839,6 +1926,23 @@ namespace C7GameData {
 					save.UnitPrototypes.Add(prototype);
 				}
 			}
+		}
+
+		internal static void ImportEnslavement(SaveUnitPrototype target, in PRTO prto, PRTO[] units) {
+			if (!prto.Enslave) return;
+			target.flags.Add(SaveUnitPrototype.Flag.Enslave);
+			int result = prto.EnslaveResults;
+			if (result >= 0 && result < units.Length)
+				target.enslaveResult = units[result].Name;
+		}
+
+		internal static HashSet<string> ImportIgnoredTerrain(in PRTO prto) {
+			HashSet<string> result = [];
+			PRTOTERR ignored = prto.IgnoreMovementCost;
+			for (int i = 0; i < TerrainType.Civ3TerrainCount; i++) {
+				if (ignored[i]) result.Add(TerrainType.Civ3Key(i));
+			}
+			return result;
 		}
 
 		private class UnitNode {
@@ -2214,7 +2318,11 @@ namespace C7GameData {
 						c7TerrainType.allowedResources.Add(save.Resources[i].Key);
 					}
 				}
-				AddYieldBonusesForTerrainImprovements(c7TerrainType.Key, terrain);
+				AddYieldBonuses(c7TerrainType.Key, terrain.MiningBonus, terrain.IrrigationBonus, terrain.RoadBonus);
+				if (c7TerrainType.landmark != null) {
+					AddYieldBonuses(c7TerrainType.Key + TerrainType.LandmarkSuffix,
+						terrain.LandmarkMiningBonus, terrain.LandmarkIrrigationBonus, terrain.LandmarkRoadBonus);
+				}
 				save.TerrainTypes.Add(c7TerrainType);
 				civ3Index++;
 			}
@@ -2223,7 +2331,7 @@ namespace C7GameData {
 		private void ImportCiv3ExperienceLevels() {
 			EXPR[] Expr = biq.Expr ?? defaultBiq.Expr;
 			if (Expr.Length != 4) {
-				throw new Exception("BIQ data must include four experience levels.");
+				throw new System.IO.InvalidDataException($"Section EXPR: four experience levels expected, {Expr.Length} found.");
 			}
 
 			Dictionary<string, ExperienceLevel> levelsByKey = new Dictionary<string, ExperienceLevel>();
@@ -2382,6 +2490,7 @@ namespace C7GameData {
 				(t.CannotBeTraded, SaveTech.Flag.CannotBeTraded),
 				(t.PermitsSacrifice, SaveTech.Flag.PermitsSacrifice),
 				(t.EnablesMobilization, SaveTech.Flag.EnablesMobilization),
+				(t.DisablesDiseases, SaveTech.Flag.DisablesDiseases),
 			}
 			.Where(t => t.Item1)
 			.Select(t => t.Item2);
@@ -2459,16 +2568,16 @@ namespace C7GameData {
 			yieldDict[type] = bonus;
 		}
 
-		private void AddYieldBonusesForTerrainImprovements(string terrainKey, TERR terrainType) {
-			if (terrainType.MiningBonus > 0) {
-				SetBonus(terrainKey, MINE, Tile.YieldType.Production, terrainType.MiningBonus);
+		private void AddYieldBonuses(string terrainKey, int mining, int irrigation, int road) {
+			if (mining > 0) {
+				SetBonus(terrainKey, MINE, Tile.YieldType.Production, mining);
 			}
-			if (terrainType.IrrigationBonus > 0) {
-				SetBonus(terrainKey, IRRIGATION, Tile.YieldType.Food, terrainType.IrrigationBonus);
+			if (irrigation > 0) {
+				SetBonus(terrainKey, IRRIGATION, Tile.YieldType.Food, irrigation);
 			}
-			if (terrainType.RoadBonus > 0) {
-				SetBonus(terrainKey, ROAD, Tile.YieldType.Commerce, terrainType.RoadBonus);
-				SetBonus(terrainKey, RAILROAD, Tile.YieldType.Commerce, terrainType.RoadBonus);
+			if (road > 0) {
+				SetBonus(terrainKey, ROAD, Tile.YieldType.Commerce, road);
+				SetBonus(terrainKey, RAILROAD, Tile.YieldType.Commerce, road);
 			}
 		}
 
@@ -2499,7 +2608,7 @@ namespace C7GameData {
 				"Build Outpost" => TerraformKey.BuildOutpost,
 				"Build Barricade" or "Build Barricades" => TerraformKey.BuildBarricade,
 				_ when index < Civ3Orders.Length => Civ3Orders[index],
-				_ => throw new NotSupportedException($"Unknown order: {order}"),
+				_ => throw new System.IO.InvalidDataException($"Section TFRM: unknown worker job \"{order}\" (number {index})."),
 			};
 		}
 
@@ -2522,6 +2631,8 @@ namespace C7GameData {
 				g.transitionType = govt.TransitionType == 1;
 				g.hasTilePenalty = govt.TilePenalty == 1;
 				g.hasTradeBonus = govt.TradeBonus == 1;
+				g.xenophobic = govt.Xenophobic == 1;
+				g.forcedResettlement = govt.ForceResettle == 1;
 				g.corruptionType = (Government.CorruptionType)govt.Corruption;
 				g.hurryingType = (Government.HurryProductionType)govt.Hurrying;
 				g.draftLimit = govt.DraftLimit;
@@ -2604,6 +2715,7 @@ namespace C7GameData {
 			save.Rules.StealthInterceptChance = rule.ChanceToInterceptEnemyStealthMissions;
 			save.Rules.GoldenAgeBonuses = new GoldenAgeBonus { Shields = 1, Commerce = 1 }; // not in the BIQ
 			save.Rules.MaximumResearchTime = rule.MaximumResearchTime;
+			save.Rules.FutureTechCost = rule.FutureTechCost;
 			save.Rules.MinimumResearchTime = rule.MinimumResearchTime;
 			save.Rules.MaximumLevel1CitySize = rule.MaximumLevel1CitySize;
 			save.Rules.MaximumLevel2CitySize = rule.MaximumLevel2CitySize;
@@ -2683,6 +2795,9 @@ namespace C7GameData {
 			}
 			if (rule.BuildArmyUnit >= 0) {
 				save.Rules.BuildArmyUnit = theBiq.Prto[rule.BuildArmyUnit].Name;
+			}
+			if (rule.Slave >= 0 && rule.Slave < theBiq.Prto.Length) {
+				save.Rules.SlaveUnit = theBiq.Prto[rule.Slave].Name;
 			}
 			if (theBiq.Game is { Length: > 0 }) {
 				save.Rules.AllowScientificLeaders = theBiq.Game[0].AllowScientificLeaders;

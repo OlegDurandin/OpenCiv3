@@ -16,6 +16,15 @@ terrain.base = {
       TERRAIN .. "wSSS.pcx",
       TERRAIN .. "wOOO.pcx",
     },
+    -- The same sheets drawn as landmark terrain. There is none for the sea.
+    landmark_sheets = {
+      TERRAIN .. "lxtgc.pcx",
+      TERRAIN .. "lxpgc.pcx",
+      TERRAIN .. "lxdgc.pcx",
+      TERRAIN .. "lxdpc.pcx",
+      TERRAIN .. "lxdgp.pcx",
+      TERRAIN .. "lxggc.pcx",
+    },
   },
 }
 
@@ -33,8 +42,10 @@ function terrain.base:map_object_to_sprite(tile)
   local x_sheet = terrain_image_id % 9
   local y_sheet = math.floor(terrain_image_id / 9)
 
+  local landmark = tile.baseTerrainType.isLandmark and self.extra_data.landmark_sheets[terrain_file_id + 1]
+
   return {
-    path = self.extra_data.triple_sheets[terrain_file_id + 1]
+    path = landmark or self.extra_data.triple_sheets[terrain_file_id + 1]
       or error("Unknown BaseTerrainFileID: " .. terrain_file_id),
     crop_region = {
       x_sheet * sprite_width,
@@ -181,6 +192,34 @@ terrain.pine = {
     path = TERRAIN .. "tundra forests.pcx",
     crop_region = { 0, 704, 768, 176 },
     shadows = false,
+  },
+}
+
+terrain.landmark = {
+  mountain = TERRAIN .. "LMMountains.pcx",
+  hill = TERRAIN .. "LMHills.pcx",
+  -- The golden rhombus over landmark squares.
+  marker = {
+    path = TERRAIN .. "landmark_terrain.pcx",
+    crop_region = { 0, 0, 128, 64 },
+    shadows = false,
+  },
+  forest = {
+    large = {
+      path = TERRAIN .. "LMForests.pcx",
+      crop_region = { 0, 0, 512, 176 },
+      shadows = false,
+    },
+    small = {
+      path = TERRAIN .. "LMForests.pcx",
+      crop_region = { 0, 176, 640, 176 },
+      shadows = false,
+    },
+    pine = {
+      path = TERRAIN .. "LMForests.pcx",
+      crop_region = { 0, 352, 768, 176 },
+      shadows = false,
+    },
   },
 }
 

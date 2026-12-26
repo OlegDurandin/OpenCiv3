@@ -177,4 +177,44 @@ public class ZoneOfControlTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 		Assert.Equal(hitPoints, worker.hitPointsRemaining);
 	}
+
+	// Two water squares next to each other and to a land square.
+	private (Tile shore, Tile from, Tile to, TileDirection step) Strait() {
+		bool Water(Tile t) => Tile.IsTileValid(t) && t.IsWater() && t.unitsOnTile.Count == 0;
+		foreach (Tile shore in gameData.map.tiles.Where(t => Tile.IsTileValid(t) && IsFree(t))) {
+			foreach (Tile from in shore.neighbors.Values.Where(Water)) {
+				foreach (var (step, to) in from.neighbors) {
+					if (Water(to) && shore.neighbors.Values.Contains(to)) return (shore, from, to, step);
+				}
+			}
+		}
+		throw new Exception("no strait on the map");
+	}
+
+	[Fact]
+	public async Task ACoastalFortressFiresAtShipsPassingTheCity() {
+		var (shore, from, _, step) = Strait();
+		Player enemy = gameData.players.First(p => !p.isHuman && !p.isBarbarians);
+		enemy.DeclareWarOn(human, 0);
+		CityInteractions.BuildCity(shore, enemy, "Fort");
+		City city = enemy.cities.Single();
+
+		C7GameData.GameData.rng = new FixedRandom(0);
+		MapUnit ship = Spawn(human, "Galley", from);
+		int health = ship.hitPointsRemaining;
+		await ship.Move(step);
+		Assert.Equal(health, ship.hitPointsRemaining);
+
+		city.AddBuilding(gameData.Buildings.Find(b => b.civilopediaEntry == "BLDG_Coastal_Fortress"));
+		ship = Spawn(human, "Galley", from);
+		await ship.Move(step);
+		Assert.Equal(health - 1, ship.hitPointsRemaining);
+
+		// It never sinks a ship, and leaves its own civilization's alone.
+		ship = Spawn(human, "Galley", from);
+		ship.hitPointsRemaining = 1;
+		await ship.Move(step);
+		Assert.Equal(1, ship.hitPointsRemaining);
+		Assert.Empty(Spawn(enemy, "Galley", from).CoastalBatteries(from, from.neighbors[step]));
+	}
 }

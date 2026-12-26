@@ -18,6 +18,8 @@ public partial class GlobalSingleton : Node {
 	// which then should blank it again to prevent reloading same if going back to main menu
 	// and back to game
 	public string LoadGamePath;
+	// The file at LoadGamePath, already read by the dialog that chose it.
+	public SaveGame LoadedSave;
 
 	// Generated game data used when starting a new game
 	public SaveGame SaveGame;
@@ -48,6 +50,7 @@ public partial class GlobalSingleton : Node {
 	public void ResetLoadGameFields() {
 		PendingScenarioRules = null;
 		LoadGamePath = null;
+		LoadedSave = null;
 		SaveGame = null;
 	}
 

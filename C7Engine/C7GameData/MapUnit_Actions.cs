@@ -633,6 +633,7 @@ public partial class MapUnit {
 			}
 			await dead.animateAsync(MapUnit.AnimatedAction.DEATH);
 			dead.RemoveFromPlay();
+			alive.RollToEnslave(dead);
 		}
 
 		if (result.DefenderWon())

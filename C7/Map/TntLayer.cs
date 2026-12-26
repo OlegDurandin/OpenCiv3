@@ -30,6 +30,9 @@ namespace C7.Map {
 			tntTexture = TextureLoader.Load("terrain.tnt");
 		}
 		public override void drawObject(LooseView looseView, GameData gameData, Tile tile, Vector2 tileCenter) {
+			if (tile.overlayTerrainType.isLandmark) {
+				looseView.DrawTextureRect(TextureLoader.Load("terrain.landmark.marker"), new Rect2(tileCenter - 0.5f * tntSize, tntSize), tile: false);
+			}
 			if (tile.overlayTerrainType.Key == "grassland" && tile.isBonusShield) {
 				var grasslandBonusIndex = GetRandomInt(tile.Id, gameSeed, 3, 0x5f3);
 				Rect2 tntRectangle = new Rect2(grasslandBonusIndex * tntSize.X, BONUS_GRASSLAND_TNT_OFF_ROW * tntSize.Y, tntSize);

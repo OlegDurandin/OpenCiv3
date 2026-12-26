@@ -48,3 +48,13 @@ Additional information about the project can be found at www.openciv3.org.
 - ConvertCiv3Media - A library dedicated to reading images and animations from Civ3, used by C7 at the time being.
 - EngineTests - Tests for logic in the engine.
 - QueryCiv3 - A data reader for Civ3 BIQ and SAV files that fetches data based on offsets from labeled section headers, used by C7
+
+## Checking desktop and iPad rules
+
+After committing a rules change on both branches, run `bash scripts/check-shared-engine.sh`.
+It compares the committed engine, importers and Lua rules in `feature/shared-game-rules` and
+`feature/ipad`. A mismatch lists the changed paths and exits with status 1. To check fetched
+branches, pass `origin/feature/shared-game-rules origin/feature/ipad` as arguments.
+
+Run `dotnet test EngineTests --filter 'FullyQualifiedName~DesktopToIpadAndBack'` in each checkout
+to test a round trip through both save writers, including a change of city ownership.

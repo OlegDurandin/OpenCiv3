@@ -64,6 +64,9 @@ namespace C7GameData {
 		public TimeOptions timeOptions;
 		public ScenarioPlague plague;
 		public Dictionary<string, List<HistTurnRecord>> history;
+		public List<ReplayEvent> replay = new();
+		// The borders as last recorded in the replay. Read from it when needed.
+		internal Dictionary<(int X, int Y), ID> replayBorders;
 		public Codex Codex;
 		public PediaIcons pediaIcons;
 
@@ -161,7 +164,7 @@ namespace C7GameData {
 		}
 
 		public Tech GetTech(ID id) {
-			return techs.Find(p => p.id == id);
+			return id is not null && id == Rules.FutureTechId ? rules?.FutureTech : techs.Find(p => p.id == id);
 		}
 
 		public ExperienceLevel GetExperienceLevelAfter(ExperienceLevel experienceLevel) {
@@ -367,6 +370,9 @@ namespace C7GameData {
 			// Mark player as defeated, so when we start removing units,
 			// we don't have to check each time if the civ is destroyed
 			player.defeated = true;
+			if (!player.isBarbarians) {
+				Replay.Record(this, ReplayKind.CivilizationDestroyed, player, null, null);
+			}
 
 			// Start from the end and start deleting backwards
 			// because the other way doesn't actually go through all units
@@ -499,7 +505,7 @@ namespace C7GameData {
 			foreach (Player p in players) {
 				if (p.isBarbarians || p.defeated)
 					continue;
-				if (player.playerRelationships.ContainsKey(p.id) && p.knownTechs.Contains(tech.id)) {
+				if (player.playerRelationships.ContainsKey(p.id) && p.HasResearched(tech, player.futureTechs)) {
 					++knownCivsThatKnowTheTech;
 				}
 				++civsLeft;

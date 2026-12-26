@@ -59,6 +59,8 @@ namespace QueryCiv3.Sav {
 		public bool PlayerStart { get => Util.GetFlag(Flags2[10], 3); }
 		public bool SnowCapped { get => Util.GetFlag(Flags2[10], 4); }
 		public bool PineForest { get => Util.GetFlag(Flags2[10], 5); }
+		// By analogy with the BIQ tile, whose bonus bytes have the same layout.
+		public bool IsLandmark { get => Util.GetFlag(Flags2[11], 5); }
 
 		private fixed byte HeaderText3[4];
 		public int Length3;

@@ -306,7 +306,7 @@ namespace C7Engine {
 			Player player = EngineStorage.gameData.GetFirstHumanPlayer();
 
 			bool isTechEraBeyondPlayerEra = EraUtils.GetEraIndex(tech.EraCivilopediaName) > EraUtils.GetEraIndex(player.eraCivilopediaName);
-			if (player.knownTechs.Contains(tech.id) || isTechEraBeyondPlayerEra)
+			if (player.knownTechs.Contains(tech.id) || isTechEraBeyondPlayerEra && !tech.IsFutureTech)
 				return;
 			if (player.currentlyResearchedTech == tech.id && player.ResearchQueue.Count == 1) {
 				return;
@@ -568,6 +568,36 @@ namespace C7Engine {
 			if (city != null) {
 				new MsgCityCreated(city).send();
 			}
+		}
+	}
+
+	// Renames one of the player's cities. A blank name changes nothing.
+	public class MsgRenameCity(ID cityId, ID playerId, string name) : MessageToEngine {
+		public const int MaxLength = 32;
+
+		internal static string Clean(string name) {
+			string trimmed = new string((name ?? "").Where(c => !char.IsControl(c)).ToArray()).Trim();
+			return trimmed.Length <= MaxLength ? trimmed : trimmed[..MaxLength].Trim();
+		}
+
+		public override void process() {
+			City city = EngineStorage.gameData.cities.Find(c => c.id == cityId);
+			string clean = Clean(name);
+			if (city != null && city.owner.id == playerId && clean != "") {
+				city.name = clean;
+			}
+		}
+	}
+
+	// Renames one of the player's units. A blank name gives it back the name
+	// of its type.
+	public class MsgRenameUnit(ID unitId, ID playerId, string name) : MessageToEngine {
+		public override void process() {
+			MapUnit unit = EngineStorage.gameData.GetUnit(unitId);
+			if (unit == null || unit.owner.id != playerId) return;
+			string clean = MsgRenameCity.Clean(name);
+			// A translated type name typed back in is no name of its own.
+			unit.name = clean == "" || clean == Translation.Tr(unit.unitType.name) ? unit.unitType.name : clean;
 		}
 	}
 

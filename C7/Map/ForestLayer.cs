@@ -109,6 +109,11 @@ public class ForestLayer : LooseLayer {
 					}
 				}
 			}
+			if (tile.overlayTerrainType.isLandmark) {
+				// Loaded here because games without Conquests have no such art.
+				forestTexture = TextureLoader.Load(tile.isPineForest ? "terrain.landmark.forest.pine"
+					: renderLarge ? "terrain.landmark.forest.large" : "terrain.landmark.forest.small");
+			}
 			Rect2 forestRectangle = new Rect2(forestColumn * forestJungleSize.X, forestRow * forestJungleSize.Y, forestJungleSize);
 			Rect2 screenTarget = new Rect2(tileCenter - (float)0.5 * forestJungleSize + new Vector2(0, -12), forestJungleSize);
 			looseView.DrawTextureRectRegion(forestTexture, screenTarget, forestRectangle);
