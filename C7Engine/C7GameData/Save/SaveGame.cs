@@ -90,6 +90,7 @@ namespace C7GameData.Save {
 				GameDifficulty = data.gameDifficulty,
 				Rules = data.rules,
 				TimeOptions = data.timeOptions,
+				Plague = data.plague?.Copy(),
 				History = data.history,
 				VictoryConditions = data.victoryConditions,
 				GameOver = data.gameOver,
@@ -279,6 +280,7 @@ namespace C7GameData.Save {
 				experienceLevels = ExperienceLevels,
 				rules = Rules,
 				timeOptions = TimeOptions,
+				plague = Plague?.Copy(),
 				victoryConditions = VictoryConditions,
 				history = History,
 				GreatWondersBuilt = GreatWondersBuilt,
@@ -569,6 +571,7 @@ namespace C7GameData.Save {
 		public Dictionary<string, int> HealRates = new Dictionary<string, int>();
 		public Rules Rules = new();
 		public TimeOptions TimeOptions = new();
+		public ScenarioPlague Plague;
 		public VictoryConditions VictoryConditions = new();
 		public bool GameOver { get; set; }
 		public int? Civ3VictoryType { get; set; }

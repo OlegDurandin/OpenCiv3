@@ -70,6 +70,39 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		return CityInteractions.BuildCity(site, owner, name);
 	}
 
+	[Fact]
+	public void PlagueUsesCalendarYearsAndKeepsItsHistoryAcrossReload() {
+		var city = Found(us, "Port");
+		city.AddDefaultCitizen(gameData);
+		city.AddDefaultCitizen(gameData);
+		gameData.timeOptions = new TimeOptions { startYear = 1000 };
+		gameData.plague = new ScenarioPlague {
+			EarliestStart = 1050, Strength = 100, Duration = 100, GracePeriod = 50, MaxOccurrences = 2
+		};
+		gameData.turn = 0;
+		gameData.plague.DoTurn(gameData);
+		Assert.Equal(3, city.residents.Count);
+		gameData.turn = 1;
+		gameData.plague.DoTurn(gameData);
+		Assert.Equal(2, city.residents.Count);
+		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var port = loaded.cities.Single(c => c.id == city.id);
+		foreach (int turn in new[] { 1, 2, 3 }) {
+			loaded.turn = turn;
+			loaded.plague.DoTurn(loaded);
+			Assert.Equal(2, port.residents.Count);
+		}
+		loaded.turn = 4;
+		loaded.plague.DoTurn(loaded);
+		Assert.Equal(1, port.residents.Count);
+		port.AddDefaultCitizen(loaded);
+		loaded.turn = 8;
+		loaded.plague.DoTurn(loaded);
+		Assert.Equal(2, port.residents.Count);
+		Assert.Equal(2, loaded.plague.Occurrences);
+	}
+
 	private Tile EmptyLand() {
 		return gameData.map.tiles.First(t => t.IsLand() && t.cityAtTile == null && t.unitsOnTile.Count == 0
 			&& gameData.cities.All(c => c.location.DistanceTo(t) >= 4));
