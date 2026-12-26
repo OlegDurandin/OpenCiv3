@@ -100,7 +100,10 @@ public class PlayerRelationship {
 	// or -1 (see Trespass).
 	public int lastTrespassRequestTurn = -1;
 
-	// The gold per turn and resource deals with p2 that ended last turn,
+	// One review per partner and turn, even if several shipments expired.
+	public int lastRenewalTurn = -1;
+
+	// The outstanding gold per turn and resource deals with p2,
 	// from p1's side, which p1 (an AI) may offer p2 (a human) to renew (see
 	// Trade.RenewalFor).
 	public List<MultiTurnDeal> dealsToRenew = new();
@@ -207,6 +210,7 @@ public class PlayerRelationship {
 		// Start counting this war's losses.
 		foreach (PlayerRelationship relationship in new[] { aggressorRelationshipToDefender, defenderRelationshipToAggressor }) {
 			relationship.warStartTurn = currentTurn;
+			relationship.dealsToRenew.Clear();
 			relationship.launchedNukeThisWar = false;
 			relationship.unitsLostThisWar = 0;
 			relationship.citiesLostThisWar = 0;
@@ -284,45 +288,6 @@ public class PlayerRelationship {
 		right.playerRelationships[left.id].multiTurnDeals.Add(mtd);
 	}
 
-	/// <summary>
-	/// This ends all multi-turn deals except peace, when they go over the initial agreed upon duration.<br/>
-	/// The multi-turn deal is only cancelled for the Player and not the other party.
-	/// </summary>
-	/// <param name="player"></param>
-	/// <param name="players"></param>
-	/// <param name="currentTurn"></param>
-	public static void CheckForObsoleteDeals(Player player, List<Player> players, int currentTurn) {
-		log.Information($"Checking to terminate any deals past their due duration for player {player}");
-
-		var playerIds = players.Select(x => x.id).ToList();
-
-		// check player's relationship with the other players
-		foreach (var playerId in playerIds) {
-			Player other = players.First(p => p.id == playerId);
-			// if the player doesn't have a relationship with the other civ, or they are at war exit
-			if (TryGetRelationship(player, other, out var relationship) && !relationship.AtWar()) {
-				// we don't want to cancel peace
-				List<MultiTurnDeal> deadDeals = relationship.multiTurnDeals
-					.Where(mtd => mtd != null
-							  && mtd.dealSubType != DealSubType.Peace
-							  && mtd.TurnsRemaining(currentTurn) <= 0)
-					.Where(mtd => mtd.dealSubType != DealSubType.MutualProtectionPact
-								   && !EngineStorage.gameData.AreInLockedPeace(player, other))
-					.ToList();
-
-				foreach (MultiTurnDeal deadDeal in deadDeals) {
-					// TODO: Add a popup to notify if an AI/Human deal expires
-					// TODO: Add renegotiate logic (plus preferences option Always Renegotiate Deals)
-					log.Information($"Cancelling multi turn deal: {player} -- {other}");
-					UnRegisterMultiTurnDeal(relationship, deadDeal);
-				}
-			}
-		}
-	}
-
-	private static void UnRegisterMultiTurnDeal(PlayerRelationship relationship, MultiTurnDeal mtd) {
-		relationship.multiTurnDeals.Remove(mtd);
-	}
 }
 
 public class MultiTurnDeal {

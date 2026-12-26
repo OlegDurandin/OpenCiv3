@@ -312,6 +312,74 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		Assert.Null(Trade.RenewalFor(gameData, seller, buyer));
 	}
 
+	private void TwoIndependentSalesExpire() {
+		buyer.isHuman = true;
+		GiveSources(sellerCapital, wine, 2);
+		GiveSources(buyerCapital, silk, 2);
+		buyer.gold = seller.gold = 1000;
+		buyer.ExecuteDeal(gameData, seller, new TradeOffer { resources = { wine } }, new TradeOffer { gold = 100 });
+		seller.ExecuteDeal(gameData, buyer, new TradeOffer { resources = { silk } }, new TradeOffer { gold = 100 });
+		gameData.turn = Trade.DealDuration(gameData);
+		Trade.ExpireDeals(gameData);
+	}
+
+	[Fact]
+	public void IndependentSalesAreReviewedOneAtATimeEvenAcrossASave() {
+		TwoIndependentSalesExpire();
+		var first = Trade.RenewalFor(gameData, seller, buyer).Value;
+		Assert.Equal(new[] { wine }, first.aiGives.resources);
+		Assert.Null(Trade.RenewalFor(gameData, seller, buyer));
+		Assert.Null(PlayerAI.ProposalFor(seller, buyer, gameData));
+		var saved = SaveGame.FromGameData(gameData).Clone();
+		var relationship = saved.Players.Single(p => p.id == seller.id).playerRelationships[buyer.id.ToString()];
+		Assert.Equal(gameData.turn, relationship.lastRenewalTurn);
+		Assert.Equal(silk.Key, Assert.Single(relationship.dealsToRenew).resourcePerTurn);
+		gameData.turn++;
+		var second = Trade.RenewalFor(gameData, seller, buyer).Value;
+		Assert.Equal(new[] { silk }, second.aiWants.resources);
+		Assert.False(second.aiGives.IsEmpty());
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, second.aiWants, second.aiGives));
+		Assert.False(Has(sellerCapital, silk));
+	}
+
+	[Fact]
+	public void AnUnrelatedDebtIsNotRenewedAsPaymentForWine() {
+		PlayerRelationship.RegisterMultiTurnDeal(buyer, seller, new MultiTurnDeal(
+			DealType.Gold, DealSubType.GoldPerTurn, DealDetails.Outbound, 1));
+		ADealWithAHumanRunsOut();
+		var renewal = Trade.RenewalFor(gameData, seller, buyer).Value;
+		Assert.Equal(new[] { wine }, renewal.aiGives.resources);
+		Assert.Null(renewal.aiWants.goldPerTurn);
+		Assert.Empty(seller.playerRelationships[buyer.id].dealsToRenew);
+	}
+
+	[Fact]
+	public void NewCreditRiskStopsRenewalOfHumanExports() {
+		TwoIndependentSalesExpire();
+		Assert.NotNull(Trade.RenewalFor(gameData, seller, buyer));
+		Reputation.OnWordBroken(buyer, "test", seller);
+		gameData.turn++;
+		Assert.Null(Trade.RenewalFor(gameData, seller, buyer));
+		Assert.Empty(seller.playerRelationships[buyer.id].dealsToRenew);
+	}
+
+	[Fact]
+	public void WarClearsPendingReviewsImmediately() {
+		TwoIndependentSalesExpire();
+		buyer.DeclareWarOn(seller, gameData.turn);
+		Assert.Empty(seller.playerRelationships[buyer.id].dealsToRenew);
+	}
+
+	[Fact]
+	public void AnExpiredPassageAgreementStaysOnBothSidesUntilCancelled() {
+		PlayerRelationship.RegisterMultiTurnDeal(seller, buyer, new MultiTurnDeal(
+			DealType.DiplomaticAgreement, DealSubType.RightOfPassage, DealDetails.Exchange));
+		ADealWithAHumanRunsOut();
+		Assert.Single(Treaties.AgreementsBetween(buyer, seller));
+		Assert.Single(Treaties.AgreementsBetween(seller, buyer));
+		Assert.Single(seller.playerRelationships[buyer.id].dealsToRenew);
+	}
+
 	[Fact]
 	public void AFuriousAIRenewsNothing() {
 		ADealWithAHumanRunsOut();

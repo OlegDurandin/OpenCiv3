@@ -255,23 +255,36 @@ public static class Trade {
 		}
 	}
 
-	// Per the manual, trade agreements last 20 turns "before coming up for
-	// review": when one with a human runs out, the AI offers to renew what
-	// it gave and got per turn, if it still can and would; when it would no
-	// longer take the old price, it asks for what it wants now (see
-	// Negotiation). It offers nothing when furious, or when it gave nothing
-	// per turn. Returns null if there is nothing to renew.
+	// Review each shipment separately. The AI checks the route, price and
+	// credit again when it actually opens talks, including after a reload.
 	public static (TradeOffer aiWants, TradeOffer aiGives)? RenewalFor(GameData gameData, Player ai, Player human) {
-		if (!PlayerRelationship.TryGetRelationship(ai, human, out PlayerRelationship relationship)
-			|| relationship.dealsToRenew.Count == 0) {
+		if (!PlayerRelationship.TryGetRelationship(ai, human, out var relationship)) return null;
+		var pending = relationship.dealsToRenew;
+		if (pending.Count == 0) return null;
+		if (relationship.AtWar() || ai.defeated || human.defeated || Attitude.Of(ai, human, gameData) == Attitude.Band.Furious) {
+			pending.Clear();
 			return null;
 		}
-		List<MultiTurnDeal> ended = relationship.dealsToRenew.ToList();
-		relationship.dealsToRenew.Clear();
-		if (relationship.AtWar() || Attitude.Of(ai, human, gameData) == Attitude.Band.Furious) {
-			return null;
-		}
+		if (relationship.lastRenewalTurn == gameData.turn) return null;
 
+		// Old saves lack shipment identifiers. Review their resources together
+		// by start turn, but never roll an unrelated installment into a renewal.
+		pending.RemoveAll(d => d.dealSubType == DealSubType.GoldPerTurn && (!d.paysForResources || d.supplyId == 0));
+		while (pending.Count > 0) {
+			var first = pending[0];
+			bool SameShipment(MultiTurnDeal d) => d.supplyId == first.supplyId && d.turnStartDeal == first.turnStartDeal;
+			var ended = pending.FindAll(SameShipment);
+			pending.RemoveAll(SameShipment);
+			var offer = ReviewShipment(gameData, ai, human, ended);
+			if (offer == null) continue;
+			relationship.lastRenewalTurn = gameData.turn;
+			return offer;
+		}
+		return null;
+	}
+
+	private static (TradeOffer aiWants, TradeOffer aiGives)? ReviewShipment(GameData gameData, Player ai,
+			Player human, List<MultiTurnDeal> ended) {
 		TradeOffer aiGives = new();
 		TradeOffer aiWants = new();
 		List<Resource> canGive = ResourcesFor(gameData, ai, human);
@@ -284,9 +297,9 @@ public static class Trade {
 				continue;
 			}
 			Resource resource = gameData.Resources.Find(r => r.Key == deal.resourcePerTurn);
-			if (resource != null && (aiGave ? canGive : canGet).Contains(resource) && !side.resources.Contains(resource)) {
-				side.resources.Add(resource);
-			}
+			// Don't quote the old price for only a fraction of a shipment.
+			if (resource == null || !(aiGave ? canGive : canGet).Remove(resource)) return null;
+			side.resources.Add(resource);
 		}
 		if (aiGives.goldPerTurn > MaxGoldPerTurn(ai)) {
 			aiGives.goldPerTurn = null;
@@ -294,16 +307,20 @@ public static class Trade {
 		if (aiWants.goldPerTurn > MaxGoldPerTurn(human)) {
 			aiWants.goldPerTurn = null;
 		}
-		if (aiGives.IsEmpty()) {
-			return null;
-		}
-		if (!ai.WouldAcceptDealFrom(gameData, human, aiWants, aiGives)) {
+		if (aiGives.resources.Count == 0 && aiWants.resources.Count == 0) return null;
+		if (!aiGives.IsEmpty() && !aiWants.IsEmpty() && ai.WouldAcceptDealFrom(gameData, human, aiWants, aiGives))
+			return (aiWants, aiGives);
+
+		// Only the buyer's payment may change. In particular, when the AI
+		// bought a human export for cash, it must make a fresh bid for it.
+		if (aiGives.resources.Count == 0)
+			aiGives = Negotiation.WhatWillYouGive(gameData, ai, human, aiWants);
+		else if (aiWants.resources.Count == 0)
 			aiWants = Negotiation.WhatDoYouWant(gameData, ai, human, aiGives);
-			if (aiWants == null) {
-				return null;
-			}
-		}
-		return (aiWants, aiGives);
+		else
+			return null;
+		return aiGives != null && aiWants != null && !aiGives.IsEmpty() && !aiWants.IsEmpty()
+			&& ai.WouldAcceptDealFrom(gameData, human, aiWants, aiGives) ? (aiWants, aiGives) : null;
 	}
 
 	// A civ that can't pay what it promised stops paying.

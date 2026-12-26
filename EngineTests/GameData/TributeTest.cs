@@ -60,6 +60,15 @@ public class TributeTest {
 	}
 
 	[Fact]
+	public void NoUltimatumInTheSameTurnAsARenewalOffer() {
+		victim.gold = 300;
+		bully.playerRelationships[victim.id].lastRenewalTurn = gameData.turn;
+		Assert.Null(Tribute.DemandFor(bully, victim, gameData));
+		gameData.turn++;
+		Assert.NotNull(Tribute.DemandFor(bully, victim, gameData));
+	}
+
+	[Fact]
 	public void WithoutATechToTakeTheyAskForGold() {
 		victim.gold = 300;
 
