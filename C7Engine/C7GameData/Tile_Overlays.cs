@@ -239,7 +239,15 @@ public partial class Tile {
 
 		public int GetBaseYieldBonus(YieldType type) {
 			if (terrainImprovementByLayer.Count == 0) return 0;
-			return terrainImprovementByLayer.Values.Sum(ti => ti.GetYieldBonus(tile.overlayTerrainType, type));
+			// The city center's commerce schedule already includes its road.
+			// Keep the road for movement and trade, and other scenario bonuses intact.
+			int bonus = 0;
+			foreach (var ti in terrainImprovementByLayer.Values) {
+				if (type == YieldType.Commerce && ti.layer == TerrainImprovement.Layer.Roads && tile.HasCity())
+					continue;
+				bonus += ti.GetYieldBonus(tile.overlayTerrainType, type);
+			}
+			return bonus;
 		}
 
 		public bool HasBeenImproved() {

@@ -171,6 +171,9 @@ namespace C7GameData {
 			return rawDelta;
 		}
 
+		// The same lake size limit applies to generated maps and imported CONT records.
+		internal static bool IsFreshwaterSize(int tileCount) => tileCount is > 0 and <= 20;
+
 		public void recomputeContinents() {
 			int nextContinent = 0;
 			HashSet<Tile> currentContinent = new();
@@ -215,7 +218,7 @@ namespace C7GameData {
 				// (https://civilization.fandom.com/wiki/Fresh_Water_Lake_(Civ3)).
 				//
 				// TODO: consider making this part of the rules.
-				if (continent.Count <= 20) {
+				if (IsFreshwaterSize(continent.Count)) {
 					foreach (Tile t in continent) {
 						t.isFreshWater = true;
 					}

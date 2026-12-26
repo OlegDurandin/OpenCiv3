@@ -1,5 +1,6 @@
 using C7Engine;
 using C7GameData;
+using C7GameData.Save;
 using EngineTests.Utils;
 using Xunit;
 
@@ -34,6 +35,70 @@ public class TileYieldTest : MapBase {
 			city.residents.Add(new CityResident { city = city });
 		}
 		return (center, city);
+	}
+
+	[Theory]
+	[InlineData("road", false, 1)]
+	[InlineData("railroad", false, 1)]
+	[InlineData("road", true, 4)]
+	public void CenterCommerceAlreadyIncludesTransport(string key, bool capital, int expected) {
+		(Tile center, City city) = MakeCityCenter(1, capital);
+		var save = new SaveTerrainImprovement(key, TerrainImprovement.Layer.Roads);
+		save.bonusYields["desert"] = new() { [Tile.YieldType.Commerce] = 1 };
+		var improvement = new TerrainImprovement(save, null, _ => center.overlayTerrainType);
+		center.overlays.Add(improvement);
+
+		Assert.Equal(expected, center.CommerceYield(city).yield);
+		Assert.Equal(expected, center.CommerceYield(city.owner).yield);
+		Assert.True(center.overlays.HasImprovement(improvement));
+
+		// The same road outside a city still produces commerce.
+		Tile field = MakeDesertTile();
+		field.overlayTerrainType = center.overlayTerrainType;
+		field.overlays.Add(improvement);
+		Assert.Equal(1, field.CommerceYield(city).yield);
+	}
+
+	[Theory]
+	[InlineData(6, "grassland", 0, true, 1)]
+	[InlineData(7, "grassland", 0, true, 2)]
+	[InlineData(7, "grassland", 0, false, 1)]
+	[InlineData(12, "flood plain", 0, false, 1)]
+	[InlineData(7, "plains", 1, false, 2)]
+	public void CityShieldBonusDependsOnUnderlyingTerrain(int size, string key, int shields, bool bonus, int expected) {
+		(Tile center, City city) = MakeCityCenter(size);
+		center.overlayTerrainType.Key = key;
+		center.overlayTerrainType.baseShieldProduction = shields;
+		center.isBonusShield = bonus;
+		Assert.Equal(expected, center.ProductionYield(city).yield);
+	}
+
+	[Theory]
+	[InlineData(0, false)]
+	[InlineData(1, true)]
+	[InlineData(20, true)]
+	[InlineData(21, false)]
+	public void SmallWaterBodiesGiveExtraFood(int count, bool fresh) {
+		(_, City city) = MakeCityCenter(1);
+		Tile water = MakeLakeTile();
+		water.overlayTerrainType.baseFoodProduction = 1;
+		water.isFreshWater = GameMap.IsFreshwaterSize(count);
+		Assert.Equal(fresh, water.isFreshWater);
+		Assert.Equal(fresh ? 2 : 1, water.FoodYield(city).yield);
+	}
+
+	[Fact]
+	public void AgriculturalFoodBonusRequiresAnIrrigatedDesert() {
+		(_, City city) = MakeCityCenter(1, traits: Civilization.Trait.Agricultural);
+		Tile field = MakeDesertTile();
+		Assert.Equal(0, field.FoodYield(city).yield);
+		var irrigation = new SaveTerrainImprovement("irrigation", TerrainImprovement.Layer.ResourceDevelopment);
+		irrigation.bonusYields["desert"] = new() { [Tile.YieldType.Food] = 1 };
+		field.overlays.Add(new TerrainImprovement(irrigation, null, _ => field.overlayTerrainType));
+		Assert.Equal(2, field.FoodYield(city).yield);
+		Assert.Equal(2, field.FoodYield(city.owner).yield);
+		city.owner.civilization.traits.Clear();
+		Assert.Equal(1, field.FoodYield(city).yield);
 	}
 
 	private int CenterCommerce(int size, bool capital = false, Tile neighbor = null, params Civilization.Trait[] traits) {

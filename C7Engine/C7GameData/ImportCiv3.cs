@@ -145,6 +145,9 @@ namespace C7GameData {
 					X = X,
 					Y = Y,
 					continent = civ3Tile.Continent,
+					isFreshWater = save.TerrainTypes[civ3Tile.BaseTerrain].isWater()
+						&& (uint)civ3Tile.Continent < (savData.Cont?.Length ?? 0)
+						&& GameMap.IsFreshwaterSize(savData.Cont[civ3Tile.Continent].TileCount),
 					baseTerrain = save.TerrainTypes[civ3Tile.BaseTerrain].Key,
 					overlayTerrain = save.TerrainTypes[civ3Tile.OverlayTerrain].Key,
 				};
@@ -358,6 +361,9 @@ namespace C7GameData {
 					X = X,
 					Y = Y,
 					continent = civ3Tile.Continent,
+					isFreshWater = save.TerrainTypes[civ3Tile.BaseTerrain].isWater()
+						&& (uint)civ3Tile.Continent < (biq.Cont?.Length ?? 0)
+						&& GameMap.IsFreshwaterSize(biq.Cont[civ3Tile.Continent].NumberOfTiles),
 					baseTerrain = save.TerrainTypes[civ3Tile.BaseTerrain].Key,
 					overlayTerrain = save.TerrainTypes[civ3Tile.OverlayTerrain].Key,
 				};

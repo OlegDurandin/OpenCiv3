@@ -60,6 +60,10 @@ public partial class Tile {
 	private int BaseFoodYield(Player player) {
 		if (this.HasPollution()) return 0;
 		int yield = overlayTerrainType.baseFoodProduction;
+		if (isFreshWater && IsWater())
+			yield++;
+		if (overlayTerrainType.Key == "desert" && HasIrrigation() && player.IsAgricultural())
+			yield++;
 		if (this.Resource != Resource.NONE && player.KnowsAboutResource(Resource)) {
 			yield += this.Resource.FoodBonus;
 		}
@@ -97,23 +101,15 @@ public partial class Tile {
 		}
 
 		if (HasCity()) {
-			// City centers always have 1 shield prior to any bonuses
-			// resources, regardless of the terrain.
-			// See https://wiki.civforum.de/wiki/Stadtfeldertrag_(Civ3).
-			yield = 1;
-
-			// There is a size bonus for larger cities.
-			if (cityAtTile.residents.Count > EngineStorage.gameData.rules.MaximumLevel1CitySize
-				&& cityAtTile.residents.Count <= EngineStorage.gameData.rules.MaximumLevel2CitySize) {
-				yield += 1;
-			} else if (cityAtTile.residents.Count > EngineStorage.gameData.rules.MaximumLevel2CitySize) {
-				yield += 2;
-
-				// Industrious civs get +1 production in metropolises
-				if (cityAtTile.owner.IsIndustrious()) {
-					yield += 1;
-				}
-			}
+			// Towns get one shield. At city size only sites that already
+			// produce shields (including bonus grassland) gain a second.
+			// Resource bonuses are applied separately below.
+			int size = cityAtTile.residents.Count;
+			Rules rules = EngineStorage.gameData.rules;
+			if (size > rules.MaximumLevel2CitySize)
+				yield = cityAtTile.owner.IsIndustrious() ? 4 : 3;
+			else
+				yield = size > rules.MaximumLevel1CitySize && yield > 0 ? 2 : 1;
 		}
 
 		// Bonus resources provide a boost in yield regardless of whether
