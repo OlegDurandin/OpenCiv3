@@ -104,6 +104,26 @@ public class UnitUpgradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void IndividualAndMassUpgradesSkipArmyMembers() {
+		Learn("Invention");
+		city.AddBuilding(BuildingNamed("Barracks"));
+		MapUnit member = Spawn("Archer");
+		MapUnit army = Spawn("Army");
+		MapUnit independent = Spawn("Archer");
+		int gold = human.gold;
+		int cost = UnitUpgrade.Cost(human, Proto("Archer"), Proto("Longbowman"));
+		Assert.Same(Proto("Longbowman"), UnitUpgrade.Target(gameData, member));
+		member.BoardTransport(army);
+
+		Assert.Null(UnitUpgrade.Target(gameData, member));
+		Assert.False(UnitUpgrade.Upgrade(gameData, member));
+		Assert.Equal(1, UnitUpgrade.UpgradeAllOfType(gameData, independent));
+		Assert.Same(Proto("Archer"), army.ArmyMembers().Single().unitType);
+		Assert.Same(Proto("Longbowman"), independent.unitType);
+		Assert.Equal(gold - cost, human.gold);
+	}
+
+	[Fact]
 	public void TheRulesComeFromTheBiq() {
 		Assert.Equal(3, gameData.rules.UpgradeCost);
 		Assert.Contains(UnitAction.Upgrade, Proto("Archer").actions);

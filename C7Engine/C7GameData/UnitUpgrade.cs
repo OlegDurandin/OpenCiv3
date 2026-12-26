@@ -25,7 +25,7 @@ public static class UnitUpgrade {
 
 	// The unit this one would become here, or null.
 	public static UnitPrototype Target(GameData gameData, MapUnit unit) {
-		if (!unit.unitType.actions.Contains(UnitAction.Upgrade)) {
+		if (unit.IsInArmy() || !unit.unitType.actions.Contains(UnitAction.Upgrade)) {
 			return null;
 		}
 		City city = unit.location?.cityAtTile;
