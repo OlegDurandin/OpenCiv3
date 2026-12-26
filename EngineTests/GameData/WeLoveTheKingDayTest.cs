@@ -119,6 +119,30 @@ public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void CapitalConnectionAndLostCourthouseChangeLossesImmediately() {
+		var capital = BuildCityAtDistance(0, "Capital");
+		var far = BuildCityAtDistance(8, "Faraway");
+		gameData.gameDifficulty.CorruptionPercentage = 100;
+		var airport = gameData.Buildings.First(b => b.allowsAirTrade);
+		capital.AddBuilding(airport);
+		human.DoCorruptionCalculations(gameData);
+		float isolated = far.corruption;
+		far.AddBuilding(airport);
+		float connected = far.waste;
+		Assert.True(connected < isolated);
+		Assert.Equal(connected, far.corruption);
+		var court = gameData.Buildings.First(b => b.reducesCorruption);
+		far.AddBuilding(court);
+		far.CalculateCorruption(gameData);
+		Assert.True(far.corruption < connected);
+		far.RemoveBuilding(far.constructed_buildings.Single(cb => cb.building == court));
+		Assert.Equal(connected, far.corruption);
+		capital.RemoveBuilding(capital.constructed_buildings.Single(cb => cb.building == airport));
+		Assert.Equal(isolated, far.corruption);
+		Assert.Equal(isolated, far.waste);
+	}
+
+	[Fact]
 	public void CelebrationReducesWasteButNotCorruption() {
 		BuildCityAtDistance(0, "Capital");
 		City far = BuildCityAtDistance(8, "Faraway");

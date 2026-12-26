@@ -781,6 +781,8 @@ namespace C7GameData {
 		}
 
 		private void RefreshGovernmentEffects(GameData game) {
+			// A government-specific port or airport may have changed status.
+			game.InvalidateCachedTradeNetwork();
 			DoCorruptionCalculations(game);
 			RecalculateCitizenMoods(game);
 		}

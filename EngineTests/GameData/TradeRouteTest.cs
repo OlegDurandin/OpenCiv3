@@ -44,8 +44,9 @@ public class TradeRouteTest : IClassFixture<SaveGameFixture> {
 		HashSet<Tile> seen = new(start);
 		Queue<Tile> queue = new(seen);
 		while (queue.Count > 0) {
-			foreach (Tile n in queue.Dequeue().neighbors.Values) {
-				if (n != Tile.NONE && n.IsCoast() && seen.Add(n)) {
+			Tile here = queue.Dequeue();
+			foreach (Tile n in here.neighbors.Values) {
+				if (n != Tile.NONE && n.IsCoast() && !GameMap.IsLandStrip(here, n) && seen.Add(n)) {
 					queue.Enqueue(n);
 				}
 			}
@@ -74,6 +75,26 @@ public class TradeRouteTest : IClassFixture<SaveGameFixture> {
 	private bool Connected() {
 		gameData.InvalidateCachedTradeNetwork();
 		return gameData.GetTradeNetwork().CapitalsConnected(us, them);
+	}
+
+	[Fact]
+	public void TradingShipsCannotCrossAClosedLandBridge() {
+		var left = gameData.map.tiles.First(t => t.GetTilesWithinTileSquare(4).All(n =>
+			Tile.IsTileValid(n) && !n.HasCity() && !n.unitsOnTile.Any() && !n.IsRoaded()));
+		var land = gameData.map.tiles.First(IsFreeLand).baseTerrainType;
+		var coast = gameData.map.tiles.First(t => t.IsCoast()).baseTerrainType;
+		foreach (var tile in left.GetTilesWithinTileSquare(4))
+			tile.baseTerrainType = tile.overlayTerrainType = land;
+		var right = left.neighbors[TileDirection.EAST];
+		foreach (var tile in new[] { left, right })
+			tile.baseTerrainType = tile.overlayTerrainType = coast;
+		CityInteractions.BuildCity(left.neighbors[TileDirection.WEST], us, "West").AddBuilding(Harbor);
+		CityInteractions.BuildCity(right.neighbors[TileDirection.EAST], them, "East").AddBuilding(Harbor);
+		Assert.True(GameMap.IsLandStrip(left, right));
+		Assert.False(Connected());
+		var passage = left.neighbors[TileDirection.NORTHEAST];
+		passage.baseTerrainType = passage.overlayTerrainType = coast;
+		Assert.True(Connected());
 	}
 
 	[Fact]

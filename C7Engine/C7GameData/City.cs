@@ -86,16 +86,27 @@ namespace C7GameData {
 		public int rankIndex = -1;
 
 		// Keep the full rates so that police can reduce losses before the city cap.
-		private float rawCorruption;
-		private float rawWaste;
-		private float maxCorruption = 1;
+		private CorruptionRates cachedLosses = new(0, 0, 1);
+		private int? tradeRevision;
+		private float cachedEmpireOptimalCities;
+
+		// A road, harbor or airport can change the distance penalty mid-turn.
+		// Rank and the empire-wide optimum are independent of trade routes.
+		private CorruptionRates CurrentLosses {
+			get {
+				if (tradeRevision is int revision && EngineStorage.gameData is GameData game
+						&& revision != game.TradeNetworkRevision && owner.citiesWithCorruptionWonders.Count > 0)
+					CalculateCorruption(game, cachedEmpireOptimalCities);
+				return cachedLosses;
+			}
+		}
 		public float corruption {
-			get => Math.Min(rawCorruption, maxCorruption);
-			set => rawCorruption = value;
+			get => CurrentLosses.CappedCommerce;
+			set => cachedLosses = cachedLosses with { Commerce = value };
 		}
 		public float waste {
-			get => Math.Min(rawWaste, maxCorruption);
-			set => rawWaste = value;
+			get => CurrentLosses.CappedWaste;
+			set => cachedLosses = cachedLosses with { Waste = value };
 		}
 
 		// Whether the city is celebrating "We Love the King Day".
@@ -658,7 +669,8 @@ namespace C7GameData {
 				if (r.tileWorked != Tile.NONE)
 					yield += r.tileWorked.ProductionYield(this).yield;
 			}
-			CorruptableValue result = ApplyCorruption(yield, projected?.Waste ?? rawWaste, projected?.Cap ?? maxCorruption);
+			var losses = projected ?? CurrentLosses;
+			CorruptableValue result = ApplyCorruption(yield, losses.Waste, losses.Cap);
 
 			// Using our value of waste, figure out how much useful
 			// production we have to work with. Special case anarchy, where no
@@ -743,7 +755,10 @@ namespace C7GameData {
 			return uncorruptedCommerce + WonderEffects.TouristCommerce(this);
 		}
 
-		internal int UsefulTileCommerce() => ApplyCorruption(TileCommerce(owner.government), rawCorruption, maxCorruption).useful;
+		internal int UsefulTileCommerce() {
+			var losses = CurrentLosses;
+			return ApplyCorruption(TileCommerce(owner.government), losses.Commerce, losses.Cap).useful;
+		}
 
 		private CommerceBreakdown CommerceYieldFor(bool respectCivilDisorder, Building additional, CorruptionRates? projected = null) {
 			return CommerceAtRates(owner.government, respectCivilDisorder, additional, projected)
@@ -772,8 +787,8 @@ namespace C7GameData {
 			// disorder for the purpose of calculating whether a city would be
 			// happy at a certain luxury slider value even while the city is in
 			// civil disorder.
-			CorruptableValue commerce = ApplyCorruption(uncorruptedCommerce,
-				projected?.Commerce ?? rawCorruption, projected?.Cap ?? maxCorruption);
+			var losses = projected ?? CurrentLosses;
+			CorruptableValue commerce = ApplyCorruption(uncorruptedCommerce, losses.Commerce, losses.Cap);
 			if (government.transitionType || (isInCivilDisorder && respectCivilDisorder)) {
 				commerce.useful = 0;
 				commerce.corrupt = uncorruptedCommerce;
@@ -1034,6 +1049,8 @@ namespace C7GameData {
 		public void RemoveBuilding(CityBuilding building) {
 			constructed_buildings.Remove(building);
 			InvalidateTradeRoutesFor(building.building);
+			if (building.building.reducesCorruption && tradeRevision.HasValue && owner.citiesWithCorruptionWonders.Count > 0)
+				CalculateCorruption(EngineStorage.gameData);
 		}
 
 		// Harbors and airports are part of the trade network.
@@ -1167,10 +1184,15 @@ namespace C7GameData {
 		}
 
 		internal void CalculateCorruption(GameData gameData, float empireOptimalCities) {
-			(rawCorruption, rawWaste, maxCorruption) = LocalCorruption(gameData, empireOptimalCities);
+			cachedLosses = LocalCorruption(gameData, empireOptimalCities);
+			cachedEmpireOptimalCities = empireOptimalCities;
+			tradeRevision = gameData.TradeNetworkRevision;
 		}
 
-		private readonly record struct CorruptionRates(float Commerce, float Waste, float Cap);
+		private readonly record struct CorruptionRates(float Commerce, float Waste, float Cap) {
+			public float CappedCommerce => Math.Min(Commerce, Cap);
+			public float CappedWaste => Math.Min(Waste, Cap);
+		}
 
 		private CorruptionRates LocalCorruption(GameData gameData, float empireOptimalCities, int extraImprovements = 0,
 				Government government = null, List<City> centers = null) {
