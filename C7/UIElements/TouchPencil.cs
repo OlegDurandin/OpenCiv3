@@ -116,6 +116,7 @@ public partial class TouchPencil : Label {
 
 public partial class Game {
 	internal object PencilTarget(Vector2 point, bool overMap) {
+		if (advisor.scienceAdvisor.PlanOpen) return null;
 		if (advisor.scienceAdvisor.IsVisibleInTree() && !popupOverlay.Visible && !interactablePopUpController.Visible
 				&& !preferences.Visible && !diplomacy.Visible && !gameViews.Visible && !cityScreen.Visible && !FileDialog.Visible) {
 			foreach (var node in GetTree().GetNodesInGroup("pencil_tech")) {

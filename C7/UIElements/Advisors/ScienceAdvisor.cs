@@ -88,11 +88,14 @@ public partial class ScienceAdvisor : Control {
 			background.AddChild(button);
 			return button;
 		}
-		previousEra = Tab("← " + Tr("Previous Era"), 92, 178);
+		previousEra = Tab("← " + Tr("Previous Era"), 12, 174);
 		previousEra.Pressed += () => ChangeEraAndDrawTree(-1);
-		var research = Tab(Tr("Research"), 298, 130, Tr("Tap to research. Hold a technology for help."));
-		queueMode = Tab(Tr("+ Queue"), 436, 144, Tr("Tap to add to the queue. Hold a technology for help."));
-		helpMode = Tab(Tr("Technology help"), 588, 130, Tr("Tap a technology to read its effects."));
+		var research = Tab(Tr("Research"), 192, 124, Tr("Tap to research. Hold a technology for help."));
+		queueMode = Tab(Tr("+ Queue"), 322, 138, Tr("Tap to add to the queue. Hold a technology for help."));
+		helpMode = Tab(Tr("Technology help"), 466, 122, Tr("Tap a technology to read its effects."));
+		planButton = Tab(Tr("Research plan"), 594, 144);
+		planButton.Pressed += OpenPlan;
+		Hidden += () => ClosePlan();
 		nextEra = Tab(Tr("Next Era") + " →", 744, 178);
 		nextEra.Pressed += () => ChangeEraAndDrawTree(1);
 		research.ButtonPressed = true;
@@ -162,6 +165,11 @@ public partial class ScienceAdvisor : Control {
 		lastOpenedEra = eraName;
 
 		Queue<Tech> queue = player.ResearchQueue;
+		if (planButton != null) {
+			ClosePlan();
+			planButton.Text = $"{Tr("Research plan")} · {queue.Count}";
+			planButton.Disabled = queue.Count == 0;
+		}
 
 		// Set the tech background based on the player's era.
 		if (eraName == ANCIENT_TIMES_CVLPD) {

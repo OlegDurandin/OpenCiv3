@@ -330,6 +330,23 @@ namespace C7Engine {
 		}
 	}
 
+	public class MsgReviseResearchQueue : MessageToEngine {
+		private readonly Tech[] original;
+		private readonly Tech[] plan;
+
+		public MsgReviseResearchQueue(Tech[] original, Tech[] plan) {
+			this.original = original.ToArray();
+			this.plan = plan.ToArray();
+		}
+
+		public override void process() {
+			Player player = EngineStorage.gameData.GetFirstHumanPlayer();
+			player.TryReviseResearchQueue(original, plan);
+			// Redraw the actual queue even if a trade invalidated the draft.
+			new MsgShowScienceAdvisor().send();
+		}
+	}
+
 	/// <summary>
 	/// Spends a free tech advance on the given tech, then asks what to research next.
 	/// </summary>

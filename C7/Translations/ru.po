@@ -4589,3 +4589,15 @@ msgstr "Поиск по названиям статей"
 
 msgid "No matching articles"
 msgstr "Статей с таким названием не найдено"
+
+msgid "Research plan"
+msgstr "План"
+
+msgid "Research queue"
+msgstr "Очередь исследований"
+
+msgid "The first project is in progress. Keep prerequisites ahead of the technologies that need them."
+msgstr "Первую технологию уже изучаем. Обязательные открытия должны идти раньше зависимых от них технологий."
+
+msgid "Required for {0}"
+msgstr "Нужно для «{0}»"

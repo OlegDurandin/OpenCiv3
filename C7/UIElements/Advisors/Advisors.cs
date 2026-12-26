@@ -126,6 +126,7 @@ public partial class Advisors : CenterContainer {
 
 	public void OnHide() {
 		if (scienceAdvisor.Visible) {
+			if (scienceAdvisor.ClosePlan()) return;
 			Player controller = null;
 			EngineStorage.ReadGameData(data => {
 				controller = data.players.First(p => p.id == EngineStorage.uiControllerID);
