@@ -132,10 +132,7 @@ namespace C7GameData {
 		public int scienceRate = 5;
 		public int taxRate = 5;
 
-		// These values could be added in the rules or something,
-		// and also synchronised with the HSlider bar in the editor.
-		// For now, I am leaving them hardcoded here.
-		public int maxScienceRate { get; private set; } = 10;
+		public int maxScienceRate => government?.scienceRateCap ?? 10;
 		public int minScienceRate { get; private set; } = 0;
 		public int maxLuxuryRate { get; private set; } = 10;
 		public int minLuxuryRate { get; private set; } = 0;
@@ -226,7 +223,18 @@ namespace C7GameData {
 		public int inAnarchyUntilTurn = 0;
 
 		// The current government of the player.
-		public Government government;
+		private Government currentGovernment;
+		public Government government {
+			get => currentGovernment;
+			set {
+				currentGovernment = value;
+				// Return excess research to taxes on a revolution or save import.
+				if (scienceRate > maxScienceRate) {
+					taxRate += scienceRate - maxScienceRate;
+					scienceRate = maxScienceRate;
+				}
+			}
+		}
 
 		// How many times this player broke its word (see Reputation).
 		public int dealsBroken = 0;
@@ -913,7 +921,7 @@ namespace C7GameData {
 		private void ApplyDeficitPenalty(GameData gameData, PlayerCommerceBreakdown budget) {
 			if (budget.unitSupport > 0) {
 				// Don't sink cargo with a transport or end a regicide game.
-				var candidates = units.Where(u => !u.IsCaptive() && !u.unitType.isKing
+				var candidates = units.Where(u => u.RequiresSupport() && !u.unitType.isKing
 					&& !u.IsLoaded() && !u.location.unitsOnTile.Any(cargo => cargo.IsLoadedIn(u))).ToList();
 				if (candidates.Count > 0) {
 					MapUnit unit = candidates[GameData.rng.Next(candidates.Count)];
@@ -1133,7 +1141,7 @@ namespace C7GameData {
 
 		// Compare governments without changing the player's actual government.
 		internal (int, int, int) TotalUnitsAllowedUnitsAndSupportCostRaw(Government government, int additionalUnits = 0) {
-			int freeUnits = 0;
+			int freeUnits = government.freeUnits;
 
 			Difficulty difficulty = EngineStorage.gameData.gameDifficulty;
 			if (!isHuman) {
@@ -1154,7 +1162,7 @@ namespace C7GameData {
 				}
 			}
 
-			freeUnits += units.Count(u => u.IsCaptive());
+			freeUnits += units.Count(u => !u.RequiresSupport());
 
 			int totalUnits = units.Count + additionalUnits;
 			if (government.allUnitsFree) {

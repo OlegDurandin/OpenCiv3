@@ -30,6 +30,67 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void UpkeepFollowsTheGovernmentEvenDuringTransition() {
+		var temple = game.Buildings.Single(b => b.name == "Temple");
+		capital.AddBuilding(temple);
+		var original = ai.government;
+		var anarchy = game.governments.Single(g => g.transitionType);
+		Assert.True(capital.MaintenanceOf(temple) > 0);
+		Assert.Equal(0, capital.MaintenanceCostsRaw(anarchy));
+		ai.government = anarchy;
+		ai.gold = 30;
+		ai.DoPerTurnFinanceUpdates(game);
+		Assert.Equal(30, ai.gold);
+		ai.government = original;
+		Assert.Equal(temple.maintenanceCost, ai.AggregateFlows().maintenance);
+		original.requiresMaintenance = false;
+		Assert.Equal(0, ai.AggregateFlows().maintenance);
+	}
+
+	[Fact]
+	public void SupportExemptUnitsAndFixedAllowanceSurviveReload() {
+		var govt = ai.government;
+		govt.allUnitsFree = false;
+		govt.freeUnitsPerTown = 0;
+		govt.unitCost = 3;
+		game.gameDifficulty.AdditionalFreeUnitSupport = 0;
+		game.gameDifficulty.UnitSupportBonusForEachSettlement = 0;
+		govt.freeUnits = ai.units.Count(u => u.RequiresSupport());
+		var free = game.unitPrototypes.Single(u => u.name == "Warrior");
+		free.flags.Add(SaveUnitPrototype.Flag.NoSupport);
+		var unit = game.SpawnUnit(ai, free, capital.location);
+		Assert.Equal(0, ai.AggregateFlows().unitSupport);
+		capital.SetItemBeingProduced(free);
+		Assert.Equal(0, DomesticAI.Forecast(ai, game, govt).Support);
+		var paid = game.unitPrototypes.Single(u => u.name == "Spearman");
+		game.SpawnUnit(ai, paid, capital.location);
+		Assert.Equal(3, ai.AggregateFlows().unitSupport);
+		unit.nationality = game.players.Single(p => p.isHuman).civilization;
+		Assert.Equal(3, ai.AggregateFlows().unitSupport);
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(game.luaBehaviorEngine);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		Assert.False(loaded.GetUnit(unit.id).unitType.requiresSupport);
+		Assert.Equal(3, loaded.GetPlayer(ai.id).AggregateFlows().unitSupport);
+	}
+
+	[Fact]
+	public void ResearchCapRedirectsExcessToTaxesAndAppliesToSlidersAndAI() {
+		ai.scienceRate = 8;
+		ai.luxuryRate = 1;
+		ai.taxRate = 1;
+		var next = game.governments.Single(g => g.name == "Monarchy");
+		next.scienceRateCap = 6;
+		ai.government = next;
+		new MsgChangeSliders(ai.id, MsgChangeSliders.DomesticPolicyChoice.MoreScience).process();
+		Assert.Equal((6, 1, 3), (ai.scienceRate, ai.luxuryRate, ai.taxRate));
+		ai.SetCurrentlyResearchedTech(game.techs.First().id);
+		next.scienceRateCap = 0;
+		DomesticAI.SetResearchBudget(ai, game, 0);
+		Assert.Equal((0, 1, 9), (ai.scienceRate, ai.luxuryRate, ai.taxRate));
+		Assert.Equal(0, DomesticAI.Forecast(ai, game, next).Science);
+	}
+
+	[Fact]
 	public void WealthUsesNetShieldsAndReachesTreasuryOnce() {
 		capital.SetItemBeingProduced(game.Inflows.First());
 		capital.AddBuilding(new Building(new SaveBuilding { name = "Industry", productionBonus = 10 }, game));
@@ -483,8 +544,19 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void StandardAnarchyDoesNotReserveMaintenanceFromTheOldGovernment() {
+		UnlockGovernments();
+		ai.gold = 0;
+		capital.AddBuilding(game.Buildings.Single(b => b.name == "Temple"));
+		Assert.True(ai.AggregateFlows().maintenance > 0);
+		Assert.Equal(0, DomesticAI.ConsiderRevolution(ai, game));
+		Assert.True(ai.government.transitionType);
+	}
+
+	[Fact]
 	public void RevolutionWaitsForFundsAndDoesNotInterruptAGoldenAge() {
 		UnlockGovernments();
+		game.governments.Single(g => g.transitionType).requiresMaintenance = true;
 		ai.gold = 0;
 		capital.AddBuilding(game.Buildings.Single(b => b.name == "Temple"));
 		int needed = DomesticAI.ConsiderRevolution(ai, game);
@@ -514,6 +586,7 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		seller.knownTechs.Add(tech.id);
 		ai.EnsureRelationshipExists(seller);
 		ai.government = game.governments.Single(g => g.transitionType);
+		ai.government.requiresMaintenance = true; // Custom transition with ongoing upkeep.
 		ai.inAnarchyUntilTurn = game.turn + 7;
 		capital.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = 40 }, game));
 		ai.gold = 280;
@@ -601,6 +674,7 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	[Fact]
 	public void RevolutionFundCoversRemainingPaymentsAndReleasesSurplus() {
 		ai.government = game.governments.Single(g => g.transitionType);
+		ai.government.requiresMaintenance = true; // Custom transition with ongoing upkeep.
 		ai.inAnarchyUntilTurn = game.turn + 7;
 		capital.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = 40 }, game));
 		ai.gold = 335;

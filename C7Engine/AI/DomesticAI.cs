@@ -114,7 +114,7 @@ internal static class DomesticAI {
 	internal readonly record struct GovernmentBudget(int Support, int ReinforcementCost, int Balance, int Science);
 
 	internal static GovernmentBudget Forecast(Player player, GameData game, Government government) {
-		int recruits = player.cities.Count(c => c.itemBeingProduced is UnitPrototype);
+		int recruits = player.cities.Count(c => c.itemBeingProduced is UnitPrototype { requiresSupport: true });
 		int support = player.TotalUnitsAllowedUnitsAndSupportCostRaw(government, recruits).Item3;
 		int mobilized = player.TotalUnitsAllowedUnitsAndSupportCostRaw(government, recruits + player.cities.Count).Item3;
 		float optimal = player.GetAdjustedOptimalCityNumber(game, government);
@@ -127,7 +127,7 @@ internal static class DomesticAI {
 		// Exclude one-off wealth production, interest on reserves and
 		// incoming deals which can expire during the revolution.
 		int balance = 0, research = 0;
-		for (int rate = 0; rate <= 10 - player.luxuryRate; ++rate) {
+		for (int rate = 0; rate <= Math.Min(government.scienceRateCap, 10 - player.luxuryRate); ++rate) {
 			int taxes = 0, beakers = 0;
 			foreach (var city in cities) {
 				var output = city.Allocate(rate, player.luxuryRate);
@@ -215,7 +215,9 @@ internal static class DomesticAI {
 
 	private static int AnarchyExpenses(Player player, Government government) {
 		var flows = player.AggregateFlows();
-		return flows.maintenance + flows.toOtherCivs + player.TotalUnitsAllowedUnitsAndSupportCostRaw(government).Item3;
+		int maintenance = government == player.government ? flows.maintenance
+			: player.cities.Sum(c => c.MaintenanceCostsRaw(government));
+		return maintenance + flows.toOtherCivs + player.TotalUnitsAllowedUnitsAndSupportCostRaw(government).Item3;
 	}
 
 	// Protect the transition fund on both sides of AI trades. The government
@@ -293,7 +295,7 @@ internal static class DomesticAI {
 	// or one turn of army support. Include units finishing this turn:
 	// their first bill arrives before the next round of production.
 	internal static int ResearchIncomeFloor(Player player, int reserve) {
-		int recruits = player.cities.Count(c => c.itemBeingProduced is UnitPrototype u
+		int recruits = player.cities.Count(c => c.itemBeingProduced is UnitPrototype u && u.requiresSupport
 			&& !c.isInCivilDisorder && c.residents.Count > u.populationCost && c.TurnsUntilProductionFinished() == 1);
 		int payroll = player.TotalUnitsAllowedUnitsAndSupportCostRaw(player.government, recruits).Item3;
 		int protectedGold = Math.Max(reserve, Math.Min(player.gold, payroll));
@@ -310,7 +312,7 @@ internal static class DomesticAI {
 			int minIncome = ResearchIncomeFloor(player, reserve);
 			int bestTurns = int.MaxValue;
 			int bestIncome = int.MinValue;
-			for (int rate = available; rate >= 0; rate--) {
+			for (int rate = Math.Min(available, player.maxScienceRate); rate >= 0; rate--) {
 				player.scienceRate = rate;
 				player.taxRate = available - rate;
 				// With no taxes, simultaneous half-point rounding can take
@@ -382,7 +384,7 @@ internal static class DomesticAI {
 				continue;
 			foreach (var guard in guards) {
 				var type = guard.unitType;
-				if (guard.IsCaptive() || type.isWorker || type.isSettler || type.isLeader || type.capacity > 0
+				if (!guard.RequiresSupport() || type.isWorker || type.isSettler || type.isLeader || type.capacity > 0
 						|| type.bombard > 0 || type.nuclearWeapon || type.cruiseMissile || type.attack <= 0
 						|| (type.startsGoldenAge && !player.HasHadGA) || guard.hasAttackedThisTurn
 						|| guard.path?.PathLength() > 0 || guard.settlementTarget != null

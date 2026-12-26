@@ -201,6 +201,10 @@ namespace C7Engine {
 			var plan = player.campaign;
 			bool preparing = !atWar && plan is { Launched: false } && plan.Muster == city.id;
 			bool hasUnescortedSettler = HasUnescortedSettler(city);
+			if (!unit.requiresSupport) {
+				stats.projectedSupport = stats.budget.unitSupport;
+				stats.crowdsOutResearch = false;
+			}
 			int unitSupportCost = stats.projectedSupport;
 
 			float attackWeight = atWar ? 15 : 10;
@@ -760,7 +764,7 @@ namespace C7Engine {
 			// Each city competes for the same free slots. Count active orders
 			// elsewhere and one candidate here, never the order it replaces.
 			var player = city.owner;
-			int recruits = 1 + CountInProduction(player, city, _ => true);
+			int recruits = 1 + CountInProduction(player, city, u => u.requiresSupport);
 			ProducibleStats stats = new() {
 				role = DomesticAI.RoleFor(city),
 				victory = VictoryPlan.Evaluate(player, EngineStorage.gameData),
@@ -773,7 +777,7 @@ namespace C7Engine {
 			// leaving more room for military spending in wartime.
 			if (!player.isHuman && player.currentlyResearchedTech != null && !player.government.transitionType
 					&& stats.projectedSupport > stats.budget.unitSupport) {
-				int rate = Math.Min(10 - player.luxuryRate, IsInAnyWar(player, EngineStorage.gameData.players) ? 1 : 3);
+				int rate = Math.Min(Math.Min(player.maxScienceRate, 10 - player.luxuryRate), IsInAnyWar(player, EngineStorage.gameData.players) ? 1 : 3);
 				int taxes = player.cities.Sum(c => c.TaxesAtScienceRate(rate));
 				stats.crowdsOutResearch = taxes + stats.budget.fromOtherCivs < stats.projectedSupport
 					+ stats.budget.maintenance + stats.budget.toOtherCivs;

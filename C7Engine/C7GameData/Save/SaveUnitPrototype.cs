@@ -35,6 +35,7 @@ namespace C7GameData.Save {
 			King,
 			CreateCraters,
 			FlagUnit,
+			NoSupport,
 		}
 
 		public string name { get; set; }

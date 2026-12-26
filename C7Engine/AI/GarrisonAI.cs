@@ -54,11 +54,12 @@ internal static class GarrisonAI {
 				continue;
 			// Keep ten turns of deficit coverage and the next army payment.
 			int cost = city.GetHurryProductionDetails().goldCost;
-			int payroll = player.TotalUnitsAllowedUnitsAndSupportCostRaw(player.government, recruits + 1).Item3;
+			int nextRecruits = recruits + (type.requiresSupport ? 1 : 0);
+			int payroll = player.TotalUnitsAllowedUnitsAndSupportCostRaw(player.government, nextRecruits).Item3;
 			long surplus = player.gold - payroll + 10L * Math.Min(0, player.CalculateGoldPerTurn());
 			if (cost <= 0 || cost > surplus) continue;
 			city.HurryProduction();
-			recruits++;
+			recruits = nextRecruits;
 		}
 	}
 

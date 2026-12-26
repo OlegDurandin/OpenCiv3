@@ -154,6 +154,8 @@ namespace C7GameData {
 			newOwner.tileKnowledge.RecomputeActiveTiles();
 		}
 
+		internal bool RequiresSupport() => unitType.requiresSupport && !IsCaptive();
+
 		public bool IsCaptive() {
 			return !string.Equals(this.nationality.name, this.owner.civilization.name, StringComparison.CurrentCultureIgnoreCase);
 		}
