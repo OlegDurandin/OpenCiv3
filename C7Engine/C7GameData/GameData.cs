@@ -69,6 +69,7 @@ namespace C7GameData {
 		public VictoryConditions victoryConditions;
 		public List<IVictory> victories = new();
 		public bool gameOver;
+		public int? civ3VictoryType;
 		public Player winner;
 
 		// Everyone who won: the winner and, in a coalition game, its locked

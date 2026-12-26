@@ -578,6 +578,16 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 	}
 
 	[SkippableFact]
+	public void RulesWithoutAMapAreDetectedBeforeLookingForMedia() {
+		Skip.If(Civ3TestData.ShouldSkipCiv3DependentTests(), "No Civ3 install found.");
+		string path = PathUtils.defaultBicPath;
+		Skip.If(BiqData.LoadFile(path).Wmap is { Length: > 0 }, "Custom base rules include a map.");
+		string UnexpectedMedia(string _) => throw new InvalidOperationException("Unexpected media lookup");
+		var error = Assert.Throws<InvalidDataException>(() => ImportCiv3.ImportBiq(path, path, UnexpectedMedia, UnexpectedMedia));
+		Assert.Contains("WMAP", error.Message);
+	}
+
+	[SkippableFact]
 	public async Task LoadAllConquestScenarios() {
 		Skip.If(Civ3TestData.ShouldSkipCiv3DependentTests(), "No Civ3 install found.");
 

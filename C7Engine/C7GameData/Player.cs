@@ -1466,7 +1466,7 @@ namespace C7GameData {
 				Score = (int)(total / (n + 1)),
 				CumulativeScore = total,
 				Culture = totalCulture,
-				VP = 0 // TODO: victory points
+				VP = victoryPoints
 			});
 		}
 
