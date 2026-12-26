@@ -103,6 +103,7 @@ namespace C7GameData {
 		public List<UnitPrototype> upgradesTo = [];
 		public bool unproducible;
 		public HashSet<SaveUnitPrototype.Flag> flags = [];
+		public bool requiresSupport => !flags.Contains(SaveUnitPrototype.Flag.NoSupport);
 		public bool rotateBeforeAttack {
 			get => flags.Contains(SaveUnitPrototype.Flag.RotateBeforeAttack);
 			set {

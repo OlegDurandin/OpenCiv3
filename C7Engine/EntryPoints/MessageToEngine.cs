@@ -405,7 +405,7 @@ namespace C7Engine {
 		// Increase our science rate, taking away from tax rate if we can,
 		// otherwise decrease the luxury rate.
 		private void MoreScience(Player player) {
-			if (player.scienceRate == player.maxScienceRate) {
+			if (player.scienceRate >= player.maxScienceRate) {
 				return;
 			}
 

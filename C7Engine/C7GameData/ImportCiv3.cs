@@ -1755,6 +1755,7 @@ namespace C7GameData {
 				if (prto.TacticalMissile) prototype.flags.Add(SaveUnitPrototype.Flag.TacticalMissile);
 				if (prto.Draft) prototype.flags.Add(SaveUnitPrototype.Flag.Draftable);
 				if (prto.AIFlag) prototype.flags.Add(SaveUnitPrototype.Flag.FlagUnit);
+				if (prto.RequireSupport == 0) prototype.flags.Add(SaveUnitPrototype.Flag.NoSupport);
 				if (prto.King) prototype.flags.Add(SaveUnitPrototype.Flag.King);
 				if (prto.ICBM) prototype.flags.Add(SaveUnitPrototype.Flag.ICBM);
 				if (prto.Immobile) prototype.flags.Add(SaveUnitPrototype.Flag.Immobile);
@@ -2496,6 +2497,9 @@ namespace C7GameData {
 				g.warWeariness = govt.WarWeariness;
 				g.immuneToPropaganda = govt.ImmuneTo == PropagandaMission;
 				g.veteranSpies = govt.SpiesAre >= 2;
+				g.requiresMaintenance = govt.RequiresMaintenance != 0;
+				g.scienceRateCap = Math.Clamp(govt.ScienceRateCap, 0, 10);
+				g.freeUnits = Math.Max(0, govt.FreeUnits);
 				g.allUnitsFree = govt.FreeUnits == -1;
 				g.freeUnitsPerTown = govt.FreeUnitsPerTown;
 				g.freeUnitsPerCity = govt.FreeUnitsPerCity;

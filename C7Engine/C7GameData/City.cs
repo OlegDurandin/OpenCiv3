@@ -861,6 +861,7 @@ namespace C7GameData {
 		public int MaintenanceOf(Building building) => MaintenanceOf(building, owner.government);
 
 		private int MaintenanceOf(Building building, Government government) {
+			if (!(government?.requiresMaintenance ?? government?.transitionType != true)) return 0;
 			return !IsBuildingActive(building, government) || WonderEffects.PaysMaintenanceOf(owner, building, government) ? 0 : building.maintenanceCost;
 		}
 
