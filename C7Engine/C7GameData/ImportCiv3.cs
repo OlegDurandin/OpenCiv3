@@ -1726,9 +1726,20 @@ namespace C7GameData {
 		}
 
 		private void ImportUnitPrototypes() {
-			PRTO[] Prto = biq.Prto ?? defaultBiq.Prto;
-			foreach (PRTO prto in Prto) {
+			var rules = biq.Prto == null ? defaultBiq : biq;
+			PRTO[] Prto = rules.Prto;
+			for (int index = 0; index < Prto.Length; index++) {
+				PRTO prto = Prto[index];
 				SaveUnitPrototype prototype = new();
+				if (prto.StealthAttack) {
+					var targets = rules.PrtoPrto?[index] ?? [];
+					foreach (int target in targets)
+						if (target >= 0 && target < Prto.Length)
+							prototype.stealthTargets.Add(Prto[target].Name);
+					// A corrupt non-empty list must not become an unrestricted attack.
+					if (targets.Length == 0 || prototype.stealthTargets.Count > 0)
+						prototype.flags.Add(SaveUnitPrototype.Flag.StealthAttack);
+				}
 				if (prto.Type == PRTO.TYPE_SEA) {
 					prototype.categories.Add("Sea");
 				} else if (prto.Type == PRTO.TYPE_LAND) {

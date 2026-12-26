@@ -103,6 +103,7 @@ namespace C7GameData {
 		public List<UnitPrototype> upgradesTo = [];
 		public bool unproducible;
 		public HashSet<SaveUnitPrototype.Flag> flags = [];
+		public HashSet<string> stealthTargets = [];
 		public bool requiresSupport => !flags.Contains(SaveUnitPrototype.Flag.NoSupport);
 		public bool rotateBeforeAttack {
 			get => flags.Contains(SaveUnitPrototype.Flag.RotateBeforeAttack);
@@ -217,6 +218,7 @@ namespace C7GameData {
 		}
 
 		// Stealth planes are rarely intercepted.
+		public bool stealthAttack => flags.Contains(SaveUnitPrototype.Flag.StealthAttack);
 		public bool stealth {
 			get => flags.Contains(SaveUnitPrototype.Flag.Stealth);
 			set => SetFlag(SaveUnitPrototype.Flag.Stealth, value);
@@ -370,6 +372,7 @@ namespace C7GameData {
 			actions = proto.actions;
 			attributes = new HashSet<string>(proto.attributes);
 			flags = new HashSet<SaveUnitPrototype.Flag>(proto.flags);
+			stealthTargets = new HashSet<string>(proto.stealthTargets);
 
 			terraformActions = proto.terraformActions.Select(id => terraforms.First(t => t.Id == id)).ToHashSet();
 		}

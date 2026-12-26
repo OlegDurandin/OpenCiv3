@@ -3957,6 +3957,7 @@
       ],
       "unproducible": false,
       "flags": [
+        "StealthAttack",
         "invisible",
         "detectInvisible"
       ],
@@ -4283,6 +4284,7 @@
       ],
       "unproducible": false,
       "flags": [
+        "StealthAttack",
         "canCarryTacticalMissiles",
         "invisible",
         "detectInvisible"

@@ -36,6 +36,7 @@ namespace C7GameData.Save {
 			CreateCraters,
 			FlagUnit,
 			NoSupport,
+			StealthAttack,
 		}
 
 		public string name { get; set; }
@@ -63,6 +64,7 @@ namespace C7GameData.Save {
 		// Assorted boolean flags for the unit prototype. They're stored in
 		// this set rather than as booleans to avoid bloating the json file.
 		public HashSet<Flag> flags = [];
+		public HashSet<string> stealthTargets = [];
 
 		public HashSet<string> categories = new HashSet<string>();
 
@@ -96,6 +98,7 @@ namespace C7GameData.Save {
 			actions = proto.actions;
 			attributes = new HashSet<string>(proto.attributes);
 			flags = new HashSet<Flag>(proto.flags);
+			stealthTargets = new HashSet<string>(proto.stealthTargets);
 
 			requiredResources = proto.requiredResources.Select(r => r.Key).ToHashSet();
 			terraformActions = proto.terraformActions.Select(r => r.Id).ToHashSet();
