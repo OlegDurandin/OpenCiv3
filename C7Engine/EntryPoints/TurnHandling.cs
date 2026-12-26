@@ -128,6 +128,7 @@ namespace C7Engine {
 				await UnitedNations.DoTurn(gameData);
 				ScenarioFlags.DoTurn(gameData);
 				VictoryPoints.DoTurn(gameData);
+				Replay.RecordBorders(gameData);
 
 				CheckVictory(gameData);
 

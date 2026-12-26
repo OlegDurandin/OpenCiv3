@@ -5058,3 +5058,9 @@ msgstr "Поражение: {0}"
 
 msgid "No finished games yet."
 msgstr "Законченных партий пока нет."
+
+msgid "{0}: a golden age begins"
+msgstr "{0}: начался золотой век"
+
+msgid "This file was made by the original Civilization III or Play the World. Only Conquests files (SAV and BIQ) can be opened."
+msgstr "Этот файл сделан в базовой Civilization III или Play the World. Открываются только файлы Conquests (SAV и BIQ)."

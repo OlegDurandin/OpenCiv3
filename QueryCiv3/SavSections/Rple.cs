@@ -6,8 +6,12 @@ namespace QueryCiv3.Sav {
 	public unsafe struct RPLE {
 		private fixed byte HeaderText[4];
 		public int DataHeader;
+		// 1 a city is founded, 4 captured, 5 a wonder is built, 6 a square
+		// changes hands, 13 a great leader appears, 14 a golden age begins.
+		// Worked out from two saves, where replaying the squares gives exactly
+		// the borders of the saved map.
 		public byte EventType;
-		private fixed byte UnknownBuffer1[1];
+		public byte Player; // LEAD slot
 		public short XLocation;
 		public short YLocation;
 		private fixed byte UnknownBuffer2[4];

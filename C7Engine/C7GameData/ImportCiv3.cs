@@ -117,6 +117,7 @@ namespace C7GameData {
 			save.Rules.AcceleratedProduction = savData.Game.AcceleratedProduction;
 
 			ImportSavHistory();
+			ImportSavReplay();
 			ImportSavVictory();
 
 			SetMapDimensions(savData, save);
@@ -277,6 +278,38 @@ namespace C7GameData {
 			}
 		}
 
+		// Civ3 keeps the replay of a game in its save.
+		private void ImportSavReplay() {
+			if (savData.Rplt == null) return;
+			Dictionary<int, ID> civPlayerMap = BuildCivIdPlayerMap();
+			for (int i = 0; i < savData.Rplt.Length; i++) {
+				int turn = savData.Rplt[i].TurnNumber;
+				Dictionary<ID, List<(int, int)>> borders = [];
+				for (int j = 0; j < savData.RpltRple[i].Length; j++) {
+					var entry = savData.RpltRple[i][j];
+					ID player = civPlayerMap.GetValueOrDefault(entry.Player);
+					ReplayKind? kind = entry.EventType switch {
+						1 => ReplayKind.CityFounded, 4 => ReplayKind.CityTaken, 5 => ReplayKind.WonderBuilt,
+						6 => ReplayKind.Borders, 14 => ReplayKind.GoldenAge, _ => null
+					};
+					if (kind == ReplayKind.Borders) {
+						// Squares given up by everyone belong to no known player.
+						ID key = player ?? Replay.Nobody;
+						if (!borders.TryGetValue(key, out var squares)) borders[key] = squares = [];
+						squares.Add((entry.XLocation, entry.YLocation));
+					} else if (kind != null && player != null) {
+						save.Replay.Add(new ReplayEvent {
+							Turn = turn, Kind = kind.Value, Player = player, Name = Util.Civ3Encoding.GetString(savData.RpltRpleDescription[i][j]),
+							X = entry.XLocation, Y = entry.YLocation,
+						});
+					}
+				}
+				foreach (var (player, squares) in borders) {
+					save.Replay.Add(Replay.BorderEvent(turn, player, squares));
+				}
+			}
+		}
+
 		private Dictionary<int, ID> BuildCivIdPlayerMap() {
 			var civ3CivIdToPlayerId = new Dictionary<int, ID>();
 			var civs = savData.TurnCiv[0];
@@ -299,6 +332,8 @@ namespace C7GameData {
 		}
 
 		private SaveGame importBiq(string biqPath, string defaultBiqPath, Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath, bool allowWorldGeneration) {
+			if (System.IO.Path.GetExtension(biqPath).ToUpperInvariant() is ".BIC" or ".BIX")
+				throw new UnsupportedEditionException();
 			biq = BiqData.LoadFile(biqPath);
 			bool generate = biq.Wmap is not { Length: > 0 };
 			if (generate && !allowWorldGeneration)
@@ -516,10 +551,10 @@ namespace C7GameData {
 			void Resolve(ref int type, ref int owner) {
 				if (type != 3) return;
 				if (scenario.Lead == null || owner < 0 || owner >= scenario.Lead.Length)
-					throw new System.IO.InvalidDataException($"Invalid BIQ player slot {owner}.");
+					throw new System.IO.InvalidDataException($"Section LEAD: invalid player slot {owner}.");
 				int civ = scenario.Lead[owner].Civ;
 				if (civ <= 0 || civ >= civCount)
-					throw new System.IO.InvalidDataException($"BIQ player slot {owner} has no fixed civilization ({civ}).");
+					throw new System.IO.InvalidDataException($"Section LEAD: player slot {owner} has no fixed civilization ({civ}).");
 				owner = civ;
 				type = 2;
 			}
@@ -2296,7 +2331,7 @@ namespace C7GameData {
 		private void ImportCiv3ExperienceLevels() {
 			EXPR[] Expr = biq.Expr ?? defaultBiq.Expr;
 			if (Expr.Length != 4) {
-				throw new Exception("BIQ data must include four experience levels.");
+				throw new System.IO.InvalidDataException($"Section EXPR: four experience levels expected, {Expr.Length} found.");
 			}
 
 			Dictionary<string, ExperienceLevel> levelsByKey = new Dictionary<string, ExperienceLevel>();
@@ -2573,7 +2608,7 @@ namespace C7GameData {
 				"Build Outpost" => TerraformKey.BuildOutpost,
 				"Build Barricade" or "Build Barricades" => TerraformKey.BuildBarricade,
 				_ when index < Civ3Orders.Length => Civ3Orders[index],
-				_ => throw new NotSupportedException($"Unknown order: {order}"),
+				_ => throw new System.IO.InvalidDataException($"Section TFRM: unknown worker job \"{order}\" (number {index})."),
 			};
 		}
 

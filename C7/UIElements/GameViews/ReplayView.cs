@@ -7,8 +7,8 @@ using C7GameData;
 using Godot;
 using static Localization;
 
-// The replay of a finished game: the cities spreading over the map, turn by
-// turn, with the events of the turn on the left and the nations on the right.
+// The replay of a finished game: the cities and borders spreading over the map, turn
+// by turn, with the events of the turn on the left and the nations on the right.
 public partial class ReplayView : CenterContainer {
 	private const double SecondsPerTurn = 0.12;
 
@@ -24,6 +24,8 @@ public partial class ReplayView : CenterContainer {
 	private string[] _dates;
 	private Image _terrain;
 	private Vector2I _mapSize;
+	private ReplayWorld _world = new();
+	private HashSet<(int, int)> _land = [];
 
 	private Label _date;
 	private TextureRect _map;
@@ -102,6 +104,7 @@ public partial class ReplayView : CenterContainer {
 		foreach (Tile tile in gameData.map.tiles) {
 			Color color = TerrainMiniLayer.TerrainColorMap.GetValueOrDefault(tile.overlayTerrainType.Key,
 				tile.IsWater() ? Colors.SteelBlue : Colors.DarkSeaGreen);
+			if (tile.IsLand()) _land.Add((tile.XCoordinate, tile.YCoordinate));
 			_terrain.SetPixel(tile.XCoordinate, tile.YCoordinate, color);
 			_terrain.SetPixel((tile.XCoordinate + 1) % _mapSize.X, tile.YCoordinate, color);
 		}
@@ -134,7 +137,8 @@ public partial class ReplayView : CenterContainer {
 			child.QueueFree();
 		}
 		// The news of the last turns are enough to read.
-		foreach (ReplayEvent e in _events.Where(e => e.Turn < turn).TakeLast(40)) {
+		_world = new ReplayWorld(_events, turn - 1);
+		foreach (ReplayEvent e in _events.Where(e => e.Turn < turn && e.Kind != ReplayKind.Borders).TakeLast(40)) {
 			AddNews(e);
 		}
 		ShowTurn(turn);
@@ -147,24 +151,39 @@ public partial class ReplayView : CenterContainer {
 
 		List<ReplayEvent> today = _events.Where(e => e.Turn == turn).ToList();
 		foreach (ReplayEvent e in today) {
-			AddNews(e);
+			_world.Apply(e);
+			if (e.Kind != ReplayKind.Borders) AddNews(e);
 		}
-		if (today.Count > 0) {
+		if (today.Exists(e => e.Kind != ReplayKind.Borders)) {
 			_framesToScroll = 2;
 		}
 
-		var cities = Replay.CitiesAfter(_events, turn);
-		DrawMap(cities, today);
-		ShowStandings(cities);
+		DrawMap(today);
+		ShowStandings();
 	}
 
-	private void DrawMap(Dictionary<(int X, int Y), ID> cities, List<ReplayEvent> today) {
-		Image image = (Image)_terrain.Duplicate();
-		foreach (var ((x, y), owner) in cities) {
-			if (_nations.TryGetValue(owner, out Nation nation)) Mark(image, x, y, nation.Color, Colors.Black);
+	private void DrawMap(List<ReplayEvent> today) {
+		using Image image = (Image)_terrain.Duplicate();
+		foreach (var ((x, y), owner) in _world.Borders) {
+			if (!_nations.TryGetValue(owner, out Nation nation)) continue;
+			// Waters inside the borders stay recognizable as waters.
+			float share = _land.Contains((x, y)) ? 0.75f : 0.3f;
+			foreach (int px in new[] { x, (x + 1) % _mapSize.X }) {
+				image.SetPixel(px, y, image.GetPixel(px, y).Lerp(nation.Color, share));
+			}
+		}
+		foreach (var ((x, y), owner) in _world.Cities) {
+			if (!_nations.TryGetValue(owner, out Nation nation)) continue;
+			if (_world.Borders.GetValueOrDefault((x, y)) == owner) {
+				// The territory already shows whose it is.
+				image.SetPixel(x, y, Colors.Black);
+				image.SetPixel((x + 1) % _mapSize.X, y, Colors.Black);
+			} else {
+				Mark(image, x, y, nation.Color, Colors.Black);
+			}
 		}
 		// Where something happened this turn.
-		foreach (ReplayEvent e in today.Where(e => e.Kind != ReplayKind.CivilizationDestroyed)) {
+		foreach (ReplayEvent e in today.Where(e => e.Kind is not (ReplayKind.CivilizationDestroyed or ReplayKind.Borders or ReplayKind.GoldenAge))) {
 			Mark(image, e.X, e.Y, e.Kind == ReplayKind.WonderBuilt ? Colors.Gold : Colors.White, Colors.Black);
 		}
 		_map.Texture = ImageTexture.CreateFromImage(image);
@@ -188,17 +207,18 @@ public partial class ReplayView : CenterContainer {
 			ReplayKind.CityTaken => TrFormat("{0}: {1} taken", nation, e.Name),
 			ReplayKind.CityDestroyed => TrFormat("{0}: {1} destroyed", nation, e.Name),
 			ReplayKind.WonderBuilt => TrFormat("{0}: {1} completed", nation, TrName(e.Name)),
+			ReplayKind.GoldenAge => TrFormat("{0}: a golden age begins", nation),
 			_ => TrFormat("{0}: the civilization has been destroyed", nation),
 		};
 		AddLine(_news, $"{_dates[Math.Clamp(e.Turn, 0, _dates.Length - 1)]}  {text}", n?.Color);
 	}
 
-	private void ShowStandings(Dictionary<(int X, int Y), ID> cities) {
+	private void ShowStandings() {
 		foreach (Node child in _standings.GetChildren()) {
 			_standings.RemoveChild(child);
 			child.QueueFree();
 		}
-		foreach (var group in cities.Values.GroupBy(id => id).OrderByDescending(g => g.Count()).ThenBy(g => g.Key.ToString())) {
+		foreach (var group in _world.Cities.Values.GroupBy(id => id).OrderByDescending(g => g.Count()).ThenBy(g => g.Key.ToString())) {
 			if (_nations.TryGetValue(group.Key, out Nation nation)) {
 				AddLine(_standings, $"{nation.Name}: {TrPlural("{0} city", "{0} cities", group.Count())}", nation.Color);
 			}

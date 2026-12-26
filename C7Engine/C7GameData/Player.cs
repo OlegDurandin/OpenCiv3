@@ -208,6 +208,7 @@ namespace C7GameData {
 				return false;
 			}
 			goldenAgeEnds = EngineStorage.gameData.turn + rules.GoldenAgeDuration;
+			Replay.Record(EngineStorage.gameData, ReplayKind.GoldenAge, this, null, null);
 			new MsgGoldenAgeStarted(id).send();
 			return true;
 		}

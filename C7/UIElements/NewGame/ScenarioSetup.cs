@@ -56,8 +56,11 @@ public partial class ScenarioSetup : Control {
 			confirm.Disabled = true;
 			var error = new AcceptDialog {
 				Title = Tr("Load Scenario"),
-				DialogText = Tr("Cannot open this scenario. Check that the BIQ contains a map and its media is installed."),
+				DialogText = Tr("Cannot open this scenario. Check that the BIQ contains a map and its media is installed.") + "\n" + Tr(ex.Message),
+				DialogAutowrap = true,
+				MinSize = new Vector2I(480, 0),
 			};
+			error.GetLabel().AddThemeColorOverride("font_color", Colors.White);
 			error.Confirmed += BackToMainMenu;
 			error.Canceled += BackToMainMenu;
 			AddChild(error);

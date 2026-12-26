@@ -47,9 +47,9 @@ public class ReplayTest : IClassFixture<SaveGameFixture>, IDisposable {
 		List<ReplayEvent> events = Replay.Events(game);
 		Assert.Equal([ReplayKind.CityFounded, ReplayKind.CityTaken, ReplayKind.CityDestroyed],
 			events.Where(e => e.Name == "First").Select(e => e.Kind));
-		Assert.Equal(us.id, Replay.CitiesAfter(events, founded)[Site]);
-		Assert.Equal(them.id, Replay.CitiesAfter(events, founded + 5)[Site]);
-		Assert.False(Replay.CitiesAfter(events, founded + 9).ContainsKey(Site));
+		Assert.Equal(us.id, new ReplayWorld(events, founded).Cities[Site]);
+		Assert.Equal(them.id, new ReplayWorld(events, founded + 5).Cities[Site]);
+		Assert.False(new ReplayWorld(events, founded + 9).Cities.ContainsKey(Site));
 	}
 
 	[Fact]
@@ -70,6 +70,46 @@ public class ReplayTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.Single(events, e => e.Kind == ReplayKind.CityFounded && e.Name == "First" && e.Player == us.id);
 		Assert.Single(events, e => e.Kind == ReplayKind.WonderBuilt && e.Name == wonder.name);
 		Assert.Empty(game.replay);
+	}
+
+	[Fact]
+	public void BordersFollowTheMap() {
+		Replay.RecordBorders(game);
+		int recorded = game.replay.Count;
+		Replay.RecordBorders(game);
+		Assert.Equal(recorded, game.replay.Count);
+		AssertBordersMatchTheMap(game);
+
+		// The record goes on from where a save left it.
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		CityInteractions.DestroyCity(loaded.players.First(p => p.id == us.id).cities[0].location);
+		Replay.RecordBorders(loaded);
+		AssertBordersMatchTheMap(loaded);
+		Assert.Contains(loaded.replay, e => e.Kind == ReplayKind.Borders && e.Player == Replay.Nobody);
+	}
+
+	internal static void AssertBordersMatchTheMap(C7GameData.GameData game) {
+		var borders = new ReplayWorld(game.replay, int.MaxValue).Borders;
+		Assert.All(game.map.tiles, t => Assert.Equal(t.OwningPlayer()?.id, borders.GetValueOrDefault((t.XCoordinate, t.YCoordinate))));
+	}
+
+	[Theory]
+	[InlineData(17)]
+	[InlineData(18)]
+	public void SavesOfOlderEditionsAreRefusedPlainly(byte version) {
+		byte[] save = new byte[1000];
+		"CIV3"u8.CopyTo(save);
+		save[6] = version;
+		var data = (QueryCiv3.SavData)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(QueryCiv3.SavData));
+		Assert.Throws<QueryCiv3.UnsupportedEditionException>(() => data.Load(save));
+	}
+
+	[Theory]
+	[InlineData("old.bic")]
+	[InlineData("old.BIX")]
+	public void ScenariosOfOlderEditionsAreRefusedPlainly(string file) {
+		Assert.Throws<QueryCiv3.UnsupportedEditionException>(() => SaveManager.LoadSave(file, "", s => s, s => s));
 	}
 
 	[Fact]

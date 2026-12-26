@@ -97,6 +97,7 @@ public partial class Util {
 	/// it, which is in 25 places currently.
 	/// </summary>
 	private static string modPath;
+	public static string ModPath => modPath ?? "";
 	public static void setModPath(string modPathParam) {
 		modPath = modPathParam;
 		// Specifically fix up the conquests mod path for case sensitive

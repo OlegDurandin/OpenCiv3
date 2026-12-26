@@ -65,6 +65,8 @@ namespace C7GameData {
 		public ScenarioPlague plague;
 		public Dictionary<string, List<HistTurnRecord>> history;
 		public List<ReplayEvent> replay = new();
+		// The borders as last recorded in the replay. Read from it when needed.
+		internal Dictionary<(int X, int Y), ID> replayBorders;
 		public Codex Codex;
 		public PediaIcons pediaIcons;
 

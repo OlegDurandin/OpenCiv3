@@ -261,8 +261,8 @@ public partial class Game : Node {
 			if (TouchUI.Enabled) GetNode("CanvasLayer").AddChild(new TouchPencil(this));
 		} catch (Exception ex) {
 			errorOnLoad = true;
-			string message = ex.Message;
-			string[] stack = ex.StackTrace.Split("\r\n");   //for some reason it is returned with \r\n in the string as one line.  let's make it readable!
+			string message = Tr(ex.Message);
+			string[] stack = (ex is QueryCiv3.UnsupportedEditionException) ? [] : ex.StackTrace.Split("\r\n");   //for some reason it is returned with \r\n in the string as one line.  let's make it readable!
 			foreach (string line in stack) {
 				message = message + "\r\n" + line;
 			}
@@ -352,31 +352,34 @@ public partial class Game : Node {
 		Autosave.Perform(gameData, controller, PreferencesSettings.GetAutosaveTurns(), campaignFolder);
 	}
 
+	// When the game loading logic tries to load the PediaIcons file, set the
+	// scenario search path and then use our Civ3MediaPath searching logic to
+	// find the correct version of the file.
+	//
+	// This weird bit of indirection is necessary because the C7GameData project
+	// can't depend on the C7 project without a circular dependency, and the
+	// search logic has a Godot dependency, so it doesn't make sense to live
+	// in the C7GameData project.
+	//
+	// This also helps ensure the weird stateful behavior of the Util class works,
+	// since the search path/mod path is a static global variable - we want to
+	// be sure it is always set properly, so doing it during game creation
+	// is reasonable.
+	internal static string PediaIconsPath(string scenarioSearchPath) {
+		Util.setModPath(scenarioSearchPath);
+		return Util.Civ3MediaPath("Text/PediaIcons.txt");
+	}
+
+	internal static string CivilopediaTextPath(string scenarioSearchPath) {
+		Util.setModPath(scenarioSearchPath);
+		return Util.Civ3MediaPath("Text/Civilopedia.txt");
+	}
+
 	private GameParams CreateGameParams() {
 		C7Engine.Lua.GameMode rules = null;
 		return new(GamePaths.DefaultBicPath) {
-			GetPediaIconsPath = (scenarioSearchPath) => {
-				// When the game loading logic tries to load the PediaIcons file, set the
-				// scenario search path and then use our Civ3MediaPath searching logic to
-				// find the correct version of the file.
-				//
-				// This weird bit of indirection is necessary because the C7GameData project
-				// can't depend on the C7 project without a circular dependency, and the
-				// search logic has a Godot dependency, so it doesn't make sense to live
-				// in the C7GameData project.
-				//
-				// This also helps ensure the weird stateful behavior of the Util class works,
-				// since the search path/mod path is a static global variable - we want to
-				// be sure it is always set properly, so doing it during game creation
-				// is reasonable.
-				Util.setModPath(scenarioSearchPath);
-				log.Debug("RelativeModPath ", scenarioSearchPath);
-				return Util.Civ3MediaPath("Text/PediaIcons.txt");
-			},
-			GetCivilopediaTextPath = (scenarioSearchPath) => {
-				Util.setModPath(scenarioSearchPath);
-				return Util.Civ3MediaPath("Text/Civilopedia.txt");
-			},
+			GetPediaIconsPath = PediaIconsPath,
+			GetCivilopediaTextPath = CivilopediaTextPath,
 			GameModeLoader = (config) => {
 				// Loading an earlier iPad save must not undo the menu's media
 				// selection. Its rules and any save migrations still use its own mode.
@@ -407,7 +410,11 @@ public partial class Game : Node {
 			save.LoadScenarioMedia(options.GetPediaIconsPath, options.GetCivilopediaTextPath);
 			controller = await CreateGame.createGame(save, options.GameModeLoader, options.RulesetLoader);
 		} else if (Global.LoadGamePath != null) {
-			controller = await CreateGame.createGame(Global.LoadGamePath, options);
+			var loaded = Global.LoadedSave;
+			Global.LoadedSave = null;
+			controller = loaded != null
+				? await CreateGame.createGame(loaded, options.GameModeLoader, options.RulesetLoader)
+				: await CreateGame.createGame(Global.LoadGamePath, options);
 		} else {
 			throw new InvalidOperationException("Save data was not set");
 		}
