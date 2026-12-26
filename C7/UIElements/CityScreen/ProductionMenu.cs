@@ -18,8 +18,13 @@ public partial class ProductionMenu : Civ3TextureRect {
 	private ScrollContainer choiceScroll;
 	private readonly List<ColorRect> dividers = new();
 	private const int TouchRow = 44;
-	private const int TouchWidth = 280;
+	private const int TouchWidth = 320;
 	private Button buildNow, append;
+	private Control orderActions, clearPrompt;
+	private Button moveUp, moveDown;
+	private Label clearReason;
+	private Button confirmClear;
+	private Action pendingChange;
 	private bool editingQueue;
 	private int dragFinger = -1;
 	private int dragSource;
@@ -82,11 +87,14 @@ public partial class ProductionMenu : Civ3TextureRect {
 			Size = new(TouchWidth, 404);
 			Theme.DefaultFontSize = 14;
 			heading.Hide();
-			buildNow = ModeButton(Tr("Build now"), 5, 104, false);
-			append = ModeButton(Tr("+ Queue"), 112, 116, true);
-			tools.Position = new(231, 2);
+			buildNow = ModeButton(Tr("Build now"), 7, 86, false);
+			append = ModeButton(Tr("+ Queue"), 101, 108, true);
+			tools.Position = new(217, 2);
 			tools.Size = new(44, TouchRow);
 			tools.AddThemeFontSizeOverride("font_size", 20);
+			var close = TouchAction(this, "×", 269, 2, TouchRow, Hide);
+			close.TooltipText = Tr("Close");
+			close.AddThemeFontSizeOverride("font_size", 22);
 		}
 		orderScroll = touch ? MakeList(48, TouchRow * 4, out orders) : MakeList(29, 61, out orders);
 		int divider = touch ? 50 + TouchRow * 4 : 93;
@@ -97,6 +105,11 @@ public partial class ProductionMenu : Civ3TextureRect {
 		}
 		choiceScroll = MakeList(divider + 6, touch ? 168 : 347 - divider, out choices);
 		if (touch) {
+			orderActions = new Control { Size = new(TouchWidth, TouchRow), Visible = false };
+			AddChild(orderActions);
+			moveUp = TouchAction(orderActions, "↑ " + Tr("Move up"), 7, 0, 94, () => RunCommand(Command.Up));
+			moveDown = TouchAction(orderActions, "↓ " + Tr("Move down"), 109, 0, 104, () => RunCommand(Command.Down));
+			TouchAction(orderActions, Tr("Remove order"), 221, 0, 92, () => RunCommand(Command.Remove), destructive: true);
 			preview = new Label {
 				Size = new(TouchWidth - 24, TouchRow), ClipText = true, VerticalAlignment = VerticalAlignment.Center,
 				MouseFilter = MouseFilterEnum.Ignore, Visible = false
@@ -119,6 +132,12 @@ public partial class ProductionMenu : Civ3TextureRect {
 		if (touch) {
 			notice.Position = new(4, 316);
 			notice.Size = new(TouchWidth - 8, 84);
+			// A covered catalogue item must never receive the dismissal tap.
+			notice.MouseFilter = MouseFilterEnum.Stop;
+			notice.GuiInput += input => {
+				if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false })
+					notice.Hide();
+			};
 		}
 		var paper = new StyleBoxFlat { BgColor = new("fff1cf"), BorderColor = Green };
 		paper.SetBorderWidthAll(1);
@@ -129,11 +148,66 @@ public partial class ProductionMenu : Civ3TextureRect {
 		noticeTimer = new Timer { OneShot = true, WaitTime = 3 };
 		AddChild(noticeTimer);
 		noticeTimer.Timeout += notice.Hide;
+		if (touch) {
+			clearPrompt = new Panel { Size = Size, Visible = false, MouseFilter = MouseFilterEnum.Stop };
+			clearPrompt.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new("36251088") });
+			AddChild(clearPrompt);
+			var prompt = new Panel { Position = new(4, 128), Size = new(TouchWidth - 8, 148) };
+			prompt.AddThemeStyleboxOverride("panel", paper);
+			clearPrompt.AddChild(prompt);
+			clearReason = new Label {
+				Position = new(12, 4), Size = new(288, 80), AutowrapMode = TextServer.AutowrapMode.WordSmart,
+				VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center
+			};
+			clearReason.AddThemeColorOverride("font_color", Ink);
+			prompt.AddChild(clearReason);
+			TouchAction(prompt, Tr("Cancel"), 8, 96, 108, CancelChange);
+			confirmClear = TouchAction(prompt, Tr("Clear queue"), 124, 96, 180, () => {
+				var apply = pendingChange;
+				CancelChange();
+				apply?.Invoke();
+			}, destructive: true);
+		}
 		VisibilityChanged += () => {
 			CancelDrag();
+			CancelChange();
 			if (IsVisibleInTree() && city != null) Refresh();
 			else tools.GetPopup().Hide();
 		};
+	}
+
+	private void ConfirmChange(string reason, string action, Action apply) {
+		CancelDrag();
+		notice.Hide();
+		clearReason.Text = reason;
+		confirmClear.Text = action;
+		pendingChange = apply;
+		clearPrompt.Show();
+	}
+
+	private void CancelChange() {
+		pendingChange = null;
+		clearPrompt?.Hide();
+	}
+
+	private static Button TouchAction(Control parent, string text, int x, int y, int width, Action action, bool destructive = false) {
+		var button = new Button {
+			Text = text, Position = new(x, y), Size = new(width, TouchRow), FocusMode = FocusModeEnum.None,
+			ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
+		};
+		foreach (string state in new[] { "normal", "hover", "pressed", "disabled" }) {
+			var style = new StyleBoxFlat {
+				BgColor = new(state == "pressed" ? "cce8d6" : "fff1d2"),
+				BorderColor = new(state == "disabled" ? "cabd99" : "92784c")
+			};
+			style.SetBorderWidthAll(1);
+			button.AddThemeStyleboxOverride(state, style);
+			button.AddThemeColorOverride(state == "normal" ? "font_color" : $"font_{state}_color",
+				state == "disabled" ? new Color("8c7e68") : destructive ? new Color("922d16") : Green);
+		}
+		button.Pressed += action;
+		parent.AddChild(button);
+		return button;
 	}
 
 	private Button ModeButton(string text, int x, int width, bool queue) {
@@ -143,7 +217,6 @@ public partial class ProductionMenu : Civ3TextureRect {
 		button.Pressed += () => {
 			editingQueue = queue;
 			SelectSlot(city.ProductionQueue.Count);
-			if (queue) orderScroll.EnsureControlVisible(slots[selected]);
 		};
 		AddChild(button);
 		return button;
@@ -223,11 +296,14 @@ public partial class ProductionMenu : Civ3TextureRect {
 		if (!TouchUI.Enabled) UpdateMode();
 	}
 
+	internal static string ProjectName(IProducible item) =>
+		TouchUI.Enabled && item is Inflow { name: "Wealth" } ? Localization.Tr("Produce wealth") : TrName(item.name);
+
 	private void AddChoice(IProducible item) {
 		var stats = TouchUI.Enabled ? item as UnitPrototype : null;
 		int height = stats == null ? 42 : stats.bombard > 0 ? 62 : 46;
 		var button = Row(choices, height);
-		var name = TrName(item.name);
+		var name = ProjectName(item);
 		if (!TouchUI.Enabled && item is UnitPrototype u)
 			name += $"  {u.attack}{(u.bombard > 0 ? $"({u.bombard})" : "")}.{u.defense}.{u.movement}";
 		button.TooltipText = name;
@@ -236,13 +312,13 @@ public partial class ProductionMenu : Civ3TextureRect {
 			Position = new(0, (height - 32) / 2), Size = new(32, 32), MouseFilter = MouseFilterEnum.Ignore,
 			ExpandMode = ExpandModeEnum.IgnoreSize, StretchMode = StretchModeEnum.KeepAspectCentered
 		});
-		int timeX = TouchUI.Enabled ? 188 : 128;
+		int timeX = TouchUI.Enabled ? TouchWidth - 98 : 128;
 		var title = new Label {
 			Text = name, Position = new(35, 0), Size = new(timeX - 35, 42), AutowrapMode = TextServer.AutowrapMode.WordSmart,
 			VerticalAlignment = VerticalAlignment.Center, MaxLinesVisible = 2, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
 		};
 		var time = new Label {
-			Position = new(timeX, 0), Size = new(TouchUI.Enabled ? 68 : 50, 42), HorizontalAlignment = HorizontalAlignment.Right,
+			Position = new(timeX, 0), Size = new(TouchUI.Enabled ? 72 : 50, 42), HorizontalAlignment = HorizontalAlignment.Right,
 			VerticalAlignment = VerticalAlignment.Center, ClipText = true
 		};
 		time.AddThemeFontSizeOverride("font_size", TouchUI.Enabled ? 12 : 10);
@@ -250,12 +326,12 @@ public partial class ProductionMenu : Civ3TextureRect {
 			title.AutowrapMode = TextServer.AutowrapMode.Off;
 			title.ClipText = true;
 			title.Size = new(timeX - 36, 23);
-			time.Size = new(68, 23);
+			time.Size = new(72, 23);
 			string values = TrFormat("Attack {0} · Defense {1} · Moves {2}", stats.attack, stats.defense, stats.movement);
 			if (stats.bombard > 0)
 				values += "\n" + TrFormat(stats.bombardRange == 0 ? "Defensive shot {0}" : "Bombard {0} · Range {1}", stats.bombard, stats.bombardRange);
 			var details = new Label {
-				Text = values, Position = new(35, 22), Size = new(220, height - 22),
+				Text = values, Position = new(35, 22), Size = new(TouchWidth - 61, height - 22),
 				ClipText = true, MouseFilter = MouseFilterEnum.Ignore
 			};
 			details.AddThemeColorOverride("font_color", new Color("5b482c"));
@@ -284,6 +360,7 @@ public partial class ProductionMenu : Civ3TextureRect {
 
 	private void UpdateMode() {
 		if (TouchUI.Enabled) {
+			LayoutTouchQueue();
 			HighlightMode(buildNow, !Adding);
 			HighlightMode(append, Adding && selected == city.ProductionQueue.Count);
 			for (int i = 0; i < slots.Count; i++) {
@@ -294,7 +371,7 @@ public partial class ProductionMenu : Civ3TextureRect {
 					background.BgColor = active ? new Color("cce8d6") : Colors.Transparent;
 				if (i < city.ProductionQueue.Count) {
 					string prefix = active ? TrFormat("Replace #{0}", i + 2) : $"{i + 2}.";
-					row.Text = $"  {prefix}  {TrName(city.ProductionQueue[i].name)}";
+					row.Text = $"  {prefix}  {ProjectName(city.ProductionQueue[i])}";
 				}
 			}
 		}
@@ -309,6 +386,7 @@ public partial class ProductionMenu : Civ3TextureRect {
 
 	private void RefreshQueue(int index) {
 		CancelDrag();
+		CancelChange();
 		notice.Hide();
 		slots.Clear();
 		ClearRows(orders);
@@ -316,9 +394,9 @@ public partial class ProductionMenu : Civ3TextureRect {
 		for (int i = 0; i <= city.ProductionQueue.Count; ++i) {
 			int slot = i;
 			var row = Row(orders, TouchUI.Enabled ? TouchRow : 20);
-			string name = i < city.ProductionQueue.Count ? TrName(city.ProductionQueue[i].name) : Tr("Empty slot");
+			string name = i < city.ProductionQueue.Count ? ProjectName(city.ProductionQueue[i]) : Tr("Empty slot");
 			row.Text = $"  {i + 2}.  {name}";
-			row.TooltipText = name + "\n" + heading.TooltipText;
+			row.TooltipText = TouchUI.Enabled ? name : name + "\n" + heading.TooltipText;
 			if (TouchUI.Enabled) {
 				bool grip = MovableCount > 1 && i < MovableCount;
 				if (grip) AddGrip(row);
@@ -327,19 +405,27 @@ public partial class ProductionMenu : Civ3TextureRect {
 			row.Pressed += () => SelectSlot(slot, tapped: true);
 			slots.Add(row);
 		}
-		if (TouchUI.Enabled) {
-			// Give unused queue rows back to the catalogue on small screens.
-			int rows = Math.Min(4, slots.Count);
-			orderScroll.Size = new(orderScroll.Size.X, TouchRow * rows);
-			int divider = 50 + TouchRow * rows;
-			for (int i = 0; i < dividers.Count; i++)
-				dividers[i].Position = new(2, divider + 2 * i);
-			choiceScroll.Position = new(7, divider + 6);
-			choiceScroll.Size = new(choiceScroll.Size.X, 400 - divider - 6);
-		}
 		SelectSlot(Math.Clamp(index, 0, slots.Count - 1));
 		// Wait for the scroll bar to pick up the new size of the VBox.
 		GetTree().ProcessFrame += RevealSelection;
+	}
+
+	private void LayoutTouchQueue() {
+		bool replacing = Adding && selected < city.ProductionQueue.Count;
+		orderActions.Visible = replacing;
+		moveUp.Disabled = selected <= 0 || selected >= MovableCount;
+		moveDown.Disabled = selected + 1 >= MovableCount;
+		// Keep the edit controls below the orders. A second tap in the
+		// same spot must never hit Remove after selecting the last row.
+		int rows = Math.Min(3, slots.Count);
+		orderScroll.Size = new(orderScroll.Size.X, TouchRow * rows);
+		int divider = 50 + TouchRow * rows;
+		orderActions.Position = new(0, divider);
+		if (replacing) divider += TouchRow;
+		for (int i = 0; i < dividers.Count; i++)
+			dividers[i].Position = new(2, divider + 2 * i);
+		choiceScroll.Position = new(7, divider + 6);
+		choiceScroll.Size = new(choiceScroll.Size.X, 400 - divider - 6);
 	}
 
 	private int MovableCount => city.ProductionQueue.Count -
@@ -361,6 +447,7 @@ public partial class ProductionMenu : Civ3TextureRect {
 	// Only the grip owns the contact. Leave the label and scrollbar to Godot
 	// for normal selection, scrolling and momentum.
 	internal bool HandleOrderTouch(InputEvent input) {
+		if (clearPrompt.Visible) return false;
 		if (input is InputEventScreenDrag drag) {
 			if (drag.Index != dragFinger) return false;
 			UpdateDrag(drag.Position);
@@ -406,7 +493,7 @@ public partial class ProductionMenu : Civ3TextureRect {
 		insertion.Visible = inside;
 		if (!inside) return;
 		int target = SlotAt(point);
-		preview.Text = $"  {target + 2}.  {TrName(city.ProductionQueue[dragSource].name)}";
+		preview.Text = $"  {target + 2}.  {ProjectName(city.ProductionQueue[dragSource])}";
 		float top = orderScroll.Position.Y;
 		float bottom = top + orderScroll.Size.Y;
 		float y = MakeCanvasPositionLocal(point).Y;
@@ -446,7 +533,8 @@ public partial class ProductionMenu : Civ3TextureRect {
 	private void RevealSelection() {
 		GetTree().ProcessFrame -= RevealSelection;
 		if (!IsVisibleInTree()) return;
-		orderScroll.EnsureControlVisible(slots[selected]);
+		if (TouchUI.Enabled && !Adding) orderScroll.ScrollVertical = 0;
+		else orderScroll.EnsureControlVisible(slots[selected]);
 	}
 
 	private void SelectSlot(int slot, bool tapped = false) {
@@ -454,6 +542,8 @@ public partial class ProductionMenu : Civ3TextureRect {
 		if (TouchUI.Enabled) {
 			if (tapped) editingQueue = true;
 			UpdateMode();
+			if (Adding) orderScroll.EnsureControlVisible(slots[selected]);
+			else orderScroll.ScrollVertical = 0;
 			return;
 		}
 		for (int i = 0; i < slots.Count; ++i)
@@ -475,11 +565,18 @@ public partial class ProductionMenu : Civ3TextureRect {
 				RefreshQueue(city.ProductionQueue.Count);
 				return;
 			}
-		} else {
+			Callable.From(refresh).CallDeferred();
+			return;
+		}
+
+		void BuildNow() {
 			city.SetItemBeingProduced(item);
 			Hide();
+			Callable.From(refresh).CallDeferred();
 		}
-		Callable.From(refresh).CallDeferred();
+		if (TouchUI.Enabled && item is Inflow && city.ProductionQueue.Count > 0)
+			ConfirmChange(TrFormat("Start {0}? Continuous production will clear the queue.", ProjectName(item)), Tr("Build now"), BuildNow);
+		else BuildNow();
 	}
 
 	private void Notify(string message) {
@@ -522,9 +619,18 @@ public partial class ProductionMenu : Civ3TextureRect {
 				break;
 			case Command.Remove:
 				city.RemoveOrder(selected);
-				RefreshQueue(selected);
+				// Don't arm the next order for replacement after a removal.
+				RefreshQueue(TouchUI.Enabled ? city.ProductionQueue.Count : selected);
 				break;
 			case Command.Clear:
+				if (TouchUI.Enabled) {
+					if (city.ProductionQueue.Count == 0) return;
+					ConfirmChange(Tr("Clear future orders and keep current production."), Tr("Clear queue"), () => {
+						city.ClearProductionQueue();
+						RefreshQueue(0);
+					});
+					return;
+				}
 				city.ClearProductionQueue();
 				RefreshQueue(0);
 				break;
@@ -533,8 +639,13 @@ public partial class ProductionMenu : Civ3TextureRect {
 				Notify(Tr("Saved the current project and queue for use in other cities."));
 				break;
 			case Command.Load:
-				if (city.ApplyProductionPlan(game)) refresh();
-				else Notify(Tr("No projects in this plan are available here."));
+				void LoadPlan() {
+					if (city.ApplyProductionPlan(game)) refresh();
+					else Notify(Tr("No projects in this plan are available here."));
+				}
+				if (TouchUI.Enabled && city.ProductionQueue.Count > 0)
+					ConfirmChange(Tr("Replaces current production and clears pending orders."), Tr("Load plan"), LoadPlan);
+				else LoadPlan();
 				break;
 			default:
 				city.SetGovernor(game, (GovernorFocus)(command - Command.Governor));
@@ -545,6 +656,11 @@ public partial class ProductionMenu : Civ3TextureRect {
 
 	public override void _Input(InputEvent e) {
 		if (!IsVisibleInTree() || e is not InputEventKey key || key.Echo) return;
+		if (clearPrompt?.Visible == true && key.Keycode != Key.Shift) {
+			if (key.Pressed && key.Keycode == Key.Escape) CancelChange();
+			GetViewport().SetInputAsHandled();
+			return;
+		}
 		if (key.Keycode == Key.Shift) {
 			shift = key.Pressed;
 			UpdateMode();

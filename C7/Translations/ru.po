@@ -3895,6 +3895,9 @@ msgstr "Сейчас"
 msgid "Replace #{0}"
 msgstr "Заменить №{0}"
 
+msgid "Start {0}? Continuous production will clear the queue."
+msgstr "Начать «{0}»? Бессрочное производство очистит очередь."
+
 msgid "Continuous production never finishes. Choose Build now to change it."
 msgstr "Производство бессрочное. Нажмите «Сейчас», чтобы сменить проект."
 

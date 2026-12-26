@@ -957,7 +957,7 @@ public partial class CityScreen : Control {
 
 		Label productionButtonLabel = new() {
 			Position = new(6, 63), Size = new(productionButton.TextureNormal.GetWidth() - 12, 20),
-			Text = TrName(city.itemBeingProduced.name), ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+			Text = ProductionMenu.ProjectName(city.itemBeingProduced), ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
 			HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
 		};
 		productionButtonLabel.AddThemeFontSizeOverride("font_size", 11);
@@ -1204,7 +1204,7 @@ public partial class CityScreen : Control {
 		internal CityJumpMenu(Game game, City current, Action<City> jump) : base(game, pinActions: true) {
 			foreach (var city in current.owner.cities.OrderByDescending(c => c.isInCivilDisorder).ThenBy(c => c.name)) {
 				string name = city.isInCivilDisorder ? "!  " + city.name : city.name;
-				string project = city.itemBeingProduced == null ? "—" : TrName(city.itemBeingProduced.name);
+				string project = city.itemBeingProduced == null ? "—" : ProductionMenu.ProjectName(city.itemBeingProduced);
 				var row = AddItem($"{name}   ·   {project}", () => jump(city));
 				row.Disabled = city == current;
 				row.ClipText = true;
