@@ -28,7 +28,7 @@ internal sealed partial class LandWarAI {
 		&& type.bombardRange > 0 && type.actions.Contains(UnitAction.Bombard)
 		&& !type.nuclearWeapon && !type.cruiseMissile;
 
-	internal static bool CanMobilize(MapUnit u) => u.IsLandUnit() && !u.IsLoaded()
+	internal static bool CanMobilize(MapUnit u) => u.flagOrigin == null && u.IsLandUnit() && !u.IsLoaded()
 			&& !u.unitType.isKing && !u.unitType.isLeader && !u.unitType.isSettler && !u.unitType.isWorker
 			&& !u.IsMissile() && u.currentAI is (null or DefenderAI or CombatAI or ExplorerAI)
 			&& !VictoryLocationAI.ShouldHold(u, u.owner);
