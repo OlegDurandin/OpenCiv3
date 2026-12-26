@@ -149,7 +149,7 @@ Use **+** beside two or more ready units, **Select type** for matching units or 
 
 The bottom row shows up to five shortcuts for the selected unit. Units that can explore have **Explore** beside **Move**. Tap **More** for the other available orders, including worker automation and disbanding. Hold an order icon for half a second, then slide across the icons to compare orders. Lift to dismiss the preview. Only a short tap issues an order. On iPads with Apple Pencil hover, point at the icons without touching the screen to preview them. A Pencil contact works like a finger on devices that deliver it as a touch.
 
-Tap **More** to open the extra orders above the shortcuts. Tap **Close** in the same spot to collapse them. A tap just below the button should also toggle the menu without starting a route on the map. Sliding off the button before lifting your finger cancels the tap.
+Tap **More** to open the extra orders above the shortcuts. Swipe vertically inside the grid to reach orders beyond the first six rows. Tap **Close** in the same spot to collapse them. A tap just below the button should also toggle the menu without starting a route on the map. Sliding off the button before lifting your finger cancels the tap.
 
 Use **More → Edit shortcuts** to pin up to three orders per unit type on this iPad. Tap orders in the order you want them to appear, then tap **Apply**. **Move** and **Explore** keep the first positions when available. Choose **Reset** and **Apply** to restore the default order, or **Cancel** to discard changes.
 
@@ -175,7 +175,11 @@ Keep your finger near an edge to scroll the map. Moving closer to the edge speed
 
 Double-tap a friendly city to open it. Drag immediately to pan and pinch to zoom without confirming a move. Outside targeting mode, hold for half a second and release to open the context menu or inspect a tile.
 
-On the science screen, tap a technology to research it. Hold for half a second and release for help. Tap **+ Queue** between the era controls to append research choices. Tap it again to return to single selection.
+Use **Advisors** in the upper left of an advisor screen to switch between all six reports. Tap column headings in Trade, Culture or Military to change the sort order. Trade lists the strategic resources and luxuries available to each city.
+
+On the science screen choose **Research**, **+ Queue** or **Technology help**, then tap a technology. Help leaves the research queue unchanged. A half-second hold opens help from any mode. Technologies already known or from a later era also open help on a tap.
+
+In the Civilopedia, **Alphabet** lists the initials found in the current section. Use **All articles** for the full index and **Sections** for the main categories. Tap the icon or the title to read an entry. Back and forward restore your place in the list.
 
 On the city map, swipe left for the next city or right for the previous one. Tap a worked tile to create a specialist, then tap their portrait to change jobs. Tap an available tile to assign a worker. Manual edits turn off the governor. Tap the city center for a one-time automatic assignment.
 
@@ -184,5 +188,7 @@ Swipe across the garrison portraits to scroll. Tap a ready unit to select it on 
 Tap the project portrait in the city screen. **Build now** shows the next orders at the top. **+ Queue** scrolls to the first empty slot. Tap a queued project to replace it, move it up or down, or remove it. After removal, choosing a project appends it to the queue. Use **×** to close the panel and stay in the city. With orders pending, clearing the queue, loading a plan and switching to continuous production ask for confirmation.
 
 Drag directly on rows to scroll lists, including city orders, production choices, advisor lists and long context menus. Drag the three lines on the right of a queued order to move it. Hold near the top or bottom of the list to scroll, or release outside the list to cancel. The active project keeps its shields and continuous production stays last. Use **Build now** to change the active project or **+ Queue** to append orders. Tap a numbered order to replace that slot. After replacing it, new choices go to the end of the queue. The **…** menu moves or removes orders and manages production plans.
+
+On an incoming offer, tap **Deal details** to compare both sides, check total payments and see the treasury balance after the immediate exchange. **Back** returns to the offer without accepting or declining it.
 
 On the trade screen, release on the same row to add or remove a term. Hold an offered gold amount for half a second to edit it. Dragging cancels the selection. Use the same gestures for Apple Pencil contacts delivered as touch events.

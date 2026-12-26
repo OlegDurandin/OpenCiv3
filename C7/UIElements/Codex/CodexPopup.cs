@@ -63,7 +63,7 @@ public partial class CodexPopup : Popup {
 	private const int ListHeight = 584;
 	private const int TextLeft = 222;
 	private const int TextWidth = 440;
-	private const int BodyFontSize = 13;
+	private static int BodyFontSize => TouchUI.Enabled ? 16 : 13;
 
 	private static readonly Color BodyTextColor = new("2a2418");
 
@@ -106,7 +106,7 @@ public partial class CodexPopup : Popup {
 	private ScrollContainer listScroll;
 	private readonly List<(string name, Control row)> listRows = new();
 
-	private readonly List<Page> history = new();
+	private readonly List<(Page page, int[] offsets)> history = new();
 	private int historyIndex = -1;
 	private Page current = new(PageKind.Main, null, null, false);
 
@@ -204,7 +204,8 @@ public partial class CodexPopup : Popup {
 		previousButton = MakeArrowButton("codex.buttons.previous", new Vector2(PreviousLeft, RowArrowTop), new Vector2(15, 24), "Previous", () => GoToNeighbor(-1));
 		nextButton = MakeArrowButton("codex.buttons.next", new Vector2(NextLeft, RowArrowTop), new Vector2(15, 24), "Next", () => GoToNeighbor(1));
 
-		for (int i = 0; i < 26; i++) {
+		if (TouchUI.Enabled) TouchNavigation();
+		else for (int i = 0; i < 26; i++) {
 			char letter = (char)('A' + i);
 			Button button = MakeFlatButton(letter.ToString(), 14);
 			button.SetPosition(new Vector2(LetterLeft + (i % 4) * LetterSpacingX, LetterTop + (i / 4) * LetterSpacingY));
@@ -217,6 +218,14 @@ public partial class CodexPopup : Popup {
 		Button closeButton = MakeFlatButton("X", 22);
 		closeButton.SetPosition(new Vector2(CloseLeft, CloseTop));
 		closeButton.SetSize(new Vector2(CloseWidth, CloseHeight));
+		if (TouchUI.Enabled) {
+			closeButton.Text = Tr("Close");
+			closeButton.AddThemeFontSizeOverride("font_size", 16);
+			closeButton.Position = new(698, 674);
+			closeButton.Size = new(122, 48);
+			closeButton.Flat = false;
+			closeButton.AddThemeStyleboxOverride("normal", Paper());
+		}
 		closeButton.TooltipText = Tr("Close");
 		closeButton.AddThemeColorOverride("font_color", new Color("5a6e52"));
 		closeButton.AddThemeColorOverride("font_hover_color", new Color("a85a20"));
@@ -316,29 +325,32 @@ public partial class CodexPopup : Popup {
 	}
 
 	private void Navigate(Page page) {
-		if (historyIndex >= 0 && history[historyIndex] == page) {
+		if (historyIndex >= 0 && history[historyIndex].page == page) {
 			DrawPage(page);
 			return;
 		}
 		if (historyIndex < history.Count - 1) {
 			history.RemoveRange(historyIndex + 1, history.Count - historyIndex - 1);
 		}
-		history.Add(page);
+		SaveScroll();
+		history.Add((page, null));
 		historyIndex = history.Count - 1;
 		DrawPage(page);
 	}
 
 	private void GoBack() {
 		if (historyIndex > 0) {
+			SaveScroll();
 			historyIndex--;
-			DrawPage(history[historyIndex]);
+			RestorePage();
 		}
 	}
 
 	private void GoForward() {
 		if (historyIndex < history.Count - 1) {
+			SaveScroll();
 			historyIndex++;
-			DrawPage(history[historyIndex]);
+			RestorePage();
 		}
 	}
 
@@ -396,7 +408,7 @@ public partial class CodexPopup : Popup {
 		}
 		Page toggled = current with { Description = !current.Description };
 		if (historyIndex >= 0) {
-			history[historyIndex] = toggled;
+			history[historyIndex] = (toggled, null);
 		}
 		DrawPage(toggled);
 	}
@@ -407,6 +419,7 @@ public partial class CodexPopup : Popup {
 	// ---- Drawing pages ----
 
 	private void DrawPage(Page page) {
+		CloseAlphabet();
 		current = page;
 		ClearPage();
 
@@ -489,7 +502,7 @@ public partial class CodexPopup : Popup {
 	private void DrawMain() {
 		for (int i = 0; i < CodexCatalog.SectionOrder.Length; i++) {
 			CodexSection section = CodexCatalog.SectionOrder[i];
-			float y = 124 + i * 38;
+			float y = 124 + i * (TouchUI.Enabled ? 52 : 38);
 
 			ColorRect backing = new() {
 				Color = new Color("c4382a"),
@@ -513,6 +526,13 @@ public partial class CodexPopup : Popup {
 			button.Alignment = HorizontalAlignment.Left;
 			button.SetPosition(new Vector2(272, y + 1));
 			button.SetSize(new Vector2(300, 30));
+			if (TouchUI.Enabled) {
+				button.Position = new(222, y - 6);
+				button.Size = new(428, 44);
+				// Include the painted icon in the same tap target.
+				foreach (string state in new[] { "normal", "pressed", "hover" })
+					button.AddThemeStyleboxOverride(state, new StyleBoxEmpty { ContentMarginLeft = 50 });
+			}
 			CodexSection captured = section;
 			button.Pressed += () => Navigate(new Page(PageKind.Section, captured, null, false));
 			pageLayer.AddChild(button);
@@ -553,7 +573,7 @@ public partial class CodexPopup : Popup {
 		VBoxContainer column = new() { CustomMinimumSize = new Vector2(TextWidth, 0) };
 		column.AddThemeConstantOverride("separation", 2);
 		scroll.AddChild(column);
-		AddListGrid(column, AllArticles(), columns: 3, icons: false);
+		AddListGrid(column, AllArticles(), columns: TouchUI.Enabled ? 2 : 3, icons: false);
 	}
 
 	private ScrollContainer CreateList() {
@@ -575,6 +595,21 @@ public partial class CodexPopup : Popup {
 
 		float width = (TextWidth - (columns - 1) * 6f) / columns;
 		foreach (CodexArticle entry in entries) {
+			if (TouchUI.Enabled) {
+				var link = MakeFlatButton(entry.Name, 15);
+				link.CustomMinimumSize = new(width, 46);
+				link.Alignment = HorizontalAlignment.Left;
+				link.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+				link.MouseFilter = MouseFilterEnum.Pass;
+				if (icons) {
+					link.Icon = entry.SmallIcon ?? CodexCatalog.SectionIcon(entry.Section, large: false);
+					link.AddThemeConstantOverride("icon_max_width", 32);
+				}
+				link.Pressed += () => Navigate(new Page(PageKind.Entry, entry.Section, entry, false));
+				grid.AddChild(link);
+				listRows.Add((entry.Name, link));
+				continue;
+			}
 			HBoxContainer row = new() { CustomMinimumSize = new Vector2(width, icons ? 34 : 18) };
 			row.AddThemeConstantOverride("separation", 6);
 			if (icons) {
@@ -610,7 +645,7 @@ public partial class CodexPopup : Popup {
 			}
 			// Rows only know their positions after layout.
 			Callable.From(() => {
-				if (IsInstanceValid(row) && IsInstanceValid(listScroll)) {
+				if (IsInstanceValid(row) && IsInstanceValid(listScroll) && listScroll.IsAncestorOf(row)) {
 					listScroll.ScrollVertical = (int)(row.GetGlobalRect().Position.Y - listScroll.GetGlobalRect().Position.Y + listScroll.ScrollVertical);
 				}
 			}).CallDeferred();

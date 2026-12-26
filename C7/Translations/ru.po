@@ -4571,3 +4571,12 @@ msgstr "Нажмите на технологию, чтобы узнать, чт�
 
 msgid "Research"
 msgstr "Изучать"
+
+msgid "Sections"
+msgstr "Разделы"
+
+msgid "Alphabet"
+msgstr "По букве"
+
+msgid "All articles"
+msgstr "Все статьи"
