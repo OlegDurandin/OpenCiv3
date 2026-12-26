@@ -1003,22 +1003,29 @@ public partial class Game {
 		string Names(IEnumerable<Government> list) => string.Join(", ", list.Select(g => TrName(g.name)));
 		var alternatives = TouchGovernment.Alternatives(data, player);
 		string message = TrFormat("Current government: {0}", TrName(player.government.name));
-		if (unlocked.Length > 0)
+		bool canStart = TouchGovernment.CanStart(data, player);
+		bool invitation = canStart && unlocked.Length == 1 && alternatives.Contains(unlocked[0]);
+		if (invitation)
+			message = TrFormat("Our people are eager to try a new form of government, {0}! Shall we start a revolution?",
+				TrName(unlocked[0].name)) + "\n\n" + message;
+		else if (unlocked.Length > 0)
 			message = TrFormat("New government unlocked: {0}", Names(unlocked)) + "\n" + message;
 		var blocked = data.governments.Where(g => !g.transitionType && g != player.government
 			&& player.HasTech(g.prerequisiteTech) && !alternatives.Contains(g)).ToArray();
 		if (blocked.Length > 0)
 			message += "\n" + TrFormat("Unavailable due to war weariness: {0}", Names(blocked));
-		if (!TouchGovernment.CanStart(data, player)) {
+		if (!canStart) {
 			Explain(message + "\n\n" + Tr("No change of government is possible right now."));
 			return;
 		}
 
-		message += "\n" + TrFormat("Available after revolution: {0}", Names(alternatives))
-			+ "\n\n" + TrFormat("Revolution brings anarchy for up to {0} turns.", player.GetTurnsOfAnarchyForTransition(data, longest: true))
+		if (!invitation || alternatives.Length > 1)
+			message += "\n" + TrFormat("Available after revolution: {0}", Names(alternatives));
+		message += "\n\n" + TrFormat("Revolution brings anarchy for up to {0} turns.", player.GetTurnsOfAnarchyForTransition(data, longest: true))
 			+ " " + Tr("You will choose your government when anarchy ends.");
 		if (unlocked.Length > 0) message += "\n\n" + Tr("Later, use Domestic Advisor → Change government.");
-		Show(new ConfirmPopUp(player.id, Tr("Change government"), message, Advisor.Domestic, Mood.Happy,
+		string title = unlocked.Length > 0 ? Tr("Domestic Advisor") : Tr("Change government");
+		Show(new ConfirmPopUp(player.id, title, message, Advisor.Domestic, Mood.Happy,
 			Tr("Start revolution"), Tr("Not now."), yesAction: () => {
 				if (!TouchGovernment.CanStart(data, player)) return;
 				announcingRevolution = true;

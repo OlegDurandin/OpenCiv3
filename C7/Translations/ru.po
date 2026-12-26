@@ -4880,3 +4880,6 @@ msgstr "Чтобы вернуться к выбору позже, откройт
 
 msgid "Start revolution"
 msgstr "Начать революцию"
+
+msgid "Our people are eager to try a new form of government, {0}! Shall we start a revolution?"
+msgstr "Нашему народу не терпится испытать новую форму правления — «{0}»! Начнём революцию?"
