@@ -68,7 +68,7 @@ public partial class SpaceRaceView : Control {
 			HashSet<int> built = parts.Where(p => SpaceRace.HasPart(player, p)).Select(p => p.spaceshipPart.Value).ToHashSet();
 			DrawShip(built, parts.Count > 0 && built.Count == parts.Count);
 			ListParts(gameData, player, parts, built);
-			ListRivals(gameData, player, parts.Count);
+			ListRivals(gameData, player, SpaceRace.PartsNeeded(gameData));
 		});
 	}
 
@@ -122,7 +122,7 @@ public partial class SpaceRaceView : Control {
 	private void ListParts(GameData gameData, Player player, List<Building> parts, HashSet<int> built) {
 		Clear(_parts);
 		_parts.AddChild(MakeLabel(Tr("Spaceship Parts"), 22, Built));
-		_parts.AddChild(MakeLabel(TrFormat("{0} of {1} built", built.Count, parts.Count), 18, Built));
+		_parts.AddChild(MakeLabel(TrFormat("{0} of {1} built", SpaceRace.PartsBuilt(player, gameData), SpaceRace.PartsNeeded(gameData)), 18, Built));
 
 		string note = null;
 		if (!SpaceRace.Enabled(gameData)) {
@@ -142,7 +142,9 @@ public partial class SpaceRaceView : Control {
 		_parts.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
 		foreach (Building part in parts) {
 			bool have = built.Contains(part.spaceshipPart.Value);
-			_parts.AddChild(MakeLabel((have ? "+ " : "- ") + Tr(part.name), 16, have ? Built : Missing));
+			int required = SpaceRace.Required(gameData.rules, part);
+			string quantity = required > 1 ? $" ({SpaceRace.Built(player, part)}/{required})" : "";
+			_parts.AddChild(MakeLabel((have ? "+ " : "- ") + Tr(part.name) + quantity, 16, have ? Built : Missing));
 		}
 	}
 

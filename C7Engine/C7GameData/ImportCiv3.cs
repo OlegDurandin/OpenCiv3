@@ -883,16 +883,29 @@ namespace C7GameData {
 			return (end - duration, duration);
 		}
 
+		internal static void RestoreSpaceshipParts(SaveGame game, SavePlayer player, short[] counts) {
+			if (counts == null)
+				return;
+			foreach (SaveBuilding building in game.Buildings) {
+				if (building.spaceshipPart is not int index || index < 0 || index >= counts.Length)
+					continue;
+				int built = Math.Min((int)counts[index], SpaceRace.Required(game.Rules, index));
+				if (built > 0)
+					player.spaceshipParts.AddRange(Enumerable.Repeat(building.name, built));
+			}
+		}
+
 		private void ImportSavLeaders() {
 			BiqData theBiq = biq.Eras is null ? defaultBiq : biq;
-			int i = 0;
-			foreach (QueryCiv3.Sav.LEAD leader in savData.Lead) {
+			// Per-leader arrays use the original slot, even after an empty LEAD.
+			for (int slot = 0; slot < savData.Lead.Length; slot++) {
+				var leader = savData.Lead[slot];
 				if (leader.RaceID == -1) {
-					continue; // can probably break here
+					continue;
 				}
 				Civilization civ = save.Civilizations[leader.RaceID];
 				SavePlayer player = MakeSavePlayerFromCiv(civ,
-										  isHuman: i == 1,
+										  isHuman: slot == 1,
 										  era: theBiq.Eras[leader.Era].CivilopediaEntry,
                                           // by default if the player is in the .sav file, well, it's included in the game
                                           // in contrast to a .biq file where it can have a player/civ that is not included in the final gameplay
@@ -905,14 +918,14 @@ namespace C7GameData {
 
 				// Record any techs that this player knows.
 				for (int k = 0; k < savData.KnownTechFlags.Length; ++k) {
-					if (savData.KnownTechFlags[k][i]) {
+					if (savData.KnownTechFlags[k][slot]) {
 						player.knownTechs.Add(save.Techs[k].id);
 					}
 				}
 
 				// Populate player's research queue
-				for (int t = 0; t < savData.LeadTechQueue[i].Length; ++t) {
-					int techItem = savData.LeadTechQueue[i][t];
+				for (int t = 0; t < savData.LeadTechQueue[slot].Length; ++t) {
+					int techItem = savData.LeadTechQueue[slot][t];
 					player.researchQueue.Add(save.Techs[techItem].id);
 				}
 
@@ -932,13 +945,14 @@ namespace C7GameData {
 
 				player.defeated = IsDefeated(player, leader);
 
+				player.mobilized = leader.Mobilization == 1;
+				RestoreSpaceshipParts(save, player, savData.LeadSpaceshipParts[slot]);
 				save.Players.Add(player);
-				i++;
 			}
 
 			// Now that we know all the players, fill in details about their
 			// relationship to each other.
-			i = 0;
+			int i = 0;
 			foreach (QueryCiv3.Sav.LEAD leader in savData.Lead) {
 				List<int> contacts = leader.GetContact();
 				List<int> refuseContactForTurns = leader.GetRefuseContactForTurns();
@@ -2563,6 +2577,7 @@ namespace C7GameData {
 			BiqData theBiq = biq.Rule is null ? defaultBiq : biq;
 			RULE rule = theBiq.Rule[0];
 
+			save.Rules.SpaceshipPartRequirements = theBiq.RuleSpaceship?.FirstOrDefault()?.ToArray();
 			save.Rules.GoldenAgeDuration = rule.GoldenAgeDuration;
 			save.Rules.BuildingDefensiveBonus = rule.BuildingDefensiveBonus;
 			save.Rules.CitizenDefensiveBonus = rule.CitizenDefensiveBonus;

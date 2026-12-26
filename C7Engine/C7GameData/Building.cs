@@ -296,7 +296,7 @@ namespace C7GameData {
 				return false;
 			}
 
-			if (city.GetBuildings().Exists(cityBuilding => cityBuilding.building == this)) {
+			if (spaceshipPart == null && city.GetBuildings().Exists(cityBuilding => cityBuilding.building == this)) {
 				return false;
 			}
 
@@ -314,8 +314,8 @@ namespace C7GameData {
 				}
 			}
 
-			if (isSmallWonder || spaceshipPart != null) {
-				// We can only have one of each small wonder or spaceship part,
+			if (isSmallWonder && spaceshipPart == null) {
+				// We can only have one of each small wonder,
 				// and we can't build one if another one of our cities is building
 				// it. This city building it is fine, so that it stays a valid
 				// choice while it is in production.
@@ -328,7 +328,7 @@ namespace C7GameData {
 			// race victory, once we have built the small wonder that allows
 			// building them, and only one ship at a time (see SpaceRace).
 			if (spaceshipPart != null) {
-				if (!SpaceRace.Enabled(EngineStorage.gameData) || SpaceRace.HasPart(city.owner, this)) {
+				if (!SpaceRace.Enabled(EngineStorage.gameData) || !SpaceRace.CanStartPart(city.owner, this, city)) {
 					return false;
 				}
 				if (!city.owner.OwnsBuilding(b => b.HasWonderFlag(SaveBuilding.WonderFlag.BuildSpaceshipParts))) {

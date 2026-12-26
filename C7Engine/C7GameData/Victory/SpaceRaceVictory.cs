@@ -11,7 +11,7 @@ public class SpaceRaceVictory : IVictory {
 		return new VictoryStatus {
 			Player = player,
 			SpaceshipParts = SpaceRace.PartsBuilt(player, gameData),
-			SpaceshipPartsNeeded = SpaceRace.Parts(gameData).Count,
+			SpaceshipPartsNeeded = SpaceRace.PartsNeeded(gameData),
 		};
 	}
 

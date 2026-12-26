@@ -265,8 +265,6 @@ namespace C7GameData {
 		// civ holds against it for good (see Attitude).
 		public bool usedNuclearWeapons = false;
 
-		// The names of the spaceship parts on this civ's launch pad (see
-		// SpaceRace).
 		// Once chosen, the war economy lasts until a war ends, even if
 		// mobilization was ordered in anticipation of a future conflict.
 		public bool mobilized { get; internal set; }
@@ -279,6 +277,7 @@ namespace C7GameData {
 			return true;
 		}
 
+		// One entry per delivered component. Scenarios can require repeats.
 		public List<string> spaceshipParts = new();
 
 		public Alliance alliance;
