@@ -199,13 +199,16 @@ namespace C7GameData {
 
 		public List<CityBuilding> GetBuildings() => GetBuildings(owner.government);
 
-		private List<CityBuilding> GetBuildings(Government government) {
+		private List<CityBuilding> GetBuildings(Government government, Building additional = null) {
 			HashSet<Building> buildingsSeen = new();
 			List<CityBuilding> result = new();
 			foreach (CityBuilding cb in constructed_buildings) {
+				if (additional?.replacesOtherBuildings == true && cb.building.replacesOtherBuildings) continue;
 				result.Add(cb);
 				buildingsSeen.Add(cb.building);
 			}
+			if (additional != null && buildingsSeen.Add(additional))
+				result.Add(new CityBuilding { building = additional, builtByPlayer = owner });
 
 			// Loop through all the wonders we control that aren't obsolete.
 			foreach ((City c, CityBuilding cb) in owner.GetActiveWonders(government)) {
@@ -567,8 +570,8 @@ namespace C7GameData {
 
 		// Includes free buildings granted by wonders. Keep the full inventory
 		// for display, culture, prerequisites and capture.
-		internal IEnumerable<Building> ActiveBuildings(Government government = null) =>
-			GetBuildings(government).Select(cb => cb.building).Where(b => IsBuildingActive(b, government));
+		internal IEnumerable<Building> ActiveBuildings(Government government = null, Building additional = null) =>
+			GetBuildings(government, additional).Select(cb => cb.building).Where(b => IsBuildingActive(b, government));
 
 		internal bool IsBuildingActive(Building building, Government government = null) =>
 			(!building.onlyUsefulInTowns || SizeLevel() == 1)
@@ -644,9 +647,7 @@ namespace C7GameData {
 		public double ProductionMultiplier() => ProductionMultiplier(null);
 
 		private double ProductionMultiplier(Building additional) {
-			HashSet<Building> buildingsInCity = ActiveBuildings().ToHashSet();
-			if (additional != null)
-				buildingsInCity.Add(additional);
+			HashSet<Building> buildingsInCity = ActiveBuildings(additional: additional).ToHashSet();
 			List<Building> bonusBuildings = buildingsInCity
 				.Where(b => b.productionBonus > 0)
 				.Where(b => b.requiredBuilding == null || buildingsInCity.Contains(b.requiredBuilding))
@@ -734,13 +735,13 @@ namespace C7GameData {
 				var game = EngineStorage.gameData;
 				projected = LocalCorruption(game, owner.GetAdjustedOptimalCityNumber(game), extraImprovements: 1);
 			}
-			if (projected != null || building.commerceBonus > 0 || building.researchBonus > 0) {
+			if (projected != null || building.commerceBonus > 0 || building.researchBonus > 0 || building.replacesOtherBuildings) {
 				var before = CurrentCommerceYieldRaw();
 				var after = CommerceYieldFor(true, building, projected);
 				taxes = after.taxes - before.taxes;
 				science = after.beakers - before.beakers;
 			}
-			if (projected != null || building.productionBonus > 0)
+			if (projected != null || building.productionBonus > 0 || building.replacesOtherBuildings)
 				shields = ProductionYieldFor(null, building, projected).useful - ProductionYieldFor(null).useful;
 			return (taxes, science, shields);
 		}
@@ -794,9 +795,7 @@ namespace C7GameData {
 				commerce.corrupt = uncorruptedCommerce;
 			}
 
-			var activeBuildings = ActiveBuildings(government).ToList();
-			if (additional != null && !activeBuildings.Contains(additional))
-				activeBuildings.Add(additional);
+			var activeBuildings = ActiveBuildings(government, additional).ToList();
 			double researchMultiplier = 1 + activeBuildings.Sum(b => b.researchBonus);
 			double luxuryMultiplier = 1 + activeBuildings.Sum(b => b.luxuryBonus);
 			double taxMultiplier = 1 + activeBuildings.Sum(b => b.commerceBonus);
@@ -878,6 +877,13 @@ namespace C7GameData {
 		private int MaintenanceOf(Building building, Government government) {
 			if (!(government?.requiresMaintenance ?? government?.transitionType != true)) return 0;
 			return !IsBuildingActive(building, government) || WonderEffects.PaysMaintenanceOf(owner, building, government) ? 0 : building.maintenanceCost;
+		}
+
+		internal int AdditionalMaintenance(Building building) {
+			int saved = building.replacesOtherBuildings
+				? constructed_buildings.Where(cb => cb.building.replacesOtherBuildings).Sum(cb => MaintenanceOf(cb.building))
+				: 0;
+			return MaintenanceOf(building) - saved;
 		}
 
 		public int MaintenanceCostsRaw() => MaintenanceCostsRaw(owner.government);
@@ -1038,6 +1044,12 @@ namespace C7GameData {
 		}
 
 		public void AddBuilding(Building building) {
+			// The editor defines one mutually exclusive class (power plants).
+			// Only replace actual improvements, never a wonder's virtual grant.
+			if (building.replacesOtherBuildings) {
+				foreach (var old in constructed_buildings.Where(cb => cb.building.replacesOtherBuildings).ToList())
+					RemoveBuilding(old);
+			}
 			constructed_buildings.Add(new CityBuilding {
 				building = building,
 				builtByPlayer = owner,

@@ -12,8 +12,15 @@ internal static class ModernizationAI {
 	internal static int Industry(City city, Building building, int extraShields, GameData game) {
 		if (city.owner.isHuman || building.productionBonus <= 0 || city.owner.EraIndex() < 2)
 			return 0;
-		if (extraShields <= 0)
+		if (extraShields <= 0) {
+			// Equally productive clean power can still retire a polluting plant.
+			if (extraShields == 0 && building.replacesOtherBuildings && city.AdditionalMaintenance(building) <= 0) {
+				int saved = CityPollution.BuildingPoints(city.ActiveBuildings())
+					- CityPollution.BuildingPoints(city.ActiveBuildings(additional: building));
+				if (saved > 0) return 4 * saved;
+			}
 			return -40;
+		}
 		int turns = city.TurnsToProduce(building);
 		int horizon = (game.timeOptions?.turnLimit ?? 540) - game.turn;
 		int cost = Math.Max(0, city.owner.ShieldCost(building) - city.shieldsStored);

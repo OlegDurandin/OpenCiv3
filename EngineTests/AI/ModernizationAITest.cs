@@ -2,6 +2,7 @@ using System.Linq;
 using C7Engine;
 using C7Engine.AI;
 using C7GameData;
+using C7GameData.Save;
 using EngineTests.Utils;
 using Xunit;
 
@@ -138,6 +139,27 @@ public class ModernizationAITest : IClassFixture<SaveGameFixture> {
 		Assert.True(ModernizationAI.Research(ai, effects, true) > ModernizationAI.Research(ai, effects, false));
 		capital.AddUnit(tank, game);
 		Assert.Equal(ModernizationAI.Research(ai, effects, true), ModernizationAI.Research(ai, effects, false));
+	}
+
+	[Fact]
+	public void ForecastReplacesTheOldPlantWithoutChangingTheCity() {
+		Building Plant(string name, double bonus, int pollution = 0) => new(new SaveBuilding {
+			name = name, productionBonus = bonus, maintenanceCost = 3, pollution = pollution,
+			flags = { SaveBuilding.Flag.ReplacesOtherBuildings }
+		}, game);
+		var coal = Plant("Coal", .5, 2);
+		var solar = Plant("Solar", .5);
+		var nuclear = Plant("Nuclear", 2);
+		capital.AddBuilding(coal);
+		Assert.True(ModernizationAI.Industry(capital, solar, 0, game) > 0);
+		capital.AddBuilding(nuclear);
+		int before = capital.CurrentProductionYield().useful;
+		int delta = capital.ExtraOutput(solar).shields;
+		Assert.True(delta < 0);
+		Assert.Contains(nuclear, capital.ActiveBuildings());
+		Assert.DoesNotContain(solar, capital.ActiveBuildings());
+		capital.AddBuilding(solar);
+		Assert.Equal(before + delta, capital.CurrentProductionYield().useful);
 	}
 
 	[Fact]
