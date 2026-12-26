@@ -672,6 +672,24 @@ public class CityTileAssignmentAITest : MapBase {
 	}
 
 	[Fact]
+	public void QuickCivDoublesConsumptionAndPlansForUnassignedCitizens() {
+		var (game, city, _) = MakeCity();
+		city.owner.rules.FoodPerCitizen = 4;
+		AddWorker(city);
+		var second = AddWorker(city);
+		Assert.Equal(8, city.FoodConsumedPerTurn());
+		Assert.Equal(city.CurrentFoodYield() - 8, city.FoodGrowthPerTurn());
+		Assert.Equal(12 + CityTileAssignmentAI.DesiredFoodSurplusPerTurn - city.CurrentFoodYield(),
+			CityTileAssignmentAI.TargetTileFoodAmount(city, 3));
+		second.isResisting = true;
+		Assert.Equal(4, city.FoodConsumedPerTurn());
+		city.foodStored = 0;
+		city.HandleCityGrowth(game);
+		Assert.Single(city.residents);
+		Assert.Equal(0, city.ResisterCount());
+	}
+
+	[Fact]
 	public void FoodTargetPlansForCitizensNotYetPlaced() {
 		(_, City city, _) = MakeCity();
 		AddWorker(city);

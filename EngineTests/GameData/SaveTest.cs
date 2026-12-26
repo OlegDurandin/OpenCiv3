@@ -630,7 +630,11 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			Assert.Equal((-700, 5, 100, 80, 1000, 3), (game.plague.EarliestStart, game.plague.Variance,
 				game.plague.Duration, game.plague.Strength, game.plague.GracePeriod, game.plague.MaxOccurrences));
 		}
-		if (name == "Quick Civ") Assert.Equal(135, game.timeOptions.turnLimit);
+		if (name == "Quick Civ") {
+			Assert.Equal(135, game.timeOptions.turnLimit);
+			Assert.Equal(5, game.rules.ForestValueInShields);
+		}
+		Assert.Equal(name == "Quick Civ" ? 4 : 2, game.rules.FoodPerCitizen);
 		if (name == "MPTournament") Assert.True(game.rules.AcceleratedProduction);
 		if (name == "No Unique Units")
 			Assert.DoesNotContain(game.unitPrototypes, u => !u.unproducible && u.producibleBy.Count == 1);
@@ -651,11 +655,23 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			await TurnHandling.AdvanceTurn();
 			Assert.Equal(turn + 1, game.turn);
 			Assert.Contains(game.cities, c => c.owner != human);
+			foreach (var city in game.cities)
+				Assert.Equal((city.residents.Count - city.ResisterCount()) * game.rules.FoodPerCitizen, city.FoodConsumedPerTurn());
 		} finally {
 			EngineStorage.messagesToUI.Clear();
 			EngineStorage.uiControllerID = previous;
 			EngineStorage.animationsEnabled = animations;
 		}
+	}
+
+	[SkippableTheory]
+	[InlineData("Intro1 Ancient Treasures.biq")]
+	[InlineData("Intro2 The Three Sisters.biq")]
+	[InlineData("Intro3 New Alliances.biq")]
+	public async Task IntroScenarioFirstTurn(string name) {
+		Skip.If(Civ3TestData.ShouldSkipCiv3DependentTests(), "No Civ3 install found.");
+		Skip.IfNot(File.Exists(Path.Combine(Civ3Location.GetCiv3Path(), "Conquests/Conquests", name)), name);
+		await CheckScenariosInCiv3Subfolder("Conquests/Conquests", [name], runOneTurn: true, "intro");
 	}
 
 	[SkippableFact]
@@ -746,6 +762,14 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			Assert.NotNull(gd);
 			Assert.NotEqual(-1, gd.seed);
 
+			if (name == "Intro1 Ancient Treasures.biq") Assert.Equal(25, gd.rules.StartingTreasury);
+			if (name == "Intro2 The Three Sisters.biq") {
+				Assert.True(gd.victoryConditions.ReverseCaptureTheFlag && gd.rules.RespawnFlags);
+				Assert.Equal((75, 6000), (gd.rules.FlagGold, gd.rules.FlagPoints));
+				Assert.Equal(4, gd.mapUnits.Count(u => u.unitType.isFlag));
+				Assert.Equal(3, VictoryPoints.Locations(gd).Count());
+			}
+			if (name == "Intro3 New Alliances.biq") Assert.Equal(925, gd.plague.EarliestStart);
 			if (name == "4 Middle Ages.biq") {
 				Assert.True(gd.victoryConditions.ReverseCaptureTheFlag);
 				Assert.Equal((500, 10000), (gd.rules.FlagGold, gd.rules.FlagPoints));

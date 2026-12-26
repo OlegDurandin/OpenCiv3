@@ -67,7 +67,7 @@ public static class CityTileAssignmentAI {
 		// Prefer a productive alternative unless growth was requested.
 		if (manageMoods && city.Governor != GovernorFocus.Growth && needed == 0 && target > 0
 				&& city.residents.Count - city.ResisterCount() == totalResidents
-				&& tiles.Where(t => t.Tile.personWorkingTile == null).Sum(t => Math.Max(0, t.Food)) < City.FoodPerCitizen)
+				&& tiles.Where(t => t.Tile.personWorkingTile == null).Sum(t => Math.Max(0, t.Food)) < city.FoodPerCitizen)
 			target = 0;
 		Tile best = Tile.NONE;
 		int bestFood = 0;
@@ -320,7 +320,7 @@ public static class CityTileAssignmentAI {
 	}
 
 	private static int FoodNeeded(City city, int totalResidents) =>
-		Math.Max(totalResidents * City.FoodPerCitizen, city.FoodConsumedPerTurn()) - city.CurrentFoodYield();
+		Math.Max(totalResidents * city.FoodPerCitizen, city.FoodConsumedPerTurn()) - city.CurrentFoodYield();
 
 	internal static int TargetTileFoodAmount(City city, int totalResidents) =>
 		FoodNeeded(city, totalResidents) + FoodSurplusTarget(city, totalResidents);

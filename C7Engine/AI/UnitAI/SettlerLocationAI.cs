@@ -163,7 +163,7 @@ namespace C7Engine {
 			int food = t.FoodYield(owner).yield;
 			float shields = owner.civilization.Adjustments.ProductionYieldBonus * t.ProductionYield(owner).yield;
 			float score = owner.civilization.Adjustments.FoodYieldBonus * food + shields;
-			float start = food >= City.FoodPerCitizen ? score : 0;
+			float start = food >= owner.rules.FoodPerCitizen ? score : 0;
 			score += owner.civilization.Adjustments.CommerceYieldBonus * t.CommerceYield(owner).yield;
 			if (t.Resource != Resource.NONE && owner.KnowsAboutResource(t.Resource)) {
 				float weight = available?.Contains(t.Resource) == true ? 0.5f : 1f;
