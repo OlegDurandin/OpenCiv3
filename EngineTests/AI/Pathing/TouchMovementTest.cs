@@ -33,6 +33,73 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	public void Dispose() => EngineStorage.messagesToUI.Clear();
 
 	[Fact]
+	public void PencilReportsTheOwnerWithoutAnAttackerAndPrioritizesEnemies() {
+		var rival = game.players.First(p => !p.isHuman && !p.isBarbarians);
+		var warrior = game.unitPrototypes.Single(t => t.name == "Warrior");
+		game.SpawnUnit(rival, warrior, middle);
+		player.tileKnowledge.activeTiles.Add(middle);
+		int contacts = player.playerRelationships.Count;
+		var peaceful = Assert.Single(TouchIntel.Inspect(player, middle, MapUnit.NONE));
+		Assert.Same(rival, peaceful.Owner);
+		Assert.Equal(TouchIntel.Relation.Peace, peaceful.Status);
+		Assert.Equal(contacts, player.playerRelationships.Count);
+
+		player.EnsureRelationshipExists(rival);
+		player.DeclareWarOn(rival, game.turn);
+		game.SpawnUnit(rival, warrior, middle);
+		var own = game.SpawnUnit(player, warrior, middle);
+		var rows = TouchIntel.Inspect(player, middle, own);
+		Assert.Equal(2, rows.Length);
+		Assert.Equal(TouchIntel.Relation.Enemy, rows[0].Status);
+		Assert.Same(rival, rows[0].Owner);
+		Assert.Equal(2, rows[0].Count);
+		Assert.Equal(TouchIntel.Relation.Own, rows[1].Status);
+		player.tileKnowledge.activeTiles.Remove(middle);
+		Assert.Empty(TouchIntel.Inspect(player, middle, own));
+	}
+
+	[Fact]
+	public void PencilUsesTheWorkersCurrentOwnerAndRespectsLockedAlliances() {
+		var ally = game.players.First(p => !p.isHuman && !p.isBarbarians);
+		ally.alliance = player.alliance = new Alliance(1, "League");
+		var worker = game.SpawnUnit(ally, game.unitPrototypes.Single(t => t.name == "Worker"), middle);
+		worker.nationality = player.civilization;
+		player.tileKnowledge.activeTiles.Add(middle);
+
+		var row = Assert.Single(TouchIntel.Inspect(player, middle, null));
+		Assert.Same(ally, row.Owner);
+		Assert.Equal(TouchIntel.Relation.Ally, row.Status);
+	}
+
+	[Fact]
+	public void PencilDoesNotRevealCargoSubmarinesOrPrivateerFlags() {
+		var rival = game.players.First(p => !p.isHuman && !p.isBarbarians);
+		MapUnit Place(string name) => game.SpawnUnit(rival, game.unitPrototypes.Single(t => t.name == name), middle);
+		var ship = Place("Galley");
+		Place("Warrior").loadedOnUnitId = ship.id;
+		Place("Submarine");
+		Place("Privateer");
+		player.tileKnowledge.activeTiles.Add(middle);
+		var rows = TouchIntel.Inspect(player, middle, null);
+		Assert.Equal(2, rows.Length);
+		Assert.All(rows, row => Assert.Equal(1, row.Count));
+		Assert.Null(Assert.Single(rows.Where(r => r.Status == TouchIntel.Relation.Unidentified)).Owner);
+		Assert.Same(rival, Assert.Single(rows.Where(r => r.Status == TouchIntel.Relation.Peace)).Owner);
+	}
+
+	[Fact]
+	public void PencilOnlyShowsTheTopDefenderInAForeignCity() {
+		var rival = game.players.First(p => !p.isHuman && !p.isBarbarians);
+		CityInteractions.BuildCity(middle, rival, "Town");
+		game.SpawnUnit(rival, game.unitPrototypes.Single(t => t.name == "Worker"), middle);
+		var guard = game.SpawnUnit(rival, game.unitPrototypes.Single(t => t.name == "Spearman"), middle);
+		player.tileKnowledge.activeTiles.Add(middle);
+		var row = Assert.Single(TouchIntel.Inspect(player, middle, MapUnit.NONE));
+		Assert.Equal(1, row.Count);
+		Assert.Equal(guard.GetDisplayName(), row.Unit);
+	}
+
+	[Fact]
 	public async Task BattleRejectsFogPeaceAndChangedAttackers() {
 		var a = Spawn();
 		var b = Spawn();

@@ -157,7 +157,7 @@ Swipe left or right across the lower-right unit panel to select the next or prev
 
 Under **Preferences → Units**, turn on **Skip AI movement animations** to shorten the wait between turns. This skips walking and running during computer turns. Combat and your own movements still play. The option is off by default.
 
-With a compatible Apple Pencil, hover over explored terrain to see its yields and known resource. If the selected unit can attack an adjacent target, the hint includes a combat forecast and any declaration of war warning. On the science screen, hover over a technology to preview its effects without changing research.
+With a compatible Apple Pencil, hover over a tile to see the unit, its civilization and your relationship. Enemies appear first with a red border. A number in parentheses shows additional visible units of that owner. Fog, concealed nationality, cargo and the rest of a foreign garrison remain hidden. The hint also shows terrain yields and known resources. If the selected unit can attack an adjacent target, the hint includes a combat forecast and any declaration of war warning. On the science screen, hover over a technology to preview its effects without changing research.
 
 Double-tap the Pencil barrel to dismiss a pending destination, attack or rally point. This leaves previously issued orders intact. Squeeze Apple Pencil Pro over a visible tile for its context menu or tile information. Without a tip location, squeeze opens the selected unit card. Squeeze is inactive while choosing a target. These shortcuts require the respective gestures to be enabled in iPad settings.
 

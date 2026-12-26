@@ -279,7 +279,11 @@ public class TileOverlayLayer : LooseLayer {
 
 	private void DrawGoodyHut(LooseView looseView, Tile tile, Vector2 tileCenter) {
 		if (!tile.HasGoodyHut()) return;
-		ImageTexture goodyHut = TextureLoader.Load("terrain.goody_hut", tile, useCache: true);
+		// The standalone iPad set supplies a single cropped image. The
+		// imported set selects a variant with a Lua mapping function.
+		ImageTexture goodyHut = touch && C7Settings.UseStandaloneMode()
+			? TextureLoader.Load("terrain.goody_hut")
+			: TextureLoader.Load("terrain.goody_hut", tile, useCache: true);
 		Rect2 screenRect = new(tileCenter - 0.5f * goodyHut.GetSize(), goodyHut.GetSize());
 		looseView.DrawTextureRect(goodyHut, screenRect, tile: false);
 	}

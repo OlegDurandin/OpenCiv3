@@ -16,6 +16,8 @@ public partial class TouchPencil : Label {
 	private nint actions;
 	private object target;
 	private MapUnit selected;
+	private readonly StyleBoxFlat panel;
+	private int occupants;
 	private double elapsed;
 	private ulong lastContact;
 
@@ -31,7 +33,7 @@ public partial class TouchPencil : Label {
 		Size = new Vector2(365, 1);
 		MaxLinesVisible = 12;
 		TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-		var panel = TemporaryPopup.InfoStyleBox();
+		panel = TemporaryPopup.InfoStyleBox();
 		panel.BgColor = new Color("fff1cd");
 		panel.BorderColor = new Color("796337");
 		panel.SetContentMarginAll(10);
@@ -82,14 +84,22 @@ public partial class TouchPencil : Label {
 			Dismiss();
 			return;
 		}
-		if (target != next || selected != game.CurrentlySelectedUnit) {
+		int count = next is Tile hovered && game.controller.tileKnowledge.isActiveTile(hovered)
+			? hovered.unitsOnTile.Count : 0;
+		if (target != next || selected != game.CurrentlySelectedUnit || occupants != count) {
 			target = next;
+			occupants = count;
 			selected = game.CurrentlySelectedUnit;
 			Hide();
 			return; // Wait for a stable target before calculating combat odds.
 		}
 		if (!Visible) {
-			Text = next is TechBox tech ? tech.PencilSummary : game.PencilTileSummary((Tile)next);
+			bool danger = false;
+			Text = next is TechBox tech ? tech.PencilSummary : game.PencilTileSummary((Tile)next, out danger);
+			panel.BorderColor = new Color(danger ? "a02716" : "796337");
+			panel.SetBorderWidthAll(danger ? 3 : 1);
+			panel.BgColor = new Color(danger ? "ffe0ca" : "fff1cd");
+			AddThemeColorOverride("font_color", new Color(danger ? "781c10" : "352712"));
 			Show();
 			// A wrapping Label outside a Container has no intrinsic height
 			// when ellipsis is enabled. Measure after assigning its width.
@@ -114,13 +124,38 @@ public partial class Game {
 			}
 			return null;
 		}
-		if (!overMap || !CanInspectMap) return null;
+		// Reading a tile is safe while picking an order destination. Gestures
+		// that open a menu still require CanInspectMap.
+		if (!overMap || CurrentState != GameState.PlayerTurn || HasVisibleModal()
+				|| mapGesture.HasContacts || mapGesture.IsRouting
+				|| (orderBar != null && orderBar.IsVisibleInTree() && orderBar.GetGlobalRect().HasPoint(point))) return null;
 		Tile tile = PositionToTile(point);
 		return Tile.IsTileValid(tile) && controller.HasExploredTile(tile) ? tile : null;
 	}
 
-	internal string PencilTileSummary(Tile tile) {
-		string text = TrName(tile.overlayTerrainType.DisplayName);
+	private string PencilUnitLine(TouchIntel.Row row) {
+		string status = row.Status switch {
+			TouchIntel.Relation.Enemy => Tr("Enemy"),
+			TouchIntel.Relation.Own => Tr("Your forces"),
+			TouchIntel.Relation.Ally => Tr("Ally"),
+			TouchIntel.Relation.Unidentified => Tr("Unknown flag"),
+			_ => Tr("Peace")
+		};
+		if (row.Owner != null)
+			status += " · " + (row.Owner.isBarbarians ? TrNoun(row.Owner.civilization) : TrName(row.Owner.civilization.name));
+		string more = row.Count > 1 ? $" (+{row.Count - 1})" : "";
+		return $"{status} — {row.Unit}{more}";
+	}
+
+	internal string PencilTileSummary(Tile tile, out bool danger) {
+		var rows = TouchIntel.Inspect(controller, tile, CurrentlySelectedUnit);
+		danger = rows.Any(r => r.Status == TouchIntel.Relation.Enemy);
+		string text = "";
+		foreach (var row in rows.Take(3))
+			text += PencilUnitLine(row) + "\n";
+		if (rows.Length > 3)
+			text += $"… +{rows.Skip(3).Sum(r => r.Count)}\n";
+		text += TrName(tile.overlayTerrainType.DisplayName);
 		if (tile.Resource != null && tile.Resource != C7GameData.Resource.NONE && controller.KnowsAboutResource(tile.Resource))
 			text += "  ·  " + TrName(tile.Resource.Name);
 		text += "\n" + TrFormat("Food: {0}", tile.FoodYield(controller).baseYield)
@@ -129,7 +164,13 @@ public partial class Game {
 		var unit = CurrentlySelectedUnit;
 		if (MapUnit.IsMapUnitValid(unit) && unit.owner == controller && unit.PreviewAttack(tile) is { } preview) {
 			var (opponent, forecast) = FormatAttackPreview(preview, unit.AttackIntentAt(tile) == MapUnit.Intent.WarDeclaration);
-			if (opponent != null) text += "\n" + opponent;
+			if (opponent != null && preview.Defender.NationalityVisibleTo(controller)) {
+				// The defender is usually named in the heading already.
+				if (rows.Any(r => r.Owner == preview.Defender.owner && r.Unit == preview.Defender.GetDisplayName())) {
+					if (preview.Defender.IsCombatUnit())
+						text += "\n" + TrFormat("HP {0}/{1}", preview.Defender.CombatHitPoints(), preview.Defender.CombatMaxHitPoints());
+				} else text += "\n" + opponent;
+			}
 			text += "\n" + forecast;
 		}
 		return text;

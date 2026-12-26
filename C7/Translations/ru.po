@@ -4499,3 +4499,15 @@ msgstr "Выйти без сохранения"
 #: res://Game_EmitMessages.cs
 msgid "Save and return to menu"
 msgstr "Сохранить и выйти в меню"
+
+#: res://UIElements/TouchPencil.cs
+msgid "Enemy"
+msgstr "Враг"
+
+#: res://UIElements/TouchPencil.cs
+msgid "Your forces"
+msgstr "Свои"
+
+#: res://UIElements/TouchPencil.cs
+msgid "Unknown flag"
+msgstr "Флаг скрыт"
