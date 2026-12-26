@@ -159,7 +159,7 @@ internal static class DomesticAI {
 			value -= 3 * government.warWeariness;
 		// Each garrison that can pacify a laborer may save a point of
 		// luxury spending. Small towns with no unhappy laborers gain nothing.
-		int content = game.gameDifficulty.NumberOfCitizensBornContent;
+		int content = player.PersonalDifficulty(game).NumberOfCitizensBornContent;
 		int police = player.cities.Sum(c => Math.Min(c.MilitaryPoliceCount(government),
 			Math.Max(0, c.residents.Count(r => r.IsLaborer) - content)));
 		if (government.name != null && government.name == player.civilization?.favoriteGovernment) value += 0.5;

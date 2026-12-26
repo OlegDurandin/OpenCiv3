@@ -254,7 +254,7 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 	[Fact]
 	public void ForeignLaborersObjectToWarWithTheirHomeUntilPeace() {
-		gameData.gameDifficulty.NumberOfCitizensBornContent = 6;
+		them.PersonalDifficulty(gameData).NumberOfCitizensBornContent = 6;
 		them.luxuryRate = 0;
 		Grow(target, us, 2);
 		Assert.Equal(2, Resistance.HomeCountryUnhappiness(target, gameData));

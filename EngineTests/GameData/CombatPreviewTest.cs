@@ -42,6 +42,30 @@ public class CombatPreviewTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		return a / (a + d);
 	}
 
+	[Theory]
+	[InlineData(0)]
+	[InlineData(25)]
+	[InlineData(800)]
+	public void DifficultyAgainstBarbariansAffectsBothSidesOfRegularCombatAndPreview(int percent) {
+		var ours = Spawn(human, "Warrior", from, 1);
+		var barbarian = Spawn(enemy, "Warrior", to, 1);
+		var rival = game.players.First(p => !p.isHuman && !p.isBarbarians);
+		rival.corruptionDifficultyIndex = game.difficulties.Count;
+		game.difficulties.Add(new Difficulty { AttackBonusAgainstBarbarians = 200 });
+		var theirs = Spawn(rival, "Warrior", from);
+		game.gameDifficulty.AttackBonusAgainstBarbarians = percent;
+		double bonus = percent / 100.0;
+
+		Assert.Equal(1 + bonus, ours.StrengthVersus(barbarian, CombatRole.Attack, null), 8);
+		Assert.Equal(3, theirs.StrengthVersus(barbarian, CombatRole.Attack, null), 8);
+		Assert.Equal(1, barbarian.StrengthVersus(ours, CombatRole.Attack, null), 8);
+		Assert.Equal(1, ours.StrengthVersus(theirs, CombatRole.Attack, null), 8);
+		double normal = ours.StrengthVersus(theirs, CombatRole.Defense, null);
+		Assert.Equal(normal + bonus, ours.StrengthVersus(barbarian, CombatRole.Defense, null), 8);
+		double defense = barbarian.StrengthVersus(ours, CombatRole.Defense, TileDirection.EAST);
+		Assert.Equal((1 + bonus) / (1 + bonus + defense), ours.PreviewAttack(to).WinChance.Value, 8);
+	}
+
 	[Fact]
 	public void PreviewUsesAllRoundsAndDoesNotAdvanceTheGame() {
 		var attacker = Spawn(human, "Swordsman", from, 2);

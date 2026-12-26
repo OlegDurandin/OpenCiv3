@@ -335,8 +335,16 @@ namespace C7GameData {
 		public IEnumerable<StrengthBonus> ListStrengthBonusesVersus(MapUnit opponent, CombatRole role, TileDirection? attackDirection) {
 			GameData gD = EngineStorage.gameData;
 
-			if (opponent?.owner?.civilization is { isBarbarian: true } && WonderEffects.DoublesCombatVersusBarbarians(owner)) {
-				yield return WonderEffects.VersusBarbariansBonus;
+			if (opponent?.owner?.civilization is { isBarbarian: true } && !owner.isBarbarians) {
+				// DIFF is a percentage added to regular combat strength. The
+				// Great Wall and terrain modifiers are separate, additive bonuses.
+				if (role is CombatRole.Attack or CombatRole.Defense) {
+					int percent = owner.PersonalDifficulty(gD).AttackBonusAgainstBarbarians;
+					if (percent != 0)
+						yield return new StrengthBonus("Difficulty vs barbarians", percent / 100.0);
+				}
+				if (WonderEffects.DoublesCombatVersusBarbarians(owner))
+					yield return WonderEffects.VersusBarbariansBonus;
 			}
 
 			// Near one of our radar towers, once however many there are.

@@ -75,8 +75,10 @@ namespace C7GameData {
 		internal int? corruptionDifficultyIndex;
 
 		// Conquests LEAD records can use a different difficulty from GAME.
+		// Use it for corruption, citizens born content and barbarian combat.
 		// Support allowances and other AI handicaps still use GAME.
-		internal Difficulty CorruptionDifficulty(GameData game) {
+		// Retain the original corruption-specific names in the save format.
+		internal Difficulty PersonalDifficulty(GameData game) {
 			int index = corruptionDifficultyIndex ?? game.rules?.AiCorruptionDifficulty ?? -1;
 			return !isHuman && (uint)index < game.difficulties.Count
 				? game.difficulties[index] : game.gameDifficulty;
@@ -820,7 +822,7 @@ namespace C7GameData {
 
 		internal float GetAdjustedOptimalCityNumber(GameData gameData, Government government, bool extraWonder = false) {
 			int mapOptimalCityNumber = gameData.map.optimalNumberOfCities;
-			int percentOptimalCitiesForDifficultyLevel = CorruptionDifficulty(gameData).PercentageOfOptimalCities;
+			int percentOptimalCitiesForDifficultyLevel = PersonalDifficulty(gameData).PercentageOfOptimalCities;
 
 			// Commercial civilizations have lower corruption: their optimal
 			// number of cities is 25% higher.
