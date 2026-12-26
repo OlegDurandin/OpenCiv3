@@ -70,7 +70,7 @@ public static class CityPollution {
 				continue;
 			}
 			List<Tile> candidates = city.location.GetTilesWithinRankDistance(gameData.rules.MaxRankOfWorkableTiles)
-				.Where(t => Tile.IsTileValid(t) && t.IsLand() && !t.HasPollution())
+				.Where(t => Tile.IsTileValid(t) && t.CanReceivePollution())
 				.ToList();
 			if (candidates.Count == 0) {
 				continue;

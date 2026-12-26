@@ -42,20 +42,24 @@ public static class NuclearStrike {
 
 	// The squares a strike on the target hits.
 	public static List<Tile> BlastArea(Tile target) {
-		return target.GetTilesWithinRankDistance(1);
+		return target.GetTilesWithinRankDistance(1).Where(Tile.IsTileValid).Distinct().ToList();
 	}
 
-	// The civs, other than the attacker, whose cities, units or land a strike
-	// on the target would hit.
-	public static List<Player> Victims(Player attacker, Tile target) {
-		List<Tile> area = BlastArea(target);
-		IEnumerable<Player> unitOwners = area.SelectMany(t => t.unitsOnTile).Select(u => u.owner);
-		IEnumerable<Player> landOwners = new[] { target.cityAtTile?.owner, target.OwningPlayer() };
-		return unitOwners.Concat(landOwners)
-			.Where(p => p != null && p != attacker)
-			.Distinct()
-			.ToList();
+	// Territory and installations can belong to different players. Include
+	// both even on empty squares when checking treaties and AI targets.
+	public static IEnumerable<Player> AffectedPlayers(Tile target) {
+		foreach (Tile tile in BlastArea(target)) {
+			if (tile.OwningPlayer() is Player owner)
+				yield return owner;
+			if (tile.HoldingsOwner() is ID id && EngineStorage.gameData.GetPlayer(id) is Player builder)
+				yield return builder;
+			foreach (MapUnit unit in tile.unitsOnTile)
+				yield return unit.owner;
+		}
 	}
+
+	public static List<Player> Victims(Player attacker, Tile target) =>
+		AffectedPlayers(target).Where(p => p != null && p != attacker).Distinct().ToList();
 
 	// Whether the target city's owner has Strategic Missile Defense.
 	public static bool IsDefended(Player attacker, Tile target) {
@@ -139,14 +143,11 @@ public static class NuclearStrike {
 		// The blast sweeps away roads, irrigation, mines and the like, but a
 		// city's own square keeps its streets.
 		foreach (Tile tile in area.Where(t => !t.HasCity())) {
-			foreach (TerrainImprovement improvement in tile.overlays.GetManMadeImprovements().ToList()) {
-				tile.overlays.Remove(improvement);
-			}
+			tile.DestroyAllImprovements();
 		}
 
-		TerrainImprovement pollution = gameData.terrainImprovements.Find(t => t.key == Tile.TileOverlays.POLLUTION);
-		foreach (Tile tile in area.Where(t => t != target && t.IsLand() && !t.HasPollution())) {
-			tile.overlays.Add(pollution);
+		foreach (Tile tile in area.Where(t => t != target && t.CanReceivePollution())) {
+			tile.Pollute();
 		}
 
 		// The civs involved see what is left of the squares they know.

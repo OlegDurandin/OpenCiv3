@@ -244,10 +244,10 @@ namespace C7GameData {
 				// Conquests strips rail first. The next hit takes out road
 				// and mine/irrigation together, leaving fortifications for later.
 				// https://forums.civfanatics.com/threads/modding-q-a.609965/page-5
-				DestroyImprovement(tile, improvement);
+				tile.DestroyImprovement(improvement, downgrade: true);
 				if (improvement.key == Tile.TileOverlays.ROAD &&
 					tile.overlays.ImprovementAtLayer(TerrainImprovement.Layer.ResourceDevelopment) is TerrainImprovement field)
-					DestroyImprovement(tile, field);
+					tile.DestroyImprovement(field, downgrade: true);
 				if (tile.IsLand() && !tile.IsRoaded() && unitType.flags.Contains(Save.SaveUnitPrototype.Flag.CreateCraters))
 					Tile.TryAddCraters(tile);
 				NotifyImprovementLoss(tile);

@@ -53,6 +53,28 @@ public class AirUnitsTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void TransportedGunsCannotFireUntilUnloaded() {
+		Tile port = HumanCityTile();
+		MapUnit ship = Spawn(human, "Transport", port);
+		MapUnit gun = Spawn(human, "Mobile SAM", port);
+		gun.loadedOnUnitId = ship.id;
+		Assert.DoesNotContain(gun, AirDefense.AntiAircraft(port, enemy));
+		gun.loadedOnUnitId = null;
+		Assert.Contains(gun, AirDefense.AntiAircraft(port, enemy));
+	}
+
+	[Fact]
+	public void ASpentFighterMustWaitBeforeStartingPatrol() {
+		MapUnit fighter = Spawn(human, "Fighter", HumanCityTile());
+		fighter.hasAttackedThisTurn = true;
+		fighter.StartAirSuperiority();
+		Assert.False(fighter.onAirSuperiority);
+		fighter.OnBeginTurn();
+		Assert.True(fighter.CanStartAirSuperiority());
+	}
+
+
+	[Fact]
 	public void TheAirRulesAreRead() {
 		UnitPrototype Unit(string name) => gameData.unitPrototypes.Find(u => u.name == name);
 
@@ -191,6 +213,10 @@ public class AirUnitsTest : IClassFixture<SaveGameFixture> {
 
 		Assert.Same(carrier, fighter.AirBaseCarrier());
 		Assert.Equal(carrier.Capacity() - 1, carrier.FreeCapacity());
+		fighter.OnBeginTurn();
+		fighter.StartAirSuperiority();
+		MapUnit bomber = Spawn(enemy, "Bomber", LandAt(5));
+		Assert.Same(fighter, AirDefense.Interceptor(gameData, bomber, sea));
 	}
 
 	[Fact]
