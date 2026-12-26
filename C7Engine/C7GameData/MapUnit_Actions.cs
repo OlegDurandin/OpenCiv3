@@ -329,6 +329,7 @@ public partial class MapUnit {
 		// Trigger combat if the tile we're moving into has an enemy  Or if this unit can't fight, do nothing.
 		// We can only attack units we can see.
 		MapUnit defender = selected ?? newLoc.FindTopDefender(this, newLoc.UnitsVisibleTo(owner));
+		bool advancingAfterCombat = false;
 		if (defender != MapUnit.NONE && (!owner.IsAtPeaceWith(defender.owner) || CanFightWithoutWar(defender))) {
 			if (!CanAttack()) {
 				return true;
@@ -362,13 +363,14 @@ public partial class MapUnit {
 
 			// If the enemy was defeated, check if there is another enemy on the tile. If so we can't complete the move
 			// but still pay one movement point for the combat.
-			if (combatResult == CombatResult.DefenderKilled || combatResult == CombatResult.DefenderRetreated) {
-				this.movementPoints.onUnitMove(1);
+			if (combatResult.AttackerWon()) {
 				// Only hostile defenders block the move. Units we just captured (or spawned from a captured settler) are ours now.
 				if (HasHostileCombatDefender(newLoc)) {
+					movementPoints.onUnitMove(1);
 					this.facingDirection = this.facingDirection.Reversed();
 					return true;
 				}
+				advancingAfterCombat = true;
 
 				// Similarly if we retreated, pay one MP for the combat but don't move.
 			} else if (combatResult == CombatResult.AttackerRetreated) {
@@ -378,15 +380,19 @@ public partial class MapUnit {
 			}
 		}
 
-		await EnterTile(newLoc, dir, wait);
+		await EnterTile(newLoc, dir, wait, advancingAfterCombat);
 		return true;
 	}
 
 	// A forced retreat uses normal tile entry, even for defenders who have
 	// already spent their movement. It cannot initiate a second battle.
-	private async Task EnterTile(Tile newLoc, TileDirection dir, bool wait) {
+	private async Task EnterTile(Tile newLoc, TileDirection dir, bool wait, bool advancingAfterCombat = false) {
 		facingDirection = dir;
 		float movementCost = TilePath.GetMovementCost(this, location, dir, newLoc, entering: true);
+		// The advance pays for the attack. Roads and rails cannot make an
+		// attack cheaper than one move, and rough terrain is charged only once.
+		if (advancingAfterCombat)
+			movementCost = Math.Max(1f, movementCost);
 		Tile previousTile = location;
 
 		ScenarioFlags.Visit(EngineStorage.gameData, this);

@@ -108,6 +108,73 @@ public class OneAttackPerTurnTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public async Task TankCanBlitzAfterClearingOpenGround() {
+		var (tank, enemy, direction) = SetUpBattle("Tank");
+		var target = enemy.location;
+		// Keep the opponent a combatant but make every round deterministic.
+		enemy.unitType.defense = 0;
+		target.overlayTerrainType.movementCost = 1;
+		var origin = tank.location;
+		human.tileKnowledge.AddTilesToKnown([origin, target], false);
+		human.tileKnowledge.activeTiles.Add(target);
+
+		Assert.True(await tank.Move(direction));
+		Assert.Same(target, tank.location);
+		Assert.True(tank.hasAttackedThisTurn);
+		Assert.Equal(1f, tank.movementPoints.remaining);
+
+		Spawn(barbarians, "Warrior", origin);
+		human.tileKnowledge.activeTiles.Add(origin);
+		Assert.True(await tank.Move(direction.Reversed()));
+		Assert.Same(origin, tank.location);
+		Assert.False(tank.movementPoints.canMove);
+	}
+
+	[Theory]
+	[InlineData(Tile.TileOverlays.ROAD, 1f / 3)]
+	[InlineData(Tile.TileOverlays.RAILROAD, 0f)]
+	public async Task RoadsDiscountTravelButAnAttackStillCostsOneMove(string improvement, float travelCost) {
+		var (unit, enemy, direction) = SetUpBattle("Cavalry");
+		var origin = unit.location;
+		var target = enemy.location;
+		enemy.unitType.defense = 0;
+		var road = gameData.terrainImprovements.First(i => i.key == improvement);
+		origin.overlays.Add(road);
+		target.overlays.Add(road);
+		human.knownTechs.Add(gameData.techs.First(t => t.EnablesBridges).id);
+		human.tileKnowledge.AddTilesToKnown([origin, target], false);
+		human.tileKnowledge.activeTiles.Add(target);
+
+		Assert.True(await unit.Move(direction));
+		Assert.Same(target, unit.location);
+		Assert.Equal(2f, unit.movementPoints.remaining);
+		Assert.True(await unit.Move(direction.Reversed()));
+		Assert.Same(origin, unit.location);
+		Assert.Equal(2f - travelCost, unit.movementPoints.remaining, 5);
+	}
+
+	[Theory]
+	[InlineData(1, false, 2)]
+	[InlineData(2, false, 1)]
+	[InlineData(3, false, 0)]
+	[InlineData(2, true, 2)]
+	public async Task CavalryPaysForTheAdvanceOrOneAttack(int cost, bool anotherDefender, int remaining) {
+		var (unit, enemy, direction) = SetUpBattle("Cavalry");
+		var origin = unit.location;
+		var target = enemy.location;
+		enemy.unitType.defense = 0;
+		target.overlayTerrainType.movementCost = cost;
+		if (anotherDefender) Spawn(barbarians, "Warrior", target);
+		human.tileKnowledge.AddTilesToKnown([origin, target], false);
+		human.tileKnowledge.activeTiles.Add(target);
+
+		Assert.True(await unit.Move(direction));
+		Assert.Same(anotherDefender ? origin : target, unit.location);
+		Assert.Equal((float)remaining, unit.movementPoints.remaining);
+		Assert.False(unit.CanAttackThisTurn());
+	}
+
+	[Fact]
 	public void NewTurnAllowsAnotherAttack() {
 		(MapUnit ours, _, _) = SetUpBattle("Swordsman");
 		ours.hasAttackedThisTurn = true;
