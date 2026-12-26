@@ -4580,3 +4580,12 @@ msgstr "По букве"
 
 msgid "All articles"
 msgstr "Все статьи"
+
+msgid "Search"
+msgstr "Поиск"
+
+msgid "Search article titles"
+msgstr "Поиск по названиям статей"
+
+msgid "No matching articles"
+msgstr "Статей с таким названием не найдено"

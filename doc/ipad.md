@@ -181,7 +181,7 @@ Tap a city name in Domestic, Trade or Culture to manage that city. Closing it re
 
 On the science screen choose **Research**, **+ Queue** or **Technology help**, then tap a technology. Help leaves the research queue unchanged. A half-second hold opens help from any mode. Technologies already known or from a later era also open help on a tap.
 
-In the Civilopedia, **Alphabet** lists the initials found in the current section. Use **All articles** for the full index and **Sections** for the main categories. Tap the icon or the title to read an entry. Back and forward restore your place in the list.
+In the Civilopedia, **Alphabet** lists the initials found in the current section. Use **All articles** for the full index and **Sections** for the main categories. Tap the icon or the title to read an entry. Back and forward restore your place in the list. **Search** filters all article titles as you type. It ignores case and treats Russian е and ё alike. Returning from a result restores the query and scroll position.
 
 On the city map, swipe left for the next city or right for the previous one. Tap a worked tile to create a specialist, then tap their portrait to change jobs. Tap an available tile to assign a worker. Manual edits turn off the governor. Tap the city center for a one-time automatic assignment.
 

@@ -74,7 +74,7 @@ public partial class CodexPopup : Popup {
 		Index,
 	}
 
-	private readonly record struct Page(PageKind Kind, CodexSection? Section, CodexArticle Article, bool Description);
+	private readonly record struct Page(PageKind Kind, CodexSection? Section, CodexArticle Article, bool Description, string Query = "");
 
 	private enum BarColor {
 		Blue,
@@ -574,6 +574,7 @@ public partial class CodexPopup : Popup {
 		column.AddThemeConstantOverride("separation", 2);
 		scroll.AddChild(column);
 		AddListGrid(column, AllArticles(), columns: TouchUI.Enabled ? 2 : 3, icons: false);
+		if (TouchUI.Enabled) AddSearchField(scroll);
 	}
 
 	private ScrollContainer CreateList() {
@@ -640,7 +641,7 @@ public partial class CodexPopup : Popup {
 			return;
 		}
 		foreach ((string name, Control row) in listRows) {
-			if (!StartsWith(name, letter)) {
+			if (!row.Visible || !StartsWith(name, letter)) {
 				continue;
 			}
 			// Rows only know their positions after layout.

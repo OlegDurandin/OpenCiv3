@@ -34,6 +34,47 @@ public partial class CodexPopup {
 		Link(Tr("Alphabet"), 454, ToggleAlphabet);
 		Link(Tr("All articles"), 510, () => Navigate(new Page(PageKind.Index, null, null, false)));
 		Link(Tr("Sections"), 566, () => Navigate(new Page(PageKind.Main, null, null, false)));
+		Link(Tr("Search"), 622, () => {
+			CloseAlphabet();
+			if (current.Kind != PageKind.Index) Navigate(new Page(PageKind.Index, null, null, false));
+			var field = pageLayer.GetNode<LineEdit>("ArticleSearch");
+			field.GrabFocus();
+			field.Edit();
+			field.SelectAll();
+		});
+	}
+
+	private static string SearchKey(string value) => value.Trim().ToUpperInvariant().Replace('Ё', 'Е');
+
+	private void AddSearchField(ScrollContainer scroll) {
+		scroll.Position += new Vector2(0, 56);
+		scroll.Size -= new Vector2(0, 56);
+		var field = new LineEdit {
+			Name = "ArticleSearch", Position = new(ListLeft, ListTop), Size = new(ListWidth, 48),
+			PlaceholderText = Tr("Search article titles"), ClearButtonEnabled = true,
+			MaxLength = 100, Text = current.Query
+		};
+		field.AddThemeFontSizeOverride("font_size", 17);
+		pageLayer.AddChild(field);
+		var empty = MakeLabel(Tr("No matching articles"), 16, BodyTextColor);
+		empty.Position = new(ListLeft + 8, ListTop + 72);
+		pageLayer.AddChild(empty);
+		// Keep the index controls alive while typing, including the keyboard focus.
+		var targets = listRows.Select(item => (key: SearchKey(item.name), item.row)).ToArray();
+		void Filter(string text) {
+			current = current with { Query = text };
+			string query = SearchKey(text);
+			int matches = 0;
+			foreach (var (key, row) in targets) {
+				row.Visible = key.Contains(query);
+				if (row.Visible) matches++;
+			}
+			empty.Visible = matches == 0;
+			scroll.ScrollVertical = 0;
+		}
+		field.TextChanged += Filter;
+		field.TextSubmitted += _ => field.ReleaseFocus();
+		Filter(field.Text);
 	}
 
 	private static StyleBoxFlat Paper() {
@@ -57,8 +98,11 @@ public partial class CodexPopup {
 		// Respect translated and mixed-language scenarios. Only offer initials
 		// for which there is actually an article in the current section.
 		var entries = current.Section is { } section ? Articles(section) : AllArticles();
-		var initials = entries.Where(a => !string.IsNullOrWhiteSpace(a.Name))
-			.Select(a => char.ToUpperInvariant(a.Name.TrimStart()[0])).Where(char.IsLetterOrDigit)
+		var names = current.Kind == PageKind.Index
+			? listRows.Where(item => item.row.Visible).Select(item => item.name)
+			: entries.Select(a => a.Name);
+		var initials = names.Where(name => !string.IsNullOrWhiteSpace(name))
+			.Select(name => char.ToUpperInvariant(name.TrimStart()[0])).Where(char.IsLetterOrDigit)
 			.Distinct().OrderBy(c => c).ToList();
 		alphabet = new Panel { Position = new(ListLeft, ListTop), Size = new(ListWidth, ListHeight) };
 		alphabet.AddThemeStyleboxOverride("panel", Paper());
