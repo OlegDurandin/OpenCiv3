@@ -42,7 +42,8 @@ public static class Tribute {
 		if (!CanDemand(gameData, ai, victim)) {
 			return null;
 		}
-		if (StrengthRatio(ai, victim) < 1) {
+		if (ai.playerRelationships[victim.id].lastRenewalTurn == gameData.turn
+				|| StrengthRatio(ai, victim) < 1) {
 			return null;
 		}
 		Attitude.Band band = Attitude.Of(ai, victim, gameData);

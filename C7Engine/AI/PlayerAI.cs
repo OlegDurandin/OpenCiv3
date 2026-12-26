@@ -44,6 +44,7 @@ namespace C7Engine {
 					new MsgAgreementCancelled(player, partner, Treaties.OfferFor(agreement, gameData)).send();
 				}
 			}
+			await MaybeOfferRenewals(player, gameData);
 			if (GameData.rng.Next(100) < 10) {
 				await MaybeDemandTribute(player, gameData);
 			}
@@ -52,7 +53,6 @@ namespace C7Engine {
 			}
 			await MaybeAskTrespassersToLeave(player, gameData);
 			MaybeDraft(player, gameData);
-			await MaybeOfferRenewals(player, gameData);
 			if (GameData.rng.Next(100) < 20) {
 				MaybeRecruitAllies(player, gameData);
 			}
@@ -239,7 +239,8 @@ namespace C7Engine {
 			if (!PlayerRelationship.TryGetRelationship(us, them, out PlayerRelationship relationship) || relationship.AtWar()) {
 				return null;
 			}
-			if (ProposedRecently(relationship, gameData.turn)) {
+			if (ProposedRecently(relationship, gameData.turn) || relationship.lastRenewalTurn == gameData.turn
+					|| relationship.lastTributeDemandTurn == gameData.turn) {
 				return null;
 			}
 

@@ -850,11 +850,6 @@ public partial class Game : Node {
 			log.Information("Starting player turn");
 			PerformAutosave(gameData);
 
-			// On iPad the engine expires both sides together. A second,
-			// human-only pass would also remove cancellable treaties.
-			if (!TouchUI.Enabled)
-				PlayerRelationship.CheckForObsoleteDeals(controller, gameData.players, gameData.turn);
-
 			// If the player can now pick a new government, force them to do so.
 			// When the popup is closed we call OnPlayerStartTurn again. This isn't
 			// ideal, but we don't yet have a general purpose "show a popup and
