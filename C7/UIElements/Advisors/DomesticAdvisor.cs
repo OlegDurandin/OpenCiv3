@@ -273,9 +273,10 @@ public partial class DomesticAdvisor : Control {
 			//TODO: Randomize or set logically
 			advisorHead.Texture = AdvisorHead.GetPopupImage(AdvisorHead.Advisor.Domestic, AdvisorHead.Mood.Happy, playerController.EraIndex());
 
-			// Disable the change government button unless we have a government to
-			// switch to.
-			changeGovernment.Disabled = playerController.GetAvailableGovernments(gameData).Count == 1;
+			changeGovernment.Disabled = gameData.observerMode;
+			changeGovernment.TooltipText = GovernmentNotices.CanStart(gameData, playerController)
+				? Tr("Change government") : Tr("Government Types");
+			governmentLabel.MouseFilter = MouseFilterEnum.Ignore;
 
 			if (playerController.government.transitionType && playerController.inAnarchyUntilTurn > gameData.turn) {
 				DialogBoxAdvise.Text = TrPlural("{0} turn of anarchy left", "{0} turns of anarchy left", playerController.inAnarchyUntilTurn - gameData.turn);
@@ -310,20 +311,7 @@ public partial class DomesticAdvisor : Control {
 	}
 
 	private void ChangeGovernments() {
-		EngineStorage.ReadGameData((GameData gameData) => {
-			if (TouchUI.Enabled) {
-				new MsgConfirmStartRevolution(playerController.id).send();
-				return;
-			}
-			Player player = gameData.GetFirstHumanPlayer();
-
-			if (player.government.transitionType) {
-				new MsgAlreadyInRevolution(playerController.id).send();
-				return;
-			}
-
-			new MsgConfirmStartRevolution(playerController.id).send();
-		});
+		new MsgConfirmStartRevolution(playerController.id).send();
 	}
 
 	private HBoxContainer MakeCityRow(City city) {

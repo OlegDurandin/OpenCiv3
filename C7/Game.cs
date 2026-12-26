@@ -160,7 +160,7 @@ public partial class Game : Node {
 	[Export]
 	private PopupOverlay popupOverlay;
 	private readonly Queue<MsgWonderCompleted> celebrations = new();
-	private TouchGovernment governmentNotices;
+	private GovernmentNotices governmentNotices;
 	private bool pendingResearchPrompt, announcingRevolution;
 
 	internal void OpenCityView(City city) {
@@ -409,7 +409,7 @@ public partial class Game : Node {
 			throw new InvalidOperationException("Save data was not set");
 		}
 
-		if (TouchUI.Enabled) governmentNotices = new TouchGovernment(controller);
+		governmentNotices = new GovernmentNotices(controller);
 
 		// Native rulesets are loaded from JSON, which doesn't carry the
 		// Civilopedia text, and legacy imports only populate it when a scenario
@@ -597,8 +597,7 @@ public partial class Game : Node {
 				EmitSignal(SignalName.ShowSpecificAdvisor, C7Action.ShowScienceAdvisor);
 				break;
 			case MsgPromptResearch:
-				if (TouchUI.Enabled) pendingResearchPrompt = true;
-				else PromptForResearchIfNeeded();
+				pendingResearchPrompt = true;
 				break;
 			case MsgUpdateUiAfterDomesticChange mUUASC:
 				// Ensure the citizen moods are correct before displaying them.
@@ -607,10 +606,10 @@ public partial class Game : Node {
 				}
 				if (announcingRevolution && controller.government.transitionType) {
 					announcingRevolution = false;
-					ShowTouchGovernments();
+					ShowGovernments();
 				}
 				// A delayed budget update should not reopen a dismissed report.
-				if (!TouchUI.Enabled || advisor.domesticAdvisor.IsVisibleInTree())
+				if (advisor.domesticAdvisor.IsVisibleInTree())
 					EmitSignal(SignalName.ShowSpecificAdvisor, C7Action.ShowDomesticAdvisor);
 				break;
 			case MsgDealsEnded mDE:
@@ -694,8 +693,7 @@ public partial class Game : Node {
 				if (request.ruler == controller) ConfirmMobilization();
 				break;
 			case MsgConfirmStartRevolution mSR:
-				if (!TouchUI.Enabled) EmitStartARevolutionSignal(mSR);
-				else if (mSR.controllerId == controller.id) ShowTouchGovernments();
+				if (mSR.controllerId == controller.id) ShowGovernments();
 				break;
 			case MsgDescendIntoAnarchy mDIA:
 				EmitDescendIntoAnarchySignal(mDIA);
@@ -784,7 +782,7 @@ public partial class Game : Node {
 			HandleEngineMessage(msg);
 		else if (governmentNotices != null && CurrentState == GameState.PlayerTurn
 				&& (pendingResearchPrompt || governmentNotices.Changed(controller))) {
-			ProcessTouchDecisions();
+			ProcessPlayerDecisions();
 		} else if (celebrations.Count > 0 && CurrentState == GameState.PlayerTurn && !HasVisibleModal()) {
 			// Give pending decisions priority. Show one wonder at a time.
 			var notice = celebrations.Dequeue();
@@ -793,12 +791,13 @@ public partial class Game : Node {
 		}
 	}
 
-	private void ProcessTouchDecisions() {
-		if (!CanInspectMap || GetTree().HasGroup("touch_order_menu") || EngineStorage.HasPendingAnimations()) return;
+	private void ProcessPlayerDecisions() {
+		if (HasVisibleModal() || EngineStorage.HasPendingAnimations()) return;
+		if (TouchUI.Enabled && (!CanInspectMap || GetTree().HasGroup("touch_order_menu"))) return;
 		var data = EngineStorage.gameData;
 		var unlocked = governmentNotices.Collect(data, controller);
-		if (!data.observerMode && (TouchGovernment.MustChoose(data, controller) || unlocked.Length > 0))
-			ShowTouchGovernments(unlocked);
+		if (!data.observerMode && (GovernmentNotices.MustChoose(data, controller) || unlocked.Length > 0))
+			ShowGovernments(unlocked);
 		else if (pendingResearchPrompt) {
 			pendingResearchPrompt = false;
 			PromptForResearchIfNeeded();
@@ -869,14 +868,9 @@ public partial class Game : Node {
 			log.Information("Starting player turn");
 			PerformAutosave(gameData);
 
-			// On iPad drain government decisions before research. The two
-			// prompts must never compete for the same input or obscure each other.
-			if (TouchUI.Enabled && !gameData.observerMode) pendingResearchPrompt = true;
-			else {
-				if (controller.government.transitionType && TurnHandling.GetTurnNumber() >= controller.inAnarchyUntilTurn)
-					new MsgSelectGovernment(this.controller.id).send();
-				PromptForResearchIfNeeded();
-			}
+			// Resolve any government choice before the next research prompt.
+			if (!gameData.observerMode) pendingResearchPrompt = true;
+			else PromptForResearchIfNeeded();
 
 			// Allow fast forwarding in observer mode.
 			if (gameData.observerMode && turnsLeftToFastForward > 0) {

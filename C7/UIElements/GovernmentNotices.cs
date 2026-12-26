@@ -4,9 +4,9 @@ using System.Linq;
 
 // Track discoveries, not turns. Loading a save must not replay every
 // government unlocked so far, and a trade can teach several advances at once.
-internal sealed class TouchGovernment {
+internal sealed class GovernmentNotices {
 	private readonly HashSet<ID> known;
-	internal TouchGovernment(Player player) => known = new(player.knownTechs);
+	internal GovernmentNotices(Player player) => known = new(player.knownTechs);
 
 	internal bool Changed(Player player) => known.Count != player.knownTechs.Count;
 

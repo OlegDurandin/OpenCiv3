@@ -115,9 +115,9 @@ public partial class DomesticAdvisor {
 		sumSummary.AddThemeColorOverride("font_color", new(net < 0 ? "952c16" : "155635"));
 		bool anarchy = player.government.transitionType;
 		government.Disabled = data.observerMode;
-		string action = TouchGovernment.CanStart(data, player)
+		string action = GovernmentNotices.CanStart(data, player)
 			? Tr("Change government") : Tr("Government Types");
-		government.Text = anarchy && !TouchGovernment.MustChoose(data, player)
+		government.Text = anarchy && !GovernmentNotices.MustChoose(data, player)
 			? TrFormat("Anarchy · Turns left: {0}", player.inAnarchyUntilTurn - data.turn)
 			: (anarchy ? Tr("Select government") : action) + "  ›\n" + governmentLabel.Text;
 		bool shortfall = net < 0 && (long)player.gold + net < 0;

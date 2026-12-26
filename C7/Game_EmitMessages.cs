@@ -881,7 +881,7 @@ public partial class Game {
 					message = TrName(g.name),
 					action = () => {
 						new SelectGovernmentMsg(player, g).send();
-						if (TouchUI.Enabled) new MsgUpdateUiAfterDomesticChange().send();
+						new MsgUpdateUiAfterDomesticChange().send();
 					}
 				};
 				buttons.Add(btn);
@@ -901,7 +901,7 @@ public partial class Game {
 				350,
 				margins: new Margins(top: 100)
 			) {
-				ActivateOnTap = TouchUI.Enabled, hasCancel = !TouchUI.Enabled,
+				ActivateOnTap = TouchUI.Enabled, hasCancel = false,
 				OptionMinHeight = TouchUI.Enabled ? Math.Clamp(((int)GetViewport().GetVisibleRect().Size.Y - 300) / Math.Max(1, options.Count) - 5, 0, 44) : 0
 			}
 		));
@@ -980,7 +980,7 @@ public partial class Game {
 		});
 	}
 
-	private void ShowTouchGovernments(Government[] unlocked = null) {
+	private void ShowGovernments(Government[] unlocked = null) {
 		var data = EngineStorage.gameData;
 		var player = controller;
 		if (data.observerMode) return;
@@ -990,7 +990,7 @@ public partial class Game {
 		void Explain(string text) => Show(new InformationPopup(player.id, Tr("Government Types"), text,
 			Advisor.Domestic, Mood.Happy, 480));
 
-		if (TouchGovernment.MustChoose(data, player)) {
+		if (GovernmentNotices.MustChoose(data, player)) {
 			EmitSelectGovernmentSignal(new MsgSelectGovernment(player.id));
 			return;
 		}
@@ -1001,9 +1001,9 @@ public partial class Game {
 		}
 
 		string Names(IEnumerable<Government> list) => string.Join(", ", list.Select(g => TrName(g.name)));
-		var alternatives = TouchGovernment.Alternatives(data, player);
+		var alternatives = GovernmentNotices.Alternatives(data, player);
 		string message = TrFormat("Current government: {0}", TrName(player.government.name));
-		bool canStart = TouchGovernment.CanStart(data, player);
+		bool canStart = GovernmentNotices.CanStart(data, player);
 		bool invitation = canStart && unlocked.Length == 1 && alternatives.Contains(unlocked[0]);
 		if (invitation)
 			message = TrFormat("Our people are eager to try a new form of government, {0}! Shall we start a revolution?",
@@ -1027,38 +1027,10 @@ public partial class Game {
 		string title = unlocked.Length > 0 ? Tr("Domestic Advisor") : Tr("Change government");
 		Show(new ConfirmPopUp(player.id, title, message, Advisor.Domestic, Mood.Happy,
 			Tr("Start revolution"), Tr("Not now."), yesAction: () => {
-				if (!TouchGovernment.CanStart(data, player)) return;
+				if (!GovernmentNotices.CanStart(data, player)) return;
 				announcingRevolution = true;
 				new StartGovernmentTransitionMsg(player).send();
-			}, waitBeforeYesCallback: false, waitBeforeNoCallback: false, hSize: 500) { ActivateOnTap = true, OptionMinHeight = 44 });
-	}
-
-	private void EmitStartARevolutionSignal(MsgConfirmStartRevolution msgConfirm) {
-		Player controller = null;
-		Government controllerGov = null;
-		EngineStorage.ReadGameData(data => {
-			controller = data.players.First(p => p.id == msgConfirm.controllerId);
-			controllerGov = controller.government;
-		});
-		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
-			new ConfirmPopUp(
-				controller.id,
-				Tr("Domestic Advisor"),
-				Tr("You say you want a Revolution?!"),
-				Advisor.Domestic,
-				Mood.Happy,
-				Tr("Yes. You know it's gonna be alright."),
-				Tr("No. You can count me out."),
-				yesAction: () => {
-					new MsgDescendIntoAnarchy(controller.id, controllerGov).send();
-				},
-				yesCallback: async () => {
-					await EngineStorage.WaitForMessageToEngine<MsgUiDisengaged>();
-					new StartGovernmentTransitionMsg(controller).send();
-				},
-				hSize: 350
-			)
-		));
+			}, waitBeforeYesCallback: false, waitBeforeNoCallback: false, hSize: 500) { ActivateOnTap = TouchUI.Enabled, OptionMinHeight = TouchUI.Enabled ? 44 : 0 });
 	}
 
 	private void EmitConfirmAbandonCitySignal(MsgDisplayAbandonCityPopup msg) {
