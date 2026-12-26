@@ -93,6 +93,7 @@ namespace C7GameData.Save {
 				History = data.history,
 				VictoryConditions = data.victoryConditions,
 				GameOver = data.gameOver,
+				Civ3VictoryType = data.civ3VictoryType,
 				Winner = data.winner != null ? new SavePlayer(data.winner) : null,
 				TerrainImprovements = data.terrainImprovements.ConvertAll(ti => ti.ToSaveTerrainImprovement()),
 				GameModeConfig = data.gameModeConfig,
@@ -156,8 +157,11 @@ namespace C7GameData.Save {
 
 			ConvertVictoryConditions(data);
 
-			// TODO: Redo victory state recording
-			data.winner = data.players?.FirstOrDefault(p => p.civilization?.name == Winner?.civilization);
+			data.civ3VictoryType = Civ3VictoryType;
+			if (Winner != null) {
+				data.winner = data.players.FirstOrDefault(p => p.id == Winner.id)
+					?? data.players.FirstOrDefault(p => p.civilization?.name == Winner.civilization);
+			}
 			data.gameOver = GameOver;
 
 			BeginHistory(data);
@@ -567,6 +571,7 @@ namespace C7GameData.Save {
 		public TimeOptions TimeOptions = new();
 		public VictoryConditions VictoryConditions = new();
 		public bool GameOver { get; set; }
+		public int? Civ3VictoryType { get; set; }
 		public SavePlayer Winner { get; set; }
 		public List<SaveTech> Techs = new();
 		public List<CitizenType> CitizenTypes = new();

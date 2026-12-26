@@ -36,6 +36,33 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		rival = gameData.players.First(p => !p.isHuman && !p.isBarbarians);
 	}
 
+	[Fact]
+	public void HistoryAndImportedWinnerSurviveEmptyLeaderSlotsAndReload() {
+		us.victoryPoints = 150;
+		us.UpdateHistory(gameData);
+		us.victoryPoints = 210;
+		us.UpdateHistory(gameData);
+		var save = SaveGame.FromGameData(gameData);
+		var leaders = save.Players.Select((p, i) => new QueryCiv3.Sav.LEAD { PlayerID = i + 1, RaceID = i }).ToList();
+		int winner = save.Players.FindIndex(p => p.id == rival.id) + 1;
+		leaders.Insert(0, new QueryCiv3.Sav.LEAD { PlayerID = 0, RaceID = -1 });
+		ImportCiv3.ImportGameResult(save, new QueryCiv3.Sav.GAME { Winner = winner, VictoryType = 3 }, leaders.ToArray());
+		Assert.Equal(rival.id, save.Winner.id);
+		var restored = save.Clone().ToGameData(fixture.behaviors);
+		Assert.True(restored.gameOver);
+		Assert.Equal(rival.id, restored.winner.id);
+		Assert.Equal(3, SaveGame.FromGameData(restored).Civ3VictoryType);
+		Assert.Equal([150, 210], restored.history[us.id.ToString()].TakeLast(2).Select(h => h.VP));
+	}
+
+	[Fact]
+	public void UnknownWinnerNeverDefaultsToTheFirstPlayer() {
+		var save = SaveGame.FromGameData(gameData);
+		ImportCiv3.ImportGameResult(save, new QueryCiv3.Sav.GAME { Winner = 99, VictoryType = 7 }, []);
+		Assert.True(save.GameOver);
+		Assert.Null(save.Winner);
+	}
+
 	private City Found(Player owner, string name) {
 		Tile site = gameData.map.tiles
 			.Where(t => t.IsLand() && t.IsAllowCities() && t.cityAtTile == null && t.unitsOnTile.Count == 0)

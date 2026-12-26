@@ -294,6 +294,8 @@ namespace C7GameData {
 
 		private SaveGame importBiq(string biqPath, string defaultBiqPath, Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath) {
 			biq = BiqData.LoadFile(biqPath);
+			if (biq.Wmap is not { Length: > 0 })
+				throw new System.IO.InvalidDataException("This BIQ contains rules without a playable map (missing WMAP).");
 			defaultBiq = BiqData.LoadFile(defaultBiqPath);
 			pediaIcons = new(getPediaIconsPath(biq.Game[0].ScenarioSearchFolders));
 			save.pediaIcons = pediaIcons;
@@ -618,13 +620,26 @@ namespace C7GameData {
 				PreserveRandomSeed = game.PreserveRandomSeed,
 			};
 
-			if (game.Winner > -1) {
-				// TODO: load winner
-				// TODO: translate victory type
-				Log.Warning("This game is over - Unknown winner and victory type");
-				save.Winner = new SavePlayer();
-				save.GameOver = true;
+			ImportGameResult(save, game, savData.Lead);
+		}
+
+		internal static void ImportGameResult(SaveGame target, QueryCiv3.Sav.GAME game, QueryCiv3.Sav.LEAD[] leaders) {
+			if (game.Winner < 0 && game.VictoryType < 0) return;
+			target.GameOver = true;
+			// Preserve the original code without assuming the order of OpenCiv3's victory classes.
+			if (game.VictoryType >= 0) target.Civ3VictoryType = game.VictoryType;
+			if (game.Winner < 0) return;
+			// ImportSavLeaders skips empty slots. The winner is a LEAD id, not a race or a compact index.
+			int index = 0;
+			foreach (var leader in leaders) {
+				if (leader.RaceID == -1) continue;
+				if (leader.PlayerID == game.Winner && index < target.Players.Count) {
+					target.Winner = target.Players[index];
+					return;
+				}
+				index++;
 			}
+			Log.Warning("Unknown Civ3 winner LEAD id {Winner}", game.Winner);
 
 		}
 
