@@ -108,11 +108,12 @@ namespace C7GameData {
 		public bool continentalMoodEffects;
 		public StrengthBonus? combatDefenseBonus;
 
-		// Like combatDefenseBonus, but against naval / air units.
-		// TODO: Wire these up to actual combat mechanics
+		// Naval defense modifies garrison strength against ships. Bombard
+		// defense instead protects the fortifications themselves.
 		public StrengthBonus? navalDefenseBonus;
 		public int bombardDefense;
 		public int navalBombardDefense;
+		// Reserved for coastal fire against passing ships.
 		public int navalPower;
 		public int airPower;
 

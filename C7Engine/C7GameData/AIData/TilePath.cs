@@ -96,8 +96,12 @@ namespace C7GameData {
 
 		// The cost for a particular unit, which may have abilities that change
 		// it, such as explorers treating all terrain as roads.
-		public static float GetMovementCost(MapUnit unit, Tile from, TileDirection dir, Tile newLocation) {
-			float cost = GetMovementCost(unit.owner, from, dir, newLocation);
+		public static float GetMovementCost(MapUnit unit, Tile from, TileDirection dir, Tile newLocation, bool entering = false) {
+			// A barricade consumes the remaining turn, even for an explorer.
+			// It is still a valid destination, just like expensive terrain.
+			if (unit.IsLandUnit() && StopsAtBarricade(unit.owner, newLocation, entering))
+				return Math.Max(unit.MaxMovementPoints(), unit.movementPoints.remaining);
+			float cost = TerrainCost(unit.owner, from, dir, newLocation);
 			if (unit.unitType.allTerrainAsRoads && from.IsLand() && newLocation.IsLand()) {
 				cost = Math.Min(cost, RoadMovementCost());
 			}
@@ -109,7 +113,21 @@ namespace C7GameData {
 			return road?.movementCost ?? 1f / 3;
 		}
 
-		public static float GetMovementCost(Player player, Tile from, TileDirection dir, Tile newLocation) {
+		public static float GetMovementCost(Player player, Tile from, TileDirection dir, Tile newLocation) =>
+			StopsAtBarricade(player, newLocation, entering: false) ? float.PositiveInfinity : TerrainCost(player, from, dir, newLocation);
+
+		// GCON_Barricades: no garrison required. A plan uses the last
+		// observation in the fog, while actual entry checks the current tile.
+		private static bool StopsAtBarricade(Player player, Tile tile, bool entering) {
+			Player owner = tile.OwningPlayer();
+			if (owner == null || owner == player) return false;
+			bool barricade = entering || player.tileKnowledge.isActiveTile(tile)
+				? tile.overlays.ImprovementAtLayer(TerrainImprovement.Layer.Holdings)?.key == Tile.TileOverlays.BARRICADE
+				: player.tileKnowledge.KnowsAboutOverlay(tile, Tile.TileOverlays.BARRICADE);
+			return barricade && !PlayerRelationship.HaveActiveRightOfPassage(player, owner);
+		}
+
+		private static float TerrainCost(Player player, Tile from, TileDirection dir, Tile newLocation) {
 			// If the player hasn't yet explored a tile, assume it's a generic tile
 			// and give back a generic cost, since we don't know yet what it is.
 			if (player.isHuman && !player.HasExploredTile(newLocation))
