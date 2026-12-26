@@ -4532,3 +4532,42 @@ msgstr "Условия сделки"
 
 msgid "We receive"
 msgstr "Мы получаем"
+
+msgid "Trade Advisor"
+msgstr "Торговый советник"
+
+msgid "Cultural Advisor"
+msgstr "Советник по культуре"
+
+msgid "City"
+msgstr "Город"
+
+msgid "Unit type"
+msgstr "Тип войск"
+
+msgid "In the field"
+msgstr "В строю"
+
+msgid "Ready for orders"
+msgstr "Ждут приказа"
+
+msgid "Units for support: {0}   ·   Free support: {1}"
+msgstr "На содержании — {0}   ·   Бесплатное содержание — {1}"
+
+msgid "Resources available to each city. Tap a column to sort by count."
+msgstr "Ресурсы городов. Нажмите на заголовок, чтобы отсортировать по количеству."
+
+msgid "Culture / next border"
+msgstr "Культура / порог роста"
+
+msgid "No entries yet"
+msgstr "Пока нет данных"
+
+msgid "Technology help"
+msgstr "Справка"
+
+msgid "Tap a technology to read its effects."
+msgstr "Нажмите на технологию, чтобы узнать, что она открывает."
+
+msgid "Research"
+msgstr "Изучать"

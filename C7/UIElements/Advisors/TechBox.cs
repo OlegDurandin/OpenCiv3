@@ -112,6 +112,18 @@ public partial class TechBox : TextureButton {
 
 		TooltipText = techName + "\n" + Tr("Right-click for technology details");
 		if (TouchUI.Enabled) {
+			// Measure the actual localized title; keep the research time visible
+			// even when the name needs an ellipsis.
+			TooltipText = "";
+			techNameLabel.ClipText = true;
+			techNameLabel.Size = new(TextureNormal.GetWidth() - 23, 18);
+			string suffix = techState is TechState.kInProgress or TechState.kPossible ? " " + estimatedTurnsString : "";
+			string title = techName[..(techName.Length - suffix.Length)];
+			if (smallFont.GetStringSize(techName, fontSize: smallFontSize).X > techNameLabel.Size.X) {
+				while (title.Length > 0 && smallFont.GetStringSize(title + "…" + suffix, fontSize: smallFontSize).X > techNameLabel.Size.X)
+					title = title[..^1];
+				techNameLabel.Text = title.TrimEnd() + "…" + suffix;
+			} else techNameLabel.Text = techName;
 			AddToGroup("pencil_tech");
 			PencilSummary = CodexCatalog.TechnologySummary(techName, tech, effects);
 		}

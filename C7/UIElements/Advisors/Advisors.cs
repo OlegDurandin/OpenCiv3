@@ -25,6 +25,38 @@ public partial class Advisors : CenterContainer {
 		Hide();
 	}
 
+	internal void AddSwitcher(Control parent) {
+		var tabs = new[] {
+			(C7Action.ShowDomesticAdvisor, "Domestic Advisor"),
+			(C7Action.ShowTradeAdvisor, "Trade Advisor"),
+			(C7Action.ShowMilitaryAdvisor, "Military Advisor"),
+			(C7Action.ShowForeignAdvisor, "Foreign Advisor"),
+			(C7Action.ShowCulturalAdvisor, "Cultural Advisor"),
+			(C7Action.ShowScienceAdvisor, "Science Advisor")
+		};
+		var switcher = new Godot.MenuButton {
+			Name = "AdvisorSwitcher", Text = Tr("Advisors") + "  ▾", Position = new(12, 9), Size = new(144, 46),
+			FocusMode = FocusModeEnum.None, Flat = false
+		};
+		var face = new StyleBoxFlat { BgColor = new("fff1cf"), BorderColor = new("886639") };
+		face.SetBorderWidthAll(1);
+		switcher.AddThemeStyleboxOverride("normal", face);
+		switcher.AddThemeColorOverride("font_color", new("155635"));
+		parent.AddChild(switcher);
+		var menu = switcher.GetPopup();
+		menu.AddThemeFontSizeOverride("font_size", 17);
+		menu.AddThemeConstantOverride("v_separation", 26);
+		foreach (var (_, label) in tabs) menu.AddRadioCheckItem(Tr(label));
+		switcher.AboutToPopup += () => {
+			for (int i = 0; i < tabs.Length; i++)
+				menu.SetItemChecked(i, tabs[i].Item1 == latest);
+		};
+		menu.IndexPressed += index => {
+			string target = tabs[index].Item1;
+			if (target != latest) OnShowSpecificAdvisor(target);
+		};
+	}
+
 	private void OnShowGameView(string gameView) {
 		HideAdvisors();
 		Hide();

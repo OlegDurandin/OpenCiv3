@@ -234,7 +234,8 @@ public partial class DomesticAdvisor : Control {
 			mobilization.Visible = playerController.mobilized || playerController.CanMobilizeEconomy();
 			mobilization.Disabled = playerController.mobilized;
 			mobilization.Text = playerController.mobilized ? Tr("War economy") : Tr("Mobilize");
-			DialogBoxAdvise.Text = mobilization.Visible ? Tr("Economy") : Tr("You are running OpenCiv3!");
+			DialogBoxAdvise.Text = mobilization.Visible ? Tr("Economy")
+				: TouchUI.Enabled ? TrFormat("Treasury: {0} gold", playerController.gold) : Tr("You are running OpenCiv3!");
 			scienceStatus.Text = AdvisorUtils.SummarizeScience(playerController, gameData);
 			treasury.Text = TrFormat("Treasury: {0}", playerController.gold);
 

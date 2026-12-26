@@ -23,9 +23,9 @@ public partial class ScienceAdvisor : Control {
 	private TextureButton _dialogBox;
 	private Label _dialogBoxLabel;
 
-	private TextureButton nextEra;
-	private TextureButton previousEra;
-	private TextureButton queueMode;
+	private BaseButton nextEra;
+	private BaseButton previousEra;
+	private Button queueMode, helpMode;
 	private List<TechBox> techBoxes = new();
 
 	// Stored separately so we can modify this without mutating the player.
@@ -57,44 +57,51 @@ public partial class ScienceAdvisor : Control {
 
 		AdvisorUtils.CreateAdvisorTitle(background, AncientBackground.GetWidth(), Tr("SCIENCE ADVISOR"));
 
-		CreatePreviousEraButton();
-		CreateNextEraButton();
-		if (OS.HasFeature("ios"))
-			CreateTouchControls();
+		if (TouchUI.Enabled) CreateTouchControls();
+		else {
+			CreatePreviousEraButton();
+			CreateNextEraButton();
+		}
 	}
 
 	private void CreateTouchControls() {
-		queueMode = new TextureButton {
-			Position = new Vector2(448, 714),
-			Size = new Vector2(129, 44),
-			StretchMode = TextureButton.StretchModeEnum.Scale,
-			ToggleMode = true,
-		};
-		TextureLoader.SetButtonTextures(queueMode, "advisors.science.navigation.button");
-		background.AddChild(queueMode);
-		var title = new Label {
-			HorizontalAlignment = HorizontalAlignment.Center,
-			VerticalAlignment = VerticalAlignment.Center,
-			MouseFilter = MouseFilterEnum.Ignore,
-		};
-		queueMode.AddChild(title);
-		title.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-		_dialogBoxLabel.Size = new Vector2(185, 110);
-		_dialogBoxLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-		_dialogBoxLabel.AddThemeFontSizeOverride("font_size", 14);
-		void ShowMode(bool append) {
-			title.Text = append ? Tr("Queue on") : Tr("+ Queue");
-			_dialogBoxLabel.Text = append
-				? Tr("Tap to add to the queue. Hold a technology for help.")
-				: Tr("Tap to research. Hold a technology for help.");
+		var modes = new ButtonGroup();
+		Button Tab(string text, int x, int width, string tip = null) {
+			var button = new Button {
+				Position = new(x, 720), Size = new(width, 44), Text = text,
+				FocusMode = FocusModeEnum.None, ClipText = true, ToggleMode = tip != null
+			};
+			if (tip != null) {
+				button.ButtonGroup = modes;
+				button.Toggled += active => { if (active) _dialogBoxLabel.Text = tip; };
+			}
+			button.AddThemeFontSizeOverride("font_size", 15);
+			foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" }) {
+				bool selected = state.EndsWith("pressed");
+				var style = new StyleBoxFlat {
+					BgColor = new(selected ? "155635" : state == "hover" ? "f2dfb6" : "fff1cf"), BorderColor = new("886639")
+				};
+				style.SetBorderWidthAll(1);
+				button.AddThemeStyleboxOverride(state, style);
+				button.AddThemeColorOverride(state == "normal" ? "font_color" : $"font_{state}_color", selected ? Colors.White : new("392610"));
+			}
+			background.AddChild(button);
+			return button;
 		}
-		queueMode.Toggled += ShowMode;
-		ShowMode(false);
+		previousEra = Tab("← " + Tr("Previous Era"), 92, 178);
+		previousEra.Pressed += () => ChangeEraAndDrawTree(-1);
+		var research = Tab(Tr("Research"), 298, 130, Tr("Tap to research. Hold a technology for help."));
+		queueMode = Tab(Tr("+ Queue"), 436, 144, Tr("Tap to add to the queue. Hold a technology for help."));
+		helpMode = Tab(Tr("Technology help"), 588, 130, Tr("Tap a technology to read its effects."));
+		nextEra = Tab(Tr("Next Era") + " →", 744, 178);
+		nextEra.Pressed += () => ChangeEraAndDrawTree(1);
+		research.ButtonPressed = true;
 	}
 
 	private void CreatePreviousEraButton() {
-		previousEra = new();
-		TextureLoader.SetButtonTextures(previousEra, "advisors.science.navigation.button");
+		var button = new TextureButton();
+		previousEra = button;
+		TextureLoader.SetButtonTextures(button, "advisors.science.navigation.button");
 		previousEra.SetPosition(new Vector2(512 - 128 - 100, 720));
 		background.AddChild(previousEra);
 		previousEra.Pressed += () => { ChangeEraAndDrawTree(-1); };
@@ -112,8 +119,9 @@ public partial class ScienceAdvisor : Control {
 	}
 
 	private void CreateNextEraButton() {
-		nextEra = new();
-		TextureLoader.SetButtonTextures(nextEra, "advisors.science.navigation.button");
+		var button = new TextureButton();
+		nextEra = button;
+		TextureLoader.SetButtonTextures(button, "advisors.science.navigation.button");
 		nextEra.SetPosition(new Vector2(512 + 100, 720));
 		background.AddChild(nextEra);
 		nextEra.Pressed += () => { ChangeEraAndDrawTree(1); };
@@ -193,6 +201,8 @@ public partial class ScienceAdvisor : Control {
 			techButton.SetPosition(new Vector2(tech.X, tech.Y));
 			// Use a single release event so a hold never also selects research.
 			ulong pressedAt = 0;
+			bool inspect = helpMode != null && (techState == TechBox.TechState.kKnown
+				|| GetEraIndex(tech.EraCivilopediaName) > player.EraIndex());
 			if (queueMode != null)
 				techButton.ButtonDown += () => pressedAt = Time.GetTicksMsec();
 			techButton.GuiInput += input => {
@@ -202,7 +212,7 @@ public partial class ScienceAdvisor : Control {
 				}
 			};
 			techButton.Pressed += () => {
-				if (pressedAt != 0 && Time.GetTicksMsec() - pressedAt >= 500) {
+				if (inspect || helpMode?.ButtonPressed == true || (pressedAt != 0 && Time.GetTicksMsec() - pressedAt >= 500)) {
 					TechnologyHelpRequested?.Invoke(tech);
 					return;
 				}

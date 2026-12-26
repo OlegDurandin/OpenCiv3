@@ -30,7 +30,7 @@ public partial class CulturalAdvisor : Control {
 		_close.Pressed += () => { this.GetParent<Advisors>().Hide(); };
 		(_dialogBox, _dialogBoxLabel) = AdvisorUtils.CreateAdvisorDialogBox(background);
 
-		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), "CULTURAL ADVISOR");
+		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), TouchUI.Enabled ? Tr("Cultural Advisor").ToUpperInvariant() : "CULTURAL ADVISOR");
 	}
 
 	public void ShowAdvisor() {
@@ -39,7 +39,7 @@ public partial class CulturalAdvisor : Control {
 		EngineStorage.ReadGameData((GameData gameData) => {
 			Player player = gameData.GetFirstHumanPlayer();
 
-			// TODO: Choose advisor head
+			if (TouchUI.Enabled) TouchAdvisorReport.Cultural(background, _dialogBoxLabel, player);
 			_advisorHead.Texture = AdvisorHead.GetPopupImage(AdvisorHead.Advisor.Culture, AdvisorHead.Mood.Happy, player.EraIndex());
 		});
 	}

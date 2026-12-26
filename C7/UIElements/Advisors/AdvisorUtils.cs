@@ -37,6 +37,12 @@ public static class AdvisorUtils {
 		Label dialogBoxLabel = new();
 		dialogBoxLabel.Text = Localization.Tr("You are running OpenCiv3!");
 		dialogBoxLabel.SetPosition(labelPosition);
+		if (TouchUI.Enabled) {
+			dialogBoxLabel.Size = new(185, 110);
+			dialogBoxLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+			dialogBoxLabel.AddThemeFontSizeOverride("font_size", 14);
+			dialogBoxLabel.ClipText = true;
+		}
 		parent.AddChild(dialogBoxLabel);
 
 		return (dialogBox, dialogBoxLabel);
@@ -58,6 +64,19 @@ public static class AdvisorUtils {
 	public static Label CreateAdvisorTitle(Control parent, float containerWidth, string advisorTitleString) {
 		// Measure the text that will actually be shown.
 		advisorTitleString = Localization.Tr(advisorTitleString);
+		if (TouchUI.Enabled) {
+			// Leave room for the switcher and portrait even with long Russian titles.
+			var title = new Label {
+				Text = advisorTitleString, Position = new(164, 8), Size = new(666, 48),
+				VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+				ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
+			};
+			title.AddThemeFontSizeOverride("font_size", 23);
+			title.AddThemeColorOverride("font_color", new("392610"));
+			parent.AddChild(title);
+			if (parent.GetParent().GetParent() is Advisors advisors) advisors.AddSwitcher(parent);
+			return title;
+		}
 		int bigFontSize = 26;
 		// int middleFontSize = 20;
 		int bigFontGlyphSpacing = 14;

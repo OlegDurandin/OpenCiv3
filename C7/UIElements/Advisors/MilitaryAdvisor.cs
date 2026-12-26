@@ -15,9 +15,9 @@ public partial class MilitaryAdvisor : Control {
 	private TextureButton _dialogBox;
 	private Label _dialogBoxLabel;
 
-	private Label _totalUnitsLabel = new();
-	private Label _allowedUnitsLabel = new();
-	private Label _unitSupportCostLabel = new();
+	private Label _totalUnitsLabel;
+	private Label _allowedUnitsLabel;
+	private Label _unitSupportCostLabel;
 
 	public MilitaryAdvisor() {
 		MouseFilter = MouseFilterEnum.Stop;
@@ -37,10 +37,14 @@ public partial class MilitaryAdvisor : Control {
 
 		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), Tr("MILITARY ADVISOR"));
 
+		if (TouchUI.Enabled) return;
+		_totalUnitsLabel = new Label();
 		background.AddChild(_totalUnitsLabel);
 		_totalUnitsLabel.SetPosition(new Vector2(0, 90));
+		_allowedUnitsLabel = new Label();
 		background.AddChild(_allowedUnitsLabel);
 		_allowedUnitsLabel.SetPosition(new Vector2(0, 139));
+		_unitSupportCostLabel = new Label();
 		background.AddChild(_unitSupportCostLabel);
 		_unitSupportCostLabel.SetPosition(new Vector2(0, 188));
 	}
@@ -52,6 +56,12 @@ public partial class MilitaryAdvisor : Control {
 			Player player = gameData.GetFirstHumanPlayer();
 			var (totalUnits, allowedUnits, unitSupportCost) = player.TotalUnitsAllowedUnitsAndSupportCost();
 
+			if (TouchUI.Enabled) {
+				_advisorHead.Texture = AdvisorHead.GetPopupImage(AdvisorHead.Advisor.Military, AdvisorHead.Mood.Happy, player.EraIndex());
+				_dialogBoxLabel.Text = TrFormat("Unit Support Cost\n{0} gold/turn", unitSupportCost);
+				TouchAdvisorReport.Military(background, player, totalUnits, allowedUnits);
+				return;
+			}
 			_totalUnitsLabel.SetTextAndCenterLabel(TrFormat("Total Units\n{0}", totalUnits));
 			_totalUnitsLabel.Position += new Vector2(-50, 0);
 			_allowedUnitsLabel.SetTextAndCenterLabel(TrFormat("Allowed Units\n{0}", allowedUnits));
