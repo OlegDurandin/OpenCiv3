@@ -51,6 +51,24 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void ScienceCannotConsumeTransitionSavingsOrNextArmyPayment() {
+		ai.gold = 20;
+		ai.government.allUnitsFree = false;
+		ai.government.freeUnitsPerTown = 0;
+		game.gameDifficulty.UnitSupportBonusForEachSettlement = 0;
+		game.gameDifficulty.AdditionalFreeUnitSupport = ai.units.Count;
+		ai.government.unitCost = 2;
+		var warrior = game.unitPrototypes.Single(u => u.name == "Warrior");
+		capital.SetItemBeingProduced(warrior);
+		capital.SetStoredShields(0);
+		Assert.Equal(-2, DomesticAI.ResearchIncomeFloor(ai, 0));
+		capital.SetStoredShields(ai.ShieldCost(warrior) - 1);
+		Assert.Equal(-1, DomesticAI.ResearchIncomeFloor(ai, 0));
+		Assert.Equal(0, DomesticAI.ResearchIncomeFloor(ai, 15));
+		Assert.Equal(1, DomesticAI.ResearchIncomeFloor(ai, 25));
+	}
+
+	[Fact]
 	public void GovernorValuesExtraOutputAtCurrentRatesWithoutBuildingAnything() {
 		var library = new Building(new SaveBuilding { name = "Research", researchBonus = 1 }, game);
 		var market = new Building(new SaveBuilding { name = "Trade", commerceBonus = 1 }, game);

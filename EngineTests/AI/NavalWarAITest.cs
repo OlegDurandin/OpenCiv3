@@ -87,6 +87,44 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public async Task ExpeditionPassesAPoorBeachForNearbyLuxury() {
+		OpenIsland();
+		Spawn(ai, "Warrior", port);
+		Spawn(ai, "Galley", port);
+		var settler = Spawn(ai, "Settler", port);
+		var near = channel.neighbors[TileDirection.NORTH];
+		near.baseTerrainType = near.overlayTerrainType = beach.baseTerrainType;
+		near.continent = 103;
+		near.Resource = Resource.NONE;
+		ai.tileKnowledge.knownTiles.Add(near);
+		beach.Resource = game.Resources.First(r => r.Category == ResourceCategory.LUXURY && r.Prerequisite == null);
+		ai.civilization.Adjustments.LuxuryResourceBonus = 150;
+		var scores = SettlerLocationAI.OverseasSites(port, ai);
+		Assert.True(scores[beach] > scores[near] * 1.25f);
+		await Orders();
+		Assert.Same(beach, settler.settlementTarget);
+	}
+
+	[Fact]
+	public void InlandSettlerOnAnotherContinentDoesNotBlockAColonialFleet() {
+		OpenIsland();
+		var city = port.cityAtTile;
+		var galley = game.unitPrototypes.First(p => p.name == "Galley");
+		ai.knownTechs.Add(galley.requiredTech.id);
+		city.AddDefaultCitizen(game);
+		city.AddDefaultCitizen(game);
+		var inland = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.HasCity()
+			&& !t.unitsOnTile.Any() && t.DistanceTo(port) > 15);
+		inland.continent = 103;
+		var other = CityInteractions.BuildCity(inland, ai, "Inland");
+		other.SetItemBeingProduced(game.unitPrototypes.First(p => p.isSettler));
+		UnitPrototype Order() => NavalWarAI.ExpeditionOrder(city, city.ListProductionOptions(game).OfType<UnitPrototype>());
+		Assert.Same(galley, Order());
+		inland.continent = port.continent;
+		Assert.Null(Order());
+	}
+
+	[Fact]
 	public async Task SettlesAnIslandWithAnEscortAfterReloadingAtSea() {
 		OpenIsland();
 		Spawn(ai, "Warrior", port);

@@ -1,0 +1,37 @@
+# AI empire simulations
+
+Run from the repository root with the usual engine test dependencies installed.
+The test skips unless an output file is specified. Use a fresh path for each
+match. The test refuses to overwrite an existing report.
+
+```sh
+results=$(mktemp -d)
+for seed in 123456 123457 123458; do
+  for land in Archipelago Pangaea; do
+    OC3_SEED="$seed" OC3_LAND="$land" OC3_EMPIRE_CSV="$results/$land-$seed.csv" \
+      dotnet test EngineTests --filter FullyQualifiedName~ObserveEmpire || exit 1
+  done
+done
+echo "$results"
+```
+
+The test generates a 60×60 map with four civilizations and roaming barbarians
+using the first difficulty in the test ruleset. All four civilizations use AI
+orders. The controller acts as the boundary between turns. Each game runs for
+300 turns with animations off and samples every 25 turns. Defaults are Pangaea
+and seed 123456. Continents is also supported.
+
+Compare the same seeds, ruleset, map types and engine test configuration.
+Keep defeated civilizations in empire totals. For averages among survivors,
+report the number of surviving civilizations. A war can change the mix of
+survivors and the results of every subsequent turn.
+
+* **pop** sums city residents. **land** counts owned land tiles.
+* **techs** counts known advances. **gold** is the treasury. **income**,
+  **support** and **beakers** are current per-turn flows at the sample point.
+* **continents** counts distinct landmasses with cities, including conquests.
+* **roads** includes rail. **rails** counts owned land tiles with rail.
+* **eligible** counts non-capital cities on the capital's continent.
+  **linked** counts those reachable from the capital through a continuous
+  chain of owned rail tiles and owned cities. Neutral corridors do not count. The denominator
+  includes cities of civilizations that have yet to discover rail.
