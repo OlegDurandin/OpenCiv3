@@ -30,6 +30,24 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void AiCitizensUseTheirOwnLevelEvenWhenTheHumanPlaysOnChieftain() {
+		game.gameDifficulty.NumberOfCitizensBornContent = 4;
+		ai.corruptionDifficultyIndex = game.difficulties.Count;
+		game.difficulties.Add(new Difficulty { NumberOfCitizensBornContent = 2 });
+		ai.luxuryRate = 0;
+		ai.government.militaryPoliceLimit = 0;
+		var laborer = capital.residents.Single().citizenType;
+		for (int i = 0; i < 2; i++)
+			capital.residents.Add(new CityResident { city = capital, citizenType = laborer, nationality = ai.civilization });
+
+		Assert.Equal(City.Mood.Unhappy, capital.RecalculateCitizenMoods(game));
+		Assert.Equal(2, capital.residents.Count(r => r.mood == CityResident.Mood.Content));
+		ai.isHuman = true;
+		Assert.Equal(City.Mood.Happy, capital.RecalculateCitizenMoods(game));
+		Assert.All(capital.residents, r => Assert.Equal(CityResident.Mood.Content, r.mood));
+	}
+
+	[Fact]
 	public void UpkeepFollowsTheGovernmentEvenDuringTransition() {
 		var temple = game.Buildings.Single(b => b.name == "Temple");
 		capital.AddBuilding(temple);
@@ -62,7 +80,7 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		game.difficulties.Add(new Difficulty { PercentageOfOptimalCities = 90, CorruptionPercentage = 50 });
 		game.rules.AiCorruptionDifficulty = index;
 		Assert.Equal(18f, ai.GetAdjustedOptimalCityNumber(game));
-		Assert.Same(game.gameDifficulty, game.players.First(p => p.isHuman).CorruptionDifficulty(game));
+		Assert.Same(game.gameDifficulty, game.players.First(p => p.isHuman).PersonalDifficulty(game));
 
 		ai.corruptionDifficultyIndex = index;
 		game.rules.AiCorruptionDifficulty = null;
@@ -77,7 +95,7 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(.125f, city.corruption, 5);
 		Assert.Equal(support, rival.TotalUnitsAllowedUnitsAndSupportCostRaw());
 		rival.corruptionDifficultyIndex = -1;
-		Assert.Same(loaded.gameDifficulty, rival.CorruptionDifficulty(loaded));
+		Assert.Same(loaded.gameDifficulty, rival.PersonalDifficulty(loaded));
 	}
 
 	[Fact]
@@ -565,7 +583,7 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		UnlockGovernments();
 		ai.scienceRate = ai.taxRate = 0;
 		ai.luxuryRate = 10;
-		game.gameDifficulty.NumberOfCitizensBornContent = 1;
+		ai.PersonalDifficulty(game).NumberOfCitizensBornContent = 1;
 		var worker = capital.residents.First(r => r.IsLaborer);
 		ai.RecalculateCitizenMoods(game);
 		Assert.Equal(CityResident.Mood.Happy, worker.mood);

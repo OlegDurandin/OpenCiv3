@@ -28,7 +28,7 @@ namespace C7GameData {
 	public class Rules {
 		// read from the BIQ's RULE section when importing Civ3 data
 		public int GoldenAgeDuration = 20;
-		// BIQ default for AI corruption. Older saves without a baseline
+		// BIQ default for the AI leader level. Older saves without a baseline
 		// keep using the selected difficulty.
 		public int? AiCorruptionDifficulty;
 		// Defense against bombardment. Older saves lack the RULE fields.

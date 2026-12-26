@@ -1233,7 +1233,7 @@ namespace C7GameData {
 			float cap = Math.Max(0, 9 - improvements - 7 * wonders) / 10f;
 			// Apply the scenario's difficulty setting to both raw loss rates
 			// before local caps, including previews under other governments.
-			float scale = Math.Max(0, owner.CorruptionDifficulty(gameData).CorruptionPercentage) / 100f;
+			float scale = Math.Max(0, owner.PersonalDifficulty(gameData).CorruptionPercentage) / 100f;
 			commerce *= scale;
 			waste *= scale;
 			return new(commerce, waste, cap);
@@ -1364,7 +1364,7 @@ namespace C7GameData {
 			CityResident.Mood happy = CityResident.Mood.Happy;
 			CityResident.Mood content = CityResident.Mood.Content;
 			CityResident.Mood unhappy = CityResident.Mood.Unhappy;
-			InitializeMoodsForDifficulty(gameData.gameDifficulty);
+			InitializeMoodsForDifficulty(owner.PersonalDifficulty(gameData));
 
 			// We want to track the move deltas from content to happy and unhappy
 			// to content. We can also move from unhappy straight to content,

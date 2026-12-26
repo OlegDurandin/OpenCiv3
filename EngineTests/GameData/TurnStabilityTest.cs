@@ -74,7 +74,7 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.Equal(turns, town.turnsInCivilDisorder);
 		Assert.Equal(turns > 0, town.isInCivilDisorder);
 		Assert.Equal(turns > 0, town.CurrentProductionYield().useful == 0);
-		loaded.gameDifficulty.NumberOfCitizensBornContent = 10;
+		town.owner.PersonalDifficulty(loaded).NumberOfCitizensBornContent = 10;
 		town.owner.RecalculateCitizenMoods(loaded, goIntoDisorderIfUnhappy: true);
 		Assert.False(town.isInCivilDisorder);
 		Assert.Equal(0, town.turnsInCivilDisorder);
