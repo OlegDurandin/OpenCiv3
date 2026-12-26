@@ -13,6 +13,14 @@ internal partial class TouchAdvisorReport : Panel {
 	private bool reverse;
 	private ScrollContainer body;
 
+	// The desktop advisors' speech bubble holds a single line by default.
+	private static void FitAdvice(Label advice) {
+		advice.Size = new(185, 110);
+		advice.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		advice.AddThemeFontSizeOverride("font_size", 14);
+		advice.ClipText = true;
+	}
+
 	internal static void Trade(Advisors host, Control parent, Label advice, GameData data, Player player) {
 		var trade = data.GetTradeNetwork();
 		var rows = new List<Row>();
@@ -24,6 +32,7 @@ internal partial class TouchAdvisorReport : Panel {
 			var luxuries = Names(ResourceCategory.LUXURY);
 			rows.Add(new(city.name, string.Join(", ", strategic), string.Join(", ", luxuries), strategic.Length, luxuries.Length, () => host.VisitCity(city)));
 		}
+		FitAdvice(advice);
 		advice.Text = Localization.Tr("Resources available to each city. Tap a column to sort by count.");
 		ShowRows(host, parent, Localization.Tr("City"), Localization.Tr("Strategic Resources"), Localization.Tr("Luxury Resources"), rows, 0);
 	}
@@ -35,6 +44,7 @@ internal partial class TouchAdvisorReport : Panel {
 			long threshold = (long)System.Math.Pow(10, city.GetBorderExpansionLevel());
 			rows.Add(new(city.name, $"{culture} / {threshold}", rate.ToString("+0;-0;0"), culture, rate, () => host.VisitCity(city)));
 		}
+		FitAdvice(advice);
 		advice.Text = TrFormat("Culture {0} (+{1})", CultureFlip.TotalCulture(player), rows.Sum(r => r.RightValue));
 		ShowRows(host, parent, Localization.Tr("City"), Localization.Tr("Culture / next border"), Localization.Tr("Per turn"), rows, 1);
 	}

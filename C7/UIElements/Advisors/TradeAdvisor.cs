@@ -30,7 +30,7 @@ public partial class TradeAdvisor : Control {
 		_close.Pressed += () => { this.GetParent<Advisors>().Hide(); };
 		(_dialogBox, _dialogBoxLabel) = AdvisorUtils.CreateAdvisorDialogBox(background);
 
-		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), TouchUI.Enabled ? Tr("Trade Advisor").ToUpperInvariant() : "TRADE ADVISOR");
+		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), Tr("Trade Advisor").ToUpperInvariant());
 	}
 
 	public void ShowAdvisor() {
@@ -39,7 +39,7 @@ public partial class TradeAdvisor : Control {
 		EngineStorage.ReadGameData((GameData gameData) => {
 			Player player = gameData.GetFirstHumanPlayer();
 
-			if (TouchUI.Enabled) TouchAdvisorReport.Trade(GetParent<Advisors>(), background, _dialogBoxLabel, gameData, player);
+			TouchAdvisorReport.Trade(GetParent<Advisors>(), background, _dialogBoxLabel, gameData, player);
 			_advisorHead.Texture = AdvisorHead.GetPopupImage(AdvisorHead.Advisor.Trade, AdvisorHead.Mood.Happy, player.EraIndex());
 		});
 	}

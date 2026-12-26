@@ -4902,3 +4902,96 @@ msgstr "Город {0} охвачен эпидемией. Погиб один ж
 
 msgid "Our {0} has died of jungle fever!"
 msgstr "Наш юнит «{0}» погиб от тропической лихорадки!"
+
+msgid "Unknown civilization"
+msgstr "Неизвестный народ"
+
+msgid "Wonder under construction:"
+msgstr "Чудо создают:"
+
+msgid "No great wonders have been built yet."
+msgstr "Великих чудес пока не построено."
+
+msgid "TOP 5 CITIES"
+msgstr "ЛУЧШИЕ ГОРОДА"
+
+msgid "DEMOGRAPHICS"
+msgstr "ДЕМОГРАФИЯ"
+
+msgid "Value"
+msgstr "Значение"
+
+msgid "Rank"
+msgstr "Ранг"
+
+msgid "Size: {0}"
+msgstr "Размер: {0}"
+
+msgid "Culture: {0}"
+msgstr "Культура: {0}"
+
+msgid "Approval Rating"
+msgstr "Успешность"
+
+msgid "GNP"
+msgstr "ВНП"
+
+msgid "Mfg. Goods"
+msgstr "Продукция"
+
+msgid "Land Area"
+msgstr "Суша"
+
+msgid "Literacy"
+msgstr "Грамотность"
+
+msgid "Disease"
+msgstr "Болезни"
+
+msgid "Life Expectancy"
+msgstr "Продолжительность жизни"
+
+msgid "Family Size"
+msgstr "Размер семьи"
+
+msgid "Military Service"
+msgstr "Военная служба"
+
+msgid "Annual Income"
+msgstr "Годовой доход"
+
+msgid "Productivity"
+msgstr "Производительность"
+
+msgid "{0} million"
+msgstr "{0} млн."
+
+msgid "{0} megatons"
+msgstr "{0} Мт"
+
+msgid "{0} sq. miles"
+msgstr "{0} кв. миль"
+
+msgid "{0} tons"
+msgstr "{0} т"
+
+msgid "{0} years"
+msgstr "{0} лет"
+
+msgid "{0} children"
+msgstr "{0} дет."
+
+msgid "Power"
+msgstr "Могущество"
+
+msgid "Culture"
+msgstr "Культура"
+
+msgid "Total score"
+msgstr "Счёт"
+
+msgid "Histograph"
+msgstr "График"
+
+msgid "Victory conditions"
+msgstr "Условия победы"

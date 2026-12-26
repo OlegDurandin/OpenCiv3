@@ -250,8 +250,8 @@ public partial class Game : Node {
 		FileDialog.FileSelected += path => OnResolved();
 
 		advisor.VisibilityChanged += OnAdvisorVisibilityChanged;
+		advisor.CityRequested += VisitAdvisorCity;
 		if (TouchUI.Enabled) {
-			advisor.CityRequested += VisitAdvisorCity;
 			advisor.UnitsRequested += VisitAdvisorUnits;
 		}
 

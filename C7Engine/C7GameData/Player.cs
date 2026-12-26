@@ -1274,8 +1274,9 @@ namespace C7GameData {
 
 		// See https://forums.civfanatics.com/threads/military-advisor-relative-strength-assessment-definition.62980/post-1211499 and
 		// https://forums.civfanatics.com/threads/study-of-inner-workings-of-military-advisor.83599/
+		internal const int MilitaryStrengthBase = 4;
 		public float CalculateMilitaryStrength() {
-			float result = 4; // The +4 base is hypothesized to avoid div by 0 bugs.
+			float result = MilitaryStrengthBase; // The +4 base is hypothesized to avoid div by 0 bugs.
 			foreach (MapUnit unit in units) {
 				UnitPrototype up = unit.unitType;
 				result += unit.maxHitPoints * (up.attack * 3 + up.defense * 2) + up.bombard;
@@ -1561,12 +1562,7 @@ namespace C7GameData {
 			HistTurnRecord lastTurn = gameData.history[id.ToString()].LastOrDefault();
 
 			// TODO: Make formulas moddable
-
-			// "Power is an amalgam of cities, gold, culture, advances, resources, military strength,
-			// nuclear weapons, and wonder."
-			// Exact formula is unknown, so we repeat the previous value.
-			// TODO: Figure out power formula
-			int power = (lastTurn?.Power ?? 100);
+			int power = Demographics.Power(this);
 
 			// Older saves and imported games have only the displayed average.
 			// Keep the full sum going forward so rounding never compounds.

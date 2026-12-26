@@ -14,6 +14,8 @@ public partial class VictoryStatusView : Control {
 
 	private TextureButton _close;
 	private ScrollContainer _scroll;
+	private HistographPanel _histograph;
+	private Button _switch;
 
 	private const float LabelColumnWidth = 185f;
 	private const float ValueColumnWidth = 40f;
@@ -32,12 +34,24 @@ public partial class VictoryStatusView : Control {
 
 	private void CreateUI() {
 		background.Texture = TextureLoader.Load("screens.standing.victory_status.background");
-		var histogramTexture = TextureLoader.Load("screens.standing.histogram.background");
 
 		_close = AdvisorUtils.CreateExitButton(background);
 		_close.Pressed += () => { this.GetParent<GameViews>().Hide(); };
 
 		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), Tr("VICTORY STATUS"));
+
+		// The histograph is the other half of Civ3's F8 screen.
+		_histograph = new HistographPanel { Visible = false };
+		background.AddChild(_histograph);
+		TextureButton close = AdvisorUtils.CreateExitButton(_histograph);
+		close.Pressed += () => { this.GetParent<GameViews>().Hide(); };
+		_switch = new Button { Position = new(24, 716), Size = new(230, 42), Text = Tr("Histograph"), FocusMode = FocusModeEnum.None };
+		_switch.AddThemeFontSizeOverride("font_size", 16);
+		_switch.Pressed += () => {
+			_histograph.Visible = !_histograph.Visible;
+			_switch.Text = _histograph.Visible ? Tr("Victory conditions") : Tr("Histograph");
+		};
+		background.AddChild(_switch);
 	}
 
 	private void ConfigureGrid() {
@@ -57,13 +71,17 @@ public partial class VictoryStatusView : Control {
 		background.RemoveChild(grid);
 		_scroll.AddChild(grid);
 		background.AddChild(_scroll);
+		background.MoveChild(_scroll, _histograph.GetIndex());
 	}
 
 	public void ShowView() {
 		Show();
 		_scroll.ScrollVertical = 0;
 
-		EngineStorage.ReadGameData(DrawGrid);
+		EngineStorage.ReadGameData(gameData => {
+			DrawGrid(gameData);
+			_histograph.ReadHistory(gameData);
+		});
 	}
 
 	private void DrawGrid(GameData gameData) {
