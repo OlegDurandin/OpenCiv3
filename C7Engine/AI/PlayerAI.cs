@@ -33,6 +33,7 @@ namespace C7Engine {
 			// Trade.ExpireDeals.
 			MaybeMakePeaceWithOtherAIs(player, gameData);
 			await MaybeOfferPeaceToHumans(player, gameData);
+			GarrisonAI.ExpediteDefense(player, gameData);
 			MaybeEstablishEmbassy(player, gameData);
 			if (GameData.rng.Next(100) < 10) {
 				MaybeRunEspionage(player, gameData);

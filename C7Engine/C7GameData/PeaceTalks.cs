@@ -52,6 +52,11 @@ public static class PeaceTalks {
 			return null;
 		}
 
+		// An army on another continent cannot lift a siege this turn.
+		// Reconsider this front only after checking alliance obligations.
+		if (!ai.isHuman && CapitalInDanger(ai, enemy))
+			s = Math.Min(-0.75, s - 1.5);
+
 		if (ours.startedCurrentWar && s >= 0 && turnsAtWar < MinimumWarTurns(ai)) {
 			return null;
 		}
@@ -70,6 +75,19 @@ public static class PeaceTalks {
 			price = (s + 0.5) * k;
 		}
 		return (int)Math.Round(price / 10) * 10;
+	}
+
+	private static bool CapitalInDanger(Player ai, Player enemy) {
+		var capital = ai.cities.Find(c => c.IsCapital());
+		if (capital == null) return false;
+		var home = capital.location;
+		var attackers = home.neighbors.Values.Where(t => ai.tileKnowledge.isActiveTile(t) && !t.HasCity())
+			.SelectMany(t => t.UnitsVisibleTo(ai)).Where(u => u.owner == enemy && u.IsLandUnit()
+				&& !u.IsLoaded() && u.CanAttack() && !u.unitType.immobile && !home.IsImpassableTo(u.unitType)).ToList();
+		if (attackers.Count == 0) return false;
+		var guards = home.unitsOnTile.Where(u => u.owner == ai && !u.IsLoaded() && u.CanDefendOnLand()).ToList();
+		return attackers.Count >= guards.Count && attackers.Sum(C7Engine.AI.LandWarAI.Attack)
+			> 1.5 * guards.Sum(u => u.DefensiveValue(null));
 	}
 
 	// In a losing war, consider separate peace after giving every partner

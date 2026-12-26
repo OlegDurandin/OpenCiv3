@@ -49,6 +49,7 @@ internal sealed partial class LandWarAI {
 		if (war) await plan.RecoverWounded();
 		await plan.DefendCities(war);
 		if (!war) return plan.assigned;
+		await plan.WithdrawIsolatedTroops();
 		plan.Intercept();
 		await plan.Advance();
 		await plan.FireArtillery();
@@ -189,6 +190,37 @@ internal sealed partial class LandWarAI {
 		return rate == 0 ? 0 : Math.Min(4, (city.ResisterCount() + rate - 1) / rate);
 	}
 
+	// Do not abandon a siege, escort or garrison. Pull a lone field
+	// unit back only when multiple visible attackers can overwhelm it.
+	private async Task WithdrawIsolatedTroops() {
+		if (threats.Count < 2) return;
+		foreach (var unit in troops.Where(Available).ToList()) {
+			var from = unit.location;
+			if (from.HasCity() || from.unitsOnTile.Any(u => u != unit && u.owner == player && !u.IsLoaded())
+					|| from.neighbors.Values.Any(t => player.tileKnowledge.isActiveTile(t)
+						&& (Enemy(player, t.cityAtTile?.owner) || t.unitsOnTile.Any(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand()))))
+				continue;
+			var attackers = threats.Where(u => !u.location.HasCity() && u.location.DistanceTo(from) == 1
+				&& !u.unitType.immobile && !from.IsImpassableTo(u.unitType)).ToList();
+			if (attackers.Count < 2 || attackers.Sum(Attack) <= 2 * unit.DefensiveValue(null)) continue;
+			if (RetreatRoute(unit) is not TilePath route) continue;
+			await March(unit, route);
+			if (unit.location != from) Hold(unit);
+		}
+	}
+
+	private IEnumerable<(MapUnit unit, TilePath path)> Reserves(Tile city, bool urgent) {
+		var options = troops.Where(Available).Where(u => u.location.continent == city.continent
+				&& u.location.DistanceTo(city) <= ReinforcementRadius)
+			.OrderBy(u => u.location.DistanceTo(city)).ThenByDescending(u => u.DefensiveValue(null)).ThenBy(Attack)
+			.Select(u => (unit: u, path: PathingAlgorithmChooser.GetAlgorithm(u).PathFrom(u.location, city, u)))
+			.Where(pair => pair.path.PathLength() > 0);
+		// Avoid planning every reserve's route for routine garrison duty.
+		if (!urgent) return options;
+		return options.OrderBy(pair => pair.path.PathCost(player, pair.unit.location,
+			pair.unit.MaxMovementPoints(), pair.unit.movementPoints.remaining, pair.unit));
+	}
+
 	private async Task DefendCities(bool war) {
 		var needs = new List<(Tile city, int defenders, int occupation, bool threatened)>();
 		foreach (City city in player.cities) {
@@ -220,16 +252,13 @@ internal sealed partial class LandWarAI {
 				needs.Add((home, desired, occupation, nearby.Count > 0));
 		}
 
-		foreach (var need in needs.OrderByDescending(n => n.threatened).ThenByDescending(n => n.defenders)
+		foreach (var need in needs.OrderByDescending(n => n.threatened)
+			.ThenByDescending(n => n.threatened && n.city.cityAtTile.IsCapital()).ThenByDescending(n => n.defenders)
 			.ThenByDescending(n => n.occupation)) {
 			var (city, defense, occupation, _) = need;
-			foreach (var unit in troops.Where(Available).Where(u => u.location.continent == city.continent
-					&& u.location.DistanceTo(city) <= ReinforcementRadius)
-				.OrderBy(u => u.location.DistanceTo(city)).ThenByDescending(u => u.DefensiveValue(null)).ThenBy(Attack)) {
+			foreach (var (unit, path) in Reserves(city, need.threatened)) {
 				int relief = occupation > 0 ? ResistanceRules.QuellingStrength(unit) : 0;
 				if (defense <= 0 && relief == 0) continue;
-				TilePath path = PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, city, unit);
-				if (path.PathLength() <= 0) continue;
 				Tile start = unit.location;
 				await March(unit, path);
 				if (unit.location == start) continue;
