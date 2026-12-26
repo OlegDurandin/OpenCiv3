@@ -510,6 +510,30 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(0, buyer.AggregateFlows().fromOtherCivs);
 	}
 
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void DefaultCancelsOnlyLinkedShipmentBeforeCreditingSeller(bool sellerFirst) {
+		GiveSources(sellerCapital, wine, 2);
+		GiveSources(buyerCapital, silk, 2);
+		buyer.ExecuteDeal(gameData, seller, new() { resources = { wine } }, new() { goldPerTurn = 500 });
+		seller.ExecuteDeal(gameData, buyer, new() { resources = { silk } }, new());
+		Assert.True(Has(buyerCapital, wine));
+		Assert.True(Has(sellerCapital, silk));
+		buyer.gold = 0;
+		seller.gold = 100;
+		int expected = seller.gold + seller.CalculateGoldPerTurn() - 500;
+		gameData.players.Remove(seller);
+		gameData.players.Insert(sellerFirst ? 0 : gameData.players.Count, seller);
+		Player.SettleAllBudgets(gameData);
+		Assert.Equal(expected, seller.gold);
+		Assert.False(Has(buyerCapital, wine));
+		Assert.True(Has(sellerCapital, silk));
+		Assert.Equal(0, seller.AggregateFlows().fromOtherCivs);
+		Assert.Equal(0, buyer.AggregateFlows().toOtherCivs);
+		Assert.Equal(1, buyer.dealsBroken);
+	}
+
 	[Fact]
 	public void ACivThatCantPayStopsPaying() {
 		TradeOffer payment = new() { goldPerTurn = 500 };

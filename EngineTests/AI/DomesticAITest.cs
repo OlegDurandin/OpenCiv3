@@ -29,6 +29,29 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		EngineStorage.messagesToUI.Clear();
 	}
 
+	[Fact]
+	public void WealthUsesNetShieldsAndReachesTreasuryOnce() {
+		capital.SetItemBeingProduced(game.Inflows.First());
+		capital.AddBuilding(new Building(new SaveBuilding { name = "Industry", productionBonus = 10 }, game));
+		int shields = capital.CurrentProductionYield().useful;
+		Assert.True(shields >= 4);
+		game.rules.ShieldCostPerGold = 4;
+		Assert.Equal(shields / 4, capital.CurrentCommerceYield().wealth);
+		var economics = game.techs.Single(t => t.DoublesWealthProduction);
+		ai.knownTechs.Add(economics.id);
+		Assert.Equal(shields / 2, capital.CurrentCommerceYield().wealth);
+		ai.gold = 100;
+		Assert.Equal(shields / 2, ai.AggregateFlows().wealthProduction);
+		int expected = ai.gold + ai.CalculateGoldPerTurn();
+		ai.DoPerTurnFinanceUpdates(game);
+		Assert.Equal(expected, ai.gold);
+		capital.isInCivilDisorder = true;
+		Assert.Equal(0, capital.CurrentCommerceYield().wealth);
+		capital.isInCivilDisorder = false;
+		ai.government = game.governments.First(g => g.transitionType);
+		Assert.Equal(0, ai.AggregateFlows().wealthProduction);
+	}
+
 	private void StartWar() {
 		Player enemy = game.players.Single(p => p.isHuman);
 		ai.EnsureRelationshipExists(enemy);

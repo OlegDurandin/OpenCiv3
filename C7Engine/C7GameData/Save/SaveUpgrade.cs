@@ -25,7 +25,7 @@ public static class SaveUpgrade {
 	// Saves written from this revision on already have everything the
 	// ruleset has. Increase it when the ruleset gains something older saves
 	// should pick up.
-	public const int CurrentRevision = 14;
+	public const int CurrentRevision = 15;
 
 	// The revisions that brought the space race, the cultural victory and
 	// the wonder victory. New games could not allow them before, so older
@@ -68,7 +68,7 @@ public static class SaveUpgrade {
 
 		// Leave unrelated definitions alone. Standalone revision 12 still
 		// needs the full merge below to restore missing upgrade chains.
-		if (save.RulesetRevision == 13 || (save.RulesetRevision == 12
+		if (save.RulesetRevision is 13 or 14 || (save.RulesetRevision == 12
 				&& !save.GameModeConfig.addonPaths.Contains("standalone"))) {
 			SaveGame copy = save.Clone();
 			bool changed = false;
@@ -76,7 +76,7 @@ public static class SaveUpgrade {
 				var source = ruleset.Techs.Find(t => t.CivilopediaEntry == tech.CivilopediaEntry && t.id == tech.id);
 				if (source == null) continue;
 				foreach (var flag in source.flags) {
-					if (flag is SaveTech.Flag.EnablesIrrigationEverywhere or SaveTech.Flag.DoublesWorkerRate
+					if (flag is SaveTech.Flag.DoublesWealthProduction or SaveTech.Flag.EnablesIrrigationEverywhere or SaveTech.Flag.DoublesWorkerRate
 							or SaveTech.Flag.RevealsWorldMap or SaveTech.Flag.EnablesPrecisionBombing)
 						changed |= tech.flags.Add(flag);
 				}
