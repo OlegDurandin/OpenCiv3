@@ -38,6 +38,13 @@ public static class Trade {
 		&& EraUtils.GetEraIndex(tech.EraCivilopediaName) <= receiver.EraIndex()
 		&& tech.Prerequisites.All(required => receiver.HasTech(required.id));
 
+	// A pending proposal may reference another game or knowledge that
+	// changed since it was priced. Validate both sides before transferring anything.
+	internal static bool ValidTechs(GameData game, Player giver, Player receiver, TradeOffer offer) =>
+		offer.techs.Count == 0 || (offer.techs.All(t => t != null && game.GetTech(t.id) == t
+			&& CanTransferTech(giver, receiver, t))
+			&& offer.techs.Select(t => t.id).Distinct().Count() == offer.techs.Count);
+
 	public static bool CanTradeMaps(Player p) => KnowsTechWith(p, t => t.EnablesMapTrading);
 
 	public static bool CanTradeCommunications(Player p) => KnowsTechWith(p, t => t.EnablesCommunicationTrading);

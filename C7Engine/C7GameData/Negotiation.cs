@@ -14,10 +14,7 @@ public static class Negotiation {
 	// Minimum net value the AI must receive. A losing side can pay for
 	// peace. A null price means no amount of gold would change its mind.
 	public static int? RequiredMargin(GameData game, Player ai, Player other, TradeOffer otherGives, TradeOffer aiGives) {
-		static bool ValidTechs(Player giver, Player receiver, TradeOffer offer) =>
-			offer.techs.Count == 0 || (offer.techs.All(t => Trade.CanTransferTech(giver, receiver, t))
-				&& offer.techs.Select(t => t.id).Distinct().Count() == offer.techs.Count);
-		if (!ValidTechs(ai, other, aiGives) || !ValidTechs(other, ai, otherGives)) return null;
+		if (!Trade.ValidTechs(game, ai, other, aiGives) || !Trade.ValidTechs(game, other, ai, otherGives)) return null;
 
 		// Check both budgets even when the offer came directly from the
 		// player. Computing a surplus can be expensive in large empires.

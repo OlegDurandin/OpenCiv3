@@ -30,6 +30,35 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		Assert.False(Trade.CanTransferTech(seller, buyer, tech));
 	}
 
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void ProhibitedTechRejectsEntireDealInEitherDirection(bool sellerInitiates) {
+		var tech = gameData.techs.First(t => !t.Prerequisites.Any() && t.EraCivilopediaName == "ERAS_Ancient_Times");
+		seller.knownTechs.Add(tech.id);
+		buyer.knownTechs.Remove(tech.id);
+		TradeOffer knowledge = new() { techs = { tech } };
+		TradeOffer payment = new() { gold = 20 };
+		buyer.gold = 100;
+		int before = seller.gold;
+		tech.CannotBeTraded = true;
+		Assert.Null(Negotiation.CounterOffer(gameData, seller, buyer, payment, knowledge));
+		Assert.Null(Negotiation.CounterOffer(gameData, buyer, seller, knowledge, payment));
+		Assert.Null(Negotiation.WhatDoYouWant(gameData, seller, buyer, knowledge));
+		Assert.Null(Negotiation.WhatWillYouGive(gameData, buyer, seller, knowledge));
+		if (sellerInitiates) seller.ExecuteDeal(gameData, buyer, payment, knowledge);
+		else buyer.ExecuteDeal(gameData, seller, knowledge, payment);
+		Assert.Equal(100, buyer.gold);
+		Assert.Equal(before, seller.gold);
+		Assert.False(buyer.HasTech(tech.id));
+		tech.CannotBeTraded = false;
+		buyer.ExecuteDeal(gameData, seller, knowledge, payment);
+		Assert.True(buyer.HasTech(tech.id));
+		Assert.Equal(80, buyer.gold);
+		buyer.ExecuteDeal(gameData, seller, knowledge, payment);
+		Assert.Equal(80, buyer.gold);
+	}
+
 	public TradeTest(SaveGameFixture fixture) {
 		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
 		EngineStorage.InitializeGameDataForTests(gameData);
