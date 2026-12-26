@@ -881,6 +881,7 @@ public partial class Game {
 					message = TrName(g.name),
 					action = () => {
 						new SelectGovernmentMsg(player, g).send();
+						if (TouchUI.Enabled) new MsgUpdateUiAfterDomesticChange().send();
 					}
 				};
 				buttons.Add(btn);
@@ -899,7 +900,10 @@ public partial class Game {
 				Mood.None,
 				350,
 				margins: new Margins(top: 100)
-			)
+			) {
+				ActivateOnTap = TouchUI.Enabled, hasCancel = !TouchUI.Enabled,
+				OptionMinHeight = TouchUI.Enabled ? Math.Clamp(((int)GetViewport().GetVisibleRect().Size.Y - 300) / Math.Max(1, options.Count) - 5, 0, 44) : 0
+			}
 		));
 	}
 
@@ -974,6 +978,52 @@ public partial class Game {
 				)
 			));
 		});
+	}
+
+	private void ShowTouchGovernments(Government[] unlocked = null) {
+		var data = EngineStorage.gameData;
+		var player = controller;
+		if (data.observerMode) return;
+		unlocked ??= governmentNotices.Collect(data, player);
+		void Show(InteractablePopUp popup) => EmitSignal(SignalName.InteractivePopUp,
+			new ParameterWrapper<InteractablePopUp>(popup));
+		void Explain(string text) => Show(new InformationPopup(player.id, Tr("Government Types"), text,
+			Advisor.Domestic, Mood.Happy, 480));
+
+		if (TouchGovernment.MustChoose(data, player)) {
+			EmitSelectGovernmentSignal(new MsgSelectGovernment(player.id));
+			return;
+		}
+		if (player.government.transitionType) {
+			Explain(TrPlural("{0} turn of anarchy left", "{0} turns of anarchy left", player.inAnarchyUntilTurn - data.turn)
+				+ "\n" + Tr("You will choose your government when anarchy ends."));
+			return;
+		}
+
+		string Names(IEnumerable<Government> list) => string.Join(", ", list.Select(g => TrName(g.name)));
+		var alternatives = TouchGovernment.Alternatives(data, player);
+		string message = TrFormat("Current government: {0}", TrName(player.government.name));
+		if (unlocked.Length > 0)
+			message = TrFormat("New government unlocked: {0}", Names(unlocked)) + "\n" + message;
+		var blocked = data.governments.Where(g => !g.transitionType && g != player.government
+			&& player.HasTech(g.prerequisiteTech) && !alternatives.Contains(g)).ToArray();
+		if (blocked.Length > 0)
+			message += "\n" + TrFormat("Unavailable due to war weariness: {0}", Names(blocked));
+		if (!TouchGovernment.CanStart(data, player)) {
+			Explain(message + "\n\n" + Tr("No change of government is possible right now."));
+			return;
+		}
+
+		message += "\n" + TrFormat("Available after revolution: {0}", Names(alternatives))
+			+ "\n\n" + TrFormat("Revolution brings anarchy for up to {0} turns.", player.GetTurnsOfAnarchyForTransition(data, longest: true))
+			+ " " + Tr("You will choose your government when anarchy ends.");
+		if (unlocked.Length > 0) message += "\n\n" + Tr("Later, use Domestic Advisor → Change government.");
+		Show(new ConfirmPopUp(player.id, Tr("Change government"), message, Advisor.Domestic, Mood.Happy,
+			Tr("Start revolution"), Tr("Not now."), yesAction: () => {
+				if (!TouchGovernment.CanStart(data, player)) return;
+				announcingRevolution = true;
+				new StartGovernmentTransitionMsg(player).send();
+			}, waitBeforeYesCallback: false, waitBeforeNoCallback: false, hSize: 500) { ActivateOnTap = true, OptionMinHeight = 44 });
 	}
 
 	private void EmitStartARevolutionSignal(MsgConfirmStartRevolution msgConfirm) {

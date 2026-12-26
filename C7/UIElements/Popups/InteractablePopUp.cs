@@ -25,6 +25,7 @@ public class InteractablePopUp {
 	public List<ButtonAction> buttonActions { get; init; }
 	public List<CheckboxOption> checkboxActions { get; init; }
 	public bool ActivateOnTap { get; init; }
+	public int OptionMinHeight { get; init; }
 	public bool hasConfirm { get; init; }
 	public bool hasCancel { get; init; }
 

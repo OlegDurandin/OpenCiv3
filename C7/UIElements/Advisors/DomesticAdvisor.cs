@@ -311,6 +311,10 @@ public partial class DomesticAdvisor : Control {
 
 	private void ChangeGovernments() {
 		EngineStorage.ReadGameData((GameData gameData) => {
+			if (TouchUI.Enabled) {
+				new MsgConfirmStartRevolution(playerController.id).send();
+				return;
+			}
 			Player player = gameData.GetFirstHumanPlayer();
 
 			if (player.government.transitionType) {

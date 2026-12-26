@@ -4844,3 +4844,39 @@ msgstr "Подкрепление прибыло · {0}"
 
 msgid "Reinforcements did not arrive."
 msgstr "Подкрепление не дошло до города."
+
+msgid "Change government"
+msgstr "Сменить строй"
+
+msgid "Select government"
+msgstr "Выбрать строй"
+
+msgid "Anarchy · Turns left: {0}"
+msgstr "Анархия · Ходов — {0}"
+
+msgid "You will choose your government when anarchy ends."
+msgstr "Вы сможете выбрать новый строй, когда анархия закончится."
+
+msgid "Current government: {0}"
+msgstr "Текущий строй — {0}"
+
+msgid "New government unlocked: {0}"
+msgstr "Открыта форма правления — {0}"
+
+msgid "Unavailable due to war weariness: {0}"
+msgstr "Недоступно из-за усталости от войны — {0}"
+
+msgid "No change of government is possible right now."
+msgstr "Сейчас сменить строй нельзя."
+
+msgid "Available after revolution: {0}"
+msgstr "Доступные варианты — {0}"
+
+msgid "Revolution brings anarchy for up to {0} turns."
+msgstr "Революция приведёт к анархии на срок до {0} ходов."
+
+msgid "Later, use Domestic Advisor → Change government."
+msgstr "Чтобы вернуться к выбору позже, откройте «Внутриполитический советник» → «Сменить строй»."
+
+msgid "Start revolution"
+msgstr "Начать революцию"

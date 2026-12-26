@@ -204,6 +204,10 @@ public partial class InteractablePopUpController : Control {
 				var hContainer = new HBoxContainer();
 				hContainer.SetSize(this.mainBgContainer.GetSize());
 				var button = AddOptionButton(hContainer, buttonAction.message, buttonAction.pressed, buttonAction.action, buttonGroup, value.ActivateOnTap);
+				if (value.OptionMinHeight > 0) {
+					button.CustomMinimumSize = new Vector2(0, value.OptionMinHeight);
+					button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+				}
 				button.ButtonPressed = buttonAction.pressed;
 				this.buttonContainer.AddChild(hContainer);
 			}
