@@ -57,6 +57,7 @@ local unit_control = {
   unit_clear_damage = make_entry(6, 3),
   unit_automate = make_entry(7, 3),
   unit_join_city = make_entry(0, 4),
+  unit_sacrifice = make_entry(3, 2),
   unit_build_airfield = make_entry(1, 4),
   unit_build_radar_tower = make_entry(2, 4),
   unit_build_outpost = make_entry(3, 4),

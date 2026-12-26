@@ -53,6 +53,7 @@ namespace C7GameData {
 		public bool RevealsWorldMap;
 		public bool EnablesPrecisionBombing;
 		public bool CannotBeTraded;
+		public bool PermitsSacrifice;
 
 		// Which waters harbors trade across (see TradeNetwork): the coast
 		// always, the sea and the ocean with these.

@@ -928,6 +928,7 @@ namespace C7GameData {
 			if (Colonies.CanBuildColony(this)) {
 				result.Add(UnitAction.BuildColony);
 			}
+			if (Sacrifice.Culture(this) > 0) result.Add(UnitAction.Sacrifice);
 			if (Colonies.CanJoinCity(this)) {
 				result.Add(UnitAction.JoinCity);
 			}

@@ -220,7 +220,7 @@ public partial class UnitButtons : VBoxContainer {
 			panel.SetContentMarginAll(3);
 			button.AddThemeStyleboxOverride(state, panel);
 			button.AddThemeColorOverride(state == "normal" ? "font_color" : $"font_{state}_color",
-				new Color(action == C7Action.UnitDisband ? "922d16" : "352712"));
+				new Color(action is C7Action.UnitDisband or C7Action.UnitSacrifice ? "922d16" : "352712"));
 		}
 		button.AddThemeFontSizeOverride("font_size", 14);
 		button.AddThemeConstantOverride("icon_max_width", 32);
@@ -354,6 +354,7 @@ public partial class UnitButtons : VBoxContainer {
 		AddNewButton(specializedControls, C7Action.UnitBuildColony);
 		AddNewButton(specializedControls, C7Action.UnitBuildCity);
 		AddNewButton(specializedControls, C7Action.UnitJoinCity);
+		AddNewButton(specializedControls, C7Action.UnitSacrifice);
 
 		SetUpTerraformButtons();
 

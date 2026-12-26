@@ -40,7 +40,7 @@ internal static class TouchRoster {
 internal static class TouchShortcuts {
 	internal const int Limit = 3;
 	internal static bool CanPin(string key) => key is not (C7Action.UnitGoto or C7Action.UnitExplore
-		or C7Action.UnitDisband or C7Action.UnitPillage or C7Action.UnitJoinCity or C7Action.UnitHurryBuilding
+		or C7Action.UnitDisband or C7Action.UnitSacrifice or C7Action.UnitPillage or C7Action.UnitJoinCity or C7Action.UnitHurryBuilding
 		or C7Action.UnitBuildArmy or C7Action.UnitBuildColony or C7Action.UnitBuildOutpost
 		or C7Action.UnitBuildAirfield or C7Action.UnitBuildRadarTower);
 

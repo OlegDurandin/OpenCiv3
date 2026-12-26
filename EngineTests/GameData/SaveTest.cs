@@ -774,6 +774,10 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 				Assert.Equal(3, VictoryPoints.Locations(gd).Count());
 			}
 			if (name == "Intro3 New Alliances.biq") Assert.Equal(925, gd.plague.EarliestStart);
+			if (name is "Intro2 The Three Sisters.biq" or "5 Mesoamerica.biq" or "6 Age of Discovery.biq") {
+				Assert.Single(gd.techs.Where(t => t.PermitsSacrifice));
+				Assert.Single(gd.unitPrototypes.Where(p => p.actions.Contains(UnitAction.Sacrifice)));
+			}
 			if (name == "4 Middle Ages.biq") {
 				Assert.True(gd.victoryConditions.ReverseCaptureTheFlag);
 				Assert.Equal((500, 10000), (gd.rules.FlagGold, gd.rules.FlagPoints));

@@ -1069,6 +1069,18 @@ public partial class Game {
 		));
 	}
 
+	private void ConfirmSacrifice(MapUnit captive) {
+		int culture = Sacrifice.Culture(captive);
+		if (culture <= 0 || captive.owner != controller) return;
+		var city = captive.location.cityAtTile;
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new ConfirmPopUp(controller.id, Tr("Domestic Advisor"),
+				TrFormat("Sacrifice {0} in {1} for {2} culture?", TrName(captive.name), city.name, culture),
+				Advisor.Domestic, Mood.Surprised, Tr("Sacrifice"), Tr("Cancel"),
+				() => new ActionToEngineMsg(() => Sacrifice.Execute(captive, city, culture)).send(),
+				hSize: 500)));
+	}
+
 	private void EmitDisbandUnitConfirmationSignal(MsgDisbandUnitConfirmation msg) {
 		var message = TrFormat("Disband {0}? Pardon me but these are OUR people.\nDo you really want to disband them?", TrName(msg.mapUnit.name));
 

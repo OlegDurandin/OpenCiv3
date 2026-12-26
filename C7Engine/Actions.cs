@@ -46,6 +46,7 @@ public static class C7Action {
 	public const string UnitBuildCity = "unit_build_city";
 	public const string UnitBuildColony = "unit_build_colony";
 	public const string UnitJoinCity = "unit_join_city";
+	public const string UnitSacrifice = "unit_sacrifice";
 	public const string UnitBuildRoad = "unit_build_road";
 	public const string UnitBuildMine = "unit_build_mine";
 	public const string UnitIrrigate = "unit_irrigate";
@@ -89,6 +90,7 @@ public static class C7Action {
 		[UnitBuildCity] = UnitAction.BuildCity,
 		[UnitBuildColony] = UnitAction.BuildColony,
 		[UnitJoinCity] = UnitAction.JoinCity,
+		[UnitSacrifice] = UnitAction.Sacrifice,
 		[UnitBombard] = UnitAction.Bombard,
 		[UnitHold] = UnitAction.Hold,
 		[UnitLoad] = UnitAction.Load,
@@ -121,6 +123,7 @@ public static class C7Action {
 		[UnitBuildCity] = "Build City",
 		[UnitBuildColony] = "Build Colony",
 		[UnitJoinCity] = "Join City",
+		[UnitSacrifice] = "Sacrifice",
 		[UnitBuildRoad] = "Build Road",
 		[UnitBuildMine] = "Build Mine",
 		[UnitIrrigate] = "Irrigate",

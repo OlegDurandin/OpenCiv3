@@ -4461,3 +4461,9 @@ msgstr "Отряд сопровождает объект «{0}»."
 
 msgid "{0} delivered. Gold +{1}, victory points +{2}."
 msgstr "Доставлено — {0}. Золото +{1}, очки победы +{2}."
+
+msgid "Sacrifice"
+msgstr "Принести в жертву"
+
+msgid "Sacrifice {0} in {1} for {2} culture?"
+msgstr "Принести в жертву пленного «{0}» в городе {1}? Город получит {2} очков культуры."

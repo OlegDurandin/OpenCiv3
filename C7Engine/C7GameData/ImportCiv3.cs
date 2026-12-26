@@ -1668,6 +1668,7 @@ namespace C7GameData {
 			if (prto.Airdrop) yield return UnitAction.Airdrop;
 			if (prto.BuildColony) yield return UnitAction.BuildColony;
 			if (prto.JoinCity) yield return UnitAction.JoinCity;
+			if (prto.Sacrifice) yield return UnitAction.Sacrifice;
 			if (prto.Type == PRTO.TYPE_AIR) {
 				if (prto.Bombing) yield return UnitAction.Bombing;
 				if (prto.Recon) yield return UnitAction.Recon;
@@ -2345,6 +2346,7 @@ namespace C7GameData {
 				(t.RevealsWorldMap, SaveTech.Flag.RevealsWorldMap),
 				(t.EnablesPrecisionBombing, SaveTech.Flag.EnablesPrecisionBombing),
 				(t.CannotBeTraded, SaveTech.Flag.CannotBeTraded),
+				(t.PermitsSacrifice, SaveTech.Flag.PermitsSacrifice),
 			}
 			.Where(t => t.Item1)
 			.Select(t => t.Item2);

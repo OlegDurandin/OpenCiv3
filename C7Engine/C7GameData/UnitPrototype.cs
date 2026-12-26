@@ -44,6 +44,7 @@ namespace C7GameData {
 		// worker or settler adding itself to a city (see Colonies).
 		BuildColony,
 		JoinCity,
+		Sacrifice,
 	}
 
 	public struct ItemContext(UnitPrototype proto, Player player) {
