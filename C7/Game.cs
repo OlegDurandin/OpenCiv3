@@ -918,8 +918,16 @@ public partial class Game : Node {
 
 	public void OnRetire() {
 		SaveForResume();
-		// Quit to main menu, freeing previous scene data
-		GetTree().ChangeSceneToFile("res://UIElements/MainMenu/main_menu.tscn");
+		ReturnToMainMenu();
+	}
+
+	private void ReturnToMainMenu() {
+		var error = GetTree().ChangeSceneToFile("res://UIElements/MainMenu/main_menu.tscn");
+		if (error != Error.Ok) {
+			log.Error("Could not return to main menu: {Error}", error);
+			EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+				new InformationPopup(controller.id, Tr("Main Menu"), Tr("Could not open the main menu."), Advisor.None, Mood.None)));
+		}
 	}
 
 	public void OnSaveGame() {

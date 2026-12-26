@@ -93,7 +93,7 @@ public partial class Game {
 			message = Tr("Retire (Ctrl-Q)"),
 			action = () => EmitRetireConfirmationSignal(),
 		};
-		options.Add(retireBtn);
+		if (!TouchUI.Enabled) options.Add(retireBtn);
 
 		var saveBtn = new ButtonAction() {
 			message = Tr("Save Game (Ctrl-S)"),
@@ -102,8 +102,12 @@ public partial class Game {
 		options.Add(saveBtn);
 
 		var quitBtn = new ButtonAction() {
-			message = Tr("Quit Game (ESC)"),
-			action = () => EmitQuitGameSignal(),
+			message = TouchUI.Enabled ? Tr("Return to the main menu") : Tr("Quit Game (ESC)"),
+			action = () => {
+				// Let the previous popup finish closing before reusing its controls.
+				if (TouchUI.Enabled) Callable.From(EmitQuitGameSignal).CallDeferred();
+				else EmitQuitGameSignal();
+			},
 		};
 		options.Add(quitBtn);
 
@@ -117,11 +121,15 @@ public partial class Game {
 				Mood.None,
 				hSize: 350,
 				margins: new Margins(top: 100)
-			)
+			) { ActivateOnTap = TouchUI.Enabled }
 		));
 	}
 
 	public void EmitRetireConfirmationSignal() {
+		if (TouchUI.Enabled) {
+			EmitQuitGameSignal();
+			return;
+		}
 		var message = Tr("Retire from this game? All progress since your last save will be lost.");
 
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
@@ -1014,7 +1022,33 @@ public partial class Game {
 		));
 	}
 
+	// iPadOS keeps the app running. Use the same resume checkpoint as
+	// suspension and never discard a turn silently if the write fails.
+	private void ConfirmReturnToMenu(bool saveFailed = false) {
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new ConfirmPopUp(
+				controller.id, Tr("Main Menu"),
+				saveFailed ? Tr("The current turn could not be saved. Leave without saving?")
+					: Tr("Save the current game and return to the main menu?"),
+				Advisor.None, Mood.None,
+				saveFailed ? Tr("Leave without saving") : Tr("Save and return to menu"),
+				Tr("No, let me keep playing"),
+				yesAction: () => Callable.From(() => {
+					if (!IsInsideTree()) return;
+					if (saveFailed || SaveForResume()) ReturnToMainMenu();
+					else ConfirmReturnToMenu(saveFailed: true);
+				}).CallDeferred(),
+				waitBeforeYesCallback: false, waitBeforeNoCallback: false,
+				hSize: 420, margins: new Margins(top: 100)
+			) { ActivateOnTap = !saveFailed }
+		));
+	}
+
 	private void EmitQuitGameSignal() {
+		if (TouchUI.Enabled) {
+			ConfirmReturnToMenu();
+			return;
+		}
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(
 				controller.id,

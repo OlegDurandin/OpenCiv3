@@ -203,7 +203,7 @@ public partial class InteractablePopUpController : Control {
 			foreach (var buttonAction in value.buttonActions) {
 				var hContainer = new HBoxContainer();
 				hContainer.SetSize(this.mainBgContainer.GetSize());
-				var button = AddOptionButton(hContainer, buttonAction.message,  buttonAction.pressed, buttonAction.action, buttonGroup);
+				var button = AddOptionButton(hContainer, buttonAction.message, buttonAction.pressed, buttonAction.action, buttonGroup, value.ActivateOnTap);
 				button.ButtonPressed = buttonAction.pressed;
 				this.buttonContainer.AddChild(hContainer);
 			}
@@ -239,7 +239,7 @@ public partial class InteractablePopUpController : Control {
 		this.bgTextureRect.Texture = this.CreateTextureBackGround((int)this.mainBgContainer.GetSize().X, (int)this.mainBgContainer.GetSize().Y);
 	}
 
-	protected BaseButton AddOptionButton(Node parent, string label, bool pressed, Action action, ButtonGroup buttonGroup = null) {
+	protected BaseButton AddOptionButton(Node parent, string label, bool pressed, Action action, ButtonGroup buttonGroup, bool activateOnTap) {
 		Civ3MenuButton button = new() {
 			Text = label,
 			FontSize = 14,
@@ -253,14 +253,14 @@ public partial class InteractablePopUpController : Control {
 			this.lastPressedButton = button;
 
 		button.Pressed += () => {
-			Toggle(button, action);
+			Toggle(button, action, activateOnTap);
 		};
 
 		return button;
 	}
 
-	private void Toggle(BaseButton button, Action action) {
-		if (this.lastPressedButton == button) {
+	private void Toggle(BaseButton button, Action action, bool activateOnTap = false) {
+		if (activateOnTap || this.lastPressedButton == button) {
 			this.CloseAndDelete();
 			action?.Invoke();
 			new MsgUiDisengaged().send();

@@ -24,6 +24,7 @@ public class InteractablePopUp {
 	public int contollerEraIndex { get; init; } = 0;
 	public List<ButtonAction> buttonActions { get; init; }
 	public List<CheckboxOption> checkboxActions { get; init; }
+	public bool ActivateOnTap { get; init; }
 	public bool hasConfirm { get; init; }
 	public bool hasCancel { get; init; }
 

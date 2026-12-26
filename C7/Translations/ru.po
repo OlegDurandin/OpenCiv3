@@ -4479,3 +4479,23 @@ msgstr "Экономика"
 
 msgid "Mobilize for war? Military units gain extra shields. Culture is halved and civilian construction is restricted until you sign peace or an enemy is defeated."
 msgstr "Объявить мобилизацию? Боевые части получат дополнительные щиты. Прирост культуры сократится вдвое, а гражданское строительство будет ограничено до заключения мира или разгрома противника."
+
+#: res://Game.cs
+msgid "Could not open the main menu."
+msgstr "Не удалось открыть главное меню."
+
+#: res://Game_EmitMessages.cs
+msgid "The current turn could not be saved. Leave without saving?"
+msgstr "Не удалось сохранить текущий ход. Выйти без сохранения?"
+
+#: res://Game_EmitMessages.cs
+msgid "Save the current game and return to the main menu?"
+msgstr "Сохранить партию и вернуться в главное меню?"
+
+#: res://Game_EmitMessages.cs
+msgid "Leave without saving"
+msgstr "Выйти без сохранения"
+
+#: res://Game_EmitMessages.cs
+msgid "Save and return to menu"
+msgstr "Сохранить и выйти в меню"
