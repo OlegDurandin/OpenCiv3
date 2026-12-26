@@ -88,15 +88,17 @@ public partial class ScienceAdvisor : Control {
 			background.AddChild(button);
 			return button;
 		}
-		previousEra = Tab("← " + Tr("Previous Era"), 12, 174);
+		previousEra = Tab("← " + Tr("Previous Era"), 8, 166);
 		previousEra.Pressed += () => ChangeEraAndDrawTree(-1);
-		var research = Tab(Tr("Research"), 192, 124, Tr("Tap to research. Hold a technology for help."));
-		queueMode = Tab(Tr("+ Queue"), 322, 138, Tr("Tap to add to the queue. Hold a technology for help."));
-		helpMode = Tab(Tr("Technology help"), 466, 122, Tr("Tap a technology to read its effects."));
-		planButton = Tab(Tr("Research plan"), 594, 144);
+		var research = Tab(Tr("Research"), 180, 103, Tr("Tap to research. Hold a technology for help."));
+		queueMode = Tab(Tr("+ Queue"), 289, 114, Tr("Tap to add to the queue. Hold a technology for help."));
+		helpMode = Tab(Tr("Technology help"), 409, 126, Tr("Tap a technology to read its effects."));
+		linksMode = Tab(Tr("Links"), 541, 86, LinkPrompt);
+		linksMode.Toggled += active => { if (!active) ClearLinks(); };
+		planButton = Tab(Tr("Research plan"), 633, 144);
 		planButton.Pressed += OpenPlan;
-		Hidden += () => ClosePlan();
-		nextEra = Tab(Tr("Next Era") + " →", 744, 178);
+		Hidden += () => { ClosePlan(); ClearLinks(); };
+		nextEra = Tab(Tr("Next Era") + " →", 783, 149);
 		nextEra.Pressed += () => ChangeEraAndDrawTree(1);
 		research.ButtonPressed = true;
 	}
@@ -151,6 +153,7 @@ public partial class ScienceAdvisor : Control {
 	}
 
 	void DrawTechTree(string eraName, Player player, List<Tech> allTechs, List<Tech> availableTechsToResearch) {
+		ClearLinks();
 		// clear all tech-box items so we don't draw new ones over the old ones
 		foreach (TechBox tb in techBoxes) {
 			background.RemoveChild(tb);
@@ -220,7 +223,12 @@ public partial class ScienceAdvisor : Control {
 				}
 			};
 			techButton.Pressed += () => {
-				if (inspect || helpMode?.ButtonPressed == true || (pressedAt != 0 && Time.GetTicksMsec() - pressedAt >= 500)) {
+				bool held = pressedAt != 0 && Time.GetTicksMsec() - pressedAt >= 500;
+				if (!held && linksMode?.ButtonPressed == true) {
+					TraceLinks(tech, knownTechs);
+					return;
+				}
+				if (inspect || helpMode?.ButtonPressed == true || held) {
 					TechnologyHelpRequested?.Invoke(tech);
 					return;
 				}
@@ -234,12 +242,6 @@ public partial class ScienceAdvisor : Control {
 	}
 
 	private void ChangeEraAndDrawTree(int delta) {
-		foreach (TechBox tb in techBoxes) {
-			background.RemoveChild(tb);
-			tb.QueueFree();
-		}
-		techBoxes.Clear();
-
 		EngineStorage.ReadGameData((GameData gameData) => {
 			List<Tech> allTechs = gameData.techs;
 			Player player = gameData.GetFirstHumanPlayer();

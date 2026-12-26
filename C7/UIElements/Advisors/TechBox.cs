@@ -7,7 +7,8 @@ using static C7GameData.EraUtils;
 using static Localization;
 
 public partial class TechBox : TextureButton {
-	private Tech tech;
+	private readonly Tech tech;
+	internal Tech Technology => tech;
 	private TechState techState;
 
 	private FontFile smallFont = new();

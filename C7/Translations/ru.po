@@ -4658,3 +4658,21 @@ msgstr "Назначить на свободную клетку"
 
 msgid "No free tiles"
 msgstr "Свободных клеток нет"
+
+msgid "Links"
+msgstr "Связи"
+
+msgid "Tap a technology to see its links. Tap it again to clear."
+msgstr "Нажмите на технологию, чтобы увидеть связи. Повторное нажатие уберёт подсветку."
+
+msgid "Research target"
+msgstr "Выбранная цель"
+
+msgid "Still needed"
+msgstr "Нужно изучить"
+
+msgid "Already researched"
+msgstr "Уже изучено"
+
+msgid "Leads to"
+msgstr "Ведёт к"

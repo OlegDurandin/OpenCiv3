@@ -181,7 +181,9 @@ Use **Advisors** in the upper left of an advisor screen to switch between all si
 
 Tap a city name in Domestic, Trade or Culture to manage that city. Closing it returns to the same report and scroll position. Taking command of the garrison takes you to the map. In Military, tap a unit type to list only those units. Tap a unit to inspect it on the map without changing orders. **Back to unit list** restores that list over the report.
 
-On the science screen choose **Research**, **+ Queue** or **Technology help**, then tap a technology. Help leaves the research queue unchanged. A half-second hold opens help from any mode. Technologies already known or from a later era also open help on a tap.
+On the science screen choose **Research**, **+ Queue** or **Technology help**, then tap a technology. Help leaves the research queue unchanged. A half-second hold opens help from any mode. In Research and Queue modes, tapping a technology already known or from a later era also opens help.
+
+Choose **Links** and tap a technology to trace dependencies in the displayed era. The star marks the target, left arrows mark outstanding prerequisites, check marks show known prerequisites and right arrows show direct successors. Tap the target again to clear. This works even for future eras and leaves the research plan unchanged.
 
 Tap **Research plan** to review the queue. The number includes the current project. Use the arrows to move future steps or **Remove** to drop a step. The first project stays in progress. To remove a prerequisite, remove the dependent steps first. **Apply** saves the draft and **Cancel** discards it.
 
