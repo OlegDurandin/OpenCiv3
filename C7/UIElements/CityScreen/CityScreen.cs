@@ -127,7 +127,13 @@ public partial class CityScreen : Control {
 				FocusMode = FocusModeEnum.None, ClipText = true
 			};
 			view.AddThemeFontSizeOverride("font_size", 14);
-			view.Pressed += () => mapView.game.OpenCityView(lastInspectedCity);
+			view.Pressed += () => {
+				// The production panel draws above the city (ZIndex 1), but
+				// the panorama receives the taps. Never leave both on screen.
+				CancelCityGesture();
+				CloseProductionMenu();
+				mapView.game.OpenCityView(lastInspectedCity);
+			};
 			background.AddChild(view);
 			jumpButton = new Button {
 				Name = "JumpToCity", Flat = true, FocusMode = FocusModeEnum.None, Size = new(230, 44),
@@ -190,7 +196,9 @@ public partial class CityScreen : Control {
 
 		TextureLoader.SetButtonTextures(productionButton, "city_screen.buttons.production");
 		productionButton.TooltipText = Tr("Production queue and governor");
-		productionButton.Pressed += () => { this.productionMenu.Visible = !this.productionMenu.Visible; };
+		productionButton.Pressed += () => {
+			if (!CloseProductionMenu()) ShowProductionMenu();
+		};
 
 		shieldTexture = TextureLoader.Load("icons.good_shield");
 		emptyShieldTexture = TextureLoader.Load("icons.empty_shield");
@@ -286,6 +294,7 @@ public partial class CityScreen : Control {
 
 	public override void _UnhandledInput(InputEvent input) {
 		if (!Visible || input is not InputEventMouseButton { ButtonIndex: MouseButton.Left } mouse) return;
+		if (TouchUI.Enabled && mapView.game.HasOtherModal()) return;
 		GetViewport().SetInputAsHandled();
 		if (!mouse.Pressed || (TouchUI.Enabled && mouse.Device == InputEvent.DeviceIdEmulation)) return;
 		HandleMapTap(mouse.Position);
@@ -975,7 +984,9 @@ public partial class CityScreen : Control {
 	}
 
 	public void ShowProductionMenu() {
-		if (!productionButton.Disabled) productionMenu.Show();
+		// A second finger can release the portrait after the overview opens.
+		if (productionButton.Disabled || (TouchUI.Enabled && mapView.game.HasOtherModal())) return;
+		productionMenu.Show();
 	}
 
 	public bool CloseProductionMenu() {

@@ -189,6 +189,8 @@ On the city map, swipe left for the next city or right for the previous one. Tap
 
 Swipe across the garrison portraits to scroll. Tap a ready unit to select it on the map. A busy unit shows its current order first. Tap the action to interrupt it or **Cancel** to keep the order and stay in the city. Tap **Garrison** to see all defenders and civilian units, choose a group or stop a group route. Units aboard transports and individual members of armies are excluded.
 
+Tap **City view** while the production queue is open. The queue panel closes and the panorama opens with **Close** in the upper right. Close the panorama and reopen the queue to check that the active project and order sequence are unchanged.
+
 Tap the project portrait in the city screen. **Build now** shows the next orders at the top. **+ Queue** scrolls to the first empty slot. Tap a queued project to replace it, move it up or down, or remove it. After removal, choosing a project appends it to the queue. Use **×** to close the panel and stay in the city. With orders pending, clearing the queue, loading a plan and switching to continuous production ask for confirmation.
 
 Drag directly on rows to scroll lists, including city orders, production choices, advisor lists and long context menus. Drag the three lines on the right of a queued order to move it. Hold near the top or bottom of the list to scroll, or release outside the list to cancel. The active project keeps its shields and continuous production stays last. Use **Build now** to change the active project or **+ Queue** to append orders. Tap a numbered order to replace that slot. After replacing it, new choices go to the end of the queue. The **…** menu moves or removes orders and manages production plans.
