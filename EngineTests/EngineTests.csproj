@@ -30,6 +30,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../C7/UIElements/GovernmentNotices.cs" Link="UIElements/GovernmentNotices.cs" />
     <None Remove="Microsoft.TestPlatform.ObjectModel" />
   </ItemGroup>
 </Project>

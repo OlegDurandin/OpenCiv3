@@ -869,6 +869,7 @@ public partial class Game {
 					message = TrName(g.name),
 					action = () => {
 						new SelectGovernmentMsg(player, g).send();
+						new MsgUpdateUiAfterDomesticChange().send();
 					}
 				};
 				buttons.Add(btn);
@@ -887,7 +888,7 @@ public partial class Game {
 				Mood.None,
 				350,
 				margins: new Margins(top: 100)
-			)
+			) { hasCancel = false }
 		));
 	}
 
@@ -964,32 +965,57 @@ public partial class Game {
 		});
 	}
 
-	private void EmitStartARevolutionSignal(MsgConfirmStartRevolution msgConfirm) {
-		Player controller = null;
-		Government controllerGov = null;
-		EngineStorage.ReadGameData(data => {
-			controller = data.players.First(p => p.id == msgConfirm.controllerId);
-			controllerGov = controller.government;
-		});
-		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
-			new ConfirmPopUp(
-				controller.id,
-				Tr("Domestic Advisor"),
-				Tr("You say you want a Revolution?!"),
-				Advisor.Domestic,
-				Mood.Happy,
-				Tr("Yes. You know it's gonna be alright."),
-				Tr("No. You can count me out."),
-				yesAction: () => {
-					new MsgDescendIntoAnarchy(controller.id, controllerGov).send();
-				},
-				yesCallback: async () => {
-					await EngineStorage.WaitForMessageToEngine<MsgUiDisengaged>();
-					new StartGovernmentTransitionMsg(controller).send();
-				},
-				hSize: 350
-			)
-		));
+	private void ShowGovernments(Government[] unlocked = null) {
+		var data = EngineStorage.gameData;
+		var player = controller;
+		if (data.observerMode) return;
+		unlocked ??= governmentNotices.Collect(data, player);
+		void Show(InteractablePopUp popup) => EmitSignal(SignalName.InteractivePopUp,
+			new ParameterWrapper<InteractablePopUp>(popup));
+		void Explain(string text) => Show(new InformationPopup(player.id, Tr("Government Types"), text,
+			Advisor.Domestic, Mood.Happy, 480));
+
+		if (GovernmentNotices.MustChoose(data, player)) {
+			EmitSelectGovernmentSignal(new MsgSelectGovernment(player.id));
+			return;
+		}
+		if (player.government.transitionType) {
+			Explain(TrPlural("{0} turn of anarchy left", "{0} turns of anarchy left", player.inAnarchyUntilTurn - data.turn)
+				+ "\n" + Tr("You will choose your government when anarchy ends."));
+			return;
+		}
+
+		string Names(IEnumerable<Government> list) => string.Join(", ", list.Select(g => TrName(g.name)));
+		var alternatives = GovernmentNotices.Alternatives(data, player);
+		string message = TrFormat("Current government: {0}", TrName(player.government.name));
+		bool canStart = GovernmentNotices.CanStart(data, player);
+		bool invitation = canStart && unlocked.Length == 1 && alternatives.Contains(unlocked[0]);
+		if (invitation)
+			message = TrFormat("Our people are eager to try a new form of government, {0}! Shall we start a revolution?",
+				TrName(unlocked[0].name)) + "\n\n" + message;
+		else if (unlocked.Length > 0)
+			message = TrFormat("New government unlocked: {0}", Names(unlocked)) + "\n" + message;
+		var blocked = data.governments.Where(g => !g.transitionType && g != player.government
+			&& player.HasTech(g.prerequisiteTech) && !alternatives.Contains(g)).ToArray();
+		if (blocked.Length > 0)
+			message += "\n" + TrFormat("Unavailable due to war weariness: {0}", Names(blocked));
+		if (!canStart) {
+			Explain(message + "\n\n" + Tr("No change of government is possible right now."));
+			return;
+		}
+
+		if (!invitation || alternatives.Length > 1)
+			message += "\n" + TrFormat("Available after revolution: {0}", Names(alternatives));
+		message += "\n\n" + TrFormat("Revolution brings anarchy for up to {0} turns.", player.GetTurnsOfAnarchyForTransition(data, longest: true))
+			+ " " + Tr("You will choose your government when anarchy ends.");
+		if (unlocked.Length > 0) message += "\n\n" + Tr("Later, use Domestic Advisor → Change government.");
+		string title = unlocked.Length > 0 ? Tr("Domestic Advisor") : Tr("Change government");
+		Show(new ConfirmPopUp(player.id, title, message, Advisor.Domestic, Mood.Happy,
+			Tr("Start revolution"), Tr("Not now."), yesAction: () => {
+				if (!GovernmentNotices.CanStart(data, player)) return;
+				announcingRevolution = true;
+				new StartGovernmentTransitionMsg(player).send();
+			}, waitBeforeYesCallback: false, waitBeforeNoCallback: false, hSize: 500));
 	}
 
 	private void EmitConfirmAbandonCitySignal(MsgDisplayAbandonCityPopup msg) {

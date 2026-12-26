@@ -3696,3 +3696,36 @@ msgstr "Принести в жертву"
 
 msgid "Sacrifice {0} in {1} for {2} culture?"
 msgstr "Принести в жертву пленного «{0}» в городе {1}? Город получит {2} очков культуры."
+
+msgid "Change government"
+msgstr "Сменить строй"
+
+msgid "You will choose your government when anarchy ends."
+msgstr "Вы сможете выбрать новый строй, когда анархия закончится."
+
+msgid "Current government: {0}"
+msgstr "Текущий строй — {0}"
+
+msgid "New government unlocked: {0}"
+msgstr "Открыта форма правления — {0}"
+
+msgid "Unavailable due to war weariness: {0}"
+msgstr "Недоступно из-за усталости от войны — {0}"
+
+msgid "No change of government is possible right now."
+msgstr "Сейчас сменить строй нельзя."
+
+msgid "Available after revolution: {0}"
+msgstr "Доступные варианты — {0}"
+
+msgid "Revolution brings anarchy for up to {0} turns."
+msgstr "Революция приведёт к анархии на срок до {0} ходов."
+
+msgid "Later, use Domestic Advisor → Change government."
+msgstr "Чтобы вернуться к выбору позже, откройте «Внутриполитический советник» → «Сменить строй»."
+
+msgid "Start revolution"
+msgstr "Начать революцию"
+
+msgid "Our people are eager to try a new form of government, {0}! Shall we start a revolution?"
+msgstr "Нашему народу не терпится испытать новую форму правления — «{0}»! Начнём революцию?"
