@@ -54,22 +54,12 @@ public partial class MapUnit {
 		Tile tile = location;
 		TerrainImprovement destroyed = PillageTarget(tile);
 		Treaties.OnAttack(owner, tile.OwningPlayer(), tile, EngineStorage.gameData);
-		DestroyImprovement(tile, destroyed);
+		tile.DestroyImprovement(destroyed, downgrade: true);
 		NotifyImprovementLoss(tile);
 		if (!IsArmy())
 			movementPoints.skipTurn();
 		Log.ForContext<MapUnit>().Information($"{this} pillages the {destroyed.key} at {tile}");
 		return true;
-	}
-
-	private static void DestroyImprovement(Tile tile, TerrainImprovement destroyed) {
-		tile.overlays.Remove(destroyed);
-		tile.overlays.Add(destroyed.upgradesFrom);
-		if (destroyed.key is Tile.TileOverlays.OUTPOST or Tile.TileOverlays.RADAR_TOWER) {
-			Installations.Removed(EngineStorage.gameData, tile, destroyed);
-		} else if (destroyed.layer == Layer.Holdings) {
-			tile.ClearHoldingsOwner();
-		}
 	}
 
 	private void NotifyImprovementLoss(Tile tile) {

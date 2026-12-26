@@ -78,6 +78,40 @@ public class MissilesTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void LockedPeaceProtectsAdjacentLandAndIndependentHoldings() {
+		MapUnit missile = Spawn(human, "ICBM", Home());
+		Tile target = LandAt(5);
+		Tile next = NuclearStrike.BlastArea(target).First(t => t != target);
+		human.alliance = bystander.alliance = new Alliance(1, "League");
+		Assert.True(missile.CanNukeTile(target));
+		next.owningCity = new City(Tile.NONE, bystander, "Border City", ID.None("city"));
+		Assert.False(missile.CanNukeTile(target));
+		next.owningCity = null;
+		next.overlays.Add(gameData.terrainImprovements.Single(i => i.key == Tile.TileOverlays.AIRFIELD));
+		next.airfieldOwner = bystander.id;
+		Assert.False(missile.CanNukeTile(target));
+		next.airfieldOwner = enemy.id;
+		Assert.True(missile.CanNukeTile(target));
+
+		NuclearStrike.Detonate(gameData, human, target, new FixedRandom(99));
+		Assert.False(next.HasAirfield);
+		Assert.Null(next.airfieldOwner);
+		Assert.True(next.HasPollution());
+		Assert.True(enemy.playerRelationships[human.id].nukedUs);
+	}
+
+	[Fact]
+	public void FalloutSkipsAnAdjacentCity() {
+		Tile target = LandAt(5);
+		Tile next = NuclearStrike.BlastArea(target).First(t => t != target);
+		EnemyCity(next, 3);
+		NuclearStrike.Detonate(gameData, human, target, new FixedRandom(99));
+		Assert.False(next.HasPollution());
+		Assert.Contains(NuclearStrike.BlastArea(target), t => t.HasPollution());
+	}
+
+
+	[Fact]
 	public void TheMissileRulesAreRead() {
 		Assert.True(Proto("Cruise Missile").cruiseMissile);
 		Assert.True(Proto("Tactical Nuke").nuclearWeapon);

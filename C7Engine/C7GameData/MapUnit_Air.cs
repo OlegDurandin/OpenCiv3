@@ -59,7 +59,7 @@ public partial class MapUnit {
 	}
 
 	public bool CanStartAirSuperiority() {
-		return HasAirMission(UnitAction.AirSuperiority) && !onAirSuperiority && movementPoints.canMove;
+		return HasAirMission(UnitAction.AirSuperiority) && !onAirSuperiority && CanFlyMission();
 	}
 
 	public void StartAirSuperiority() {

@@ -86,7 +86,7 @@ public static class AirDefense {
 	public static MapUnit Interceptor(GameData gameData, MapUnit plane, Tile target) {
 		return gameData.mapUnits
 			.Where(u => u.onAirSuperiority && !u.hasInterceptedThisTurn && u.hitPointsRemaining > 0
-				&& u.unitType.actions.Contains(UnitAction.AirSuperiority) && Hostile(u.owner, plane.owner)
+				&& u.HasAirMission(UnitAction.AirSuperiority) && Hostile(u.owner, plane.owner)
 				&& Tile.IsTileValid(u.location) && u.location.DistanceTo(target) <= u.InterceptRange())
 			.OrderByDescending(u => u.unitType.attack)
 			.ThenByDescending(u => u.hitPointsRemaining)
@@ -96,7 +96,7 @@ public static class AirDefense {
 	// The enemy units on the square that shoot at planes, best first.
 	public static List<MapUnit> AntiAircraft(Tile target, Player attacker) {
 		return target.unitsOnTile
-			.Where(u => u.unitType.airDefense > 0 && Hostile(u.owner, attacker) && u.hitPointsRemaining > 0)
+			.Where(u => u.unitType.airDefense > 0 && !u.IsLoaded() && Hostile(u.owner, attacker) && u.hitPointsRemaining > 0)
 			.OrderByDescending(u => u.unitType.airDefense)
 			.Take(MaxAntiAircraftShots)
 			.ToList();

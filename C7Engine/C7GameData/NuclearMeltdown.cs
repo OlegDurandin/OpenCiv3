@@ -42,7 +42,7 @@ public static class NuclearMeltdown {
 			city.RemoveRandomCitizen();
 		}
 		foreach (Tile tile in city.location.GetTilesWithinRankDistance(1)) {
-			if (tile != city.location && Tile.IsTileValid(tile) && tile.IsLand()) {
+			if (Tile.IsTileValid(tile) && tile.CanReceivePollution()) {
 				tile.Pollute();
 			}
 		}

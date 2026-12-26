@@ -78,10 +78,7 @@ namespace C7Engine.AI.UnitAI {
 		public static IEnumerable<Tile> SafeNuclearTargets(Player player, List<Player> enemies) {
 			return enemies.Where(e => MayEscalate(player, e)).SelectMany(e => e.cities)
 				.Where(c => player.tileKnowledge.isTileKnown(c.location))
-				.Where(c => NuclearStrike.BlastArea(c.location).All(t =>
-					(t.OwningPlayer() == null || t.OwningPlayer() == c.owner)
-					&& (!t.HasCity() || t.cityAtTile.owner == c.owner)
-					&& t.unitsOnTile.All(u => u.owner == c.owner)))
+				.Where(c => NuclearStrike.AffectedPlayers(c.location).All(p => p == c.owner))
 				.OrderByDescending(c => c.owner.playerRelationships[player.id].launchedNukeThisWar)
 				.ThenBy(c => NuclearStrike.IsDefended(player, c.location))
 				.ThenByDescending(c => player.tileKnowledge.isActiveTile(c.location) ? c.residents.Count : 0)

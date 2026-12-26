@@ -39,6 +39,20 @@ public class CityPollutionTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void PollutionNeverFallsOnTheCityWhenEveryOtherTileIsDirty() {
+		City city = CityOfSize(5);
+		city.AddBuilding(BuildingNamed("Factory"));
+		foreach (Tile tile in city.location.GetTilesWithinRankDistance(gameData.rules.MaxRankOfWorkableTiles)
+			.Where(t => Tile.IsTileValid(t) && t != city.location && t.IsLand()))
+			tile.Pollute();
+
+		CityPollution.DoTurn(gameData, new FixedRandom(0));
+
+		Assert.False(city.location.HasPollution());
+	}
+
+
+	[Fact]
 	public void TheRulesetSaysWhichBuildingsPollute() {
 		Assert.Equal(2, BuildingNamed("Factory").pollution);
 		Assert.Equal(4, BuildingNamed("Iron Works").pollution);

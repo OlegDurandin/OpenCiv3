@@ -685,7 +685,10 @@ namespace C7GameData {
 			}
 		}
 
-		// Pollution falls on the square: it yields nothing until cleaned.
+		// New industrial pollution and fallout spare city centers. A scenario
+		// or an older save may still have pollution on a city square.
+		public bool CanReceivePollution() => IsLand() && !HasCity() && !HasPollution();
+
 		public void Pollute() {
 			if (HasPollution()) {
 				return;

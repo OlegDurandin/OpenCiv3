@@ -8,6 +8,23 @@ using static C7GameData.Tile.TileOverlays;
 namespace C7GameData;
 
 public partial class Tile {
+	// Pillaging may leave an older road or mine in place. Disasters
+	// remove entire layers, including the owner and sight of a holding.
+	internal void DestroyImprovement(TerrainImprovement destroyed, bool downgrade) {
+		overlays.Remove(destroyed);
+		if (downgrade && destroyed.upgradesFrom != null)
+			overlays.Add(destroyed.upgradesFrom);
+		if (destroyed.key is OUTPOST or RADAR_TOWER)
+			Installations.Removed(EngineStorage.gameData, this, destroyed);
+		else if (destroyed.layer == Layer.Holdings)
+			ClearHoldingsOwner();
+	}
+
+	internal void DestroyAllImprovements() {
+		foreach (TerrainImprovement improvement in overlays.GetManMadeImprovements().ToList())
+			DestroyImprovement(improvement, downgrade: false);
+	}
+
 	// A yield preview needs the complete set of layers (a railroad, for
 	// example, modifies a mine). Don't invalidate routes or touch the map.
 	internal Tile PreviewImprovement(TerrainImprovement improvement) {

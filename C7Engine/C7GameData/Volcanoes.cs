@@ -110,9 +110,7 @@ public static class Volcanoes {
 				resident.city.RemoveCitizen(resident);
 			}
 
-			foreach (TerrainImprovement improvement in tile.overlays.GetManMadeImprovements().ToList()) {
-				tile.overlays.Remove(improvement);
-			}
+			tile.DestroyAllImprovements();
 			tile.Pollute();
 			foreach (Player player in gameData.players.Where(p => p.tileKnowledge.isTileKnown(tile))) {
 				player.tileKnowledge.TileSeen(tile);
