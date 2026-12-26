@@ -4511,3 +4511,11 @@ msgstr "Свои"
 #: res://UIElements/TouchPencil.cs
 msgid "Unknown flag"
 msgstr "Флаг скрыт"
+
+#: res://Game_TouchOrders.cs
+msgid "Stealth attack"
+msgstr "Скрытая атака"
+
+#: res://Game_TouchOrders.cs
+msgid "Choose target"
+msgstr "Выбрать цель"

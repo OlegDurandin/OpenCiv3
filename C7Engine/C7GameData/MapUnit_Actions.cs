@@ -313,7 +313,9 @@ public partial class MapUnit {
 	/// <param name="wait">Whether the method should wait to return until animations complete</param>
 	/// <returns>True if the unit is alive after the movement, false otherwise</returns>
 	/// <exception cref="Exception"></exception>
-	public async Task<bool> Move(TileDirection dir, bool wait = false) {
+	public Task<bool> Move(TileDirection dir, bool wait = false) => Move(dir, wait, null);
+
+	private async Task<bool> Move(TileDirection dir, bool wait, MapUnit selected) {
 		(int dx, int dy) = dir.ToCoordDiff();
 
 		Tile newLoc = EngineStorage.gameData.map.tileAt(dx + location.XCoordinate, dy + location.YCoordinate);
@@ -326,7 +328,7 @@ public partial class MapUnit {
 
 		// Trigger combat if the tile we're moving into has an enemy  Or if this unit can't fight, do nothing.
 		// We can only attack units we can see.
-		MapUnit defender = newLoc.FindTopDefender(this, newLoc.UnitsVisibleTo(owner));
+		MapUnit defender = selected ?? newLoc.FindTopDefender(this, newLoc.UnitsVisibleTo(owner));
 		if (defender != MapUnit.NONE && (!owner.IsAtPeaceWith(defender.owner) || CanFightWithoutWar(defender))) {
 			if (!CanAttack()) {
 				return true;
@@ -339,6 +341,14 @@ public partial class MapUnit {
 				return true;
 			}
 
+			if (!owner.isHuman && unitType.stealthAttack) {
+				// Prefer a vulnerable transport or carrier without inspecting its cargo.
+				defender = EligibleStealthTargets(newLoc, null)
+					.OrderByDescending(u => u.CanTransport())
+					.ThenBy(u => u.unitType.defense * u.CombatHitPoints())
+					.ThenByDescending(u => u.unitType.shieldCost)
+					.FirstOrDefault() ?? defender;
+			}
 			CombatResult combatResult = await Fight(defender);
 			this.path = TilePath.NONE;
 			// If we were killed then of course there's nothing more to do. If the combat couldn't happen for whatever
@@ -355,8 +365,7 @@ public partial class MapUnit {
 			if (combatResult == CombatResult.DefenderKilled || combatResult == CombatResult.DefenderRetreated) {
 				this.movementPoints.onUnitMove(1);
 				// Only hostile defenders block the move. Units we just captured (or spawned from a captured settler) are ours now.
-				MapUnit remainingDefender = newLoc.FindTopDefender(this);
-				if (remainingDefender != MapUnit.NONE && !owner.IsAtPeaceWith(remainingDefender.owner)) {
+				if (HasHostileCombatDefender(newLoc)) {
 					this.facingDirection = this.facingDirection.Reversed();
 					return true;
 				}
@@ -669,7 +678,8 @@ public partial class MapUnit {
 
 	// Whether the tile still holds a combat unit hostile to this unit that is able to defend against it.
 	private bool HasHostileCombatDefender(Tile tile) {
-		return tile.unitsOnTile.Any(u => u.IsCombatUnit() && !u.owner.IsAtPeaceWith(owner) && u.CanDefendAgainst(this));
+		return tile.unitsOnTile.Any(u => !u.IsLoaded() && u.IsCombatUnit() && u.CanDefendAgainst(this)
+			&& (!u.owner.IsAtPeaceWith(owner) || CanFightWithoutWar(u)));
 	}
 
 	/// <summary>

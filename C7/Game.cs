@@ -2006,7 +2006,7 @@ public partial class Game : Node {
 			Input.SetCustomMouseCursor(null);
 	}
 
-	private void ResolveMovement(GotoInfo info) {
+	private void ResolveMovement(GotoInfo info, MapUnit attacker = null, ID defenderId = null) {
 		if (info == null) {
 			return;
 		}
@@ -2038,9 +2038,14 @@ public partial class Game : Node {
 				GotoInfo stashed = info;
 				this.MaybeDeclareWar(stashed.requiresWarDeclarationOnPlayer, () => {
 					stashed.requiresWarDeclarationOnPlayer = null;
-					this.ResolveMovement(stashed);
+					this.ResolveMovement(stashed, attacker, defenderId);
 					this.SetGotoMode(false);
 				});
+			} else if (defenderId != null) {
+				new ActionToEngineMsg(async () => {
+					if (EngineStorage.gameData.GetUnit(attacker.id) == attacker && attacker.owner == controller)
+						await attacker.AttackSelected(info.destinationTile, defenderId);
+				}).send();
 			} else {
 				new MsgSetUnitPath(CurrentlySelectedUnit.id, info.path).send();
 			}

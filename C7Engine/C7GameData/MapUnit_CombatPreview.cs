@@ -35,11 +35,13 @@ public partial class MapUnit {
 
 	// Chance to defeat or drive off the first defender, not to take the
 	// square. Retreat replaces a fatal hit, so it never changes the winner.
-	public AttackPreview PreviewAttack(Tile target) {
+	public AttackPreview PreviewAttack(Tile target, ID defenderId = null) {
 		var intent = AttackIntentAt(target);
 		if (intent == Intent.Disabled) return null;
 		var visible = target.UnitsVisibleTo(owner);
-		var defender = target.FindTopDefender(this, visible);
+		var defender = defenderId == null ? target.FindTopDefender(this, visible)
+			: StealthTargets(target).FirstOrDefault(u => u.id == defenderId);
+		if (defender == null) return null;
 		if (defender == NONE || !defender.IsCombatUnit())
 			return new AttackPreview(defender, null);
 

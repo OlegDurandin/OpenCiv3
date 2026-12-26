@@ -238,6 +238,7 @@ public partial class Game {
 		var move = gotoInfo;
 		var mission = bombardInfo;
 		var group = orderGroup;
+		var attacker = orderUnit;
 		bool valid = TouchOrderValid();
 		if (move?.intent is Intent.Fight or Intent.WarDeclaration)
 			valid = valid && orderUnit.AttackIntentAt(target) == move.intent;
@@ -245,8 +246,15 @@ public partial class Game {
 		if (!valid) return;
 		if (group != null && move?.destinationTile == target)
 			new MsgMoveGroup(controller, group, move.path).send();
-		else if (move?.destinationTile == target)
-			ResolveMovement(move);
+		else if (move?.destinationTile == target) {
+			var choices = move.intent is Intent.Fight or Intent.WarDeclaration ? attacker.StealthTargets(target) : [];
+			if (choices.Count > 0) {
+				var menu = new StealthMenu(this, attacker, move, choices);
+				menu.Open((GetViewport().GetVisibleRect().Size - menu.GetCombinedMinimumSize()) / 2);
+			} else {
+				ResolveMovement(move);
+			}
+		}
 		else if (mission?.Wing is { } wing && mission.Flight is { } flight && flight.Target == target) {
 			var summary = Tr("Used: {0}/{1} · Lost: {2}");
 			new ActionToEngineMsg(async () => {
@@ -315,6 +323,11 @@ public partial class Game {
 				ShowTouchOrder(Tr(CurrentlySelectedUnit.CanAttackThisTurn() ? "Cannot attack this target" : "Already attacked this turn"));
 				return;
 			}
+			if (CurrentlySelectedUnit.StealthTargets(tile).Count > 0) {
+				ShowTouchOrder(gotoInfo.intent == Intent.WarDeclaration ? Tr("Requires declaring war") : Tr("Stealth attack"),
+					Tr("Choose target"), tile);
+				return;
+			}
 			var (opponent, forecast) = FormatAttackPreview(preview, gotoInfo.intent == Intent.WarDeclaration);
 			ShowTouchOrder(forecast, Tr("Attack"), tile, opponent);
 			return;
@@ -325,6 +338,42 @@ public partial class Game {
 			_ => Tr("Move")
 		};
 		ShowTouchOrder(TrPlural("{0} turn", "{0} turns", gotoInfo.moveCost), action, tile);
+	}
+
+	private partial class StealthMenu : RightClickMenu {
+		public StealthMenu(Game game, MapUnit attacker, GotoInfo move, System.Collections.Generic.List<MapUnit> choices)
+				: base(game, pinActions: true) {
+			var group = new ButtonGroup();
+			ID chosen = null;
+			var bar = new HBoxContainer();
+			fixedActions.AddChild(bar);
+			var cancel = AddItem(Tr("Cancel"), CloseAndDelete, parent: bar);
+			var attack = AddItem(Tr("Attack"), () => {
+				CloseAndDelete();
+				if (chosen != null && game.CurrentState == GameState.PlayerTurn && game.CurrentlySelectedUnit == attacker
+						&& attacker.owner == game.controller && attacker.AttackIntentAt(move.destinationTile) == move.intent
+						&& attacker.StealthTargets(move.destinationTile).Any(u => u.id == chosen))
+					game.ResolveMovement(move, attacker, chosen);
+			}, parent: bar);
+			attack.Disabled = true;
+			foreach (var button in new[] { cancel, attack }) {
+				button.CustomMinimumSize = new Vector2(130, 48);
+				button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+				button.Alignment = HorizontalAlignment.Center;
+			}
+			foreach (var unit in choices) {
+				var preview = attacker.PreviewAttack(move.destinationTile, unit.id);
+				if (preview == null) continue;
+				var (name, forecast) = game.FormatAttackPreview(preview, false);
+				var row = AddItem(name + "\n" + forecast, () => {
+					chosen = unit.id;
+					attack.Disabled = false;
+				});
+				row.CustomMinimumSize = new Vector2(300, 58);
+				row.ToggleMode = true;
+				row.ButtonGroup = group;
+			}
+		}
 	}
 
 	private (string opponent, string forecast) FormatAttackPreview(AttackPreview preview, bool declareWar) {
