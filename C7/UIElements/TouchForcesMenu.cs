@@ -238,17 +238,45 @@ public partial class TouchForcesMenu : TouchListMenu {
 		var candidates = origin.unitsOnTile.Where(u => CanAdd(army, u)).ToArray();
 		var chosen = new HashSet<MapUnit>();
 
+		string Stats(MapUnit u) => TrFormat("Attack {0} · Defense {1} · Moves {2}",
+			u.unitType.attack, u.unitType.defense, u.MaxMovementPoints()) + "   ·   " + TrName(u.experienceLevel.displayName);
+		string Summary(MapUnit[] formation, int speed) => TrFormat("Places: {0}/{1} · Speed: {2} · HP: {3}",
+			formation.Length, capacity, speed, formation.Sum(u => u.hitPointsRemaining));
+
+		void Suggestions(int scroll) {
+			rows.Clear();
+			void Option(Priority priority, string label) {
+				var picks = Suggest(army, candidates, chosen, priority);
+				if (picks.Length == 0) return;
+				var formation = members.Concat(chosen).Concat(picks).ToArray();
+				int speed = MapUnit.FormationMovementPoints(formation);
+				string names = string.Join(", ", picks.Select(u => u.GetDisplayName()));
+				rows.Add(new($"{label}   ·   +{picks.Length}   {names}\n{Summary(formation, speed)}", () => {
+					chosen.UnionWith(picks);
+					Show(0);
+				}));
+			}
+			Option(Priority.Attack, Tr("Best attack"));
+			Option(Priority.Defense, Tr("Best defense"));
+			Option(Priority.Speed, Tr("Fastest units"));
+			Page(Tr("Suggest reinforcements") + "\n" + Tr("Keeps your picks. Review before adding."),
+				() => Show(scroll));
+		}
+
 		void Show(int scroll) {
 			rows.Clear();
-			foreach (var member in members) rows.Add(new(Tr("In army") + "   ·   " + Detail(member), Unit: member));
+			if (chosen.Count < free && chosen.Count < candidates.Length)
+				rows.Add(new(Tr("Suggest reinforcements") + "   ›", () => Suggestions(Offset), Heading: true));
+			if (chosen.Count > 0) rows.Add(new(Tr("Clear selection"), () => { chosen.Clear(); Show(0); }, Heading: true));
+			foreach (var member in members)
+				rows.Add(new(Tr("In army") + "   ·   " + Detail(member) + "\n" + Stats(member), Unit: member));
 			if (candidates.Length == 0) {
 				rows.Add(new(free <= 0 ? Tr("Army is full.") : army.IsLoaded() ? Tr("On board")
 					: origin.cityAtTile?.owner != owner ? Tr("Move to one of your cities.") : Tr("No available combat units here.")));
 			}
 			foreach (var unit in candidates) {
 				bool marked = chosen.Contains(unit);
-				string stats = $"{unit.unitType.attack}.{unit.unitType.defense}.{unit.MaxMovementPoints()}";
-				rows.Add(new((marked ? "✓  " : "○  ") + Detail(unit) + "\n      " + stats + "   ·   " + TrName(unit.experienceLevel.displayName),
+				rows.Add(new((marked ? "✓  " : "○  ") + Detail(unit) + "\n" + Stats(unit),
 					!marked && chosen.Count >= free ? null : () => {
 						if (!chosen.Add(unit)) chosen.Remove(unit);
 						Show(Offset);
@@ -257,18 +285,21 @@ public partial class TouchForcesMenu : TouchListMenu {
 			var added = candidates.Where(chosen.Contains).ToArray();
 			var formation = members.Concat(added).ToArray();
 			int speed = formation.Length == 0 ? army.MaxMovementPoints() : MapUnit.FormationMovementPoints(formation);
-			string title = army.GetDisplayName() + "   ·   " + Where(army) + "\n" + TrFormat("Places: {0}/{1} · Speed: {2} · HP: {3}", formation.Length, capacity,
-				speed, formation.Sum(u => u.hitPointsRemaining));
+			string name = army.GetDisplayName() + "   ·   " + Where(army);
+			if (members.Length > 0 && speed < army.MaxMovementPoints())
+				name = TrFormat("Army will slow down: {0} → {1}", army.MaxMovementPoints(), speed);
+			string title = name + "\n" + Summary(formation, speed);
 			Page(title, () => Armies(offset), Tr("Review"), added.Length == 0 ? null : () => {
 				int saved = Offset;
 				var player = owner;
 				int start = turn;
 				var orders = added.Select(u => new Recruit(u, u.unitType)).ToArray();
 				rows.Clear();
-				foreach (var unit in added) rows.Add(new("+  " + Detail(unit), Unit: unit));
 				string warning = army.unitType.actions.Contains(UnitAction.Unload)
 					? Tr("Add these units to the army?") : Tr("These units cannot leave the army.");
-				Page(title + "\n" + warning, () => Show(saved), Tr("Reinforce"), () => {
+				rows.Add(new(warning, Heading: true));
+				foreach (var unit in added) rows.Add(new("+  " + Detail(unit) + "\n" + Stats(unit), Unit: unit));
+				Page(title, () => Show(saved), Tr("Reinforce"), () => {
 					Submit(origin, TrFormat("Units added to army: {0}", orders.Length), data => {
 						if (!Reinforce(data, player, start, army, origin, members, orders)) return false;
 						new MsgUnitMoved(army).send();

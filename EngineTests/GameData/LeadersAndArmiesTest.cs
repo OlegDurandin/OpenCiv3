@@ -354,6 +354,32 @@ public class LeadersAndArmiesTest : IClassFixture<SaveGameFixture>, IDisposable 
 	}
 
 	[Fact]
+	public void TouchArmySuggestionsPreserveManualPicksAndOnlyPreviewEligibleRecruits() {
+		var city = Found(us, "Frontier");
+		var army = ArmyWith(city, "Horseman");
+		var tile = city.location;
+		var pick = Spawn(us, "Horseman", tile);
+		var fast = Spawn(us, "Horseman", tile);
+		var strong = Spawn(us, "Longbowman", tile);
+		var guard = Spawn(us, "Pikeman", tile);
+		var busy = Spawn(us, "Cavalry", tile);
+		busy.isAutomated = true;
+		MapUnit[] pool = [busy, Spawn(them, "Cavalry", tile), Spawn(us, "Worker", tile), pick, pick, fast, strong, guard];
+		var chosen = new System.Collections.Generic.HashSet<MapUnit> { pick };
+		MapUnit[] Suggest(TouchForces.Priority priority) => TouchForces.Suggest(army, pool, chosen, priority);
+		Assert.Same(strong, Assert.Single(Suggest(TouchForces.Priority.Attack)));
+		Assert.Same(guard, Assert.Single(Suggest(TouchForces.Priority.Defense)));
+		Assert.Same(fast, Assert.Single(Suggest(TouchForces.Priority.Speed)));
+		Assert.Single(chosen);
+		Assert.Single(army.ArmyMembers());
+		Assert.All(pool, u => Assert.False(u.IsLoaded()));
+		chosen.Add(fast);
+		Assert.Empty(Suggest(TouchForces.Priority.Attack));
+		chosen.Clear();
+		Assert.Equal(new[] { pick, fast }, Suggest(TouchForces.Priority.Speed));
+	}
+
+	[Fact]
 	public void TouchReinforcementIsAllOrNothingAndUsesTheSelectedArmy() {
 		var city = Found(us, "Frontier");
 		var tile = city.location;

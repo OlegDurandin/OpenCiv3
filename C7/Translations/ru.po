@@ -4775,3 +4775,21 @@ msgstr "Нет доступных групповых приказов."
 
 msgid "Units in current filter: {0}"
 msgstr "Юнитов в текущем фильтре: {0}"
+
+msgid "Best attack"
+msgstr "Лучшая атака"
+
+msgid "Best defense"
+msgstr "Лучшая защита"
+
+msgid "Fastest units"
+msgstr "Самые быстрые"
+
+msgid "Suggest reinforcements"
+msgstr "Подобрать пополнение"
+
+msgid "Keeps your picks. Review before adding."
+msgstr "Ваш выбор сохранится до подтверждения."
+
+msgid "Army will slow down: {0} → {1}"
+msgstr "Армия замедлится: {0} → {1}"

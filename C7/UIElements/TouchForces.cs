@@ -60,6 +60,25 @@ internal static class TouchForces {
 		&& unit.owner == army.owner && unit.hitPointsRemaining > 0 && unit.CanJoinArmy()
 		&& Available(unit) && unit.GetTransportsToBoard(army.location).Contains(army);
 
+	internal enum Priority { Attack, Defense, Speed }
+
+	// Preserve manual picks. Only suggest occupants for the remaining places.
+	internal static MapUnit[] Suggest(MapUnit army, IEnumerable<MapUnit> candidates, HashSet<MapUnit> chosen, Priority priority) {
+		int places = army.FreeCapacity() - chosen.Count;
+		if (places <= 0) return [];
+		return candidates.Distinct().Where(u => !chosen.Contains(u) && CanAdd(army, u))
+			.OrderByDescending(u => priority switch {
+				Priority.Attack => u.unitType.attack,
+				Priority.Defense => u.unitType.defense,
+				_ => u.MaxMovementPoints()
+			})
+			.ThenByDescending(u => u.MaxMovementPoints())
+			.ThenByDescending(u => u.hitPointsRemaining)
+			.ThenByDescending(u => u.unitType.attack)
+			.ThenByDescending(u => u.unitType.defense)
+			.Take(places).ToArray();
+	}
+
 	internal record Recruit(MapUnit Unit, UnitPrototype Type);
 
 	internal static bool Reinforce(GameData data, Player owner, int turn, MapUnit army, Tile origin,
