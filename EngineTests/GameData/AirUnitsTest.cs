@@ -276,10 +276,17 @@ public class AirUnitsTest : IClassFixture<SaveGameFixture> {
 		gameData.rules.BuildingDefensiveBonus = 0;
 		MapUnit bomber = Spawn(human, "F-15", HumanCityTile());
 		await bomber.Bombard(city.location, precision: true);
+		Assert.False(bomber.hasAttackedThisTurn);
+		human.knownTechs.Add(gameData.techs.First(t => t.CivilopediaEntry == "TECH_Smart_Weapons").id);
+		await bomber.Bombard(city.location, precision: true);
 		Assert.True(bomber.hasAttackedThisTurn);
 		Assert.Equal(2, city.residents.Count);
 		Assert.Equal(buildings, city.constructed_buildings.Count);
-		await Spawn(human, "Catapult", HumanCityTile()).Bombard(city.location);
+		var distant = Spawn(human, "Catapult", HumanCityTile());
+		await distant.Bombard(city.location);
+		Assert.False(distant.hasAttackedThisTurn);
+		Assert.Equal(2, city.residents.Count);
+		await Spawn(human, "Catapult", city.location.neighbors.Values.First(t => t.IsLand())).Bombard(city.location);
 		Assert.Single(city.residents);
 	}
 

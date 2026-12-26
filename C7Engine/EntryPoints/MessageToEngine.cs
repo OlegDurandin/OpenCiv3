@@ -86,22 +86,25 @@ namespace C7Engine {
 	}
 
 	public class MsgBombard : MessageToEngine {
-		private ID unitID;
-		private readonly int tileX;
-		private readonly int tileY;
+		private readonly ID unitID, ownerID, victimID;
+		private readonly MapUnit.BombardTarget kind;
+		private readonly int tileX, tileY;
 
-
-		public MsgBombard(ID unitID, Tile tile) {
-			this.unitID = unitID;
-			this.tileX = tile.XCoordinate;
-			this.tileY = tile.YCoordinate;
+		public MsgBombard(MapUnit unit, Tile tile, MapUnit.BombardTarget kind) {
+			unitID = unit.id;
+			ownerID = unit.owner.id;
+			victimID = unit.BombardVictim(tile, kind)?.id;
+			this.kind = kind;
+			tileX = tile.XCoordinate;
+			tileY = tile.YCoordinate;
 		}
 
 		public override async void process() {
 			MapUnit unit = EngineStorage.gameData.GetUnit(unitID);
 			Tile tile = EngineStorage.gameData.map.tileAt(tileX, tileY);
-			if (unit == null || tile == null || !unit.movementPoints.canMove || !unit.CanBombardTile(tile)) return;
-
+			if (unit == null || unit.owner.id != ownerID || !unit.movementPoints.canMove
+					|| !unit.CanBombardTile(tile, out var current) || current != kind
+					|| unit.BombardVictim(tile, current)?.id != victimID) return;
 			await unit.Bombard(tile);
 		}
 	}

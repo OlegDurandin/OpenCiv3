@@ -34,6 +34,7 @@ namespace C7GameData {
 		/// <returns></returns>
 		public bool CanBombardTile(Tile tile, out BombardTarget bombardTarget) {
 			bombardTarget = BombardTarget.None;
+			if (!Tile.IsTileValid(tile)) return false;
 
 			if (unitType.nuclearWeapon) {
 				if (!CanNukeTile(tile))
@@ -65,18 +66,31 @@ namespace C7GameData {
 
 			MapUnit target = tile.FindTopDefenderForBombard(this);
 			if (target != NONE && target.owner != owner) {
+				// One confirmation cannot authorize hitting a different nation's
+				// fortifications or garrison on a mixed scenario square.
+				if (tile.HasCity() && tile.cityAtTile.owner != target.owner) return false;
 				if (EngineStorage.gameData.AreInLockedPeace(owner, target.owner)) return false;
 				bombardTarget = BombardTarget.Unit;
 			} else if (tile.HasCity()) {
 				// City roads are never the target of an attack on a town.
 				bombardTarget = BombardTarget.City;
 			} else if (PillageTarget(tile) != null) {
-				if (tile.OwningPlayer() is Player holder && EngineStorage.gameData.AreInLockedPeace(owner, holder))
-					return false;
+				if (BombardVictim(tile, BombardTarget.Improvement) is Player holder
+						&& EngineStorage.gameData.AreInLockedPeace(owner, holder)) return false;
 				bombardTarget = BombardTarget.Improvement;
 			}
 			return bombardTarget != BombardTarget.None;
 		}
+
+		// Targeting and execution must agree about whom the strike affects.
+		// Installations outside cultural borders have an independent owner.
+		public Player BombardVictim(Tile tile, BombardTarget kind) => kind switch {
+			BombardTarget.City => tile.cityAtTile?.owner,
+			BombardTarget.Unit => tile.FindTopDefenderForBombard(this) is MapUnit unit && unit != NONE ? unit.owner : null,
+			BombardTarget.Improvement => tile.OwningPlayer()
+				?? (tile.HoldingsOwner() is ID id ? EngineStorage.gameData.GetPlayer(id) : null),
+			_ => null,
+		};
 
 		public async Task Bombard(Tile tile, bool precision = false) {
 			if (unitType.nuclearWeapon) {
@@ -86,20 +100,17 @@ namespace C7GameData {
 				return;
 			}
 
-			MapUnit target = tile.FindTopDefenderForBombard(this);
+			// The UI can preview a future declaration of war. Execution, including
+			// AI missions, requires a legal target and an actual state of war.
+			if (!movementPoints.canMove || !CanBombardTile(tile, out var kind)) return;
+			if (precision ? !CanPrecisionBombTile(tile) : !HasBombardAbility()) return;
+			bool hasForeignCity = tile.HasCity();
+			bool hasTargetUnit = kind == BombardTarget.Unit;
+			MapUnit target = hasTargetUnit ? tile.FindTopDefenderForBombard(this) : NONE;
+			Player victim = hasTargetUnit ? target.owner : BombardVictim(tile, kind);
+			if (victim != null && victim != owner && owner.IsAtPeaceWith(victim)) return;
 
-			var hasTargetUnit = target != NONE && target.owner != owner;
-			var hasForeignCity = tile.HasCity() && tile.cityAtTile.owner != owner;
-			var hasTileImprovements = !tile.HasCity() && PillageTarget(tile) != null;
-
-			if (!(hasTargetUnit || hasTileImprovements || hasForeignCity))
-				return; // Nothing to bombard
-
-			if (!CanAttackThisTurn())
-				return;
 			hasAttackedThisTurn = true;
-
-			Player victim = hasForeignCity ? tile.cityAtTile.owner : hasTargetUnit ? target.owner : tile.OwningPlayer();
 			Treaties.OnAttack(owner, victim, tile, EngineStorage.gameData);
 
 			// A plane flies to the target and may be met on the way (see
