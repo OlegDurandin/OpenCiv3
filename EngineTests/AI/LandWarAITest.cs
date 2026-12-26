@@ -47,6 +47,137 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	}
 
 	[Fact]
+	public void BesiegedCapitalCanUseStoredShieldsButKeepsItsWonder() {
+		War();
+		var city = CityInteractions.BuildCity(target, ai, "Capital");
+		Spawn(enemy, "Warrior", front);
+		ai.tileKnowledge.activeTiles.Add(front);
+		var warrior = game.unitPrototypes.First(p => p.name == "Warrior");
+		int shields = ai.ShieldCost(warrior);
+		city.SetStoredShields(shields);
+		var wonder = game.Buildings.First(b => b.IsGreatWonder());
+		city.SetItemBeingProduced(wonder);
+		GarrisonAI.ExpediteDefense(ai, game);
+		Assert.Same(wonder, city.itemBeingProduced);
+		city.SetItemBeingProduced(game.Buildings.First(b => b.name == "Granary"));
+		GarrisonAI.ExpediteDefense(ai, game);
+		Assert.True(city.itemBeingProduced is UnitPrototype u && u.defense > 0);
+		Assert.Equal(1, city.TurnsUntilProductionFinished());
+		Assert.Equal(shields, city.shieldsStored);
+	}
+
+	[Fact]
+	public void SiegeRushUsesSurplusGoldAndNeverSacrificesCitizens() {
+		War();
+		var city = CityInteractions.BuildCity(target, ai, "Capital");
+		var guard = game.unitPrototypes.First(p => p.name == "Spearman");
+		ai.knownTechs.Add(guard.requiredTech.id);
+		ai.government.allUnitsFree = false;
+		ai.government.freeUnitsPerTown = 0;
+		ai.government.unitCost = 2;
+		game.gameDifficulty.UnitSupportBonusForEachSettlement = 0;
+		game.gameDifficulty.AdditionalFreeUnitSupport = 0;
+		city.SetItemBeingProduced(guard);
+		city.SetStoredShields(1);
+		Spawn(enemy, "Warrior", front);
+		ai.tileKnowledge.activeTiles.Add(front);
+		ai.gold = 10000;
+		ai.government.hurryingType = Government.HurryProductionType.ForcedLabor;
+		GarrisonAI.ExpediteDefense(ai, game);
+		Assert.Equal(1, city.shieldsStored);
+		ai.government.hurryingType = Government.HurryProductionType.PaidLabor;
+		int cost = city.GetHurryProductionDetails().goldCost;
+		Assert.True(cost > 0);
+		ai.gold = cost;
+		GarrisonAI.ExpediteDefense(ai, game);
+		Assert.Equal(cost, ai.gold);
+		ai.gold = 10000;
+		ai.tileKnowledge.activeTiles.Remove(front);
+		GarrisonAI.ExpediteDefense(ai, game);
+		Assert.Equal(10000, ai.gold);
+		ai.tileKnowledge.activeTiles.Add(front);
+		GarrisonAI.ExpediteDefense(ai, game);
+		Assert.Equal(10000 - cost, ai.gold);
+		Assert.Equal(ai.ShieldCost(guard), city.shieldsStored);
+		Assert.Single(city.residents);
+	}
+
+	[Fact]
+	public async Task CapitalGetsTheOnlyReserveBeforeALargerBorderRaid() {
+		War();
+		CityInteractions.BuildCity(target, ai, "Capital");
+		var border = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities());
+		CityInteractions.BuildCity(border, ai, "Border");
+		Spawn(ai, "Spearman", target);
+		Spawn(ai, "Spearman", border);
+		var reserve = Spawn(ai, "Spearman", front);
+		var small = target.neighbors.Values.First(t => t.DistanceTo(border) > 2);
+		var large = border.neighbors.Values.First(t => t.DistanceTo(target) > 2);
+		Spawn(enemy, "Warrior", small);
+		Spawn(enemy, "Warrior", large);
+		Spawn(enemy, "Warrior", large);
+		ai.tileKnowledge.activeTiles.UnionWith([small, large]);
+		await LandWarAI.Execute(ai);
+		Assert.Same(target, reserve.location);
+	}
+
+	[Fact]
+	public async Task ReliefChoosesTroopsThatCanArriveThisTurn() {
+		War();
+		var plains = game.terrainTypes.First(t => t.Key == "plains");
+		foreach (var tile in target.GetTilesWithinRankDistance(3)) {
+			tile.baseTerrainType = tile.overlayTerrainType = plains;
+			tile.overlays.Clear();
+			ai.tileKnowledge.knownTiles.Add(tile);
+		}
+		CityInteractions.BuildCity(target, ai, "Capital");
+		Spawn(ai, "Spearman", target);
+		var rear = front.neighbors.Values.First(t => t.DistanceTo(target) == 2);
+		var far = rear.neighbors.Values.First(t => t.DistanceTo(target) == 3 && t.RankDistanceTo(target) == 3);
+		var slow = Spawn(ai, "Spearman", rear);
+		var fast = Spawn(ai, "Horseman", far);
+		fast.unitType.movement = 4;
+		fast.movementPoints.reset(4);
+		var raid = target.neighbors.Values.First(t => t.DistanceTo(rear) > 2);
+		Spawn(enemy, "Warrior", raid);
+		ai.tileKnowledge.activeTiles.Add(raid);
+		await LandWarAI.Execute(ai);
+		Assert.Same(target, fast.location);
+		Assert.Same(rear, slow.location);
+	}
+
+	[Fact]
+	public async Task IsolatedHealthyScoutEscapesTwoStrongerAttackers() {
+		War();
+		game.healRateInNeutralField = 1;
+		var scout = Spawn(ai, "Warrior", target);
+		Spawn(enemy, "Swordsman", front);
+		Spawn(enemy, "Swordsman", front);
+		ai.tileKnowledge.knownTiles.UnionWith(target.neighbors.Values);
+		ai.tileKnowledge.activeTiles.Add(front);
+		await LandWarAI.Execute(ai);
+		Assert.True(scout.location.DistanceTo(front) > 1);
+		Assert.False(scout.hasAttackedThisTurn);
+	}
+
+	[Fact]
+	public void VisibleCapitalSiegeReopensNegotiationsWithThatOpponent() {
+		War();
+		CityInteractions.BuildCity(target, ai, "Capital");
+		ai.playerRelationships[enemy.id].startedCurrentWar = true;
+		Spawn(enemy, "Swordsman", front);
+		var rear = target.neighbors.Values.First(t => t.DistanceTo(front) == 2);
+		for (int i = 0; i < 4; i++) Spawn(ai, "Spearman", rear);
+		ai.tileKnowledge.activeTiles.Remove(front);
+		Assert.Null(PeaceTalks.Price(ai, enemy, game));
+		ai.tileKnowledge.activeTiles.Add(front);
+		Assert.True(PeaceTalks.Price(ai, enemy, game) < 0);
+		Spawn(ai, "Spearman", target);
+		Spawn(ai, "Spearman", target);
+		Assert.Null(PeaceTalks.Price(ai, enemy, game));
+	}
+
+	[Fact]
 	public void ExposedEmptyCapitalPrioritizesALocalDefender() {
 		War();
 		var capital = CityInteractions.BuildCity(target, ai, "Capital");

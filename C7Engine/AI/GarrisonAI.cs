@@ -21,6 +21,47 @@ internal static class GarrisonAI {
 			&& t.unitsOnTile.Count > 0 && city.owner.tileKnowledge.isActiveTile(t)
 			&& t.unitsOnTile.Any(u => u.owner != city.owner && u.CanAttack() && u.IsVisibleTo(city.owner)));
 
+	// Under direct attack, prefer a defender ready for the next turn.
+	// Keep queued orders, wonders, and population intact.
+	internal static void ExpediteDefense(Player player, GameData game) {
+		if (player.isHuman || player.isBarbarians || player.government.transitionType) return;
+		bool Defender(UnitPrototype type) => type.IsLandUnit() && type.defense > 0 && type.populationCost == 0
+			&& !type.isSettler && !type.isWorker && !type.isArmy && !type.isLeader && !type.isKing;
+		int recruits = 0;
+		foreach (var city in player.cities.OrderByDescending(c => c.IsCapital())) {
+			if (city.isInCivilDisorder || city.ResisterCount() > 0 || city.Governor != GovernorFocus.Manual
+					|| city.ProductionQueue.Count != 0 || city.location.unitsOnTile.Count(u => Guard(u, player)) > 1)
+				continue;
+			var invader = city.location.neighbors.Values.Where(t => player.tileKnowledge.isActiveTile(t))
+				.SelectMany(t => t.UnitsVisibleTo(player)).FirstOrDefault(u => u.owner != player
+					&& PlayerRelationship.AtWar(player, u.owner) && u.IsLandUnit() && !u.IsLoaded()
+					&& u.CanAttack() && !u.unitType.immobile && !city.location.IsImpassableTo(u.unitType));
+			if (invader == null) continue;
+			if (city.itemBeingProduced is not UnitPrototype type || !Defender(type)) {
+				if (city.shieldsStored > 0 && city.itemBeingProduced is Building b && !b.IsGreatWonder()
+						&& !b.isSmallWonder && b.spaceshipPart == null && city.TurnsUntilProductionFinished() > 1
+						&& (city.IsCapital() || player.cities.Count <= 3)) {
+					var immediate = city.ListProductionOptions(game).OfType<UnitPrototype>()
+						.Where(u => Defender(u) && city.TurnsToProduce(u) == 1).MaxBy(u => u.defense);
+					if (immediate != null) city.SetItemBeingProduced(immediate);
+				}
+				continue;
+			}
+			if (player.government.hurryingType != Government.HurryProductionType.PaidLabor
+					|| city.TurnsUntilProductionFinished() <= 1 || !type.CanProduce(city, city.GetAccessibleResources(game))
+					|| (!city.IsCapital() && player.cities.Count > 3
+						&& player.CompareMilitaryStrengthTo(invader.owner) == Player.MilitaryStrength.StrongTo))
+				continue;
+			// Keep ten turns of deficit coverage and the next army payment.
+			int cost = city.GetHurryProductionDetails().goldCost;
+			int payroll = player.TotalUnitsAllowedUnitsAndSupportCostRaw(player.government, recruits + 1).Item3;
+			long surplus = player.gold - payroll + 10L * Math.Min(0, player.CalculateGoldPerTurn());
+			if (cost <= 0 || cost > surplus) continue;
+			city.HurryProduction();
+			recruits++;
+		}
+	}
+
 	// At peace the normal defense planner leaves fortified units asleep.
 	// Assign one reserve to each empty town after campaign and naval orders.
 	internal static void Reinforce(Player player, HashSet<MapUnit> assigned) {
