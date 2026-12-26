@@ -89,6 +89,7 @@ public partial class UnitButtons : VBoxContainer {
 		AddNewButton(specializedControls, C7Action.UnitBuildColony);
 		AddNewButton(specializedControls, C7Action.UnitBuildCity);
 		AddNewButton(specializedControls, C7Action.UnitJoinCity);
+		AddNewButton(specializedControls, C7Action.UnitSacrifice);
 
 		SetUpTerraformButtons();
 

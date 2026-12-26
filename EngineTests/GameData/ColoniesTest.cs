@@ -43,6 +43,31 @@ public class ColoniesTest : IClassFixture<SaveGameFixture>, System.IDisposable {
 		return unit;
 	}
 
+	[Fact]
+	public void SacrificeRequiresCaptiveTechAndUnchangedConfirmation() {
+		var city = CityInteractions.BuildCity(gameData.map.tiles.First(t => IsFree(t) && t.IsAllowCities()), human, "Port");
+		var worker = Spawn(human, "Worker", city.location);
+		var tech = gameData.techs.First();
+		human.knownTechs.Remove(tech.id);
+		tech.PermitsSacrifice = true;
+		worker.unitType.actions.Add(UnitAction.Sacrifice);
+		Assert.Equal(0, Sacrifice.Culture(worker));
+		worker.nationality = rival.civilization;
+		Assert.Equal(0, Sacrifice.Culture(worker));
+		human.knownTechs.Add(tech.id);
+		Assert.Contains(UnitAction.Sacrifice, worker.GetAvailableActions());
+		Assert.Equal(20, Sacrifice.Culture(worker));
+		city.AddBuilding(new Building(new SaveBuilding { name = "Altar", flags = { SaveBuilding.Flag.DoublesSacrifice } }, gameData));
+		Assert.False(Sacrifice.Execute(worker, city, 20));
+		Assert.Equal(40, Sacrifice.Culture(worker));
+		int before = city.GetCulture();
+		Assert.True(Sacrifice.Execute(worker, city, 40));
+		Assert.False(Sacrifice.Execute(worker, city, 40));
+		Assert.Equal(before + 40, city.GetCulture());
+		Assert.DoesNotContain(worker, human.units);
+		Assert.DoesNotContain(worker, city.location.unitsOnTile);
+	}
+
 	private static bool IsFree(Tile t) => Tile.IsTileValid(t) && t.IsLand() && !t.HasCity() && t.unitsOnTile.Count == 0;
 
 	// Our city, and a square of free colony land four squares from it with a

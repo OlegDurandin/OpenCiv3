@@ -1600,6 +1600,11 @@ public partial class Game : Node {
 			new MsgSetFortification(CurrentlySelectedUnit.id, true).send();
 		}
 
+		if (currentAction == C7Action.UnitSacrifice) {
+			ConfirmSacrifice(CurrentlySelectedUnit);
+			return;
+		}
+
 		if (currentAction == C7Action.UnitDisband) {
 			new MsgDisbandUnitConfirmation(CurrentlySelectedUnit).send();
 		}

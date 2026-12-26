@@ -25,6 +25,7 @@ namespace C7GameData.Save {
 			RevealsWorldMap,
 			EnablesPrecisionBombing,
 			CannotBeTraded,
+			PermitsSacrifice,
 		}
 
 		public ID id;
@@ -76,6 +77,7 @@ namespace C7GameData.Save {
 				RevealsWorldMap = this.flags.Contains(Flag.RevealsWorldMap),
 				EnablesPrecisionBombing = this.flags.Contains(Flag.EnablesPrecisionBombing),
 				CannotBeTraded = this.flags.Contains(Flag.CannotBeTraded),
+				PermitsSacrifice = this.flags.Contains(Flag.PermitsSacrifice),
 				EraCivilopediaName = this.EraCivilopediaName,
 				SmallIconPath = this.SmallIconPath,
 				X = this.X,

@@ -88,8 +88,8 @@
 | Satellites | RevealsWorldMap. Отделить знание рельефа от видимости текущих перемещений противника |
 | Sanitation, Recycling | DisablesDiseases и EnablesRecycling. Проверить болезни местности и эффекты переработки отдельно от доступности больницы и центра переработки |
 | Smart Weapons | В `MapUnit_Air.cs:144` уже есть проверка ключа TECH_Smart_Weapons. Проверить сценарий, где флаг EnablesPrecisionBombing перенесён другой технологии |
-| Fall of Rome, Middle Ages, Age of Discovery, WWII | CannotBeTraded. Проверить торговлю особыми знаниями в обе стороны, включая встречное предложение и действия ИИ |
-| The Three Sisters, Mesoamerica, Age of Discovery | PermitsSacrifice. Проверить, кто может выполнить действие, какой пленный расходуется, сколько получает город и что записано после загрузки |
+| Fall of Rome, Middle Ages, Age of Discovery, WWII | CannotBeTraded. Проверено число запрещённых технологий в BIQ. Проверка при исполнении сделки блокирует весь обмен в обе стороны до перевода золота. Проверены встречное предложение, запрос цены и повторная отправка. |
+| The Three Sisters, Mesoamerica, Age of Discovery | PermitsSacrifice. В каждом BIQ найдены одна разрешающая технология и один тип юнита с действием Sacrifice. В своём городе игрок подтверждает расход пленного. Город получает удвоенную базовую стоимость в щитах, действующий алтарь ещё раз удваивает результат. По справке редактора проверен эффект алтаря, базовый множитель взят из [CivWiki](https://civ-wiki.de/wiki/Einsatz_des_Sacrifice-Flags_%28Civ3%29). |
 
 ## 3. Кампании и победа
 
