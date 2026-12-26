@@ -657,6 +657,27 @@ namespace C7GameData {
 			return Math.Max(0, result);
 		}
 
+		// Editing a plan can reorder or drop future steps, never start a new
+		// project or put a technology before one of its prerequisites.
+		public bool CanReviseResearchQueue(IReadOnlyList<Tech> plan) {
+			if (plan.Count == 0 || ResearchQueue.Count == 0 || plan[0] != ResearchQueue.Peek()
+					|| plan[0].id != currentlyResearchedTech) return false;
+			var remaining = ResearchQueue.ToHashSet();
+			var available = new HashSet<ID>(knownTechs);
+			foreach (var tech in plan) {
+				if (!remaining.Remove(tech) || !tech.Prerequisites.All(t => available.Contains(t.id))
+						|| !available.Add(tech.id)) return false;
+			}
+			return true;
+		}
+
+		public bool TryReviseResearchQueue(IReadOnlyList<Tech> original, IReadOnlyList<Tech> plan) {
+			if (!ResearchQueue.SequenceEqual(original) || !CanReviseResearchQueue(plan)) return false;
+			// SetCurrentlyResearchedTech would reset beakers and elapsed turns.
+			ResearchQueue = new Queue<Tech>(plan);
+			return true;
+		}
+
 		// Get a fresh research queue that overrides any current or previous queues.
 		// This queue is being reversed in the end, to provide the actual queue
 		// that the player would go through

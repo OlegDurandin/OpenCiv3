@@ -29,6 +29,49 @@ public class FreeTechTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void EditingFutureResearchPreservesProgressAndFreeAdvances() {
+		Player player = HumanPlayer();
+		var steps = gameData.techs.Where(t => t.Prerequisites.Count == 0).Take(3).ToArray();
+		player.SetCurrentlyResearchedTech(steps[0].id);
+		foreach (var tech in steps) player.AddTechItemToResearchQueue(tech);
+		player.beakers = 45;
+		player.turnsResearched = 3;
+		player.freeTechsRemaining = 1;
+
+		Assert.True(player.TryReviseResearchQueue(steps, [steps[0], steps[2], steps[1]]));
+		Assert.Equal(new[] { steps[0], steps[2], steps[1] }, player.ResearchQueue);
+		Assert.True(player.TryReviseResearchQueue(player.ResearchQueue.ToArray(), [steps[0], steps[1]]));
+		Assert.Equal(new[] { steps[0], steps[1] }, player.ResearchQueue);
+		Assert.Equal(steps[0].id, player.currentlyResearchedTech);
+		Assert.Equal(45, player.beakers);
+		Assert.Equal(3, player.turnsResearched);
+		Assert.Equal(1, player.freeTechsRemaining);
+	}
+
+	[Fact]
+	public void ResearchEditsRejectBrokenDependenciesAndStaleOrInventedSteps() {
+		Player player = HumanPlayer();
+		var steps = gameData.techs.Where(t => t.Prerequisites.Count == 0).Take(4).ToArray();
+		Tech first = steps[0], required = steps[1], goal = steps[2], extra = steps[3];
+		goal.Prerequisites.Add(required);
+		player.SetCurrentlyResearchedTech(first.id);
+		Tech[] original = [first, required, goal];
+		foreach (var tech in original) player.AddTechItemToResearchQueue(tech);
+
+		Assert.False(player.TryReviseResearchQueue(original, []));
+		Assert.False(player.TryReviseResearchQueue(original, [required, goal]));
+		Assert.False(player.TryReviseResearchQueue(original, [first, goal]));
+		Assert.False(player.TryReviseResearchQueue(original, [first, goal, required]));
+		Assert.False(player.TryReviseResearchQueue(original, [first, extra]));
+		Assert.False(player.TryReviseResearchQueue(original, [first, required, required]));
+		Assert.Equal(original, player.ResearchQueue);
+		player.AddTechItemToResearchQueue(extra);
+		Assert.False(player.TryReviseResearchQueue(original, [first]));
+		Assert.Equal(original.Append(extra), player.ResearchQueue);
+		Assert.True(player.TryReviseResearchQueue(player.ResearchQueue.ToArray(), [first, required, goal]));
+	}
+
+	[Fact]
 	public void SettingResearchDoesNotSpendAFreeTech() {
 		Player player = HumanPlayer();
 		player.freeTechsRemaining = 1;
