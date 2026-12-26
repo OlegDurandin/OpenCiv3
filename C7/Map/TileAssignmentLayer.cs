@@ -20,6 +20,8 @@ public class TileAssignmentLayer : LooseLayer {
 
 	public City city = null;
 	private HashSet<Tile> workableTiles;
+	internal bool ShowFreeTiles;
+	internal Tile PreviewTile;
 
 	public override void onBeginDraw(LooseView looseView, GameData gameData) {
 		if (city == null) {
@@ -50,8 +52,14 @@ public class TileAssignmentLayer : LooseLayer {
 			}
 		}
 
-		// Only draw yields for our citizens.
-		if (CleanMapSettings.IsHiding(CleanMapToggle.HideFoodShieldIcons)
+		// While choosing a workplace, reveal the yields of eligible free tiles
+		// without temporarily assigning a citizen or changing the clean map setting.
+		bool free = ShowFreeTiles && tile != city.location && workableTiles.Contains(tile) && tile.personWorkingTile == null;
+		if (free) {
+			bool selected = tile == PreviewTile;
+			DrawSquare(looseView, tileCenter, new Color("173a27"), selected ? 6 : 4, 116, 56);
+			DrawSquare(looseView, tileCenter, new Color(selected ? "ffda67" : "55ffb0"), selected ? 4 : 2, 116, 56);
+		} else if (CleanMapSettings.IsHiding(CleanMapToggle.HideFoodShieldIcons)
 			|| (tile.personWorkingTile?.city != city && tile.cityAtTile != city)) {
 			return;
 		}

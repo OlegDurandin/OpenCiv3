@@ -4727,3 +4727,15 @@ msgstr "Производство"
 
 msgid "No city alerts"
 msgstr "Во всех городах спокойно"
+
+msgid "Choose on map"
+msgstr "Выбрать на карте"
+
+msgid "Assign"
+msgstr "Назначить"
+
+msgid "Tap a green tile to preview its yields."
+msgstr "Нажмите на зелёную клетку, чтобы узнать, что она даёт."
+
+msgid "Current job · {0}"
+msgstr "Сейчас · {0}"

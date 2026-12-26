@@ -46,7 +46,6 @@ public partial class CityScreen {
 
 	private void PreviewResident(Tile tile) {
 		if (!Tile.IsTileValid(tile)) tile = resident.From;
-		var city = resident.City;
 		var source = resident.From;
 		bool valid = resident.Allows(mapView.game.controller, tile);
 		transferHint.AddThemeColorOverride("font_color", new Color("362311"));
@@ -60,14 +59,7 @@ public partial class CityScreen {
 			transferHint.Text = tile == source ? Tr("Drag to a free tile to reassign this citizen.") : Tr("Cannot work this tile. Release to cancel.");
 			return;
 		}
-		string Change(int before, int after) => $"{before} → {after}";
-		int food = source.FoodYield(city).yield;
-		int nextFood = tile.FoodYield(city).yield;
-		bool deficit = city.FoodGrowthPerTurn() + nextFood - food < 0;
-		if (deficit) transferHint.AddThemeColorOverride("font_color", new Color("922d16"));
-		transferHint.Text = (deficit ? Tr("Starving!") + "    " : "") + TrFormat("Food: {0}", Change(food, nextFood))
-			+ "    " + TrFormat("Shields: {0}", Change(source.ProductionYield(city).yield, tile.ProductionYield(city).yield))
-			+ "    " + TrFormat("Commerce: {0}", Change(source.CommerceYield(city).yield, tile.CommerceYield(city).yield));
+		ShowTileComparison(transferHint, resident, tile);
 	}
 
 	private void EndResidentHold() {
@@ -80,6 +72,96 @@ public partial class CityScreen {
 	private void CancelCityGesture() {
 		gesture.Cancel();
 		EndResidentHold();
+		CloseTilePicker();
+	}
+
+	private TouchCitizen picking;
+	private Panel pickerBar;
+	private Label pickerInfo;
+	private Button assignTile;
+
+	private void PickOnMap(TouchCitizen choice) {
+		if (!CanManageCity(choice.City) || productionMenu.Visible) return;
+		CancelCityGesture();
+		if (pickerBar == null) {
+			pickerBar = new Panel { Position = new(12, 439), Size = new(1000, 62) };
+			var style = new StyleBoxFlat { BgColor = new("fff1cd"), BorderColor = new("796337") };
+			style.SetBorderWidthAll(2);
+			pickerBar.AddThemeStyleboxOverride("panel", style);
+			background.AddChild(pickerBar);
+			pickerInfo = new Label {
+				Position = new(14, 4), Size = new(662, 54), VerticalAlignment = VerticalAlignment.Center,
+				AutowrapMode = TextServer.AutowrapMode.WordSmart, ClipText = true
+			};
+			pickerInfo.AddThemeFontSizeOverride("font_size", 16);
+			pickerBar.AddChild(pickerInfo);
+			Button Command(string text, int x) {
+				var button = new Button { Position = new(x, 7), Size = new(150, 48), Text = text, FocusMode = FocusModeEnum.None };
+				pickerBar.AddChild(button);
+				return button;
+			}
+			Command(Tr("Cancel"), 684).Pressed += CancelCityGesture;
+			assignTile = Command(Tr("Assign"), 842);
+			assignTile.Pressed += AssignPickedTile;
+		}
+		picking = choice;
+		portraitStrip.Hide();
+		pickerBar.Show();
+		tileAssignmentLayer.ShowFreeTiles = true;
+		PreviewPickedTile(null);
+	}
+
+	private void PreviewPickedTile(Tile tile) {
+		bool valid = picking.Allows(mapView.game.controller, tile);
+		assignTile.Disabled = !valid;
+		tileAssignmentLayer.PreviewTile = valid ? tile : null;
+		mapView.InvalidateCity();
+		pickerInfo.AddThemeColorOverride("font_color", new("392610"));
+		if (!valid) {
+			pickerInfo.Text = TrName(picking.Resident.citizenType.SingularName) + "  ·  " + Tr("Tap a green tile to preview its yields.");
+			return;
+		}
+		ShowTileComparison(pickerInfo, picking, tile);
+	}
+
+	private void ShowTileComparison(Label hint, TouchCitizen choice, Tile tile) {
+		var city = choice.City;
+		var source = choice.From;
+		bool working = Tile.IsTileValid(source);
+		string Change(int before, int after) => working ? $"{before} → {after}" : after.ToString();
+		int food = working ? source.FoodYield(city).yield : 0;
+		int nextFood = tile.FoodYield(city).yield;
+		bool deficit = city.FoodGrowthPerTurn() + nextFood - food < 0;
+		if (deficit) hint.AddThemeColorOverride("font_color", new("922d16"));
+		hint.Text = (working ? "" : TrFormat("Current job · {0}", TrName(choice.Resident.citizenType.SingularName)) + "\n")
+			+ (deficit ? Tr("Starving!") + "   " : "") + TrFormat("Food: {0}", Change(food, nextFood))
+			+ "    " + TrFormat("Shields: {0}", Change(working ? source.ProductionYield(city).yield : 0, tile.ProductionYield(city).yield))
+			+ "    " + TrFormat("Commerce: {0}", Change(working ? source.CommerceYield(city).yield : 0, tile.CommerceYield(city).yield));
+	}
+
+	private void AssignPickedTile() {
+		if (picking == null || gesture.Finger >= 0 || !CanManageCity(picking.City)) return;
+		EngineStorage.ReadGameData(data => {
+			var city = picking.City;
+			if (!picking.Move(data, mapView.game.controller, tileAssignmentLayer.PreviewTile)) {
+				PreviewPickedTile(null);
+				return;
+			}
+			CancelCityGesture();
+			RefreshCity(data, city);
+		});
+	}
+
+	internal bool CloseTilePicker() {
+		if (picking == null) return false;
+		gesture.Cancel();
+		picking = null;
+		pickerBar.Hide();
+		portraitStrip.Show();
+		tileAssignmentLayer.ShowFreeTiles = false;
+		tileAssignmentLayer.PreviewTile = null;
+		mapView.InvalidateCity();
+		return true;
 	}
 
 	private ScrollContainer portraitStrip;
@@ -136,11 +218,11 @@ public partial class CityScreen {
 	}
 
 	private void OpenCitizen(City city, CityResident person) {
-		if (cityMenu != null || garrisonMenu != null || !CanCommandGarrison(city) || !city.residents.Contains(person)) return;
+		if (cityMenu != null || garrisonMenu != null || !CanManageCity(city) || !city.residents.Contains(person)) return;
 		CancelCityGesture();
 		CloseProductionMenu();
-		cityMenu = new CitizenMenu(mapView.game, city, person, apply => {
-			if (!CanCommandGarrison(city)) return;
+		cityMenu = new CitizenMenu(mapView.game, city, person, PickOnMap, apply => {
+			if (!CanManageCity(city)) return;
 			EngineStorage.ReadGameData(data => {
 				if (apply(data)) RefreshCity(data, city);
 			});
@@ -150,7 +232,7 @@ public partial class CityScreen {
 	}
 
 	private partial class CitizenMenu : RightClickMenu {
-		internal CitizenMenu(Game game, City city, CityResident person,
+		internal CitizenMenu(Game game, City city, CityResident person, System.Action<TouchCitizen> pick,
 				System.Action<System.Func<GameData, bool>> commit) : base(game, pinActions: true) {
 			var owner = game.controller;
 			var choice = new TouchCitizen(city, person, person.tileWorked);
@@ -186,6 +268,11 @@ public partial class CityScreen {
 				if (city.FoodGrowthPerTurn() - choice.From.FoodYield(city).yield < 0)
 					Row(Tr("Changing to a specialist will cause a food deficit.")).AddThemeColorOverride("font_disabled_color", new("982610"));
 			}
+			var tiles = city.GetWorkableTiles().Where(t => t.personWorkingTile == null).ToList();
+			if (tiles.Count != 0) Row(Tr("Choose on map") + "  ›", () => {
+				CloseAndDelete();
+				pick(choice);
+			});
 			foreach (var type in owner.GetKnownSpecialists(EngineStorage.gameData)) {
 				var effects = new List<string>();
 				if (type.Research != 0) effects.Add(TrFormat("Science +{0}", type.Research));
@@ -200,10 +287,8 @@ public partial class CityScreen {
 			if (person.IsLaborer) return;
 			AddTreeSeparator();
 			Row(Tr("Work a free tile"));
-			var tiles = city.GetWorkableTiles().Where(t => t.personWorkingTile == null)
-				.OrderByDescending(t => t.FoodYield(city).yield).ThenByDescending(t => t.ProductionYield(city).yield).ToList();
 			if (tiles.Count == 0) Row(Tr("No free tiles"));
-			foreach (var tile in tiles)
+			foreach (var tile in tiles.OrderByDescending(t => t.FoodYield(city).yield).ThenByDescending(t => t.ProductionYield(city).yield))
 				Row($"({tile.XCoordinate}, {tile.YCoordinate})   {Yield(tile)}", () => Select(data => choice.Move(data, owner, tile)));
 		}
 	}

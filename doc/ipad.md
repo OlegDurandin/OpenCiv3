@@ -111,7 +111,7 @@ Open **Air orders** in a stack with ready aircraft. Pick a mission and tap aircr
 
 In negotiations tap gold on either side to enter or edit a payment. Clear and apply to remove it. Per-turn amounts show the full commitment. Compare offers keeps a snapshot of incoming terms or the first bid before a counteroffer. Save terms replaces the snapshot for this negotiation. Restoring it never sends an offer.
 
-Tap a portrait in the city screen to see the resident's nationality and job. Choose an available specialist by name to switch directly. A red warning indicates a food deficit. To put a specialist back to work, select a free tile by its coordinates and yields. Swipe the portraits sideways in a large city.
+Tap a portrait in the city screen to see the resident's nationality and job. Choose an available specialist by name to switch directly. A red warning indicates a food deficit. Tap **Choose on map** to move this resident or put a specialist back to work. Free tiles have green outlines. Tap one to see its yields and compare it with the current tile. The selection turns gold. Only **Assign** moves the resident. **Cancel** keeps their job and the governor setting. Specialists can also choose a free tile from the list of coordinates and yields. Swipe the portraits sideways in a large city.
 
 In the city screen, hold a worked tile for about a third of a second. Drag to a free tile to compare food, production and commerce. A food deficit is flagged in red. Release on the highlighted tile to move that particular resident and switch to manual assignment. Release over the source, an occupied tile or outside the map to cancel. A quick horizontal swipe still switches cities.
 

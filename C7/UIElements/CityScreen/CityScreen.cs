@@ -241,7 +241,8 @@ public partial class CityScreen : Control {
 		// The original 1024 x 768 artwork leaves this band open for the map.
 		return local.X >= 0 && local.X < background.Size.X && local.Y >= 94 && local.Y < 508
 			&& !(productionMenu.Visible && productionMenu.GetGlobalRect().HasPoint(point))
-			&& !(portraitStrip?.GetGlobalRect().HasPoint(point) ?? false)
+			&& !(portraitStrip?.Visible == true && portraitStrip.GetGlobalRect().HasPoint(point))
+			&& !(pickerBar?.Visible == true && pickerBar.GetGlobalRect().HasPoint(point))
 			&& !popHeads.Any(head => head.GetGlobalRect().HasPoint(point));
 	}
 
@@ -269,7 +270,7 @@ public partial class CityScreen : Control {
 				} else {
 					if (!InCityMap(p)) return;
 					gesture.Begin(touch.Index, new(p.X, p.Y));
-					BeginResidentHold(p);
+					if (picking == null) BeginResidentHold(p);
 				}
 			} else {
 				if (gesture.Finger != touch.Index) return;
@@ -286,8 +287,8 @@ public partial class CityScreen : Control {
 					case CityGesture.Command.Tap:
 						HandleMapTap(new(gesture.Start.X, gesture.Start.Y));
 						break;
-					case CityGesture.Command.Next when !productionMenu.Visible: SwitchToNextCity(); break;
-					case CityGesture.Command.Previous when !productionMenu.Visible: SwitchToPreviousCity(); break;
+					case CityGesture.Command.Next when picking == null && !productionMenu.Visible: SwitchToNextCity(); break;
+					case CityGesture.Command.Previous when picking == null && !productionMenu.Visible: SwitchToPreviousCity(); break;
 				}
 			}
 		}
@@ -307,7 +308,8 @@ public partial class CityScreen : Control {
 		EngineStorage.ReadGameData(game => {
 			City city = tileAssignmentLayer.city;
 			Tile tile = mapView.tileOnScreenAt(game.map, point);
-			if (city.TryAssignCitizen(game, mapView.game.controller, tile)) RefreshCity(game, city);
+			if (picking != null) PreviewPickedTile(tile);
+			else if (city.TryAssignCitizen(game, mapView.game.controller, tile)) RefreshCity(game, city);
 		});
 	}
 
@@ -533,14 +535,14 @@ public partial class CityScreen : Control {
 	private IEnumerable<MapUnit> GarrisonUnits(City city) =>
 		city.location.UnitsVisibleTo(mapView.game.controller).Where(u => u.owner == city.owner && !u.IsLoaded() && u.hitPointsRemaining > 0);
 
-	private bool CanCommandGarrison(City city) {
+	private bool CanManageCity(City city) {
 		var game = mapView.game;
 		return city != null && IsVisibleInTree() && city == tileAssignmentLayer.city && city.owner == game.controller
 			&& city.location.cityAtTile == city && game.CurrentState == Game.GameState.PlayerTurn && !game.HasOtherModal();
 	}
 
 	private void OpenGarrison(City city, MapUnit unit = null) {
-		if (garrisonMenu != null || !CanCommandGarrison(city)) return;
+		if (garrisonMenu != null || !CanManageCity(city)) return;
 		var units = GarrisonUnits(city).ToList();
 		if (units.Count == 0 || (unit != null && !units.Contains(unit))) return;
 		if (unit != null && unit.CanBeActive() && !unit.IsOnSentry) {
@@ -556,7 +558,7 @@ public partial class CityScreen : Control {
 		CancelCityGesture();
 		CloseProductionMenu();
 		garrisonMenu = new TouchUnitMenu(mapView.game, city.location, unit == null ? units : [unit], () => {
-			if (!CanCommandGarrison(city)) return false;
+			if (!CanManageCity(city)) return false;
 			ReturnToReport = null;
 			Hide();
 			mapView.centerCameraOnTile(city.location);
@@ -988,6 +990,7 @@ public partial class CityScreen : Control {
 	public void ShowProductionMenu() {
 		// A second finger can release the portrait after the overview opens.
 		if (productionButton.Disabled || (TouchUI.Enabled && mapView.game.HasOtherModal())) return;
+		if (picking != null) CancelCityGesture();
 		productionMenu.Show();
 	}
 

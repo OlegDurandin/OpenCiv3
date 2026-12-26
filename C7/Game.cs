@@ -1703,7 +1703,7 @@ public partial class Game : Node {
 		}
 
 		if (currentAction == C7Action.Escape && cityScreen.Visible) {
-			if (!cityScreen.CloseProductionMenu()) cityScreen.Hide();
+			if (!cityScreen.CloseTilePicker() && !cityScreen.CloseProductionMenu()) cityScreen.Hide();
 			return;
 		}
 
