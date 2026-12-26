@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using C7Engine;
 using C7Engine.AI;
 using C7Engine.AI.StrategicAI;
+using C7Engine.AI.UnitAI;
 using C7GameData;
 using C7GameData.Save;
 using EngineTests.Utils;
@@ -188,6 +189,99 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.Same(galley, Order());
 		inland.continent = port.continent;
 		Assert.Null(Order());
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task OverseasTreasureReachesGoalOnceAfterReload(bool reverse) {
+		OpenIsland();
+		CityInteractions.BuildCity(beach, ai, "Colony");
+		game.victoryConditions.CaptureTheFlag = !reverse;
+		game.victoryConditions.ReverseCaptureTheFlag = reverse;
+		game.rules.CaptureAnyFlag = true;
+		game.rules.FlagGold = 200;
+		if (reverse)
+			port.overlays.Add(game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
+		var carrier = Spawn(ai, "Warrior", beach);
+		var treasure = Spawn(ai, "Worker", beach);
+		treasure.unitType.flags.Add(SaveUnitPrototype.Flag.FlagUnit);
+		ScenarioFlags.DoTurn(game);
+		Assert.NotNull(carrier.flagOrigin);
+		Assert.False(LandWarAI.CanMobilize(carrier));
+		var ship = Spawn(ai, "Galley", beach);
+		await Orders();
+		Assert.True(carrier.IsLoadedIn(ship));
+		Assert.True(ship.location.IsWater());
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(game.luaBehaviorEngine);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var owner = loaded.GetPlayer(ai.id);
+		int gold = owner.gold;
+		var escort = loaded.GetUnit(carrier.id);
+		for (int turn = 0; turn < 4; turn++) {
+			TurnHandling.InitTurnData(owner);
+			await NavalWarAI.Execute(owner, new());
+		}
+		Assert.Equal(port.XCoordinate, escort.location.XCoordinate);
+		Assert.False(escort.IsLoaded());
+		Assert.Null(escort.flagOrigin);
+		Assert.Equal(gold + 200, owner.gold);
+		Assert.Equal(1000, owner.victoryPoints);
+	}
+
+	[Fact]
+	public async Task TreasureBypassesAnIsolatedDockAndFinishesOverland() {
+		OpenIsland();
+		CityInteractions.BuildCity(beach, ai, "Colony");
+		var isolated = game.map.tileAt(channel.XCoordinate + 10, channel.YCoordinate);
+		var goal = game.map.tileAt(port.XCoordinate - 2, port.YCoordinate);
+		foreach (var tile in new[] { target, isolated, goal }) {
+			tile.baseTerrainType = tile.overlayTerrainType = beach.baseTerrainType;
+			tile.continent = tile == goal ? port.continent : beach.continent;
+			ai.tileKnowledge.AddTileToKnown(tile, false);
+		}
+		CityInteractions.BuildCity(isolated, ai, "Other coast");
+		game.victoryConditions.ReverseCaptureTheFlag = true;
+		game.rules.FlagGold = 75;
+		goal.overlays.Add(game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
+		var carrier = Spawn(ai, "Warrior", isolated);
+		carrier.flagOrigin = new FlagOrigin("Treasure", ai.id, new TileLocation(isolated));
+		var ship = Spawn(ai, "Galley", beach);
+		ai.tileKnowledge.knownTiles.RemoveWhere(t => t.YCoordinate != channel.YCoordinate);
+		int gold = ai.gold;
+		for (int turn = 0; turn < 8 && carrier.location != port; turn++)
+			await Orders();
+		Assert.Same(port, ship.location);
+		Assert.Same(port, carrier.location);
+		Assert.False(carrier.IsLoaded());
+		Assert.NotNull(carrier.flagOrigin);
+		Assert.Equal(gold, ai.gold);
+		carrier.OnBeginTurn();
+		C7GameData.UnitAI plan = VictoryLocationAI.Deliver(carrier, game);
+		Assert.NotNull(plan);
+		await plan.PlayTurn(ai, carrier);
+		Assert.Same(goal, carrier.location);
+		Assert.Null(carrier.flagOrigin);
+		Assert.Equal(gold + 75, ai.gold);
+	}
+
+	[Fact]
+	public async Task TreasureWaitsForAChartedSeaLaneAndAnEmptyShip() {
+		OpenIsland();
+		CityInteractions.BuildCity(beach, ai, "Colony");
+		game.victoryConditions.CaptureTheFlag = true;
+		var carrier = Spawn(ai, "Warrior", beach);
+		carrier.flagOrigin = new FlagOrigin("Treasure", ai.id, new TileLocation(beach));
+		var ship = Spawn(ai, "Galley", port);
+		ai.tileKnowledge.knownTiles.RemoveWhere(t => t.XCoordinate == channel.XCoordinate);
+		await Orders();
+		Assert.False(carrier.IsLoaded());
+		Assert.Same(port, ship.location);
+		ai.tileKnowledge.AddTileToKnown(channel, false);
+		await Orders();
+		Assert.NotSame(port, ship.location);
+		await Orders();
+		Assert.True(carrier.IsLoadedIn(ship));
 	}
 
 	[Fact]

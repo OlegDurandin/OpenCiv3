@@ -12,6 +12,11 @@ public static class ScenarioFlags {
 	internal static bool Enabled(GameData game) =>
 		game.victoryConditions is { CaptureTheFlag: true } or { ReverseCaptureTheFlag: true };
 
+	internal static System.Collections.Generic.IEnumerable<Tile> KnownGoals(GameData game, Player player) =>
+		game.victoryConditions.ReverseCaptureTheFlag
+			? VictoryPoints.Locations(game).Where(t => player.tileKnowledge.knownTiles.Contains(t))
+			: player.cities.Where(c => c.IsCapital()).Select(c => c.location);
+
 	internal static void Surrender(MapUnit flag, Player captor) {
 		flag.flagOrigin ??= new(flag.unitType.name, flag.owner.id, new(flag.location));
 		flag.ChangeOwner(captor);

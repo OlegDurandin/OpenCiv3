@@ -84,6 +84,8 @@ internal sealed partial class NavalWarAI {
 		if (ships.Count == 0 && launching == null) return;
 		bool war = IsInAnyWar(player, EngineStorage.gameData.players);
 		var plan = new NavalWarAI(player, assigned);
+		if (ScenarioFlags.Enabled(EngineStorage.gameData))
+			await plan.DeliverTreasure(ships, EngineStorage.gameData);
 		if (!war && player.campaign == null) {
 			await plan.DispatchSettlers(ships);
 		}

@@ -30,9 +30,7 @@ namespace C7Engine.AI.UnitAI {
 		internal static VictoryLocationAI Deliver(MapUnit unit, GameData game) {
 			if (unit.flagOrigin == null || unit.unitType.isFlag || unit.IsLoaded()) return null;
 			var player = unit.owner;
-			var goals = game.victoryConditions.ReverseCaptureTheFlag
-				? VictoryPoints.Locations(game).Where(t => player.tileKnowledge.knownTiles.Contains(t))
-				: player.cities.Where(c => c.IsCapital()).Select(c => c.location);
+			var goals = ScenarioFlags.KnownGoals(game, player);
 			var algorithm = PathingAlgorithmChooser.GetAlgorithm(unit);
 			foreach (var target in goals.OrderBy(t => t.DistanceTo(unit.location))) {
 				if (target == unit.location || !unit.CanEnter(target) || HeldByFriend(player, target)) continue;
