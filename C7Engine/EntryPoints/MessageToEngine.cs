@@ -153,10 +153,7 @@ namespace C7Engine {
 	}
 
 	public class MsgLoadToTransport : MessageToEngine {
-		private ILogger log = Log.ForContext<MsgLoadToTransport>();
-
-		private ID unitID;
-		private ID transportUnitId;
+		private readonly ID unitID, transportUnitId;
 
 		public MsgLoadToTransport(ID unitID, ID transportUnitId = null) {
 			this.unitID = unitID;
@@ -164,24 +161,15 @@ namespace C7Engine {
 		}
 
 		public override void process() {
-			MapUnit unit = EngineStorage.gameData.GetUnit(unitID);
-			if (transportUnitId != null) {
-				var transportUnit = EngineStorage.gameData.GetUnit(transportUnitId);
-
-				if (transportUnit.IsFull()) {
-					log.Error("Transport unit {transport} is full. Can't load unit {unit}.",
-						transportUnit.id, unit.id);
-					return;
-				}
-				if (transportUnit.owner != unit.owner) {
-					log.Error("Transport unit {transport} and loading unit {unit} have different owners.",
-						transportUnit.id, unit.id);
-					return;
-				}
-
-				unit.BoardTransport(transportUnit);
-			} else
-				unit.TryBoardingTransportOnTile(unit.location);
+			var unit = EngineStorage.gameData.GetUnit(unitID);
+			if (unit == null || unit.IsLoaded() || !Tile.IsTileValid(unit.location)) return;
+			// A choice made in the UI can be stale. Apply the same restrictions
+			// as the picker, and never substitute a different ship.
+			var candidates = unit.GetTransportsToBoard(unit.location);
+			var transport = transportUnitId == null ? candidates.FirstOrDefault()
+				: candidates.Find(t => t.id == transportUnitId);
+			if (transport != null && transport.location == unit.location)
+				unit.BoardTransport(transport);
 		}
 	}
 
@@ -193,15 +181,14 @@ namespace C7Engine {
 		}
 
 		public override void process() {
-			// TODO: more selective unload, let human player choose
 			MapUnit transportUnit = EngineStorage.gameData.GetUnit(transportUnitId);
+			if (transportUnit == null || !transportUnit.CanUnloadHere()) return;
 			foreach (MapUnit unit in transportUnit.location.unitsOnTile) {
 				if (unit.loadedOnUnitId == transportUnit.id) {
 					unit.UnboardTransport(transportUnit);
 				}
 			}
-			new
-				MsgTransportUnloaded(transportUnit).send();
+			new MsgTransportUnloaded(transportUnit).send();
 		}
 	}
 

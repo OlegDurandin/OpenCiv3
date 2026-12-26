@@ -95,6 +95,41 @@ public class TransportSelectionTest : IDisposable {
 	}
 
 	[Fact]
+	public void MissingMovedOrIncompatibleTransportDoesNotLoadOrSubstitute() {
+		var soldier = AddUnit(Soldier());
+		var moved = AddUnit(Boat("Galley", 2));
+		var carrier = AddUnit(Boat("Carrier", 4));
+		carrier.unitType.canCarryAircraft = true;
+		AddUnit(Boat("Other ship", 4));
+		var pending = new MsgLoadToTransport(soldier.id, moved.id);
+		tile.unitsOnTile.Remove(moved);
+		moved.location = new Tile(ID.FromString("tile-2"));
+		pending.process();
+		Assert.False(soldier.IsLoaded());
+		new MsgLoadToTransport(soldier.id, carrier.id).process();
+		Assert.False(soldier.IsLoaded());
+		gameData.mapUnits.Remove(moved);
+		pending.process();
+		Assert.False(soldier.IsLoaded());
+	}
+
+	[Fact]
+	public void AStaleOrderCannotUnloadAtSeaOrReassignAPassenger() {
+		var first = AddUnit(Boat("Galley", 2));
+		var second = AddUnit(Boat("Galley", 2));
+		var soldier = AddUnit(Soldier());
+		soldier.BoardTransport(first);
+		new MsgLoadToTransport(soldier.id, second.id).process();
+		Assert.True(soldier.IsLoadedIn(first));
+		new MsgUnloadTransport(first.id).process();
+		Assert.True(soldier.IsLoadedIn(first));
+		tile.baseTerrainType = new TerrainType { Key = "grassland" };
+		tile.cityAtTile = new City(tile, owner, "Port", ID.FromString("city-1"));
+		new MsgUnloadTransport(first.id).process();
+		Assert.False(soldier.IsLoaded());
+	}
+
+	[Fact]
 	public void OneTransport_IsUsedWithoutAsking() {
 		MapUnit galley = AddUnit(Boat("Galley", 2));
 		MapUnit warrior = AddUnit(Soldier());

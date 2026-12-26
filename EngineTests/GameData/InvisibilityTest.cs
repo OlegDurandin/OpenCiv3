@@ -62,6 +62,31 @@ public class InvisibilityTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public async System.Threading.Tasks.Task ArmyAndAllItsMembersSailTogetherAndOccupySeparateBerths() {
+		var (port, sea, _) = FindOpenWater();
+		var small = Spawn(ai, "Caravel", port);
+		var ship = Spawn(ai, "Galleon", port);
+		var army = Spawn(ai, "Army", port);
+		var troops = Enumerable.Range(0, 3).Select(_ => Spawn(ai, "Warrior", port)).ToArray();
+		foreach (var troop in troops) troop.BoardTransport(army);
+		Assert.Equal(4, army.TransportSlots());
+		Assert.DoesNotContain(small, army.GetTransportsToBoard(port));
+		Assert.Contains(ship, army.GetTransportsToBoard(port));
+		new MsgLoadToTransport(army.id, ship.id).process();
+		Assert.True(ship.IsFull());
+		Assert.True(await ship.Move(port.DirectionTo(sea)));
+		Assert.True(army.IsLoadedIn(ship));
+		Assert.Same(sea, army.location);
+		Assert.Equal(troops, army.ArmyMembers());
+		Assert.All(troops, member => {
+			Assert.Same(sea, member.location);
+			Assert.DoesNotContain(member, port.unitsOnTile);
+			Assert.True(member.IsInArmy());
+		});
+		Assert.Equal(0, ship.FreeCapacity());
+	}
+
+	[Fact]
 	public void SubmarinesAreHiddenFromOtherPlayers() {
 		(Tile subTile, Tile adjacent, _) = FindOpenWater();
 		MapUnit sub = Spawn(barbarians, "Submarine", subTile);
