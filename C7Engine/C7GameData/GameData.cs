@@ -359,6 +359,11 @@ namespace C7GameData {
 		}
 
 		private void CivDestructionCallback(Player player) {
+			if (!player.isBarbarians) {
+				foreach (var rival in players.Where(p => p.mobilized && PlayerRelationship.AtWar(p, player)))
+					rival.mobilized = false;
+			}
+			player.mobilized = false;
 			// Mark player as defeated, so when we start removing units,
 			// we don't have to check each time if the civ is destroyed
 			player.defeated = true;

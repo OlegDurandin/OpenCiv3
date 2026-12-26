@@ -1069,6 +1069,19 @@ public partial class Game {
 		));
 	}
 
+	private void ConfirmMobilization() {
+		var player = controller;
+		if (!player.CanMobilizeEconomy()) return;
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new ConfirmPopUp(player.id, Tr("Domestic Advisor"),
+				Tr("Mobilize for war? Military units gain extra shields. Culture is halved and civilian construction is restricted until you sign peace or an enemy is defeated."),
+				Advisor.Domestic, Mood.Surprised, Tr("Mobilize"), Tr("Cancel"),
+				() => new ActionToEngineMsg(() => {
+					if (EngineStorage.gameData.GetPlayer(player.id) == player && player.MobilizeEconomy())
+						new MsgUpdateUiAfterDomesticChange().send();
+				}).send(), hSize: 540)));
+	}
+
 	private void ConfirmSacrifice(MapUnit captive) {
 		int culture = Sacrifice.Culture(captive);
 		if (culture <= 0 || captive.owner != controller) return;

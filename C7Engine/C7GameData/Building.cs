@@ -284,6 +284,10 @@ namespace C7GameData {
 		}
 
 		public bool CanProduce(City city, HashSet<Resource> accessibleResources) {
+			// Existing projects can finish. A queued order must qualify when it starts.
+			if (city.owner.mobilized && city.itemBeingProduced != this && spaceshipPart == null
+					&& !dataSource.traits.Contains(Civilization.Trait.Militaristic)) return false;
+
 			if (!city.owner.HasRequiredTechnology(this)) {
 				return false;
 			}

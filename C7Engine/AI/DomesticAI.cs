@@ -202,6 +202,19 @@ internal static class DomesticAI {
 		return best;
 	}
 
+	// Only commit to a war economy for a real invasion, not a distant war.
+	internal static void ConsiderMobilization(Player player, GameData game) {
+		if (player.isHuman || !player.CanMobilizeEconomy() || !PlayerRelationship.IsInAnyWar(player, game.players)
+				|| !player.cities.Any(c => c.itemBeingProduced is UnitPrototype { ReceivesMobilizationBonus: true }))
+			return;
+		if (VictoryPlan.Evaluate(player, game).Aim is VictoryAim.Culture or VictoryAim.Space) return;
+		if (player.cities.Any(c => c.location.GetTilesWithinRankDistance(2).Any(t =>
+				Tile.IsTileValid(t) && player.tileKnowledge.isActiveTile(t) && t.unitsOnTile.Any(u =>
+					!u.owner.isBarbarians && PlayerRelationship.AtWar(player, u.owner) && u.IsVisibleTo(player)
+					&& u.IsLandUnit() && !u.IsLoaded() && u.CanAttack()))))
+			player.MobilizeEconomy();
+	}
+
 	internal static void FinishRevolution(Player player, GameData game) {
 		if (!player.government.transitionType || game.turn < player.inAnarchyUntilTurn)
 			return;

@@ -4467,3 +4467,15 @@ msgstr "Принести в жертву"
 
 msgid "Sacrifice {0} in {1} for {2} culture?"
 msgstr "Принести в жертву пленного «{0}» в городе {1}? Город получит {2} очков культуры."
+
+msgid "Mobilize"
+msgstr "Мобилизация"
+
+msgid "War economy"
+msgstr "Военная экономика"
+
+msgid "Economy"
+msgstr "Экономика"
+
+msgid "Mobilize for war? Military units gain extra shields. Culture is halved and civilian construction is restricted until you sign peace or an enemy is defeated."
+msgstr "Объявить мобилизацию? Боевые части получат дополнительные щиты. Прирост культуры сократится вдвое, а гражданское строительство будет ограничено до заключения мира или разгрома противника."

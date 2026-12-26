@@ -43,6 +43,10 @@ public partial class DomesticAdvisor : Control {
 
 	TextureRect advisorHead = new();
 	Label DialogBoxAdvise = new();
+	private readonly Button mobilization = new();
+	public sealed class ConfirmMobilization(Player player) : MessageToUI {
+		public readonly Player ruler = player;
+	}
 
 	// The Y position of the two sliders.
 	private int scienceSliderY = 84;
@@ -79,6 +83,11 @@ public partial class DomesticAdvisor : Control {
 		DialogBoxAdvise.Text = Tr("You are running OpenCiv3!");
 		DialogBoxAdvise.SetPosition(new Vector2(815, 119));
 		background.AddChild(DialogBoxAdvise);
+
+		mobilization.Position = new Vector2(813, 163);
+		mobilization.Size = new Vector2(195, 46);
+		mobilization.Pressed += () => new ConfirmMobilization(playerController).send();
+		background.AddChild(mobilization);
 
 		TextureLoader.SetButtonTextures(close, "ui.exit");
 		close.Pressed += () => {
@@ -222,6 +231,10 @@ public partial class DomesticAdvisor : Control {
 			luxurySliderLabel.Text = $"{luxuryRate * 10}%";
 
 			governmentLabel.Text = TrName(playerController.government.name);
+			mobilization.Visible = playerController.mobilized || playerController.CanMobilizeEconomy();
+			mobilization.Disabled = playerController.mobilized;
+			mobilization.Text = playerController.mobilized ? Tr("War economy") : Tr("Mobilize");
+			DialogBoxAdvise.Text = mobilization.Visible ? Tr("Economy") : Tr("You are running OpenCiv3!");
 			scienceStatus.Text = AdvisorUtils.SummarizeScience(playerController, gameData);
 			treasury.Text = TrFormat("Treasury: {0}", playerController.gold);
 

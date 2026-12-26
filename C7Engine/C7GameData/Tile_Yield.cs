@@ -136,13 +136,18 @@ public partial class Tile {
 
 		return Yield.CalculateForPlayer(this, yield, YieldType.Production, player);
 	}
-	public Yield ProductionYield(City city) {
+	public Yield ProductionYield(City city) => ProductionYield(city, city.itemBeingProduced);
+
+	internal Yield ProductionYield(City city, IProducible project) {
 		int yield = BaseProductionYield(city.owner);
 		if (city.owner.IsInGA && yield >= 1) {
 			yield += EngineStorage.gameData.rules.GoldenAgeBonuses.Shields;
 		}
 
-		return Yield.CalculateForCity(this, yield, YieldType.Production, city);
+		var output = Yield.CalculateForCity(this, yield, YieldType.Production, city);
+		if (city.owner.mobilized && output.yield > 0 && project is UnitPrototype { ReceivesMobilizationBonus: true })
+			output.bonus++;
+		return output;
 	}
 
 	// Commerce yield

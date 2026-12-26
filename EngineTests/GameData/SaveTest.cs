@@ -769,6 +769,8 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 				Assert.Single(gd.unitPrototypes.Where(u => !u.requiresSupport));
 			if (name == "5 Mesoamerica.biq")
 				Assert.Contains(gd.governments, g => !g.transitionType && g.requiresMaintenance == false);
+			if (name == "5 Mesoamerica.biq")
+				Assert.Equal("TECH_Blood_Cult", gd.techs.Single(t => t.EnablesMobilization).CivilopediaEntry);
 			if (name == "4 Middle Ages.biq") Assert.Equal(4, gd.techs.Count(t => t.CannotBeTraded));
 			if (name == "3 Fall of Rome.biq") Assert.Single(gd.techs.Where(t => t.CannotBeTraded));
 			if (name is "6 Age of Discovery.biq" or "9 WWII in the Pacific.biq")

@@ -70,6 +70,18 @@ public class SaveUpgradeTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(fixture.ruleset.Techs.Take(4).Where((_, i) => i != 2 || third >= 0).Select(t => t.id), target.Prerequisites);
 	}
 
+	[Fact]
+	public void StandardRevisionFifteenRestoresMobilizationButLeavesScenariosAlone() {
+		var old = fixture.saveGame.Clone();
+		old.RulesetRevision = 15;
+		Tech(old, "Nationalism").flags.Remove(SaveTech.Flag.EnablesMobilization);
+		old.ScenarioSearchPath = "Custom";
+		Assert.Same(old, SaveUpgrade.FromRuleset(old, fixture.ruleset));
+		old.ScenarioSearchPath = null;
+		var upgraded = SaveUpgrade.FromRuleset(old, fixture.ruleset);
+		Assert.Contains(SaveTech.Flag.EnablesMobilization, Tech(upgraded, "Nationalism").flags);
+	}
+
 	[Theory]
 	[InlineData(12)]
 	[InlineData(13)]

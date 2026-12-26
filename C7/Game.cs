@@ -687,6 +687,9 @@ public partial class Game : Node {
 			case MsgSelectTransport mSelT:
 				EmitSelectTransportSignal(mSelT);
 				break;
+			case DomesticAdvisor.ConfirmMobilization request:
+				if (request.ruler == controller) ConfirmMobilization();
+				break;
 			case MsgConfirmStartRevolution mSR:
 				EmitStartARevolutionSignal(mSR);
 				break;

@@ -24,6 +24,7 @@ namespace C7Engine {
 				return;
 			}
 			DomesticAI.FinishRevolution(player, gameData);
+			DomesticAI.ConsiderMobilization(player, gameData);
 
 			Stopwatch stopwatch = new Stopwatch();
 			stopwatch.Start();
