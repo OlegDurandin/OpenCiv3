@@ -96,7 +96,10 @@ namespace C7Engine {
 					// that a newly produced unit won't put a player over the
 					// unit support cap and cause them to lose gold unexpectedly.
 					AI.DomesticAI.CoverUnexpectedLoss(player, gameData);
-					player.DoPerTurnFinanceUpdates(gameData);
+				}
+
+				Player.SettleAllBudgets(gameData);
+				foreach (Player player in gameData.players) {
 					player.DoPerTurnScienceUpdates(gameData, player.LastSettlement?.Beakers);
 					WonderEffects.GreatLibrary(gameData, player);
 

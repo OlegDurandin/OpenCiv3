@@ -13690,6 +13690,9 @@
     {
       "name": "Economics",
       "civilopediaEntry": "TECH_Economics",
+      "flags": [
+        "doublesWealthProduction"
+      ],
       "eraCivilopediaName": "ERAS_Middle_Ages",
       "id": "tech-36",
       "cost": 56,

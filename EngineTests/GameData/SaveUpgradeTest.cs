@@ -22,6 +22,18 @@ public class SaveUpgradeTest : IClassFixture<SaveGameFixture> {
 	private static TerrainType Terrain(SaveGame save, string key) => save.TerrainTypes.Find(t => t.Key == key);
 
 	[Fact]
+	public void WealthBonusUpgradesStandardGamesOnly() {
+		var old = fixture.standaloneSaveGame.Clone();
+		old.RulesetRevision = 14;
+		Assert.True(Tech(old, "Economics").flags.Remove(SaveTech.Flag.DoublesWealthProduction));
+		var upgraded = SaveUpgrade.FromRuleset(old, fixture.standaloneSaveGame);
+		Assert.Contains(SaveTech.Flag.DoublesWealthProduction, Tech(upgraded, "Economics").flags);
+		old.ScenarioSearchPath = "";
+		Assert.Same(old, SaveUpgrade.FromRuleset(old, fixture.standaloneSaveGame));
+		Assert.DoesNotContain(SaveTech.Flag.DoublesWealthProduction, Tech(old, "Economics").flags);
+	}
+
+	[Fact]
 	public void StandaloneRetainsEveryAvailableUpgradeAndRestoresOldChains() {
 		SaveGame current = fixture.standaloneSaveGame;
 		var available = current.UnitPrototypes.Select(u => u.name).ToHashSet();

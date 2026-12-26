@@ -25,11 +25,13 @@ local function extra_commerce_calculation(context)
   local city = context.city
   
   local useful_shields = city.CurrentProductionYield().useful
+  if useful_shields <= 0 then return 0 end
   local known_techs = player.GetKnownTechs()
   local double_effect = any(known_techs, doubles_wealth_production)
   local ratio = double_effect and (rules().ShieldCostPerGold / 2) or rules().ShieldCostPerGold
   
-  return math.max(1, useful_shields / ratio)
+  if ratio <= 0 then return 0 end
+  return math.max(1, math.floor(useful_shields / ratio))
 end
 
 -- Any and all of the table values below should return an integer

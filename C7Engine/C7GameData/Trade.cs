@@ -198,17 +198,21 @@ public static class Trade {
 		var network = game.GetTradeNetwork();
 		if (network.Interrupted.Count == 0) return;
 		foreach (var (player, partner, shipment) in network.Interrupted) {
-			foreach (var (side, other) in new[] { (player, partner), (partner, player) }) {
-				if (!side.playerRelationships.TryGetValue(other.id, out var relation)) continue;
-				var ended = relation.multiTurnDeals.FindAll(d => d.supplyId == shipment.supplyId
-					&& d.turnStartDeal == shipment.turnStartDeal
-					&& (d.paysForResources || d.dealSubType is DealSubType.ResourcePerTurn or DealSubType.LuxuryPerTurn));
-				foreach (var item in ended) relation.multiTurnDeals.Remove(item);
-				if (side.isHuman && ended.Count > 0)
-					new MsgDealsEnded(side, other, ended).send();
-			}
+			EndSupply(player, partner, shipment);
 		}
 		game.InvalidateCachedTradeNetwork();
+	}
+
+	private static void EndSupply(Player player, Player partner, MultiTurnDeal shipment) {
+		foreach (var (side, other) in new[] { (player, partner), (partner, player) }) {
+			if (!side.playerRelationships.TryGetValue(other.id, out var relation)) continue;
+			var ended = relation.multiTurnDeals.FindAll(d => d.supplyId == shipment.supplyId
+				&& d.turnStartDeal == shipment.turnStartDeal
+				&& (d.paysForResources || d.dealSubType is DealSubType.ResourcePerTurn or DealSubType.LuxuryPerTurn));
+			foreach (var item in ended) relation.multiTurnDeals.Remove(item);
+			if (side.isHuman && ended.Count > 0)
+				new MsgDealsEnded(side, other, ended).send();
+		}
 	}
 
 	// Ends deals that have run their course, on both sides.
@@ -301,8 +305,11 @@ public static class Trade {
 			Player other = gameData.players.Find(p => p.id == otherId);
 			foreach (MultiTurnDeal deal in relationship.multiTurnDeals
 				.Where(d => d.dealSubType == DealSubType.GoldPerTurn && d.dealDetails == DealDetails.Outbound).ToList()) {
-				relationship.multiTurnDeals.Remove(deal);
-				if (other != null && other.playerRelationships.TryGetValue(payer.id, out PlayerRelationship theirs)) {
+				if (other != null && deal.paysForResources && deal.supplyId != 0) {
+					EndSupply(payer, other, deal);
+					gameData.InvalidateCachedTradeNetwork();
+				} else if (relationship.multiTurnDeals.Remove(deal) && other != null
+						&& other.playerRelationships.TryGetValue(payer.id, out PlayerRelationship theirs)) {
 					MultiTurnDeal counterpart = theirs.multiTurnDeals.FirstOrDefault(d => d.dealSubType == DealSubType.GoldPerTurn
 						&& d.dealDetails == DealDetails.Inbound && d.goldPerTurn == deal.goldPerTurn
 						&& d.paysForResources == deal.paysForResources && d.supplyId == deal.supplyId && d.turnStartDeal == deal.turnStartDeal);

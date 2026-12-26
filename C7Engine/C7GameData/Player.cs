@@ -468,7 +468,6 @@ namespace C7GameData {
 			return "";
 		}
 
-		[LuaMethod]
 		internal bool KnowsAdvance(Func<Tech, bool> effect) {
 			if (EngineStorage.gameData?.techs is not { } advances) return false;
 			foreach (Tech tech in advances) {
@@ -477,6 +476,7 @@ namespace C7GameData {
 			return false;
 		}
 
+		[LuaMethod]
 		public List<Tech> GetKnownTechs() {
 			return EngineStorage.gameData.techs.Where(x => this.knownTechs.Contains(x.id)).ToList();
 		}
@@ -869,6 +869,31 @@ namespace C7GameData {
 				budget = AggregateFlows();
 			}
 
+			SettleBudget(gameData, budget);
+		}
+
+		// Resolve defaults before crediting anyone. Losing one payment can
+		// make a second payer insolvent, so recompute after each round.
+		internal static void SettleAllBudgets(GameData gameData) {
+			var budgets = new Dictionary<Player, PlayerCommerceBreakdown>();
+			bool cancelled;
+			do {
+				cancelled = false;
+				foreach (Player player in gameData.players) {
+					if (player.isBarbarians) continue;
+					var budget = player.AggregateFlows();
+					budgets[player] = budget;
+					if (budget.toOtherCivs > 0 && player.gold + budget.Netflows() < 0) {
+						Trade.CancelGoldPerTurnDealsOf(player, gameData);
+						cancelled = true;
+					}
+				}
+			} while (cancelled);
+			foreach (var (player, budget) in budgets)
+				player.SettleBudget(gameData, budget);
+		}
+
+		private void SettleBudget(GameData gameData, PlayerCommerceBreakdown budget) {
 			// Settle this turn at the rates the player chose. A loss affects
 			// upkeep next turn, not the income already earned this turn.
 			beakers += budget.beakers;
