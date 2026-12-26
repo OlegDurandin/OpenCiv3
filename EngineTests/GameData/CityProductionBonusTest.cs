@@ -1,3 +1,4 @@
+using System.Linq;
 using C7Engine;
 using C7GameData;
 using C7GameData.Save;
@@ -66,6 +67,32 @@ public class CityProductionBonusTest {
 		city.AddBuilding(MakeBuilding("Nuclear Plant", 1.0, requiredBuilding: factory, isPowerPlant: true));
 
 		Assert.Equal(2.5, city.ProductionMultiplier());
+	}
+
+	[Fact]
+	public void ReplacementRemovesOldPlantUpkeepAndPollutionEvenWhenTheNewPlantIsWeaker() {
+		var city = MakeCity();
+		var factory = MakeBuilding("Factory", 0.5);
+		var manufacturing = MakeBuilding("Manufacturing Plant", 0.5, factory);
+		var coal = MakeBuilding("Coal Plant", 0.5, factory, true);
+		var nuclear = MakeBuilding("Nuclear Plant", 1, factory, true);
+		var solar = MakeBuilding("Solar Plant", 0.5, factory, true);
+		coal.maintenanceCost = nuclear.maintenanceCost = solar.maintenanceCost = 3;
+		coal.pollution = 2;
+		city.AddBuilding(factory);
+		city.AddBuilding(manufacturing);
+		city.AddBuilding(coal);
+		Assert.Equal(2, CityPollution.BuildingPoints(city.ActiveBuildings()));
+		Assert.Equal(0, city.AdditionalMaintenance(nuclear));
+		Assert.Equal(2.5, city.ProductionMultiplier());
+		city.AddBuilding(nuclear);
+		Assert.Equal(3, city.MaintenanceCostsRaw());
+		Assert.Equal(0, CityPollution.BuildingPoints(city.ActiveBuildings()));
+		Assert.Equal(3.0, city.ProductionMultiplier());
+		Assert.DoesNotContain(coal, city.ActiveBuildings());
+		city.AddBuilding(solar);
+		Assert.Equal(2.5, city.ProductionMultiplier());
+		Assert.Equal(solar, city.ActiveBuildings().Single(b => b.replacesOtherBuildings));
 	}
 
 	[Fact]

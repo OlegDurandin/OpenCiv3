@@ -666,7 +666,7 @@ namespace C7Engine {
 			// Value what this city actually gains at current tax and science
 			// rates, after corruption and rounding, less the local upkeep.
 			var (taxes, science, shields) = city.ExtraOutput(building);
-			int upkeep = city.MaintenanceOf(building);
+			int upkeep = city.AdditionalMaintenance(building);
 			score += ModernizationAI.Industry(city, building, shields, EngineStorage.gameData);
 			if (!player.isHuman && atWar && building.airPower > 0 && ModernizationAI.AirThreat(player, city.location) > 0)
 				score += city.IsCapital() ? 55 : 40;
