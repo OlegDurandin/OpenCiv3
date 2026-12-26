@@ -20,6 +20,16 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	private readonly Resource wine;
 	private readonly Resource silk;
 
+	[Fact]
+	public void ScenarioRestrictionPreventsAnOtherwiseLegalTechnologyTrade() {
+		var tech = gameData.techs.First(t => !t.Prerequisites.Any() && t.EraCivilopediaName == "ERAS_Ancient_Times");
+		seller.knownTechs.Add(tech.id);
+		buyer.knownTechs.Remove(tech.id);
+		Assert.True(Trade.CanTransferTech(seller, buyer, tech));
+		tech.CannotBeTraded = true;
+		Assert.False(Trade.CanTransferTech(seller, buyer, tech));
+	}
+
 	public TradeTest(SaveGameFixture fixture) {
 		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
 		EngineStorage.InitializeGameDataForTests(gameData);

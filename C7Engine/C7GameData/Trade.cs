@@ -34,7 +34,7 @@ public static class Trade {
 	// Evaluate against knowledge before the deal. A bundle cannot supply
 	// its own prerequisites or skip the recipient into a later era.
 	public static bool CanTransferTech(Player giver, Player receiver, Tech tech) =>
-		giver.knownTechs.Contains(tech.id) && !receiver.HasTech(tech.id)
+		!tech.CannotBeTraded && giver.knownTechs.Contains(tech.id) && !receiver.HasTech(tech.id)
 		&& EraUtils.GetEraIndex(tech.EraCivilopediaName) <= receiver.EraIndex()
 		&& tech.Prerequisites.All(required => receiver.HasTech(required.id));
 

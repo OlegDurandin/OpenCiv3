@@ -298,6 +298,10 @@ namespace C7GameData.Save {
 
 			// players need game map to populate tile knowledge
 			data.players = Players.ConvertAll(player => player.ToPlayer(data.map, Civilizations, data.governments, data.techs, data.rules, data.alliances));
+			foreach (var player in data.players) {
+				if (player.KnowsAdvance(t => t.RevealsWorldMap))
+					player.tileKnowledge.RevealWorld(data.map.tiles);
+			}
 		}
 
 		private void ConvertBarbarianCamps(GameData data) {

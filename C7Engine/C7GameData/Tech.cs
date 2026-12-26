@@ -48,6 +48,11 @@ namespace C7GameData {
 		public bool EnablesTradeEmbargoes;
 		// Lets the civ draft citizens into the army (Nationalism).
 		public bool EnablesConscription;
+		public bool EnablesIrrigationEverywhere;
+		public bool DoublesWorkerRate;
+		public bool RevealsWorldMap;
+		public bool EnablesPrecisionBombing;
+		public bool CannotBeTraded;
 
 		// Which waters harbors trade across (see TradeNetwork): the coast
 		// always, the sea and the ocean with these.

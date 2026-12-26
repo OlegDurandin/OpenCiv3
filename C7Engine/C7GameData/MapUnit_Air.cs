@@ -140,9 +140,7 @@ public partial class MapUnit {
 	}
 
 	private bool KnowsSmartWeapons() {
-		GameData gameData = EngineStorage.gameData;
-		Tech smartWeapons = gameData?.techs.FirstOrDefault(t => t.CivilopediaEntry == "TECH_Smart_Weapons");
-		return smartWeapons != null && owner.knownTechs.Contains(smartWeapons.id);
+		return owner.KnowsAdvance(t => t.EnablesPrecisionBombing);
 	}
 
 	// A mission takes the plane's turn.

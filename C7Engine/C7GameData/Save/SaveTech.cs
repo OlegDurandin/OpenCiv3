@@ -20,6 +20,11 @@ namespace C7GameData.Save {
 			EnablesTradeOverSea,
 			EnablesTradeOverOcean,
 			EnablesConscription,
+			EnablesIrrigationEverywhere,
+			DoublesWorkerRate,
+			RevealsWorldMap,
+			EnablesPrecisionBombing,
+			CannotBeTraded,
 		}
 
 		public ID id;
@@ -66,6 +71,11 @@ namespace C7GameData.Save {
 				EnablesTradeOverSea = this.flags.Contains(Flag.EnablesTradeOverSea),
 				EnablesTradeOverOcean = this.flags.Contains(Flag.EnablesTradeOverOcean),
 				EnablesConscription = this.flags.Contains(Flag.EnablesConscription),
+				EnablesIrrigationEverywhere = this.flags.Contains(Flag.EnablesIrrigationEverywhere),
+				DoublesWorkerRate = this.flags.Contains(Flag.DoublesWorkerRate),
+				RevealsWorldMap = this.flags.Contains(Flag.RevealsWorldMap),
+				EnablesPrecisionBombing = this.flags.Contains(Flag.EnablesPrecisionBombing),
+				CannotBeTraded = this.flags.Contains(Flag.CannotBeTraded),
 				EraCivilopediaName = this.EraCivilopediaName,
 				SmallIconPath = this.SmallIconPath,
 				X = this.X,

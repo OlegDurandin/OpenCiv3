@@ -2748,7 +2748,8 @@
       ],
       "requiredResources": [
         "Oil",
-        "Rubber"
+        "Rubber",
+        "Aluminum"
       ]
     },
     {
@@ -13875,6 +13876,9 @@
     {
       "name": "Electricity",
       "civilopediaEntry": "TECH_Electricity",
+      "flags": [
+        "enablesIrrigationEverywhere"
+      ],
       "eraCivilopediaName": "ERAS_Industrial_Age",
       "id": "tech-49",
       "cost": 140,
@@ -14004,6 +14008,9 @@
     {
       "name": "Replaceable Parts",
       "civilopediaEntry": "TECH_Replaceable_Parts",
+      "flags": [
+        "doublesWorkerRate"
+      ],
       "eraCivilopediaName": "ERAS_Industrial_Age",
       "id": "tech-58",
       "cost": 140,
@@ -14234,6 +14241,9 @@
     {
       "name": "Satellites",
       "civilopediaEntry": "TECH_Satellites",
+      "flags": [
+        "revealsWorldMap"
+      ],
       "eraCivilopediaName": "ERAS_Modern_Era",
       "id": "tech-75",
       "cost": 260,
@@ -14291,6 +14301,9 @@
     {
       "name": "Smart Weapons",
       "civilopediaEntry": "TECH_Smart_Weapons",
+      "flags": [
+        "enablesPrecisionBombing"
+      ],
       "eraCivilopediaName": "ERAS_Modern_Era",
       "id": "tech-79",
       "cost": 280,
