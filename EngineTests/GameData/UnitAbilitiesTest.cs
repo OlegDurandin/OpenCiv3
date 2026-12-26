@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using C7Engine;
+using C7Engine.Pathing;
 using C7GameData;
 using EngineTests.Utils;
 using Xunit;
@@ -87,6 +89,74 @@ public class UnitAbilitiesTest : IClassFixture<SaveGameFixture> {
 
 		Assert.True(swordsman.CanEnter(target, out MapUnit.Intent intent));
 		Assert.Equal(MapUnit.Intent.Fight, intent);
+	}
+
+	private (MapUnit scout, Tile barrier, Tile beyond) BarricadeRoute() {
+		static bool Open(Tile t) => Tile.IsTileValid(t) && t.IsLand() && IsFree(t) && t.IsAllowCities();
+		Tile from = gameData.map.tiles.First(t => Open(t) && t.neighbors.TryGetValue(TileDirection.EAST, out Tile next)
+			&& Open(next) && next.neighbors.TryGetValue(TileDirection.EAST, out Tile end) && Open(end));
+		Tile barrier = from.neighbors[TileDirection.EAST];
+		Tile beyond = barrier.neighbors[TileDirection.EAST];
+		var scout = Spawn(ai, "Explorer", from);
+		var foreign = gameData.players.First(p => p.isHuman);
+		barrier.owningCity = new City(barrier, foreign, "Border", ID.None("city"));
+		barrier.overlays.Add(gameData.terrainImprovements.Single(i => i.key == Tile.TileOverlays.BARRICADE));
+		ai.tileKnowledge.knownTiles.Clear();
+		ai.tileKnowledge.knownTiles.UnionWith([from, barrier, beyond]);
+		ai.tileKnowledge.activeTiles.Add(barrier);
+		return (scout, barrier, beyond);
+	}
+
+	[Fact]
+	public async Task EmptyForeignBarricadeEndsTheTurnAndSplitsTheRoute() {
+		var (scout, barrier, beyond) = BarricadeRoute();
+		var path = new TilePath(beyond, new Queue<Tile>([barrier, beyond]));
+		var range = new MovementRange(scout);
+		Assert.True(range.Contains(barrier));
+		Assert.False(range.Contains(beyond));
+		Assert.Equal(2, path.PathCost(ai, scout.location, 2, 2, scout));
+		Assert.True(await scout.Move(TileDirection.EAST));
+		Assert.Same(barrier, scout.location);
+		Assert.False(scout.movementPoints.canMove);
+		scout.OnBeginTurn();
+		Assert.True(await scout.Move(TileDirection.EAST));
+		Assert.Same(beyond, scout.location);
+		Assert.True(scout.movementPoints.canMove);
+	}
+
+	[Fact]
+	public void PassageAndFriendlyTerritoryAllowTravelThroughBarricades() {
+		var (scout, barrier, beyond) = BarricadeRoute();
+		Player owner = barrier.OwningPlayer();
+		ai.EnsureRelationshipExists(owner);
+		owner.EnsureRelationshipExists(ai);
+		PlayerRelationship.RegisterMultiTurnDeal(ai, owner, new MultiTurnDeal(DealType.DiplomaticAgreement,
+			DealSubType.RightOfPassage, DealDetails.Exchange, 0, null, 20, gameData.turn, null));
+		Assert.True(new MovementRange(scout).Contains(beyond));
+		barrier.owningCity.owner = ai;
+		Assert.True(new MovementRange(scout).Contains(beyond));
+	}
+
+	[Fact]
+	public async Task UnseenBarricadeStopsEntryWithoutRevealingItselfInPlanning() {
+		var (scout, barrier, beyond) = BarricadeRoute();
+		ai.tileKnowledge.activeTiles.Remove(barrier);
+		Assert.True(new MovementRange(scout).Contains(beyond));
+		Assert.True(await scout.Move(TileDirection.EAST));
+		Assert.False(scout.movementPoints.canMove);
+	}
+
+	[Fact]
+	public async Task RememberedBarricadeNoLongerStopsEntryAfterPillaging() {
+		var (scout, barrier, beyond) = BarricadeRoute();
+		ai.tileKnowledge.activeTiles.Remove(barrier);
+		ai.tileKnowledge.TileSeen(barrier);
+		Assert.False(new MovementRange(scout).Contains(beyond));
+		barrier.DestroyImprovement(barrier.overlays.ImprovementAtLayer(TerrainImprovement.Layer.Holdings), downgrade: true);
+		Assert.True(barrier.HasFortress);
+		Assert.False(new MovementRange(scout).Contains(beyond));
+		Assert.True(await scout.Move(TileDirection.EAST));
+		Assert.True(scout.movementPoints.canMove);
 	}
 
 	[Fact]

@@ -578,7 +578,7 @@ namespace C7GameData {
 
 		public bool HasWalls() => ActiveBuildings().Any(b => b.providesWalls);
 
-		public IEnumerable<StrengthBonus> GetDefenseBonuses() {
+		public IEnumerable<StrengthBonus> GetDefenseBonuses(bool navalAttack = false) {
 			GameData gD = EngineStorage.gameData;
 
 			// Cities give defense bonuses based on their size.
@@ -593,6 +593,8 @@ namespace C7GameData {
 			foreach (Building building in ActiveBuildings()) {
 				if (building.combatDefenseBonus is StrengthBonus defenseBonus)
 					yield return defenseBonus;
+				if (navalAttack && building.navalDefenseBonus is StrengthBonus coastalDefense)
+					yield return coastalDefense;
 			}
 		}
 

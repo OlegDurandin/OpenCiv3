@@ -386,7 +386,7 @@ public partial class MapUnit {
 	// already spent their movement. It cannot initiate a second battle.
 	private async Task EnterTile(Tile newLoc, TileDirection dir, bool wait) {
 		facingDirection = dir;
-		float movementCost = TilePath.GetMovementCost(this, location, dir, newLoc);
+		float movementCost = TilePath.GetMovementCost(this, location, dir, newLoc, entering: true);
 		Tile previousTile = location;
 
 		ScenarioFlags.Visit(EngineStorage.gameData, this);
