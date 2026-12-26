@@ -15,10 +15,13 @@ public partial class MapUnit {
 		return intent is Intent.Fight or Intent.WarDeclaration ? intent : Intent.Disabled;
 	}
 
+	private readonly record struct DefensiveShot(MapUnit Shooter, MapUnit Target, double HitChance);
+
 	// The same supporting unit fires in combat and in the forecast. When
 	// previewing a declaration, treat the intended defender as hostile.
-	private (MapUnit unit, double strength) DefensiveFire(MapUnit defender, MapUnit fighter,
+	private DefensiveShot? DefensiveFire(MapUnit defender, MapUnit fighter,
 			TileDirection direction, IEnumerable<MapUnit> stack, Player declaringAgainst = null) {
+		if (CombatHitPoints() <= 1) return null;
 		MapUnit best = NONE;
 		double strength = 0;
 		foreach (var candidate in stack) {
@@ -28,7 +31,12 @@ public partial class MapUnit {
 			double value = candidate.StrengthVersus(fighter, CombatRole.DefensiveBombard, direction);
 			if (value > strength) (best, strength) = (candidate, value);
 		}
-		return (best, strength);
+		if (best == NONE) return null;
+		// Tied army members can have different attack and defense values.
+		// Resolve the shot against the member who actually absorbs it.
+		var target = Combatant(best, CombatRole.DefensiveBombardDefense);
+		double resistance = target.StrengthVersus(best, CombatRole.DefensiveBombardDefense, direction);
+		return new DefensiveShot(best, target, strength / (strength + resistance));
 	}
 
 	public record AttackPreview(MapUnit Defender, double? WinChance);
@@ -52,17 +60,10 @@ public partial class MapUnit {
 		var attack = HitStrengths(defenderFighter, CombatRole.Attack, direction);
 		var defense = defender.HitStrengths(attackerFighter, CombatRole.Defense, direction);
 		double chance = BattleChance(attack, defense);
-		if (attack.Length > 1) {
-			var reverse = direction.Reversed();
-			var (support, strength) = DefensiveFire(defender, attackerFighter, reverse, visible,
-				intent == Intent.WarDeclaration ? defender.owner : null);
-			if (support != NONE) {
-				double resistance = attackerFighter.StrengthVersus(support, CombatRole.DefensiveBombardDefense, reverse);
-				double hit = strength / (strength + resistance);
-				var victim = Combatant(support, CombatRole.DefensiveBombardDefense);
-				var wounded = HitStrengths(defenderFighter, CombatRole.Attack, direction, victim);
-				chance = (1 - hit) * chance + hit * BattleChance(wounded, defense);
-			}
+		if (DefensiveFire(defender, attackerFighter, direction.Reversed(), visible,
+				intent == Intent.WarDeclaration ? defender.owner : null) is DefensiveShot shot) {
+			var wounded = HitStrengths(defenderFighter, CombatRole.Attack, direction, shot.Target);
+			chance = (1 - shot.HitChance) * chance + shot.HitChance * BattleChance(wounded, defense);
 		}
 		return double.IsFinite(chance) ? new AttackPreview(defender, chance) : null;
 	}

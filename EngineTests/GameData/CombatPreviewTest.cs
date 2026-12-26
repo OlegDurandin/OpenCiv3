@@ -115,6 +115,29 @@ public class CombatPreviewTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void DefensiveFireUsesTheResistanceOfTheMemberWhoWouldTakeTheHit() {
+		var army = Spawn(human, "Army", from);
+		var attacker = Spawn(human, "Archer", from, 2);
+		var guard = Spawn(human, "Pikeman", from, 2);
+		attacker.BoardTransport(army);
+		guard.BoardTransport(army);
+		army.Wake();
+		army.movementPoints.reset(1);
+		Spawn(enemy, "Spearman", to, 2);
+		double full = army.PreviewAttack(to).WinChance.Value;
+		guard.hitPointsRemaining--;
+		double wounded = army.PreviewAttack(to).WinChance.Value;
+		guard.hitPointsRemaining++;
+		var support = Spawn(enemy, "Catapult", to);
+		double shot = support.StrengthVersus(guard, CombatRole.DefensiveBombard, TileDirection.WEST);
+		double resistance = guard.StrengthVersus(support, CombatRole.DefensiveBombardDefense, TileDirection.WEST);
+		Assert.True(full > wounded);
+		Assert.Equal((shot * wounded + resistance * full) / (shot + resistance), army.PreviewAttack(to).WinChance.Value, 10);
+		Assert.Equal(1, support.defensiveBombardsRemaining);
+		Assert.Equal(4, army.CombatHitPoints());
+	}
+
+	[Fact]
 	public void ArmyUsesTheHealthiestMemberAndBreaksTiesByStrength() {
 		var army = Spawn(human, "Army", from);
 		var weak = Spawn(human, "Warrior", from, 2);

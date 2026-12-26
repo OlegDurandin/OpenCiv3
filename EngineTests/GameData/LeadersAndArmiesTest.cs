@@ -423,6 +423,47 @@ public class LeadersAndArmiesTest : IClassFixture<SaveGameFixture>, IDisposable 
 	}
 
 	[Fact]
+	public async Task DefensiveShotChecksTheSameMemberThatTakesDamage() {
+		var (from, to, direction) = Battlefield();
+		var army = Spawn(us, "Army", from);
+		var attacker = Spawn(us, "Archer", from);
+		var guard = Spawn(us, "Pikeman", from);
+		attacker.BoardTransport(army);
+		guard.BoardTransport(army);
+		var defender = Spawn(them, "Spearman", to);
+		var support = Spawn(them, "Catapult", to);
+		double HitChance(MapUnit target) {
+			double shot = support.StrengthVersus(target, CombatRole.DefensiveBombard, direction.Reversed());
+			double defense = target.StrengthVersus(support, CombatRole.DefensiveBombardDefense, direction.Reversed());
+			return shot / (shot + defense);
+		}
+		Assert.True(HitChance(guard) < HitChance(attacker));
+		// A shot that would hit the archer but misses the pikeman, then a clean win.
+		C7GameData.GameData.rng = new SequenceRandom((HitChance(guard) + HitChance(attacker)) / 2, 0);
+		Assert.Equal(CombatResult.DefenderKilled, await army.Fight(defender));
+		Assert.Equal(0, support.defensiveBombardsRemaining);
+		Assert.Equal(army.CombatMaxHitPoints(), army.CombatHitPoints());
+	}
+
+	[Fact]
+	public async Task OnlyMembersWhoFoughtAfterDefensiveFireRollForPromotion() {
+		var (from, to, _) = Battlefield();
+		var army = Spawn(us, "Army", from);
+		var first = Spawn(us, "Swordsman", from);
+		var second = Spawn(us, "Swordsman", from);
+		first.BoardTransport(army);
+		second.BoardTransport(army);
+		var defender = Spawn(them, "Spearman", to);
+		Spawn(them, "Catapult", to);
+		var rank = first.experienceLevel;
+		C7GameData.GameData.rng = new FixedRandom(0);
+		Assert.Equal(CombatResult.DefenderKilled, await army.Fight(defender));
+		Assert.Equal(first.maxHitPoints - 1, first.hitPointsRemaining);
+		Assert.Same(rank, first.experienceLevel);
+		Assert.Same(gameData.GetExperienceLevelAfter(rank), second.experienceLevel);
+	}
+
+	[Fact]
 	public async Task AnArmyShiftsTheFightToItsHealthiestUnit() {
 		(Tile from, Tile to, TileDirection direction) = Battlefield();
 		MapUnit army = Spawn(us, "Army", from);

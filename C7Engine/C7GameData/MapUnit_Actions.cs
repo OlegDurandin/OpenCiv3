@@ -476,8 +476,6 @@ public partial class MapUnit {
 		MapUnit attackerFighter = attacker.Combatant(defender, CombatRole.Attack);
 		MapUnit defenderFighter = defender.Combatant(attackerFighter, CombatRole.Defense);
 		attackerFighter = attacker.Combatant(defenderFighter, CombatRole.Attack);
-		HashSet<MapUnit> attackerFighters = [attackerFighter];
-		HashSet<MapUnit> defenderFighters = [defenderFighter];
 
 		double OddsOfAttackerWinningRound(MapUnit a, MapUnit d, bool writeLog) {
 			IEnumerable<StrengthBonus> attackBonuses  = a.ListStrengthBonusesVersus(d, CombatRole.Attack , attackerAttackDirection),
@@ -518,25 +516,15 @@ public partial class MapUnit {
 		if (attacker.IsArmy())
 			attacker.SpendArmyMembersMoves();
 
-		// Defensive bombard
-		var (defensiveBombarder, defensiveBombarderStrength) = DefensiveFire(
-			defender, attackerFighter, defenderDefenseDirection, defender.location.unitsOnTile);
-		// In the original game, defensive bombard does not trigger against attackers with 1 HP. See:
-		// https://github.com/C7-Game/Prototype/pull/250#discussion_r893051111
-		if (defensiveBombarder != MapUnit.NONE && attacker.CombatHitPoints() > 1) {
-			var dBOriginalDirection = defensiveBombarder.facingDirection;
-			TileDirection defensiveBombardDirection = defenderDefenseDirection;
-			defensiveBombarder.facingDirection = defensiveBombarder.GetAttackAnimationDirection(defensiveBombardDirection);
-
-			await defensiveBombarder.animateAsync(MapUnit.AnimatedAction.ATTACK1);
-
-			// dADB = defense Against Defensive Bombard
-			double dADB = attackerFighter.StrengthVersus(defensiveBombarder, CombatRole.DefensiveBombardDefense, defensiveBombardDirection);
-			if (GameData.rng.NextDouble() < defensiveBombarderStrength / (defensiveBombarderStrength + dADB))
-				attacker.TakeHit(defensiveBombarder, CombatRole.DefensiveBombardDefense);
-
-			defensiveBombarder.defensiveBombardsRemaining -= 1;
-			defensiveBombarder.facingDirection = dBOriginalDirection;
+		if (DefensiveFire(defender, attackerFighter, defenderDefenseDirection,
+				defender.location.unitsOnTile) is DefensiveShot shot) {
+			var facing = shot.Shooter.facingDirection;
+			shot.Shooter.facingDirection = shot.Shooter.GetAttackAnimationDirection(defenderDefenseDirection);
+			await shot.Shooter.animateAsync(MapUnit.AnimatedAction.ATTACK1);
+			shot.Shooter.facingDirection = facing;
+			shot.Shooter.defensiveBombardsRemaining--;
+			if (GameData.rng.NextDouble() < shot.HitChance)
+				shot.Target.hitPointsRemaining--;
 		}
 
 		// Retreating must not leave non-combat units without a combat unit protecting them
@@ -558,17 +546,20 @@ public partial class MapUnit {
 			!wouldLeaveNonCombatUnitsUnprotected;
 		bool attackerEligibleToRetreat = !attacker.IsArmy() && attacker.hitPointsRemaining > 1;
 
-		// Do combat rounds
+		// Defensive fire can replace the initial fighter before the first round.
+		// Only members who fight a round get a promotion roll, once per battle.
+		HashSet<MapUnit> attackerFighters = attacker.IsArmy() ? [] : null;
+		HashSet<MapUnit> defenderFighters = defender.IsArmy() ? [] : null;
 		while (true) {
 			// The healthiest member of an army fights each round.
 			MapUnit nextAttackerFighter = attacker.Combatant(defenderFighter, CombatRole.Attack);
 			MapUnit nextDefenderFighter = defender.Combatant(nextAttackerFighter, CombatRole.Defense);
 			if (nextAttackerFighter != attackerFighter || nextDefenderFighter != defenderFighter) {
 				(attackerFighter, defenderFighter) = (nextAttackerFighter, nextDefenderFighter);
-				attackerFighters.Add(attackerFighter);
-				defenderFighters.Add(defenderFighter);
 				attackerOdds = OddsOfAttackerWinningRound(attackerFighter, defenderFighter, writeLog: false);
 			}
+			attackerFighters?.Add(attackerFighter);
+			defenderFighters?.Add(defenderFighter);
 
 			defender.animate(MapUnit.AnimatedAction.DEFEND);
 			await attacker.animateAsync(MapUnit.AnimatedAction.ATTACK1);
