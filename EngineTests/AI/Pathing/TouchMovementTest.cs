@@ -121,6 +121,35 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public async Task BattleChecksOddsBeforeSpendingMovesAndStopsOnFirstLoss() {
+		var a = Spawn();
+		var b = Spawn();
+		var type = game.unitPrototypes.Single(t => t.name == "Spearman");
+		var guard = game.SpawnUnit(game.players.First(p => p.isBarbarians), type, middle);
+		player.tileKnowledge.activeTiles.Add(middle);
+		var open = TouchBattle.Opening(a, guard);
+		guard.isFortified = true;
+		Assert.True(TouchBattle.Opening(a, guard).Defense > open.Defense);
+		middle.riverWest = true;
+		var crossing = TouchBattle.Opening(a, guard);
+		Assert.True(crossing.River);
+		Assert.Equal(guard.StrengthVersus(a, CombatRole.Defense, TileDirection.EAST), crossing.Defense);
+		type.defense = 100000;
+		a.hitPointsRemaining = b.hitPointsRemaining = 1;
+		var plan = Assert.Single(TouchBattle.Targets(player, start, [a, b]));
+		var state = game.RandomState;
+		var stop = await TouchBattle.Execute(game, player, game.turn, start, plan, TouchBattle.Limit.EvenOdds);
+		Assert.Equal(new TouchBattle.Result(0, 0, TouchBattle.Limit.EvenOdds), stop);
+		Assert.Equal(state, game.RandomState);
+		Assert.True(a.CanBeActive() && b.CanBeActive());
+		var reverse = plan with { Forces = plan.Forces.Reverse().ToArray() };
+		var loss = await TouchBattle.Execute(game, player, game.turn, start, reverse, TouchBattle.Limit.FirstLoss);
+		Assert.Equal(new TouchBattle.Result(1, 1, TouchBattle.Limit.FirstLoss), loss);
+		Assert.DoesNotContain(b, player.units);
+		Assert.True(a.CanBeActive());
+	}
+
+	[Fact]
 	public async Task BattleStopsOnCaptureAndKeepsReservesInPlace() {
 		var a = Spawn();
 		var b = Spawn();

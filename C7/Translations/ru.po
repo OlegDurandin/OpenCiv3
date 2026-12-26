@@ -4793,3 +4793,33 @@ msgstr "Ваш выбор сохранится до подтверждения."
 
 msgid "Army will slow down: {0} → {1}"
 msgstr "Армия замедлится: {0} → {1}"
+
+msgid "Attack {0:0.##} · Defense {1:0.##}"
+msgstr "Атака {0:0.##} · Защита {1:0.##}"
+
+msgid "River"
+msgstr "Река"
+
+msgid "Stop after losing one unit"
+msgstr "Остановиться после первой потери"
+
+msgid "Only attack at 50% or better"
+msgstr "Атаковать при шансе победы от 50%"
+
+msgid "Continue while a target remains"
+msgstr "Продолжать, пока есть цель"
+
+msgid "Tap to change the stopping rule"
+msgstr "Коснитесь, чтобы сменить условие"
+
+msgid "Tap a unit to move it up one place."
+msgstr "Коснитесь юнита, чтобы поднять его на строку."
+
+msgid "Win vs first defender: {0}"
+msgstr "Победа над первым защитником — {0}"
+
+msgid "Stopped after a loss."
+msgstr "Атака остановлена после потери."
+
+msgid "Stopped: win chance below 50% or unknown."
+msgstr "Стоп. Шанс победы ниже 50% или неизвестен."

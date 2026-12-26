@@ -9,7 +9,26 @@ internal static class TouchBattle {
 	internal enum Mode { Attack, Fire, Landing }
 	internal record Strike(MapUnit Unit, ID Transport, int Health, MapUnit Defender, int EnemyHealth, double? Chance);
 	internal record Target(Tile Tile, Player Enemy, Mode Mode, Strike[] Forces);
-	internal record Result(int Used, int Lost);
+	internal enum Limit { None, FirstLoss, EvenOdds }
+	internal record Result(int Used, int Lost, Limit StoppedBy = Limit.None);
+
+	// Show the fighters and modifiers at the start of the engagement.
+	// PreviewAttack still owns the full multi-round probability calculation.
+	internal static (double Attack, double Defense, bool River) Opening(MapUnit unit, MapUnit defender) {
+		var direction = unit.location.DirectionTo(defender.location);
+		var attack = unit.Combatant(defender, CombatRole.Attack);
+		var defense = defender.Combatant(attack, CombatRole.Defense);
+		attack = unit.Combatant(defense, CombatRole.Attack);
+		return (attack.StrengthVersus(defense, CombatRole.Attack, direction),
+			defense.StrengthVersus(attack, CombatRole.Defense, direction),
+			defender.location.HasRiverCrossing(direction.Reversed()));
+	}
+
+	internal static string Percent(double chance) => chance switch {
+		> 0 and < 0.01 => "< 1%",
+		> 0.99 and < 1 => "> 99%",
+		_ => $"{System.Math.Round(chance * 100)}%"
+	};
 
 	private static bool Ready(Player owner, MapUnit u) =>
 		TouchRoster.Listed(owner, u) && !u.IsAirUnit() && !u.unitType.nuclearWeapon && !u.unitType.cruiseMissile
@@ -59,7 +78,7 @@ internal static class TouchBattle {
 		}
 	}
 
-	internal static async Task<Result> Execute(GameData data, Player owner, int turn, Tile from, Target plan) {
+	internal static async Task<Result> Execute(GameData data, Player owner, int turn, Tile from, Target plan, Limit limit = Limit.None) {
 		Strike Check(Strike s) => Preview(owner, s.Unit, from, plan.Tile, plan.Enemy, plan.Mode);
 		if (data.turn != turn || plan.Forces.Select(s => s.Unit).Distinct().Count() != plan.Forces.Length
 				|| plan.Forces.Any(s => !owner.units.Contains(s.Unit) || s != Check(s))) return new(0, 0);
@@ -68,14 +87,20 @@ internal static class TouchBattle {
 			var unit = strike.Unit;
 			if (data.turn != turn || !owner.units.Contains(unit) || Check(strike) is not Strike live
 					|| live.Transport != strike.Transport || live.Health != strike.Health) break;
+			// Recalculate against the defender who will actually fight next.
+			// With the odds limit, never commit a unit on an unknown estimate.
+			if (limit == Limit.EvenOdds && live.Chance is not (>= 0.5))
+				return new(used, lost, limit);
 			// Never switch from a unit to shelling the town once no units can be hit.
 			if (plan.Mode == Mode.Fire) {
 				if (live.Defender == MapUnit.NONE && strike.Defender != MapUnit.NONE) break;
 				await unit.Bombard(plan.Tile);
 			} else await unit.Move(from.DirectionTo(plan.Tile));
 			used++;
-			if (!owner.units.Contains(unit)) lost++;
-			else if (unit.location == plan.Tile) break;
+			if (!owner.units.Contains(unit)) {
+				lost++;
+				if (limit == Limit.FirstLoss && used < plan.Forces.Length) return new(used, lost, limit);
+			} else if (unit.location == plan.Tile) break;
 		}
 		return new(used, lost);
 	}

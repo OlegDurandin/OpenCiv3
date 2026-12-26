@@ -364,7 +364,7 @@ public partial class Game {
 			foreach (var unit in choices) {
 				var preview = attacker.PreviewAttack(move.destinationTile, unit.id);
 				if (preview == null) continue;
-				var (name, forecast) = game.FormatAttackPreview(preview, false);
+				var (name, forecast) = game.FormatAttackPreview(preview, false, compact: true);
 				var row = AddItem(name + "\n" + forecast, () => {
 					chosen = unit.id;
 					attack.Disabled = false;
@@ -376,7 +376,7 @@ public partial class Game {
 		}
 	}
 
-	private (string opponent, string forecast) FormatAttackPreview(AttackPreview preview, bool declareWar) {
+	private (string opponent, string forecast) FormatAttackPreview(AttackPreview preview, bool declareWar, bool compact = false) {
 		string opponent = null;
 		if (IsMapUnitValid(preview.Defender)) {
 			var defender = preview.Defender;
@@ -385,12 +385,14 @@ public partial class Game {
 				opponent += "  ·  " + TrFormat("HP {0}/{1}", defender.CombatHitPoints(), defender.CombatMaxHitPoints());
 		}
 		string forecast = preview.WinChance is double chance
-			? TrFormat("Victory chance: {0}", chance switch {
-				> 0 and < 0.01 => "< 1%",
-				> 0.99 and < 1 => "> 99%",
-				_ => $"{System.Math.Round(chance * 100)}%"
-			})
+			? TrFormat("Victory chance: {0}", TouchBattle.Percent(chance))
 			: Tr("No combat defender");
+		if (preview.WinChance.HasValue && !compact && CurrentlySelectedUnit is { } attacker) {
+			var (attack, defense, river) = TouchBattle.Opening(attacker, preview.Defender);
+			forecast += "\n" + TrFormat("Attack {0:0.##} · Defense {1:0.##}", attack, defense);
+			if (river) forecast += " · " + Tr("River");
+			if (preview.Defender.isFortified) forecast += " · " + Tr("Fortified");
+		}
 		if (declareWar)
 			forecast += "\n" + Tr("Requires declaring war");
 		return (opponent, forecast);

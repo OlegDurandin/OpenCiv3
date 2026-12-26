@@ -44,22 +44,50 @@ public partial class TouchForcesMenu {
 	private void Attackers(Tile from, Target plan, string heading, string opponent, Action back) {
 		var selected = plan.Forces.ToHashSet();
 		bool shell = plan.Mode == Mode.Fire;
-		void Show(int offset, bool review = false) {
+		var sequence = plan.Forces.ToList();
+		var limit = Limit.None;
+		void Show(int offset, bool review = false, int scroll = 0) {
 			rows.Clear();
-			var group = plan.Forces.Where(selected.Contains).ToArray();
+			var group = sequence.Where(selected.Contains).ToArray();
+			if (review && group.Length > 1) {
+				bool odds = plan.Mode == Mode.Attack && group.All(s => s.Chance.HasValue);
+				if (!odds && limit == Limit.EvenOdds) limit = Limit.None;
+				string rule = limit switch {
+					Limit.FirstLoss => Tr("Stop after losing one unit"),
+					Limit.EvenOdds => Tr("Only attack at 50% or better"),
+					_ => Tr("Continue while a target remains")
+				};
+				rows.Add(new(rule + "   ›\n" + Tr("Tap to change the stopping rule"), () => {
+					limit = limit switch {
+						Limit.None => Limit.FirstLoss,
+						Limit.FirstLoss when odds => Limit.EvenOdds,
+						_ => Limit.None
+					};
+					Show(offset, true, Offset);
+				}, Heading: true));
+				rows.Add(new(Tr("Tap a unit to move it up one place.")));
+			} else if (review) limit = Limit.None;
 			int index = 0;
-			foreach (var strike in review ? group : plan.Forces) {
+			foreach (var strike in review ? group : sequence.ToArray()) {
 				var unit = strike.Unit;
 				bool marked = selected.Contains(strike);
-				string label = review ? $"{++index}.  " : marked ? "✓  " : "○  ";
+				int position = index++;
+				string label = review ? $"{position + 1}.  " + (position > 0 ? "↑  " : "") : marked ? "✓  " : "○  ";
 				string forecast = shell ? TrFormat("Bombard: {0} (rate {1}, range {2})",
 					unit.unitType.bombard, unit.unitType.rateOfFire, unit.unitType.bombardRange)
-					: strike.Chance is double p ? TrFormat("Risk of defeat vs first defender: {0}%", Math.Round(100 * (1 - p)))
+					: strike.Chance is double p ? TrFormat("Win vs first defender: {0}", TouchBattle.Percent(p))
 					: TrFormat("Attack: {0}", unit.unitType.attack);
-				rows.Add(new(label + Detail(unit) + "\n" + forecast, review ? null : () => {
-					if (!selected.Add(strike)) selected.Remove(strike);
-					Show(Offset);
-				}, !review && marked, Unit: unit));
+				void Tap() {
+					if (review) {
+						int a = sequence.IndexOf(group[position - 1]), b = sequence.IndexOf(strike);
+						(sequence[a], sequence[b]) = (sequence[b], sequence[a]);
+						Show(offset, true, Offset);
+					} else {
+						if (!selected.Add(strike)) selected.Remove(strike);
+						Show(Offset);
+					}
+				}
+				rows.Add(new(label + Detail(unit) + "\n" + forecast, review && position == 0 ? null : Tap, !review && marked, Unit: unit));
 			}
 			if (review) {
 				string warning = shell && plan.Tile.HasCity() ? Tr("Shelling may damage the city.") : opponent;
@@ -69,11 +97,15 @@ public partial class TouchForcesMenu {
 					var player = owner;
 					int start = turn;
 					var summary = Tr("Used: {0}/{1} · Lost: {2}");
+					var stopped = Tr("Stopped after a loss.");
+					var low = Tr("Stopped: win chance below 50% or unknown.");
 					new ActionToEngineMsg(async () => {
-						var result = await Execute(EngineStorage.gameData, player, start, from, order);
-						new MsgShowTemporaryPopup(player.id, string.Format(summary, result.Used, group.Length, result.Lost), plan.Tile).send();
+						var result = await Execute(EngineStorage.gameData, player, start, from, order, limit);
+						string text = string.Format(summary, result.Used, group.Length, result.Lost);
+						if (result.StoppedBy != Limit.None) text += "\n" + (result.StoppedBy == Limit.FirstLoss ? stopped : low);
+						new MsgShowTemporaryPopup(player.id, text, plan.Tile).send();
 					}).send();
-				});
+				}, offset: scroll);
 				return;
 			}
 			Page(heading + "\n" + opponent, back, $"{Tr("Review")} ({group.Length})",
