@@ -879,7 +879,7 @@ namespace C7GameData {
 			if (owner.government != null) {
 				progressPerTurn *= owner.government.WorkerSpeedMultiplier();
 			}
-			return progressPerTurn;
+			return owner.KnowsAdvance(t => t.DoublesWorkerRate) ? progressPerTurn * 2 : progressPerTurn;
 		}
 
 		public void resetWorkerJob() {

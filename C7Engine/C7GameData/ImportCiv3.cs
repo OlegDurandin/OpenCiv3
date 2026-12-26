@@ -1752,6 +1752,9 @@ namespace C7GameData {
 				if (prto.RequiredResource2 != -1) {
 					prototype.requiredResources.Add(save.Resources[prto.RequiredResource2].Key);
 				}
+				if (prto.RequiredResource3 != -1) {
+					prototype.requiredResources.Add(save.Resources[prto.RequiredResource3].Key);
+				}
 
 				prototype.producibleBy = ImportUnitAvailability(prto);
 
@@ -2239,18 +2242,7 @@ namespace C7GameData {
 				TECH t = theBiq.Tech[i];
 				SaveTech st = save.Techs[i];
 
-				if (t.Prerequisite1 > -1) {
-					st.Prerequisites.Add(save.Techs[t.Prerequisite1].id);
-				}
-				if (t.Prerequisite2 > -1) {
-					st.Prerequisites.Add(save.Techs[t.Prerequisite2].id);
-				}
-				if (t.Prerequisite3 > -1) {
-					st.Prerequisites.Add(save.Techs[t.Prerequisite3].id);
-				}
-				if (t.Prerequisite4 > -1) {
-					st.Prerequisites.Add(save.Techs[t.Prerequisite3].id);
-				}
+				ImportPrerequisites(t, st, save.Techs);
 			}
 
 			// Now that we have ids for all the techs, distribute the free techs
@@ -2286,6 +2278,12 @@ namespace C7GameData {
 			}
 		}
 
+		internal static void ImportPrerequisites(TECH tech, SaveTech target, List<SaveTech> advances) {
+			foreach (int index in new[] { tech.Prerequisite1, tech.Prerequisite2, tech.Prerequisite3, tech.Prerequisite4 }) {
+				if (index >= 0) target.Prerequisites.Add(advances[index].id);
+			}
+		}
+
 		private static IEnumerable<SaveTech.Flag> LoadTechFlags(TECH t) {
 			return new[] {
 				(t.BonusTechToFirstCivThatResearches, SaveTech.Flag.BonusTechToFirstCivThatResearches),
@@ -2301,6 +2299,11 @@ namespace C7GameData {
 				(t.EnablesTradeOverSea, SaveTech.Flag.EnablesTradeOverSea),
 				(t.EnablesTradeOverOcean, SaveTech.Flag.EnablesTradeOverOcean),
 				(t.EnablesConscription, SaveTech.Flag.EnablesConscription),
+				(t.EnablesIrrigationEverywhere, SaveTech.Flag.EnablesIrrigationEverywhere),
+				(t.DoublesWorkerRate, SaveTech.Flag.DoublesWorkerRate),
+				(t.RevealsWorldMap, SaveTech.Flag.RevealsWorldMap),
+				(t.EnablesPrecisionBombing, SaveTech.Flag.EnablesPrecisionBombing),
+				(t.CannotBeTraded, SaveTech.Flag.CannotBeTraded),
 			}
 			.Where(t => t.Item1)
 			.Select(t => t.Item2);

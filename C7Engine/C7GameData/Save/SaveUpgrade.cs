@@ -25,7 +25,7 @@ public static class SaveUpgrade {
 	// Saves written from this revision on already have everything the
 	// ruleset has. Increase it when the ruleset gains something older saves
 	// should pick up.
-	public const int CurrentRevision = 13;
+	public const int CurrentRevision = 14;
 
 	// The revisions that brought the space race, the cultural victory and
 	// the wonder victory. New games could not allow them before, so older
@@ -52,11 +52,10 @@ public static class SaveUpgrade {
 	private static readonly string[] ZeroMeansUnset = ["operationalRange"];
 
 	public static bool IsOutdated(SaveGame save) {
-		// Revision 13 only restores upgrade paths lost by the standalone addon.
-		// Don't merge base-game definitions into otherwise current scenarios.
-		if (save.RulesetRevision == 12 && save.GameModeConfig?.addonPaths?.Contains("standalone") != true) {
-			return false;
-		}
+		// Only generated games should inherit standard Conquests rules.
+		if (save.RulesetRevision >= 12 && (save.GameModeConfig?.baseModeDir != "civ3"
+				|| save.GameModeConfig.addonPaths.Any(a => a != "standalone")
+				|| save.ScenarioSearchPath != null)) return false;
 		return save.RulesetRevision < CurrentRevision;
 	}
 
@@ -65,6 +64,33 @@ public static class SaveUpgrade {
 	public static SaveGame FromRuleset(SaveGame save, SaveGame ruleset) {
 		if (ruleset is null || !IsOutdated(save)) {
 			return save;
+		}
+
+		// Leave unrelated definitions alone. Standalone revision 12 still
+		// needs the full merge below to restore missing upgrade chains.
+		if (save.RulesetRevision == 13 || (save.RulesetRevision == 12
+				&& !save.GameModeConfig.addonPaths.Contains("standalone"))) {
+			SaveGame copy = save.Clone();
+			bool changed = false;
+			foreach (var tech in copy.Techs) {
+				var source = ruleset.Techs.Find(t => t.CivilopediaEntry == tech.CivilopediaEntry && t.id == tech.id);
+				if (source == null) continue;
+				foreach (var flag in source.flags) {
+					if (flag is SaveTech.Flag.EnablesIrrigationEverywhere or SaveTech.Flag.DoublesWorkerRate
+							or SaveTech.Flag.RevealsWorldMap or SaveTech.Flag.EnablesPrecisionBombing)
+						changed |= tech.flags.Add(flag);
+				}
+			}
+			var armor = copy.UnitPrototypes.Find(u => u.civilopediaEntry == "PRTO_Modern_Armor");
+			if (armor != null && armor.requiredResources.SetEquals(["Oil", "Rubber"])
+					&& ruleset.UnitPrototypes.Any(u => u.civilopediaEntry == armor.civilopediaEntry
+						&& u.requiredResources.Contains("Aluminum")))
+				changed |= armor.requiredResources.Add("Aluminum");
+			if (!changed) return save;
+			copy.Codex = save.Codex;
+			copy.pediaIcons = save.pediaIcons;
+			copy.RulesetRevision = CurrentRevision;
+			return copy;
 		}
 
 		JsonObject saveJson = save.ToJson();

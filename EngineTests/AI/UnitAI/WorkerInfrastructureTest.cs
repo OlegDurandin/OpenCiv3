@@ -138,6 +138,35 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal((true, true), WorkerAI.LocalDemand(town, aboard.unitType));
 	}
 
+	[Fact]
+	public void ElectricityAndReplaceablePartsAffectDryLandAndCaptives() {
+		var worker = Worker(strip[2]);
+		Assert.False(strip[2].CanBeIrrigated(irrigation.Improvement, player));
+		float before = worker.workerSpeed();
+		player.AcquireTechs(game, [game.techs.Single(t => t.EnablesIrrigationEverywhere),
+			game.techs.Single(t => t.DoublesWorkerRate)]);
+		Assert.True(strip[2].CanBeIrrigated(irrigation.Improvement, player));
+		Assert.False(strip[0].CanBeIrrigated(irrigation.Improvement, player));
+		Assert.Equal(before * 2, worker.workerSpeed());
+		worker.nationality = game.players.First(p => p.civilization != player.civilization && !p.isBarbarians).civilization;
+		float captive = worker.workerSpeed();
+		player.knownTechs.Remove(game.techs.Single(t => t.DoublesWorkerRate).id);
+		Assert.Equal(captive, 2 * worker.workerSpeed());
+	}
+
+	[Fact]
+	public void ArmorNeedsAluminumForBothProductionAndUpgrades() {
+		var armor = game.unitPrototypes.Single(u => u.civilopediaEntry == "PRTO_Modern_Armor");
+		var tank = game.unitPrototypes.Single(u => u.name == "Tank");
+		player.knownTechs.UnionWith(game.techs.Select(t => t.id));
+		var resources = game.Resources.Where(r => r.Key is "Oil" or "Rubber").ToHashSet();
+		Assert.False(armor.CanProduce(town, resources));
+		Assert.Null(tank.GetProducibleUpgrade(town, resources));
+		resources.Add(game.Resources.Single(r => r.Key == "Aluminum"));
+		Assert.True(armor.CanProduce(town, resources));
+		Assert.Same(armor, tank.GetProducibleUpgrade(town, resources));
+	}
+
 	private void DryFarm() {
 		var farmer = town.residents.Single();
 		if (farmer.tileWorked != Tile.NONE)

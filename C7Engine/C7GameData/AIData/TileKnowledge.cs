@@ -51,6 +51,13 @@ namespace C7GameData {
 		// The set of tiles this player currently has explorers headed towards.
 		public HashSet<Tile> aiExplorationTargets = new();
 
+		// Satellites reveal terrain, not enemy sight or live reconnaissance.
+		internal void RevealWorld(IEnumerable<Tile> tiles) {
+			knownTiles.UnionWith(tiles);
+			borderTiles.Clear();
+			aiExplorationTargets.Clear();
+		}
+
 		public void AddTilesToKnown(IEnumerable<Tile> tiles, bool recomputeActiveTiles) {
 			foreach (Tile tile in tiles)
 				AddTileToKnown(tile, false);

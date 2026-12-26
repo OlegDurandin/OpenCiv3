@@ -469,6 +469,14 @@ namespace C7GameData {
 		}
 
 		[LuaMethod]
+		internal bool KnowsAdvance(Func<Tech, bool> effect) {
+			if (EngineStorage.gameData?.techs is not { } advances) return false;
+			foreach (Tech tech in advances) {
+				if (effect(tech) && knownTechs.Contains(tech.id)) return true;
+			}
+			return false;
+		}
+
 		public List<Tech> GetKnownTechs() {
 			return EngineStorage.gameData.techs.Where(x => this.knownTechs.Contains(x.id)).ToList();
 		}
@@ -1047,6 +1055,7 @@ namespace C7GameData {
 			}
 
 			knownTechs.Add(tech.id);
+			if (tech.RevealsWorldMap) tileKnowledge.RevealWorld(gameData.map.tiles);
 			VictoryPoints.OnAdvance(gameData, this, tech);
 			// trigger callback for techs that enable improvements to redraw map
 			TechImprovementCallback(this, tech);

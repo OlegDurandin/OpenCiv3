@@ -471,8 +471,6 @@ namespace C7GameData {
 			return riverNorth || riverNortheast || riverEast || riverSoutheast || riverSouth || riverSouthwest || riverWest || riverNorthwest;
 		}
 
-		// TODO: This method doesn't handle the electricity tech which allows
-		// irrigating without fresh water access.
 		public bool CanBeIrrigated(TerrainImprovement irrigation, Player player) {
 			// Irrigation can't be done if there is no irrigation bonus for the
 			// tile or if there's already an improvement or city on the tile.
@@ -483,7 +481,7 @@ namespace C7GameData {
 			}
 
 			// If a tile borders a river or fresh water, it has fresh water access.
-			if (this.BordersRiver() || this.NeighborsFreshWater()) {
+			if (this.BordersRiver() || this.NeighborsFreshWater() || player?.KnowsAdvance(t => t.EnablesIrrigationEverywhere) == true) {
 				return true;
 			}
 

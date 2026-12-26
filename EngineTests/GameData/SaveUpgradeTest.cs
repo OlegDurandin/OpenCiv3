@@ -48,6 +48,49 @@ public class SaveUpgradeTest : IClassFixture<SaveGameFixture> {
 		Assert.Same(scenario, SaveUpgrade.FromRuleset(scenario, fixture.ruleset));
 	}
 
+	[Theory]
+	[InlineData(2)]
+	[InlineData(-1)]
+	public void FourthPrerequisiteIsIndependentOfThird(int third) {
+		var tech = new QueryCiv3.Biq.TECH { Prerequisite1 = 0, Prerequisite2 = 1, Prerequisite3 = third, Prerequisite4 = 3 };
+		var target = new SaveTech();
+		ImportCiv3.ImportPrerequisites(tech, target, fixture.ruleset.Techs);
+		Assert.Equal(fixture.ruleset.Techs.Take(4).Where((_, i) => i != 2 || third >= 0).Select(t => t.id), target.Prerequisites);
+	}
+
+	[Theory]
+	[InlineData(12)]
+	[InlineData(13)]
+	public void StandardRulesRestoreOnlyMissingAdvanceEffectsAndAluminum(int revision) {
+		var old = fixture.saveGame.Clone();
+		old.RulesetRevision = revision;
+		Unit(old, "Modern Armor").requiredResources.Remove("Aluminum");
+		Tech(old, "Satellites").flags.Clear();
+		old.ScenarioSearchPath = "Custom";
+		Assert.Same(old, SaveUpgrade.FromRuleset(old, fixture.ruleset));
+		old.ScenarioSearchPath = null;
+		var upgraded = SaveUpgrade.FromRuleset(old, fixture.ruleset);
+		Assert.Contains("Aluminum", Unit(upgraded, "Modern Armor").requiredResources);
+		Assert.Contains(SaveTech.Flag.RevealsWorldMap, Tech(upgraded, "Satellites").flags);
+		Assert.DoesNotContain("Aluminum", Unit(old, "Modern Armor").requiredResources);
+		Assert.Same(upgraded, SaveUpgrade.FromRuleset(upgraded, fixture.ruleset));
+	}
+
+	[Fact]
+	public void SatellitesRevealTerrainWithoutGrantingPermanentRecon() {
+		var game = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		var player = game.players.First(p => p.isHuman);
+		var active = player.tileKnowledge.activeTiles.ToHashSet();
+		Assert.True(player.tileKnowledge.knownTiles.Count < game.map.tiles.Count);
+		player.AcquireTechs(game, [game.techs.Single(t => t.RevealsWorldMap)]);
+		Assert.True(player.tileKnowledge.knownTiles.SetEquals(game.map.tiles));
+		Assert.True(active.SetEquals(player.tileKnowledge.activeTiles));
+		var saved = SaveGame.FromGameData(game).Clone();
+		saved.Players.First(p => p.human).tileKnowledge.Clear();
+		var restored = saved.ToGameData(fixture.behaviors);
+		Assert.True(restored.players.First(p => p.isHuman).tileKnowledge.knownTiles.SetEquals(restored.map.tiles));
+	}
+
 	// A game written before pollution, the draft and nukes were in the ruleset.
 	private SaveGame OldSave() {
 		SaveGame save = fixture.saveGame.Clone();
