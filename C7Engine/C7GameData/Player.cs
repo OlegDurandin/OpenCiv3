@@ -558,6 +558,8 @@ namespace C7GameData {
 		}
 
 		public void ExecuteDeal(GameData gameData, Player other, TradeOffer theirOffer, TradeOffer ourOffer, bool tribute = false) {
+			if (!Trade.ValidTechs(gameData, this, other, ourOffer) || !Trade.ValidTechs(gameData, other, this, theirOffer))
+				return;
 			log.Information($"Executing trade between {this} and {other}");
 			log.Information($"  {this} gives {ourOffer.ToString()}, worth {ourOffer.GoldEquivalentFor(gameData, other)} gold");
 			log.Information($"  {other} gives {theirOffer.ToString()}, worth {theirOffer.GoldEquivalentFor(gameData, this)} gold)");

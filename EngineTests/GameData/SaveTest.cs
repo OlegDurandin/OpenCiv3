@@ -763,6 +763,10 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			Assert.NotEqual(-1, gd.seed);
 
 			if (name == "Intro1 Ancient Treasures.biq") Assert.Equal(25, gd.rules.StartingTreasury);
+			if (name == "4 Middle Ages.biq") Assert.Equal(4, gd.techs.Count(t => t.CannotBeTraded));
+			if (name == "3 Fall of Rome.biq") Assert.Single(gd.techs.Where(t => t.CannotBeTraded));
+			if (name is "6 Age of Discovery.biq" or "9 WWII in the Pacific.biq")
+				Assert.Equal(3, gd.techs.Count(t => t.CannotBeTraded));
 			if (name == "Intro2 The Three Sisters.biq") {
 				Assert.True(gd.victoryConditions.ReverseCaptureTheFlag && gd.rules.RespawnFlags);
 				Assert.Equal((75, 6000), (gd.rules.FlagGold, gd.rules.FlagPoints));
