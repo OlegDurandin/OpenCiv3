@@ -296,6 +296,32 @@ public class CityOrdersTest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public void UnrestForecastCountsOnlyWorkersAndNeverStartsOrEndsDisorder() {
+		var person = Assert.Single(city.residents);
+		person.mood = CityResident.Mood.Unhappy;
+		var status = new TouchCityStatus(game, city);
+		Assert.True(status.DisorderRisk);
+		Assert.True(status.Matches(TouchCityStatus.Filter.Trouble));
+		Assert.False(city.isInCivilDisorder);
+
+		var other = new CityResident { city = city, citizenType = person.citizenType, mood = CityResident.Mood.Happy };
+		city.residents.Add(other);
+		Assert.False(new TouchCityStatus(game, city).DisorderRisk);
+		other.isResisting = true;
+		Assert.True(new TouchCityStatus(game, city).DisorderRisk);
+		other.isResisting = false;
+		other.citizenType = player.GetKnownSpecialists(game).First();
+		Assert.True(new TouchCityStatus(game, city).DisorderRisk);
+
+		person.mood = CityResident.Mood.Content;
+		city.isInCivilDisorder = true;
+		status = new TouchCityStatus(game, city);
+		Assert.False(status.DisorderRisk);
+		Assert.True(status.Disorder);
+		Assert.True(city.isInCivilDisorder);
+	}
+
+	[Fact]
 	public void TouchCityListFlagsDisorderResistanceAndHunger() {
 		city.isInCivilDisorder = true;
 		var row = new TouchCityStatus(game, city);

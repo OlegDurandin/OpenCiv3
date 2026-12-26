@@ -10,13 +10,22 @@ internal sealed class TouchCityStatus {
 	internal readonly int GrowthTurns;
 	internal readonly Growth GrowthState;
 	internal readonly int? ProductionTurns;
+	internal readonly int Happy, Unhappy;
 	internal readonly bool Disorder;
+	internal bool DisorderRisk => !Disorder && Unhappy > Happy;
 	internal readonly bool Resistance;
 	internal readonly int Queued;
 
 	internal TouchCityStatus(GameData game, City city) {
 		City = city;
 		Disorder = city.isInCivilDisorder;
+		// Mirror the laborer count in RecalculateCitizenMoods without
+		// recalculating it or resolving an existing riot during inspection.
+		foreach (var person in city.residents) {
+			if (person.citizenType == null || !person.IsLaborer) continue;
+			if (person.mood == CityResident.Mood.Happy) Happy++;
+			if (person.mood == CityResident.Mood.Unhappy) Unhappy++;
+		}
 		Resistance = city.ResisterCount() > 0;
 		GrowthTurns = city.TurnsUntilGrowth();
 		GrowthState = GrowthTurns switch {
@@ -34,7 +43,7 @@ internal sealed class TouchCityStatus {
 	}
 
 	internal bool Matches(Filter filter) => filter switch {
-		Filter.Trouble => Disorder || Resistance || GrowthState == Growth.Hunger,
+		Filter.Trouble => Disorder || DisorderRisk || Resistance || GrowthState == Growth.Hunger,
 		Filter.GrowthLimit => GrowthState is Growth.Aqueduct or Growth.Hospital,
 		Filter.EmptyQueue => Queued == 0 && City.itemBeingProduced is not Inflow,
 		_ => true,

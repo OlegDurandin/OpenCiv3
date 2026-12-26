@@ -67,6 +67,10 @@ public partial class DomesticAdvisor : Control {
 		ImageTexture DomesticBackground = TextureLoader.Load("advisors.domestic.background");
 		background.Texture = DomesticBackground;
 
+		if (TouchUI.Enabled) {
+			foreach (var control in background.GetChildren().OfType<Control>())
+				if (control != close) control.Hide();
+		}
 		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), Tr("DOMESTIC ADVISOR"));
 
 		advisorHead.Texture = AdvisorHead.GetPopupImage(AdvisorHead.Advisor.Domestic, AdvisorHead.Mood.Happy, eraIndex: 0);
@@ -93,6 +97,11 @@ public partial class DomesticAdvisor : Control {
 		close.Pressed += () => {
 			GetParent<Advisors>().Hide();
 		};
+
+		if (TouchUI.Enabled) {
+			CreateTouchBudget();
+			return;
+		}
 
 		TextureLoader.SetButtonTextures(changeGovernment, "advisors.domestic.button");
 		changeGovernment.Pressed += ChangeGovernments;
@@ -217,7 +226,8 @@ public partial class DomesticAdvisor : Control {
 
 	public void ShowAdvisor() {
 		var scroll = cityListContainer.GetParent<ScrollContainer>();
-		int offset = TouchUI.Enabled && GetParent<Advisors>().RestoringReport ? scroll.ScrollVertical : 0;
+		bool keepPlace = TouchUI.Enabled && (IsVisibleInTree() || GetParent<Advisors>().RestoringReport);
+		int offset = keepPlace ? scroll.ScrollVertical : 0;
 		Show();
 
 		EngineStorage.ReadGameData((GameData gameData) => {
@@ -248,7 +258,7 @@ public partial class DomesticAdvisor : Control {
 			incomeSummary.Text = TrFormat("Income: {0}", totalIncome.Inflows());
 			expenseSummary.Text = TrFormat("Expenses: {0}", totalIncome.Outflows());
 
-			int goldPerTurn = playerController.CalculateGoldPerTurn();
+			int goldPerTurn = TouchUI.Enabled ? totalIncome.Netflows() : playerController.CalculateGoldPerTurn();
 			if (goldPerTurn > 0) {
 				sumSummary.Text = TrFormat("Net gain: +{0}", goldPerTurn);
 				growth.Text = Tr("Growing!");
@@ -269,6 +279,11 @@ public partial class DomesticAdvisor : Control {
 
 			if (playerController.government.transitionType && playerController.inAnarchyUntilTurn > gameData.turn) {
 				DialogBoxAdvise.Text = TrPlural("{0} turn of anarchy left", "{0} turns of anarchy left", playerController.inAnarchyUntilTurn - gameData.turn);
+			}
+
+			if (TouchUI.Enabled) {
+				ShowTouchBudget(gameData, keepPlace, goldPerTurn);
+				return;
 			}
 
 			foreach (var node in cityListContainer.GetChildren()) {

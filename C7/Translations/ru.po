@@ -4676,3 +4676,54 @@ msgstr "Уже изучено"
 
 msgid "Leads to"
 msgstr "Ведёт к"
+
+msgid "Unrest risk"
+msgstr "Риск бунта"
+
+msgid "City finances"
+msgstr "Финансы"
+
+msgid "Science {0}%"
+msgstr "Наука {0}%"
+
+msgid "Entertainment {0}%"
+msgstr "Развлечения {0}%"
+
+msgid "Taxes {0}%"
+msgstr "Налоги {0}%"
+
+msgid "Shortfall next turn"
+msgstr "На ход не хватит золота"
+
+msgid "Happy {0} · Unhappy {1}"
+msgstr "Счастливы {0} · Недовольны {1}"
+
+msgid "Gold"
+msgstr "Золото"
+
+msgid "Science"
+msgstr "Наука"
+
+msgid "Entertainment"
+msgstr "Развлечения"
+
+msgid "Corruption"
+msgstr "Коррупция"
+
+msgid "Maintenance"
+msgstr "Содержание"
+
+msgid "Food"
+msgstr "Пища"
+
+msgid "Shields (loss)"
+msgstr "Щиты (потери)"
+
+msgid "Mood"
+msgstr "Настроение"
+
+msgid "Production"
+msgstr "Производство"
+
+msgid "No city alerts"
+msgstr "Во всех городах спокойно"

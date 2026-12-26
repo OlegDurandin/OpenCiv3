@@ -174,7 +174,7 @@ public partial class TouchCityMenu : TouchListMenu {
 			string title = $"{town.residents.Count}  ·  {town.name}";
 			if (town.IsCapital()) title = "★ " + title;
 			if (marked.HasValue) title = (marked.Value ? "✓ " : "○ ") + title;
-			string alert = current.Disorder ? Tr("Civil Disorder!") : "";
+			string alert = current.Disorder ? Tr("Civil Disorder!") : current.DisorderRisk ? Tr("Unrest risk") : "";
 			if (current.Resistance) alert += (alert == "" ? "" : "  ") + Tr("Resistance");
 			city.Text = title + "\n" + GrowthText(current) + (alert == "" ? "" : "\n" + alert);
 			city.AddThemeColorOverride("font_color", new Color(current.Matches(Filter.Trouble) ? "95331c" : "352712"));

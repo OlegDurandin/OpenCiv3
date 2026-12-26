@@ -600,7 +600,9 @@ public partial class Game : Node {
 				foreach (City c in controller.cities) {
 					c.RecalculateCitizenMoods(gameData);
 				}
-				EmitSignal(SignalName.ShowSpecificAdvisor, C7Action.ShowDomesticAdvisor);
+				// A delayed budget update should not reopen a dismissed report.
+				if (!TouchUI.Enabled || advisor.domesticAdvisor.IsVisibleInTree())
+					EmitSignal(SignalName.ShowSpecificAdvisor, C7Action.ShowDomesticAdvisor);
 				break;
 			case MsgDealsEnded mDE:
 				if (mDE.humanPlayer.id == controller.id) {

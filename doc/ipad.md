@@ -179,6 +179,8 @@ Double-tap a friendly city to open it. Drag immediately to pan and pinch to zoom
 
 Use **Advisors** in the upper left of an advisor screen to switch between all six reports. Tap column headings in Trade, Culture or Military to change the sort order. Trade lists the strategic resources and luxuries available to each city.
 
+In Domestic, tap **+** or **−** to adjust science and entertainment in 10 percentage point steps. The report shows the resulting tax share, research time and net income. Red treasury text warns that the projected loss exceeds your reserves. **Cities** shows food surplus, usable shields with waste in parentheses, happy and unhappy workers, and the current project. **City finances** breaks down gold, science, entertainment, corruption and maintenance. Tap a heading to sort, then tap it again to reverse the order. **Alerts** filters both views for hunger, resistance, disorder and cities with more unhappy than happy workers. The map's city list also flags unrest risk.
+
 Tap a city name in Domestic, Trade or Culture to manage that city. Closing it returns to the same report and scroll position. Taking command of the garrison takes you to the map. In Military, tap a unit type to list only those units. Tap a unit to inspect it on the map without changing orders. **Back to unit list** restores that list over the report.
 
 On the science screen choose **Research**, **+ Queue** or **Technology help**, then tap a technology. Help leaves the research queue unchanged. A half-second hold opens help from any mode. In Research and Queue modes, tapping a technology already known or from a later era also opens help.
