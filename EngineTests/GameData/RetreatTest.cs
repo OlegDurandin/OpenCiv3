@@ -111,6 +111,49 @@ public class RetreatTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public async Task ForcedRetreatCancelsOrdersFromTheOldSquare() {
+		MapUnit attacker = Overwhelming(enemy, "Spearman", from);
+		MapUnit horseman = CertainRetreater(human, target);
+		Tile step = target.neighbors[TileDirection.NORTHWEST];
+		horseman.path = new TilePath(step, new System.Collections.Generic.Queue<Tile>([step])) { GroupId = System.Guid.NewGuid() };
+		horseman.isAutomated = true;
+		horseman.automation = MapUnit.AutomationMode.Explore;
+
+		Assert.Equal(CombatResult.DefenderRetreated, await attacker.Fight(horseman));
+		Assert.Same(TilePath.NONE, horseman.path);
+		Assert.False(horseman.isAutomated);
+		Assert.Equal(MapUnit.AutomationMode.None, horseman.automation);
+	}
+
+	[Fact]
+	public async Task NeutralTroopsCannotCoverTheDefendersWorker() {
+		Player neutral = gameData.players.First(p => !p.isBarbarians && p != human && p != enemy);
+		MapUnit attacker = Overwhelming(enemy, "Spearman", from);
+		MapUnit horseman = CertainRetreater(human, target);
+		MapUnit worker = Spawn(human, "Worker", target);
+		MapUnit bystander = Spawn(neutral, "Warrior", target);
+
+		Assert.Equal(CombatResult.DefenderKilled, await attacker.Fight(horseman));
+		Assert.Same(enemy, worker.owner);
+		Assert.Same(neutral, bystander.owner);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task ForeignWorkersDoNotBlockRetreatAndSurrenderOnlyToTheirEnemy(bool atWar) {
+		Player third = gameData.players.First(p => !p.isBarbarians && p != human && p != enemy);
+		if (atWar) enemy.DeclareWarOn(third, 0);
+		MapUnit attacker = Overwhelming(enemy, "Spearman", from);
+		MapUnit horseman = CertainRetreater(human, target);
+		MapUnit worker = Spawn(third, "Worker", target);
+
+		Assert.Equal(CombatResult.DefenderRetreated, await attacker.Fight(horseman));
+		Assert.Same(target, worker.location);
+		Assert.Same(atWar ? enemy : third, worker.owner);
+	}
+
+	[Fact]
 	public async Task WithTheSquareBehindTakenItGoesToOneBeside() {
 		Tile behind = target.neighbors[direction];
 		Spawn(enemy, "Warrior", behind);

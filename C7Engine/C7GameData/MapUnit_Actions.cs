@@ -463,6 +463,7 @@ public partial class MapUnit {
 
 	private async Task<CombatResult> FightInTheOpen(MapUnit defender) {
 		var attacker = this;
+		Tile battlefield = defender.location;
 
 		// Set combat animation facing. We'll restore the defender's original facing direction at the end of the battle.
 		TileDirection attackerAttackDirection = attacker.location.DirectionTo(defender.location);
@@ -527,12 +528,12 @@ public partial class MapUnit {
 				shot.Target.hitPointsRemaining--;
 		}
 
-		// Retreating must not leave non-combat units without a combat unit protecting them
-		// TODO: In regular Civ 3, land unit defenders is the 99% case, but we'll want this for
-		// sea and air units potentially too depending on the battle if there are non-combat water units, etc.
+		// Only another defender of the same nation can cover its civilians.
+		// Passengers travel with their carrier and cannot defend independently.
 		bool wouldLeaveNonCombatUnitsUnprotected =
-			defender.location.unitsOnTile.Any(u => !u.IsCombatUnit()) &&
-			defender.location.unitsOnTile.Count(u => u.IsCombatUnit() && u.IsLandUnit() && !u.IsInArmy()) <= 1;
+			battlefield.unitsOnTile.Any(u => u.owner == defender.owner && !u.IsLoaded() && !u.IsCombatUnit()) &&
+			!battlefield.unitsOnTile.Any(u => u != defender && u.owner == defender.owner &&
+				!u.IsLoaded() && u.IsCombatUnit() && u.CanDefendAgainst(attacker));
 
 		// Armies don't retreat, nor units that start the battle with one hit
 		// point (players' tests, confirmed by Flintlock), nor a defender in a
@@ -572,8 +573,11 @@ public partial class MapUnit {
 					GameData.rng.NextDouble() < defender.RetreatChance(attacker, false)) {
 					TileDirection? away = defender.RetreatDirection(attackerAttackDirection);
 					if (away is TileDirection direction) {
-						defender.Wake();
-						await defender.EnterTile(defender.location.neighbors[direction], direction, wait: true);
+						// A forced move invalidates routes and jobs on the old square.
+						if (defender.WorkerJob != null)
+							defender.resetWorkerJob();
+						defender.CancelStandingOrders();
+						await defender.EnterTile(battlefield.neighbors[direction], direction, wait: true);
 						result = CombatResult.DefenderRetreated;
 						break;
 					}
@@ -636,9 +640,9 @@ public partial class MapUnit {
 		if (result.DefenderWon())
 			defender.facingDirection = defenderOriginalDirection;
 
-		// If that was the last combat unit able to defend the tile, any non-combat units still on it surrender too.
-		if (result.AttackerWon() && !attacker.HasHostileCombatDefender(defender.location))
-			await attacker.CaptureOrDestroyNonCombatUnits(defender.location);
+		// Surrender happens on the battlefield even if the defender has retreated.
+		if (result.AttackerWon() && !attacker.HasHostileCombatDefender(battlefield))
+			await attacker.CaptureOrDestroyNonCombatUnits(battlefield);
 
 		return result;
 	}
