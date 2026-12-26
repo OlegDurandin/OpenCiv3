@@ -68,7 +68,7 @@ To copy both scenario folders from your own Complete installation after the base
 /usr/bin/python3 scripts/ipad-media.py "/path/to/Civilization III" --device YOUR_DEVICE_ID --scenarios-only
 ```
 
-Rules-only BIQs without a playable map are unsupported. Back up any edited files before reimporting folders with matching names.
+For a rules-only BIQ, choose the scenario, generate a world and select players. Special scenario mechanics such as plague may still be missing. Back up any edited files before reimporting folders with matching names.
 
 ## iPad power and redraw checks
 

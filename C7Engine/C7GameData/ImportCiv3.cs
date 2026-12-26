@@ -287,23 +287,48 @@ namespace C7GameData {
 		 * defaultBiqPath is used in case some sections (map, rules, player data) are not
 		 * present.
 		 */
-		public static SaveGame ImportBiq(string biqPath, string defaultBiqPath, Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath) {
+		public static SaveGame ImportBiq(string biqPath, string defaultBiqPath, Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath, bool allowWorldGeneration = false) {
 			ImportCiv3 importer = new ImportCiv3();
-			return importer.importBiq(biqPath, defaultBiqPath, getPediaIconsPath, getCivilopediaTextPath);
+			return importer.importBiq(biqPath, defaultBiqPath, getPediaIconsPath, getCivilopediaTextPath, allowWorldGeneration);
 		}
 
-		private SaveGame importBiq(string biqPath, string defaultBiqPath, Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath) {
+		private SaveGame importBiq(string biqPath, string defaultBiqPath, Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath, bool allowWorldGeneration) {
 			biq = BiqData.LoadFile(biqPath);
-			if (biq.Wmap is not { Length: > 0 })
+			bool generate = biq.Wmap is not { Length: > 0 };
+			if (generate && !allowWorldGeneration)
 				throw new System.IO.InvalidDataException("This BIQ contains rules without a playable map (missing WMAP).");
 			defaultBiq = BiqData.LoadFile(defaultBiqPath);
 			pediaIcons = new(getPediaIconsPath(biq.Game[0].ScenarioSearchFolders));
 			save.pediaIcons = pediaIcons;
 			save.Codex = new Codex(getCivilopediaTextPath(biq.Game[0].ScenarioSearchFolders));
 			UseEditionEncoding();
-			save.Seed = biq.Wmap[0].MapSeed;
+			save.Seed = generate ? -1 : biq.Wmap[0].MapSeed;
 
 			ImportSharedBiqData();
+			if (generate) {
+				save.WorldSizes = (biq.Wsiz ?? defaultBiq.Wsiz).Select(ToWorldSize).ToList();
+				if (save.WorldSizes.Count == 0)
+					throw new System.IO.InvalidDataException("No BIQ world sizes available.");
+				save.WorldSizes[save.WorldSizes.Count / 2].isDefault = true;
+				var options = biq.Game[0];
+				// Rules-only files commonly leave all individual victory bits
+				// clear and request the defaults instead.
+				ImportBiqVictory();
+				if (options.DefaultVictoryConditions == 1) {
+					save.VictoryConditions.AllowConquestVictory = true;
+					save.VictoryConditions.AllowDominationVictory = true;
+					save.VictoryConditions.AllowDiplomaticVictory = true;
+					save.VictoryConditions.AllowSpaceRaceVictory = true;
+					save.VictoryConditions.AllowCulturalVictory = true;
+					save.VictoryConditions.AllowWonderVictory = true;
+				}
+				save.Rules.AcceleratedProduction = options.AcceleratedProduction;
+				if (options.DefaultGameRules == 1) {
+					save.VictoryConditions.PreserveRandomSeed = true;
+					save.Rules.AllowCulturalConversions = true;
+				}
+				return save;
+			}
 			ResolveScenarioOwners(biq, save.Civilizations.Count);
 			save.Rules.AcceleratedProduction = biq.Game[0].AcceleratedProduction;
 			ImportBicLeaders();

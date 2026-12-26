@@ -242,8 +242,9 @@ public partial class WorldSetup : Control {
 		age = GameSetup.AgeFromSettings();
 		SelectAge();
 
-		var game = GameMode.Load(GamePaths.GameModesDir, GamePaths.GameMode);
-		_saveGame = game.GetSave();
+		var global = GetNode<GlobalSingleton>("/root/GlobalSingleton");
+		_saveGame = global.PendingScenarioRules ?? GameMode.Load(GamePaths.GameModesDir, GamePaths.GameMode).GetSave();
+		global.PendingScenarioRules = null;
 
 		InitBarbarianActivityOptions();
 		InitMapSizes();
@@ -447,6 +448,7 @@ public partial class WorldSetup : Control {
 	}
 
 	private void BackToMainMenu() {
+		if (_saveGame?.ScenarioSearchPath != null) Util.setModPath("");
 		GetTree().ChangeSceneToFile("res://UIElements/MainMenu/main_menu.tscn");
 	}
 }

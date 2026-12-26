@@ -41,6 +41,13 @@ public partial class ScenarioSetup : Control {
 		}
 		try {
 			scenario = GetSave();
+			if (scenario.Map.tiles.Count == 0) {
+				var global = GetNode<GlobalSingleton>("/root/GlobalSingleton");
+				global.ResetLoadGameFields();
+				global.PendingScenarioRules = scenario;
+				CallDeferred(MethodName.OpenWorldSetup);
+				return;
+			}
 			if (!scenario.Players.Any(p => p.canBePicked) || scenario.Difficulties.Count == 0)
 				throw new InvalidOperationException("Scenario has no playable leaders or difficulties");
 			SetUpChoices(scenario);
@@ -130,9 +137,13 @@ public partial class ScenarioSetup : Control {
 		civLabel.Text = TrFormat("{0} of the {1}\n({2})", TrName(civilization.leader), TrNoun(civilization), traits);
 	}
 
+	private void OpenWorldSetup() {
+		GetTree().ChangeSceneToFile("res://UIElements/NewGame/world_setup.tscn");
+	}
+
 	private SaveGame GetSave() {
 		string loadGamePath = GetNode<GlobalSingleton>("/root/GlobalSingleton").LoadGamePath;
-		return SaveManager.LoadSave(loadGamePath,
+		return ImportCiv3.ImportBiq(loadGamePath,
 									GamePaths.DefaultBicPath,
 									(string scenarioSearchPath) => {
 										// See corresponding logic in Game.cs
@@ -143,7 +154,7 @@ public partial class ScenarioSetup : Control {
 									(string scenarioSearchPath) => {
 										Util.setModPath(scenarioSearchPath);
 										return Util.Civ3MediaPath("Text/Civilopedia.txt");
-									});
+									}, allowWorldGeneration: true);
 	}
 
 	private void CreateGame() {
