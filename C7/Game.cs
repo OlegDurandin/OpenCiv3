@@ -555,6 +555,12 @@ public partial class Game : Node {
 					: TrFormat("A great leader, {0}, has emerged from our victory!", mGLA.leaderName);
 				TemporaryPopup.Show(this.mapView, this, leaderMessage, mGLA.location);
 				break;
+			case MsgUnitEnslaved mUE:
+				if (mUE.controllerId != this.controller.id) return;
+				if (EngineStorage.gameData.observerMode) return;
+				TemporaryPopup.Show(this.mapView, this,
+					TrFormat("Our {0} has enslaved the enemy, creating a new {1}!", TrName(mUE.captorName), TrName(mUE.slaveName)), mUE.location);
+				break;
 			case MsgCityFlipped mCF:
 				if (mCF.controllerId != this.controller.id) return;
 				if (EngineStorage.gameData.observerMode) return;

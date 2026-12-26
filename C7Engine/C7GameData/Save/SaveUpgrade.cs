@@ -25,7 +25,7 @@ public static class SaveUpgrade {
 	// Saves written from this revision on already have everything the
 	// ruleset has. Increase it when the ruleset gains something older saves
 	// should pick up.
-	public const int CurrentRevision = 17;
+	public const int CurrentRevision = 18;
 
 	// The revisions that brought the space race, the cultural victory and
 	// the wonder victory. New games could not allow them before, so older
@@ -86,6 +86,11 @@ public static class SaveUpgrade {
 					&& ruleset.UnitPrototypes.Any(u => u.civilopediaEntry == armor.civilopediaEntry
 						&& u.requiredResources.Contains("Aluminum")))
 				changed |= armor.requiredResources.Add("Aluminum");
+			foreach (var unit in copy.UnitPrototypes) {
+				if (ruleset.UnitPrototypes.Any(u => u.civilopediaEntry == unit.civilopediaEntry && u.name == unit.name
+						&& u.flags.Contains(SaveUnitPrototype.Flag.Enslave)))
+					changed |= unit.flags.Add(SaveUnitPrototype.Flag.Enslave);
+			}
 			if (!changed) return save;
 			copy.Codex = save.Codex;
 			copy.pediaIcons = save.pediaIcons;

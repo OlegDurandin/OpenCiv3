@@ -1748,6 +1748,7 @@ namespace C7GameData {
 					if (targets.Length == 0 || prototype.stealthTargets.Count > 0)
 						prototype.flags.Add(SaveUnitPrototype.Flag.StealthAttack);
 				}
+				ImportEnslavement(prototype, prto, Prto);
 				if (prto.Type == PRTO.TYPE_SEA) {
 					prototype.categories.Add("Sea");
 				} else if (prto.Type == PRTO.TYPE_LAND) {
@@ -1839,6 +1840,14 @@ namespace C7GameData {
 					save.UnitPrototypes.Add(prototype);
 				}
 			}
+		}
+
+		internal static void ImportEnslavement(SaveUnitPrototype target, in PRTO prto, PRTO[] units) {
+			if (!prto.Enslave) return;
+			target.flags.Add(SaveUnitPrototype.Flag.Enslave);
+			int result = prto.EnslaveResults;
+			if (result >= 0 && result < units.Length)
+				target.enslaveResult = units[result].Name;
 		}
 
 		private class UnitNode {
@@ -2683,6 +2692,9 @@ namespace C7GameData {
 			}
 			if (rule.BuildArmyUnit >= 0) {
 				save.Rules.BuildArmyUnit = theBiq.Prto[rule.BuildArmyUnit].Name;
+			}
+			if (rule.Slave >= 0 && rule.Slave < theBiq.Prto.Length) {
+				save.Rules.SlaveUnit = theBiq.Prto[rule.Slave].Name;
 			}
 			if (theBiq.Game is { Length: > 0 }) {
 				save.Rules.AllowScientificLeaders = theBiq.Game[0].AllowScientificLeaders;

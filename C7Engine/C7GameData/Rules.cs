@@ -86,6 +86,9 @@ namespace C7GameData {
 		public string BuildArmyUnit = "Army";
 		public int CitiesNeededToSupportAnArmy = 4;
 
+		// What land units with the Enslave ability turn their victims into.
+		public string SlaveUnit = "Worker";
+
 		// The chance that an elite unit's victory over another civilization
 		// creates a leader, and that chance when the civilization has a building
 		// that increases it (the Heroic Epic). Civ3 doesn't store these in the

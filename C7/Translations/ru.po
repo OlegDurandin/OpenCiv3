@@ -2372,6 +2372,10 @@ msgid "Hurry Building"
 msgstr "Ускорить строительство"
 
 #: res://Game.cs
+msgid "Our {0} has enslaved the enemy, creating a new {1}!"
+msgstr "Наш отряд «{0}» поработил врага. Новый юнит: {1}!"
+
+#: res://Game.cs
 msgid "A great leader, {0}, has emerged from our victory!"
 msgstr "Наша победа породила великого лидера: {0}!"
 

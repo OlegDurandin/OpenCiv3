@@ -37,6 +37,7 @@ namespace C7GameData.Save {
 			FlagUnit,
 			NoSupport,
 			StealthAttack,
+			Enslave,
 		}
 
 		public string name { get; set; }
@@ -65,6 +66,9 @@ namespace C7GameData.Save {
 		// this set rather than as booleans to avoid bloating the json file.
 		public HashSet<Flag> flags = [];
 		public HashSet<string> stealthTargets = [];
+
+		// The unit an enslaved enemy becomes, or null for the default one.
+		public string enslaveResult;
 
 		public HashSet<string> categories = new HashSet<string>();
 
@@ -99,6 +103,7 @@ namespace C7GameData.Save {
 			attributes = new HashSet<string>(proto.attributes);
 			flags = new HashSet<Flag>(proto.flags);
 			stealthTargets = new HashSet<string>(proto.stealthTargets);
+			enslaveResult = proto.enslaveResult;
 
 			requiredResources = proto.requiredResources.Select(r => r.Key).ToHashSet();
 			terraformActions = proto.terraformActions.Select(r => r.Id).ToHashSet();

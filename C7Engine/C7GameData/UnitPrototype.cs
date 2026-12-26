@@ -104,6 +104,9 @@ namespace C7GameData {
 		public bool unproducible;
 		public HashSet<SaveUnitPrototype.Flag> flags = [];
 		public HashSet<string> stealthTargets = [];
+		// See MapUnit_Enslave.
+		public bool enslaves => flags.Contains(SaveUnitPrototype.Flag.Enslave);
+		public string enslaveResult;
 		public bool requiresSupport => !flags.Contains(SaveUnitPrototype.Flag.NoSupport);
 		public bool rotateBeforeAttack {
 			get => flags.Contains(SaveUnitPrototype.Flag.RotateBeforeAttack);
@@ -373,6 +376,7 @@ namespace C7GameData {
 			attributes = new HashSet<string>(proto.attributes);
 			flags = new HashSet<SaveUnitPrototype.Flag>(proto.flags);
 			stealthTargets = new HashSet<string>(proto.stealthTargets);
+			enslaveResult = proto.enslaveResult;
 
 			terraformActions = proto.terraformActions.Select(id => terraforms.First(t => t.Id == id)).ToHashSet();
 		}

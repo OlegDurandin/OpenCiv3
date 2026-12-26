@@ -5809,7 +5809,8 @@
       "unproducible": false,
       "flags": [
         "rotateBeforeAttack",
-        "startsGoldenAge"
+        "startsGoldenAge",
+        "enslave"
       ],
       "categories": [
         "Sea"
@@ -5948,7 +5949,8 @@
       "unproducible": false,
       "flags": [
         "rotateBeforeAttack",
-        "hiddenNationality"
+        "hiddenNationality",
+        "enslave"
       ],
       "categories": [
         "Sea"
@@ -8314,7 +8316,8 @@
       "unproducible": false,
       "flags": [
         "footSoldier",
-        "startsGoldenAge"
+        "startsGoldenAge",
+        "enslave"
       ],
       "categories": [
         "Land"
@@ -13090,6 +13093,7 @@
     "battleCreatedUnit": "Leader",
     "buildArmyUnit": "Army",
     "citiesNeededToSupportAnArmy": 4,
+    "slaveUnit": "Worker",
     "leaderChance": 0.0625,
     "increasedLeaderChance": 0.083333336,
     "maxMilitaryLeaders": 1,
