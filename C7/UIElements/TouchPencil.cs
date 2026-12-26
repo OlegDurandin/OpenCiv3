@@ -26,7 +26,9 @@ public partial class TouchPencil : Label {
 		var controls = game.GetNode<Control>("CanvasLayer/Control");
 		orders = controls.GetNode<UnitButtons>("UnitButtons");
 		hud = controls.FindChildren("*", "Control", true, false).OfType<Control>()
-			.Where(c => c is BaseButton or TextureRect or UnitButtons or MapNavigation).ToArray();
+			// The order bar already covers its visible children. Clipped rows
+			// in its scroller can otherwise block hover far beyond the bar.
+			.Where(c => !orders.IsAncestorOf(c) && c is (BaseButton or TextureRect or UnitButtons or MapNavigation)).ToArray();
 		Name = "PencilHint";
 		MouseFilter = MouseFilterEnum.Ignore;
 		AutowrapMode = TextServer.AutowrapMode.WordSmart;

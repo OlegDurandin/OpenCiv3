@@ -15,9 +15,11 @@ public partial class DealScreen {
 		return true;
 	}
 
-	private VBoxContainer Sheet(int width, int height) {
+	private VBoxContainer Sheet(int width, int height) => Sheet(this, width, height, out panel);
+
+	internal static VBoxContainer Sheet(Control owner, int width, int height, out ColorRect panel) {
 		panel = new ColorRect { Color = new Color(0, 0, 0, .56f) };
-		AddChild(panel);
+		owner.AddChild(panel);
 		panel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 		var paper = Popup.CreateBackground(width, height);
 		panel.AddChild(paper);
@@ -28,7 +30,7 @@ public partial class DealScreen {
 		return content;
 	}
 
-	private static Button Key(Control row, string text, Action tap) {
+	internal static Button Key(Control row, string text, Action tap) {
 		var button = new Button { Text = text, CustomMinimumSize = new Vector2(0, 52),
 			SizeFlagsHorizontal = SizeFlags.ExpandFill };
 		button.AddThemeFontSizeOverride("font_size", 18);
@@ -49,7 +51,7 @@ public partial class DealScreen {
 		return button;
 	}
 
-	private static Label Caption(Control parent, string text, int size = 19) {
+	internal static Label Caption(Control parent, string text, int size = 19) {
 		var label = new Label { Text = text, HorizontalAlignment = HorizontalAlignment.Center };
 		label.AddThemeFontSizeOverride("font_size", size);
 		label.AddThemeColorOverride("font_color", new Color("403117"));
@@ -114,28 +116,29 @@ public partial class DealScreen {
 		review.Size = new Vector2(240, 56);
 	}
 
+	internal static void Terms(Control parent, string heading, TradeOffer offer) {
+		var lines = LeaderLines.Items(offer);
+		if (offer.partOfPeaceTreaty) lines.Insert(0, Localization.Tr("Peace Treaty"));
+		if (offer.rightOfPassage) lines.Add(Localization.Tr("Right of Passage"));
+		if (offer.mutualProtection) lines.Add(Localization.Tr("Mutual Protection Pact"));
+		if (offer.allianceAgainst != null) lines.Add(TrFormat("Military Alliance against {0}", TrName(offer.allianceAgainst.civilization.name)));
+		if (offer.embargoAgainst != null) lines.Add(TrFormat("Trade Embargo against {0}", TrName(offer.embargoAgainst.civilization.name)));
+		if (offer.goldPerTurn is int gold) {
+			int turns = Trade.DealDuration(EngineStorage.gameData);
+			lines.Add(TrFormat("{0} turns · {1} gold in total", turns, (long)turns * gold + (offer.gold ?? 0)));
+		}
+		var header = Caption(parent, heading);
+		header.AddThemeColorOverride("font_color", new Color("07585b"));
+		var label = Caption(parent, lines.Count == 0 ? "—" : string.Join("\n", lines), 17);
+		label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+	}
+
 	private void Review() {
 		if (panel != null) return;
 		var body = Sheet(824, 528);
 		var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
 		columns.AddThemeConstantOverride("separation", 24);
 		body.AddChild(columns);
-		void Terms(Control parent, string heading, TradeOffer offer) {
-			var lines = LeaderLines.Items(offer);
-			if (offer.partOfPeaceTreaty) lines.Insert(0, Tr("Peace Treaty"));
-			if (offer.rightOfPassage) lines.Add(Tr("Right of Passage"));
-			if (offer.mutualProtection) lines.Add(Tr("Mutual Protection Pact"));
-			if (offer.allianceAgainst != null) lines.Add(TrFormat("Military Alliance against {0}", TrName(offer.allianceAgainst.civilization.name)));
-			if (offer.embargoAgainst != null) lines.Add(TrFormat("Trade Embargo against {0}", TrName(offer.embargoAgainst.civilization.name)));
-			if (offer.goldPerTurn is int gold) {
-				int turns = Trade.DealDuration(EngineStorage.gameData);
-				lines.Add(TrFormat("{0} turns · {1} gold in total", turns, (long)turns * gold + (offer.gold ?? 0)));
-			}
-			var header = Caption(parent, heading);
-			header.AddThemeColorOverride("font_color", new Color("07585b"));
-			var label = Caption(parent, lines.Count == 0 ? "—" : string.Join("\n", lines), 17);
-			label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-		}
 		void Column(string name, TradeOffer give, TradeOffer want) {
 			var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
 			columns.AddChild(box);

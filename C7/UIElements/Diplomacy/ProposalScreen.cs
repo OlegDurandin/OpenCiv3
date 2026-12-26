@@ -9,6 +9,7 @@ using static Localization;
 public partial class ProposalScreen : TextureRect {
 	private readonly MsgShowTradeOffer proposal;
 	private Diplomacy diplomacy;
+	private ColorRect panel;
 	private static readonly Color Ink = new("00666c");
 
 	public ProposalScreen(MsgShowTradeOffer proposal) {
@@ -91,7 +92,7 @@ public partial class ProposalScreen : TextureRect {
 			Texture = AdvisorHead.GetPopupImage(AdvisorHead.Advisor.Foreign, AdvisorHead.Mood.Happy, human.EraIndex()),
 			Position = new Vector2(848, -11), MouseFilter = MouseFilterEnum.Ignore,
 		});
-		var paper = Popup.CreateBackground(206, 102);
+		var paper = Popup.CreateBackground(206, TouchUI.Enabled ? 132 : 102);
 		paper.Position = new Vector2(807, 99);
 		AddChild(paper);
 		var comment = AddText(paper, advice[0], new Rect2(8, 6, 190, 72), Colors.Black);
@@ -101,10 +102,48 @@ public partial class ProposalScreen : TextureRect {
 			comment.Text = advice[index];
 			comment.ScrollToLine(0);
 		});
-		next.Position = new Vector2(108, 80);
-		next.Size = new Vector2(80, 19);
+		next.Position = TouchUI.Enabled ? new(8, 80) : new(108, 80);
+		next.Size = TouchUI.Enabled ? new(190, 44) : new(80, 19);
+		if (TouchUI.Enabled) {
+			var review = DealScreen.Key(this, Tr("Deal details"), Review);
+			review.Position = new(807, 242);
+			review.Size = new(206, 52);
+		}
 		next.Alignment = HorizontalAlignment.Right;
 		next.AddThemeColorOverride("font_color", new Color("c31d12"));
+	}
+
+	internal bool ClosePanel() {
+		if (panel == null) return false;
+		panel.QueueFree();
+		panel = null;
+		return true;
+	}
+
+	// Reviewing an incoming offer must not enter negotiations or signal
+	// that diplomacy has finished. The original proposal stays underneath.
+	private void Review() {
+		if (panel != null) return;
+		var body = DealScreen.Sheet(this, 788, 498, out panel);
+		DealScreen.Caption(body, Tr("Deal details"), 23);
+		var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+		body.AddChild(columns);
+		void Column(string heading, TradeOffer offer) {
+			var scroll = new ScrollContainer {
+				HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+				SizeFlagsHorizontal = SizeFlags.ExpandFill
+			};
+			columns.AddChild(scroll);
+			var items = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+			scroll.AddChild(items);
+			DealScreen.Terms(items, heading, offer);
+		}
+		Column(Tr("We receive"), proposal.aiGive);
+		columns.AddChild(new VSeparator());
+		Column(Tr("We Offer"), proposal.aiWant);
+		long balance = (long)proposal.humanPlayer.gold - (proposal.aiWant.gold ?? 0) + (proposal.aiGive.gold ?? 0);
+		DealScreen.Caption(body, TrFormat("Our treasury holds {0} gold. After the trade we will have {1}.", proposal.humanPlayer.gold, balance), 16);
+		DealScreen.Key(body, Tr("Back"), () => ClosePanel());
 	}
 
 	private static RichTextLabel AddText(Control parent, string text, Rect2 bounds, Color color,

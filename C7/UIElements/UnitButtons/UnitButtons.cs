@@ -118,6 +118,7 @@ public partial class UnitButtons : VBoxContainer {
 		}
 		foreach (var info in buttonMap.Values) {
 			if (!info.button.IsVisibleInTree() || info.button.Disabled || !info.button.GetGlobalRect().HasPoint(point)) continue;
+			if (info.button.GetParent() == moreOrders && !orderScroll.GetGlobalRect().HasPoint(point)) continue;
 			if (shown != info) ShowHint(info);
 			return;
 		}
@@ -168,6 +169,8 @@ public partial class UnitButtons : VBoxContainer {
 	HBoxContainer advancedControls;
 
 	private GridContainer moreOrders;
+	private ScrollContainer orderScroll;
+	private const int ExtraWidth = 162, ExtraHeight = 48, Gap = 6;
 	private Button more;
 	private bool? pendingExpansion;
 	private Button customize;
@@ -230,13 +233,17 @@ public partial class UnitButtons : VBoxContainer {
 	private static void FitCaption(Button button, int width) {
 		var font = button.GetThemeFont("font");
 		int size = 14;
-		while (size > 11 && font.GetStringSize(button.Text, fontSize: size).X > width) size--;
+		// Wrap phrases, keeping individual words like Explore on one line.
+		while (size > 11 && (font.GetMultilineStringSize(button.Text, width: width, fontSize: size).Y > 40
+				|| button.Text.Split(' ').Any(word => font.GetStringSize(word, fontSize: size).X > width))) size--;
+		button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		button.AddThemeFontSizeOverride("font_size", size);
 	}
 
 	private void ExpandOrders(bool expanded) {
 		EndHold();
 		specializedControls.Visible = expanded;
+		if (expanded) orderScroll.ScrollVertical = 0;
 		more.Text = expanded ? Tr("Close") : Tr("More");
 	}
 
@@ -268,16 +275,20 @@ public partial class UnitButtons : VBoxContainer {
 			bool quick = main.Contains(key);
 			Container row = quick ? primaryControls : moreOrders;
 			if (button.GetParent() != row) button.Reparent(row, false);
-			button.CustomMinimumSize = quick ? new Vector2(78, 64) : new Vector2(170, 48);
+			button.MouseFilter = quick ? MouseFilterEnum.Stop : MouseFilterEnum.Pass;
+			button.CustomMinimumSize = quick ? new Vector2(78, 82) : new Vector2(ExtraWidth, ExtraHeight);
 			button.IconAlignment = quick ? HorizontalAlignment.Center : HorizontalAlignment.Left;
 			button.VerticalIconAlignment = quick ? VerticalAlignment.Top : VerticalAlignment.Center;
 			button.Alignment = quick ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-			FitCaption(button, quick ? 70 : 124);
+			FitCaption(button, quick ? 70 : ExtraWidth - 44);
 			if (!quick) extra++;
 		}
 		for (int i = 0; i < main.Count; i++) primaryControls.MoveChild(buttonMap[main[i]].button, i);
 		customize.Visible = buttonMap.Any(p => p.Value.button.Visible && TouchShortcuts.CanPin(p.Key));
 		more.Visible = extra > 0 || customize.Visible;
+		int rows = (extra + (customize.Visible ? 1 : 0) + 1) / 2;
+		// Leave room for the hint above the grid, even for late-game workers.
+		orderScroll.CustomMinimumSize = new(348, Mathf.Clamp(rows, 1, 6) * (ExtraHeight + Gap) - Gap);
 		primaryControls.MoveChild(more, -1);
 		if (buttonMap[C7Action.UnitDisband].button is { Visible: true } disband)
 			moreOrders.MoveChild(disband, -1);
@@ -366,15 +377,24 @@ public partial class UnitButtons : VBoxContainer {
 			Alignment = AlignmentMode.End;
 			OffsetBottom = -14;
 			advancedControls.Hide();
-			moreOrders = new GridContainer { Columns = 2 };
-			specializedControls.AddChild(moreOrders);
+			primaryControls.AddThemeConstantOverride("separation", Gap);
+			orderScroll = new ScrollContainer {
+				HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+				ScrollDeadzone = 8, MouseForcePassScrollEvents = false
+			};
+			specializedControls.AddChild(orderScroll);
+			moreOrders = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+			moreOrders.AddThemeConstantOverride("h_separation", Gap);
+			moreOrders.AddThemeConstantOverride("v_separation", Gap);
+			orderScroll.AddChild(moreOrders);
 			customize = TouchButton();
 			customize.Text = Tr("Edit shortcuts");
-			customize.CustomMinimumSize = new Vector2(170, 48);
+			customize.CustomMinimumSize = new Vector2(ExtraWidth, ExtraHeight);
 			customize.Pressed += Customize;
 			moreOrders.AddChild(customize);
+			FitCaption(customize, ExtraWidth - 8);
 			more = TouchButton(button: new MoreOrdersButton());
-			more.CustomMinimumSize = new Vector2(78, 64);
+			more.CustomMinimumSize = new Vector2(78, 82);
 			more.ButtonDown += BeginToggle;
 			more.Pressed += FinishToggle;
 			more.GuiInput += HandleMoreTouch;
@@ -472,7 +492,13 @@ public partial class UnitButtons : VBoxContainer {
 	private void UpdateButtons(MapUnit unit) {
 		EndHold();
 		displayedUnit = unit;
-		if (!unit.CanBeActive()) return;
+		if (!unit.CanBeActive()) {
+			if (TouchUI.Enabled) {
+				ExpandOrders(false);
+				Hide();
+			}
+			return;
+		}
 		// Reset the visibility and tooltip whenever the unit changes.
 		foreach (ButtonAndTooltip btt in buttonMap.Values) {
 			btt.button.Visible = false;

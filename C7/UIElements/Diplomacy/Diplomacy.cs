@@ -11,7 +11,11 @@ public partial class Diplomacy : CenterContainer {
 
 	private Control screen;
 
-	internal bool CloseDealPanel() => screen is DealScreen deal && deal.ClosePanel();
+	internal bool CloseDealPanel() => screen switch {
+		DealScreen deal => deal.ClosePanel(),
+		ProposalScreen offer => offer.ClosePanel(),
+		_ => false
+	};
 
 	public override void _Ready() {
 		this.Hide();

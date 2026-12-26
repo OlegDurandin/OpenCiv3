@@ -4526,3 +4526,9 @@ msgstr "Выбрать цель"
 #: res://UIElements/TouchForcesMenu.Fleet.cs
 msgid "Berths: {0}"
 msgstr "Мест на борту — {0}"
+
+msgid "Deal details"
+msgstr "Условия сделки"
+
+msgid "We receive"
+msgstr "Мы получаем"
