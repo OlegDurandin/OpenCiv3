@@ -4766,3 +4766,12 @@ msgstr "Врагов рядом: {0}"
 
 msgid "No visible threats near your cities."
 msgstr "Вблизи городов врагов не видно."
+
+msgid "Wake fortified units and sentries"
+msgstr "Снять с укрепления и дозора"
+
+msgid "No group orders for these units."
+msgstr "Нет доступных групповых приказов."
+
+msgid "Units in current filter: {0}"
+msgstr "Юнитов в текущем фильтре: {0}"

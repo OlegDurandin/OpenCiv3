@@ -258,7 +258,12 @@ public partial class TouchRosterMenu : TouchListMenu {
 		AddFilter(bottom, Filter.Wounded, Tr("Damaged units"));
 		AddFilter(bottom, Filter.Workers, Tr("Workers"));
 		AddFilter(bottom, Filter.Fleet, Tr("Fleet"));
-		Command(footer, Tr("Upgrades"), () => {
+		var orders = NewBar(2);
+		Command(orders, Tr("Group orders"), () => {
+			CloseAndDelete();
+			TouchForcesMenu.OpenOrders(game, active, Offset, shown);
+		});
+		Command(orders, Tr("Upgrades"), () => {
 			CloseAndDelete();
 			TouchForcesMenu.OpenUpgrades(game, active, Offset, shown);
 		});

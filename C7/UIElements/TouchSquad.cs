@@ -16,7 +16,7 @@ internal static class TouchSquad {
 
 	internal static bool Supports(MapUnit unit, UnitAction command) => command switch {
 		UnitAction.Fortify or UnitAction.Hold => unit.unitType.actions.Contains(command),
-		UnitAction.Sentry => unit.CanSentry(),
+		UnitAction.Sentry or UnitAction.SentryEnemyOnly => unit.CanSentry(),
 		UnitAction.Automate => unit.unitType.isWorker && unit.canAutomate(),
 		_ => false,
 	};
@@ -36,14 +36,44 @@ internal static class TouchSquad {
 				members.Any(m => m.unit.owner != owner || m.unit.location != m.origin || !m.origin.unitsOnTile.Contains(m.unit)
 					|| !GroupMove.Eligible(m.unit) || !Supports(m.unit, command)))
 			return false;
-		foreach (var (unit, _) in members) {
-			switch (command) {
-				case UnitAction.Fortify: unit.Fortify(); break;
-				case UnitAction.Automate: unit.Automate(); break;
-				case UnitAction.Hold: unit.SkipTurn(); break;
-				case UnitAction.Sentry: unit.Sentry(); break;
-			}
-		}
+		foreach (var (unit, _) in members) Issue(unit, command);
 		return true;
+	}
+
+	// A null action releases a fortification or sentry. It never interrupts
+	// a route, worker project, patrol or automation.
+	internal record Order(MapUnit Unit, Tile Origin, UnitPrototype Type, UnitAction? Action,
+		bool Fortified, MapUnit.SentryMode Watch);
+
+	internal static Order Plan(Player owner, MapUnit unit, UnitAction? action) {
+		if (!TouchRoster.Listed(owner, unit) || unit.IsLoaded()) return null;
+		if (action is UnitAction command) {
+			if (!GroupMove.Eligible(unit) || !Supports(unit, command)) return null;
+		} else if ((!unit.isFortified && !unit.IsOnSentry) || unit.onAirSuperiority || unit.isAutomated
+				|| unit.WorkerJob != null || unit.path?.PathLength() > 0) return null;
+		return new(unit, unit.location, unit.unitType, action, unit.isFortified, unit.sentry);
+	}
+
+	internal static bool Execute(GameData data, Player owner, int turn, Order[] orders) {
+		if (data.turn != turn || orders.Length == 0) return false;
+		var current = owner.units.ToHashSet();
+		foreach (var order in orders) {
+			if (order == null || order.Action != orders[0].Action || !current.Remove(order.Unit)
+					|| !order.Origin.unitsOnTile.Contains(order.Unit) || Plan(owner, order.Unit, order.Action) != order)
+				return false;
+		}
+		foreach (var order in orders) Issue(order.Unit, order.Action);
+		return true;
+	}
+
+	private static void Issue(MapUnit unit, UnitAction? command) {
+		switch (command) {
+			case null: unit.Wake(); break;
+			case UnitAction.SentryEnemyOnly: unit.Sentry(enemyOnly: true); break;
+			case UnitAction.Fortify: unit.Fortify(); break;
+			case UnitAction.Automate: unit.Automate(); break;
+			case UnitAction.Hold: unit.SkipTurn(); break;
+			case UnitAction.Sentry: unit.Sentry(); break;
+		}
 	}
 }

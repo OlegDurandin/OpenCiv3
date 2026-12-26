@@ -603,6 +603,44 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.False(TouchSquad.InRange(-5, 90, 100, 0));
 	}
 
+	[Fact]
+	public void RosterOrdersRecheckEveryUnitBeforeChangingAnyOfThem() {
+		var a = Spawn();
+		var b = game.SpawnUnit(player, a.unitType, goal);
+		b.OnBeginTurn();
+		var first = TouchSquad.Plan(player, a, UnitAction.SentryEnemyOnly);
+		var second = TouchSquad.Plan(player, b, UnitAction.SentryEnemyOnly);
+		Assert.NotNull(first);
+		Assert.NotNull(second);
+		Assert.Null(TouchSquad.Plan(player, a, null));
+		bool Apply(params TouchSquad.Order[] orders) => TouchSquad.Execute(game, player, game.turn, orders);
+		Assert.False(Apply(first, first));
+		Assert.False(Apply(first, TouchSquad.Plan(player, b, UnitAction.Hold)));
+		Assert.False(TouchSquad.Execute(game, player, game.turn + 1, [first, second]));
+		b.isFortified = true;
+		Assert.False(Apply(first, second));
+		Assert.False(a.IsOnSentry);
+		b.Wake();
+		Assert.True(Apply(first, second));
+		Assert.Equal(MapUnit.SentryMode.EnemyOnly, b.sentry);
+		Assert.Equal(MapUnit.SentryMode.EnemyOnly, a.sentry);
+		var wakeA = TouchSquad.Plan(player, a, null);
+		var wakeB = TouchSquad.Plan(player, b, null);
+		b.sentry = MapUnit.SentryMode.Any;
+		Assert.False(Apply(wakeA, wakeB));
+		Assert.True(a.IsOnSentry);
+		b.isAutomated = true;
+		Assert.Null(TouchSquad.Plan(player, b, null));
+		b.isAutomated = false;
+		Assert.True(Apply(wakeA, TouchSquad.Plan(player, b, null)));
+		Assert.False(a.IsOnSentry);
+		Assert.False(b.IsOnSentry);
+		Assert.False(Apply(wakeA));
+		Assert.True(Apply(TouchSquad.Plan(player, a, UnitAction.Hold)));
+		Assert.False(a.movementPoints.canMove);
+		Assert.True(b.movementPoints.canMove);
+	}
+
 	private MapUnit Spawn(string name = "Warrior") {
 		game.SpawnUnit(player, game.unitPrototypes.First(p => p.name == name), start);
 		var unit = player.units.Last();

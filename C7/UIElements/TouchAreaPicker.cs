@@ -113,9 +113,9 @@ public partial class TouchForcesMenu {
 					}
 					else game.BeginGroupMove(members);
 				}));
-			foreach (var action in new[] { UnitAction.Hold, UnitAction.Fortify, UnitAction.Sentry, UnitAction.Automate }) {
+			foreach (var action in new[] { UnitAction.Hold, UnitAction.Fortify, UnitAction.Sentry, UnitAction.SentryEnemyOnly, UnitAction.Automate }) {
 				if (members.Length < 2 || !members.All(u => TouchSquad.Supports(u, action))) continue;
-				string label = Localization.Tr(action.ToString());
+				string label = Localization.Tr(action == UnitAction.SentryEnemyOnly ? "Sentry Enemy Only" : action.ToString());
 				menu.rows.Add(new Row(label, () => menu.Submit(origin, TrFormat("Group order: {0} ({1})", label, members.Length),
 					data => data.turn == menu.turn && TouchSquad.ApplyArea(menu.owner, snapshot, action))));
 			}
