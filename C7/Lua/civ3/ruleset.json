@@ -10853,6 +10853,12 @@
     {
       "name": "Rome",
       "civilopediaEntry": "RACE_ROMANS",
+      "buildOften": [
+        "offensiveLandUnits",
+        "defensiveLandUnits",
+        "growth",
+        "production"
+      ],
       "noun": "Romans",
       "adjective": "Roman",
       "leader": "Caesar",
@@ -10941,6 +10947,10 @@
     {
       "name": "Egypt",
       "civilopediaEntry": "RACE_EGYPTIANS",
+      "buildOften": [
+        "growth",
+        "production"
+      ],
       "noun": "Egyptians",
       "adjective": "Egyptian",
       "leader": "Cleopatra",
@@ -11013,6 +11023,11 @@
     {
       "name": "Greece",
       "civilopediaEntry": "RACE_GREEKS",
+      "buildOften": [
+        "navalUnits",
+        "science",
+        "trade"
+      ],
       "noun": "Greeks",
       "adjective": "Greek",
       "leader": "Alexander",
@@ -11087,6 +11102,11 @@
     {
       "name": "Babylon",
       "civilopediaEntry": "RACE_BABYLON",
+      "buildOften": [
+        "defensiveLandUnits",
+        "growth",
+        "science"
+      ],
       "noun": "Babylonians",
       "adjective": "Babylonian",
       "leader": "Hammurabi",
@@ -11156,6 +11176,10 @@
     {
       "name": "Germany",
       "civilopediaEntry": "RACE_GERMANS",
+      "buildOften": [
+        "offensiveLandUnits",
+        "science"
+      ],
       "noun": "Germans",
       "adjective": "German",
       "leader": "Bismarck",
@@ -11219,6 +11243,11 @@
     {
       "name": "Russia",
       "civilopediaEntry": "RACE_RUSSIAN",
+      "buildOften": [
+        "airUnits",
+        "growth",
+        "science"
+      ],
       "noun": "Russians",
       "adjective": "Russian",
       "leader": "Catherine",
@@ -11300,6 +11329,11 @@
     {
       "name": "China",
       "civilopediaEntry": "RACE_CHINESE",
+      "buildOften": [
+        "growth",
+        "production",
+        "science"
+      ],
       "noun": "Chinese",
       "adjective": "Chinese",
       "leader": "Mao",
@@ -11361,6 +11395,11 @@
     {
       "name": "America",
       "civilopediaEntry": "RACE_AMERICAN",
+      "buildOften": [
+        "airUnits",
+        "growth",
+        "production"
+      ],
       "noun": "Americans",
       "adjective": "American",
       "leader": "Lincoln",
@@ -11447,6 +11486,11 @@
     {
       "name": "Japan",
       "civilopediaEntry": "RACE_JAPANESE",
+      "buildOften": [
+        "offensiveLandUnits",
+        "navalUnits",
+        "happiness"
+      ],
       "noun": "Japanese",
       "adjective": "Japanese",
       "leader": "Tokugawa",
@@ -11510,6 +11554,10 @@
     {
       "name": "France",
       "civilopediaEntry": "RACE_FRENCH",
+      "buildOften": [
+        "happiness",
+        "trade"
+      ],
       "noun": "French",
       "adjective": "French",
       "leader": "Joan d'Arc",
@@ -11571,6 +11619,11 @@
     {
       "name": "India",
       "civilopediaEntry": "RACE_INDIAN",
+      "buildOften": [
+        "growth",
+        "wealth",
+        "trade"
+      ],
       "noun": "Indians",
       "adjective": "Indian",
       "leader": "Gandhi",
@@ -11634,6 +11687,11 @@
     {
       "name": "Persia",
       "civilopediaEntry": "RACE_PERSIAN",
+      "buildOften": [
+        "offensiveLandUnits",
+        "wealth",
+        "trade"
+      ],
       "noun": "Persians",
       "adjective": "Persian",
       "leader": "Xerxes",
@@ -11703,6 +11761,11 @@
     {
       "name": "Aztecs",
       "civilopediaEntry": "RACE_AZTECS",
+      "buildOften": [
+        "offensiveLandUnits",
+        "growth",
+        "exploration"
+      ],
       "noun": "Aztecs",
       "adjective": "Aztec",
       "leader": "Montezuma",
@@ -11783,6 +11846,9 @@
     {
       "name": "Zululand",
       "civilopediaEntry": "RACE_ZULU",
+      "buildOften": [
+        "offensiveLandUnits"
+      ],
       "noun": "Zulu",
       "adjective": "Zulu",
       "leader": "Shaka",
@@ -11837,6 +11903,11 @@
     {
       "name": "Iroquois",
       "civilopediaEntry": "RACE_IROQUOIS",
+      "buildOften": [
+        "growth",
+        "production",
+        "trade"
+      ],
       "noun": "Iroquois",
       "adjective": "Iroquois",
       "leader": "Hiawatha",
@@ -11905,6 +11976,11 @@
     {
       "name": "England",
       "civilopediaEntry": "RACE_ENGLISH",
+      "buildOften": [
+        "navalUnits",
+        "wealth",
+        "trade"
+      ],
       "noun": "English",
       "adjective": "English",
       "leader": "Elizabeth",
@@ -11978,6 +12054,10 @@
     {
       "name": "Mongols",
       "civilopediaEntry": "RACE_Mongols",
+      "buildOften": [
+        "offensiveLandUnits",
+        "production"
+      ],
       "noun": "Mongols",
       "adjective": "Mongol",
       "leader": "Temujin",
@@ -12048,6 +12128,11 @@
     {
       "name": "Spain",
       "civilopediaEntry": "RACE_Spanish",
+      "buildOften": [
+        "navalUnits",
+        "trade",
+        "exploration"
+      ],
       "noun": "Spanish",
       "adjective": "Spanish",
       "leader": "Isabella",
@@ -12120,6 +12205,10 @@
     {
       "name": "Scandinavia",
       "civilopediaEntry": "RACE_Vikings",
+      "buildOften": [
+        "offensiveLandUnits",
+        "navalUnits"
+      ],
       "noun": "Vikings",
       "adjective": "Viking",
       "leader": "Ragnar Lodbrok",
@@ -12195,6 +12284,10 @@
     {
       "name": "Ottomans",
       "civilopediaEntry": "RACE_Ottomans",
+      "buildOften": [
+        "artillery",
+        "happiness"
+      ],
       "noun": "Ottomans",
       "adjective": "Ottoman",
       "leader": "Osman",
@@ -12267,6 +12360,10 @@
     {
       "name": "Celts",
       "civilopediaEntry": "RACE_Celts",
+      "buildOften": [
+        "offensiveLandUnits",
+        "production"
+      ],
       "noun": "Celts",
       "adjective": "Celtic",
       "leader": "Brennus",
@@ -12339,6 +12436,9 @@
     {
       "name": "Arabia",
       "civilopediaEntry": "RACE_Arabs",
+      "buildOften": [
+        "growth"
+      ],
       "noun": "Arabs",
       "adjective": "Arabic",
       "leader": "Abu Bakr",
@@ -12407,6 +12507,10 @@
     {
       "name": "Carthage",
       "civilopediaEntry": "RACE_Carthaginians",
+      "buildOften": [
+        "navalUnits",
+        "growth"
+      ],
       "noun": "Carthaginians",
       "adjective": "Carthaginian",
       "leader": "Hannibal",
@@ -12477,6 +12581,11 @@
     {
       "name": "Korea",
       "civilopediaEntry": "RACE_Koreans",
+      "buildOften": [
+        "artillery",
+        "wealth",
+        "trade"
+      ],
       "noun": "Koreans",
       "adjective": "Korean",
       "leader": "Wang Kon",
@@ -12547,6 +12656,9 @@
     {
       "name": "Sumeria",
       "civilopediaEntry": "RACE_SUMERIA",
+      "buildOften": [
+        "science"
+      ],
       "noun": "Sumerians",
       "adjective": "Sumerian",
       "leader": "Gilgamesh",
@@ -12614,6 +12726,10 @@
     {
       "name": "Hittites",
       "civilopediaEntry": "RACE_HATTI",
+      "buildOften": [
+        "offensiveLandUnits",
+        "trade"
+      ],
       "noun": "Hittites",
       "adjective": "Hittite",
       "leader": "Mursilis",
@@ -12679,6 +12795,11 @@
     {
       "name": "Netherlands",
       "civilopediaEntry": "RACE_DUTCH",
+      "buildOften": [
+        "defensiveLandUnits",
+        "navalUnits",
+        "production"
+      ],
       "noun": "Dutch",
       "adjective": "Dutch",
       "leader": "William",
@@ -12744,6 +12865,12 @@
     {
       "name": "Portugal",
       "civilopediaEntry": "RACE_PORTUGAL",
+      "buildOften": [
+        "navalUnits",
+        "wealth",
+        "trade",
+        "exploration"
+      ],
       "noun": "Portuguese",
       "adjective": "Portuguese",
       "leader": "Henry",
@@ -12822,6 +12949,12 @@
     {
       "name": "Byzantines",
       "civilopediaEntry": "RACE_BYZANTINES",
+      "buildOften": [
+        "defensiveLandUnits",
+        "navalUnits",
+        "happiness",
+        "trade"
+      ],
       "noun": "Byzantines",
       "adjective": "Byzantine",
       "leader": "Theodora",
@@ -12889,6 +13022,11 @@
     {
       "name": "Inca",
       "civilopediaEntry": "RACE_INCANS",
+      "buildOften": [
+        "offensiveLandUnits",
+        "workers",
+        "wealth"
+      ],
       "noun": "Inca",
       "adjective": "Incan",
       "leader": "Pachacuti",
@@ -12957,6 +13095,11 @@
     {
       "name": "Maya",
       "civilopediaEntry": "RACE_MAYANS",
+      "buildOften": [
+        "defensiveLandUnits",
+        "workers",
+        "production"
+      ],
       "noun": "Maya",
       "adjective": "Mayan",
       "leader": "Smoke-Jaguar",

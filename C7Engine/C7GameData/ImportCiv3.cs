@@ -728,6 +728,44 @@ namespace C7GameData {
 			save.CultureGroups = cultureGroups.OrderBy(c => c.index).ToHashSet();
 		}
 
+		private static HashSet<Civilization.BuildKind> BuildOften(RACE race) {
+			HashSet<Civilization.BuildKind> result = [];
+			if (race.OffensiveLandUnitsOften) result.Add(Civilization.BuildKind.OffensiveLandUnits);
+			if (race.DefensiveLandUnitsOften) result.Add(Civilization.BuildKind.DefensiveLandUnits);
+			if (race.ArtilleryLandUnitsOften) result.Add(Civilization.BuildKind.Artillery);
+			if (race.SettlersOften) result.Add(Civilization.BuildKind.Settlers);
+			if (race.WorkersOften) result.Add(Civilization.BuildKind.Workers);
+			if (race.NavalUnitsOften) result.Add(Civilization.BuildKind.NavalUnits);
+			if (race.AirUnitsOften) result.Add(Civilization.BuildKind.AirUnits);
+			if (race.GrowthOften) result.Add(Civilization.BuildKind.Growth);
+			if (race.ProductionOften) result.Add(Civilization.BuildKind.Production);
+			if (race.HappinessOften) result.Add(Civilization.BuildKind.Happiness);
+			if (race.ScienceOften) result.Add(Civilization.BuildKind.Science);
+			if (race.WealthOften) result.Add(Civilization.BuildKind.Wealth);
+			if (race.TradeOften) result.Add(Civilization.BuildKind.Trade);
+			if (race.ExploreOften) result.Add(Civilization.BuildKind.Exploration);
+			return result;
+		}
+
+		private static HashSet<Civilization.BuildKind> BuildNever(RACE race) {
+			HashSet<Civilization.BuildKind> result = [];
+			if (race.OffensiveLandUnitsNever) result.Add(Civilization.BuildKind.OffensiveLandUnits);
+			if (race.DefensiveLandUnitsNever) result.Add(Civilization.BuildKind.DefensiveLandUnits);
+			if (race.ArtilleryLandUnitsNever) result.Add(Civilization.BuildKind.Artillery);
+			if (race.SettlersNever) result.Add(Civilization.BuildKind.Settlers);
+			if (race.WorkersNever) result.Add(Civilization.BuildKind.Workers);
+			if (race.NavalUnitsNever) result.Add(Civilization.BuildKind.NavalUnits);
+			if (race.AirUnitsNever) result.Add(Civilization.BuildKind.AirUnits);
+			if (race.GrowthNever) result.Add(Civilization.BuildKind.Growth);
+			if (race.ProductionNever) result.Add(Civilization.BuildKind.Production);
+			if (race.HappinessNever) result.Add(Civilization.BuildKind.Happiness);
+			if (race.ScienceNever) result.Add(Civilization.BuildKind.Science);
+			if (race.WealthNever) result.Add(Civilization.BuildKind.Wealth);
+			if (race.TradeNever) result.Add(Civilization.BuildKind.Trade);
+			if (race.ExploreNever) result.Add(Civilization.BuildKind.Exploration);
+			return result;
+		}
+
 		private void ImportRaces() {
 			BiqData theBiq = biq.Race is null ? defaultBiq : biq;
 			int i = 0;
@@ -748,6 +786,8 @@ namespace C7GameData {
 					shunnedGovernment = GovernmentName(race.ShunnedGovernment),
 					cultureOften = race.CultureOften,
 					cultureNever = race.CultureNever,
+					buildOften = BuildOften(race),
+					buildNever = BuildNever(race),
 					noWonders = race.NoWonders,
 					noSmallWonders = race.NoSmallWonders,
 				};

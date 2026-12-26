@@ -61,6 +61,7 @@ internal partial class SaveJsonContext : JsonSerializerContext {
 		Add<City.Mood>();
 		Add<CityResident.Mood>();
 		Add<Civilization.Trait>();
+		Add<Civilization.BuildKind>();
 		Add<CombatResult>();
 		Add<CombatRole>();
 		Add<DealDetails>();
