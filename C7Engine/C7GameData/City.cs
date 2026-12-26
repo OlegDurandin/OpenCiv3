@@ -956,6 +956,15 @@ namespace C7GameData {
 			RemoveCitizenAt(idx);
 		}
 
+		// How many citizens forced resettlement costs the city: one from a
+		// town, two from a city, three from a metropolis. Ours: the last
+		// citizen stays, as resettlement founds no ruins.
+		internal int ResettlementLoss(Rules rules) {
+			int loss = residents.Count > rules.MaximumLevel2CitySize ? 3
+				: residents.Count > rules.MaximumLevel1CitySize ? 2 : 1;
+			return Math.Min(loss, residents.Count - 1);
+		}
+
 		private void RemoveCitizenAt(int index) {
 			residents[index].tileWorked.personWorkingTile = null;
 			residents.RemoveAt(index);
@@ -1018,6 +1027,7 @@ namespace C7GameData {
 			if (cb.builtByPlayer != null && cb.builtByPlayer != owner) {
 				return 0;
 			}
+			if (IsCultureSuppressed()) return 0;
 			int culture = cb.building.culturePerTurn;
 			if (culture != 0 && cb.AgeInYears() >= 1000) culture *= 2;
 			return owner.mobilized ? culture / 2 : culture;
@@ -1028,7 +1038,13 @@ namespace C7GameData {
 		[MoonSharpHidden]
 		public int GetCulturePerTurn() => GetCulturePerTurnRaw() + InflowCulture();
 
+		// A xenophobic government's culture takes no root among foreigners.
+		internal bool IsCultureSuppressed(Government government = null) =>
+			(government ?? owner.government)?.xenophobic == true
+			&& 2 * residents.Count(r => r.nationality == owner.civilization) < residents.Count;
+
 		private int InflowCulture() {
+			if (IsCultureSuppressed()) return 0;
 			if (itemBeingProduced is Inflow inflow && inflow.TryGetInflowYieldFunc(InflowYield.culture, out var cultureYieldFunc)) {
 				return cultureYieldFunc.Invoke(new ScriptContext(owner, this));
 			}

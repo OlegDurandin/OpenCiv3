@@ -178,6 +178,9 @@ namespace C7GameData {
 				if (civ3Tile.PineForest) {
 					tile.features.Add("pineForest");
 				}
+				if (civ3Tile.IsLandmark) {
+					tile.features.Add("landmark");
+				}
 				if (civ3Tile.RiverNorth) {
 					tile.features.Add("riverNorth");
 				}
@@ -406,6 +409,9 @@ namespace C7GameData {
 				}
 				if (civ3Tile.PineForest) {
 					tile.features.Add("pineForest");
+				}
+				if (civ3Tile.IsLandmark) {
+					tile.features.Add("landmark");
 				}
 				if (civ3Tile.RiverNorth) {
 					tile.features.Add("riverNorth");
@@ -918,7 +924,11 @@ namespace C7GameData {
                                           true);
 
 				// Record what the player is currently researching.
-				if (leader.Researching > -1) {
+				player.futureTechs = Math.Max(0, leader.FutureTechsKnown);
+				// Anything past the end of the list is a future technology.
+				if (leader.Researching >= save.Techs.Count) {
+					player.currentlyResearchedTech = Rules.FutureTechId;
+				} else if (leader.Researching > -1) {
 					player.currentlyResearchedTech = save.Techs[leader.Researching].id;
 				}
 
@@ -932,7 +942,7 @@ namespace C7GameData {
 				// Populate player's research queue
 				for (int t = 0; t < savData.LeadTechQueue[slot].Length; ++t) {
 					int techItem = savData.LeadTechQueue[slot][t];
-					player.researchQueue.Add(save.Techs[techItem].id);
+					player.researchQueue.Add(techItem < save.Techs.Count ? save.Techs[techItem].id : Rules.FutureTechId);
 				}
 
 				player.gold = leader.Gold;
@@ -1749,6 +1759,7 @@ namespace C7GameData {
 						prototype.flags.Add(SaveUnitPrototype.Flag.StealthAttack);
 				}
 				ImportEnslavement(prototype, prto, Prto);
+				prototype.ignoredTerrain = ImportIgnoredTerrain(prto);
 				if (prto.Type == PRTO.TYPE_SEA) {
 					prototype.categories.Add("Sea");
 				} else if (prto.Type == PRTO.TYPE_LAND) {
@@ -1848,6 +1859,15 @@ namespace C7GameData {
 			int result = prto.EnslaveResults;
 			if (result >= 0 && result < units.Length)
 				target.enslaveResult = units[result].Name;
+		}
+
+		internal static HashSet<string> ImportIgnoredTerrain(in PRTO prto) {
+			HashSet<string> result = [];
+			PRTOTERR ignored = prto.IgnoreMovementCost;
+			for (int i = 0; i < TerrainType.Civ3TerrainCount; i++) {
+				if (ignored[i]) result.Add(TerrainType.Civ3Key(i));
+			}
+			return result;
 		}
 
 		private class UnitNode {
@@ -2223,7 +2243,11 @@ namespace C7GameData {
 						c7TerrainType.allowedResources.Add(save.Resources[i].Key);
 					}
 				}
-				AddYieldBonusesForTerrainImprovements(c7TerrainType.Key, terrain);
+				AddYieldBonuses(c7TerrainType.Key, terrain.MiningBonus, terrain.IrrigationBonus, terrain.RoadBonus);
+				if (c7TerrainType.landmark != null) {
+					AddYieldBonuses(c7TerrainType.Key + TerrainType.LandmarkSuffix,
+						terrain.LandmarkMiningBonus, terrain.LandmarkIrrigationBonus, terrain.LandmarkRoadBonus);
+				}
 				save.TerrainTypes.Add(c7TerrainType);
 				civ3Index++;
 			}
@@ -2391,6 +2415,7 @@ namespace C7GameData {
 				(t.CannotBeTraded, SaveTech.Flag.CannotBeTraded),
 				(t.PermitsSacrifice, SaveTech.Flag.PermitsSacrifice),
 				(t.EnablesMobilization, SaveTech.Flag.EnablesMobilization),
+				(t.DisablesDiseases, SaveTech.Flag.DisablesDiseases),
 			}
 			.Where(t => t.Item1)
 			.Select(t => t.Item2);
@@ -2468,16 +2493,16 @@ namespace C7GameData {
 			yieldDict[type] = bonus;
 		}
 
-		private void AddYieldBonusesForTerrainImprovements(string terrainKey, TERR terrainType) {
-			if (terrainType.MiningBonus > 0) {
-				SetBonus(terrainKey, MINE, Tile.YieldType.Production, terrainType.MiningBonus);
+		private void AddYieldBonuses(string terrainKey, int mining, int irrigation, int road) {
+			if (mining > 0) {
+				SetBonus(terrainKey, MINE, Tile.YieldType.Production, mining);
 			}
-			if (terrainType.IrrigationBonus > 0) {
-				SetBonus(terrainKey, IRRIGATION, Tile.YieldType.Food, terrainType.IrrigationBonus);
+			if (irrigation > 0) {
+				SetBonus(terrainKey, IRRIGATION, Tile.YieldType.Food, irrigation);
 			}
-			if (terrainType.RoadBonus > 0) {
-				SetBonus(terrainKey, ROAD, Tile.YieldType.Commerce, terrainType.RoadBonus);
-				SetBonus(terrainKey, RAILROAD, Tile.YieldType.Commerce, terrainType.RoadBonus);
+			if (road > 0) {
+				SetBonus(terrainKey, ROAD, Tile.YieldType.Commerce, road);
+				SetBonus(terrainKey, RAILROAD, Tile.YieldType.Commerce, road);
 			}
 		}
 
@@ -2531,6 +2556,8 @@ namespace C7GameData {
 				g.transitionType = govt.TransitionType == 1;
 				g.hasTilePenalty = govt.TilePenalty == 1;
 				g.hasTradeBonus = govt.TradeBonus == 1;
+				g.xenophobic = govt.Xenophobic == 1;
+				g.forcedResettlement = govt.ForceResettle == 1;
 				g.corruptionType = (Government.CorruptionType)govt.Corruption;
 				g.hurryingType = (Government.HurryProductionType)govt.Hurrying;
 				g.draftLimit = govt.DraftLimit;
@@ -2613,6 +2640,7 @@ namespace C7GameData {
 			save.Rules.StealthInterceptChance = rule.ChanceToInterceptEnemyStealthMissions;
 			save.Rules.GoldenAgeBonuses = new GoldenAgeBonus { Shields = 1, Commerce = 1 }; // not in the BIQ
 			save.Rules.MaximumResearchTime = rule.MaximumResearchTime;
+			save.Rules.FutureTechCost = rule.FutureTechCost;
 			save.Rules.MinimumResearchTime = rule.MinimumResearchTime;
 			save.Rules.MaximumLevel1CitySize = rule.MaximumLevel1CitySize;
 			save.Rules.MaximumLevel2CitySize = rule.MaximumLevel2CitySize;

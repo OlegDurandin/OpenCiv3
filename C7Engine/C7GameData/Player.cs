@@ -120,6 +120,9 @@ namespace C7GameData {
 
 		// The tech the player is currently researching.
 		public ID currentlyResearchedTech { get; private set; }
+		// Future technologies researched after the end of the tree. They only
+		// add to the score.
+		public int futureTechs;
 
 		public List<ProductionOrder> productionPlan = [];
 
@@ -772,6 +775,10 @@ namespace C7GameData {
 					result.Add(tech);
 				}
 			}
+			// Past the end of the tree there is always another future technology.
+			if (result.Count == 0 && allTechs.Count > 0 && rules?.FutureTech is Tech future && allTechs.All(t => knownTechs.Contains(t.id))) {
+				result.Add(future);
+			}
 			return OrderTechs(result.ToList());
 		}
 
@@ -818,9 +825,24 @@ namespace C7GameData {
 				return false;
 
 			government = next;
+			if (next.forcedResettlement) {
+				ForceResettlement();
+			}
 			// Keep the end date for the AI's revolution cooldown.
 			RefreshGovernmentEffects(game);
 			return true;
+		}
+
+		private void ForceResettlement() {
+			int lost = 0;
+			foreach (City city in cities.Where(c => c.residents.Count > 1)) {
+				int loss = city.ResettlementLoss(rules);
+				city.RemoveCitizens(loss);
+				lost += loss;
+			}
+			if (isHuman && lost > 0) {
+				new MsgShowTemporaryPopup(id, TrFormat("Forced resettlement has cost our cities {0} citizens.", lost), cities[0].location).send();
+			}
 		}
 
 		private void RefreshGovernmentEffects(GameData game) {
@@ -1033,7 +1055,7 @@ namespace C7GameData {
 
 			// Check to see if the player has finished researching their
 			// tech, and if they have, add it to the list of known techs
-			Tech tech = gameData.techs.Find(x => x.id == currentlyResearchedTech);
+			Tech tech = gameData.GetTech(currentlyResearchedTech);
 			if (EstimateTurnsToResearch(gameData, tech, rate) > 0) {
 				return;
 			}
@@ -1086,7 +1108,7 @@ namespace C7GameData {
 			if (freeTechsRemaining <= 0 || tech == null) {
 				return false;
 			}
-			if (knownTechs.Contains(tech.id) || GetEraIndex(tech.EraCivilopediaName) > EraIndex()) {
+			if (knownTechs.Contains(tech.id) || !tech.IsFutureTech && GetEraIndex(tech.EraCivilopediaName) > EraIndex()) {
 				return false;
 			}
 
@@ -1100,7 +1122,7 @@ namespace C7GameData {
 		private void CompleteResearchingTech(GameData gameData, Tech tech) {
 			// Being the first civilization to research a technology can bring
 			// a scientific leader.
-			bool firstToResearch = !gameData.players.Any(p => p.knownTechs.Contains(tech.id));
+			bool firstToResearch = !gameData.players.Any(p => p.HasResearched(tech, futureTechs));
 			GrantTech(gameData, tech);
 			if (firstToResearch) {
 				MapUnit.RollForScientificLeader(this);
@@ -1121,7 +1143,19 @@ namespace C7GameData {
 			}
 		}
 
+		// Whether this player already has the technology another player is
+		// after. Future technologies are numbered: theirs is the one after the
+		// `futureTechs` they have.
+		internal bool HasResearched(Tech tech, int futureTechs) =>
+			tech.IsFutureTech ? this.futureTechs > futureTechs : knownTechs.Contains(tech.id);
+
 		private void GrantTech(GameData gameData, Tech tech) {
+			if (tech.IsFutureTech) {
+				futureTechs++;
+				log.Information($"{this} learned future technology {futureTechs}");
+				return;
+			}
+
 			// If this tech awards the first civ to research it a free tech and
 			// no other civs know about the tech, this player gets the bonus.
 			if (tech.BonusTechToFirstCivThatResearches) {

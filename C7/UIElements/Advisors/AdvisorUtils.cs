@@ -50,7 +50,7 @@ public static class AdvisorUtils {
 
 	// The current research and how long it will take, e.g. "Bronze Working (5 turns)".
 	public static string SummarizeScience(Player player, GameData gameData) {
-		Tech tech = gameData.techs.Find(x => x.id == player.currentlyResearchedTech);
+		Tech tech = player.currentlyResearchedTech == null ? null : gameData.GetTech(player.currentlyResearchedTech);
 		if (tech == null) {
 			return Localization.Tr("Not selected (-- turns)");
 		}

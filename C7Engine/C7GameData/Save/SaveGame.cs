@@ -319,6 +319,9 @@ namespace C7GameData.Save {
 		private void ConvertTerrainImprovements(GameData gameData) {
 			var saveByKey = TerrainImprovements.ToDictionary(s => s.key);
 			var terrainTypeByKey = TerrainTypes.ToDictionary(tt => tt.Key);
+			foreach (var terrain in TerrainTypes.Where(tt => tt.landmark != null)) {
+				terrainTypeByKey[terrain.Key + TerrainType.LandmarkSuffix] = terrain.landmark;
+			}
 
 			var created = new Dictionary<string, TerrainImprovement>();
 

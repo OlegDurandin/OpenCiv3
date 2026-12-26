@@ -68,7 +68,8 @@ public class ScoreVictory : IVictory {
 		int contentCitizens = citizens.Count(c => c.mood == CityResident.Mood.Content);
 		int specialists = player.cities.Sum(c => c.residents.Count(r => !r.citizenType.IsDefaultCitizen));
 
-		int futureTechs = 0; // TODO: future techs
+		// One point each, like a square of land (players, CivFanatics 418991).
+		int futureTechs = player.futureTechs;
 
 		// 1 for Chieftain, 2 for Warlord, 3 for Regent, etc.
 		int difficultyFactor = Math.Max(1, gameData.DifficultyIndex + 1);

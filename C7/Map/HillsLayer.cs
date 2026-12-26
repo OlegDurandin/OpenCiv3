@@ -47,7 +47,9 @@ public class HillsLayer : LooseLayer {
 			Rect2 mountainRectangle = new Rect2(column * mountainSize.X, row * mountainSize.Y, mountainSize);
 			Rect2 screenTarget = new Rect2(tileCenter - (float)0.5 * mountainSize + new Vector2(0, -12), mountainSize);
 			ImageTexture mountainGraphics;
-			if (tile.isSnowCapped) {
+			if (tile.overlayTerrainType.isLandmark) {
+				mountainGraphics = TextureLoader.Load("terrain.landmark.mountain");
+			} else if (tile.isSnowCapped) {
 				mountainGraphics = snowMountainTexture;
 			} else {
 				TerrainType dominantVegetation = DominantVegetationForHillyTile(tile);
@@ -65,7 +67,9 @@ public class HillsLayer : LooseLayer {
 			Rect2 screenTarget = new Rect2(tileCenter - (float)0.5 * hillsSize + new Vector2(0, -4), hillsSize);
 			ImageTexture hillGraphics;
 			TerrainType dominantVegetation = DominantVegetationForHillyTile(tile);
-			if (dominantVegetation.isForest()) {
+			if (tile.overlayTerrainType.isLandmark) {
+				hillGraphics = TextureLoader.Load("terrain.landmark.hill");
+			} else if (dominantVegetation.isForest()) {
 				hillGraphics = forestHillsTexture;
 			} else if (dominantVegetation.isJungle()) {
 				hillGraphics = jungleHillsTexture;

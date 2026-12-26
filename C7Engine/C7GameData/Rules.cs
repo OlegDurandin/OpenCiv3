@@ -86,6 +86,24 @@ namespace C7GameData {
 		public string BuildArmyUnit = "Army";
 		public int CitiesNeededToSupportAnArmy = 4;
 
+		// "Determines the cost of each future technology. Default is 400"
+		// (editor help), on the scale of the other technologies' costs. Zero
+		// means there are none.
+		public int FutureTechCost;
+
+		public static readonly ID FutureTechId = new("future-tech", 1);
+		private Tech futureTech;
+		[System.Text.Json.Serialization.JsonIgnore]
+		public Tech FutureTech {
+			get {
+				if (FutureTechCost <= 0) return null;
+				return futureTech ??= new Tech {
+					id = FutureTechId, Name = "Future Technology", Cost = FutureTechCost,
+					EraCivilopediaName = EraUtils.MODERN_ERA_CVLPD,
+				};
+			}
+		}
+
 		// What land units with the Enslave ability turn their victims into.
 		public string SlaveUnit = "Worker";
 

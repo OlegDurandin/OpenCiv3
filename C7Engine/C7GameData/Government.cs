@@ -43,6 +43,16 @@ namespace C7GameData {
 		}
 		private bool _hasTradeBonus;
 
+		// Editor help: "no culture is gained in cities where less than half of
+		// the population of the city is from the same race as the controlling
+		// civilization" (Fascism).
+		public bool xenophobic;
+
+		// Editor help: "When switching to the selected government, each town in
+		// the nation loses 1 population, each city loses 2 population, and each
+		// metropolis loses 3 population" (Fascism).
+		public bool forcedResettlement;
+
 		[JsonIgnore]
 		public Action<Tile.Yield> tileModifier;
 

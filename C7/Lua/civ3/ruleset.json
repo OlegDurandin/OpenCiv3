@@ -108,6 +108,9 @@
     },
     {
       "key": "flood plain",
+      "causesDisease": true,
+      "diseaseCuredBySanitation": true,
+      "diseaseStrength": 50,
       "displayName": "Flood Plain",
       "baseFoodProduction": 3,
       "baseShieldProduction": 0,
@@ -229,6 +232,8 @@
     },
     {
       "key": "jungle",
+      "causesDisease": true,
+      "diseaseStrength": 50,
       "displayName": "Jungle",
       "baseFoodProduction": 1,
       "baseShieldProduction": 0,
@@ -267,6 +272,8 @@
     },
     {
       "key": "marsh",
+      "causesDisease": true,
+      "diseaseStrength": 50,
       "displayName": "Marsh",
       "baseFoodProduction": 1,
       "baseShieldProduction": 0,
@@ -6002,6 +6009,10 @@
         "Cavalry"
       ],
       "unproducible": false,
+      "ignoredTerrain": [
+        "hills",
+        "mountains"
+      ],
       "flags": [
         "zoneOfControl",
         "startsGoldenAge"
@@ -8260,6 +8271,10 @@
         "Explorer"
       ],
       "unproducible": false,
+      "ignoredTerrain": [
+        "hills",
+        "mountains"
+      ],
       "flags": [
         "footSoldier",
         "startsGoldenAge"
@@ -13062,6 +13077,7 @@
     "aiCorruptionDifficulty": 2,
     "maximumResearchTime": 50,
     "minimumResearchTime": 4,
+    "futureTechCost": 400,
     "shieldValueInGold": 4,
     "forestValueInShields": 10,
     "citizenValueInShields": 20,
@@ -13929,6 +13945,9 @@
       "y": 632,
       "prerequisites": [
         "tech-46"
+      ],
+      "flags": [
+        "disablesDiseases"
       ]
     },
     {
@@ -14865,6 +14884,8 @@
       "id": "Government-7",
       "name": "Fascism",
       "civilopediaEntry": "GOVT_Fascism",
+      "xenophobic": true,
+      "forcedResettlement": true,
       "prerequisiteTech": "tech-83",
       "defaultType": false,
       "transitionType": false,

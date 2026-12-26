@@ -27,6 +27,8 @@ namespace C7GameData.Save {
 			CannotBeTraded,
 			PermitsSacrifice,
 			EnablesMobilization,
+			// Ends disease on terrain that sanitation cures (flood plains).
+			DisablesDiseases,
 		}
 
 		public ID id;
@@ -75,6 +77,7 @@ namespace C7GameData.Save {
 				EnablesConscription = this.flags.Contains(Flag.EnablesConscription),
 				EnablesIrrigationEverywhere = this.flags.Contains(Flag.EnablesIrrigationEverywhere),
 				DoublesWorkerRate = this.flags.Contains(Flag.DoublesWorkerRate),
+				DisablesDiseases = this.flags.Contains(Flag.DisablesDiseases),
 				RevealsWorldMap = this.flags.Contains(Flag.RevealsWorldMap),
 				EnablesPrecisionBombing = this.flags.Contains(Flag.EnablesPrecisionBombing),
 				CannotBeTraded = this.flags.Contains(Flag.CannotBeTraded),

@@ -122,6 +122,7 @@ namespace C7Engine {
 				Reputation.DoTurn(gameData);
 				NuclearMeltdown.DoTurn(gameData, GameData.rng);
 				Volcanoes.DoTurn(gameData, GameData.rng);
+				TropicalDisease.DoTurn(gameData, GameData.rng);
 				CityPollution.DoTurn(gameData, GameData.rng);
 				GlobalWarming.DoTurn(gameData, GameData.rng);
 				await UnitedNations.DoTurn(gameData);

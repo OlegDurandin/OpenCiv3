@@ -4887,3 +4887,18 @@ msgstr "Начать революцию"
 
 msgid "Our people are eager to try a new form of government, {0}! Shall we start a revolution?"
 msgstr "Нашему народу не терпится испытать новую форму правления — «{0}»! Начнём революцию?"
+
+msgid "Future Technology"
+msgstr "Технология будущего"
+
+msgid "Forced resettlement has cost our cities {0} citizens."
+msgstr "Насильственное переселение: наши города потеряли жителей: {0}."
+
+msgid "The coastal fortress of {0} has fired on our {1}."
+msgstr "Береговая крепость города {0} обстреляла наш юнит «{1}»."
+
+msgid "Disease has struck {0}. A citizen has died."
+msgstr "Город {0} охвачен эпидемией. Погиб один житель."
+
+msgid "Our {0} has died of jungle fever!"
+msgstr "Наш юнит «{0}» погиб от тропической лихорадки!"

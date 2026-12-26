@@ -50,6 +50,7 @@ namespace C7GameData {
 		public bool EnablesConscription;
 		public bool EnablesIrrigationEverywhere;
 		public bool DoublesWorkerRate;
+		public bool DisablesDiseases;
 		public bool RevealsWorldMap;
 		public bool EnablesPrecisionBombing;
 		public bool CannotBeTraded;
@@ -74,6 +75,10 @@ namespace C7GameData {
 		public int Y;
 
 		public List<Tech> Prerequisites = new();
+
+		// The repeatable advance that follows the whole tree. It is not in the
+		// list of technologies and nobody "knows" it, see Rules.FutureTech.
+		public bool IsFutureTech => id == Rules.FutureTechId;
 
 		// The backing save tech, for serialization purposes. This should not be
 		// made public - add accessors or fields for what you need.

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using C7Engine;
+using static C7Engine.Translation;
 
 namespace C7GameData {
 	// Civ3 zones of control. Civ3 dropped movement-blocking zones of control:
@@ -18,6 +20,11 @@ namespace C7GameData {
 	//    hits with chance A / (A + 16 * D), where A is the higher of its attack
 	//    and bombard strength and D is the moving unit's defense;
 	//  - a hit removes one hit point and can never kill the moving unit.
+	//
+	// A Coastal Fortress "automatically attacks enemy sea units" (editor help,
+	// Naval Power) in the same way: only at a ship passing from one of the
+	// squares next to the city to another, for one hit point at most (players,
+	// CivFanatics 48499, 54604, 690690).
 	public partial class MapUnit {
 		public const int ZONE_OF_CONTROL_DEFENSE_FACTOR = 16;
 
@@ -87,6 +94,33 @@ namespace C7GameData {
 				if (GameData.rng.NextDouble() < chance) {
 					victim.hitPointsRemaining -= 1;
 					log.Information($"{interceptor} hits {this} with a zone of control attack");
+				}
+			}
+			SufferCoastalFire(from);
+		}
+
+		// The batteries of the enemy cities next to both squares.
+		public List<(City city, int power)> CoastalBatteries(Tile from, Tile to) {
+			if (!IsWaterUnit()) return [];
+			return from.neighbors.Values.Intersect(to.neighbors.Values)
+				.Select(t => t.cityAtTile)
+				.Where(c => c != null && c.owner != owner && !c.owner.IsAtPeaceWith(owner))
+				.Select(c => (c, c.ActiveBuildings().Select(b => b.navalPower).DefaultIfEmpty(0).Max()))
+				.Where(b => b.Item2 > 0)
+				.ToList();
+		}
+
+		private void SufferCoastalFire(Tile from) {
+			foreach ((City city, int power) in CoastalBatteries(from, location)) {
+				if (CombatHitPoints() <= 1) {
+					return;
+				}
+				if (GameData.rng.NextDouble() < ZoneOfControlHitChance(power, unitType.defense)) {
+					hitPointsRemaining -= 1;
+					log.Information($"The coastal fortress of {city} hits {this}");
+					if (owner.isHuman) {
+						new MsgShowTemporaryPopup(owner.id, TrFormat("The coastal fortress of {0} has fired on our {1}.", city.name, Tr(unitType.name)), location).send();
+					}
 				}
 			}
 		}

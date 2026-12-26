@@ -70,6 +70,10 @@ namespace C7GameData.Save {
 		// The unit an enslaved enemy becomes, or null for the default one.
 		public string enslaveResult;
 
+		// Terrain keys whose movement cost the unit ignores (a Keshik's hills
+		// and mountains): such a square costs it one movement point at most.
+		public HashSet<string> ignoredTerrain = [];
+
 		public HashSet<string> categories = new HashSet<string>();
 
 		public HashSet<UnitAction> actions = [];
@@ -104,6 +108,7 @@ namespace C7GameData.Save {
 			flags = new HashSet<Flag>(proto.flags);
 			stealthTargets = new HashSet<string>(proto.stealthTargets);
 			enslaveResult = proto.enslaveResult;
+			ignoredTerrain = new HashSet<string>(proto.ignoredTerrain);
 
 			requiredResources = proto.requiredResources.Select(r => r.Key).ToHashSet();
 			terraformActions = proto.terraformActions.Select(r => r.Id).ToHashSet();

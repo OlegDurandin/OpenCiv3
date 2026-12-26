@@ -105,6 +105,11 @@ namespace C7GameData {
 			if (unit.unitType.allTerrainAsRoads && from.IsLand() && newLocation.IsLand()) {
 				cost = Math.Min(cost, RoadMovementCost());
 			}
+			// The editor's "Ignore Movement Cost". Terrain the player hasn't seen
+			// already costs one, so this gives nothing away.
+			if (unit.unitType.ignoredTerrain.Contains(newLocation.overlayTerrainType.Key)) {
+				cost = Math.Min(cost, 1);
+			}
 			return cost;
 		}
 

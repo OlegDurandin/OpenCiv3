@@ -55,7 +55,11 @@ namespace QueryCiv3.Biq {
 		public string LandmarkCivilopediaEntry { get => Util.GetString(ref this, 189, 32); }
 
 		private int Unknown2;
+		// Bit 0 repeats Impassable and bit 1 ImpassableByWheeled. Only the low
+		// four bits are meaningful: the editor leaves junk (0xCCCCCCC0) above.
 		public int TerrainFlags;
+		public readonly bool CausesDisease { get => (TerrainFlags & 4) != 0; }
+		public readonly bool DiseaseCuredBySanitation { get => (TerrainFlags & 8) != 0; }
 		public int DiseaseStrength;
 	}
 }

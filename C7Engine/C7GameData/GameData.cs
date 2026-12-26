@@ -161,7 +161,7 @@ namespace C7GameData {
 		}
 
 		public Tech GetTech(ID id) {
-			return techs.Find(p => p.id == id);
+			return id is not null && id == Rules.FutureTechId ? rules?.FutureTech : techs.Find(p => p.id == id);
 		}
 
 		public ExperienceLevel GetExperienceLevelAfter(ExperienceLevel experienceLevel) {
@@ -499,7 +499,7 @@ namespace C7GameData {
 			foreach (Player p in players) {
 				if (p.isBarbarians || p.defeated)
 					continue;
-				if (player.playerRelationships.ContainsKey(p.id) && p.knownTechs.Contains(tech.id)) {
+				if (player.playerRelationships.ContainsKey(p.id) && p.HasResearched(tech, player.futureTechs)) {
 					++knownCivsThatKnowTheTech;
 				}
 				++civsLeft;
