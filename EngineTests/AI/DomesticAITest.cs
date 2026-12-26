@@ -91,6 +91,52 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void MobilizationUsesWorkedShieldsAndAllowsAnExistingProjectToFinish() {
+		Assert.False(ai.MobilizeEconomy());
+		ai.knownTechs.Add(game.techs.Single(t => t.EnablesMobilization).id);
+		var warrior = game.unitPrototypes.Single(t => t.name == "Warrior");
+		var worker = game.unitPrototypes.Single(t => t.name == "Worker");
+		var market = new Building(new SaveBuilding { name = "Market" }, game);
+		var temple = new Building(new SaveBuilding { name = "Temple", culturePerTurn = 4 }, game);
+		capital.AddBuilding(temple);
+		capital.SetItemBeingProduced(market);
+		int before = capital.CurrentProductionYield().useful;
+		int tiles = capital.residents.Where(r => r.tileWorked != Tile.NONE)
+			.Select(r => r.tileWorked).Append(capital.location).Count(t => t.ProductionYield(capital).yield > 0);
+		int culture = capital.GetCulturePerTurnRaw();
+		Assert.True(ai.MobilizeEconomy());
+		Assert.False(ai.MobilizeEconomy());
+		Assert.Equal(culture / 2, capital.GetCulturePerTurnRaw());
+		Assert.True(market.CanProduce(capital, []));
+		Assert.Equal(before, capital.CurrentProductionYield().useful);
+		capital.SetItemBeingProduced(warrior);
+		Assert.False(market.CanProduce(capital, []));
+		Assert.True(game.Buildings.Single(b => b.name == "Barracks").CanProduce(capital, []));
+		Assert.Equal(before + tiles, capital.CurrentProductionYield().useful);
+		int militaryTurns = capital.TurnsToProduce(warrior);
+		capital.SetItemBeingProduced(worker);
+		Assert.Equal(militaryTurns, capital.TurnsToProduce(warrior));
+		Assert.Equal(before, capital.CurrentProductionYield().useful);
+		Assert.False(game.unitPrototypes.Single(t => t.name == "Galley").ReceivesMobilizationBonus);
+		Assert.True(game.unitPrototypes.Single(t => t.name == "Carrier").ReceivesMobilizationBonus);
+	}
+
+	[Fact]
+	public void WarEconomySurvivesSavingAndEndsWithPeace() {
+		var rival = game.players.Single(p => p.isHuman);
+		ai.EnsureRelationshipExists(rival);
+		if (ai.IsAtPeaceWith(rival)) ai.DeclareWarOn(rival, game.turn);
+		ai.knownTechs.Add(game.techs.Single(t => t.EnablesMobilization).id);
+		Assert.True(ai.MobilizeEconomy());
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(game.luaBehaviorEngine);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var ruler = loaded.GetPlayer(ai.id);
+		Assert.True(ruler.mobilized);
+		PlayerRelationship.SignPeaceAfterWar(ruler, loaded.GetPlayer(rival.id), loaded);
+		Assert.False(ruler.mobilized);
+	}
+
+	[Fact]
 	public void WealthUsesNetShieldsAndReachesTreasuryOnce() {
 		capital.SetItemBeingProduced(game.Inflows.First());
 		capital.AddBuilding(new Building(new SaveBuilding { name = "Industry", productionBonus = 10 }, game));

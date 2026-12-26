@@ -236,6 +236,7 @@ public class PlayerRelationship {
 		left.playerRelationships[right.id].refuseContactUntilTurn = -1;
 		right.playerRelationships[left.id].refuseContactUntilTurn = -1;
 
+		left.mobilized = right.mobilized = false;
 		left.playerRelationships[right.id].launchedNukeThisWar = false;
 		right.playerRelationships[left.id].launchedNukeThisWar = false;
 		WarWeariness.OnPeace(left.playerRelationships[right.id], right.playerRelationships[left.id]);

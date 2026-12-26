@@ -13824,7 +13824,8 @@
       "flags": [
         "enablesMutualProtection",
         "enablesTradeEmbargoes",
-        "enablesConscription"
+        "enablesConscription",
+        "enablesMobilization"
       ]
     },
     {

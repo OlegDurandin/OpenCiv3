@@ -267,6 +267,18 @@ namespace C7GameData {
 
 		// The names of the spaceship parts on this civ's launch pad (see
 		// SpaceRace).
+		// Once chosen, the war economy lasts until a war ends, even if
+		// mobilization was ordered in anticipation of a future conflict.
+		public bool mobilized { get; internal set; }
+		public bool CanMobilizeEconomy() => !mobilized && !defeated && !isBarbarians && cities.Count > 0
+			&& government is { transitionType: false } && KnowsAdvance(t => t.EnablesMobilization);
+
+		public bool MobilizeEconomy() {
+			if (!CanMobilizeEconomy()) return false;
+			mobilized = true;
+			return true;
+		}
+
 		public List<string> spaceshipParts = new();
 
 		public Alliance alliance;

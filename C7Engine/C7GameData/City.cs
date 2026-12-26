@@ -665,10 +665,10 @@ namespace C7GameData {
 		public CorruptableValue CurrentProductionYield() => ProductionYieldFor(itemBeingProduced);
 
 		private CorruptableValue ProductionYieldFor(IProducible item, Building additional = null, CorruptionRates? projected = null) {
-			int yield = location.ProductionYield(this).yield;
+			int yield = location.ProductionYield(this, item).yield;
 			foreach (CityResident r in residents) {
 				if (r.tileWorked != Tile.NONE)
-					yield += r.tileWorked.ProductionYield(this).yield;
+					yield += r.tileWorked.ProductionYield(this, item).yield;
 			}
 			var losses = projected ?? CurrentLosses;
 			CorruptableValue result = ApplyCorruption(yield, losses.Waste, losses.Cap);
@@ -1016,7 +1016,8 @@ namespace C7GameData {
 				return 0;
 			}
 			int culture = cb.building.culturePerTurn;
-			return culture != 0 && cb.AgeInYears() >= 1000 ? 2 * culture : culture;
+			if (culture != 0 && cb.AgeInYears() >= 1000) culture *= 2;
+			return owner.mobilized ? culture / 2 : culture;
 		}
 
 		public int GetCulturePerTurnRaw() => GetBuildings().Sum(CultureFrom);

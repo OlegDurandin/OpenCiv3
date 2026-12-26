@@ -346,6 +346,9 @@ namespace C7GameData {
 		// terraformActions.Count > 0 is not enough, as for example the Crusader unit can build a Fortress
 		public bool isWorker => terraformActions.Count > 0 && actions.Contains(UnitAction.Automate);
 		public bool isSettler => actions.Contains(UnitAction.BuildCity);
+		internal bool ReceivesMobilizationBonus => !isWorker && !isSettler && !isArmy
+			&& (attack > 0 || defense > 0 || bombard > 0)
+			&& (capacity == 0 || canCarryAircraft || canCarryTacticalMissiles);
 
 
 		public UnitPrototype() { }

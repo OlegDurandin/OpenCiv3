@@ -2348,6 +2348,7 @@ namespace C7GameData {
 				(t.EnablesPrecisionBombing, SaveTech.Flag.EnablesPrecisionBombing),
 				(t.CannotBeTraded, SaveTech.Flag.CannotBeTraded),
 				(t.PermitsSacrifice, SaveTech.Flag.PermitsSacrifice),
+				(t.EnablesMobilization, SaveTech.Flag.EnablesMobilization),
 			}
 			.Where(t => t.Item1)
 			.Select(t => t.Item2);

@@ -11,6 +11,7 @@ namespace C7GameData.Save {
 		public bool human = false;
 		public bool hasPlayedCurrentTurn = false;
 		public bool defeated = false;
+		public bool mobilized;
 		public bool isIncludedInGame = true;
 		public bool canBePicked = true;
 		public bool skipFirstTurn = false;
@@ -134,6 +135,7 @@ namespace C7GameData.Save {
 				victoryPoints = victoryPoints,
 				lastWordBrokenTurn = lastWordBrokenTurn,
 				scienceAgeEnds = scienceAgeEnds,
+				mobilized = mobilized,
 				government =governments.Find(x => x.id == governmentId),
 				rules = rules,
 			};
@@ -201,6 +203,7 @@ namespace C7GameData.Save {
 			currentlyResearchedTech = player.currentlyResearchedTech;
 			researchQueue = new List<ID>(player.ResearchQueue.Select(t => t.id));
 			freeTechsRemaining = player.freeTechsRemaining;
+			mobilized = player.mobilized;
 			usedNuclearWeapons = player.usedNuclearWeapons;
 			spaceshipParts = new List<string>(player.spaceshipParts);
 			eraCivilopediaName = player.eraCivilopediaName;
