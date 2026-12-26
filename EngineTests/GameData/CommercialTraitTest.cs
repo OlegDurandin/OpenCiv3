@@ -42,6 +42,35 @@ public class CommercialTraitTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Theory]
+	// Connected Republic cities from a standard Conquests map. The rank
+	// component is shared by trade and shields outside a celebration.
+	[InlineData(8, 10, 11, 5)]
+	[InlineData(10, 10, 12, 6)]
+	[InlineData(11, 11, 5, 3)]
+	[InlineData(15, 16, 5, 4)]
+	[InlineData(8, 10, 16, 7)]
+	[InlineData(5, 6, 6, 2)]
+	[InlineData(5, 6, 10, 3)]
+	[InlineData(7, 13, 8, 4)]
+	public void RankLossesMatchConquests(int rank, int distance, int gross, int loss) {
+		SetCommercial(false);
+		player.government = gameData.governments.First(g => g.corruptionType == Government.CorruptionType.Nuisance);
+		gameData.map.optimalNumberOfCities = 20;
+		gameData.gameDifficulty.PercentageOfOptimalCities = 90;
+		float optimum = player.GetAdjustedOptimalCityNumber(gameData);
+		Assert.Equal(19.8f, optimum, 4);
+		float rate = distance / 50f + City.CalculateRankCorruption(rank, optimum);
+		Assert.Equal(loss, new CorruptableValue(gross, rate).corrupt);
+	}
+
+	[Fact]
+	public void RankPenaltyDoublesAboveTheWholeCityLimit() {
+		Assert.Equal(0.5f, City.CalculateRankCorruption(19, 19.8f));
+		Assert.Equal(21f / 38, City.CalculateRankCorruption(20, 19.8f));
+		Assert.Equal(0f, City.CalculateRankCorruption(0, 0));
+	}
+
+	[Theory]
 	[InlineData(20, 0, 25)]
 	[InlineData(20, 1, 30)]
 	[InlineData(20, 2, 35)]

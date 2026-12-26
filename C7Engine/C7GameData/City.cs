@@ -1199,12 +1199,11 @@ namespace C7GameData {
 		}
 
 		// See https://forums.civfanatics.com/threads/everything-about-corruption-c3c-edition.76619/
-		private float CalculateRankCorruption(float nOpt, Government government) {
-			int rank = Math.Max(0, rankIndex);
-			if (government.corruptionType == Government.CorruptionType.Communal) {
-				rank = owner.cities.Count / 2;
-			}
-
+		internal static float CalculateRankCorruption(int rank, float optimalCities) {
+			// In Conquests saves a Republic with 20 OCN on Regent behaves
+			// like 19 cities for rank losses (20 * 0.9 * 1.1 = 19.8).
+			// Keep fractions until local buildings and celebrations are included.
+			float nOpt = Math.Max(1, MathF.Floor(optimalCities));
 			if (rank < nOpt) {
 				return rank / (2 * nOpt);
 			} else {
@@ -1238,14 +1237,16 @@ namespace C7GameData {
 			int wonders = buildings.Count(cb => cb.building.IsActiveCorruptionWonder(owner, government));
 			float quarterOCN = gameData.map.optimalNumberOfCities / 4f;
 			float optimalCities = Math.Max(1, empireOptimalCities + quarterOCN * improvements);
+			int rank = government.corruptionType == Government.CorruptionType.Communal
+				? owner.cities.Count / 2 : Math.Max(0, rankIndex);
 
 			float distance = CalculateDistanceCorruption(improvements, government, centers ?? owner.citiesWithCorruptionWonders);
-			float commerce = distance + CalculateRankCorruption(optimalCities, government);
+			float commerce = distance + CalculateRankCorruption(rank, optimalCities);
 
 			// We Love the King Day halves distance waste and adds a quarter
 			// of the map's optimal city count for rank waste only.
 			float waste = celebratingWeLoveTheKingDay
-				? distance / 2 + CalculateRankCorruption(optimalCities + quarterOCN, government)
+				? distance / 2 + CalculateRankCorruption(rank, optimalCities + quarterOCN)
 				: commerce;
 
 			// Combine tenths as integers so a 10% cap rounds 0.5 loss up.
