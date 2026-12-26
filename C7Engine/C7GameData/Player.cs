@@ -72,6 +72,15 @@ namespace C7GameData {
 		//TODO: Refactor front-end so it sends player GUID with requests.
 		//We should allow multiple humans, this is a temporary measure.
 		public bool isHuman = false;
+		internal int? corruptionDifficultyIndex;
+
+		// Conquests LEAD records can use a different difficulty from GAME.
+		// Support allowances and other AI handicaps still use GAME.
+		internal Difficulty CorruptionDifficulty(GameData game) {
+			int index = corruptionDifficultyIndex ?? game.rules?.AiCorruptionDifficulty ?? -1;
+			return !isHuman && (uint)index < game.difficulties.Count
+				? game.difficulties[index] : game.gameDifficulty;
+		}
 		public bool hasPlayedThisTurn = false;
 		public bool skipFirstTurn = false;
 
@@ -809,15 +818,17 @@ namespace C7GameData {
 		// calculations so it can be reused for anarchy calculations.
 		public float GetAdjustedOptimalCityNumber(GameData gameData) => GetAdjustedOptimalCityNumber(gameData, government);
 
-		internal float GetAdjustedOptimalCityNumber(GameData gameData, Government government) {
+		internal float GetAdjustedOptimalCityNumber(GameData gameData, Government government, bool extraWonder = false) {
 			int mapOptimalCityNumber = gameData.map.optimalNumberOfCities;
-			int percentOptimalCitiesForDifficultyLevel = gameData.gameDifficulty.PercentageOfOptimalCities;
+			int percentOptimalCitiesForDifficultyLevel = CorruptionDifficulty(gameData).PercentageOfOptimalCities;
 
 			// Commercial civilizations have lower corruption: their optimal
 			// number of cities is 25% higher.
 			float commercialCivFactor = IsCommercial() ? .25f : 0;
 
 			int activeWonders = cities.Sum(c => c.constructed_buildings.Count(cb => cb.building.IsActiveCorruptionWonder(this, government)));
+
+			if (extraWonder) activeWonders++;
 
 			float govtFactor = government.corruptionType switch {
 				Government.CorruptionType.Minimal => .1f,

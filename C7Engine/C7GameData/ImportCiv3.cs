@@ -938,6 +938,8 @@ namespace C7GameData {
 				player.gold = leader.Gold;
 				player.beakers = leader.Beakers;
 				player.turnsResearched = leader.TurnsResearched;
+				if (!player.human && (uint)leader.Difficulty < save.Difficulties.Count)
+					player.corruptionDifficultyIndex = leader.Difficulty;
 				player.scienceRate = leader.ScienceRate;
 				player.luxuryRate = leader.LuxuryRate;
 				player.taxRate = leader.TaxRate;
@@ -2656,6 +2658,7 @@ namespace C7GameData {
 				};
 			}
 			save.GameDifficulty = save.Difficulties[rule.DefaultDifficultyLevel];
+			save.Rules.AiCorruptionDifficulty = rule.DefaultDifficultyLevel;
 			if (rule.StartUnitType1 >= 0) {
 				save.Rules.StartUnitType1 = theBiq.Prto[rule.StartUnitType1].Name;
 			}

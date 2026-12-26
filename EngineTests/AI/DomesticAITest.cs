@@ -48,6 +48,39 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void LeaderCorruptionLevelSurvivesReloadWithoutChangingArmyAllowances() {
+		game.map.optimalNumberOfCities = 20;
+		ai.government.corruptionType = Government.CorruptionType.Problematic;
+		game.gameDifficulty.PercentageOfOptimalCities = 100;
+		game.gameDifficulty.AdditionalFreeUnitSupport = 3;
+		game.gameDifficulty.UnitSupportBonusForEachSettlement = 2;
+		game.rules.AiCorruptionDifficulty = null;
+		ai.corruptionDifficultyIndex = null;
+		Assert.Equal(20f, ai.GetAdjustedOptimalCityNumber(game));
+		var support = ai.TotalUnitsAllowedUnitsAndSupportCostRaw();
+		int index = game.difficulties.Count;
+		game.difficulties.Add(new Difficulty { PercentageOfOptimalCities = 90, CorruptionPercentage = 50 });
+		game.rules.AiCorruptionDifficulty = index;
+		Assert.Equal(18f, ai.GetAdjustedOptimalCityNumber(game));
+		Assert.Same(game.gameDifficulty, game.players.First(p => p.isHuman).CorruptionDifficulty(game));
+
+		ai.corruptionDifficultyIndex = index;
+		game.rules.AiCorruptionDifficulty = null;
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(game.luaBehaviorEngine);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		Player rival = loaded.GetPlayer(ai.id);
+		Assert.Equal(18f, rival.GetAdjustedOptimalCityNumber(loaded));
+		rival.DoCorruptionCalculations(loaded);
+		City city = rival.cities.Single();
+		city.rankIndex = 9;
+		city.CalculateCorruption(loaded);
+		Assert.Equal(.125f, city.corruption, 5);
+		Assert.Equal(support, rival.TotalUnitsAllowedUnitsAndSupportCostRaw());
+		rival.corruptionDifficultyIndex = -1;
+		Assert.Same(loaded.gameDifficulty, rival.CorruptionDifficulty(loaded));
+	}
+
+	[Fact]
 	public void SupportExemptUnitsAndFixedAllowanceSurviveReload() {
 		var govt = ai.government;
 		govt.allUnitsFree = false;

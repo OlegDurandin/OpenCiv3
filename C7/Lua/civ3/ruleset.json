@@ -13056,6 +13056,7 @@
     "city": 2
   },
   "rules": {
+    "aiCorruptionDifficulty": 2,
     "maximumResearchTime": 50,
     "minimumResearchTime": 4,
     "shieldValueInGold": 4,

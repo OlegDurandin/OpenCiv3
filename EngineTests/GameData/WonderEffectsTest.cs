@@ -271,6 +271,45 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void PreviewOfSecondPalaceMatchesConstructionWithoutChangingTheEmpire() {
+		Found(human, "Capital");
+		City city = Found(human, "Outpost");
+		Building palace = Named("Forbidden Palace");
+		human.government = gameData.governments.First(g => g.corruptionType == Government.CorruptionType.Nuisance);
+		human.scienceRate = human.luxuryRate = 0;
+		human.taxRate = 10;
+		human.DoCorruptionCalculations(gameData);
+		city.rankIndex = 100;
+		city.CalculateCorruption(gameData);
+		var before = city.CurrentCommerceYieldRaw();
+		int shields = city.CurrentProductionYield().useful;
+		var projected = city.ExtraOutput(palace);
+		Assert.True(projected.taxes > 0);
+		Assert.DoesNotContain(city, human.citiesWithCorruptionWonders);
+		Assert.Equal(before, city.CurrentCommerceYieldRaw());
+
+		city.AddBuilding(palace);
+		human.DoCorruptionCalculations(gameData);
+		city.rankIndex = 100;
+		city.CalculateCorruption(gameData);
+		Assert.Equal(city.CurrentCommerceYieldRaw().taxes - before.taxes, projected.taxes);
+		Assert.Equal(city.CurrentProductionYield().useful - shields, projected.shields);
+		Assert.Equal((0, 0, 0), city.ExtraOutput(palace));
+	}
+
+	[Fact]
+	public void CourthouseAndForbiddenPalaceRoundHalfALostShieldUp() {
+		Found(human, "Capital");
+		City city = Found(human, "Outpost");
+		city.AddBuilding(Named("Forbidden Palace"));
+		city.AddBuilding(Named("Courthouse"));
+		city.rankIndex = 1000;
+		city.CalculateCorruption(gameData);
+		Assert.Equal(1, new CorruptableValue(5, city.waste).corrupt);
+		Assert.Equal(2, new CorruptableValue(15, city.corruption).corrupt);
+	}
+
+	[Fact]
 	public void PoliceReduceLossesBeforeTheCapAndOffDisablesRankLosses() {
 		City city = Found(human, "Outpost");
 		human.government = gameData.governments.First(g => g.corruptionType == Government.CorruptionType.Rampant);
@@ -307,6 +346,31 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void ContinentWonderCoversExistingImprovementsUntilLost() {
+		City source = Found(human, "Capital");
+		City town = Found(human, "Port");
+		town.location.continent = source.location.continent;
+		Building temple = Named("Temple");
+		town.AddBuilding(temple);
+		var original = town.constructed_buildings.Single();
+		Assert.True(temple.maintenanceCost > 0);
+		var wonder = Named("The Pyramids");
+		wonder.greatWonderProperties.buildingGainedInEveryCityOnContinent = temple;
+		source.AddBuilding(wonder);
+
+		Assert.Same(original, town.GetBuildings().Single());
+		Assert.Equal(0, town.MaintenanceOf(temple));
+		Assert.Equal(0, town.GetPerBuildingYields().Single().commerce);
+		Assert.Equal(0, town.MaintenanceCostsRaw());
+		town.location.continent++;
+		Assert.Equal(temple.maintenanceCost, town.MaintenanceCostsRaw());
+		town.location.continent--;
+		source.RemoveBuilding(source.constructed_buildings.Single(cb => cb.building == wonder));
+		Assert.Equal(temple.maintenanceCost, town.MaintenanceCostsRaw());
+		Assert.Same(original, town.GetBuildings().Single());
+	}
+
+	[Fact]
 	public void FreeLocalBuildingsApplyOnceAndStopWhenTheirWonderExpires() {
 		City source = Found(human, "Capital");
 		City town = Found(human, "Port");
@@ -323,9 +387,10 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.Equal(0, town.MaintenanceCosts());
 		town.AddBuilding(library);
 		Assert.Equal(research * 2, town.CurrentCommerceYieldRaw().beakers);
+		Assert.Equal(0, town.MaintenanceCosts());
+		human.knownTechs.Add(wonder.renderedObsoleteBy.id);
 		Assert.Equal(library.maintenanceCost, town.MaintenanceCosts());
 		town.RemoveBuilding(town.constructed_buildings.Single());
-		human.knownTechs.Add(wonder.renderedObsoleteBy.id);
 		Assert.Equal(research, town.CurrentCommerceYieldRaw().beakers);
 	}
 

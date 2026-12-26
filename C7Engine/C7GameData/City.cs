@@ -210,32 +210,23 @@ namespace C7GameData {
 			if (additional != null && buildingsSeen.Add(additional))
 				result.Add(new CityBuilding { building = additional, builtByPlayer = owner });
 
-			// Loop through all the wonders we control that aren't obsolete.
-			foreach ((City c, CityBuilding cb) in owner.GetActiveWonders(government)) {
-				Building b = cb.building;
-
-				if (b.greatWonderProperties.buildingGainedInEveryCity != null
-					&& buildingsSeen.Add(b.greatWonderProperties.buildingGainedInEveryCity)) {
-					result.Add(new CityBuilding() {
-						building = b.greatWonderProperties.buildingGainedInEveryCity,
-						builtByPlayer = owner,
-						year = cb.year,
-						totalCulture = 0, // TODO: calculate this
-					});
-				}
-				if (b.greatWonderProperties.buildingGainedInEveryCityOnContinent != null
-					&& c.IsOnSameContinentAs(this)
-					&& buildingsSeen.Add(b.greatWonderProperties.buildingGainedInEveryCityOnContinent)) {
-					result.Add(new CityBuilding() {
-						building = b.greatWonderProperties.buildingGainedInEveryCityOnContinent,
-						builtByPlayer = owner,
-						year = cb.year,
-						totalCulture = 0, // TODO: calculate this
-					});
-				}
+			foreach (var grant in WonderGrants(government)) {
+				if (buildingsSeen.Add(grant.building))
+					result.Add(new CityBuilding { building = grant.building, builtByPlayer = owner, year = grant.year });
 			}
-
 			return result;
+		}
+
+		// A constructed improvement keeps its own history, but the wonder
+		// covers its upkeep just as it does for a virtual copy.
+		private IEnumerable<(Building building, int year)> WonderGrants(Government government) {
+			foreach ((City source, CityBuilding wonder) in owner.GetActiveWonders(government)) {
+				var properties = wonder.building.greatWonderProperties;
+				if (properties.buildingGainedInEveryCity is Building global)
+					yield return (global, wonder.year);
+				if (properties.buildingGainedInEveryCityOnContinent is Building local && source.IsOnSameContinentAs(this))
+					yield return (local, wonder.year);
+			}
 		}
 
 		// Per-building culture and commerce for the City screen indicators.
@@ -731,9 +722,13 @@ namespace C7GameData {
 				return (0, 0, 0);
 			int taxes = 0, science = 0, shields = 0;
 			CorruptionRates? projected = null;
-			if (building.reducesCorruption && owner.citiesWithCorruptionWonders.Count > 0 && !ActiveBuildings().Contains(building)) {
+			bool newCenter = building.IsActiveCorruptionWonder(owner);
+			if ((building.reducesCorruption || newCenter) && !ActiveBuildings().Contains(building)) {
 				var game = EngineStorage.gameData;
-				projected = LocalCorruption(game, owner.GetAdjustedOptimalCityNumber(game), extraImprovements: 1);
+				var centers = owner.CorruptionCenters(owner.government).ToList();
+				if (newCenter) centers.Add(this);
+				float optimal = owner.GetAdjustedOptimalCityNumber(game, owner.government, newCenter);
+				projected = LocalCorruption(game, optimal, additional: building, centers: centers);
 			}
 			if (projected != null || building.commerceBonus > 0 || building.researchBonus > 0 || building.replacesOtherBuildings) {
 				var before = CurrentCommerceYieldRaw();
@@ -872,9 +867,12 @@ namespace C7GameData {
 
 		// A building's upkeep in this city: none for trade installations
 		// under Smith's Trading Company.
-		public int MaintenanceOf(Building building) => MaintenanceOf(building, owner.government);
+		public int MaintenanceOf(Building building) {
+			int cost = BaseMaintenance(building, owner.government);
+			return cost > 0 && WonderGrants(owner.government).Any(g => g.building == building) ? 0 : cost;
+		}
 
-		private int MaintenanceOf(Building building, Government government) {
+		private int BaseMaintenance(Building building, Government government) {
 			if (!(government?.requiresMaintenance ?? government?.transitionType != true)) return 0;
 			return !IsBuildingActive(building, government) || WonderEffects.PaysMaintenanceOf(owner, building, government) ? 0 : building.maintenanceCost;
 		}
@@ -889,9 +887,12 @@ namespace C7GameData {
 		public int MaintenanceCostsRaw() => MaintenanceCostsRaw(owner.government);
 
 		internal int MaintenanceCostsRaw(Government government) {
+			if (constructed_buildings.Count == 0) return 0;
+			var grants = WonderGrants(government).Select(g => g.building).ToHashSet();
 			int result = 0;
 			foreach (CityBuilding cb in constructed_buildings) {
-				result += MaintenanceOf(cb.building, government);
+				if (!grants.Contains(cb.building))
+					result += BaseMaintenance(cb.building, government);
 			}
 			return result;
 		}
@@ -1207,14 +1208,14 @@ namespace C7GameData {
 			public float CappedWaste => Math.Min(Waste, Cap);
 		}
 
-		private CorruptionRates LocalCorruption(GameData gameData, float empireOptimalCities, int extraImprovements = 0,
+		private CorruptionRates LocalCorruption(GameData gameData, float empireOptimalCities, Building additional = null,
 				Government government = null, List<City> centers = null) {
 			government ??= owner.government;
 			if (government.corruptionType == Government.CorruptionType.Off)
 				return new(0, 0, 1);
 
-			List<CityBuilding> buildings = GetBuildings(government);
-			int improvements = extraImprovements + buildings.Count(cb => cb.building.reducesCorruption && IsBuildingActive(cb.building, government));
+			List<CityBuilding> buildings = GetBuildings(government, additional);
+			int improvements = buildings.Count(cb => cb.building.reducesCorruption && IsBuildingActive(cb.building, government));
 			int wonders = buildings.Count(cb => cb.building.IsActiveCorruptionWonder(owner, government));
 			float quarterOCN = gameData.map.optimalNumberOfCities / 4f;
 			float optimalCities = Math.Max(1, empireOptimalCities + quarterOCN * improvements);
@@ -1228,10 +1229,11 @@ namespace C7GameData {
 				? distance / 2 + CalculateRankCorruption(optimalCities + quarterOCN, government)
 				: commerce;
 
-			float cap = Math.Max(0, .9f - (.1f * improvements + .7f * wonders));
+			// Combine tenths as integers so a 10% cap rounds 0.5 loss up.
+			float cap = Math.Max(0, 9 - improvements - 7 * wonders) / 10f;
 			// Apply the scenario's difficulty setting to both raw loss rates
 			// before local caps, including previews under other governments.
-			float scale = Math.Max(0, gameData.gameDifficulty.CorruptionPercentage) / 100f;
+			float scale = Math.Max(0, owner.CorruptionDifficulty(gameData).CorruptionPercentage) / 100f;
 			commerce *= scale;
 			waste *= scale;
 			return new(commerce, waste, cap);
