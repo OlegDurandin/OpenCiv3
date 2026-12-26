@@ -2568,6 +2568,8 @@ namespace C7GameData {
 			save.Rules.MaximumLevel2CitySize = rule.MaximumLevel2CitySize;
 			save.Rules.ShieldValueInGold = rule.ShieldValueInGold;
 			save.Rules.ForestValueInShields = rule.ForestValueInShields;
+			if (rule.FoodConsumptionPerCitizen > 0)
+				save.Rules.FoodPerCitizen = rule.FoodConsumptionPerCitizen;
 			save.Rules.CitizenValueInShields = rule.CitizenValueInShields;
 			save.Rules.TurnPenaltyForEachHurrySacrifice = rule.TurnPenaltyForEachHurrySacrifice;
 			save.Rules.TurnPenaltyForEachDraftedCitizen = rule.TurnPenaltyForEachDraftedCitizen;

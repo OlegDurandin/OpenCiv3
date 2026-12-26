@@ -71,6 +71,23 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void ScenarioStateSurvivesIosSaveFormat() {
+		var city = Found(us, "Port");
+		gameData.rules.FoodPerCitizen = 4;
+		gameData.plague = new ScenarioPlague {
+			Name = "Plague", Affected = [city.id], ActiveUntil = 1200, Occurrences = 1
+		};
+		var carrier = gameData.SpawnUnit(us, Unit("Warrior"), city.location);
+		carrier.flagOrigin = new FlagOrigin("Relic", rival.id, new TileLocation(6, 8));
+		var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(SaveGame.FromGameData(gameData), IosSaveJson.Options);
+		var loaded = System.Text.Json.JsonSerializer.Deserialize<SaveGame>(bytes, IosSaveJson.Options).ToGameData(fixture.behaviors);
+		Assert.Equal(4, loaded.cities.Single(c => c.id == city.id).FoodConsumedPerTurn());
+		Assert.Contains(city.id, loaded.plague.Affected);
+		Assert.Equal(1200L, loaded.plague.ActiveUntil);
+		Assert.Equal(carrier.flagOrigin, loaded.GetUnit(carrier.id).flagOrigin);
+	}
+
+	[Fact]
 	public void PlagueUsesCalendarYearsAndKeepsItsHistoryAcrossReload() {
 		var city = Found(us, "Port");
 		city.AddDefaultCitizen(gameData);

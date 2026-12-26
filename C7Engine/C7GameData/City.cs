@@ -890,7 +890,7 @@ namespace C7GameData {
 			return CurrentFoodYield() - FoodConsumedPerTurn();
 		}
 
-		internal const int FoodPerCitizen = 2;
+		internal int FoodPerCitizen => owner.rules.FoodPerCitizen;
 
 		// Resisters don't eat.
 		public int FoodConsumedPerTurn() {

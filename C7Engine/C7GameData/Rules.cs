@@ -56,6 +56,7 @@ namespace C7GameData {
 		public int DraftMinimumCitySize = 7;
 		public int MaximumLevel1CitySize;
 		public int MaximumLevel2CitySize;
+		public int FoodPerCitizen = 2;
 		public int FoodNeededToGrowForLevel1Cities = 20;
 		public int FoodNeededToGrowForLevel2Cities = 40;
 		public int FoodNeededToGrowForLevel3Cities = 60;
