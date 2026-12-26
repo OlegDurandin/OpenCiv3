@@ -73,6 +73,34 @@ public class ReplayTest : IClassFixture<SaveGameFixture>, IDisposable {
 	}
 
 	[Fact]
+	public void DesktopToIpadAndBackPreservesBordersAndRules() {
+		Replay.RecordBorders(game);
+		us.futureTechs = 3;
+		them.civilization.buildOften = [Civilization.BuildKind.Workers];
+		them.civilization.buildNever = [Civilization.BuildKind.Settlers];
+
+		SaveGame.FromGameData(game).Save(file, streamForIos: false);
+		var ipad = IosSaveJson.Read(file).ToGameData(fixture.behaviors);
+		AssertBordersMatchTheMap(ipad);
+		EngineStorage.InitializeGameDataForTests(ipad);
+		ipad.players.Single(p => p.id == us.id).futureTechs++;
+		CityInteractions.CaptureCity(ipad.players.Single(p => p.id == them.id), ipad.cities.Single());
+		Replay.RecordBorders(ipad);
+
+		SaveGame.FromGameData(ipad).Save(file, streamForIos: true);
+		var save = SaveGame.LoadFromJSON(File.ReadAllText(file));
+		Assert.Equal(SaveUpgrade.CurrentRevision, save.RulesetRevision);
+		var desktop = save.ToGameData(fixture.behaviors);
+		Assert.Equal(4, desktop.players.Single(p => p.id == us.id).futureTechs);
+		var owner = desktop.cities.Single().owner;
+		Assert.Equal(them.id, owner.id);
+		Assert.Equal(Civilization.BuildKind.Workers, Assert.Single(owner.civilization.buildOften));
+		Assert.Equal(Civilization.BuildKind.Settlers, Assert.Single(owner.civilization.buildNever));
+		Assert.Equal(them.id, new ReplayWorld(desktop.replay, desktop.turn).Cities[Site]);
+		AssertBordersMatchTheMap(desktop);
+	}
+
+	[Fact]
 	public void BordersFollowTheMap() {
 		Replay.RecordBorders(game);
 		int recorded = game.replay.Count;
