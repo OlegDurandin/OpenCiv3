@@ -35,3 +35,7 @@ survivors and the results of every subsequent turn.
   **linked** counts those reachable from the capital through a continuous
   chain of owned rail tiles and owned cities. Neutral corridors do not count. The denominator
   includes cities of civilizations that have yet to discover rail.
+* **overseas** counts cities outside the capital's landmass, including captured
+  cities. **supplied** counts those with a trade route to the capital by any
+  means, including air. **harbors** counts cities with active water trade
+  buildings. The samples do not distinguish newly founded cities from conquests.

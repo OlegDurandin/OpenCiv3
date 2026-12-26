@@ -47,6 +47,19 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	}
 
 	[Fact]
+	public void ExposedEmptyCapitalPrioritizesALocalDefender() {
+		War();
+		var capital = CityInteractions.BuildCity(target, ai, "Capital");
+		var warrior = game.unitPrototypes.First(p => p.name == "Warrior");
+		Spawn(enemy, "Warrior", front);
+		ai.tileKnowledge.activeTiles.Remove(front);
+		var hidden = ChooseProducible.Score(capital, ai, warrior);
+		ai.tileKnowledge.activeTiles.Add(front);
+		Assert.True(ChooseProducible.Score(capital, ai, warrior) > hidden);
+		Assert.True(ChooseProducible.Choose(capital, ai) is UnitPrototype u && u.IsLandUnit() && u.defense > 0);
+	}
+
+	[Fact]
 	public async Task PeacefulReserveMovesOnceAndLeavesBestDefenderAtHome() {
 		CityInteractions.BuildCity(front, ai, "Home");
 		CityInteractions.BuildCity(target, ai, "Empty");

@@ -26,7 +26,7 @@ public class EmpireSimulationTest {
 		var previous = EngineStorage.uiControllerID;
 		bool animations = EngineStorage.animationsEnabled;
 		using var csv = new StreamWriter(File.Open(output, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
-		csv.WriteLine("turn,civ,cities,pop,techs,land,gold,income,support,beakers,continents,roads,rails,eligible,linked");
+		csv.WriteLine("turn,civ,cities,pop,techs,land,gold,income,support,beakers,continents,roads,rails,eligible,linked,overseas,supplied,harbors");
 		try {
 			EngineStorage.animationsEnabled = false;
 			EngineStorage.uiControllerID = controller.id;
@@ -47,6 +47,7 @@ public class EmpireSimulationTest {
 					var flows = p.AggregateFlows();
 					var capital = p.cities.FirstOrDefault(c => c.IsCapital());
 					var towns = p.cities.Where(c => c != capital && c.location.continent == capital?.location.continent).ToList();
+					var colonies = p.cities.Where(c => capital != null && c.location.continent != capital.location.continent).ToList();
 					var connected = new HashSet<Tile>();
 					var queue = new Queue<Tile>();
 					if (capital != null) {
@@ -62,7 +63,9 @@ public class EmpireSimulationTest {
 						p.cities.Sum(c => c.residents.Count), p.knownTechs.Count, tiles.Count, p.gold,
 						flows.Netflows(), flows.unitSupport, flows.beakers, p.cities.Select(c => c.location.continent).Distinct().Count(),
 						tiles.Count(t => t.IsRoaded()), tiles.Count(t => t.HasRailroad()), towns.Count,
-						towns.Count(c => connected.Contains(c.location))));
+						towns.Count(c => connected.Contains(c.location)), colonies.Count,
+						colonies.Count(c => game.GetTradeNetwork().ConnectedToCapital(p, c)),
+						p.cities.Count(c => c.ActiveBuildings().Any(b => b.allowsWaterTrade))));
 				}
 			}
 		} finally {

@@ -484,19 +484,24 @@ namespace C7Engine {
 					score = Math.Min(score, -1);
 			}
 
-			if (stats.needsReinforcements && unit.IsLandUnit() && unit.defense > 0)
-				score = Math.Max(score, 100 + unit.defense);
+			if (stats.needsReinforcements && unit.IsLandUnit() && unit.defense > 0
+					&& !isSettler && !isWorker && !unit.isKing && !unit.isLeader && turns != int.MaxValue) {
+				// For an exposed town a defender ready next turn matters
+				// more than a stronger unit still several turns away.
+				int urgency = cityGuarded ? 100 : 150 - 4 * Math.Min(10, turns);
+				score = Math.Max(score, urgency + unit.defense);
+			}
 			return score;
 		}
 
-		// A lone guard facing visible attackers should not be left
+		// A town with at most one guard facing visible attackers should not be left
 		// waiting for a long civilian project, even in a rich empire.
 		private static bool NeedsRelief(City city) {
 			var player = city.owner;
-			return city.location.unitsOnTile.Count(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand()) == 1
+			return city.location.unitsOnTile.Count(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand()) <= 1
 				&& city.location.GetTilesWithinRankDistance(2)
 					.Where(t => player.tileKnowledge.isActiveTile(t))
-					.Any(t => t.UnitsVisibleTo(player).Any(u => u.owner != player && AtWar(player, u.owner)
+					.Any(t => t.continent == city.location.continent && t.UnitsVisibleTo(player).Any(u => u.owner != player && AtWar(player, u.owner)
 						&& u.IsLandUnit() && !u.IsLoaded() && u.CanAttack()));
 		}
 
@@ -539,6 +544,9 @@ namespace C7Engine {
 			float pollutionPointWeight = 10;
 
 			float score = 0;
+
+			if (!player.isHuman && building.allowsWaterTrade && !stats.needsReinforcements)
+				score += NavalWarAI.HarborBonus(city, building, EngineStorage.gameData);
 
 			if (!player.isHuman && building.IsGreatWonder() && !ModernizationAI.OpensNuclearProgram(building)
 					&& !VictoryPlan.Apollo(building)) {

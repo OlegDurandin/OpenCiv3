@@ -87,6 +87,72 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public void OneConnectedPortCanSupplyTheEntireCoast() {
+		OpenIsland();
+		var colony = CityInteractions.BuildCity(beach, ai, "Colony");
+		var harbor = game.Buildings.First(b => b.allowsWaterTrade);
+		port.cityAtTile.AddBuilding(harbor);
+		var nearby = beach.neighbors[TileDirection.NORTH];
+		nearby.baseTerrainType = nearby.overlayTerrainType = beach.baseTerrainType;
+		nearby.continent = beach.continent;
+		var neighbor = CityInteractions.BuildCity(nearby, ai, "Neighbor");
+		var road = game.Terraforms.First(t => t.ProvidesRoad());
+		foreach (var tile in new[] { beach, nearby })
+			if (!tile.IsRoaded()) road.OnComplete(ai, tile);
+		ai.tileKnowledge.knownTiles.UnionWith(nearby.neighbors.Values);
+		game.InvalidateCachedTradeNetwork();
+		Assert.True(game.GetTradeNetwork().ConnectedToCity(colony, nearby));
+		int Bonus() => NavalWarAI.HarborBonus(colony, harbor, game);
+		Assert.True(Bonus() > 0);
+		neighbor.SetItemBeingProduced(harbor);
+		Assert.Equal(0, Bonus());
+		neighbor.SetItemBeingProduced(game.unitPrototypes.First(p => p.name == "Warrior"));
+		Assert.True(Bonus() > 0);
+	}
+
+	[Fact]
+	public void ColonialHarborsRequireAChartedAndOpenSupplyLine() {
+		OpenIsland();
+		var colony = CityInteractions.BuildCity(beach, ai, "Colony");
+		var harbor = game.Buildings.First(b => b.allowsWaterTrade);
+		ai.knownTechs.Add(harbor.requiredTech.id);
+		ai.tileKnowledge.knownTiles.RemoveWhere(t => t.YCoordinate != channel.YCoordinate);
+		int Bonus() => NavalWarAI.HarborBonus(colony, harbor, game);
+		port.cityAtTile.SetItemBeingProduced(harbor);
+		int planned = Bonus();
+		Assert.True(planned > 0);
+		port.cityAtTile.AddBuilding(harbor);
+		Assert.True(Bonus() > planned);
+		ai.tileKnowledge.knownTiles.Remove(channel);
+		Assert.Equal(0, Bonus());
+		ai.tileKnowledge.knownTiles.Add(channel);
+		Spawn(game.players.First(p => p.isBarbarians), "Galley", channel);
+		ai.tileKnowledge.activeTiles.Add(channel);
+		Assert.Equal(0, Bonus());
+		ai.tileKnowledge.activeTiles.Remove(channel);
+		Assert.True(Bonus() > 0);
+	}
+
+	[Theory]
+	[InlineData(1)]
+	[InlineData(2)]
+	public async Task LargeExpeditionOnlyTakesASpareWorker(int workers) {
+		OpenIsland();
+		Spawn(ai, "Warrior", port);
+		var ship = Spawn(ai, "Galley", port);
+		ship.unitType.capacity = 3;
+		var settler = Spawn(ai, "Settler", port);
+		var crew = Enumerable.Range(0, workers).Select(_ => Spawn(ai, "Worker", port)).ToList();
+		await Orders();
+		Assert.True(settler.IsLoadedIn(ship));
+		Assert.Equal(workers - 1, crew.Count(w => w.IsLoadedIn(ship)));
+		await Orders();
+		Assert.Same(beach, settler.location);
+		Assert.Equal(workers - 1, crew.Count(w => w.location == beach && !w.IsLoaded()));
+		Assert.Single(crew, w => w.location == port);
+	}
+
+	[Fact]
 	public async Task ExpeditionPassesAPoorBeachForNearbyLuxury() {
 		OpenIsland();
 		Spawn(ai, "Warrior", port);
