@@ -3678,3 +3678,9 @@ msgstr "Ускоренное производство"
 
 msgid "Resistance has ended in {0}."
 msgstr "{0} — сопротивление подавлено."
+
+msgid "Plague"
+msgstr "Чума"
+
+msgid "{0} lost a citizen to {1}."
+msgstr "{0} теряет одного жителя. Причина — {1}."

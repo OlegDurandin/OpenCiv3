@@ -626,6 +626,10 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 		Assert.Equal(size.numberOfCivs, game.players.Count(p => !p.isBarbarians));
 		if (name == "No Civ Traits") Assert.All(game.players, p => Assert.Empty(p.civilization.traits));
 		Assert.True(game.victoryConditions.AllowConquestVictory);
+		if (name == "With Plague") {
+			Assert.Equal((-700, 5, 100, 80, 1000, 3), (game.plague.EarliestStart, game.plague.Variance,
+				game.plague.Duration, game.plague.Strength, game.plague.GracePeriod, game.plague.MaxOccurrences));
+		}
 		if (name == "Quick Civ") Assert.Equal(135, game.timeOptions.turnLimit);
 		if (name == "MPTournament") Assert.True(game.rules.AcceleratedProduction);
 		if (name == "No Unique Units")

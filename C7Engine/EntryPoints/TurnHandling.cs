@@ -66,6 +66,7 @@ namespace C7Engine {
 				// Blockades and techs learned last turn change the trade routes.
 				gameData.InvalidateCachedTradeNetwork();
 				Trade.EndInterruptedSupplies(gameData);
+				gameData.plague?.DoTurn(gameData);
 				foreach (Player player in gameData.players) {
 					if (player.GAHasEnded) {
 						new MsgGoldenAgeEnded(player.id).send();

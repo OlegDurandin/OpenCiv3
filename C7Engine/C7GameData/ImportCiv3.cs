@@ -2595,6 +2595,15 @@ namespace C7GameData {
 				save.Rules.CityConquestVictoryPoints = points.CityConquestPopulation;
 				save.Rules.VictoryLocationPoints = points.VictoryPointScoring;
 			}
+			if (biq.Game is { Length: > 0 } plagueGames && plagueGames[0].PermitPlagues != 0) {
+				var disaster = plagueGames[0];
+				save.Plague = new ScenarioPlague {
+					Name = disaster.PlagueName, EarliestStart = disaster.PlagueEarliestStart,
+					Variance = disaster.PlagueVartiation, Duration = disaster.PlagueDuration,
+					Strength = disaster.PlagueStrength, GracePeriod = disaster.PlagueGracePeriod,
+					MaxOccurrences = disaster.PlagueMaxOccurance
+				};
+			}
 			save.GameDifficulty = save.Difficulties[rule.DefaultDifficultyLevel];
 			if (rule.StartUnitType1 >= 0) {
 				save.Rules.StartUnitType1 = theBiq.Prto[rule.StartUnitType1].Name;

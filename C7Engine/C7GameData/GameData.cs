@@ -62,6 +62,7 @@ namespace C7GameData {
 		public ExperienceLevel defaultExperienceLevel;
 		public Rules rules;
 		public TimeOptions timeOptions;
+		public ScenarioPlague plague;
 		public Dictionary<string, List<HistTurnRecord>> history;
 		public Codex Codex;
 		public PediaIcons pediaIcons;
