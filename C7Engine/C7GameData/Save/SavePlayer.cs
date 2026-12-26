@@ -9,6 +9,7 @@ namespace C7GameData.Save {
 		public int primaryColorIndex;
 		public int secondaryColorIndex;
 		public bool human = false;
+		public int? corruptionDifficultyIndex;
 		public bool hasPlayedCurrentTurn = false;
 		public bool defeated = false;
 		public bool mobilized;
@@ -104,6 +105,7 @@ namespace C7GameData.Save {
 			Player player = new Player{
 				id = id,
 				isHuman = human,
+				corruptionDifficultyIndex = corruptionDifficultyIndex,
 				isIncludedInGame = isIncludedInGame,
 				canBePicked = canBePicked,
 				alliance = alliance is not null ? alliances.First(a => a.name == alliance) : null,
@@ -190,6 +192,7 @@ namespace C7GameData.Save {
 			primaryColorIndex = player.primaryColorIndex;
 			secondaryColorIndex = player.secondaryColorIndex;
 			human = player.isHuman;
+			corruptionDifficultyIndex = player.corruptionDifficultyIndex;
 			hasPlayedCurrentTurn = player.hasPlayedThisTurn;
 			defeated = player.defeated;
 			civilization = player.civilization?.name;
