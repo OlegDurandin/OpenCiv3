@@ -15,6 +15,10 @@ public partial class TouchRosterButton : Button {
 	private Button stopExplore, areaSelect;
 	private MapUnit explorer, pressedExplorer;
 	private int exploring;
+	private Label warning;
+	private double warningTime;
+	private int warningTurn = -1;
+	private readonly System.Collections.Generic.HashSet<City> warned = new();
 
 	public TouchRosterButton(Game game, bool cities = false, bool atlas = false) {
 		this.game = game;
@@ -42,12 +46,22 @@ public partial class TouchRosterButton : Button {
 			else TouchRosterMenu.ShowRoster(game);
 		};
 		if (atlas) {
+			warning = new Label {
+				MouseFilter = MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Center,
+				VerticalAlignment = VerticalAlignment.Center, Visible = false, Size = new(500, 60),
+				ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
+			};
+			var alertStyle = new StyleBoxFlat { BgColor = new("702012f0"), BorderColor = new("f9d697") };
+			alertStyle.SetBorderWidthAll(2);
+			warning.AddThemeStyleboxOverride("normal", alertStyle);
+			warning.AddThemeColorOverride("font_color", new("fff6df"));
+			AddChild(warning);
 			areaSelect = new Button {
 				Name = "AreaSelect", Text = Tr("Box select"),
 				Size = new(92, 48), FocusMode = FocusModeEnum.None
 			};
 			foreach (string state in new[] { "normal", "hover", "pressed" }) {
-				areaSelect.AddThemeStyleboxOverride(state, GetThemeStylebox(state));
+				areaSelect.AddThemeStyleboxOverride(state, (StyleBox)GetThemeStylebox(state).Duplicate());
 				areaSelect.AddThemeColorOverride(state == "normal" ? "font_color" : $"font_{state}_color", new Color("443319"));
 			}
 			areaSelect.AddThemeFontSizeOverride("font_size", 14);
@@ -92,6 +106,48 @@ public partial class TouchRosterButton : Button {
 		else new MsgShowTemporaryPopup(game.controller.id, Tr("Orders cancelled"), unit.location).send();
 	}
 
+	private void UpdateThreats(Player player, double delta) {
+		warningTime -= delta;
+		warning.Visible = warningTime > 0 && !GetTree().HasGroup("touch_order_menu");
+		if (warning.Visible) warning.Position = new Vector2((GetViewportRect().Size.X - warning.Size.X) / 2, 14) - Position;
+		elapsed += delta;
+		var data = EngineStorage.gameData;
+		if (game.Atlas == null || data.observerMode || !game.CanInspectMap || GetTree().HasGroup("touch_order_menu")) return;
+		if (warningTurn != data.turn) {
+			warningTurn = data.turn;
+			warned.Clear();
+			elapsed = double.PositiveInfinity;
+		}
+		if (elapsed < (game.FramePacing?.Resting == true ? 5 : 1)) return;
+		elapsed = 0;
+		var threats = TouchAtlas.Threats(player);
+		if (counts.total != threats.Length) {
+			counts = (0, threats.Length);
+			Text = Tr("Map");
+			if (threats.Length > 0) Text += "\n" + TrFormat("Threats · {0}", threats.Length);
+			var bg = new Color(threats.Length > 0 ? "8a2719" : "ffefc2");
+			var fg = new Color(threats.Length > 0 ? "fff6df" : "443319");
+			((StyleBoxFlat)GetThemeStylebox("normal")).BgColor = bg;
+			((StyleBoxFlat)GetThemeStylebox("hover")).BgColor = bg;
+			AddThemeColorOverride("font_color", fg);
+			AddThemeColorOverride("font_hover_color", fg);
+		}
+		if (threats.Length == 0) {
+			warningTime = 0;
+			warning.Hide();
+			return;
+		}
+		var first = threats.FirstOrDefault(t => !warned.Contains(t.City));
+		if (first == null) return;
+		game.Atlas.Tab = 3;
+		foreach (var risk in threats) {
+			if (warned.Add(risk.City)) game.Atlas.Record(data.turn, TrFormat("Enemy near {0}", risk.City.name), risk.City.location);
+		}
+		warning.Text = TrFormat("Enemy near {0}", first.City.name) + "\n" + Tr("Map → Threats") + "   ·   " +
+			(first.Defenders == 0 ? Tr("No defenders") : TrFormat("Defenders: {0}", first.Defenders));
+		warningTime = 5;
+	}
+
 	public override void _Process(double delta) {
 		var player = game.controller;
 		Visible = player != null && game.TouchMapIdle && (!cities || player.cities.Count > 0);
@@ -104,6 +160,7 @@ public partial class TouchRosterButton : Button {
 		if (atlas) {
 			// Keep both controls left of the centered More grid on iPad mini.
 			// Before the first city, the exploration stop button occupies the row above.
+			UpdateThreats(player, delta);
 			areaSelect.Position = player.cities.Count > 0 ? new(0, -56) : new(98, 0);
 			return;
 		}

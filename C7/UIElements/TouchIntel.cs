@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Collections.Generic;
 using C7GameData;
 using C7Engine;
 
@@ -8,20 +9,22 @@ internal static class TouchIntel {
 	internal enum Relation { Enemy, Unidentified, Peace, Ally, Own }
 	internal record Row(Relation Status, Player Owner, string Unit, int Count);
 
-	internal static Row[] Inspect(Player viewer, Tile tile, MapUnit selected) {
+	internal static List<MapUnit> Visible(Player viewer, Tile tile, MapUnit selected = null) {
 		if (!Tile.IsTileValid(tile) || !viewer.HasExploredTile(tile)
 				|| !viewer.tileKnowledge.isActiveTile(tile) || tile.unitsOnTile.Count == 0)
 			return [];
 
 		var visible = tile.unitsOnTile.Where(u => u.hitPointsRemaining > 0 && !u.IsLoaded()
 			&& u.IsVisibleTo(viewer)).ToList();
+		if (visible.Count > 1 && tile.HasCity() && tile.cityAtTile.owner != viewer)
+			return [tile.FindTopCombatUnit(selected ?? MapUnit.NONE, visible)];
+		return visible;
+	}
+
+	internal static Row[] Inspect(Player viewer, Tile tile, MapUnit selected) {
+		var visible = Visible(viewer, tile, selected);
 		if (visible.Count == 0) return [];
-
-		// Match the defender drawn on the map even when no attacker is selected.
 		MapUnit top = visible.Contains(selected) ? selected : tile.FindTopCombatUnit(selected ?? MapUnit.NONE, visible);
-		if (tile.HasCity() && tile.cityAtTile.owner != viewer)
-			visible = [top];
-
 		return visible.GroupBy(u => u.NationalityVisibleTo(viewer) ? u.owner : null)
 			.Select(group => {
 				MapUnit unit = group.Contains(top) ? top : group.First();

@@ -266,6 +266,62 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void ProximityAlertsSeparateDangerFromContactAndCountOnlyLandDefenders() {
+		var city = CityInteractions.BuildCity(start, player, "Home");
+		var enemy = game.players.First(p => p.isBarbarians);
+		var soldier = game.unitPrototypes.Single(t => t.name == "Warrior");
+		var worker = game.unitPrototypes.Single(t => t.name == "Worker");
+		var neutral = game.players.First(p => !p.isBarbarians && !p.isHuman);
+		game.SpawnUnit(neutral, soldier, middle);
+		game.SpawnUnit(enemy, worker, middle);
+		player.tileKnowledge.activeTiles.UnionWith([middle, goal]);
+		int contacts = player.playerRelationships.Count;
+		Assert.Empty(TouchAtlas.Threats(player));
+		game.SpawnUnit(enemy, soldier, goal);
+		var far = Assert.Single(TouchAtlas.Threats(player));
+		Assert.Same(city, far.City);
+		Assert.Equal(2, far.Distance);
+		Assert.Equal(0, far.Defenders);
+		game.SpawnUnit(enemy, soldier, middle);
+		Spawn("Worker");
+		var guard = Spawn();
+		guard.isFortified = true;
+		var close = Assert.Single(TouchAtlas.Threats(player));
+		Assert.Equal(1, close.Distance);
+		Assert.Same(middle, close.Tile);
+		Assert.Same(enemy, close.Enemy);
+		Assert.Equal(2, close.Count);
+		Assert.Equal(1, close.Defenders);
+		Assert.True(guard.isFortified);
+		player.tileKnowledge.activeTiles.Remove(middle);
+		Assert.Same(goal, Assert.Single(TouchAtlas.Threats(player)).Tile);
+		player.tileKnowledge.activeTiles.Remove(goal);
+		Assert.Empty(TouchAtlas.Threats(player));
+		Assert.Equal(contacts, player.playerRelationships.Count);
+	}
+
+	[Fact]
+	public void AtlasDoesNotDisclosePrivateFlagsOrAnEntireEnemyGarrison() {
+		CityInteractions.BuildCity(start, player, "Home");
+		var enemy = game.players.First(p => !p.isHuman && !p.isBarbarians);
+		player.EnsureRelationshipExists(enemy);
+		player.DeclareWarOn(enemy, game.turn);
+		var type = game.unitPrototypes.Single(t => t.name == "Warrior");
+		game.SpawnUnit(enemy, type, middle);
+		player.tileKnowledge.activeTiles.Add(middle);
+		type.hiddenNationality = true;
+		Assert.Empty(TouchAtlas.Fronts(player));
+		Assert.Empty(TouchAtlas.Threats(player));
+		type.hiddenNationality = false;
+		CityInteractions.BuildCity(goal, enemy, "Fort");
+		game.SpawnUnit(enemy, type, goal);
+		game.SpawnUnit(enemy, type, goal);
+		player.tileKnowledge.activeTiles.Add(goal);
+		Assert.Equal(2, Assert.Single(TouchAtlas.Fronts(player)).Count);
+		Assert.Equal(2, Assert.Single(TouchAtlas.Threats(player)).Count);
+	}
+
+	[Fact]
 	public void AtlasGroupsOnlyVisibleHostileNeighbors() {
 		var enemy = game.players.First(p => p.isBarbarians);
 		var type = Spawn().unitType;

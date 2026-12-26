@@ -8,6 +8,7 @@ using System.Linq;
 internal sealed class TouchAtlas {
 	internal record Entry(int Turn, string Message, Tile Tile);
 	internal record Front(Tile Tile, Player Enemy, int Count);
+	internal record Threat(City City, Tile Tile, Player Enemy, int Distance, int Count, int Defenders);
 	internal readonly List<Entry> Events = [];
 	internal readonly List<Tile> Pins = [];
 	internal Tile Previous;
@@ -56,17 +57,54 @@ internal sealed class TouchAtlas {
 		}
 	}
 
+	// Use the same visibility rules as the Pencil. Don't query a concealed
+	// flag via diplomacy, list passengers, or count a whole foreign garrison.
+	private static IEnumerable<MapUnit> Enemies(Player owner) {
+		foreach (var tile in owner.tileKnowledge.activeTiles) {
+			if (!Tile.IsTileValid(tile) || tile.unitsOnTile.Count == 0 || !tile.unitsOnTile.Any(u => u.owner != owner)) continue;
+			foreach (var unit in TouchIntel.Visible(owner, tile)) {
+				if (unit.owner != owner && unit.NationalityVisibleTo(owner) && PlayerRelationship.AtWar(owner, unit.owner))
+					yield return unit;
+			}
+		}
+	}
+
+	// Proximity, not a path or a promise of an attack this turn. Scan around
+	// visible threats only, regardless of the total number of friendly cities.
+	internal static Threat[] Threats(Player owner) {
+		if (owner.cities.Count == 0) return [];
+		var result = new Dictionary<City, Threat>();
+		foreach (var stack in Enemies(owner).Where(u => !u.IsAirUnit() &&
+				((u.IsLandUnit() && u.CanAttack()) || (u.unitType.bombard > 0 && u.unitType.bombardRange > 0)))
+				.GroupBy(u => u.location)) {
+			var tile = stack.Key;
+			foreach (var location in tile.GetTilesWithinTileSquare(2).Distinct()) {
+				if (!Tile.IsTileValid(location) || location.cityAtTile is not City city || city.owner != owner) continue;
+				int distance = tile.DistanceTo(location);
+				if (distance is < 1 or > 2) continue;
+				foreach (var unit in stack) {
+					if (!(unit.IsLandUnit() && unit.CanAttack()) && unit.unitType.bombardRange < distance) continue;
+					if (!result.TryGetValue(city, out var risk)) {
+						int guards = location.unitsOnTile.Count(u => u.owner == owner && !u.IsLoaded()
+							&& u.hitPointsRemaining > 0 && u.CanDefendOnLand());
+						risk = new(city, tile, unit.owner, distance, 0, guards);
+					}
+					if (distance < risk.Distance) risk = risk with { Tile = tile, Enemy = unit.owner, Distance = distance };
+					result[city] = risk with { Count = risk.Count + 1 };
+				}
+			}
+		}
+		return result.Values.OrderBy(r => r.Defenders != 0).ThenBy(r => r.Distance)
+			.ThenByDescending(r => r.Count).ThenBy(r => r.City.name).ToArray();
+	}
+
 	// Merge adjacent stacks belonging to the same enemy, including across
 	// the map seam. Jump to the largest visible stack in each cluster.
 	internal static IEnumerable<Front> Fronts(Player owner) {
 		var stacks = new Dictionary<(Player, Tile), int>();
-		foreach (var tile in owner.tileKnowledge.activeTiles) {
-			if (!Tile.IsTileValid(tile) || !owner.HasExploredTile(tile) || tile.unitsOnTile.Count == 0) continue;
-			foreach (var unit in tile.UnitsVisibleTo(owner)) {
-				if (unit.owner == owner || owner.IsAtPeaceWith(unit.owner) || unit.IsLoaded()) continue;
-				var key = (unit.owner, tile);
-				stacks[key] = stacks.GetValueOrDefault(key) + 1;
-			}
+		foreach (var unit in Enemies(owner)) {
+			var key = (unit.owner, unit.location);
+			stacks[key] = stacks.GetValueOrDefault(key) + 1;
 		}
 		var queue = new Queue<Tile>();
 		foreach (var key in stacks.Keys.ToArray()) {

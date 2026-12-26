@@ -16,11 +16,13 @@ public partial class TouchForcesMenu {
 		var center = map.tileOnScreenAt(EngineStorage.gameData.map, map.getVisibleAreaSize() / 2);
 		bool known = Tile.IsTileValid(center) && owner.HasExploredTile(center);
 		var fronts = TouchAtlas.Fronts(owner).OrderByDescending(f => f.Count).ToArray();
+		var threats = TouchAtlas.Threats(owner);
 		var tabs = NewBar(0);
-		Button pins = null, enemies = null, events = null;
+		Button pins = null, enemies = null, events = null, alerts = null;
 		pins = Command(tabs, "", () => ShowPage(0));
 		enemies = Command(tabs, $"{Tr("Fronts")} · {fronts.Length}", () => ShowPage(1));
 		events = Command(tabs, $"{Tr("Events")} · {atlas.Events.Count}", () => ShowPage(2));
+		alerts = Command(tabs, TrFormat("Threats · {0}", threats.Length), () => ShowPage(3));
 		backButton.Disabled = !Tile.IsTileValid(atlas.Previous);
 
 		string Place(Tile tile) {
@@ -45,12 +47,29 @@ public partial class TouchForcesMenu {
 			atlas.Tab = tab;
 			pins.Text = $"{Tr("Bookmarks")} · {atlas.Pins.Count}";
 			int index = 0;
-			foreach (var button in new[] { pins, enemies, events }) {
+			foreach (var button in new[] { pins, enemies, events, alerts }) {
 				button.AddThemeColorOverride("font_color", new Color(index++ == tab ? "075fa1" : "594a34"));
 			}
 			rows.Clear();
 			string heading;
 			switch (tab) {
+				case 3:
+					heading = Tr("Visible enemies within two tiles");
+					foreach (var risk in threats) {
+						var city = risk.City;
+						string guards = risk.Defenders == 0 ? Tr("No defenders") : TrFormat("Defenders: {0}", risk.Defenders);
+						rows.Add(new($"{city.name}   ·   {guards}   ›\n{Tr("Garrison")}", () => {
+							if (city.owner != owner || city.location.cityAtTile != city) return;
+							var units = city.location.unitsOnTile.Where(u => u.owner == owner && !u.IsLoaded() && u.hitPointsRemaining > 0).ToList();
+							Jump(city.location);
+							if (units.Count > 0) new TouchUnitMenu(game, city.location, units)
+								.Open(new Vector2(16, GetViewportRect().Size.Y));
+						}, Heading: true));
+						string closest = TrFormat("Nearest: {0} · Distance: {1}", TrName(risk.Enemy.civilization.name), risk.Distance);
+						rows.Add(new($"{TrFormat("Enemies nearby: {0}", risk.Count)}   ›\n{closest}", () => Jump(risk.Tile)));
+					}
+					if (rows.Count == 0) rows.Add(new(Tr("No visible threats near your cities.")));
+					break;
 				case 1:
 					heading = Tr("Visible enemy forces");
 					foreach (var front in fronts) {

@@ -4739,3 +4739,30 @@ msgstr "Нажмите на зелёную клетку, чтобы узнать
 
 msgid "Current job · {0}"
 msgstr "Сейчас · {0}"
+
+msgid "Threats · {0}"
+msgstr "Угрозы · {0}"
+
+msgid "Enemy near {0}"
+msgstr "{0} — враг рядом!"
+
+msgid "Map → Threats"
+msgstr "Карта → Угрозы"
+
+msgid "No defenders"
+msgstr "Нет защитников"
+
+msgid "Defenders: {0}"
+msgstr "Защитников: {0}"
+
+msgid "Visible enemies within two tiles"
+msgstr "Вражеские силы в радиусе двух клеток"
+
+msgid "Nearest: {0} · Distance: {1}"
+msgstr "Ближайший враг — {0} · Расстояние {1}"
+
+msgid "Enemies nearby: {0}"
+msgstr "Врагов рядом: {0}"
+
+msgid "No visible threats near your cities."
+msgstr "Вблизи городов врагов не видно."

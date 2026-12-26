@@ -107,6 +107,8 @@ For a device check, use a large explored map with the same zoom, brightness and 
 
 Tap **Map** above the minimap. **Pin center** stores an explored square in the current autosave campaign's `ipad-pins.txt` (up to 64 bookmarks). **Fronts** groups visible enemy stacks on adjacent tiles. **Events** keeps the last 64 location messages of this session. Tap a row to jump there without changing orders. Reopen **Map** and tap **Back** to return to the previous explored location.
 
+A red **Map** button counts threatened cities. **Map → Threats** shows visible land attackers within two tiles and non-air bombardment units in range within that radius. This is proximity only. Roads, obstacles and remaining movement can affect when an attack is possible. Tap the city to inspect its garrison or the enemy row to locate the closest threat. The brief warning and event log do not move the camera or interrupt orders.
+
 Open **Air orders** in a stack with ready aircraft. Pick a mission and tap aircraft to include or exclude them. Tap **Target**, then a highlighted square. Check the aircraft count before confirming. Rebasing uses available spaces at another base. Bombing requires visible enemy units or cities already at war. A second tap never launches a mission.
 
 In negotiations tap gold on either side to enter or edit a payment. Clear and apply to remove it. Per-turn amounts show the full commitment. Compare offers keeps a snapshot of incoming terms or the first bid before a counteroffer. Save terms replaces the snapshot for this negotiation. Restoring it never sends an offer.
