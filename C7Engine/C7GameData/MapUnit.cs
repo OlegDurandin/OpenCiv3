@@ -66,6 +66,7 @@ namespace C7GameData {
 		public float WorkerProgressTowardsJob { get; set; }
 		public Terraform WorkerJob { get; set; }
 
+		public FlagOrigin flagOrigin;
 		public ID loadedOnUnitId { get; set; }
 
 		public UnitAI currentAI;

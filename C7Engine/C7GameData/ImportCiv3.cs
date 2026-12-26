@@ -1753,6 +1753,7 @@ namespace C7GameData {
 				if (prto.NuclearWeapon) prototype.flags.Add(SaveUnitPrototype.Flag.NuclearWeapon);
 				if (prto.TacticalMissile) prototype.flags.Add(SaveUnitPrototype.Flag.TacticalMissile);
 				if (prto.Draft) prototype.flags.Add(SaveUnitPrototype.Flag.Draftable);
+				if (prto.AIFlag) prototype.flags.Add(SaveUnitPrototype.Flag.FlagUnit);
 				if (prto.King) prototype.flags.Add(SaveUnitPrototype.Flag.King);
 				if (prto.ICBM) prototype.flags.Add(SaveUnitPrototype.Flag.ICBM);
 				if (prto.Immobile) prototype.flags.Add(SaveUnitPrototype.Flag.Immobile);
@@ -2594,6 +2595,15 @@ namespace C7GameData {
 				save.Rules.AdvanceVictoryPoints = points.AdvancementCost;
 				save.Rules.CityConquestVictoryPoints = points.CityConquestPopulation;
 				save.Rules.VictoryLocationPoints = points.VictoryPointScoring;
+			}
+			if (biq.Game is { Length: > 0 } objectives) {
+				var scenario = objectives[0];
+				save.Rules.FlagGold = Math.Max(0, scenario.GoldForCapture);
+				save.Rules.FlagPoints = Math.Max(0, scenario.CapturingSpecialUnit);
+				save.Rules.CaptureAnyFlag = scenario.CaptureAnyFlag != 0;
+				save.Rules.RespawnFlags = scenario.RespawnFlagUnits != 0;
+				if (rule.FlagUnitType >= 0 && rule.FlagUnitType < theBiq.Prto.Length && theBiq.Prto[rule.FlagUnitType].AIFlag)
+					save.Rules.FlagUnit = theBiq.Prto[rule.FlagUnitType].Name;
 			}
 			if (biq.Game is { Length: > 0 } plagueGames && plagueGames[0].PermitPlagues != 0) {
 				var disaster = plagueGames[0];

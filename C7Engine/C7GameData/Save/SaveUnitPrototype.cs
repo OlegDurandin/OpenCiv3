@@ -34,6 +34,7 @@ namespace C7GameData.Save {
 			Draftable,
 			King,
 			CreateCraters,
+			FlagUnit,
 		}
 
 		public string name { get; set; }

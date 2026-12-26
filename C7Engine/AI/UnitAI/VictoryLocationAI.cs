@@ -25,6 +25,23 @@ namespace C7Engine.AI.UnitAI {
 			this.path = path;
 		}
 
+		// Returning an objective is useful even when its destination is
+		// already garrisoned. Do not send escorts to undiscovered sites.
+		internal static VictoryLocationAI Deliver(MapUnit unit, GameData game) {
+			if (unit.flagOrigin == null || unit.unitType.isFlag || unit.IsLoaded()) return null;
+			var player = unit.owner;
+			var goals = game.victoryConditions.ReverseCaptureTheFlag
+				? VictoryPoints.Locations(game).Where(t => player.tileKnowledge.knownTiles.Contains(t))
+				: player.cities.Where(c => c.IsCapital()).Select(c => c.location);
+			var algorithm = PathingAlgorithmChooser.GetAlgorithm(unit);
+			foreach (var target in goals.OrderBy(t => t.DistanceTo(unit.location))) {
+				if (target == unit.location || !unit.CanEnter(target) || HeldByFriend(player, target)) continue;
+				var route = algorithm.PathFrom(unit.location, target, unit);
+				if (route?.PathLength() > 0) return new VictoryLocationAI(target, route);
+			}
+			return null;
+		}
+
 		// Whether the unit should stay where it is to hold a victory location.
 		public static bool ShouldHold(MapUnit unit, Player player) {
 			Tile here = unit.location;
@@ -99,7 +116,7 @@ namespace C7Engine.AI.UnitAI {
 				return C7GameData.UnitAI.Result.Done;
 			}
 			// Taken by somebody else of ours meanwhile, or no longer ours to take.
-			if (destination.unitsOnTile.Any(u => u.owner == player && u.CanDefendOnLand()) || !unit.CanEnter(destination)
+			if ((unit.flagOrigin == null && destination.unitsOnTile.Any(u => u.owner == player && u.CanDefendOnLand())) || !unit.CanEnter(destination)
 				|| HeldByFriend(player, destination)) {
 				return C7GameData.UnitAI.Result.Error;
 			}

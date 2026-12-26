@@ -238,6 +238,8 @@ namespace C7GameData {
 			set => SetFlag(SaveUnitPrototype.Flag.Draftable, value);
 		}
 
+		public bool isFlag => flags.Contains(SaveUnitPrototype.Flag.FlagUnit);
+
 		// A civilization's king, whose death ends it under regicide (the
 		// editor's King flag; see Regicide).
 		public bool isKing {

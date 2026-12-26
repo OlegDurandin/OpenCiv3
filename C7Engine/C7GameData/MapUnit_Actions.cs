@@ -32,6 +32,7 @@ public partial class MapUnit {
 	}
 
 	public void OnEnterTile(Tile tile) {
+		ScenarioFlags.Visit(EngineStorage.gameData, this);
 		WakeSentriesAround(tile);
 
 		//Add to player knowledge of tiles
@@ -379,6 +380,7 @@ public partial class MapUnit {
 		float movementCost = TilePath.GetMovementCost(this, location, dir, newLoc);
 		Tile previousTile = location;
 
+		ScenarioFlags.Visit(EngineStorage.gameData, this);
 		// Leave old tile
 		if (!location.unitsOnTile.Remove(this))
 			throw new System.Exception("Failed to remove unit from tile it's supposed to be on");
@@ -686,6 +688,11 @@ public partial class MapUnit {
 			await mu.animateAsync(canCapture ? MapUnit.AnimatedAction.CAPTURE : MapUnit.AnimatedAction.DEATH);
 
 			WarWeariness.OnLoss(mu.owner, attacker.owner);
+
+			if (canCapture && mu.unitType.isFlag && ScenarioFlags.Enabled(EngineStorage.gameData)) {
+				ScenarioFlags.Surrender(mu, attacker.owner);
+				continue;
+			}
 
 			// Settler case, make workers equal to population cost
 			if (canCapture && mu.unitType.isSettler) {

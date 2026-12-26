@@ -209,6 +209,10 @@ public class GameSetup {
 			AddUnit(save, player, save.Rules.ScoutUnitType, startingLocation);
 		}
 
+		if (save.VictoryConditions?.CaptureTheFlag == true && save.Rules.FlagUnit is string flag
+				&& save.UnitPrototypes.Any(p => p.name == flag))
+			AddUnit(save, player, flag, startingLocation);
+
 		// Under regicide every civilization starts with its king, under
 		// mass regicide with several (see Regicide).
 		if (civ.kingUnit != null && save.UnitPrototypes.Any(p => p.name == civ.kingUnit)) {

@@ -746,6 +746,18 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			Assert.NotNull(gd);
 			Assert.NotEqual(-1, gd.seed);
 
+			if (name == "4 Middle Ages.biq") {
+				Assert.True(gd.victoryConditions.ReverseCaptureTheFlag);
+				Assert.Equal((500, 10000), (gd.rules.FlagGold, gd.rules.FlagPoints));
+				Assert.Single(VictoryPoints.Locations(gd));
+				Assert.Contains(gd.mapUnits, u => u.unitType.isFlag);
+			}
+			if (name == "6 Age of Discovery.biq") {
+				Assert.True(gd.victoryConditions.CaptureTheFlag && gd.rules.CaptureAnyFlag);
+				Assert.Equal((200, 1000), (gd.rules.FlagGold, gd.rules.FlagPoints));
+				Assert.Contains(gd.unitPrototypes, p => p.isFlag);
+			}
+
 			// The world characteristics are imported from the scenario and
 			// survive conversion to game data.
 			Assert.NotNull(game.WorldCharacteristics);

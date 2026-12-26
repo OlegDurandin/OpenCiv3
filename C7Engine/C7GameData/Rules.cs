@@ -160,6 +160,11 @@ namespace C7GameData {
 		public int AdvanceVictoryPoints = 5;
 		public int CityConquestVictoryPoints = 100;
 		public int VictoryLocationPoints = 25;
+		public string FlagUnit;
+		public int FlagPoints = 1000;
+		public int FlagGold;
+		public bool CaptureAnyFlag;
+		public bool RespawnFlags;
 
 		// Cultural opinions, from the most to the least impressed. These are
 		// Civ3's values, also the default for rulesets without them.

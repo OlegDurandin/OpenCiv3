@@ -125,6 +125,7 @@ namespace C7Engine {
 				CityPollution.DoTurn(gameData, GameData.rng);
 				GlobalWarming.DoTurn(gameData, GameData.rng);
 				await UnitedNations.DoTurn(gameData);
+				ScenarioFlags.DoTurn(gameData);
 				VictoryPoints.DoTurn(gameData);
 
 				CheckVictory(gameData);

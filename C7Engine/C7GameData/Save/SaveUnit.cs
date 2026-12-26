@@ -21,6 +21,7 @@ namespace C7GameData.Save {
 		public string experience;
 		public float WorkerProgressTowardsJob;
 		public ID WorkerJob;
+		public FlagOrigin flagOrigin;
 		public ID loadedOnUnitId;
 		public TileLocation? settlementTarget;
 
@@ -56,6 +57,7 @@ namespace C7GameData.Save {
 				previousLocation = new TileLocation(unit.previousLocation);
 			}
 			currentLocation = new TileLocation(unit.location);
+			flagOrigin = unit.flagOrigin;
 			loadedOnUnitId = unit.loadedOnUnitId;
 			if (unit.settlementTarget != null)
 				settlementTarget = new TileLocation(unit.settlementTarget);
@@ -92,6 +94,7 @@ namespace C7GameData.Save {
 				experienceLevel = experienceLevels.Find(el => el.key == experience),
 				owner = players.Find(player => player.id == owner),
 				location = map.tileAt(currentLocation.X, currentLocation.Y),
+				flagOrigin = flagOrigin,
 				loadedOnUnitId = loadedOnUnitId,
 				settlementTarget = settlementTarget is TileLocation site ? map.tileAt(site.X, site.Y) : null,
 				previousLocation = currentLocation.X == - 1 ? Tile.NONE : map.tileAt(previousLocation.X, previousLocation.Y),
