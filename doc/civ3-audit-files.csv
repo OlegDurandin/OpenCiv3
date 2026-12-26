@@ -1,0 +1,40 @@
+source,result,turn,tiles,player_slots,cities,units,wmap,plague,capture,reverse_capture,first_turn_test
+conquests.biq,base-no-map,,,,,,0,0,False,False,
+1 Mesopotamia.biq,ok,0,3780,8,0,69,1,0,False,False,ok
+2 Rise of Rome.biq,ok,0,9800,9,77,251,1,0,False,False,ok
+3 Fall of Rome.biq,ok,0,9800,11,61,251,1,1,False,False,ok
+4 Middle Ages.biq,ok,0,6600,19,105,297,1,1,False,True,ok
+5 Mesoamerica.biq,ok,0,3600,7,3,12,1,0,False,False,ok
+6 Age of Discovery.biq,ok,0,5460,10,30,121,1,0,True,False,ok
+7 Sengoku - Sword of the Shogun.biq,ok,0,9240,19,0,54,1,0,False,False,ok
+8 Napoleonic Europe.biq,ok,0,3640,13,115,269,1,0,False,False,ok
+9 WWII in the Pacific.biq,ok,0,8160,6,108,460,1,0,False,False,ok
+Intro1 Ancient Treasures.biq,ok,0,1800,5,0,22,1,0,False,False,
+Intro2 The Three Sisters.biq,ok,0,3200,5,4,82,1,0,False,True,
+Intro3 New Alliances.biq,ok,0,1800,5,16,68,1,1,False,False,
+Conquests-manual,ok,237,5000,9,92,273,,,,,
+Conquests-manual,ok,177,5000,9,60,192,,,,,
+Conquests-auto,ok,30,5000,9,11,30,,,,,
+Conquests-auto,ok,29,5000,9,11,29,,,,,
+Conquests-auto,ok,28,5000,9,11,27,,,,,
+Conquests-auto,ok,27,5000,9,10,27,,,,,
+Conquests-auto,ok,26,5000,9,10,26,,,,,
+Conquests-auto,ok,0,5000,9,0,19,,,,,
+1 MP Mesopotamia.biq,ok,0,3780,8,0,69,1,0,False,False,
+2 MP Rise of Rome.biq,ok,0,9800,9,77,251,1,0,False,False,
+3 MP Fall of Rome.biq,ok,0,9800,9,60,211,1,1,False,False,
+4 MP Middle Ages.biq,ok,0,6600,9,61,165,1,1,False,True,
+5 MP Mesoamerica.biq,ok,0,3600,7,6,12,1,0,False,False,
+6 MP Age of Discovery.biq,ok,0,5460,9,29,120,1,0,True,False,
+7 MP Sengoku - Sword of the Shogun.biq,ok,0,2728,9,0,24,1,0,False,False,
+8 MP Napoleonic Europe.biq,ok,0,3640,9,115,269,1,0,False,False,
+9 MP WWII in the Pacific.biq,ok,0,8160,6,108,460,1,0,False,False,
+Cheaper Upgrades.biq,no-map,,,,,,0,0,False,False,
+MPFastCiv3Conquests.biq,no-map,,,,,,0,0,False,False,
+MPTournament.biq,no-map,,,,,,0,0,False,False,
+No Civ Traits.biq,no-map,,,,,,0,0,False,False,
+No Unique Units.biq,no-map,,,,,,0,0,False,False,
+Quick Civ.biq,no-map,,,,,,0,0,False,False,
+With Plague.biq,no-map,,,,,,0,1,False,False,
+CIV3PTW-auto,header-error,,,,,,,,,,
+Vanilla-auto,header-error,,,,,,,,,,
