@@ -64,6 +64,7 @@ namespace C7GameData {
 		public TimeOptions timeOptions;
 		public ScenarioPlague plague;
 		public Dictionary<string, List<HistTurnRecord>> history;
+		public List<ReplayEvent> replay = new();
 		public Codex Codex;
 		public PediaIcons pediaIcons;
 
@@ -367,6 +368,9 @@ namespace C7GameData {
 			// Mark player as defeated, so when we start removing units,
 			// we don't have to check each time if the civ is destroyed
 			player.defeated = true;
+			if (!player.isBarbarians) {
+				Replay.Record(this, ReplayKind.CivilizationDestroyed, player, null, null);
+			}
 
 			// Start from the end and start deleting backwards
 			// because the other way doesn't actually go through all units

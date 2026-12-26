@@ -196,6 +196,12 @@ textures.screens = {
   demographics = {
     background = ADVISORS .. "demographics.pcx",
   },
+  hall_of_fame = {
+    background = ADVISORS .. "hall_o_fame_background.pcx",
+  },
+  replay = {
+    background = ROOT .. "Replay/replay_background.pcx",
+  },
 
 }
 

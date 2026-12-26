@@ -76,6 +76,8 @@ public static class GamePaths {
 		}
 	}
 
+	public static string HallOfFamePath => Path.Combine(WritableDir, "HallOfFame.json");
+
 	public static string LogFilePath => Path.Combine(WritableDir, "log.txt");
 
 	public static string GameModesDir => Path.Combine(BaseDir, "Lua");

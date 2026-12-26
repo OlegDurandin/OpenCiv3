@@ -5007,3 +5007,54 @@ msgstr "Переименовать город"
 
 msgid "Rename unit"
 msgstr "Переименовать юнит"
+
+msgid "Show me the replay"
+msgstr "Показать повтор партии"
+
+msgid "Replay"
+msgstr "Повтор партии"
+
+msgid "Play"
+msgstr "Пуск"
+
+msgid "Pause"
+msgstr "Пауза"
+
+msgid "{0}: {1} founded"
+msgstr "{0}: основан город {1}"
+
+msgid "{0}: {1} taken"
+msgstr "{0}: захвачен город {1}"
+
+msgid "{0}: {1} destroyed"
+msgstr "{0}: разрушен город {1}"
+
+msgid "{0}: {1} completed"
+msgstr "{0}: завершено чудо «{1}»"
+
+msgid "{0}: the civilization has been destroyed"
+msgstr "{0}: цивилизация уничтожена"
+
+msgid "Leader"
+msgstr "Правитель"
+
+msgid "Difficulty"
+msgstr "Сложность"
+
+msgid "Result"
+msgstr "Итог"
+
+msgid "Date"
+msgstr "Дата"
+
+msgid "Destroyed"
+msgstr "Держава пала"
+
+msgid "Victory: {0}"
+msgstr "Победа: {0}"
+
+msgid "Defeat: {0}"
+msgstr "Поражение: {0}"
+
+msgid "No finished games yet."
+msgstr "Законченных партий пока нет."

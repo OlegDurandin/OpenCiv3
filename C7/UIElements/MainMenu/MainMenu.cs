@@ -87,7 +87,6 @@ public partial class MainMenu : Node {
 			}
 		}
 		ButtonContainer.Tutorial.Visible = false;
-		ButtonContainer.HallOfFame.Visible = false;
 
 		SetToggleGraphicsText();
 
@@ -188,6 +187,9 @@ public partial class MainMenu : Node {
 
 	public void HallOfFame() {
 		PlayButtonPressedSound();
+		var layer = new CanvasLayer();
+		layer.AddChild(new HallOfFameView());
+		AddChild(layer);
 	}
 
 	public void ShowPreferences() {

@@ -16,8 +16,30 @@ public partial class GameViews : CenterContainer {
 	[Export] public SpaceRaceView spaceRaceView;
 	[Export] public DemographicsView demographicsView;
 
+	private ReplayView replay;
+
 	public override void _Ready() {
 		Hide();
+		// Escape hides us without a word to the view on show.
+		VisibilityChanged += () => {
+			if (!Visible) DropReplay();
+		};
+	}
+
+	/// Shows the replay of the game so far, then calls back.
+	public void ShowReplay(System.Action closed) {
+		HideGameViews();
+		replay = new ReplayView(() => {
+			Hide();
+			closed();
+		});
+		AddChild(replay);
+		Show();
+	}
+
+	private void DropReplay() {
+		replay?.QueueFree();
+		replay = null;
 	}
 
 	private void OnShowSpecificAdvisor(string advisor) {
@@ -53,6 +75,7 @@ public partial class GameViews : CenterContainer {
 	}
 
 	private void HideGameViews() {
+		DropReplay();
 		wondersView.Hide();
 		victoryStatusView.Hide();
 		palaceView.Hide();

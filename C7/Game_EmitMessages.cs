@@ -395,10 +395,19 @@ public partial class Game {
 	}
 
 	private void EmitDefeatSignal(ID playerId) {
+		EnterHallOfFame(null);
+		ShowDefeatPopup();
+	}
+
+	private void ShowDefeatPopup() {
 		var options = new List<ButtonAction>() {
 			new ButtonAction() {
 				message = Tr("Return to the main menu"),
 				action = () => OnRetire()
+			},
+			new ButtonAction() {
+				message = Tr("Show me the replay"),
+				action = () => gameViews.ShowReplay(ShowDefeatPopup)
 			},
 			new ButtonAction() {
 				message = Tr("Let the game play on without me"),
@@ -1195,6 +1204,11 @@ public partial class Game {
 	}
 
 	private void EmitVictorySignal(MsgVictory msg) {
+		EnterHallOfFame(msg.victory);
+		ShowVictoryPopup(msg);
+	}
+
+	private void ShowVictoryPopup(MsgVictory msg) {
 		bool coalition = msg.winners.Count > 1 && msg.winner.alliance != null;
 		var endMsg = (coalition
 			? TrFormat("The {0} coalition ({1}) has won a {2} victory!\nThis game is over: No further score will be entered.",
@@ -1210,6 +1224,10 @@ public partial class Game {
 			new ButtonAction() {
 				message = Tr("Good! I’m Done!"),
 				action = () => OnRetire()
+			},
+			new ButtonAction() {
+				message = Tr("Show me the replay"),
+				action = () => gameViews.ShowReplay(() => ShowVictoryPopup(msg))
 			},
 			new ButtonAction() {
 				message = continueMessage

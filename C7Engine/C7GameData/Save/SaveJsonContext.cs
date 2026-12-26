@@ -73,6 +73,7 @@ internal partial class SaveJsonContext : JsonSerializerContext {
 		Add<Espionage.Risk>();
 		Add<ForeignRelations.Link>();
 		Add<Gender>();
+		Add<ReplayKind>();
 		Add<Government.CorruptionType>();
 		Add<Government.HurryProductionType>();
 		Add<GovernorFocus>();

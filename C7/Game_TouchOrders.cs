@@ -249,8 +249,7 @@ public partial class Game {
 		else if (move?.destinationTile == target) {
 			var choices = move.intent is Intent.Fight or Intent.WarDeclaration ? attacker.StealthTargets(target) : [];
 			if (choices.Count > 0) {
-				var menu = new StealthMenu(this, attacker, move, choices);
-				menu.Open((GetViewport().GetVisibleRect().Size - menu.GetCombinedMinimumSize()) / 2);
+				OpenStealthMenu(attacker, move, choices);
 			} else {
 				ResolveMovement(move);
 			}
@@ -338,6 +337,11 @@ public partial class Game {
 			_ => Tr("Move")
 		};
 		ShowTouchOrder(TrPlural("{0} turn", "{0} turns", gotoInfo.moveCost), action, tile);
+	}
+
+	private void OpenStealthMenu(MapUnit attacker, GotoInfo move, System.Collections.Generic.List<MapUnit> choices) {
+		var menu = new StealthMenu(this, attacker, move, choices);
+		menu.Open((GetViewport().GetVisibleRect().Size - menu.GetCombinedMinimumSize()) / 2);
 	}
 
 	private partial class StealthMenu : RightClickMenu {

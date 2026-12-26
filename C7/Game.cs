@@ -931,6 +931,14 @@ public partial class Game : Node {
 		EmitSignal(SignalName.PlayerTurnEnd);
 	}
 
+	// Keeps the finished game in the Hall of Fame. A nation that fell has its
+	// entry already when a rival wins later.
+	private void EnterHallOfFame(IVictory victory) {
+		if (victory != null && controller.defeated) return;
+		EngineStorage.ReadGameData(gameData =>
+			new HallOfFame(GamePaths.HallOfFamePath).Add(HallOfFame.EntryFor(gameData, controller, victory)));
+	}
+
 	public void OnRetire() {
 		SaveForResume();
 		ReturnToMainMenu();
@@ -2055,6 +2063,17 @@ public partial class Game : Node {
 
 		if (info.moveCost == -1) {
 			return;
+		}
+
+		// A stealthy unit picks its victim. On the iPad the confirmation of the
+		// order has asked already.
+		if (!TouchUI.Enabled && defenderId == null && info.intent is Intent.Fight or Intent.WarDeclaration
+				&& CurrentlySelectedUnit.location.neighbors.ContainsValue(info.destinationTile)) {
+			var choices = CurrentlySelectedUnit.StealthTargets(info.destinationTile);
+			if (choices.Count > 0) {
+				OpenStealthMenu(CurrentlySelectedUnit, info, choices);
+				return;
+			}
 		}
 
 		EngineStorage.ReadGameData((GameData gameData) => {

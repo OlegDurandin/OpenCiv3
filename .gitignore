@@ -46,6 +46,7 @@ project.lock.json
 *.sln.docstates
 C7.ini
 log.txt
+HallOfFame.json
 *.csproj.old
 *.csproj.old.*
 C7/.idea/.*

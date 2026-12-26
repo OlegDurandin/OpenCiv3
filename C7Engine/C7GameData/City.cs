@@ -446,6 +446,7 @@ namespace C7GameData {
 				// this situation?
 				if (building.greatWonderProperties != null) {
 					gameData.GreatWondersBuilt.Add(building.name);
+					Replay.Record(gameData, ReplayKind.WonderBuilt, owner, location, building.name);
 					VictoryPoints.OnWonderBuilt(gameData, owner, building);
 					WonderEffects.OnWonderBuilt(gameData, this, building);
 

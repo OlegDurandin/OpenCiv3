@@ -92,6 +92,7 @@ namespace C7GameData.Save {
 				TimeOptions = data.timeOptions,
 				Plague = data.plague?.Copy(),
 				History = data.history,
+				Replay = data.replay,
 				VictoryConditions = data.victoryConditions,
 				GameOver = data.gameOver,
 				Civ3VictoryType = data.civ3VictoryType,
@@ -283,6 +284,7 @@ namespace C7GameData.Save {
 				plague = Plague?.Copy(),
 				victoryConditions = VictoryConditions,
 				history = History,
+				replay = Replay ?? new(),
 				GreatWondersBuilt = GreatWondersBuilt,
 				unitedNations = UnitedNations ?? new(),
 				nuclearFallout = NuclearFallout,
@@ -585,6 +587,7 @@ namespace C7GameData.Save {
 		public List<Government> Governments = new();
 		public List<WorldSize> WorldSizes = new();
 		public Dictionary<string, List<HistTurnRecord>> History = new();
+		public List<ReplayEvent> Replay = new();
 
 		// The relative directory that can be used to find scenario-specific
 		// assets.

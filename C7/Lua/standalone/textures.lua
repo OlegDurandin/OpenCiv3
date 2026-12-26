@@ -201,6 +201,10 @@ return function(civ3_textures)
     crop_region = { 0, 0, 128, 64 },
   }
 
+  -- We have no art of our own for these screens yet.
+  c7_textures.screens.hall_of_fame.background = "Art/Advisors/wonders_background.png"
+  c7_textures.screens.replay.background = "Art/Advisors/wonders_background.png"
+
   -- There is only one set of city pictures so far.
   c7_textures.cities.extra_data.paths = { "Art/Cities/rMIDEAST.png" }
   c7_textures.cities.extra_data.wallsPaths = { "Art/Cities/MIDEASTWALL.png" }

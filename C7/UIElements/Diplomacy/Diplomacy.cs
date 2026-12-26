@@ -171,14 +171,13 @@ public partial class Diplomacy : CenterContainer {
 			paper.AddChild(name);
 			return;
 		}
-		node.AddChild(new TextureRect {
-			Position = new Vector2(411, 59),
-			Size = new Vector2(200, 240),
-			Texture = LeaderHead.DiplomaticPortrait(player, human, gameData),
-			ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-			StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
-			MouseFilter = MouseFilterEnum.Ignore,
-		});
+		TextureRect portrait = LeaderHead.DiplomaticPortrait(player, human, gameData);
+		portrait.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
+		portrait.Position = new Vector2(411, 59);
+		portrait.Size = new Vector2(200, 240);
+		portrait.StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered;
+		portrait.MouseFilter = MouseFilterEnum.Ignore;
+		node.AddChild(portrait);
 	}
 
 	public void AddLeaderHeadAndLabel(TextureRect node, Player player, Player human, GameData gameData, Theme fontTheme) {

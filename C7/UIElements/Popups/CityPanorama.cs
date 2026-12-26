@@ -36,7 +36,8 @@ internal static class CityArt {
 
 	internal static Label Caption(Control parent, string text, Vector2 position, Vector2 size, int font) {
 		var label = new Label {
-			Text = text, Position = position, Size = size, ClipText = true,
+			// Clipping comes before the size, or a long text would widen it.
+			Text = text, ClipText = true, Position = position, Size = size,
 			HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
 			MouseFilter = Control.MouseFilterEnum.Ignore, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
 		};
