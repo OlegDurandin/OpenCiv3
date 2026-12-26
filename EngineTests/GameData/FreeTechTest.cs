@@ -183,12 +183,14 @@ public class FreeTechTest : IClassFixture<SaveGameFixture> {
 		Player player = HumanPlayer();
 		Tech researching = BasicTech();
 		Tech traded = gameData.techs.First(t => t.id != researching.id && t.Prerequisites.Count == 0);
-		Player other = gameData.players.First(p => !p.isHuman);
+		Player other = gameData.players.First(p => !p.isHuman && !p.isBarbarians);
 
 		player.CalculateFreshTechQueueAndAssignNewCurrent(researching);
 
 		TradeOffer ourOffer = new();
 		TradeOffer theirOffer = new();
+		other.knownTechs.Add(traded.id);
+		Assert.True(Trade.CanTransferTech(other, player, traded));
 		theirOffer.techs.Add(traded);
 		player.ExecuteDeal(gameData, other, theirOffer, ourOffer);
 
@@ -201,11 +203,13 @@ public class FreeTechTest : IClassFixture<SaveGameFixture> {
 	public void TradingForTheTechBeingResearchedStopsResearchingIt() {
 		Player player = HumanPlayer();
 		Tech researching = BasicTech();
-		Player other = gameData.players.First(p => !p.isHuman);
+		Player other = gameData.players.First(p => !p.isHuman && !p.isBarbarians);
 
 		player.CalculateFreshTechQueueAndAssignNewCurrent(researching);
 
 		TradeOffer theirOffer = new();
+		other.knownTechs.Add(researching.id);
+		Assert.True(Trade.CanTransferTech(other, player, researching));
 		theirOffer.techs.Add(researching);
 		player.ExecuteDeal(gameData, other, theirOffer, new TradeOffer());
 
