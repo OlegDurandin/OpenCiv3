@@ -43,18 +43,26 @@ public partial class DealsPanel : Panel {
 
 		ScrollContainer scroll = new();
 		scroll.Position = new Vector2(20, 48);
-		scroll.Size = new Vector2(Width - 40, Height - 104);
+		scroll.Size = new Vector2(Width - 40, Height - (TouchUI.Enabled ? 122 : 104));
 		scroll.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled;
 		AddChild(scroll);
 
 		_text.CustomMinimumSize = new Vector2(Width - 60, 0);
 		_text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		if (TouchUI.Enabled) {
+			_text.AddThemeFontSizeOverride("font_size", 16);
+			_text.MouseFilter = MouseFilterEnum.Pass;
+		}
 		scroll.AddChild(_text);
 
 		Button close = new();
 		close.Text = Localization.Tr("Close");
 		close.Position = new Vector2(Width - 130, Height - 44);
 		close.Size = new Vector2(110, 30);
+		if (TouchUI.Enabled) {
+			close.Position = new(Width - 154, Height - 62);
+			close.Size = new(134, 48);
+		}
 		close.FocusMode = FocusModeEnum.None;
 		close.Pressed += Hide;
 		AddChild(close);
@@ -100,6 +108,7 @@ public partial class DealsPanel : Panel {
 		lines.Add("");
 		lines.Add(ReputationLine(gameData, viewer));
 		_text.Text = string.Join("\n", lines);
+		if (TouchUI.Enabled) _text.GetParent<ScrollContainer>().ScrollVertical = 0;
 		Show();
 	}
 }

@@ -4601,3 +4601,12 @@ msgstr "Первую технологию уже изучаем. Обязате�
 
 msgid "Required for {0}"
 msgstr "Нужно для «{0}»"
+
+msgid "Open negotiations"
+msgstr "Начать переговоры"
+
+msgid "Treasury {0} → {1}"
+msgstr "Казна {0} → {1}"
+
+msgid "Gold each turn {0} × {1}"
+msgstr "Золото за ход {0} × {1}"

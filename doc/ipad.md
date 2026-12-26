@@ -195,6 +195,8 @@ Tap the project portrait in the city screen. **Build now** shows the next orders
 
 Drag directly on rows to scroll lists, including city orders, production choices, advisor lists and long context menus. Drag the three lines on the right of a queued order to move it. Hold near the top or bottom of the list to scroll, or release outside the list to cancel. The active project keeps its shields and continuous production stays last. Use **Build now** to change the active project or **+ Queue** to append orders. Tap a numbered order to replace that slot. After replacing it, new choices go to the end of the queue. The **…** menu moves or removes orders and manages production plans.
 
+In Foreign Affairs, select a civilization by portrait or from the list above the tabs. Swipe through long reports. **Open negotiations** starts talks with the selected civilization. **Compare offers** shows the treasury after each immediate exchange and the net gold payment per turn for the term of the deal.
+
 On an incoming offer, tap **Deal details** to compare both sides, check total payments and see the treasury balance after the immediate exchange. **Back** returns to the offer without accepting or declining it.
 
 On the trade screen, release on the same row to add or remove a term. Hold an offered gold amount for half a second to edit it. Dragging cancels the selection. Use the same gestures for Apple Pencil contacts delivered as touch events.

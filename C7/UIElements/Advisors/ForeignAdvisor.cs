@@ -20,12 +20,12 @@ public partial class ForeignAdvisor : Control {
 
 	[Export] public TextureRect background;
 
-	private TextureRect treaties = new();
-	private TextureButton treatiesButton = new Civ3TextureButton();
-	private TextureRect trades = new();
-	private TextureButton tradesButton = new Civ3TextureButton();
-	private TextureRect details = new();
-	private TextureButton detailsButton = new Civ3TextureButton();
+	private TextureRect treaties;
+	private TextureButton treatiesButton;
+	private TextureRect trades;
+	private TextureButton tradesButton;
+	private TextureRect details;
+	private TextureButton detailsButton;
 
 	private TextureButton _close;
 	private TextureRect _advisorHead;
@@ -46,6 +46,10 @@ public partial class ForeignAdvisor : Control {
 	private enum Tab { Treaties, Trades, Details }
 	private Tab _tab = Tab.Treaties;
 	private ID _selected;
+	private OptionButton contacts;
+	private ScrollContainer report;
+	private Button talk;
+	private readonly List<ID> contactIds = new();
 
 	// The area the leaders are laid out in.
 	private static readonly Rect2 LeadersArea = new(80, 70, 645, 630);
@@ -80,15 +84,19 @@ public partial class ForeignAdvisor : Control {
 
 		// Tabs
 		Vector2 tabsPosition = new(740, 300);
-		CreateTabs(tabsPosition);
-		CreateTabHeaders(tabsPosition);
+		if (TouchUI.Enabled) {
+			CreateTouchReport();
+		} else {
+			CreateTabs(tabsPosition);
+			CreateTabHeaders(tabsPosition);
 
-		_tabText.Theme = _smallTextTheme;
-		_tabText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-		_tabText.Position = tabsPosition + new Vector2(10, 26);
-		_tabText.Size = new Vector2(205, 205);
-		_tabText.ClipText = true;
-		background.AddChild(_tabText);
+			_tabText.Theme = _smallTextTheme;
+			_tabText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+			_tabText.Position = tabsPosition + new Vector2(10, 26);
+			_tabText.Size = new Vector2(205, 205);
+			_tabText.ClipText = true;
+			background.AddChild(_tabText);
+		}
 
 		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), Localization.Tr("FOREIGN ADVISOR"));
 
@@ -108,7 +116,7 @@ public partial class ForeignAdvisor : Control {
 		};
 		background.AddChild(_espionageButton);
 
-		_espionage.Position = new Vector2(250, 170);
+		_espionage.Position = new Vector2(TouchUI.Enabled ? 110 : 250, 170);
 		_espionage.Hide();
 		_espionage.MissionRun = () => EngineStorage.ReadGameData((GameData gd) => {
 			Player human = gd.GetFirstHumanPlayer();
@@ -129,21 +137,94 @@ public partial class ForeignAdvisor : Control {
 		};
 		background.AddChild(_dealsButton);
 
-		_deals.Position = new Vector2(250, 170);
+		if (TouchUI.Enabled) {
+			_espionageButton.Position = new(732, 656);
+			_espionageButton.Size = new(136, 48);
+			_dealsButton.Position = new(874, 656);
+			_dealsButton.Size = new(136, 48);
+		}
+		_deals.Position = TouchUI.Enabled ? new Vector2(110, 142) : new Vector2(250, 170);
 		_deals.Hide();
 		background.AddChild(_deals);
 	}
 
+	private void CreateTouchReport() {
+		var theme = new Theme();
+		EspionagePanel.StyleButtons(theme, "OptionButton");
+		EspionagePanel.StyleButtons(theme, "Button");
+		contacts = new OptionButton {
+			Theme = theme, Position = new(732, 238), Size = new(278, 48), FitToLongestItem = false,
+			ClipText = true, FocusMode = FocusModeEnum.None
+		};
+		contacts.GetPopup().AddThemeConstantOverride("v_separation", 26);
+		contacts.ItemSelected += index => {
+			if (index >= 0 && index < contactIds.Count) SelectLeader(contactIds[(int)index]);
+		};
+		background.AddChild(contacts);
+
+		var group = new ButtonGroup();
+		var tabs = new[] { (Tab.Treaties, "Treaties"), (Tab.Trades, "Trade"), (Tab.Details, "Details") };
+		foreach (var (tab, name) in tabs) {
+			var button = new Button {
+				Text = Localization.Tr(name), Theme = theme, Position = new(732 + 94 * (int)tab, 292),
+				Size = new(90, 46), ButtonGroup = group, ToggleMode = true, FocusMode = FocusModeEnum.None
+			};
+			button.SetPressedNoSignal(tab == _tab);
+			button.AddThemeFontSizeOverride("font_size", 14);
+			button.AddThemeStyleboxOverride("pressed", new StyleBoxFlat { BgColor = new("155635") });
+			button.AddThemeColorOverride("font_pressed_color", Colors.White);
+			button.Pressed += () => SelectTab(tab);
+			background.AddChild(button);
+		}
+		report = new ScrollContainer {
+			Position = new(732, 342), Size = new(278, 254), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+		};
+		var paper = new StyleBoxFlat { BgColor = new("fff1d2") };
+		paper.SetContentMarginAll(8);
+		report.AddThemeStyleboxOverride("panel", paper);
+		_tabText.Theme = _textTheme;
+		_tabText.AddThemeFontSizeOverride("font_size", 16);
+		_tabText.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		_tabText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		_tabText.MouseFilter = MouseFilterEnum.Pass;
+		report.AddChild(_tabText);
+		background.AddChild(report);
+		talk = new Button {
+			Theme = theme, Text = Localization.Tr("Open negotiations"), FocusMode = FocusModeEnum.None,
+			Position = new(732, 602), Size = new(278, 48)
+		};
+		talk.Pressed += () => {
+			if (_selected != null) TalkTo(_selected);
+		};
+		background.AddChild(talk);
+	}
+
+	private void SelectLeader(ID id) {
+		_selected = id;
+		if (TouchUI.Enabled) {
+			_espionage.Hide();
+			_deals.Hide();
+		}
+		EngineStorage.ReadGameData(gd => {
+			var human = gd.GetFirstHumanPlayer();
+			BuildLeaders(gd, human, ForeignRelations.KnownCivs(human, gd));
+			RefreshTab(gd);
+		});
+	}
+
 	private void CreateTabs(Vector2 tabsPosition) {
-		treaties.Texture = TextureLoader.Load("advisors.foreign.navigation.treaties");
+		treaties = new TextureRect { Texture = TextureLoader.Load("advisors.foreign.navigation.treaties") };
+		treatiesButton = new Civ3TextureButton();
 		treaties.SetPosition(tabsPosition);
 		background.AddChild(treaties);
 
-		trades.Texture = TextureLoader.Load("advisors.foreign.navigation.trades");
+		trades = new TextureRect { Texture = TextureLoader.Load("advisors.foreign.navigation.trades") };
+		tradesButton = new Civ3TextureButton();
 		trades.SetPosition(tabsPosition);
 		background.AddChild(trades);
 
-		details.Texture = TextureLoader.Load("advisors.foreign.navigation.details");
+		details = new TextureRect { Texture = TextureLoader.Load("advisors.foreign.navigation.details") };
+		detailsButton = new Civ3TextureButton();
 		details.SetPosition(tabsPosition);
 		background.AddChild(details);
 
@@ -181,9 +262,11 @@ public partial class ForeignAdvisor : Control {
 
 	private void SelectTab(Tab tab) {
 		_tab = tab;
-		treaties.Visible = tab == Tab.Treaties;
-		trades.Visible = tab == Tab.Trades;
-		details.Visible = tab == Tab.Details;
+		if (report == null) {
+			treaties.Visible = tab == Tab.Treaties;
+			trades.Visible = tab == Tab.Trades;
+			details.Visible = tab == Tab.Details;
+		}
 		EngineStorage.ReadGameData(RefreshTab);
 	}
 
@@ -247,6 +330,16 @@ public partial class ForeignAdvisor : Control {
 		foreach (Node child in _civsLayer.GetChildren()) {
 			_civsLayer.RemoveChild(child);
 			child.QueueFree();
+		}
+		if (contacts != null) {
+			contactIds.Clear();
+			contacts.Clear();
+			foreach (var other in known.OrderBy(c => TrName(c.civilization.name))) {
+				contacts.AddItem(TrName(other.civilization.name));
+				contactIds.Add(other.id);
+			}
+			contacts.Select(contactIds.IndexOf(_selected));
+			contacts.Disabled = talk.Disabled = known.Count == 0;
 		}
 		if (known.Count == 0) {
 			return;
@@ -320,12 +413,7 @@ public partial class ForeignAdvisor : Control {
 					TalkTo(id);
 					return;
 				}
-				_selected = id;
-				EngineStorage.ReadGameData((GameData gd) => {
-					Player human = gd.GetFirstHumanPlayer();
-					BuildLeaders(gd, human, ForeignRelations.KnownCivs(human, gd));
-					RefreshTab(gd);
-				});
+				SelectLeader(id);
 			};
 			_civsLayer.AddChild(head);
 
@@ -368,6 +456,7 @@ public partial class ForeignAdvisor : Control {
 			_ => DetailLines(gameData, viewer, civ),
 		});
 		_tabText.Text = string.Join("\n", lines);
+		if (report != null) report.ScrollVertical = 0;
 	}
 
 	public static string ResourceName(GameData gameData, string key) {

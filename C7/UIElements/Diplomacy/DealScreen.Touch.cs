@@ -135,7 +135,8 @@ public partial class DealScreen {
 
 	private void Review() {
 		if (panel != null) return;
-		var body = Sheet(824, 528);
+		var body = Sheet(824, 576);
+		long treasury = EngineStorage.gameData.players.Find(p => p.id == humanPlayerId).gold;
 		var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
 		columns.AddThemeConstantOverride("separation", 24);
 		body.AddChild(columns);
@@ -143,6 +144,15 @@ public partial class DealScreen {
 			var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
 			columns.AddChild(box);
 			Caption(box, name, 23);
+			long after = treasury + (want.gold ?? 0) - (give.gold ?? 0);
+			long rate = (long)(want.goldPerTurn ?? 0) - (give.goldPerTurn ?? 0);
+			var net = Caption(box, TrFormat("Treasury {0} → {1}", treasury, after), 16);
+			if (rate != 0) {
+				int turns = Trade.DealDuration(EngineStorage.gameData);
+				net.Text += "\n" + TrFormat("Gold each turn {0} × {1}", rate.ToString("+0;-0"), turns);
+			}
+			net.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+			net.CustomMinimumSize = new(0, 46);
 			var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
 				SizeFlagsVertical = SizeFlags.ExpandFill };
 			box.AddChild(scroll);
