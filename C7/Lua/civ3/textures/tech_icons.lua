@@ -3,7 +3,7 @@ local tech_icons = {
 }
 
 function tech_icons.small:map_object_to_sprite(tech)
-  if (tech:GetType().Name ~= "Tech") then
+  if (GAME_TYPE_NAME(tech) ~= "Tech") then
     error "Expected a Tech object"
   end
 

@@ -7,14 +7,15 @@ function leader_heads:map_object_to_sprite(player_or_civ)
   local era_index = 0
   local path = ""
   local mood = 1
-  if (player_or_civ:GetType().Name == "MoodKey") then
+  if (GAME_TYPE_NAME(player_or_civ) == "MoodKey") then
     mood = player_or_civ.mood
     player_or_civ = player_or_civ.player
   end
-  if (player_or_civ:GetType().Name == "Civilization") then
+  local kind = GAME_TYPE_NAME(player_or_civ)
+  if kind == "Civilization" then
     era_index = 0
     path = player_or_civ.leaderArtFile
-  elseif  (player_or_civ:GetType().Name == "Player") then
+  elseif kind == "Player" then
     era_index = player_or_civ.EraIndex()
     path = player_or_civ.civilization.leaderArtFile
   else

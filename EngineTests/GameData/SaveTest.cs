@@ -587,6 +587,73 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 		Assert.Contains("WMAP", error.Message);
 	}
 
+	[SkippableTheory]
+	[InlineData("Cheaper Upgrades")]
+	[InlineData("No Civ Traits")]
+	[InlineData("No Unique Units")]
+	[InlineData("Quick Civ")]
+	[InlineData("With Plague")]
+	[InlineData("MPFastCiv3Conquests")]
+	[InlineData("MPTournament")]
+	public async Task GenerateScenarioWorld(string name) {
+		Skip.If(Civ3TestData.ShouldSkipCiv3DependentTests(), "No Civ3 install found.");
+		string path = Path.Combine(Civ3Location.GetCiv3Path(), "Conquests", "Scenarios", name + ".biq");
+		Skip.IfNot(File.Exists(path), "Scenario not installed.");
+		var save = ImportCiv3.ImportBiq(path, PathUtils.defaultBicPath, _ => PathUtils.defaultPediaIconsPath,
+			_ => PathUtils.defaultCivilopediaTextPath, allowWorldGeneration: true);
+		Assert.Empty(save.Map.tiles);
+		Assert.Empty(save.Players);
+		Assert.Single(save.WorldSizes.Where(w => w.isDefault));
+		var size = save.WorldSizes.First();
+		var setup = new GameSetup {
+			playerCivilization = save.Civilizations.First(c => !c.isBarbarian),
+			difficulty = save.Difficulties.First(),
+			worldCharacteristics = new WorldCharacteristics {
+				worldSize = size, landform = WorldCharacteristics.Landform.Pangaea,
+				oceanCoverage = WorldCharacteristics.OceanCoverage.Percent_70,
+				age = WorldCharacteristics.Age.Billion_4, climate = WorldCharacteristics.Climate.Normal,
+				temperature = WorldCharacteristics.Temperature.Temperate
+			},
+			opponents = Enumerable.Repeat(new SelectedOpponent { isRandom = true }, size.numberOfCivs - 1).ToList(),
+			victoryConditions = save.VictoryConditions
+		};
+		EngineStorage.behaviors = fixture.behaviors;
+		save.Seed = 123456;
+		setup.Populate(save);
+		var game = ToGameData(save.Clone());
+		Assert.Equal(size.width * size.height / 2, game.map.tiles.Count);
+		Assert.Contains(Assert.Single(game.players.Where(p => p.isHuman)).units, u => u.unitType.isSettler);
+		Assert.Equal(size.numberOfCivs, game.players.Count(p => !p.isBarbarians));
+		if (name == "No Civ Traits") Assert.All(game.players, p => Assert.Empty(p.civilization.traits));
+		Assert.True(game.victoryConditions.AllowConquestVictory);
+		if (name == "Quick Civ") Assert.Equal(135, game.timeOptions.turnLimit);
+		if (name == "MPTournament") Assert.True(game.rules.AcceleratedProduction);
+		if (name == "No Unique Units")
+			Assert.DoesNotContain(game.unitPrototypes, u => !u.unproducible && u.producibleBy.Count == 1);
+		if (name == "Cheaper Upgrades") Assert.True(game.rules.UpgradeCost < fixture.ruleset.Rules.UpgradeCost);
+		EngineStorage.InitializeGameDataForTests(game);
+		var human = game.players.Single(p => p.isHuman);
+		var previous = EngineStorage.uiControllerID;
+		bool animations = EngineStorage.animationsEnabled;
+		try {
+			EngineStorage.uiControllerID = human.id;
+			EngineStorage.animationsEnabled = false;
+			TurnHandling.OnBeginTurn();
+			TurnHandling.InitTurnData();
+			await TurnHandling.AdvanceTurn();
+			int turn = game.turn;
+			TurnHandling.OnEndTurn(human);
+			human.hasPlayedThisTurn = true;
+			await TurnHandling.AdvanceTurn();
+			Assert.Equal(turn + 1, game.turn);
+			Assert.Contains(game.cities, c => c.owner != human);
+		} finally {
+			EngineStorage.messagesToUI.Clear();
+			EngineStorage.uiControllerID = previous;
+			EngineStorage.animationsEnabled = animations;
+		}
+	}
+
 	[SkippableFact]
 	public async Task LoadAllConquestScenarios() {
 		Skip.If(Civ3TestData.ShouldSkipCiv3DependentTests(), "No Civ3 install found.");

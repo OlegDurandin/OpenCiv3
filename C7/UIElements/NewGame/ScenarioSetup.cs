@@ -34,6 +34,13 @@ public partial class ScenarioSetup : Control {
 	// Called when the node enters the scene tree for the first time.
 	public override void _Ready() {
 		SaveGame save = GetSave();
+		if (save.Map.tiles.Count == 0) {
+			var global = GetNode<GlobalSingleton>("/root/GlobalSingleton");
+			global.ResetLoadGameFields();
+			global.PendingScenarioRules = save;
+			CallDeferred(MethodName.OpenWorldSetup);
+			return;
+		}
 
 		// Set up buttons for the civs the player can play as.
 		civilizations = save.Civilizations;
@@ -106,9 +113,13 @@ public partial class ScenarioSetup : Control {
 		civLabel.Text = TrFormat("{0} of the {1}\n({2})", TrName(civilization.leader), TrNoun(civilization), traits);
 	}
 
+	private void OpenWorldSetup() {
+		GetTree().ChangeSceneToFile("res://UIElements/NewGame/world_setup.tscn");
+	}
+
 	private SaveGame GetSave() {
 		string loadGamePath = GetNode<GlobalSingleton>("/root/GlobalSingleton").LoadGamePath;
-		return SaveManager.LoadSave(loadGamePath,
+		return ImportCiv3.ImportBiq(loadGamePath,
 									GamePaths.DefaultBicPath,
 									(string scenarioSearchPath) => {
 										// See corresponding logic in Game.cs
@@ -119,7 +130,7 @@ public partial class ScenarioSetup : Control {
 									(string scenarioSearchPath) => {
 										Util.setModPath(scenarioSearchPath);
 										return Util.Civ3MediaPath("Text/Civilopedia.txt");
-									});
+									}, allowWorldGeneration: true);
 	}
 
 	private void CreateGame() {

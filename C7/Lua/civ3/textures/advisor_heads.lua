@@ -13,7 +13,7 @@ local advisor_heads = {
 }
 
 function advisor_heads:map_object_to_sprite(details)
-  if details:GetType().Name ~= "AdvisorGraphicsDetails" then
+  if GAME_TYPE_NAME(details) ~= "AdvisorGraphicsDetails" then
     error "Expected a AdvisorGraphicsDetails object"
   end
 

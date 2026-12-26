@@ -13,10 +13,10 @@ function unit_icons:map_object_to_sprite(context)
   local proto = context.proto
   local player = context.player
 
-  if (proto:GetType().Name ~= "UnitPrototype") then
+  if (GAME_TYPE_NAME(proto) ~= "UnitPrototype") then
     error "Expected a UnitPrototype object"
   end
-  if (player:GetType().Name ~= "Player") then
+  if (GAME_TYPE_NAME(player) ~= "Player") then
     error "Expected a Player object"
   end
   

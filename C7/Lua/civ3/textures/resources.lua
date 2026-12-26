@@ -10,7 +10,7 @@ resources.large = {
 }
 
 function resources.large:map_object_to_sprite(resource)
-  if resource:GetType().Name ~= "Resource" then
+  if GAME_TYPE_NAME(resource) ~= "Resource" then
     error "Expected a Resource object"
   end
 
@@ -32,7 +32,7 @@ resources.small = {
 }
 
 function resources.small:map_object_to_sprite(resource)
-  if resource:GetType().Name ~= "Resource" then
+  if GAME_TYPE_NAME(resource) ~= "Resource" then
     error "Expected a Resource object"
   end
 

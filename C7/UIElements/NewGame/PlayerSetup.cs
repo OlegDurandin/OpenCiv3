@@ -146,7 +146,7 @@ public partial class PlayerSetup : Control {
 	}
 
 	private void AddRules() {
-		victoryConditions = VictoryConditions.FromSettings();
+		victoryConditions = save.ScenarioSearchPath != null ? save.VictoryConditions : VictoryConditions.FromSettings();
 		rulesContainer.AddThemeConstantOverride("v_separation", 0);
 		var defaults = new List<(Civ3Checkbox button, bool enabled)>();
 		var standard = new Civ3MenuButton {
@@ -187,7 +187,7 @@ public partial class PlayerSetup : Control {
 		Rule("Allow Wonder Victory", rules.AllowWonderVictory, v => rules.AllowWonderVictory = v, true);
 		Rule("Preserve Random Seed", rules.PreserveRandomSeed, v => rules.PreserveRandomSeed = v, true);
 		// The two-column rules grid is full. Use the free space in its header.
-		bool fast = C7Settings.GetBoolOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AcceleratedProduction, false);
+		bool fast = save.ScenarioSearchPath != null ? save.Rules.AcceleratedProduction == true : C7Settings.GetBoolOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AcceleratedProduction, false);
 		save.Rules.AcceleratedProduction = fast;
 		var speed = new Civ3Checkbox {
 			Text = Tr("Accelerated production"), ButtonPressed = fast,
@@ -229,6 +229,7 @@ public partial class PlayerSetup : Control {
 	}
 
 	private void BackToMainMenu() {
+		if (save.ScenarioSearchPath != null) Util.setModPath("");
 		GetTree().ChangeSceneToFile("res://UIElements/MainMenu/main_menu.tscn");
 	}
 
@@ -533,7 +534,7 @@ public partial class PlayerSetup : Control {
 			victoryConditions = victoryConditions
 		};
 
-		PersistGameSettings(gameSetup);
+		if (save.ScenarioSearchPath == null) PersistGameSettings(gameSetup);
 
 		// World generation can take a bit of time if multiple attempts are
 		// needed, so we don't want to tie up the UI thread.

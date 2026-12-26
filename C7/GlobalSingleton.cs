@@ -21,6 +21,7 @@ public partial class GlobalSingleton : Node {
 
 	// Generated game data used when starting a new game
 	public SaveGame SaveGame;
+	public SaveGame PendingScenarioRules;
 
 	// The characteristics of the world to generate. This exists in the singleton
 	// to allow the world setup screen to pass the information to the player
@@ -45,6 +46,7 @@ public partial class GlobalSingleton : Node {
 	}
 
 	public void ResetLoadGameFields() {
+		PendingScenarioRules = null;
 		LoadGamePath = null;
 		SaveGame = null;
 	}

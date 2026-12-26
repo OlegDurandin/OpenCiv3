@@ -17,8 +17,9 @@ local building_icons = {
 }
 
 function building_icons.small:map_object_to_sprite(building)
-  if (building:GetType().Name ~= "Building" and building.GetType().Name ~= "Inflow") then
-    error("Expected a Building or a Inflow object, got " .. type(building:GetType().Name))
+  local kind = GAME_TYPE_NAME(building)
+  if kind ~= "Building" and kind ~= "Inflow" then
+    error("Expected a Building or an Inflow object, got " .. kind)
   end
 
   local y = 33 + (SMALL_ICON_HEIGHT + 1) * building.iconRowIndex
@@ -30,8 +31,9 @@ function building_icons.small:map_object_to_sprite(building)
 end
 
 function building_icons.large:map_object_to_sprite(building)
-  if (building:GetType().Name ~= "Building" and building.GetType().Name ~= "Inflow") then
-    error("Expected a Building or a Inflow object, got " .. type(building:GetType().Name))
+  local kind = GAME_TYPE_NAME(building)
+  if kind ~= "Building" and kind ~= "Inflow" then
+    error("Expected a Building or an Inflow object, got " .. kind)
   end
 
   local y = 33 + (LARGE_ICON_HEIGHT + 1) * building.iconRowIndex
