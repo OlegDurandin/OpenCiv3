@@ -757,7 +757,9 @@ namespace C7GameData {
 			if (!mapUnit.IsLoadable())
 				return false;
 
-			var hasRoom = !IsFull();
+			if (mapUnit == this || mapUnit.IsInArmy() || (IsArmy() && IsLoaded()))
+				return false;
+			var hasRoom = FreeCapacity() >= mapUnit.TransportSlots();
 
 			if (IsArmy())
 				return hasRoom && mapUnit.CanJoinArmy() && !mapUnit.IsLoaded();
@@ -787,10 +789,14 @@ namespace C7GameData {
 			return !IsEmpty() && isValidLanding;
 		}
 
-		public int FreeCapacity() {
-			var loaded = this.location.unitsOnTile.Where(u => u.IsLoadedIn(this)).ToList();
-			return this.Capacity() - loaded.Count;
-		}
+		// An embarked army occupies one berth for the formation and one
+		// for each member. Its members stay attached to the army.
+		public int TransportSlots() => IsArmy() ? 1 + ArmyMembers().Count : 1;
+
+		public int FreeCapacity() =>
+			Capacity() - location.unitsOnTile.Where(u => u.IsLoadedIn(this)).Sum(u => u.TransportSlots());
+
+		public bool CanUnloadHere() => !IsLoaded() && location.cityAtTile?.owner == owner && CanUnloadToTile(location);
 
 		public bool IsEmpty() => unitType.capacity > 0 && FreeCapacity() == Capacity();
 		public bool IsFull() => unitType.capacity > 0 && FreeCapacity() <= 0;
@@ -963,7 +969,7 @@ namespace C7GameData {
 			if (CanBoardTransportOnTile(this.location) && this.loadedOnUnitId == null) {
 				result.Add(UnitAction.Load);
 			}
-			if (CanUnloadToTile(this.location) && this.location.HasCity()) {
+			if (CanUnloadHere()) {
 				result.Add(UnitAction.Unload);
 			}
 			if (CanBuildArmy()) {

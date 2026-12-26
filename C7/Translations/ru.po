@@ -4519,3 +4519,7 @@ msgstr "Скрытая атака"
 #: res://Game_TouchOrders.cs
 msgid "Choose target"
 msgstr "Выбрать цель"
+
+#: res://UIElements/TouchForcesMenu.Fleet.cs
+msgid "Berths: {0}"
+msgstr "Мест на борту — {0}"

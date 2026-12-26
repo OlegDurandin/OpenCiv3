@@ -555,6 +555,24 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public async Task FleetReservesBerthsForArmyMembersAndDisembarksTheWholeFormation() {
+		CityInteractions.BuildCity(start, player, "Port");
+		var ship = Spawn("Galleon");
+		var army = Spawn("Army");
+		var troops = new[] { Spawn(), Spawn(), Spawn() };
+		foreach (var troop in troops) troop.BoardTransport(army);
+		var other = Spawn();
+		var seats = TouchFleet.Allocate(player, start, [army, other]);
+		Assert.Same(army, Assert.Single(seats).Unit);
+		Assert.Equal(1, await TouchFleet.Board(game, player, game.turn, start, seats));
+		Assert.True(ship.IsFull());
+		Assert.Equal(1, TouchFleet.Unload(game, player, game.turn, start, seats));
+		Assert.False(army.IsLoaded());
+		Assert.Equal(troops, army.ArmyMembers());
+		Assert.False(other.IsLoaded());
+	}
+
+	[Fact]
 	public async Task FleetFillsMultipleShipsAndUnloadsOnlyChosenPassengers() {
 		CityInteractions.BuildCity(start, player, "Port");
 		var first = Spawn("Galley");
@@ -602,6 +620,10 @@ public class TouchMovementTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		var worker = Spawn("Worker");
 		worker.isAutomated = true;
 		var army = Spawn("Army");
+		Assert.Single(TouchFleet.Allocate(player, start, [army], first));
+		// With two members the formation no longer fits on either galley.
+		Spawn().BoardTransport(army);
+		Spawn().BoardTransport(army);
 		var seats = TouchFleet.Allocate(player, start, [a, a, b, sentry, worker, army], second);
 		Assert.Equal(2, seats.Length);
 		Assert.Empty(TouchFleet.Allocate(player, start, [sentry, worker, army]));

@@ -394,10 +394,15 @@ public partial class MapUnit {
 		if (!location.unitsOnTile.Remove(this))
 			throw new System.Exception("Failed to remove unit from tile it's supposed to be on");
 
-		// Move transported units, too
+		// Choose a ship before moving an army's members. Otherwise it
+		// appears empty and can board a different, undersized ship.
+		TryBoardingTransportOnTile(newLoc);
+		TryUnboardingTransportToTile(newLoc);
+
 		if (CanTransport()) {
-			var transported = location.unitsOnTile
-					.Where(u => u.IsLoadedIn(this)).ToList();
+			var transported = location.unitsOnTile.Where(u => u.IsLoadedIn(this)).ToList();
+			var members = transported.Where(u => u.IsArmy()).SelectMany(u => u.ArmyMembers()).ToList();
+			transported.AddRange(members);
 
 			foreach (var tu in transported) {
 				if (!location.unitsOnTile.Remove(tu))
@@ -408,9 +413,6 @@ public partial class MapUnit {
 		}
 		if (IsArmy())
 			SpendArmyMembersMoves();
-
-		TryBoardingTransportOnTile(newLoc);
-		TryUnboardingTransportToTile(newLoc);
 
 		// Enter new tile
 		// Make sure the unit is on the new location before claiming we have entered the tile

@@ -1928,13 +1928,13 @@ public partial class Game : Node {
 			// Civilopedia's hotkeys); [U] is the upgrade.
 			if (!CurrentlySelectedUnit.GetAvailableActions().Contains(UnitAction.Load)
 					&& CurrentlySelectedUnit.GetAvailableActions().Contains(UnitAction.Unload)) {
-				new MsgUnloadTransport(CurrentlySelectedUnit.id).send();
+				UnloadSelectedTransport();
 			} else {
 				new MsgSelectTransport(CurrentlySelectedUnit).send();
 			}
 		}
 		if (currentAction == C7Action.UnitUnload) {
-			new MsgUnloadTransport(CurrentlySelectedUnit.id).send();
+			UnloadSelectedTransport();
 		}
 		if (currentAction == C7Action.UnitBuildArmy && CurrentlySelectedUnit.CanBuildArmy()) {
 			MapUnit leader = CurrentlySelectedUnit;
@@ -1987,6 +1987,11 @@ public partial class Game : Node {
 		if (bombardInfo != null && TouchUI.Enabled) ShowTouchOrder(MissionName());
 		if (bombardingUnit == null)
 			Input.SetCustomMouseCursor(null);
+	}
+
+	private void UnloadSelectedTransport() {
+		if (!TouchForcesMenu.ChoosePassengers(this, CurrentlySelectedUnit))
+			new MsgUnloadTransport(CurrentlySelectedUnit.id).send();
 	}
 
 	private void ResolveMovement(GotoInfo info, MapUnit attacker = null, ID defenderId = null) {

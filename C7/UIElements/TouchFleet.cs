@@ -39,7 +39,7 @@ internal static class TouchFleet {
 		&& tile.unitsOnTile.Contains(unit) && owner.units.Contains(unit);
 
 	private static bool Passenger(MapUnit unit) => unit.IsLandUnit() && !unit.unitType.immobile
-		&& unit.IsLoadable() && !unit.CanTransport() && !unit.unitType.tacticalMissile;
+		&& unit.IsLoadable() && (!unit.CanTransport() || unit.IsArmy()) && !unit.unitType.tacticalMissile;
 
 	internal static bool CanBoard(Player owner, Tile tile, MapUnit unit) {
 		if (unit.owner != owner || unit.hitPointsRemaining <= 0 || !Passenger(unit) || !TouchForces.Available(unit))
@@ -67,12 +67,12 @@ internal static class TouchFleet {
 		foreach (var unit in candidates) {
 			if (!CanBoard(owner, tile, unit)) continue;
 			var ship = unit.GetTransportsToBoard(tile)
-				.Where(s => ships.TryGetValue(s, out int left) && left > 0 && (preferred == null || preferred == s))
+				.Where(s => ships.TryGetValue(s, out int left) && left >= unit.TransportSlots() && (preferred == null || preferred == s))
 				.OrderBy(s => ships[s] == s.Capacity()).ThenByDescending(s => s.Capacity())
 				.ThenBy(s => ships[s] - s.Capacity()).FirstOrDefault();
 			if (ship == null) continue;
 			result.Add(new(unit, unit.location, ship));
-			ships[ship]--;
+			ships[ship] -= unit.TransportSlots();
 		}
 		return result.ToArray();
 	}

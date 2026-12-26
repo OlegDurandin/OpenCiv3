@@ -17,6 +17,17 @@ public partial class TouchForcesMenu {
 		else menu.Manifest(tile, 0);
 	}
 
+	// The unit panel acts on one ship, even when several share the port.
+	internal static bool ChoosePassengers(Game game, MapUnit ship) {
+		if (!TouchUI.Enabled || !Transport(ship) || !ship.CanUnloadHere()) return false;
+		var tile = ship.location;
+		var seats = Cargo(ship).Select(u => new Seat(u, tile, ship)).ToArray();
+		if (seats.Length < 2 || !CanLeave(game.controller, tile, seats)) return false;
+		var menu = new TouchForcesMenu(game, TouchRoster.Filter.Fleet, 0);
+		menu.Disembark(tile, seats, s => s.GetDisplayName(), menu.CloseAndDelete);
+		return true;
+	}
+
 	private void Fleets(int offset = 0) {
 		rows.Clear();
 		foreach (var fleet in owner.units.Where(u => Ship(owner, u)).GroupBy(u => u.location)
@@ -76,7 +87,7 @@ public partial class TouchForcesMenu {
 			var aboard = Cargo(ship).ToArray();
 			string status = ship.IsBusy() || ship.IsOnSentry ? StandingOrder(ship).status :
 				TrFormat("Moves {0}/{1}", ship.movementPoints.getMixedNumber(), ship.MaxMovementPoints());
-			string cargo = ship.CanTransport() ? $"   ·   {aboard.Length}/{ship.Capacity()}" : "";
+			string cargo = ship.CanTransport() ? $"   ·   {ship.Capacity() - ship.FreeCapacity()}/{ship.Capacity()}" : "";
 			string hp = TrFormat("HP {0}/{1}", ship.hitPointsRemaining, ship.maxHitPoints);
 			rows.Add(new(ShipName(ship) + cargo + "   ›\n" + status + "   ·   " + hp, () => {
 				if (focus == null && Transport(ship)) Manifest(tile, offset, ship);
@@ -113,7 +124,7 @@ public partial class TouchForcesMenu {
 				bool marked = selected.Contains(ship);
 				string status = available ? TrFormat("Moves {0}/{1}", ship.movementPoints.getMixedNumber(), ship.MaxMovementPoints())
 					: ship.IsBusy() || ship.IsOnSentry ? StandingOrder(ship).status : Tr("No moves left");
-				string role = Transport(ship) ? TrFormat("Aboard: {0}/{1}", Cargo(ship).Count(), ship.Capacity())
+				string role = Transport(ship) ? TrFormat("Aboard: {0}/{1}", ship.Capacity() - ship.FreeCapacity(), ship.Capacity())
 					: TrFormat("Defense: {0}", ship.unitType.defense);
 				string mark = !available ? "–" : marked ? "✓" : "○";
 				rows.Add(new($"{mark}  #{rows.Count - presetCount + 1}  {Detail(ship)}\n{role}   ·   {status}", available ? () => {
@@ -156,6 +167,7 @@ public partial class TouchForcesMenu {
 			foreach (var unit in units) {
 				bool marked = assigned.TryGetValue(unit, out var ship);
 				string label = (marked ? "✓  " : "○  ") + Detail(unit);
+				if (unit.IsArmy()) label += "  ·  " + TrFormat("Berths: {0}", unit.TransportSlots());
 				if (marked) label += "\n→  " + shipName(ship);
 				rows.Add(new(label, () => {
 					if (!selected.Remove(unit)) {
