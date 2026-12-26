@@ -4610,3 +4610,51 @@ msgstr "Казна {0} → {1}"
 
 msgid "Gold each turn {0} × {1}"
 msgstr "Золото за ход {0} × {1}"
+
+msgid "Laborer"
+msgstr "Житель"
+
+msgid "Entertainer"
+msgstr "Артист"
+
+msgid "Tax Collector"
+msgstr "Сборщик налогов"
+
+msgid "Scientist"
+msgstr "Учёный"
+
+msgid "Policeman"
+msgstr "Полицейский"
+
+msgid "Civil Engineer"
+msgstr "Инженер"
+
+msgid "Resisting citizens cannot work."
+msgstr "Пока житель сопротивляется, он не работает."
+
+msgid "Food {0} · Shields {1} · Trade {2}"
+msgstr "Пища {0} · Щиты {1} · Торговля {2}"
+
+msgid "Changing to a specialist will cause a food deficit."
+msgstr "Если назначить специалиста, городу не хватит пищи."
+
+msgid "Science +{0}"
+msgstr "Наука +{0}"
+
+msgid "Gold +{0}"
+msgstr "Золото +{0}"
+
+msgid "Happiness +{0}"
+msgstr "Счастье +{0}"
+
+msgid "Corruption and waste −{0}"
+msgstr "Коррупция и потери −{0}"
+
+msgid "Building shields +{0}"
+msgstr "Щиты для зданий +{0}"
+
+msgid "Work a free tile"
+msgstr "Назначить на свободную клетку"
+
+msgid "No free tiles"
+msgstr "Свободных клеток нет"

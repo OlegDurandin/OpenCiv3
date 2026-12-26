@@ -66,7 +66,7 @@ public partial class CityScreen : Control {
 	private HBoxContainer garrison;
 	private Button garrisonButton;
 	private TouchUnitMenu garrisonMenu;
-	private CityJumpMenu jumpMenu;
+	private RightClickMenu cityMenu;
 	private Button jumpButton;
 	private Control pollutionRow;
 	private Label cityStatus;
@@ -122,6 +122,7 @@ public partial class CityScreen : Control {
 			Position = new(287, 732), Size = new(479, 36), VerticalScrollMode = ScrollContainer.ScrollMode.Disabled
 		};
 		if (TouchUI.Enabled) {
+			productionMenu.VisibilityChanged += FitPortraits;
 			var view = new Button {
 				Name = "CityView", Position = new(844, 18), Size = new(96, 48), Text = Tr("City view"),
 				FocusMode = FocusModeEnum.None, ClipText = true
@@ -240,11 +241,12 @@ public partial class CityScreen : Control {
 		// The original 1024 x 768 artwork leaves this band open for the map.
 		return local.X >= 0 && local.X < background.Size.X && local.Y >= 94 && local.Y < 508
 			&& !(productionMenu.Visible && productionMenu.GetGlobalRect().HasPoint(point))
+			&& !(portraitStrip?.GetGlobalRect().HasPoint(point) ?? false)
 			&& !popHeads.Any(head => head.GetGlobalRect().HasPoint(point));
 	}
 
 	public override void _Input(InputEvent input) {
-		if (!TouchUI.Enabled || !IsVisibleInTree() || garrisonMenu != null || jumpMenu != null || input is not (InputEventScreenTouch or InputEventScreenDrag)) return;
+		if (!TouchUI.Enabled || !IsVisibleInTree() || garrisonMenu != null || cityMenu != null || input is not (InputEventScreenTouch or InputEventScreenDrag)) return;
 		if (mapView.game.HasOtherModal()) {
 			CancelCityGesture();
 			productionMenu.CancelDrag();
@@ -329,7 +331,7 @@ public partial class CityScreen : Control {
 	private void OnShowCityScreenLocked(GameData gameData, ParameterWrapper<City> city) {
 		CancelCityGesture();
 		garrisonMenu?.CloseAndDelete();
-		jumpMenu?.CloseAndDelete();
+		cityMenu?.CloseAndDelete();
 		garrison.GetParent<ScrollContainer>().ScrollHorizontal = 0;
 		this.Show();
 		lastInspectedCity = city.Value;
@@ -356,7 +358,7 @@ public partial class CityScreen : Control {
 	private void OnExit() {
 		CancelCityGesture();
 		garrisonMenu?.CloseAndDelete();
-		jumpMenu?.CloseAndDelete();
+		cityMenu?.CloseAndDelete();
 		productionMenu.Hide();
 		tileAssignmentLayer.city = null;
 		mapView.centerCameraOnTile(lastInspectedCity.location.neighbors[TileDirection.SOUTH]);
@@ -1064,6 +1066,10 @@ public partial class CityScreen : Control {
 	}
 
 	private void RenderPopHeads(City city) {
+		if (TouchUI.Enabled) {
+			RenderPortraits(city);
+			return;
+		}
 		// Reset any old heads.
 		foreach (TextureButton head in popHeads) {
 			background.RemoveChild(head);
@@ -1203,10 +1209,10 @@ public partial class CityScreen : Control {
 
 	private void OpenCityList() {
 		var current = tileAssignmentLayer.city;
-		if (current == null || current.owner != mapView.game.controller || jumpMenu != null || garrisonMenu != null) return;
+		if (current == null || current.owner != mapView.game.controller || cityMenu != null || garrisonMenu != null) return;
 		CancelCityGesture();
 		productionMenu.Hide();
-		jumpMenu = new CityJumpMenu(mapView.game, current, target => {
+		cityMenu = new CityJumpMenu(mapView.game, current, target => {
 			EngineStorage.ReadGameData(data => {
 				if (tileAssignmentLayer.city != current || target.owner != mapView.game.controller
 						|| !target.owner.cities.Contains(target)) return;
@@ -1214,8 +1220,8 @@ public partial class CityScreen : Control {
 				OnShowCityScreenLocked(data, new ParameterWrapper<City>(target));
 			});
 		});
-		jumpMenu.TreeExiting += () => jumpMenu = null;
-		jumpMenu.Open(jumpButton.GlobalPosition + new Vector2(-85, 46));
+		cityMenu.TreeExiting += () => cityMenu = null;
+		cityMenu.Open(jumpButton.GlobalPosition + new Vector2(-85, 46));
 	}
 
 	private partial class CityJumpMenu : RightClickMenu {

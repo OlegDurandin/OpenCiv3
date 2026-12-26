@@ -100,6 +100,39 @@ public class CityOrdersTest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.False(plan.Move(game, player, from));
 	}
 
+	[Fact]
+	public void PortraitOrdersChangeOnlyTheChosenResidentAndRejectStaleTiles() {
+		city.SetGovernor(game, GovernorFocus.Growth);
+		var worker = Assert.Single(city.residents);
+		Tile from = worker.tileWorked;
+		var assignment = TouchCitizen.Pick(player, city, from);
+		var roles = player.GetKnownSpecialists(game);
+		Assert.False(assignment.Specialize(game, player, worker.citizenType));
+		Assert.False(assignment.Specialize(game, player, new CitizenType()));
+		Assert.False(assignment.Specialize(game, game.players.First(p => p != player), roles[0]));
+		Assert.Equal(GovernorFocus.Growth, city.Governor);
+		Assert.True(assignment.Specialize(game, player, roles[1]));
+		Assert.Same(roles[1], worker.citizenType);
+		Assert.Null(from.personWorkingTile);
+		Assert.Same(Tile.NONE, worker.tileWorked);
+		Assert.False(assignment.Specialize(game, player, roles[0]));
+
+		var specialist = new TouchCitizen(city, worker, Tile.NONE);
+		var other = new CityResident { city = city, citizenType = roles[0] };
+		city.residents.Insert(0, other);
+		Assert.True(specialist.Specialize(game, player, roles[0]));
+		worker.isResisting = true;
+		Assert.False(specialist.Specialize(game, player, roles[1]));
+		Assert.False(specialist.Move(game, player, from));
+		worker.isResisting = false;
+		Assert.True(specialist.Move(game, player, from));
+		Assert.Same(worker, from.personWorkingTile);
+		Assert.True(worker.IsLaborer);
+		Assert.Same(Tile.NONE, other.tileWorked);
+		Assert.False(other.IsLaborer);
+		Assert.Equal(GovernorFocus.Manual, city.Governor);
+	}
+
 	private void Finish() {
 		city.SetStoredShields(player.ShieldCost(city.itemBeingProduced));
 		city.HandleCityProduction(game);
