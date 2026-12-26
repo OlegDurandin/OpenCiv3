@@ -289,6 +289,17 @@ internal static class DomesticAI {
 			RebalanceExpenses(player, game, player.GetKnownSpecialists(game), emergency: false);
 	}
 
+	// Only spend the part of the treasury above the transition fund
+	// or one turn of army support. Include units finishing this turn:
+	// their first bill arrives before the next round of production.
+	internal static int ResearchIncomeFloor(Player player, int reserve) {
+		int recruits = player.cities.Count(c => c.itemBeingProduced is UnitPrototype u
+			&& !c.isInCivilDisorder && c.residents.Count > u.populationCost && c.TurnsUntilProductionFinished() == 1);
+		int payroll = player.TotalUnitsAllowedUnitsAndSupportCostRaw(player.government, recruits).Item3;
+		int protectedGold = Math.Max(reserve, Math.Min(player.gold, payroll));
+		return (int)Math.Ceiling((protectedGold - player.gold) / 10.0);
+	}
+
 	internal static void SetResearchBudget(Player player, GameData game, int reserve) {
 		Tech tech = game.GetTech(player.currentlyResearchedTech);
 		int available = 10 - player.luxuryRate;
@@ -296,7 +307,7 @@ internal static class DomesticAI {
 		if (tech != null && !player.government.transitionType && player.cities.Count > 0) {
 			// Save towards a planned revolution, otherwise keep at least ten
 			// turns of runway. Break-even is safe even with an empty treasury.
-			int minIncome = reserve > player.gold ? (int)Math.Ceiling((reserve - player.gold) / 10.0) : -player.gold / 10;
+			int minIncome = ResearchIncomeFloor(player, reserve);
 			int bestTurns = int.MaxValue;
 			int bestIncome = int.MinValue;
 			for (int rate = available; rate >= 0; rate--) {

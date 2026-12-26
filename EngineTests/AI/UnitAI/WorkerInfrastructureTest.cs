@@ -61,6 +61,28 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public async Task UpgradeTheTownCorridorWithoutDuplicatingRailOrders() {
+		player.isHuman = false;
+		CityInteractions.BuildCity(strip[4], player, "Terminus");
+		var rail = game.Terraforms.First(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
+		player.knownTechs.Add(rail.RequiredTech);
+		rail.RequiredResources.Clear();
+		for (int i = 1; i < 4; i++) road.OnComplete(player, strip[i]);
+		var first = Worker(strip[0]);
+		var second = Worker(strip[0]);
+		var near = WorkerAI.MakeAiData(first, player);
+		Assert.True(near.connectingRoad);
+		Assert.Same(rail, near.workerMove);
+		Assert.Same(strip[1], near.destination);
+		first.currentAI = new WorkerAI(near);
+		var next = WorkerAI.MakeAiData(second, player);
+		Assert.Same(rail, next.workerMove);
+		Assert.Same(strip[2], next.destination);
+		await CompleteJob(first, near);
+		Assert.True(strip[1].HasRailroad());
+	}
+
+	[Fact]
 	public void FirstLuxuryIsWorthMoreToSettlersThanAnExportCopy() {
 		player.isHuman = false;
 		var luxury = game.Resources.First(r => r.Category == ResourceCategory.LUXURY && r.Prerequisite == null);

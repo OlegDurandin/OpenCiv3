@@ -33,24 +33,26 @@ public class SaveGameFixture : IDisposable {
 		return GameMode.Load(PathUtils.GameModesDir, gameModeConfig);
 	}
 
-	private static SaveGame LoadSave(GameMode.Config gameModeConfig) {
+	internal static SaveGame LoadSave(GameMode.Config gameModeConfig,
+			WorldCharacteristics.Landform landform = WorldCharacteristics.Landform.Pangaea,
+			int size = 100, int civs = 8, int seed = TestSeed) {
 		GameMode gameMode = LoadGameMode(gameModeConfig);
 		SaveGame save = gameMode.GetSave();
 
 		WorldSize worldSize = new() {
-			width = 100,
-			height = 100,
-			numberOfCivs = 8,
+			width = size,
+			height = size,
+			numberOfCivs = civs,
 			distanceBetweenCivs = 12,
 			techRate = 240,
 			optimalNumberOfCities = 20,
 		};
 
-		save.Seed = TestSeed;
+		save.Seed = seed;
 		save.BarbarianInfo.barbarianActivity = BarbarianActivity.Roaming;
 
 		WorldCharacteristics wc = new() {
-			landform = WorldCharacteristics.Landform.Pangaea,
+			landform = landform,
 			oceanCoverage = WorldCharacteristics.OceanCoverage.Percent_70,
 			age = WorldCharacteristics.Age.Billion_4,
 			climate = WorldCharacteristics.Climate.Normal,

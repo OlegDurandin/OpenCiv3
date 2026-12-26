@@ -21,8 +21,8 @@ internal sealed partial class NavalWarAI {
 			&& !u.IsArmy() && CanCarry(ship, u.unitType)).MaxBy(u => u.unitType.defense);
 	}
 
-	// Choose the nearest reachable anchorage. If several sites share one,
-	// use the same yields, resources and terrain preferences as land settlers.
+	// Keep the nearest safe crossing unless one extra turn of sailing
+	// buys a substantially stronger site. Never use an uncharted shortcut.
 	private (Tile site, TilePath path) Crossing(Tile port, UnitPrototype ship, UnitPrototype settler,
 		UnitPrototype guard, Dictionary<Tile, float> sites) {
 		var stations = new Dictionary<Tile, Tile>();
@@ -34,7 +34,14 @@ internal sealed partial class NavalWarAI {
 		}
 		var preview = ship.GetInstance(ID.None(ship.name), ship, player, location: port);
 		var path = Route(preview, stations.Keys.ToHashSet());
-		return path == null ? (null, null) : (stations[path.destination], path);
+		if (path == null) return (null, null);
+		var near = stations[path.destination];
+		var better = stations.Where(pair => sites[pair.Value] > sites[near] * 1.25f)
+			.Select(pair => pair.Key).ToHashSet();
+		if (better.Count > 0 && Route(preview, better) is { } alternate
+				&& alternate.PathLength() <= path.PathLength() + ship.movement)
+			return (stations[alternate.destination], alternate);
+		return (near, path);
 	}
 
 	// For ports with limited room to expand locally, build the
@@ -46,7 +53,8 @@ internal sealed partial class NavalWarAI {
 			|| PlayerRelationship.IsInAnyWar(owner, EngineStorage.gameData.players)
 			|| !port.unitsOnTile.Any(u => u.owner == owner && !u.IsLoaded() && u.CanDefendOnLand())
 			|| owner.units.Any(u => u.unitType.isSettler && (u.settlementTarget != null || u.location == port))
-			|| owner.cities.Any(c => c != city && c.itemBeingProduced is UnitPrototype u && (Transport(u) || u.isSettler)))
+			|| owner.cities.Any(c => c != city && c.location.continent == port.continent
+				&& c.itemBeingProduced is UnitPrototype u && (Transport(u) || u.isSettler)))
 			return null;
 
 		var settler = options.FirstOrDefault(t => t.isSettler && t.actions.Contains(UnitAction.Load));

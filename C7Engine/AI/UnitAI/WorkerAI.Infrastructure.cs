@@ -73,7 +73,7 @@ public partial class WorkerAI {
 			return null;
 		return new WorkerAIData {
 			destination = tile, workerMove = job, pathToDestination = path,
-			irrigationChain = chain, connectingRoad = job.ProvidesRoad()
+			irrigationChain = chain, connectingRoad = job.Improvement?.layer == TerrainImprovement.Layer.Roads
 		};
 	}
 
@@ -186,7 +186,15 @@ public partial class WorkerAI {
 				return plan;
 		}
 
-		return isolated.Count == 0 ? null : RoadTo(worker, road, towns.Where(c => !isolated.Contains(c.location)), isolated, reserved);
+		if (isolated.Count > 0 && RoadTo(worker, road, towns.Where(c => !isolated.Contains(c.location)), isolated, reserved) is { } roadPlan)
+			return roadPlan;
+
+		// Once ordinary links are in place, upgrade a continuous corridor
+		// from the hub. Sea trade alone does not provide rail movement.
+		if (player.isHuman || towns.Count < 2) return null;
+		var rail = worker.unitType.terraformActions.FirstOrDefault(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
+		if (rail == null || !player.HasTech(rail.RequiredTech)) return null;
+		return RoadTo(worker, rail, [hub], towns.Where(c => c != hub).Select(c => c.location).ToHashSet(), reserved);
 	}
 
 	internal static WorkerAIData FinishTownLink(MapUnit worker, Terraform road, City hub, IEnumerable<Tile> isolated, HashSet<Tile> reserved) {
@@ -205,6 +213,8 @@ public partial class WorkerAI {
 	// mountains. Break equal construction costs by route length and FIFO order.
 	private static WorkerAIData RoadTo(MapUnit worker, Terraform road, IEnumerable<City> starts,
 			HashSet<Tile> targets, HashSet<Tile> reserved) {
+		bool rail = road.Improvement.key == Tile.TileOverlays.RAILROAD;
+		bool Gap(Tile t) => !t.HasCity() && !(rail ? t.HasRailroad() : t.IsRoaded());
 		PriorityQueue<Tile, (int work, int steps, int order)> queue = new();
 		Dictionary<Tile, Tile> parent = [];
 		int order = 0;
@@ -216,7 +226,7 @@ public partial class WorkerAI {
 			if (targets.Remove(tile)) {
 				List<Tile> gaps = [];
 				for (Tile t = tile; t != null; t = parent[t])
-					if (!t.HasCity() && !t.IsRoaded() && !reserved.Contains(t))
+					if (Gap(t) && !reserved.Contains(t))
 						gaps.Add(t);
 				foreach (var gap in gaps.OrderBy(t => t.DistanceTo(worker.location))) {
 					var plan = RouteJob(worker, road, gap);
@@ -232,7 +242,8 @@ public partial class WorkerAI {
 				if (parent.ContainsKey(next) || !Accessible(worker, next))
 					continue;
 				int work = 0;
-				if (!next.IsRoaded() && !next.HasCity()) {
+				if (Gap(next)) {
+					if (rail && !next.IsRoaded()) continue;
 					if (!worker.CanPerformTerraformAction(road, next))
 						continue;
 					work = Math.Max(1, next.overlayTerrainType.movementCost);
