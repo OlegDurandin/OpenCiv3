@@ -208,7 +208,7 @@ namespace C7Engine.Pathing {
 					if (x.IsWater()) {
 						// A ship's route goes on by water, or ends in a port.
 						foreach (Tile n in x.neighbors.Values) {
-							if ((Sailable(n) || IsPort(n)) && seen.Add(n)) {
+							if (((Sailable(n) && !GameMap.IsLandStrip(x, n)) || IsPort(n)) && seen.Add(n)) {
 								toCheck.Enqueue(n);
 							}
 						}

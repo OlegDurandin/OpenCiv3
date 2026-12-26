@@ -109,6 +109,7 @@ namespace C7GameData {
 		// The cached trade network for all players. This is invalidated whenever
 		// a road is built or a city is created/destroyed.
 		private TradeNetwork tradeNetwork;
+		internal int TradeNetworkRevision { get; private set; }
 
 		// An action called after initialization of EngineStorage
 		internal Action onGameCreation;
@@ -518,6 +519,7 @@ namespace C7GameData {
 		}
 
 		public void InvalidateCachedTradeNetwork() {
+			if (tradeNetwork != null) TradeNetworkRevision++;
 			tradeNetwork = null;
 		}
 
