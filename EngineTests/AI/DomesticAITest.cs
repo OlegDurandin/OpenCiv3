@@ -91,6 +91,7 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		rival.DoCorruptionCalculations(loaded);
 		City city = rival.cities.Single();
 		city.rankIndex = 9;
+		city.capital = false; // a capital loses nothing
 		city.CalculateCorruption(loaded);
 		Assert.Equal(.125f, city.corruption, 5);
 		Assert.Equal(support, rival.TotalUnitsAllowedUnitsAndSupportCostRaw());
@@ -358,6 +359,7 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		game.map.optimalNumberOfCities = 10;
 		game.gameDifficulty.PercentageOfOptimalCities = 100;
 		capital.rankIndex = 10;
+		capital.capital = false; // a capital loses nothing
 		capital.CalculateCorruption(game);
 		var before = capital.CurrentCommerceYieldRaw();
 		int shields = capital.CurrentProductionYield().useful;

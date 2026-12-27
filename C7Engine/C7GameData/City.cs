@@ -28,10 +28,12 @@ namespace C7GameData {
 	}
 
 	public struct CorruptableValue {
-		public CorruptableValue(int value, float corruption) {
-			// Apply the corruption amount, ensuring that there is always at
-			// least one shield/commerce if we started with at least one.
-			useful = UsefulBeforeMinimum(value, corruption);
+		public CorruptableValue(int value, float corruption) : this(value, Loss(value, corruption)) { }
+
+		internal CorruptableValue(int value, int lost) {
+			// There is always at least one shield/commerce if we started with
+			// at least one.
+			useful = value - lost;
 			if (value > 0) {
 				useful = Math.Max(1, useful);
 			}
@@ -40,19 +42,22 @@ namespace C7GameData {
 			corrupt = value - useful;
 		}
 
-		// In Conquests the rounded quantity is the loss, before policemen and
-		// the city cap. Keep uncapped losses for the police calculation below.
-		internal static int UsefulBeforeMinimum(int value, float rate) =>
-			value - (int)MathF.Round(value * rate, MidpointRounding.AwayFromZero);
+		// In Conquests the rounded quantity is the loss. The difficulty's
+		// Corruption Modifier then takes its share of the whole units lost,
+		// dropping the fraction: at 95% a loss of one becomes none and a loss
+		// of five becomes four. In two saves of the Napoleonic Europe scenario
+		// scaling the rate itself is wrong for most cities.
+		internal static int Loss(int value, float rate, int percent = 100) =>
+			(int)MathF.Round(value * rate, MidpointRounding.AwayFromZero) * percent / 100;
+
+		// Policemen restore what is lost before the maximum applies, so they
+		// don't help a city far beyond it. The maximum limits the whole units
+		// lost and drops the fraction: 90% of 13 is a loss of 11.
+		internal static CorruptableValue After(int value, float rate, int percent, int police, int capTenths) =>
+			new(value, Math.Min(Math.Max(0, Loss(value, rate, percent) - police), value * capTenths / 10));
 
 		public int useful;
 		public int corrupt;
-
-		// The value with up to `amount` of its corrupt part made useful.
-		public readonly CorruptableValue LessCorruptBy(int amount) {
-			int restored = Math.Clamp(amount, 0, corrupt);
-			return this with { useful = useful + restored, corrupt = corrupt - restored };
-		}
 	}
 
 	public partial class City {
@@ -86,7 +91,7 @@ namespace C7GameData {
 		public int rankIndex = -1;
 
 		// Keep the full rates so that police can reduce losses before the city cap.
-		private CorruptionRates cachedLosses = new(0, 0, 1);
+		private CorruptionRates cachedLosses = new(0, 0, 10, 100);
 		private int? tradeRevision;
 		private float cachedEmpireOptimalCities;
 
@@ -679,7 +684,7 @@ namespace C7GameData {
 					yield += r.tileWorked.ProductionYield(this, item).yield;
 			}
 			var losses = projected ?? CurrentLosses;
-			CorruptableValue result = ApplyCorruption(yield, losses.Waste, losses.Cap);
+			CorruptableValue result = ApplyCorruption(yield, losses.Waste, losses);
 
 			// Using our value of waste, figure out how much useful
 			// production we have to work with. Special case anarchy, where no
@@ -712,16 +717,8 @@ namespace C7GameData {
 			return residents.Sum(r => r.citizenType?.Corruption ?? 0);
 		}
 
-		private CorruptableValue ApplyCorruption(int value, float rate, float cap) {
-			CorruptableValue result = new(value, Math.Min(rate, cap));
-			int police = PoliceReduction();
-			if (police > 0 && rate > cap) {
-				// The first points restored may already be covered by the cap.
-				int beforeCap = CorruptableValue.UsefulBeforeMinimum(value, rate);
-				police -= result.useful - beforeCap;
-			}
-			return result.LessCorruptBy(police);
-		}
+		private CorruptableValue ApplyCorruption(int value, float rate, CorruptionRates losses) =>
+			CorruptableValue.After(value, rate, losses.Percent, PoliceReduction(), losses.CapTenths);
 
 		// The game's current year, by its calendar.
 		public static int CurrentYear() {
@@ -770,7 +767,7 @@ namespace C7GameData {
 
 		internal int UsefulTileCommerce() {
 			var losses = CurrentLosses;
-			return ApplyCorruption(TileCommerce(owner.government), losses.Commerce, losses.Cap).useful;
+			return ApplyCorruption(TileCommerce(owner.government), losses.Commerce, losses).useful;
 		}
 
 		private CommerceBreakdown CommerceYieldFor(bool respectCivilDisorder, Building additional, CorruptionRates? projected = null) {
@@ -801,7 +798,7 @@ namespace C7GameData {
 			// happy at a certain luxury slider value even while the city is in
 			// civil disorder.
 			var losses = projected ?? CurrentLosses;
-			CorruptableValue commerce = ApplyCorruption(uncorruptedCommerce, losses.Commerce, losses.Cap);
+			CorruptableValue commerce = ApplyCorruption(uncorruptedCommerce, losses.Commerce, losses);
 			if (government.transitionType || (isInCivilDisorder && respectCivilDisorder)) {
 				commerce.useful = 0;
 				commerce.corrupt = uncorruptedCommerce;
@@ -1208,9 +1205,11 @@ namespace C7GameData {
 			};
 
 
-			float adjustedDistance =
-					(float)Math.Pow(0.5f, numAntiCorruptionBuildings)
-					* Math.Min(govtFactor * tradeFactor * distanceToPalace, maxD);
+			// The game drops the fraction after each factor: at a distance of 5 a
+			// Democracy counts 3, connected or not. With this all 210 losses of
+			// Democracies in four Conquests saves match, against 189 without.
+			float distance = MathF.Floor(tradeFactor * MathF.Floor(govtFactor * distanceToPalace));
+			float adjustedDistance = (float)Math.Pow(0.5f, numAntiCorruptionBuildings) * Math.Min(distance, maxD);
 			return adjustedDistance / maxD;
 		}
 
@@ -1237,16 +1236,22 @@ namespace C7GameData {
 			tradeRevision = gameData.TradeNetworkRevision;
 		}
 
-		private readonly record struct CorruptionRates(float Commerce, float Waste, float Cap) {
-			public float CappedCommerce => Math.Min(Commerce, Cap);
-			public float CappedWaste => Math.Min(Waste, Cap);
+		private readonly record struct CorruptionRates(float Commerce, float Waste, int CapTenths, int Percent) {
+			public float CappedCommerce => Math.Min(Commerce * Percent / 100, CapTenths / 10f);
+			public float CappedWaste => Math.Min(Waste * Percent / 100, CapTenths / 10f);
 		}
 
 		private CorruptionRates LocalCorruption(GameData gameData, float empireOptimalCities, Building additional = null,
 				Government government = null, List<City> centers = null) {
 			government ??= owner.government;
-			if (government.corruptionType == Government.CorruptionType.Off)
-				return new(0, 0, 1);
+			// "In [...] capital cities [...] corruption is automatically set and
+			// no formula is calculated" (editor help on the Corruption
+			// Modifier). This matters under Communism, whose rank and distance
+			// are the same in every city: "corruption for the Palace city
+			// itself is always 0, and this applies even in Communism" (T-hawk
+			// in the thread cited above).
+			if (government.corruptionType == Government.CorruptionType.Off || IsCapital())
+				return new(0, 0, 10, 100);
 
 			List<CityBuilding> buildings = GetBuildings(government, additional);
 			int improvements = buildings.Count(cb => cb.building.reducesCorruption && IsBuildingActive(cb.building, government));
@@ -1265,14 +1270,10 @@ namespace C7GameData {
 				? distance / 2 + CalculateRankCorruption(rank, optimalCities + quarterOCN)
 				: commerce;
 
-			// Combine tenths as integers so a 10% cap rounds 0.5 loss up.
-			float cap = Math.Max(0, 9 - improvements - 7 * wonders) / 10f;
-			// Apply the scenario's difficulty setting to both raw loss rates
-			// before local caps, including previews under other governments.
-			float scale = Math.Max(0, owner.PersonalDifficulty(gameData).CorruptionPercentage) / 100f;
-			commerce *= scale;
-			waste *= scale;
-			return new(commerce, waste, cap);
+			int cap = Math.Max(0, 9 - improvements - 7 * wonders);
+			// The difficulty's modifier applies to the whole units lost, see
+			// CorruptableValue.
+			return new(commerce, waste, cap, Math.Max(0, owner.PersonalDifficulty(gameData).CorruptionPercentage));
 		}
 
 		// At least half the population must be happy, with no unhappy
@@ -1396,6 +1397,11 @@ namespace C7GameData {
 		//  - https://forums.civfanatics.com/threads/how-is-happiness-calculated.74966/
 		//  - https://codehappy.net/apolyton/threads/83368-1.htm
 		//
+		// Unhappiness from war, hurrying and the like cancels happy faces before
+		// it touches content ones. Players describe it the other way round, but
+		// all the cities of France, at war under a Republic, and of the Zulus,
+		// Mayans and Aztecs after hurrying agree with this in Conquests saves
+		// (CitizenMoodTest).
 		public Mood RecalculateCitizenMoods(GameData gameData) {
 			CityResident.Mood happy = CityResident.Mood.Happy;
 			CityResident.Mood content = CityResident.Mood.Content;

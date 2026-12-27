@@ -298,21 +298,23 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
-	public void CourthouseAndForbiddenPalaceRoundHalfALostShieldUp() {
+	public void CourthouseAndForbiddenPalaceLimitLossesToATenth() {
 		Found(human, "Capital");
 		City city = Found(human, "Outpost");
 		city.AddBuilding(Named("Forbidden Palace"));
 		city.AddBuilding(Named("Courthouse"));
 		city.rankIndex = 1000;
 		city.CalculateCorruption(gameData);
-		Assert.Equal(1, new CorruptableValue(5, city.waste).corrupt);
-		Assert.Equal(2, new CorruptableValue(15, city.corruption).corrupt);
+		Assert.Equal(.1f, city.waste, 5);
+		Assert.Equal(.1f, city.corruption, 5);
 	}
 
 	[Fact]
 	public void PoliceReduceLossesBeforeTheCapAndOffDisablesRankLosses() {
+		Found(human, "Capital");
 		City city = Found(human, "Outpost");
 		human.government = gameData.governments.First(g => g.corruptionType == Government.CorruptionType.Rampant);
+		human.DoCorruptionCalculations(gameData);
 		city.rankIndex = 1000;
 		city.CalculateCorruption(gameData);
 		Assert.Equal(.9f, city.corruption);
@@ -331,8 +333,8 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	[Fact]
 	public void PolicemenMakeCorruptShieldsAndCommerceUseful() {
 		City city = Found(human, "Precinct", size: 1);
-		city.waste = 0.9f;
-		city.corruption = 0.9f;
+		city.waste = 0.5f;
+		city.corruption = 0.5f;
 		CorruptableValue shields = city.CurrentProductionYield();
 		int commerce = city.CurrentCommerceYield().corrupted;
 		Assert.True(shields.corrupt >= 1);
@@ -342,7 +344,6 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 
 		Assert.Equal(shields.corrupt - 1, city.CurrentProductionYield().corrupt);
 		Assert.Equal(commerce - 1, city.CurrentCommerceYield().corrupted);
-		Assert.Equal(new CorruptableValue { useful = 3, corrupt = 0 }, new CorruptableValue { useful = 1, corrupt = 2 }.LessCorruptBy(5));
 	}
 
 	[Fact]
