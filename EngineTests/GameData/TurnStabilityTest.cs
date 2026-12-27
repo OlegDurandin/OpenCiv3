@@ -27,6 +27,28 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 	public void Dispose() => EngineStorage.messagesToUI.Clear();
 
+	[Fact]
+	public void PreplacedTownKeepsOpeningTradeButNotThePalaceAcrossReload() {
+		game.turn = 0;
+		var site = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.HasCity()
+			&& !t.unitsOnTile.Any() && t.DistanceTo(city.location) >= 4);
+		var palace = CityInteractions.BuildCity(site, player, "New capital");
+		city.capital = false;
+		palace.capital = true;
+		player.initialTradeCenter = city.id;
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var owner = loaded.GetPlayer(player.id);
+		var original = owner.cities.Single(c => c.id == city.id);
+		var capital = owner.cities.Single(c => c.id == palace.id);
+		Assert.True(capital.IsCapital());
+		Assert.True(owner.HasCapitalTrade(original));
+		Assert.False(owner.HasCapitalTrade(capital));
+		loaded.turn++;
+		Assert.False(owner.HasCapitalTrade(original));
+		Assert.True(owner.HasCapitalTrade(capital));
+	}
+
 	[Theory]
 	[InlineData(Government.HurryProductionType.ForcedLabor)]
 	[InlineData(Government.HurryProductionType.PaidLabor)]

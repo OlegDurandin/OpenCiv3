@@ -76,6 +76,7 @@ namespace QueryCiv3.Sav {
 		private fixed byte UnknownBuffer5[4];
 		public short CityIDOfCitizen;
 		public fixed short TradeRoutes[32];
+		public short TradeGroup(int owner) => (uint)owner < 32 ? TradeRoutes[owner] : (short)-1;
 		public IMPROVEMENTS_KNOWLEDGE OverlayKnowledge;
 		private fixed byte UnknownBuffer6[10];
 	}

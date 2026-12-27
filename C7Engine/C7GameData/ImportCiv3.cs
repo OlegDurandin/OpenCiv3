@@ -1615,6 +1615,8 @@ namespace C7GameData {
 					celebratingWeLoveTheKingDay = city.WeLoveTheKingDay,
 				};
 
+				if (save.TurnNumber == 0 && savData.Lead[city.Owner].CapitalCity >= 0)
+					owner.initialTradeCenter ??= saveCity.id;
 				ImportProduction(saveCity, city, biq.Prto, biq.Bldg);
 				List<int> culturePerLeader = city.GetCulturePerLeader();
 				for (int j = 0; j < 32; ++j) {

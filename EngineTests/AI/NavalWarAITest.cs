@@ -1401,6 +1401,7 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 			game.InvalidateCachedTradeNetwork();
 			return game.GetTradeNetwork().ConnectedToCapital(enemy, colony);
 		}
+		enemy.tileKnowledge.AddTilesToKnown(channel.GetTilesWithinTileSquare(5), false);
 		ai.tileKnowledge.AddTilesToKnown(target.GetTilesWithinTileSquare(2), true);
 		var first = Spawn(ai, "Frigate", channel);
 		first.unitType.actions.Remove(UnitAction.Bombard);

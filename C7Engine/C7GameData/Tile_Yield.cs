@@ -184,7 +184,7 @@ public partial class Tile {
 			}
 
 			int capitalCityYield = 0;
-			if (cityAtTile.IsCapital()) {
+			if (cityAtTile.owner.HasCapitalTrade(cityAtTile)) {
 				capitalCityYield = 4;
 			}
 

@@ -56,7 +56,7 @@ public class TradeRouteTest : IClassFixture<SaveGameFixture> {
 
 	// Two coastal capitals at least eight squares apart, one a coastal
 	// voyage from the other, with no road between them.
-	private (City, City) TwoCoastalCapitals() {
+	private (City, City) TwoCoastalCapitals(bool charted = true) {
 		foreach (Tile a in gameData.map.tiles.Where(t => IsFreeLand(t) && CoastAround(t).Count > 0)) {
 			HashSet<Tile> reachable = CoastReachableFrom(CoastAround(a));
 			Tile b = gameData.map.tiles.FirstOrDefault(t => IsFreeLand(t) && t.DistanceTo(a) >= 8
@@ -66,6 +66,7 @@ public class TradeRouteTest : IClassFixture<SaveGameFixture> {
 			}
 			City ours = CityInteractions.BuildCity(a, us, "Our Port");
 			City theirs = CityInteractions.BuildCity(b, them, "Their Port");
+			if (charted) us.tileKnowledge.knownTiles.UnionWith(reachable);
 			gameData.InvalidateCachedTradeNetwork();
 			return (ours, theirs);
 		}
@@ -95,6 +96,25 @@ public class TradeRouteTest : IClassFixture<SaveGameFixture> {
 		var passage = left.neighbors[TileDirection.NORTHEAST];
 		passage.baseTerrainType = passage.overlayTerrainType = coast;
 		Assert.True(Connected());
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void ChartingTheLastSeaLaneConnectsHarborsEvenUnderFog(bool mapTrade) {
+		var (ours, theirs) = TwoCoastalCapitals(charted: false);
+		ours.AddBuilding(Harbor);
+		theirs.AddBuilding(Harbor);
+		var route = CoastReachableFrom(CoastAround(ours.location));
+		us.tileKnowledge.knownTiles.ExceptWith(route);
+		Assert.False(Connected());
+		if (mapTrade) {
+			them.tileKnowledge.knownTiles.UnionWith(route);
+			us.tileKnowledge.LearnTilesFrom(them.tileKnowledge, route);
+		} else {
+			us.tileKnowledge.AddTilesToKnown(route, false);
+		}
+		Assert.True(gameData.GetTradeNetwork().CapitalsConnected(us, them));
 	}
 
 	[Fact]

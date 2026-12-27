@@ -136,6 +136,17 @@ namespace C7GameData {
 		public string eraCivilopediaName;
 
 		public CampaignPlan campaign;
+
+		// A turn-zero Conquests save can still credit the city-center trade
+		// minimum to the first preplaced town. The palace governs rank as usual.
+		internal ID initialTradeCenter;
+
+		internal bool HasCapitalTrade(City city) {
+			if (initialTradeCenter != null && EngineStorage.gameData.turn == 0 && cities.Any(c => c.id == initialTradeCenter))
+				return city.id == initialTradeCenter;
+			return city.IsCapital();
+		}
+
 		public int turnsUntilPriorityReevaluation = 0;
 
 		// The values of the science/happiness/tax sliders (tax is implicit)
