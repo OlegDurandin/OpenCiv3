@@ -88,6 +88,31 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public async Task TreasureConvoyUsesSpareSeatsAndPaysForEachEscortOnce() {
+		OpenIsland();
+		CityInteractions.BuildCity(beach, ai, "Colony");
+		game.victoryConditions.CaptureTheFlag = true;
+		game.rules.FlagGold = 200;
+		var ship = Spawn(ai, "Galley", beach);
+		var escorts = Enumerable.Range(0, 2).Select(_ => Spawn(ai, "Warrior", beach)).ToList();
+		foreach (var unit in escorts)
+			unit.flagOrigin = new FlagOrigin("Treasure", ai.id, new TileLocation(beach));
+		await Orders();
+		Assert.All(escorts, u => Assert.True(u.IsLoadedIn(ship)));
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(game.luaBehaviorEngine);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var owner = loaded.GetPlayer(ai.id);
+		int gold = owner.gold;
+		for (int turn = 0; turn < 5; turn++) {
+			TurnHandling.InitTurnData(owner);
+			await NavalWarAI.Execute(owner, new());
+		}
+		Assert.All(escorts, u => Assert.Null(loaded.GetUnit(u.id).flagOrigin));
+		Assert.Equal(gold + 400, owner.gold);
+		Assert.Equal(2000, owner.victoryPoints);
+	}
+
+	[Fact]
 	public void OneConnectedPortCanSupplyTheEntireCoast() {
 		OpenIsland();
 		var colony = CityInteractions.BuildCity(beach, ai, "Colony");

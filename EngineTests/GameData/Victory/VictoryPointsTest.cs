@@ -37,6 +37,115 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public async Task RelicWaitsForTheArmyAndScoresAfterTheDefenderLeaves() {
+		gameData.victoryConditions.ReverseCaptureTheFlag = true;
+		var goal = EmptyLand();
+		MakeVictoryLocation(goal);
+		var origin = goal.neighbors.Values.First(t => t.IsLand() && t.unitsOnTile.Count == 0);
+		var escort = gameData.SpawnUnit(rival, Unit("Warrior"), origin);
+		rival.tileKnowledge.AddTileToKnown(goal, true);
+		Assert.False(C7Engine.AI.ScenarioAI.RelicObjective(rival, goal));
+		escort.flagOrigin = new FlagOrigin("Relic", rival.id, new TileLocation(origin));
+		Assert.True(C7Engine.AI.ScenarioAI.RelicObjective(rival, goal));
+		var defender = gameData.SpawnUnit(us, Unit("Spearman"), goal);
+		us.DeclareWarOn(rival, 0);
+		Assert.Null(C7Engine.AI.UnitAI.VictoryLocationAI.Deliver(escort, gameData));
+		gameData.RemoveUnit(defender);
+		C7GameData.UnitAI plan = C7Engine.AI.UnitAI.VictoryLocationAI.Deliver(escort, gameData);
+		Assert.NotNull(plan);
+		await plan.PlayTurn(rival, escort);
+		Assert.Equal(goal, escort.location);
+		Assert.Null(escort.flagOrigin);
+		Assert.Equal(gameData.rules.FlagPoints, rival.victoryPoints);
+	}
+
+	[Fact]
+	public async Task SpareGuardFetchesTreasureWithoutLeavingTheCapitalEmpty() {
+		var home = Found(rival, "Capital").location;
+		var site = home.neighbors.Values.First(t => t.IsLand() && t.unitsOnTile.Count == 0 && !t.HasGoodyHut());
+		gameData.victoryConditions.CaptureTheFlag = true;
+		gameData.rules.CaptureAnyFlag = true;
+		Unit("Worker").flags.Add(SaveUnitPrototype.Flag.FlagUnit);
+		var flag = gameData.SpawnUnit(rival, Unit("Worker"), site);
+		var guard = gameData.SpawnUnit(rival, Unit("Warrior"), home);
+		await C7Engine.AI.ScenarioAI.CollectFlags(rival, gameData, []);
+		Assert.Equal(home, guard.location);
+		var other = gameData.SpawnUnit(rival, Unit("Warrior"), home);
+		await C7Engine.AI.ScenarioAI.CollectFlags(rival, gameData, []);
+		Assert.DoesNotContain(flag, rival.units);
+		Assert.Single(new[] { guard, other }, u => u.location == home);
+		Assert.Single(new[] { guard, other }, u => u.location == site && u.flagOrigin != null);
+	}
+
+	private sealed class AlwaysStrike : System.Random {
+		public override int Next(int maxValue) => 0;
+	}
+
+	[Fact]
+	public void OutbreakCanKillOneLandUnitButLeavesTheKingAndLastResident() {
+		var city = Found(us, "Port");
+		city.AddDefaultCitizen(gameData);
+		var king = gameData.SpawnUnit(us, Unit("Spearman"), city.location);
+		king.unitType.isKing = true;
+		var first = gameData.SpawnUnit(us, Unit("Warrior"), city.location);
+		var second = gameData.SpawnUnit(us, Unit("Warrior"), city.location);
+		var plague = new ScenarioPlague {
+			EarliestStart = 1000, Duration = 100, Strength = 100, MaxOccurrences = 1
+		};
+		gameData.timeOptions = new TimeOptions { startYear = 1000 };
+		var random = C7GameData.GameData.rng;
+		try {
+			C7GameData.GameData.rng = new AlwaysStrike();
+			gameData.turn = 0;
+			plague.DoTurn(gameData);
+			gameData.turn++;
+			plague.DoTurn(gameData);
+		} finally {
+			C7GameData.GameData.rng = random;
+		}
+		Assert.Contains(king, us.units);
+		Assert.Single(new[] { first, second }, u => us.units.Contains(u));
+		Assert.Single(city.residents);
+	}
+
+	[Fact]
+	public void PlagueProtectsKingsAndSanitationReducesRisk() {
+		var city = Found(us, "Port");
+		city.AddDefaultCitizen(gameData);
+		var troop = gameData.SpawnUnit(us, Unit("Warrior"), city.location);
+		Assert.True(ScenarioPlague.Susceptible(troop));
+		troop.unitType.isKing = true;
+		Assert.False(ScenarioPlague.Susceptible(troop));
+		var plague = new ScenarioPlague { Strength = 60 };
+		var sanitation = gameData.techs.First(t => t.DisablesDiseases);
+		us.knownTechs.Remove(sanitation.id);
+		int risk = plague.Risk(gameData, city);
+		us.knownTechs.Add(sanitation.id);
+		Assert.True(risk > plague.Risk(gameData, city));
+	}
+
+	[Fact]
+	public void ResistedExposurePersistsThroughSaveAndClearsAfterOutbreak() {
+		var city = Found(us, "Port");
+		city.AddDefaultCitizen(gameData);
+		gameData.timeOptions = new TimeOptions { startYear = 1000 };
+		gameData.plague = new ScenarioPlague {
+			Strength = 100, Duration = 100, MaxOccurrences = 1, Occurrences = 1, ActiveUntil = 1100,
+			Resisted = [city.id]
+		};
+		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		loaded.turn = 1;
+		loaded.plague.DoTurn(loaded);
+		Assert.Contains(city.id, loaded.plague.Resisted);
+		Assert.Empty(loaded.plague.Affected);
+		loaded.turn = 3;
+		loaded.plague.DoTurn(loaded);
+		Assert.Empty(loaded.plague.Resisted);
+		Assert.Contains(city.id, gameData.plague.Resisted);
+	}
+
+	[Fact]
 	public void HistoryAndImportedWinnerSurviveEmptyLeaderSlotsAndReload() {
 		us.victoryPoints = 150;
 		us.UpdateHistory(gameData);
@@ -73,9 +182,10 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	[Fact]
 	public void ScenarioStateSurvivesIosSaveFormat() {
 		var city = Found(us, "Port");
+		var spared = Found(rival, "Market");
 		gameData.rules.FoodPerCitizen = 4;
 		gameData.plague = new ScenarioPlague {
-			Name = "Plague", Affected = [city.id], ActiveUntil = 1200, Occurrences = 1
+			Name = "Plague", Affected = [city.id], Resisted = [spared.id], ActiveUntil = 1200, Occurrences = 1
 		};
 		var carrier = gameData.SpawnUnit(us, Unit("Warrior"), city.location);
 		carrier.flagOrigin = new FlagOrigin("Relic", rival.id, new TileLocation(6, 8));
@@ -83,6 +193,7 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		var loaded = System.Text.Json.JsonSerializer.Deserialize<SaveGame>(bytes, IosSaveJson.Options).ToGameData(fixture.behaviors);
 		Assert.Equal(4, loaded.cities.Single(c => c.id == city.id).FoodConsumedPerTurn());
 		Assert.Contains(city.id, loaded.plague.Affected);
+		Assert.Contains(spared.id, loaded.plague.Resisted);
 		Assert.Equal(1200L, loaded.plague.ActiveUntil);
 		Assert.Equal(carrier.flagOrigin, loaded.GetUnit(carrier.id).flagOrigin);
 	}

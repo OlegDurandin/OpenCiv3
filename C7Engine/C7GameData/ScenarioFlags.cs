@@ -22,14 +22,17 @@ public static class ScenarioFlags {
 		flag.ChangeOwner(captor);
 	}
 
+	internal static bool CanPickUp(GameData game, MapUnit flag, Player player) =>
+		flag.unitType.isFlag && flag.owner == player && !flag.IsLoaded()
+		&& (game.rules.CaptureAnyFlag || (flag.flagOrigin?.Owner ?? flag.owner.id) != player.id);
+
 	internal static void Visit(GameData game, MapUnit escort) {
 		if (!Enabled(game) || escort.owner.isBarbarians || escort.IsLoaded() || !escort.CanDefendOnLand()
 				|| escort.unitType.isFlag || escort.hitPointsRemaining <= 0) return;
 		var tile = escort.location;
 		var player = escort.owner;
 		if (escort.flagOrigin == null) {
-			var flag = tile.unitsOnTile.FirstOrDefault(u => u.unitType.isFlag && u.owner == player
-				&& (game.rules.CaptureAnyFlag || (u.flagOrigin?.Owner ?? u.owner.id) != player.id));
+			var flag = tile.unitsOnTile.FirstOrDefault(u => CanPickUp(game, u, player));
 			if (flag == null) return;
 			escort.flagOrigin = flag.flagOrigin ?? new(flag.unitType.name, flag.owner.id, new(tile));
 			flag.flagOrigin = null;

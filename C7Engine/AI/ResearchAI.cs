@@ -31,10 +31,19 @@ internal sealed class ResearchAI {
 	private readonly bool coastal;
 	private readonly HashSet<Building> builtWonders;
 	private readonly GameData game;
+	private readonly HashSet<Tech> treasurePath = [];
 
 	internal ResearchAI(Player player, GameData game, bool war) {
 		this.player = player;
 		this.game = game;
+		if (ScenarioFlags.Enabled(game) && game.rules.CaptureAnyFlag) {
+			void Include(Tech t) {
+				if (t == null || player.knownTechs.Contains(t.id) || !treasurePath.Add(t)) return;
+				foreach (var prerequisite in t.Prerequisites) Include(prerequisite);
+			}
+			foreach (var building in game.Buildings.Where(ScenarioAI.ProducesTreasure))
+				Include(building.requiredTech);
+		}
 		this.war = war;
 		rivals = game.GetKnownRivals(player).Count(p => p.isIncludedInGame && !PlayerRelationship.AtWar(player, p));
 		workers = player.units.Count(u => u.unitType.isWorker);
@@ -56,7 +65,7 @@ internal sealed class ResearchAI {
 		player.cities.Count == 0 ? 0 : (double)player.cities.Count(affected) / player.cities.Count;
 
 	internal double Value(Tech tech, TechEffects effects) =>
-		Buildings(effects) + Wonders(effects) + Abilities(tech) + Diplomacy(tech) - Losses(effects);
+		(treasurePath.Contains(tech) ? 24 : 0) + Buildings(effects) + Wonders(effects) + Abilities(tech) + Diplomacy(tech) - Losses(effects);
 
 	private double Buildings(TechEffects effects) {
 		var ordinary = effects.Buildings.Where(b => !b.IsGreatWonder() && !b.isSmallWonder && b.spaceshipPart == null).ToList();

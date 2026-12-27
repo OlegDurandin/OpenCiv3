@@ -1,3 +1,4 @@
+using C7Engine.AI;
 using System;
 using C7GameData;
 using System.Collections.Generic;
@@ -166,6 +167,10 @@ namespace C7Engine {
 			float start = food >= owner.rules.FoodPerCitizen ? score : 0;
 			score += owner.civilization.Adjustments.CommerceYieldBonus * t.CommerceYield(owner).yield;
 			if (t.Resource != Resource.NONE && owner.KnowsAboutResource(t.Resource)) {
+				var game = EngineStorage.gameData;
+				if (!owner.isHuman && ScenarioFlags.Enabled(game) && game.rules.CaptureAnyFlag
+						&& game.Buildings.Any(b => ScenarioAI.ProducesTreasure(b) && b.requiredResources.Contains(t.Resource)))
+					score += 24;
 				float weight = available?.Contains(t.Resource) == true ? 0.5f : 1f;
 				if (t.Resource.Category == ResourceCategory.STRATEGIC) {
 					score += weight * owner.civilization.Adjustments.StrategicResourceBonus;

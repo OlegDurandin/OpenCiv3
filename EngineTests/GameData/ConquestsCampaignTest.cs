@@ -69,6 +69,19 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 	}
 
 	[SkippableFact]
+	public void DiscoveryCannotResearchAnEditorOnlyMarker() {
+		var game = Scenario("6");
+		var player = game.players.First(p => !p.isBarbarians);
+		var marker = game.techs.First(t => t.IsHidden && !player.HasTech(t.id));
+		Assert.DoesNotContain(marker, player.GetAvailableTechsToResearch(game.techs));
+		player.CalculateFreshTechQueueAndAssignNewCurrent(marker);
+		Assert.DoesNotContain(marker, player.ResearchQueue);
+		player.freeTechsRemaining = 1;
+		Assert.False(player.ClaimFreeTech(game, marker));
+		Assert.Equal(1, player.freeTechsRemaining);
+	}
+
+	[SkippableFact]
 	public void DiscoveryProducesTreasureWithRequiredResources() {
 		var game = Scenario("6");
 		var city = game.cities.First(c => c.IsCapital() && !c.owner.isBarbarians);
@@ -177,6 +190,10 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 					game.mapUnits.Count(u => u.unitType.isFlag), game.mapUnits.Count(u => !u.unitType.isFlag && u.flagOrigin != null),
 					game.players.Sum(p => (long)p.victoryPoints), string.Join(",", holders),
 					result?.victory.GetType().Name, string.Join(",", game.Winners().Select(p => p.civilization.name))));
+				// A destroyed town must not survive in a player's production or defense list.
+				var towns = game.players.SelectMany(p => p.cities).ToHashSet();
+				Assert.True(towns.SetEquals(game.cities), $"City roster mismatch on turn {game.turn}");
+				Assert.All(game.cities, c => Assert.Same(c, c.location.cityAtTile));
 				Assert.Equal(before + 1, game.turn);
 				Assert.Equal(game.gameOver, result != null);
 			}

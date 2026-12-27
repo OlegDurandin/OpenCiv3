@@ -222,9 +222,11 @@ internal sealed partial class LandWarAI {
 	}
 
 	private async Task DefendCities(bool war) {
-		var needs = new List<(Tile city, int defenders, int occupation, bool threatened)>();
+		var needs = new List<(Tile city, int defenders, int occupation, bool threatened, bool capital)>();
 		foreach (City city in player.cities) {
 			Tile home = city.location;
+			// A settlement with no matching map entry cannot receive reinforcements.
+			if (home.cityAtTile != city || city.owner != player) continue;
 			var nearby = threats.Where(u => u.location.continent == home.continent
 				&& u.location.DistanceTo(home) <= Math.Clamp(u.MaxMovementPoints(), 2, 4)).ToList();
 			var guards = home.unitsOnTile.Where(troops.Contains)
@@ -249,13 +251,13 @@ internal sealed partial class LandWarAI {
 				if (!assigned.Contains(flak)) Hold(flak);
 			}
 			if (occupation > 0 || (war && desired > 0))
-				needs.Add((home, desired, occupation, nearby.Count > 0));
+				needs.Add((home, desired, occupation, nearby.Count > 0, city.IsCapital()));
 		}
 
 		foreach (var need in needs.OrderByDescending(n => n.threatened)
-			.ThenByDescending(n => n.threatened && n.city.cityAtTile.IsCapital()).ThenByDescending(n => n.defenders)
+			.ThenByDescending(n => n.threatened && n.capital).ThenByDescending(n => n.defenders)
 			.ThenByDescending(n => n.occupation)) {
-			var (city, defense, occupation, _) = need;
+			var (city, defense, occupation, _, _) = need;
 			foreach (var (unit, path) in Reserves(city, need.threatened)) {
 				int relief = occupation > 0 ? ResistanceRules.QuellingStrength(unit) : 0;
 				if (defense <= 0 && relief == 0) continue;

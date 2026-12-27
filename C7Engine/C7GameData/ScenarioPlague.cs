@@ -21,10 +21,14 @@ public class ScenarioPlague {
 	public int Occurrences;
 	public int LastTurn = -1;
 	public HashSet<ID> Affected = [];
+	// Keep failed exposures across turns and saves. Repeated rolls against
+	// every previous case made even a weak outbreak almost certain to spread.
+	public HashSet<ID> Resisted = [];
 
 	public ScenarioPlague Copy() {
 		var copy = (ScenarioPlague)MemberwiseClone();
 		copy.Affected = new(Affected);
+		copy.Resisted = new(Resisted);
 		return copy;
 	}
 
@@ -42,6 +46,7 @@ public class ScenarioPlague {
 			: (long)time.startYear + (raw - time.GetRawNumber(0)) / time.UnitsPerYear;
 		if (ActiveUntil <= year) {
 			Affected.Clear();
+			Resisted.Clear();
 			ActiveUntil = null;
 		}
 		if (ActiveUntil == null) {
@@ -53,27 +58,57 @@ public class ScenarioPlague {
 			NextStart = Occurrences < MaxOccurrences ? Schedule(ActiveUntil.Value + Math.Max(0, GracePeriod)) : null;
 		}
 
-		// Approximation: seed one city, then spread locally, one step per
-		// turn. A city can lose at most one resident per outbreak.
 		var sources = game.cities.Where(c => Affected.Contains(c.id)).ToList();
-		var candidates = game.cities.Where(c => c.residents.Count > 1 && !Affected.Contains(c.id)).ToList();
+		var candidates = game.cities.Where(c => c.residents.Count > 1 && !Affected.Contains(c.id)
+			&& !Resisted.Contains(c.id)).ToList();
 		if (candidates.Count == 0) return;
 		if (sources.Count == 0) {
-			Infect(candidates[GameData.rng.Next(candidates.Count)]);
+			if (Affected.Count == 0) Expose(game, candidates[GameData.rng.Next(candidates.Count)]);
 			return;
 		}
 		foreach (var city in candidates) {
-			if (sources.Any(c => c.location.DistanceTo(city.location) <= 6))
-				Infect(city);
+			int distance = sources.Min(c => c.location.DistanceTo(city.location));
+			if (distance <= 6) Expose(game, city, distance);
 		}
 	}
 
-	private void Infect(City city) {
-		if (GameData.rng.Next(100) >= Strength) return;
+	// GCON_Plague describes the risk factors, but not their coefficients.
+	// Use BIQ strength as the baseline. Nearby small towns get less exposure.
+	internal int Risk(GameData game, City city) {
+		int risk = Math.Clamp(Strength, 0, 100);
+		if (city.residents.Count > city.owner.rules.MaximumLevel1CitySize) risk += risk / 4;
+		if (city.HasWalls()) risk += risk / 4;
+		var commerce = city.CurrentCommerceYieldRaw();
+		if (commerce.taxes + commerce.beakers + commerce.happiness >= 8) risk += risk / 4;
+		if (!city.IsCapital() && !game.GetTradeNetwork().ConnectedToCapital(city.owner, city)) risk /= 2;
+		risk = Math.Min(100, risk);
+		return city.owner.KnowsAdvance(t => t.DisablesDiseases) ? risk / 2 : risk;
+	}
+
+	internal static bool Susceptible(MapUnit unit) => unit.IsLandUnit() && !unit.unitType.isKing
+		&& !unit.unitType.isFlag && !unit.IsLoaded() && !unit.IsArmy() && !unit.IsInArmy() && (unit.unitType.capacity == 0 || unit.IsEmpty());
+
+	private void Expose(GameData game, City city, int distance = 0) {
+		// At the fringe of the local radius exposure is weaker than at the source.
+		int risk = Risk(game, city) * (8 - distance) / 8;
+		if (GameData.rng.Next(100) >= risk) {
+			Resisted.Add(city.id);
+			return;
+		}
 		Affected.Add(city.id);
 		city.RemoveRandomCitizen();
+		string disease = string.IsNullOrWhiteSpace(Name) ? Translation.Tr("Plague") : Name;
 		if (city.owner.isHuman)
 			new MsgShowTemporaryPopup(city.owner.id, Translation.TrFormat("{0} lost a citizen to {1}.",
-				city.name, string.IsNullOrWhiteSpace(Name) ? Translation.Tr("Plague") : Name), city.location).send();
+				city.name, disease), city.location).send();
+
+		// At most one further casualty. Never remove an entire transport or army.
+		var troops = city.location.unitsOnTile.Where(Susceptible).ToList();
+		if (troops.Count == 0 || GameData.rng.Next(100) >= risk / 2) return;
+		var lost = troops[GameData.rng.Next(troops.Count)];
+		game.RemoveUnit(lost);
+		if (lost.owner.isHuman)
+			new MsgShowTemporaryPopup(lost.owner.id, Translation.TrFormat("{0} lost {1} to {2}.",
+				city.name, Translation.Tr(lost.unitType.name), disease), city.location).send();
 	}
 }

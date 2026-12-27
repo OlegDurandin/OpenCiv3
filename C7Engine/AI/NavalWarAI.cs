@@ -191,6 +191,7 @@ internal sealed partial class NavalWarAI {
 			? player.units.Any(u => u.unitType.amphibious && !assigned.Contains(u) && LandWarAI.CanMobilize(u))
 			: cargo.All(u => u.unitType.amphibious);
 		foreach (Tile city in targets.OrderByDescending(t => t.cityAtTile.id == player.campaign?.Objective)
+			.ThenByDescending(t => ScenarioAI.RelicObjective(player, t))
 			.ThenBy(t => ship.location.DistanceTo(t))) {
 			bool local = ship.location.IsLand() ? city.continent == ship.location.continent
 				: ports.Count > 0 && ports.All(p => p.continent == city.continent);
@@ -209,7 +210,7 @@ internal sealed partial class NavalWarAI {
 					stations.TryAdd(water, (beach, city));
 				}
 			}
-			if (city.cityAtTile.id == player.campaign?.Objective) {
+			if (city.cityAtTile.id == player.campaign?.Objective || ScenarioAI.RelicObjective(player, city)) {
 				if (Route(ship, stations.Keys.ToHashSet()) is TilePath priority) {
 					return (priority, stations[priority.destination].beach, city);
 				}

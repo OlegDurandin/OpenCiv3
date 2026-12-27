@@ -679,6 +679,8 @@ namespace C7Engine {
 
 			// Resolve coordinated orders before giving the remaining units individual jobs.
 			var assigned = await LandWarAI.Execute(player);
+			await ScenarioAI.UseCaptives(player, assigned);
+			await ScenarioAI.CollectFlags(player, EngineStorage.gameData, assigned);
 			await CampaignAI.Muster(player, assigned);
 			await NavalWarAI.Execute(player, assigned);
 			if (useAiPlanning) {
@@ -704,6 +706,10 @@ namespace C7Engine {
 					if (VictoryLocationAI.Deliver(unit, EngineStorage.gameData) is { } delivery) {
 						unit.Wake();
 						unit.currentAI = delivery;
+					} else if (unit.flagOrigin != null) {
+						// Wait for a crossing or a safe route instead of losing the cargo in combat.
+						AssignForTurn(unit, assigned);
+						continue;
 					}
 				}
 

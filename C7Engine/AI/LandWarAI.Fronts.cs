@@ -34,6 +34,7 @@ internal sealed partial class LandWarAI {
 		var fronts = ScoutFronts(attackers)
 			.OrderByDescending(f => f.City.cityAtTile.id == player.campaign?.Objective)
 			.ThenByDescending(f => f.CanBreak)
+			.ThenByDescending(f => ScenarioAI.RelicObjective(player, f.City))
 			.ThenBy(f => f.Distance + f.Strength / 6 - (AlliedSiege(f.City) ? 2 : 0))
 			.ThenBy(f => f.City.XCoordinate).ThenBy(f => f.City.YCoordinate).ToList();
 

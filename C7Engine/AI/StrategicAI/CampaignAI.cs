@@ -254,6 +254,9 @@ internal static class CampaignAI {
 						&& t.Resource is { Category: ResourceCategory.STRATEGIC } r && us.KnowsAboutResource(r)
 						&& !game.GetTradeNetwork().CapitalHasAccess(us, r) && EconomicAI.UnlocksProduction(us, r, game)))
 					value += 6;
+				// A guarded relic should follow the army, not lead the assault.
+				if (ScenarioAI.RelicObjective(us, target.location))
+					value += 18;
 				// Favor visible population centers and known capitals, while
 				// retaining the diplomatic, strength and route checks.
 				if (militaryVictory && us.tileKnowledge.isActiveTile(target.location))

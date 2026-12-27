@@ -26,7 +26,9 @@ internal sealed partial class NavalWarAI {
 		if (goals.Count == 0) return;
 		foreach (var escort in player.units.Where(u => !u.IsLoaded() && !assigned.Contains(u)
 				&& u.flagOrigin != null && !u.unitType.isFlag && u.CanDefendOnLand()).ToList()) {
-			if (goals.Any(t => t.continent == escort.location.continent)) continue;
+			// A previous pickup may already have taken several escorts from this port.
+			if (assigned.Contains(escort) || escort.IsLoaded() || escort.flagOrigin == null
+					|| goals.Any(t => t.continent == escort.location.continent)) continue;
 			// Reserve the escort even when no charted crossing is open yet.
 			Assign(escort);
 			await CollectTreasure(escort, transports, goals);
@@ -54,7 +56,16 @@ internal sealed partial class NavalWarAI {
 				if (escort.location == dock && ship.location == dock && escort.movementPoints.canMove
 						&& escort.GetTransportsToBoard(dock).Contains(ship)) {
 					escort.BoardTransport(ship);
-					await ReturnTreasure(ship, [escort], goals);
+					var cargo = new List<MapUnit> { escort };
+					foreach (var other in dock.unitsOnTile.Where(u => u.owner == player && !assigned.Contains(u)
+							&& !u.IsLoaded() && u.flagOrigin != null && !u.unitType.isFlag && u.movementPoints.canMove).ToList()) {
+						if (ship.IsFull()) break;
+						if (!other.GetTransportsToBoard(dock).Contains(ship)) continue;
+						Assign(other);
+						other.BoardTransport(ship);
+						cargo.Add(other);
+					}
+					await ReturnTreasure(ship, cargo, goals);
 				}
 				return;
 			}

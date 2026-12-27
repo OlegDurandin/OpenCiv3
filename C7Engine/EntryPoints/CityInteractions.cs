@@ -58,7 +58,7 @@ namespace C7Engine {
 		public static void CaptureCity(Player warmonger, City city) {
 			GameData gameData = EngineStorage.gameData;
 			Player previousOwner = city.owner;
-			if (previousOwner == warmonger) {
+			if (city.location.cityAtTile != city || previousOwner == warmonger) {
 				return;
 			}
 
@@ -72,6 +72,9 @@ namespace C7Engine {
 
 			// TODO: capture non-combat units instead of disbanding them (see DestroyCity).
 			city.location.DisbandNonDefendingUnits(previousOwner);
+			// Losing the last king can eliminate the defending civilization
+			// and destroy its cities synchronously while removing the garrison.
+			if (city.location.cityAtTile != city) return;
 
 			// Capturing doesn't cost citizens (it did in Civ2); a size 1 city
 			// without culture is destroyed before it gets here, see
@@ -102,7 +105,7 @@ namespace C7Engine {
 		public static void FlipCity(City city, Player newOwner) {
 			GameData gameData = EngineStorage.gameData;
 			Player previousOwner = city.owner;
-			if (previousOwner == newOwner) {
+			if (city.location.cityAtTile != city || previousOwner == newOwner) {
 				return;
 			}
 
@@ -113,6 +116,7 @@ namespace C7Engine {
 				}
 			}
 
+			if (city.location.cityAtTile != city) return;
 			string cityName = city.name;
 			Tile location = city.location;
 			TransferCity(city, newOwner);
@@ -132,7 +136,7 @@ namespace C7Engine {
 		public static void TradeCity(City city, Player newOwner) {
 			GameData gameData = EngineStorage.gameData;
 			Player previousOwner = city.owner;
-			if (previousOwner == newOwner || city.IsCapital()) {
+			if (city.location.cityAtTile != city || previousOwner == newOwner || city.IsCapital()) {
 				return;
 			}
 			List<MapUnit> units = city.location.unitsOnTile.Where(u => u.owner == previousOwner).ToList();
@@ -277,12 +281,15 @@ namespace C7Engine {
 		public static void DestroyCity(int X, int Y) {
 			GameData gameData = EngineStorage.gameData;
 			Tile tile = gameData.map.tileAt(X, Y);
-			Player owner = tile.cityAtTile.owner;
+			City original = tile.cityAtTile;
+			if (original == null) return;
+			Player owner = original.owner;
 
 			// TODO: this will get removed eventually, since we will be capturing non-combat units,
 			// plus, it doesn't what it says, if the city is abandoned for example, ALL units are removed.
 			// I am leaving it as it is for the moment.
 			tile.DisbandNonDefendingUnits(owner);
+			if (tile.cityAtTile != original) return;
 
 			tile.cityAtTile.RemoveAllCitizens();
 			tile.cityAtTile.owner.cities.Remove(tile.cityAtTile);
