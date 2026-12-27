@@ -117,7 +117,7 @@ public partial class Diplomacy : CenterContainer {
 			initial.AddThemeColorOverride("font_color", new Color("fff5d8"));
 			paper.AddChild(initial);
 			var name = new Label {
-				Text = TrName(player.civilization.leader), AutowrapMode = TextServer.AutowrapMode.WordSmart,
+				Text = LeaderWithTitle(player.civilization), AutowrapMode = TextServer.AutowrapMode.WordSmart,
 				Position = new(8, 151), Size = new(184, 70), HorizontalAlignment = HorizontalAlignment.Center,
 			};
 			name.AddThemeFontSizeOverride("font_size", 19);

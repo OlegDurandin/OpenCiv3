@@ -177,7 +177,7 @@ public partial class Game {
 			new InformationPopup(
 				controller.id,
 				Tr("Science Advisor"),
-				Tr("Sir, out Prophets need guidance. What shall we research?"),
+				TrFormat("{0}, our wise men need guidance. What shall we research?", RulerTitleOf(controller)),
 				Advisor.Science,
 				Mood.Sad,
 				350
@@ -471,10 +471,10 @@ public partial class Game {
 		var winningMood = Mood.Happy;
 
 		var losingMessage = TrFormat(
-			"Terrible news, Sir!\n" +
+			"Terrible news, {3}!\n" +
 			"The evil {0} have stolen [i]{1} gold[/i] from {2} and burned it to the ground!\n" +
 			"They should pay dearly for this atrocity!",
-			TrAdjective(attacker.civilization), msg.goldTaken, msg.city.name);
+			TrAdjective(attacker.civilization), msg.goldTaken, msg.city.name, RulerTitleOf(controller));
 
 		var losingMood = Mood.Angry;
 
@@ -501,10 +501,10 @@ public partial class Game {
 				new InformationPopup(
 					controller.id,
 					Tr("Military Advisor"),
-					TrFormat("Terrible news, Sir!\n" +
+					TrFormat("Terrible news, {3}!\n" +
 						"The evil {0} have captured {1} and stole [i]{2} gold[/i] from its vaults!\n" +
 						"They should pay dearly for this atrocity!",
-						TrAdjective(attacker.civilization), msg.city.name, msg.goldTaken),
+						TrAdjective(attacker.civilization), msg.city.name, msg.goldTaken, RulerTitleOf(controller)),
 					Advisor.Military,
 					Mood.Angry,
 					350
@@ -803,7 +803,7 @@ public partial class Game {
 
 			var currentTurn = data.turn;
 
-			message = TrFormat("Sir, this will cause war with the {0} people.\nAre you sure?", TrAdjective(opponent.civilization));
+			message = TrFormat("{1}, this will cause war with the {0} people.\nAre you sure?", TrAdjective(opponent.civilization), RulerTitleOf(aggressor));
 
 			yesAction = () => {
 				aggressor.DeclareWarOn(opponent, currentTurn);
@@ -987,7 +987,7 @@ public partial class Game {
 			new InformationPopup(
 				controller.id,
 				Tr("Domestic Advisor"),
-				Tr("Sir! We are already undergoing a revolt..!\n\nDid you take your medication?"),
+				TrFormat("{0}! We are already undergoing a revolt..!\n\nDid you take your medication?", RulerTitleOf(controller)),
 				Advisor.Domestic,
 				Mood.Angry,
 				350

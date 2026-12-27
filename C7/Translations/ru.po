@@ -194,8 +194,8 @@ msgid "Science Advisor"
 msgstr "Научный советник"
 
 #: res://Game_EmitMessages.cs
-msgid "Sir, out Prophets need guidance. What shall we research?"
-msgstr "Повелитель, нашим мудрецам нужны указания. Что нам исследовать?"
+msgid "{0}, our wise men need guidance. What shall we research?"
+msgstr "{0}, нашим мудрецам нужны указания. Что нам исследовать?"
 
 #: res://Game_EmitMessages.cs
 #: res://UIElements/Popups/ConfirmationPopup.cs
@@ -311,11 +311,11 @@ msgstr ""
 
 #: res://Game_EmitMessages.cs
 msgid ""
-"Terrible news, Sir!\n"
+"Terrible news, {3}!\n"
 "The evil {0} have stolen [i]{1} gold[/i] from {2} and burned it to the ground!\n"
 "They should pay dearly for this atrocity!"
 msgstr ""
-"Ужасные новости, повелитель!\n"
+"{3}, ужасные новости!\n"
 "Коварный {0} враг похитил [i]{1} зол.[/i] из города {2} и сжег его дотла!\n"
 "Они дорого заплатят за это злодеяние!"
 
@@ -334,10 +334,10 @@ msgstr "Нет. Вы правы, пожалуй, стоит еще подума�
 
 #: res://Game_EmitMessages.cs
 msgid ""
-"Sir, this will cause war with the {0} people.\n"
+"{1}, this will cause war with the {0} people.\n"
 "Are you sure?"
 msgstr ""
-"Повелитель, это приведет к войне: {0} народ станет нашим врагом.\n"
+"{1}, это приведет к войне: {0} народ станет нашим врагом.\n"
 "Вы уверены?"
 
 #: res://Game_EmitMessages.cs
@@ -397,11 +397,11 @@ msgstr "Выберите транспорт для юнита «{0}»."
 
 #: res://Game_EmitMessages.cs
 msgid ""
-"Sir! We are already undergoing a revolt..!\n"
+"{0}! We are already undergoing a revolt..!\n"
 "\n"
 "Did you take your medication?"
 msgstr ""
-"Повелитель! У нас уже идет революция!\n"
+"{0}! У нас уже идет революция!\n"
 "\n"
 "Вы не забыли принять лекарство?"
 
@@ -2274,11 +2274,11 @@ msgstr "Золотой век ({0}) – "
 
 #: res://Game_EmitMessages.cs
 msgid ""
-"Terrible news, Sir!\n"
+"Terrible news, {3}!\n"
 "The evil {0} have captured {1} and stole [i]{2} gold[/i] from its vaults!\n"
 "They should pay dearly for this atrocity!"
 msgstr ""
-"Ужасные новости, господин!\n"
+"{3}, ужасные новости!\n"
 "Подлый {0} враг захватил город {1} и похитил из его казны [i]{2} зол.[/i]!\n"
 "Они дорого заплатят за это злодеяние!"
 
@@ -3851,3 +3851,9 @@ msgstr "Стоп автомату рядом с врагом"
 
 msgid "Culturally Linked Starts"
 msgstr "Старт по культурам"
+
+msgid "Sir"
+msgstr "Повелитель"
+
+msgid "{0} {1}"
+msgstr "{0} {1}"

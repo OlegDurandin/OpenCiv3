@@ -34,7 +34,7 @@ public partial class ProposalScreen : TextureRect {
 	private void CreateUI(GameData data) {
 		Player ai = proposal.aiPlayer;
 		Player human = proposal.humanPlayer;
-		string leader = TrName(ai.civilization.leader);
+		string leader = LeaderWithTitle(ai.civilization);
 		diplomacy.AddPortrait(this, ai, human, data);
 		AddText(this, Diplomacy.CivNameWithAttitude(ai, human, data), new Rect2(304, 330, 424, 19), Ink, HorizontalAlignment.Center);
 		string greeting = proposal.greeting != null ? Tr(proposal.greeting)

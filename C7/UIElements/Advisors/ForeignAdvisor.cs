@@ -312,8 +312,8 @@ public partial class ForeignAdvisor : Control {
 			head.Position = headTopLeft;
 			head.Size = new Vector2(headSize, headSize);
 			head.TooltipText = civ.id == _selected
-				? TrName(civ.civilization.leader) + "\n" + Localization.Tr("Click again to talk.")
-				: TrName(civ.civilization.leader);
+				? LeaderWithTitle(civ.civilization) + "\n" + Localization.Tr("Click again to talk.")
+				: LeaderWithTitle(civ.civilization);
 			ID id = civ.id;
 			head.Pressed += () => {
 				if (_selected == id) {
@@ -441,7 +441,7 @@ public partial class ForeignAdvisor : Control {
 	}
 
 	private static IEnumerable<string> DetailLines(GameData gameData, Player viewer, Player civ) {
-		yield return TrFormat("Leader: {0}", TrName(civ.civilization.leader));
+		yield return TrFormat("Leader: {0}", LeaderWithTitle(civ.civilization));
 		int knownBreaches = Reputation.KnownBreaches(civ, viewer);
 		if (knownBreaches > 0) {
 			yield return TrPlural("They have broken their word {0} time.", "They have broken their word {0} times.", knownBreaches);
