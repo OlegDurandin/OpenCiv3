@@ -691,7 +691,7 @@ namespace C7Engine {
 			score += 9 * (taxes + science + shields) - 4 * upkeep;
 			// Value savings in the rest of the empire once, without the
 			// host's specialization bonus or an unlimited large-map bonus.
-			if (building.IsActiveCorruptionWonder(player)) {
+			if (building.AffectsEmpireCorruption()) {
 				const int maxSavings = 10;
 				var gains = city.CorruptionSavingsElsewhere(building, maxSavings);
 				score += 9 * Math.Min(maxSavings, gains.taxes + gains.science + gains.shields);
