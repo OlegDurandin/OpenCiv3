@@ -29,6 +29,17 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 		this.fixture = fixture;
 	}
 
+	[Fact]
+	public void EveryLuaEnumHasAnAotRootForIos() {
+		// MoonSharp needs each enum array at startup, even for types not used in saves.
+		var converters = SaveJsonContext.CreateOptions().Converters;
+		var missing = typeof(Player).Assembly.GetTypes()
+			.Where(t => t.Namespace == "C7GameData" && t.IsEnum && (t.IsPublic || t.IsNestedPublic))
+			.Where(t => !converters.Any(c => c.CanConvert(t)))
+			.Select(t => t.FullName);
+		Assert.Empty(missing);
+	}
+
 	[Theory]
 	[InlineData("inflows.result.wealth.commerce")]
 	[InlineData("inflows.result.обогащение.commerce")]

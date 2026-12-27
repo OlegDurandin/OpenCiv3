@@ -58,6 +58,7 @@ internal partial class SaveJsonContext : JsonSerializerContext {
 		Add<AnimationEnding>();
 		Add<Attitude.Band>();
 		Add<BarbarianActivity>();
+		Add<BuildingSales.Refusal>();
 		Add<City.Mood>();
 		Add<CityResident.Mood>();
 		Add<Civilization.Trait>();
@@ -67,6 +68,7 @@ internal partial class SaveJsonContext : JsonSerializerContext {
 		Add<DealDetails>();
 		Add<DealSubType>();
 		Add<DealType>();
+		Add<Demographics.Measure>();
 		Add<DiplomacyText.Role>();
 		Add<Espionage.Agent>();
 		Add<Espionage.Mission>();
