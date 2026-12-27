@@ -71,6 +71,7 @@ public partial class TradingTree : Tree {
 		}
 		AddSection(root, "maps", Tr("Maps"), maps);
 		AddSection(root, "contacts", Tr("Communications"), items.contacts.Select(TradeItems.Key));
+		FitRows(this, 44);
 
 		RefreshUiForOffer();
 	}
@@ -115,6 +116,16 @@ public partial class TradingTree : Tree {
 		foreach (string key in list) {
 			AddItem(header, key);
 		}
+	}
+
+	// Rows for a finger. The offers' box is only 100 high, so its rows are lower.
+	internal static void FitRows(Tree tree, int height) {
+		if (!TouchUI.Enabled) return;
+		void Fit(TreeItem item) {
+			item.CustomMinimumHeight = height;
+			foreach (TreeItem child in item.GetChildren()) Fit(child);
+		}
+		foreach (TreeItem item in tree.GetRoot().GetChildren()) Fit(item);
 	}
 
 	public void HandleClicks(TradingTree other, Action offerUpdated) {
@@ -216,7 +227,6 @@ public partial class TradingTree : Tree {
 		tree.AddThemeColorOverride("parent_hl_line_color", transparent);
 		tree.AddThemeColorOverride("relationship_line_color", transparent);
 		tree.AddThemeColorOverride("guide_color", transparent);
-		// Keep the two offer columns and both inventories compact on iPad.
-		tree.AddThemeConstantOverride("v_separation", TouchUI.Enabled ? 2 : 1);
+		tree.AddThemeConstantOverride("v_separation", 1);
 	}
 }

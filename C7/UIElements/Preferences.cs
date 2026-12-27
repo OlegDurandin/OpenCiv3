@@ -48,6 +48,7 @@ public partial class Preferences : Control {
 	private AudioManager _audioManager;
 	internal event Action<bool> BatterySaverChanged;
 	private Label deviceInfo;
+	private VBoxContainer moreSwitches;
 
 	public override void _Ready() {
 		_audioManager = GlobalAudio.manager;
@@ -97,9 +98,15 @@ public partial class Preferences : Control {
 
 	// The rest of Civ3's switches, in the free columns.
 	private void SetupSwitches() {
-		var game = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
-		game.AddThemeConstantOverride("separation", TouchUI.Enabled ? 0 : 8);
-		promptForResearch.GetParent().GetParent().AddChild(game);
+		VBoxContainer Column() {
+			var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
+			column.AddThemeConstantOverride("separation", TouchUI.Enabled ? 0 : 8);
+			promptForResearch.GetParent().GetParent().AddChild(column);
+			return column;
+		}
+		var game = Column();
+		// The unit switches that would push the volumes off a small screen.
+		moreSwitches = Column();
 		void Add(Control parent, string text, PreferencesSettings.Switch setting) {
 			var toggle = new Civ3Checkbox { Text = text, FontSize = 11 };
 			parent.AddChild(toggle);
@@ -110,6 +117,7 @@ public partial class Preferences : Control {
 		Add(game, "Always wait at end of turn", PreferencesSettings.WaitAtEndOfTurn);
 		Add(game, "Show wonder initiation messages", PreferencesSettings.WonderStarts);
 		Add(game, "Warn about civil disorder", PreferencesSettings.DisorderWarnings);
+		Add(game, "Always renegotiate deals", PreferencesSettings.RenegotiateDeals);
 		// The names are too long for three columns.
 		var units = advancedUnitButtons.GetParent<GridContainer>();
 		units.Columns = 2;
@@ -127,6 +135,9 @@ public partial class Preferences : Control {
 		Add(units, "Animate our automated moves", PreferencesSettings.AnimateAutomated);
 		Add(units, "Animate moves of friends", PreferencesSettings.AnimateFriends);
 		Add(units, "Animate moves of enemies", PreferencesSettings.AnimateEnemies);
+		Add(moreSwitches, "Show team color discs", PreferencesSettings.TeamDiscs);
+		Add(moreSwitches, "Stop automation near friends", PreferencesSettings.StopAutomationForFriends);
+		Add(moreSwitches, "Stop automation near enemies", PreferencesSettings.StopAutomationForEnemies);
 	}
 
 	private void SetupBatterySaver() {
@@ -134,9 +145,8 @@ public partial class Preferences : Control {
 			Name = "BatterySaver",
 			Text = "Battery saver (30 FPS)",
 		};
-		// Use the free column beside the language and autosave controls.
 		var grid = promptForResearch.GetParent().GetParent();
-		grid.AddChild(toggle);
+		moreSwitches.AddChild(toggle);
 		toggle.CustomMinimumSize = new Vector2(260, 44);
 		toggle.ButtonPressed = PreferencesSettings.GetBatterySaver();
 		toggle.Toggled += enabled => {

@@ -125,7 +125,7 @@ public partial class Diplomacy : CenterContainer {
 		parent.AddChild(scroll);
 		var answers = new VBoxContainer {
 			SizeFlagsHorizontal = SizeFlags.ExpandFill,
-			CustomMinimumSize = new Vector2(0, 116),
+			CustomMinimumSize = new Vector2(0, TouchUI.Enabled ? 132 : 116),
 			Alignment = TouchUI.Enabled ? BoxContainer.AlignmentMode.Center : BoxContainer.AlignmentMode.End,
 		};
 		answers.AddThemeConstantOverride("separation", 0);
@@ -138,6 +138,8 @@ public partial class Diplomacy : CenterContainer {
 			Text = text, Flat = true, Alignment = HorizontalAlignment.Left,
 			AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseDefaultCursorShape = CursorShape.PointingHand,
 		};
+		// The replies share the height: three get 44 units each.
+		if (TouchUI.Enabled) reply.SizeFlagsVertical = SizeFlags.ExpandFill;
 		reply.AddThemeFontSizeOverride("font_size", 14);
 		reply.AddThemeColorOverride("font_color", Colors.Black);
 		reply.AddThemeColorOverride("font_disabled_color", new Color("786e5e"));

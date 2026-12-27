@@ -248,8 +248,37 @@ public static class Trade {
 		}
 	}
 
+	// Civ3's preference "Always renegotiate deals", on by default. Players
+	// say that without it a deal keeps running until someone reopens it
+	// (CivFanatics 114518). Ours: it runs for whole terms, only if goods or
+	// gold go both ways each turn, as nothing would pay for another term of a
+	// sale for a lump sum; and a furious AI lets it end.
+	private static void ExtendDeals(GameData gameData) {
+		if (C7Settings.GetBoolOrDefault(C7Settings.Orders.SectionName, C7Settings.Orders.RenegotiateDeals, true)) return;
+		foreach (Player human in gameData.players.Where(p => p.isHuman && !p.defeated)) {
+			foreach ((ID otherId, PlayerRelationship ours) in human.playerRelationships) {
+				Player ai = gameData.players.Find(p => p.id == otherId);
+				if (ai == null || ai.isHuman || ai.defeated || ours.AtWar()
+						|| !ai.playerRelationships.TryGetValue(human.id, out var theirs)
+						|| Attitude.Of(ai, human, gameData) == Attitude.Band.Furious) {
+					continue;
+				}
+				bool Ended(MultiTurnDeal d) => d.supplyId != 0 && !Treaties.IsAgreement(d) && d.dealSubType != DealSubType.Peace
+					&& d.TurnsRemaining(gameData.turn) <= 0;
+				foreach (var shipment in ours.multiTurnDeals.Where(Ended).GroupBy(d => (d.supplyId, d.turnStartDeal)).ToList()) {
+					if (shipment.Select(d => d.dealDetails).Distinct().Count() < 2) continue;
+					foreach (MultiTurnDeal deal in shipment.Concat(theirs.multiTurnDeals.Where(d => Ended(d)
+							&& (d.supplyId, d.turnStartDeal) == shipment.Key)).ToList()) {
+						deal.Extend(gameData.turn);
+					}
+				}
+			}
+		}
+	}
+
 	// Ends deals that have run their course, on both sides.
 	public static void ExpireDeals(GameData gameData) {
+		ExtendDeals(gameData);
 		bool resourcesChanged = false;
 		foreach (Player player in gameData.players) {
 			foreach ((ID otherId, PlayerRelationship relationship) in player.playerRelationships) {

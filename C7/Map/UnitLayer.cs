@@ -12,6 +12,7 @@ public partial class UnitLayer : LooseLayer {
 	private ImageTexture unitMovementIndicators;
 	private readonly UniqueUnitSprites uniqueSprites = new();
 	private bool useDetailedUnits;
+	private bool showDiscs;
 	private readonly List<MapUnit> touchUnits = TouchUI.Enabled ? new() : null;
 
 	// The unit animations, effect animations, and cursor are all drawn as children attached to the looseView but aren't created and attached in
@@ -266,6 +267,7 @@ public partial class UnitLayer : LooseLayer {
 
 	public override void onBeginDraw(LooseView looseView, GameData gameData) {
 		useDetailedUnits = !C7Engine.C7Settings.UseStandaloneMode() && PreferencesSettings.GetDetailedUniqueUnits();
+		showDiscs = PreferencesSettings.TeamDiscs.Value;
 
 		// Reset animation instances
 		for (int n = 0; n < nextBlankAnimInst; n++) {
@@ -377,6 +379,8 @@ public partial class UnitLayer : LooseLayer {
 				drawCursor(looseView, tileCenter + animOffset);
 		}
 
+		if (showDiscs) DrawTeamDisc(looseView, unit, tileCenter + animOffset);
+
 		Vector2 barOffset = drawUnitAnimFrame(looseView, unit, appearance, tileCenter);
 
 		// TODO: Figure out how we can draw the unit's HP bar above the unit and the cursor
@@ -441,6 +445,16 @@ public partial class UnitLayer : LooseLayer {
 				looseView.DrawLine(lineStart + new Vector2(0, 1) / cameraZoom, lineStart + new Vector2(4, 1) / cameraZoom, Color.Color8(75, 75, 75));
 			}
 		}
+	}
+
+	// Civ3's "team color discs": an ellipse of the owner's colour at the
+	// unit's feet. Its size and shade are ours.
+	private static void DrawTeamDisc(LooseView looseView, MapUnit unit, Vector2 centre) {
+		Color color = TextureLoader.LoadColor(unit.GetDisplayedColor(looseView.mapView.game.controller));
+		looseView.DrawSetTransform(centre, 0, new Vector2(1, 0.5f));
+		looseView.DrawCircle(Vector2.Zero, 30, new Color(color, 0.45f));
+		looseView.DrawArc(Vector2.Zero, 30, 0, Mathf.Tau, 32, color, 3);
+		looseView.DrawSetTransform(Vector2.Zero);
 	}
 
 	// Draw smaller pixels for the hp fractions as the max hp grows

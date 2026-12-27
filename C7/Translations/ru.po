@@ -5202,3 +5202,15 @@ msgstr "Анимация ходов противников"
 
 msgid "Culturally Linked Starts"
 msgstr "Старт по культурам"
+
+msgid "Always renegotiate deals"
+msgstr "Всегда пересматривать сделки"
+
+msgid "Show team color discs"
+msgstr "Цветной круг под юнитом"
+
+msgid "Stop automation near friends"
+msgstr "Стоп автомату рядом с другом"
+
+msgid "Stop automation near enemies"
+msgstr "Стоп автомату рядом с врагом"

@@ -39,6 +39,7 @@ public partial class TradeOfferUi : Tree {
 			item.SetTextAlignment(0, alignment);
 			itemKeys[item] = key;
 		}
+		TradingTree.FitRows(this, 33);
 
 		RefreshUiForOffer();
 	}

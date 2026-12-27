@@ -1,4 +1,5 @@
 using System.Linq;
+using C7Engine;
 
 namespace C7GameData;
 
@@ -49,6 +50,20 @@ public partial class MapUnit {
 			foreach (MapUnit u in t.unitsOnTile.Where(WakesSentry).ToList()) {
 				u.Wake();
 			}
+			foreach (MapUnit u in t.unitsOnTile.Where(StopsAutomationOf).ToList()) {
+				u.StopAutomation();
+			}
 		}
+	}
+
+	// Civ3's preferences "Cancel automation when an ally / an enemy
+	// approaches": the player's automated unit asks for orders again. Any
+	// nation we aren't at war with counts as the first (ours).
+	private bool StopsAutomationOf(MapUnit unit) {
+		if (!unit.isAutomated || !unit.owner.isHuman || unit.owner == owner || !IsVisibleTo(unit.owner)) {
+			return false;
+		}
+		return C7Settings.GetBoolOrDefault(C7Settings.Orders.SectionName,
+			PlayerRelationship.AtWar(unit.owner, owner) ? C7Settings.Orders.StopAutomationForEnemies : C7Settings.Orders.StopAutomationForFriends, false);
 	}
 }

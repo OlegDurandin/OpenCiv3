@@ -68,6 +68,15 @@ namespace C7Engine {
 			public const string PreserveRandomSeed = nameof(PreserveRandomSeed);
 		}
 
+		// The user's preferences the engine itself follows. The client's
+		// Preferences screen writes them.
+		public static class Orders {
+			public const string SectionName = "Preferences";
+			public const string RenegotiateDeals = nameof(RenegotiateDeals);
+			public const string StopAutomationForFriends = nameof(StopAutomationForFriends);
+			public const string StopAutomationForEnemies = nameof(StopAutomationForEnemies);
+		}
+
 		public static void LoadSettings() {
 			try {
 				settings = Util.GetFileIniDataParser().ReadFile(SettingsFilePath);

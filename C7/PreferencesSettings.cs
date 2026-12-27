@@ -52,6 +52,11 @@ public static class PreferencesSettings {
 	public static readonly Switch AnimateFriends = new(nameof(AnimateFriends), showOthers);
 	public static readonly Switch AnimateEnemies = new(nameof(AnimateEnemies), showOthers);
 	public static readonly Switch RepeatUnits = new(nameof(RepeatUnits), false);
+	public static readonly Switch TeamDiscs = new(nameof(TeamDiscs), false);
+	// The engine follows these.
+	public static readonly Switch RenegotiateDeals = new(C7Settings.Orders.RenegotiateDeals, true);
+	public static readonly Switch StopAutomationForFriends = new(C7Settings.Orders.StopAutomationForFriends, false);
+	public static readonly Switch StopAutomationForEnemies = new(C7Settings.Orders.StopAutomationForEnemies, false);
 
 	public static bool GetBatterySaver() => C7Settings.GetBoolOrDefault(SectionName, BatterySaver, true);
 

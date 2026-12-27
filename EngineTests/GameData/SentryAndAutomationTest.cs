@@ -80,6 +80,30 @@ public class SentryAndAutomationTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(MapUnit.AutomationMode.None, unit.automation);
 	}
 
+	[Theory]
+	[InlineData(false, false)]
+	[InlineData(true, false)]
+	[InlineData(false, true)]
+	[InlineData(true, true)]
+	public async Task AnApproachingUnitStopsAutomationOnlyIfAskedTo(bool on, bool war) {
+		if (war) {
+			human.DeclareWarOn(other, gameData.turn);
+		}
+		string key = PlayerRelationship.AtWar(human, other) ? C7Settings.Orders.StopAutomationForEnemies : C7Settings.Orders.StopAutomationForFriends;
+		C7Settings.SetBool(C7Settings.Orders.SectionName, key, on);
+		try {
+			MapUnit worker = Spawn(human, "Worker", post);
+			worker.isAutomated = true;
+			worker.automation = MapUnit.AutomationMode.Worker;
+			worker.WorkerJob = gameData.Terraforms.First();
+			await WalkUp(Spawn(other, "Warrior", far));
+			Assert.Equal(!on, worker.isAutomated);
+			Assert.Equal(!on, worker.IsBusy());
+		} finally {
+			C7Settings.SetBool(C7Settings.Orders.SectionName, key, false);
+		}
+	}
+
 	[Fact]
 	public void EveryUnitCanStandSentry() {
 		Assert.All(gameData.unitPrototypes, p => Assert.Contains(UnitAction.Sentry, p.actions));
