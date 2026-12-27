@@ -34,6 +34,34 @@ internal sealed partial class LandWarAI {
 		return via == null || via == path.PeekNext() ? path : new TilePath(city, new([via, city]));
 	}
 
+	private static bool Committed(Player p, City city) =>
+		p.campaign is { Launched: true, ConsolidatingSince: null } plan
+		&& plan.Enemy == city.owner.id && plan.Objective == city.id;
+
+	private static bool JointObjective(Player us, City city) =>
+		Committed(us, city) && Treaties.HasAllianceAgainst(us, city.owner)
+		&& EngineStorage.gameData.GetKnownRivals(us).Any(ally => !ally.isHuman && !ally.defeated
+			&& Committed(ally, city) && PlayerRelationship.AtWar(ally, city.owner)
+			&& Treaties.AlliedAgainst(us, ally, city.owner));
+
+	// Two columns can otherwise wait forever for enough orders to take
+	// the city alone. Allow one favorable opening fight, then reassess
+	// the survivors with our own orders. Never move or spend allied units.
+	private static MapUnit SupportAssault(Player us, Tile target, List<MapUnit> ready) {
+		var city = target.cityAtTile;
+		var support = target.neighbors.Values.Where(t => !t.HasCity() && us.tileKnowledge.isActiveTile(t))
+			.SelectMany(t => t.unitsOnTile).Where(u => u.owner != us && !u.owner.isHuman
+				&& u.IsVisibleTo(us) && !u.IsLoaded() && u.IsLandUnit() && u.CanAttack()
+				&& !u.unitType.immobile && u.flagOrigin == null && !Wounded(u)
+				&& Committed(u.owner, city) && PlayerRelationship.AtWar(u.owner, city.owner)
+				&& Treaties.AlliedAgainst(us, u.owner, city.owner)).ToList();
+		if (support.Count == 0) return null;
+		int orders = ready.Sum(AttackOrders) + support.Count;
+		double strength = ready.Sum(Attack) + support.Sum(Attack);
+		return ready.FirstOrDefault(u => CanPressAttack(us, target, u, orders, strength)
+			&& u.PreviewAttack(target)?.WinChance >= 0.65);
+	}
+
 	// Give an occupied objective a short window to gather the second
 	// wave. City relief, threatened posts and interceptions take priority.
 	private async Task Consolidate() {

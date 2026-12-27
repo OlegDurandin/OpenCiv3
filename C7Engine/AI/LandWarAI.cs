@@ -283,6 +283,13 @@ internal sealed partial class LandWarAI {
 		// than chasing field units away from the expedition's objective.
 		Tile siege = player.campaign is { Launched: true, Overseas: true, FirstLandingTurn: not null } plan
 			? EngineStorage.gameData.GetPlayer(plan.Enemy)?.cities.Find(c => c.id == plan.Objective)?.location : null;
+		// Do not divert the joint column to a field skirmish just
+		// outside the objective. Home territory still takes priority.
+		if (siege == null && player.campaign is { Launched: true, Overseas: false } land
+				&& EngineStorage.gameData.GetPlayer(land.Enemy) is Player enemy
+				&& enemy.cities.Find(c => c.id == land.Objective) is City goal
+				&& JointObjective(player, goal))
+			siege = goal.location;
 		var raids = threats.Where(u => !u.location.HasCity()).GroupBy(u => u.location)
 			.OrderByDescending(g => g.Key.neighbors.Values.Any(t => t.cityAtTile?.owner == player))
 			.ThenByDescending(g => g.Key.OwningPlayer() == player).ThenByDescending(g => g.Sum(Attack))
@@ -537,6 +544,11 @@ internal sealed partial class LandWarAI {
 			// The strongest unit might be facing a river. Try the other
 			// approaches before deciding the whole column must wait.
 			var unit = ready.FirstOrDefault(u => CanPressAttack(player, target, u, orders, strength));
+			if (unit == null && siege && !attacked && JointObjective(player, target.cityAtTile)) {
+				unit = SupportAssault(player, target, ready);
+				if (unit != null)
+					EngineStorage.gameData.scenarioTrace?.Invoke(player, $"joint-strike/{target.cityAtTile.name}");
+			}
 			if (unit == null) {
 				if (siege && !attacked) await Surround(player, target, ready);
 				foreach (var reserve in ready.Where(u => u.CombatHitPoints() > 0)) {

@@ -31,7 +31,11 @@ internal static class CampaignAI {
 		// New maps can open a short-lived opportunity well before the
 		// next general review. Keep existing commitments intact.
 		bool relicReview = plan == null && us.turnsUntilPriorityReevaluation > 0;
-		if (relicReview && (game.turn % 5 != 0 || !HasRelic(us, game))) return;
+		// A normal priority cycle can be longer than the entire siege.
+		bool checkAllies = plan == null && (!relicReview || game.turn % 4 == 0)
+			&& us.playerRelationships.Values.Any(r => r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MilitaryAlliance));
+		bool onlyAllies = relicReview && (game.turn % 5 != 0 || !HasRelic(us, game));
+		if (onlyAllies && !checkAllies) return;
 		var victory = VictoryPlan.Evaluate(us, game);
 		// Avoid opening a new front near a launch or a cultural victory.
 		// Existing wars continue to receive normal combat orders.
@@ -124,6 +128,9 @@ internal static class CampaignAI {
 			}
 		}
 
+		if (checkAllies && !HasRelic(us, game) && JoinAlly(us, game)) return;
+		if (onlyAllies) return;
+
 		// Locked wars can last the entire scenario. Use a force already in
 		// position, without starting another war or resetting an existing one.
 		if (VictoryPoints.On(game) && IsInAnyWar(us, game.players)) {
@@ -147,19 +154,18 @@ internal static class CampaignAI {
 	}
 
 	internal record JointOffensive(City Target, City First, City Second) {
-		internal void Launch(int turn) {
+		internal void Launch(int turn, int? objectiveTurn = null) {
 			EngineStorage.gameData.scenarioTrace?.Invoke(First.owner,
 				$"joint-target/{Second.owner.civilization.name}/{Target.owner.civilization.name}/{Target.name}");
 			// Joining an existing offensive must not reset its deadline.
 			foreach (City muster in new[] { First, Second }) {
 				muster.owner.campaign ??= new CampaignPlan(Target.owner.id, Target.id, muster.id,
-					turn, Overseas: false, Launched: true, ObjectiveTurn: turn);
+					turn, Overseas: false, Launched: true, ObjectiveTurn: objectiveTurn ?? turn);
 			}
 		}
 	}
 
-	// Agree on a target once, at signing. Each ally must know its own way
-	// to the same city without relying on the other's map or open borders.
+	// Both partners need an independent route on their own map.
 	internal static JointOffensive JointTarget(Player a, Player b, Player enemy, bool capitalOnly = false) {
 		if (a.isHuman || b.isHuman || a.cities.Count == 0 || b.cities.Count == 0
 			|| (a.campaign != null && b.campaign != null)) {
@@ -188,6 +194,11 @@ internal static class CampaignAI {
 		City Reachable(Player p, City target) => Bases(p, target).FirstOrDefault(c =>
 			p.campaign?.Overseas == true || LandRoute(p, c.location, target));
 
+		// Each partner estimates its own arrival. A nearby town with
+		// only a garrison is a poor proxy for an army in the field.
+		var firstArmy = active == null ? Column(a) : null;
+		var secondArmy = active == null ? Column(b) : null;
+
 		var options = enemy.cities.Where(c => (!capitalOnly || c.IsCapital()) && (active == null || active.Objective == c.id)
 				&& a.tileKnowledge.isTileKnown(c.location) && b.tileKnowledge.isTileKnown(c.location))
 			.Select(c => new JointOffensive(c, Bases(a, c).FirstOrDefault(), Bases(b, c).FirstOrDefault()))
@@ -196,14 +207,77 @@ internal static class CampaignAI {
 			.ThenBy(o => o.First.location.DistanceTo(o.Target.location) + o.Second.location.DistanceTo(o.Target.location)
 				+ Math.Max(LandWarAI.AssessDefense(a, o.Target.location, null, enemy).strength,
 					LandWarAI.AssessDefense(b, o.Target.location, null, enemy).strength) / 6);
+		JointOffensive best = null;
+		int bestTime = int.MaxValue;
 		foreach (var option in options.Take(6)) {
 			City target = option.Target;
 			City first = Reachable(a, target);
 			if (first == null) continue;
 			City second = Reachable(b, target);
-			if (second != null) return new(target, first, second);
+			if (second == null) continue;
+			if (active != null || Relic(target)) return new(target, first, second);
+			int left = Arrival(a, firstArmy, target);
+			int right = Arrival(b, secondArmy, target);
+			// A blocked approach today need not cancel the agreement.
+			// Prefer a reachable target and keep the known route as fallback.
+			int time = left > ObjectiveLimit || right > ObjectiveLimit ? 4 * ObjectiveLimit
+				: 2 * Math.Max(left, right) + Math.Abs(left - right);
+			if (time >= bestTime) continue;
+			bestTime = time;
+			best = new(target, first, second);
 		}
-		return null;
+		return best;
+	}
+
+	// Only search a few nearby stacks per city. Before intervention we
+	// cannot path through a future enemy, so use the checked land route
+	// and a distance estimate until war is actually declared.
+	private static int Arrival(Player p, List<MapUnit> force, City target) {
+		var goal = target.location;
+		int best = int.MaxValue;
+		foreach (var u in force.Where(u => u.location.continent == goal.continent
+				&& u.location.DistanceTo(goal) <= LandWarAI.OffensiveRadius)
+				.OrderBy(u => u.location.DistanceTo(goal)).ThenByDescending(u => u.MaxMovementPoints()).Take(4)) {
+			int moves = Math.Max(1, u.MaxMovementPoints());
+			if (!AtWar(p, target.owner)) {
+				best = Math.Min(best, (u.location.DistanceTo(goal) + moves - 1) / moves);
+				continue;
+			}
+			var search = PathingAlgorithmChooser.Choose(u, rally: false, useLandSearch: true, knownOnly: true);
+			var path = search.PathFrom(u.location, goal, u);
+			int turns = path.PathCost(p, u.location, moves, moves, u);
+			if (turns > 0) best = Math.Min(best, turns);
+			if (best == 1) break;
+		}
+		return best;
+	}
+
+	private static List<MapUnit> Column(Player p) {
+		var guards = p.cities.Select(c => Guard(c.location, p)).ToHashSet();
+		return p.units.Where(u => !guards.Contains(u) && AssaultUnit(u)
+			&& u.CombatHitPoints() * 2 > u.CombatMaxHitPoints()).ToList();
+	}
+
+	// An alliance can outlast the first objective. Join a partner's
+	// next land operation only while it still has time to reach the city.
+	// Never renew the partner's deadline or issue orders on its behalf.
+	private static bool JoinAlly(Player us, GameData game) {
+		if (us.government.transitionType || us.cities.Count == 0) return false;
+		foreach (var ally in game.GetKnownRivals(us)) {
+			if (ally.isHuman || ally.defeated || !ally.isIncludedInGame
+					|| ally.campaign is not { Launched: true, Overseas: false, ConsolidatingSince: null } plan
+					|| game.GetPlayer(plan.Enemy) is not Player enemy || !AtWar(us, enemy) || !AtWar(ally, enemy)
+					|| !Treaties.AlliedAgainst(us, ally, enemy)) continue;
+			int start = plan.ObjectiveTurn ?? plan.Started;
+			int remaining = ObjectiveLimit - (game.turn - start);
+			if (remaining <= 0 || enemy.cities.Find(c => c.id == plan.Objective) is not City target
+					|| !us.tileKnowledge.isTileKnown(target.location)) continue;
+			if (Arrival(us, Column(us), target) > remaining
+					|| JointTarget(us, ally, enemy) is not JointOffensive joint) continue;
+			joint.Launch(game.turn, start);
+			return true;
+		}
+		return false;
 	}
 
 	// A captured capital destroys the launch pad. Both sides must independently
