@@ -19,9 +19,9 @@ public partial class Tile {
 		public readonly int baseYield = 0;
 		public int yield { get => baseYield + bonus - penalty; }
 
-		public static Yield CalculateForCity(Tile tile, int yield, YieldType type, City city, Government government = null) {
+		public static Yield CalculateForCity(Tile tile, int yield, YieldType type, City city, Government government = null, Building additional = null) {
 			var result = new Yield(tile, yield, type).ApplyTerrainImprovementModifiers(tile);
-			foreach (var building in city.ActiveBuildings(government))
+			foreach (var building in city.ActiveBuildings(government, additional))
 				building.tileModifier?.Invoke(result);
 			(government ?? city.owner.government).tileModifier?.Invoke(result);
 			return result;
@@ -87,6 +87,9 @@ public partial class Tile {
 		int yield = BaseFoodYield(player);
 		return Yield.CalculateForPlayer(this, yield, YieldType.Food, player);
 	}
+	internal int FoodWithBuilding(City city, Building additional) =>
+		Yield.CalculateForCity(this, BaseFoodYield(city.owner), YieldType.Food, city, additional: additional).yield;
+
 	public Yield FoodYield(City city) {
 		int yield = BaseFoodYield(city.owner);
 		return Yield.CalculateForCity(this, yield, YieldType.Food, city);

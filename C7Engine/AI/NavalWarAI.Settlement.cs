@@ -85,6 +85,28 @@ internal sealed partial class NavalWarAI {
 		return null;
 	}
 
+	// Trade can be shared by road, but only a local harbor feeds the town.
+	// Compare the best harvests possible with the same labor force.
+	internal static int HarborFoodBonus(City city, Building harbor) {
+		if (harbor.tileModifier == null || city.isInCivilDisorder || city.owner.government.transitionType)
+			return 0;
+		int workers = city.residents.Count(r => !r.isResisting && r.tileWorked != Tile.NONE);
+		int required = city.FoodConsumedPerTurn();
+		int deficit = required - city.CurrentFoodYield();
+		// The harvest precedes construction. After starvation the labor force
+		// and the town's food requirement will both have changed.
+		if (workers == 0 || deficit <= 0 || city.TurnsToProduce(harbor) > city.foodStored / deficit)
+			return 0;
+		var fields = city.GetWorkableTiles()
+			.Where(t => t.personWorkingTile == null || t.personWorkingTile.city == city).ToList();
+		int Harvest(Building extra) => city.location.FoodWithBuilding(city, extra) +
+			fields.Select(t => t.FoodWithBuilding(city, extra)).OrderDescending().Take(workers).Sum();
+		int before = Harvest(null);
+		if (before >= required) return 0;
+		int relief = System.Math.Min(required, Harvest(harbor)) - before;
+		return System.Math.Clamp(30 * relief, 0, 75);
+	}
+
 	// Score both ends of a potential supply line. Only use charted
 	// water, unlocked trading depths and blockades the player can see.
 	internal static int HarborBonus(City city, Building harbor, GameData game) {

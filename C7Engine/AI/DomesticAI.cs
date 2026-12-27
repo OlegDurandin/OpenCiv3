@@ -384,10 +384,11 @@ internal static class DomesticAI {
 		Tech tech = game.GetTech(player.currentlyResearchedTech);
 		int available = 10 - player.luxuryRate;
 		int bestRate = 0;
+		int minIncome = 0;
 		if (tech != null && !player.government.transitionType && player.cities.Count > 0) {
 			// Save towards a planned revolution, otherwise keep at least ten
 			// turns of runway. Break-even is safe even with an empty treasury.
-			int minIncome = ResearchIncomeFloor(player, reserve);
+			minIncome = ResearchIncomeFloor(player, reserve);
 			int bestTurns = int.MaxValue;
 			int bestIncome = int.MinValue;
 			for (int rate = Math.Min(available, player.maxScienceRate); rate >= 0; rate--) {
@@ -418,7 +419,7 @@ internal static class DomesticAI {
 		player.scienceRate = bestRate;
 		player.taxRate = available - bestRate;
 		if (bestRate == 0 && !player.government.transitionType && !player.isHuman)
-			AssignEmergencySpecialists(player, game, tech != null);
+			AssignEmergencySpecialists(player, game, tech != null, minIncome);
 		if (player.luxuryRate > 0)
 			foreach (var city in player.cities)
 				city.RecalculateCitizenMoods(game);
@@ -480,8 +481,8 @@ internal static class DomesticAI {
 	}
 
 	// At maximum taxes try to avert a forced sale or disbandment. Otherwise
-	// a scientist can keep research going at no net cost.
-	private static void AssignEmergencySpecialists(Player player, GameData game, bool researching) {
+	// a scientist can keep research going within the planned budget.
+	private static void AssignEmergencySpecialists(Player player, GameData game, bool researching, int minIncome = 0) {
 		var flows = player.AggregateFlows();
 		int shortfall = -player.gold - flows.Netflows();
 		var options = player.GetKnownSpecialists(game);
@@ -489,8 +490,12 @@ internal static class DomesticAI {
 			return;
 		if (researching && flows.beakers == 0) {
 			var scientist = options.Where(t => t.Research > 0).MaxBy(t => t.Research);
-			if (scientist != null)
-				TryAssignScientist(player, game, scientist);
+			if (scientist == null || TryAssignScientist(player, game, scientist, 0)) return;
+			// A slider step can cost more than one collector. Only spend a
+			// recurring surplus after protecting payroll and the revolution fund.
+			int spare = flows.Netflows() - Math.Max(0, minIncome);
+			if (spare > 0)
+				TryAssignScientist(player, game, scientist, spare);
 		}
 	}
 
@@ -578,15 +583,18 @@ internal static class DomesticAI {
 			if (collector == null)
 				return false;
 			foreach (var city in player.cities.OrderByDescending(c => c.corruption)) {
-				if (city.Governor != GovernorFocus.Manual || city.isInCivilDisorder || city.FoodGrowthPerTurn() < 0)
+				if (city.Governor != GovernorFocus.Manual || city.isInCivilDisorder)
 					continue;
+				// A hungry town can change an existing specialist's job without
+				// losing another meal. Never deepen an existing shortage.
+				int foodFloor = Math.Min(0, city.FoodGrowthPerTurn());
 				int shields = city.CurrentProductionYield().useful;
 				foreach (var resident in city.residents.Where(r => !r.isResisting && r.citizenType != collector)
 						.OrderBy(r => r.tileWorked == Tile.NONE ? 0 : r.tileWorked.CommerceYield(city).yield)) {
 					int taxes = city.CurrentCommerceYield().taxes;
 					Assign(resident, collector);
 					int gain = city.CurrentCommerceYield().taxes - taxes;
-					if (gain <= 0 || city.FoodGrowthPerTurn() < 0 || city.CurrentProductionYield().useful < shields
+					if (gain <= 0 || city.FoodGrowthPerTurn() < foodFloor || city.CurrentProductionYield().useful < shields
 							|| city.RecalculateCitizenMoods(game) == City.Mood.Unhappy) {
 						Undo();
 						continue;
@@ -600,7 +608,7 @@ internal static class DomesticAI {
 		}
 	}
 
-	private static void TryAssignScientist(Player player, GameData game, CitizenType specialist) {
+	private static bool TryAssignScientist(Player player, GameData game, CitizenType specialist, int spare) {
 		var plan = new SpecialistPlan(game);
 		foreach (var city in player.cities.OrderByDescending(c => c.corruption)) {
 			int surplus = city.FoodGrowthPerTurn();
@@ -612,16 +620,20 @@ internal static class DomesticAI {
 			int shields = city.CurrentProductionYield().useful;
 			foreach (var resident in city.residents) {
 				var tile = resident.tileWorked;
-				if (resident.isResisting || tile == Tile.NONE || tile.FoodYield(city).yield > surplus)
+				if (resident.isResisting) continue;
+				if (spare > 0) {
+					if (tile != Tile.NONE || resident.citizenType.Taxes <= 0) continue;
+				} else if (tile == Tile.NONE ? resident.citizenType.Luxuries <= 0 : tile.FoodYield(city).yield > surplus)
 					continue;
 				plan.Assign(resident, specialist);
 				int gain = city.CurrentCommerceYieldRaw().taxes - taxes;
-				if (gain >= 0 && city.CurrentProductionYield().useful >= shields
+				if (gain >= -spare && city.CurrentProductionYield().useful >= shields
 						&& city.RecalculateCitizenMoods(game) != City.Mood.Unhappy)
-					return;
+					return true;
 
 				plan.Undo();
 			}
 		}
+		return false;
 	}
 }

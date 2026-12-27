@@ -548,6 +548,7 @@ namespace C7GameData {
 				if (residents.Count > 1) {
 					int resister = residents.FindLastIndex(r => r.isResisting);
 					RemoveCitizenAt(resister >= 0 ? resister : residents.Count - 1);
+					gameData.scenarioTrace?.Invoke(owner, "starvation");
 				}
 				foodStored = 0;
 				return;

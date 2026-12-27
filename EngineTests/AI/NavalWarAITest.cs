@@ -146,6 +146,37 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public void IsolatedIslandValuesFoodEvenWithoutATradePartner() {
+		var city = port.cityAtTile;
+		var harbor = game.Buildings.First(b => b.allowsWaterTrade && b.tileModifier != null);
+		ai.knownTechs.Add(harbor.requiredTech.id);
+		foreach (var tile in city.GetWorkableTiles())
+			tile.Resource = Resource.NONE;
+		Assert.Equal(0, NavalWarAI.HarborBonus(city, harbor, game));
+		city.AddDefaultCitizen(game);
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+		Assert.Equal(0, NavalWarAI.HarborFoodBonus(city, harbor));
+		city.AddDefaultCitizen(game);
+		var fields = city.residents.Select(r => r.tileWorked).ToList();
+		int before = city.FoodGrowthPerTurn();
+		Assert.Equal(-1, before);
+		city.SetStoredShields(ai.ShieldCost(harbor) - 1);
+		Assert.Equal(1, city.TurnsToProduce(harbor));
+		city.foodStored = 0;
+		Assert.Equal(0, NavalWarAI.HarborFoodBonus(city, harbor));
+		city.foodStored = 1;
+		var modifier = harbor.tileModifier;
+		harbor.tileModifier = null;
+		float tradeOnly = ChooseProducible.Score(city, ai, harbor);
+		harbor.tileModifier = modifier;
+		Assert.True(ChooseProducible.Score(city, ai, harbor) > tradeOnly);
+		Assert.Equal(fields, city.residents.Select(r => r.tileWorked));
+		Assert.Equal(before, city.FoodGrowthPerTurn());
+		city.AddBuilding(harbor);
+		Assert.Equal(before + 3, city.FoodGrowthPerTurn());
+	}
+
+	[Fact]
 	public void OneConnectedPortCanSupplyTheEntireCoast() {
 		OpenIsland();
 		var colony = CityInteractions.BuildCity(beach, ai, "Colony");

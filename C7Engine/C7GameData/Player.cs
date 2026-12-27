@@ -960,7 +960,7 @@ namespace C7GameData {
 
 		// Transient settlement figures for economy diagnostics. By the end
 		// of the turn, support costs, cities and slider settings may differ.
-		internal (int Shortfall, int LuxuryRate, int Support, Government Government, int Beakers)? LastSettlement { get; private set; }
+		internal (int Shortfall, int LuxuryRate, int Support, Government Government, int Beakers, bool Researching)? LastSettlement { get; private set; }
 
 		public void DoPerTurnFinanceUpdates(GameData gameData) {
 			if (isBarbarians) {
@@ -1002,7 +1002,8 @@ namespace C7GameData {
 			// upkeep next turn, not the income already earned this turn.
 			beakers += budget.beakers;
 			int balance = gold + budget.Netflows();
-			LastSettlement = cities.Count > 0 ? (Math.Max(0, -balance), luxuryRate, budget.unitSupport, government, budget.beakers) : null;
+			LastSettlement = cities.Count > 0 ? (Math.Max(0, -balance), luxuryRate, budget.unitSupport, government,
+				budget.beakers, currentlyResearchedTech != null) : null;
 			gold = Math.Max(0, balance);
 			if (balance < 0 && gameData.DifficultyIndex >= 2) {
 				ApplyDeficitPenalty(gameData, budget);

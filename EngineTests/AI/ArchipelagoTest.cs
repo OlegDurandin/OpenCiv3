@@ -82,6 +82,11 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		var seen = new Dictionary<ID, Player>();
 		int changes = 0;
 		int cityTurns = 0, hunger = 0, disorder = 0, wealth = 0;
+		int overseas = 0, overseasHunger = 0, overseasPorts = 0, starvation = 0;
+		int scienceTurns = 0, noScience = 0;
+		game.scenarioTrace = (_, entry) => {
+			if (entry == "starvation") starvation++;
+		};
 		int factories = 0, powered = 0, dirtyTurns = 0, cleaned = 0;
 		var pollution = game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.POLLUTION);
 		HashSet<Tile> dirty = [];
@@ -230,6 +235,10 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			foreach (var p in players) {
 				if (p.LastSettlement is not { } payment) continue;
 				payments++;
+				if (payment.Researching && !payment.Government.transitionType) {
+					scienceTurns++;
+					if (payment.Beakers == 0) noScience++;
+				}
 				if (payment.Shortfall > 0) {
 					deficits++;
 					output.WriteLine($"Shortfall on turn {turn}, {p.civilization.name} under {payment.Government.name}: "
@@ -292,6 +301,11 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				if (active.Any(b => b.replacesOtherBuildings && b.productionBonus > 0
 						&& (b.requiredBuilding == null || active.Contains(b.requiredBuilding)))) powered++;
 				int surplus = city.FoodGrowthPerTurn();
+				if (city.location.continent != starts[city.owner]) {
+					overseas++;
+					if (surplus < 0) overseasHunger++;
+					if (active.Any(b => b.allowsWaterTrade)) overseasPorts++;
+				}
 				bool province = city.rankIndex >= 10 && !city.owner.government.transitionType;
 				if (city.SizeLevel() == 3) {
 					metroTurns++;
@@ -402,6 +416,9 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				+ $"{totals.support} support, {totals.research} beakers at settlement");
 		output.WriteLine($"Budget: {insolvent}/{budgets} at risk, {stalled}/{researching} with no beakers, "
 			+ $"{support} support, {maintenance} maintenance, {outputValue} allocated output, {corruption} corrupted (every ten turns)");
+		output.WriteLine($"Overseas: {overseas} city turns, {overseasHunger} food deficits, {overseasPorts} with water trade");
+		output.WriteLine($"Continuity: {starvation} citizens lost to starvation across all cities, "
+			+ $"{noScience}/{scienceTurns} research turns without beakers outside anarchy");
 		output.WriteLine($"Metropolises: {metroTurns} city turns, {metroHunger} food deficits, {metroRisk} without reserves");
 		output.WriteLine($"Shortages: {atRisk} without reserves, {insufficientTiles} without enough farmland, "
 			+ $"{withEntertainers} with entertainers (overlapping groups)");

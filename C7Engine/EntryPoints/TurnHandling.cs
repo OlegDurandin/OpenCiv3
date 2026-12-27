@@ -90,6 +90,7 @@ namespace C7Engine {
 						if (city.Governor != GovernorFocus.Manual ||
 							(!player.isHuman && !player.isBarbarians && city.RecalculateCitizenMoods(gameData) == City.Mood.Unhappy))
 							city.ReassignCitizens(gameData, manageMoods: true);
+						AI.CityTileAssignmentAI.RescueHarvest(city, gameData);
 					}
 					player.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
 					player.DoCorruptionCalculations(gameData);

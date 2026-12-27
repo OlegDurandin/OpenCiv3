@@ -563,7 +563,8 @@ namespace C7Engine {
 			float score = 0;
 
 			if (!player.isHuman && building.allowsWaterTrade && !stats.needsReinforcements)
-				score += NavalWarAI.HarborBonus(city, building, EngineStorage.gameData);
+				score += NavalWarAI.HarborBonus(city, building, EngineStorage.gameData)
+					+ NavalWarAI.HarborFoodBonus(city, building);
 
 			if (!player.isHuman && building.IsGreatWonder() && !ModernizationAI.OpensNuclearProgram(building)
 					&& !VictoryPlan.Apollo(building)) {

@@ -177,6 +177,34 @@ public static class CityTileAssignmentAI {
 		}
 	}
 
+	// Between the AI's move and settlement, a garrison, a new luxury or
+	// the end of a mood penalty can make an entertainer free to farm.
+	internal static bool RescueHarvest(City city, GameData game) {
+		if (city.owner.isHuman || city.owner.isBarbarians || city.Governor != GovernorFocus.Manual
+				|| city.residents.Count <= 1 || city.isInCivilDisorder)
+			return false;
+		var resident = city.residents.FirstOrDefault(r => !r.isResisting && r.tileWorked == Tile.NONE
+			&& r.citizenType.Luxuries > 0 && r.citizenType.Taxes == 0 && r.citizenType.Research == 0);
+		if (resident == null) return false;
+		int missing = -city.foodStored - city.FoodGrowthPerTurn();
+		if (missing <= 0) return false;
+		var original = resident.citizenType;
+		var laborer = game.citizenTypes.Find(t => t.IsDefaultCitizen);
+		if (laborer == null) return false;
+		foreach (var field in AvailableTiles(city).Where(t => t.Food >= missing)
+				.OrderByDescending(t => t.Food).ThenByDescending(t => t.Commerce)) {
+			resident.citizenType = laborer;
+			Work(resident, field.Tile);
+			if (city.RecalculateCitizenMoods(game) != City.Mood.Unhappy)
+				return true;
+			field.Tile.personWorkingTile = null;
+			resident.tileWorked = Tile.NONE;
+			resident.citizenType = original;
+			city.RecalculateCitizenMoods(game);
+		}
+		return false;
+	}
+
 	// Towns assign workers one at a time. A field in two city radii may
 	// still be occupied when the town that needs it most takes its turn.
 	internal static void ShareFoodTiles(Player player, GameData game) {
