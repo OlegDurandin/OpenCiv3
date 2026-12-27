@@ -34,6 +34,60 @@ internal sealed partial class LandWarAI {
 		}
 	}
 
+	// City garrisons have first call. Reserve a nearby relief unit for a
+	// threatened field position, or concentrate a column on a visible enemy
+	// post. Ordinary unopposed exploration stays with VictoryLocationAI.
+	private async Task SecureLocations() {
+		var game = EngineStorage.gameData;
+		if (!VictoryPoints.On(game) || game.rules.VictoryLocationPoints <= 0) return;
+		var posts = player.tileKnowledge.activeTiles.Where(t => t.IsLand() && !t.HasCity()
+				&& VictoryPoints.IsLocation(t))
+			.OrderByDescending(t => VictoryPoints.Holder(t) == player)
+			.ThenBy(t => t.XCoordinate).ThenBy(t => t.YCoordinate);
+		foreach (var post in posts.ToList()) {
+			if (post.OwningPlayer() is Player owner && Trespass.WouldTrespass(player, owner)) continue;
+			var visible = post.UnitsVisibleTo(player).Where(u => !u.IsLoaded()).ToList();
+			if (visible.Any(u => u.owner != player && !Enemy(player, u.owner))) continue;
+			bool attack = visible.Any(u => Enemy(player, u.owner) && u.CanDefendOnLand());
+			if (!attack) {
+				if (!threats.Any(u => u.location.continent == post.continent && u.location.DistanceTo(post) <= 2)) continue;
+				var guards = post.unitsOnTile.Where(u => u.owner == player && !u.IsLoaded()
+					&& u.flagOrigin == null && u.CanDefendOnLand()).OrderByDescending(u => u.DefensiveValue(null)).Take(2).ToList();
+				if (guards.Count == 0) continue;
+				foreach (var guard in guards) Hold(guard);
+				if (guards.Count == 2) continue;
+			}
+
+			var group = new List<MapUnit>();
+			var candidates = troops.Where(u => Available(u) && !Wounded(u) && u.location != post
+					&& u.location.continent == post.continent && u.location.DistanceTo(post) <= 4
+					&& (!attack || u.CanAttack() && u.CanAttackThisTurn()) && u.CanEnter(post))
+				.OrderBy(u => u.location.DistanceTo(post))
+				.ThenByDescending(u => attack ? Attack(u) : u.DefensiveValue(null)).Take(6).ToList();
+			foreach (var unit in candidates) {
+				var path = PathingAlgorithmChooser.Choose(unit, rally: false, useLandSearch: true, knownOnly: true)
+					.PathFrom(unit.location, post, unit);
+				if (path?.PathLength() is not (> 0 and <= 6)) continue;
+				var start = unit.location;
+				await March(unit, path, attack ? post : null);
+				if (unit.location == start && !(attack && start.DistanceTo(post) == 1)) continue;
+				if (!attack) {
+					Hold(unit);
+					game.scenarioTrace?.Invoke(player, $"reinforce-post/{post.XCoordinate},{post.YCoordinate}");
+					break;
+				}
+				Assign(unit);
+				group.Add(unit);
+				var defense = AssessDefense(player, post, null);
+				if (group.Count >= 4 || (group.Count >= defense.count && group.Sum(Attack) >= 1.5 * defense.strength)) break;
+			}
+			if (group.Count > 0) {
+				assaults.Add((post, group));
+				game.scenarioTrace?.Invoke(player, $"attack-post/{post.XCoordinate},{post.YCoordinate}/{group.Count}");
+			}
+		}
+	}
+
 	private async Task Advance() {
 		var attackers = troops.Where(Available).Where(u => u.CanAttack()
 			&& (u.IsArmy() || u.unitType.attack >= u.unitType.defense)).ToList();

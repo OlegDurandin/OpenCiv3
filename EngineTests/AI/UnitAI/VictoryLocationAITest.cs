@@ -117,6 +117,73 @@ public class VictoryLocationAITest : IClassFixture<SaveGameFixture>, System.IDis
 	}
 
 	[Fact]
+	public void TwoFortifiedUnitsDoNotBothLeaveThePosition() {
+		var weak = Spawn(ai, "Warrior", location);
+		var strong = Spawn(ai, "Spearman", location);
+		weak.Fortify();
+		strong.Fortify();
+		Assert.True(VictoryLocationAI.ShouldHold(strong, ai));
+		Assert.False(VictoryLocationAI.ShouldHold(weak, ai));
+	}
+
+	[Fact]
+	public void ADeliveryOnlyMarkerDoesNotAttractIdleTroops() {
+		gameData.rules.VictoryLocationPoints = 0;
+		Assert.Null(VictoryLocationAI.MaybeTake(Spawn(ai, "Swordsman", twoAway), ai));
+		Assert.False(VictoryLocationAI.ShouldHold(Spawn(ai, "Warrior", location), ai));
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task OnlyAVisibleThreatDrawsASecondGuard(bool seen) {
+		ai.EnsureRelationshipExists(human);
+		ai.DeclareWarOn(human, gameData.turn);
+		var guard = Spawn(ai, "Spearman", location);
+		var reserve = Spawn(ai, "Spearman", location.neighbors[TileDirection.WEST]);
+		var raider = Spawn(human, "Warrior", twoAway);
+		ai.tileKnowledge.activeTiles.Add(location);
+		if (seen) ai.tileKnowledge.activeTiles.Add(raider.location);
+		else ai.tileKnowledge.activeTiles.Remove(raider.location);
+		await LandWarAI.Execute(ai);
+		Assert.Same(location, guard.location);
+		Assert.Equal(seen, reserve.location == location);
+	}
+
+	private sealed class AlwaysHit : System.Random {
+		public override double NextDouble() => 0;
+	}
+
+	[Fact]
+	public async Task NearbyColumnTakesAVisibleEnemyPostAndScoresForHoldingIt() {
+		ai.EnsureRelationshipExists(human);
+		ai.DeclareWarOn(human, gameData.turn);
+		Spawn(human, "Warrior", location);
+		Spawn(human, "Warrior", location);
+		var first = Spawn(ai, "Swordsman", twoAway);
+		var second = Spawn(ai, "Swordsman", twoAway);
+		ai.tileKnowledge.activeTiles.Add(location);
+		var orders = await LandWarAI.Execute(ai);
+		Assert.Contains(first, orders);
+		Assert.Contains(second, orders);
+		Assert.Equal(1, first.location.DistanceTo(location));
+		Assert.Equal(1, second.location.DistanceTo(location));
+		first.OnBeginTurn();
+		second.OnBeginTurn();
+		var previous = C7GameData.GameData.rng;
+		try {
+			C7GameData.GameData.rng = new AlwaysHit();
+			await LandWarAI.Execute(ai);
+		} finally {
+			C7GameData.GameData.rng = previous;
+		}
+		Assert.Same(ai, VictoryPoints.Holder(location));
+		int afterCombat = ai.victoryPoints;
+		VictoryPoints.DoTurn(gameData);
+		Assert.Equal(afterCombat + gameData.rules.VictoryLocationPoints, ai.victoryPoints);
+	}
+
+	[Fact]
 	public void WithoutVictoryPointScoringLocationsMeanNothing() {
 		Start(on: false);
 		MapUnit spearman = Spawn(ai, "Spearman", location);

@@ -88,6 +88,19 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public void APassengerDoesNotScoreUntilItDisembarks() {
+		port.overlays.Add(game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
+		var ship = Spawn(ai, "Galley", port);
+		var passenger = Spawn(ai, "Warrior", port);
+		passenger.BoardTransport(ship);
+		Assert.True(passenger.IsLoaded());
+		Assert.Null(VictoryPoints.Holder(port));
+		Assert.False(VictoryLocationAI.ShouldHold(passenger, ai));
+		passenger.UnboardTransport(ship);
+		Assert.Same(ai, VictoryPoints.Holder(port));
+	}
+
+	[Fact]
 	public async Task TreasureConvoyUsesSpareSeatsAndPaysForEachEscortOnce() {
 		OpenIsland();
 		CityInteractions.BuildCity(beach, ai, "Colony");

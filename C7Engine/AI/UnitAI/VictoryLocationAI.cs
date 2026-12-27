@@ -43,11 +43,15 @@ namespace C7Engine.AI.UnitAI {
 		// Whether the unit should stay where it is to hold a victory location.
 		public static bool ShouldHold(MapUnit unit, Player player) {
 			Tile here = unit.location;
-			return VictoryPoints.On(EngineStorage.gameData)
-				&& unit.CanDefendOnLand()
-				&& VictoryPoints.IsLocation(here)
-				&& !here.unitsOnTile.Any(u => u != unit && u.owner == player && u.CanDefendOnLand()
-					&& (u.isFortified || u.currentAI is VictoryLocationAI));
+			if (!VictoryPoints.On(EngineStorage.gameData) || !VictoryPoints.IsLocation(here)
+					|| unit.IsLoaded() || !unit.CanDefendOnLand() || unit.flagOrigin != null) return false;
+			if (!ScenarioAI.ScoresForHolding(here) && !ScenarioAI.RelicObjective(player, here)) return false;
+			// Pick the same guard on every call, even if two fortified units
+			// are present. Otherwise each can assume the other will stay.
+			return here.unitsOnTile.Where(u => u.owner == player && !u.IsLoaded()
+				&& u.flagOrigin == null && u.CanDefendOnLand())
+				.OrderByDescending(u => u.DefensiveValue(null)).ThenBy(u => u.unitType.attack)
+				.FirstOrDefault() == unit;
 		}
 
 		public static VictoryLocationAI Hold(MapUnit unit) {
@@ -58,7 +62,8 @@ namespace C7Engine.AI.UnitAI {
 		// A plan to take a victory location, if there is one worth it.
 		public static VictoryLocationAI MaybeTake(MapUnit unit, Player player) {
 			GameData gameData = EngineStorage.gameData;
-			if (!VictoryPoints.On(gameData) || !unit.CanDefendOnLand() || !unit.IsLandUnit() || player.isBarbarians) {
+			if (!VictoryPoints.On(gameData) || gameData.rules.VictoryLocationPoints <= 0
+					|| unit.IsLoaded() || unit.flagOrigin != null || !unit.CanDefendOnLand() || !unit.IsLandUnit() || player.isBarbarians) {
 				return null;
 			}
 

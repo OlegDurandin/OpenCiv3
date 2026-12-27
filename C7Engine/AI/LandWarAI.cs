@@ -49,6 +49,7 @@ internal sealed partial class LandWarAI {
 		if (war) await plan.RecoverWounded();
 		await plan.DefendCities(war);
 		if (!war) return plan.assigned;
+		await plan.SecureLocations();
 		await plan.WithdrawIsolatedTroops();
 		plan.Intercept();
 		await plan.Advance();
@@ -285,6 +286,7 @@ internal sealed partial class LandWarAI {
 			.ThenBy(g => g.Key.XCoordinate).ThenBy(g => g.Key.YCoordinate);
 		foreach (var raid in raids) {
 			Tile target = raid.Key;
+			if (assaults.Any(a => a.target == target)) continue;
 			if (target.OwningPlayer() is Player owner && Trespass.WouldTrespass(player, owner)) {
 				continue;
 			}
