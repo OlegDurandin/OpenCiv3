@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.IO;
+using System.Linq;
 using C7Engine;
 using Serilog;
 
@@ -43,12 +44,24 @@ public partial class MainMenu : Node {
 		DisplayServer.WindowSetTitle((string)ProjectSettings.GetSetting("application/config/name"));
 
 		try {
+			if (OS.HasFeature("ios")) {
+				NoCiv3Options.Visible = false;
+				ButtonContainer.Visible = false;
+			}
 			ConnectButtonSignals();
 			AddLanguagePicker();
 			DisplayTitleScreen();
+			if (OS.HasFeature("ios"))
+				log.Information("Main menu ready. Scenario selection visible: {Visible}", ButtonContainer.LoadScenario.IsVisibleInTree());
 			PlayMusic();
 		} catch (Exception ex) {
 			log.Error(ex, "Could not set up the main menu");
+			if (OS.HasFeature("ios") && !ButtonContainer.IsVisibleInTree()) {
+				foreach (var child in NoCiv3Options.GetChildren().OfType<Control>())
+					child.Hide();
+				NoCiv3Options.AddChild(new Label { Text = Tr("Could not open the main menu.") + "\nOpenCiv3 / log.txt" });
+				NoCiv3Options.Show();
+			}
 		}
 	}
 
@@ -100,6 +113,8 @@ public partial class MainMenu : Node {
 	private void DisplayTitleScreen() {
 		// To pass data between scenes, putting path string in a global singleton and reading it later in createGame
 		Global = GetNode<GlobalSingleton>("/root/GlobalSingleton");
+		if (Global.StartupError != null)
+			throw new InvalidOperationException("Could not load the game rules", Global.StartupError);
 		Global.ResetLoadGameFields();
 
 		if (!OS.HasFeature("ios"))

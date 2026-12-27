@@ -13,6 +13,7 @@ using MoonSharp.Interpreter;
 ****/
 public partial class GlobalSingleton : Node {
 	public GameMode GameMode;
+	public Exception StartupError { get; private set; }
 
 	// Will have main menu file picker set this and Game.cs pass it to C7Engine.createGame
 	// which then should blank it again to prevent reloading same if going back to main menu
@@ -45,7 +46,13 @@ public partial class GlobalSingleton : Node {
 			standalone = !available || (seen && standalone);
 			C7Settings.SetBool(C7Settings.Locations.SectionName, "ipadMediaFound", available);
 		}
-		ActivateGameMode(standalone ? GamePaths.standalone : GamePaths.basic);
+		try {
+			ActivateGameMode(standalone ? GamePaths.standalone : GamePaths.basic);
+		} catch (Exception ex) when (OS.HasFeature("ios")) {
+			// LogManager starts after this autoload. Let the menu report the
+			// actual error instead of leaving an untyped Godot node behind.
+			StartupError = ex;
+		}
 	}
 
 	public override void _Ready() {
