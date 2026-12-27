@@ -66,6 +66,43 @@ public class CombatPreviewTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.Equal((1 + bonus) / (1 + bonus + defense), ours.PreviewAttack(to).WinChance.Value, 8);
 	}
 
+	// Exercise the actual battle loop. A forecast is for the first
+	// defender, including retreat, not for occupation of the square.
+	[Theory]
+	[InlineData("Warrior", false, false)]
+	[InlineData("Horseman", true, false)]
+	[InlineData("Swordsman", true, true)]
+	public async System.Threading.Tasks.Task ForecastMatchesSeededBattles(string type, bool river, bool fire) {
+		const int trials = 1024;
+		var previous = C7GameData.GameData.rng;
+		C7GameData.GameData.rng = new GameRandom(20261227);
+		try {
+			game.gameDifficulty.AttackBonusAgainstBarbarians = 0;
+			to.riverWest = river;
+			double expected = 0;
+			int wins = 0;
+			for (int i = 0; i < trials; i++) {
+				var attacker = Spawn(human, type, from);
+				var defender = Spawn(enemy, "Spearman", to);
+				defender.isFortified = fire;
+				var artillery = fire ? Spawn(enemy, "Catapult", to) : null;
+				var preview = attacker.PreviewAttack(to);
+				Assert.Same(defender, preview?.Defender);
+				expected += preview.WinChance.Value;
+				var result = await attacker.Fight(defender);
+				Assert.NotEqual(CombatResult.Impossible, result);
+				if (result.AttackerWon()) ++wins;
+				foreach (var unit in new[] { attacker, defender, artillery })
+					if (unit != null && game.mapUnits.Contains(unit)) game.RemoveUnit(unit);
+				EngineStorage.messagesToUI.Clear();
+			}
+			// Four standard deviations even at p = 0.5.
+			Assert.InRange(wins, expected - 2 * System.Math.Sqrt(trials), expected + 2 * System.Math.Sqrt(trials));
+		} finally {
+			C7GameData.GameData.rng = previous;
+		}
+	}
+
 	[Fact]
 	public void PreviewUsesAllRoundsAndDoesNotAdvanceTheGame() {
 		var attacker = Spawn(human, "Swordsman", from, 2);

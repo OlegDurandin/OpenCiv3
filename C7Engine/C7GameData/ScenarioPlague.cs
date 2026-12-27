@@ -78,8 +78,9 @@ public class ScenarioPlague {
 		int risk = Math.Clamp(Strength, 0, 100);
 		if (city.residents.Count > city.owner.rules.MaximumLevel1CitySize) risk += risk / 4;
 		if (city.HasWalls()) risk += risk / 4;
-		var commerce = city.CurrentCommerceYieldRaw();
-		if (commerce.taxes + commerce.beakers + commerce.happiness >= 8) risk += risk / 4;
+		// Exposure follows trade on worked tiles. Moving the science
+		// slider or converting taxes into beakers is not a new trade link.
+		if (city.TileCommerce(city.owner.government) >= 8) risk += risk / 4;
 		if (!city.IsCapital() && !game.GetTradeNetwork().ConnectedToCapital(city.owner, city)) risk /= 2;
 		risk = Math.Min(100, risk);
 		return city.owner.KnowsAdvance(t => t.DisablesDiseases) ? risk / 2 : risk;

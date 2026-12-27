@@ -60,6 +60,22 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void RemovingADroppedRelicReportsOneLossAndPickupReportsNone() {
+		gameData.victoryConditions.ReverseCaptureTheFlag = true;
+		gameData.rules.CaptureAnyFlag = true;
+		Unit("Worker").flags.Add(SaveUnitPrototype.Flag.FlagUnit);
+		var tile = EmptyLand();
+		gameData.SpawnUnit(rival, Unit("Worker"), tile);
+		var carrier = gameData.SpawnUnit(rival, Unit("Warrior"), tile);
+		var events = new System.Collections.Generic.List<string>();
+		gameData.scenarioTrace = (_, detail) => events.Add(detail.Split('/')[0]);
+		ScenarioFlags.Visit(gameData, carrier);
+		gameData.RemoveUnit(carrier);
+		gameData.RemoveUnit(tile.unitsOnTile.Single(u => u.unitType.isFlag));
+		Assert.Equal(new[] { "pickup", "dropped", "lost" }, events);
+	}
+
+	[Fact]
 	public async Task SpareGuardFetchesTreasureWithoutLeavingTheCapitalEmpty() {
 		var home = Found(rival, "Capital").location;
 		var site = home.neighbors.Values.First(t => t.IsLand() && t.unitsOnTile.Count == 0 && !t.HasGoodyHut());
@@ -156,6 +172,22 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		path[3].overlays.Remove(road);
 		gameData.InvalidateCachedTradeNetwork();
 		Assert.Equal(0, Risk());
+	}
+
+	[Fact]
+	public void PlagueExposureDoesNotDependOnScienceSpending() {
+		var city = Found(us, "Port");
+		var library = gameData.Buildings.First(b => b.name == "Library");
+		library.researchBonus = 2;
+		city.AddBuilding(library);
+		var plague = new ScenarioPlague { Strength = 40 };
+		us.taxRate = 10;
+		us.scienceRate = us.luxuryRate = 0;
+		int risk = plague.Risk(gameData, city);
+		us.taxRate = 0;
+		us.scienceRate = 10;
+		Assert.True(city.CurrentCommerceYieldRaw().beakers >= 8);
+		Assert.Equal(risk, plague.Risk(gameData, city));
 	}
 
 	[Fact]
