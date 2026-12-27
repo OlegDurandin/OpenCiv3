@@ -35,6 +35,12 @@ def summarize(rows):
         print(f"Gross commerce {sum(r['grossGold'] != r['baseG'] for r in rows)} differences")
     for file_id, count in Counter(r["file"] for r in losses).items():
         print(f"  Save {file_id}: {count}")
+    if "nominalMaintenance" in rows[0]:
+        # CITY records list active building costs even during a government exemption.
+        exempt = [r for r in rows if r["chargesUpkeep"] == "False"]
+        waived = sum(int(r["nominalMaintenance"]) for r in exempt)
+        print(f"Nominal maintenance: {sum(r['maintenance'] != r['nominalMaintenance'] for r in rows)} differences")
+        print(f"Exempt: {len(exempt)} cities, nominal {waived}, billed {sum(int(r['calcMaintenance']) for r in exempt)}")
     for stored, measured in [("mood", "loadedMood"), ("mood", "calcMood"), ("maintenance", "calcMaintenance")]:
         print(f"{measured}: {sum(r[stored] != r[measured] for r in rows)} differences")
     # Turn zero may have no HIST sample. Estimate only for recorded positive values.

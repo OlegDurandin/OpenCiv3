@@ -881,12 +881,12 @@ namespace C7GameData {
 		// A building's upkeep in this city: none for trade installations
 		// under Smith's Trading Company.
 		public int MaintenanceOf(Building building) {
+			if (owner.government?.ChargesBuildingUpkeep == false) return 0;
 			int cost = BaseMaintenance(building, owner.government);
 			return cost > 0 && WonderGrants(owner.government).Any(g => g.building == building) ? 0 : cost;
 		}
 
 		private int BaseMaintenance(Building building, Government government) {
-			if (!(government?.requiresMaintenance ?? government?.transitionType != true)) return 0;
 			return !IsBuildingActive(building, government) || WonderEffects.PaysMaintenanceOf(owner, building, government) ? 0 : building.maintenanceCost;
 		}
 
@@ -899,7 +899,12 @@ namespace C7GameData {
 
 		public int MaintenanceCostsRaw() => MaintenanceCostsRaw(owner.government);
 
-		internal int MaintenanceCostsRaw(Government government) {
+		internal int MaintenanceCostsRaw(Government government) =>
+			government?.ChargesBuildingUpkeep == false ? 0 : NominalMaintenance(government);
+
+		// CITY.MaintenanceGPT can retain the cost of active improvements even
+		// when the government waives the bill. The treasury uses the amount above.
+		internal int NominalMaintenance(Government government) {
 			if (constructed_buildings.Count == 0) return 0;
 			var grants = WonderGrants(government).Select(g => g.building).ToHashSet();
 			int result = 0;
@@ -912,12 +917,11 @@ namespace C7GameData {
 
 		[MoonSharpHidden]
 		public int MaintenanceCosts() {
-			int result = 0;
-			result += MaintenanceCostsRaw();
-			// maintenance lua infow
+			if (owner.government?.ChargesBuildingUpkeep == false) return 0;
+			int result = NominalMaintenance(owner.government);
 			if (this.itemBeingProduced is Inflow inflowMaintenance && inflowMaintenance.TryGetInflowYieldFunc(InflowYield.maintenance, out var maintenanceYieldFunc)) {
 				int lessMaintenance = maintenanceYieldFunc.Invoke(new ScriptContext(this.owner, this));
-				result -= lessMaintenance;
+				result = Math.Max(0, result - lessMaintenance);
 			}
 			return result;
 		}

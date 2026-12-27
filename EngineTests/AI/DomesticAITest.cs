@@ -48,17 +48,37 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void MaintenanceReliefCannotPayGoldWhenThereIsNoBill() {
+		// Use a positive yield from the fixture as a scenario maintenance discount.
+		capital.itemBeingProduced = new Inflow(new SaveInflow {
+			name = "Upkeep relief",
+			localYield = [new(InflowYield.maintenance, "inflows.result.wealth.commerce")]
+		}, fixture.behaviors);
+		Assert.True(capital.CurrentProductionYield().useful > 0);
+		Assert.Equal(0, capital.MaintenanceCostsRaw());
+		Assert.Equal(0, capital.MaintenanceCosts());
+		capital.AddBuilding(game.Buildings.Single(b => b.name == "Temple"));
+		Assert.True(capital.MaintenanceCostsRaw() > capital.MaintenanceCosts());
+		ai.government.requiresMaintenance = false;
+		Assert.Equal(0, ai.AggregateFlows().maintenance);
+	}
+
+	[Fact]
 	public void UpkeepFollowsTheGovernmentEvenDuringTransition() {
 		var temple = game.Buildings.Single(b => b.name == "Temple");
 		capital.AddBuilding(temple);
 		var original = ai.government;
 		var anarchy = game.governments.Single(g => g.transitionType);
 		Assert.True(capital.MaintenanceOf(temple) > 0);
+		Assert.Equal(temple.maintenanceCost, capital.NominalMaintenance(anarchy));
 		Assert.Equal(0, capital.MaintenanceCostsRaw(anarchy));
 		ai.government = anarchy;
 		ai.gold = 30;
 		ai.DoPerTurnFinanceUpdates(game);
 		Assert.Equal(30, ai.gold);
+		anarchy.requiresMaintenance = true;
+		ai.DoPerTurnFinanceUpdates(game);
+		Assert.Equal(30 - temple.maintenanceCost, ai.gold);
 		ai.government = original;
 		Assert.Equal(temple.maintenanceCost, ai.AggregateFlows().maintenance);
 		original.requiresMaintenance = false;

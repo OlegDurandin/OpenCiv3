@@ -20,7 +20,7 @@ public class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixture<Save
 		string folder = Environment.GetEnvironmentVariable("OC3_SAVES")
 			?? Path.Combine(QueryCiv3.Civ3Location.GetCiv3Path(), "Conquests", "Saves");
 		using var log = new StreamWriter(File.Open(output, FileMode.CreateNew, FileAccess.Write));
-		log.WriteLine("file turn owner x y rank distance connected gov grossGold gold calcGold grossShields waste calcWaste mood calcMood maintenance calcMaintenance corruption optimal power calcPower cities techs treasury strength population tiles units baseG baseS percent police lux loadedMood capital wltkd slot first palace center route capRoute human mapOCN difficultyOCN reducers centers wasteRate".Replace(' ', '\t'));
+		log.WriteLine("file turn owner x y rank distance connected gov grossGold gold calcGold grossShields waste calcWaste mood calcMood maintenance calcMaintenance corruption optimal power calcPower cities techs treasury strength population tiles units baseG baseS percent police lux loadedMood capital wltkd slot first palace center route capRoute human mapOCN difficultyOCN reducers centers wasteRate nominalMaintenance chargesUpkeep transition".Replace(' ', '\t'));
 		int number = 0;
 		var rules = QueryCiv3.Util.ReadFile(PathUtils.defaultBicPath);
 		foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
@@ -65,7 +65,8 @@ public class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixture<Save
 						r.ID, index == Array.FindIndex(raw.City, a => a.Owner == r.Owner),
 						c.ActiveBuildings().Any(b => b.isCenterOfEmpire), t.CommerceYield(c).yield, Route(t), capital == null ? -2 : Route(capital.location),
 						p.isHuman, game.map.optimalNumberOfCities, p.PersonalDifficulty(game).PercentageOfOptimalCities,
-						c.ActiveBuildings().Count(b => b.reducesCorruption), p.citiesWithCorruptionWonders.Count, c.waste }
+						c.ActiveBuildings().Count(b => b.reducesCorruption), p.citiesWithCorruptionWonders.Count, c.waste,
+						c.NominalMaintenance(p.government), p.government.ChargesBuildingUpkeep, p.government.transitionType }
 						.Select(value => Convert.ToString(value, CultureInfo.InvariantCulture))));
 				}
 			}
