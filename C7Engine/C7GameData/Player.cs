@@ -1199,6 +1199,14 @@ namespace C7GameData {
 			// trigger callback for techs that enable improvements to redraw map
 			TechImprovementCallback(this, tech);
 
+			// Research and trade can change the distance penalty immediately.
+			// An obsolete second palace also changes the optimum in every city.
+			var obsolete = gameData.Buildings.Where(b => b.renderedObsoleteBy?.id == tech.id);
+			if (tech.EnablesTradeOverSea || tech.EnablesTradeOverOcean || obsolete.Any(b => b.AffectsTradeRoutes()))
+				gameData.InvalidateCachedTradeNetwork();
+			if (citiesWithCorruptionWonders.Count > 0 && obsolete.Any(b => b.reducesCorruption || b.AffectsEmpireCorruption()))
+				DoCorruptionCalculations(gameData);
+
 			if (CanAdvanceToNextEra(gameData)) {
 				string nextEra = GetNextEraNameByIndex(EraIndex());
 				// Scientific civilizations gain a bonus advance at the start

@@ -97,6 +97,49 @@ public class CorruptionTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void AcquiringAnAdvanceRetiresASecondPalaceImmediately() {
+		Found("Capital", 0);
+		var center = Found("Second palace", 9);
+		var neighbor = Found("Frontier", 12);
+		Rule(Government.CorruptionType.Nuisance);
+		human.DoCorruptionCalculations(gameData);
+		var baseline = (center.corruption, neighbor.waste);
+		var palace = gameData.Buildings.Single(b => b.name == "Forbidden Palace");
+		var tech = gameData.techs.First(t => !t.IsFutureTech && !t.RevealsWorldMap && !human.knownTechs.Contains(t.id));
+		palace.renderedObsoleteBy = tech;
+		center.AddBuilding(palace);
+		Assert.Contains(center, human.citiesWithCorruptionWonders);
+		Assert.True(center.corruption < baseline.corruption);
+		human.AcquireTechs(gameData, [tech]);
+		Assert.DoesNotContain(center, human.citiesWithCorruptionWonders);
+		Assert.Equal(baseline, (center.corruption, neighbor.waste));
+	}
+
+	[Fact]
+	public void FreeCourthousesChangeLossesWithoutStackingWithRealOnes() {
+		var capital = Found("Capital", 0);
+		var town = Found("Town", 8);
+		var frontier = Found("Frontier", 11);
+		Rule(Government.CorruptionType.Problematic);
+		human.DoCorruptionCalculations(gameData);
+		var baseline = (town.corruption, frontier.waste);
+		var courthouse = gameData.Buildings.Single(b => b.name == "Courthouse");
+		var wonder = gameData.Buildings.First(b => b.IsGreatWonder() && b.IsActiveFor(human));
+		wonder.greatWonderProperties.buildingGainedInEveryCity = courthouse;
+		town.AddBuilding(courthouse);
+		float reduced = town.corruption;
+		Assert.True(reduced < baseline.corruption);
+		capital.AddBuilding(wonder);
+		Assert.True(frontier.waste < baseline.waste);
+		Assert.Equal(reduced, town.corruption);
+		capital.RemoveBuilding(capital.constructed_buildings.Single(b => b.building == wonder));
+		Assert.Equal(baseline.waste, frontier.waste);
+		Assert.Equal(reduced, town.corruption);
+		town.RemoveBuilding(town.constructed_buildings.Single(b => b.building == courthouse));
+		Assert.Equal(baseline.corruption, town.corruption);
+	}
+
+	[Fact]
 	public void CelebrationImmediatelyChangesWasteButNotCommerce() {
 		Found("Capital", 0);
 		var town = Found("Outpost", 8);

@@ -9,15 +9,29 @@ def summarize(rows):
         raise ValueError("No cities in snapshot")
     commerce = [r for r in rows if r["gold"] != r["calcGold"]]
     shields = [r for r in rows if r["waste"] != r["calcWaste"]]
-    losses = [r for r in rows if r["gold"] != r["calcGold"] or r["waste"] != r["calcWaste"]]
+    def losses_differ(r):
+        return r["gold"] != r["calcGold"] or r["waste"] != r["calcWaste"]
+
+    losses = [r for r in rows if losses_differ(r)]
     different_base = sum(r["grossGold"] != r["baseG"] or r["grossShields"] != r["baseS"] for r in losses)
     print(f"Cities {len(rows)}, discrepant losses {len(losses)} (commerce {len(commerce)}, waste {len(shields)})")
     print(f"Of these, different gross yields {different_base}")
+    for field, measured in [("gold", "calcGold"), ("waste", "calcWaste")]:
+        deltas = [int(row[measured]) - int(row[field]) for row in rows]
+        print(f"{field}: higher {sum(d > 0 for d in deltas)}, lower {sum(d < 0 for d in deltas)}, "
+              f"max absolute difference {max(map(abs, deltas))}")
+    print(f"Gross shields {sum(r['grossShields'] != r['baseS'] for r in rows)} differences")
+    if "human" in rows[0]:
+        for human, label in [("True", "Human"), ("False", "AI")]:
+            total = sum(r["human"] == human for r in rows)
+            mismatches = sum(r["human"] == human for r in losses)
+            print(f"{label}: {mismatches} discrepancies in {total} cities")
     if "route" in rows[0]:
         routes = [r for r in rows if int(r["route"]) >= 0 and int(r["capRoute"]) >= 0]
         def differs(r):
             return (r["connected"] == "True") != (r["route"] == r["capRoute"])
         print(f"Capital connections {sum(map(differs, routes))} differences in {len(routes)} cities")
+        print(f"Losses and connection both differ in {sum(differs(r) for r in routes if losses_differ(r))} cities")
         print(f"Gross commerce {sum(r['grossGold'] != r['baseG'] for r in rows)} differences")
     for file_id, count in Counter(r["file"] for r in losses).items():
         print(f"  Save {file_id}: {count}")
