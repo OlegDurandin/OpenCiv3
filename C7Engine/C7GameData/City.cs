@@ -320,6 +320,7 @@ namespace C7GameData {
 
 		// Returns the feasibility of hurrying production
 		public class HurryProductionDetails {
+			internal IProducible project;
 			public string? errorMessage;
 			public string? costMessage;
 			public Government.HurryProductionType hurryProductionType = Government.HurryProductionType.CannotHurry;
@@ -329,7 +330,6 @@ namespace C7GameData {
 		}
 		public HurryProductionDetails GetHurryProductionDetails() {
 			Rules rules = EngineStorage.gameData.rules;
-			int shieldCost = ShieldCostForHurrying();
 
 			if (isInCivilDisorder) {
 				return new HurryProductionDetails() { errorMessage = Translation.Tr("The city is in disorder and cannot hurry production.") };
@@ -347,7 +347,13 @@ namespace C7GameData {
 					return new HurryProductionDetails() { errorMessage = Translation.TrFormat("We cannot hurry {0}", Translation.Tr(building.name)) };
 			}
 
+			if (itemBeingProduced == null || itemBeingProduced is Inflow || ShieldCostForHurrying() <= 0)
+				return new HurryProductionDetails { errorMessage = Translation.Tr("There is nothing left to hurry.") };
+
+			int shieldCost = ShieldCostForHurrying();
 			switch (owner.government.hurryingType) {
+				case Government.HurryProductionType.ForcedLabor when rules.CitizenValueInShields <= 0:
+				case Government.HurryProductionType.PaidLabor when rules.ShieldValueInGold <= 0:
 				case Government.HurryProductionType.CannotHurry:
 					return new HurryProductionDetails() { errorMessage = Translation.Tr("We cannot hurry production with this government.") };
 
@@ -357,6 +363,7 @@ namespace C7GameData {
 						return new HurryProductionDetails() { errorMessage = Translation.TrFormat("Rushing this project would cost the lives of too many citizens ({0}).", popCost) };
 					}
 					return new HurryProductionDetails() {
+						project = itemBeingProduced,
 						costMessage = Translation.TrPlural("Are you sure? Hurrying {1} will take the lives of {0} citizen.", "Are you sure? Hurrying {1} will take the lives of {0} citizens.", popCost, Translation.Tr(this.itemBeingProduced.name)),
 						popCost = popCost,
 						hurryProductionType = Government.HurryProductionType.ForcedLabor,
@@ -368,6 +375,7 @@ namespace C7GameData {
 						return new HurryProductionDetails() { errorMessage = Translation.TrFormat("Ummm.. sir. We would need at least {0} gold to do that..", goldCost) };
 					}
 					return new HurryProductionDetails() {
+						project = itemBeingProduced,
 						costMessage = Translation.TrFormat("Hurrying {0} will cost {1} gold... Are you sure?", Translation.Tr(this.itemBeingProduced.name), goldCost),
 						goldCost = goldCost,
 						hurryProductionType = Government.HurryProductionType.PaidLabor,
@@ -376,31 +384,27 @@ namespace C7GameData {
 			throw new Exception($"Unknown hurrying type: {owner.government.hurryingType}");
 		}
 
-		public void HurryProduction() {
-			Rules rules = EngineStorage.gameData.rules;
-			HurryProductionDetails details = GetHurryProductionDetails();
+		public void HurryProduction() => TryHurryProduction(null);
 
-			switch (owner.government.hurryingType) {
-				case Government.HurryProductionType.CannotHurry:
-					throw new Exception("Unexpectedly trying to hurry production with a government that doesn't support it.");
+		internal bool TryHurryProduction(HurryProductionDetails confirmed) {
+			var details = GetHurryProductionDetails();
+			if (details.errorMessage != null) return false;
+			// A queued confirmation only authorizes the project and price shown to the player.
+			if (confirmed != null && (confirmed.project != itemBeingProduced
+					|| confirmed.hurryProductionType != details.hurryProductionType
+					|| confirmed.popCost != details.popCost || confirmed.goldCost != details.goldCost))
+				return false;
 
-				case Government.HurryProductionType.ForcedLabor:
-					if (details.popCost <= 0) {
-						throw new Exception(details.errorMessage);
-					}
-					RemoveCitizens(details.popCost);
-					turnsOfUnhappinessDueToPopRushing += rules.TurnPenaltyForEachHurrySacrifice * details.popCost;
-					shieldsStored = owner.ShieldCost(itemBeingProduced);
-					break;
-
-				case Government.HurryProductionType.PaidLabor:
-					if (details.goldCost <= 0) {
-						throw new Exception(details.errorMessage);
-					}
-					owner.gold -= details.goldCost;
-					shieldsStored = owner.ShieldCost(itemBeingProduced);
-					break;
+			if (details.popCost > 0) {
+				RemoveCitizens(details.popCost);
+				turnsOfUnhappinessDueToPopRushing += EngineStorage.gameData.rules.TurnPenaltyForEachHurrySacrifice * details.popCost;
+			} else if (details.goldCost > 0) {
+				owner.gold -= details.goldCost;
+			} else {
+				return false;
 			}
+			shieldsStored = owner.ShieldCost(itemBeingProduced);
+			return true;
 		}
 
 		public void HandleCityProduction(GameData gameData) {
@@ -967,7 +971,7 @@ namespace C7GameData {
 		}
 
 		private void RemoveCitizenAt(int index) {
-			residents[index].tileWorked.personWorkingTile = null;
+			if (residents[index].tileWorked is Tile worked) worked.personWorkingTile = null;
 			residents.RemoveAt(index);
 		}
 

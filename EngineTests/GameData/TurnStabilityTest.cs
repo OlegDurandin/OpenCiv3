@@ -27,6 +27,47 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 	public void Dispose() => EngineStorage.messagesToUI.Clear();
 
+	[Theory]
+	[InlineData(Government.HurryProductionType.ForcedLabor)]
+	[InlineData(Government.HurryProductionType.PaidLabor)]
+	public void HurryBarracksChargesOnlyOnce(Government.HurryProductionType type) {
+		player.government = game.governments.First(g => g.hurryingType == type);
+		player.gold = 1000;
+		city.AddDefaultCitizen(game);
+		city.SetItemBeingProduced(game.Buildings.First(b => b.name == "Barracks"));
+		int cost = player.ShieldCost(city.itemBeingProduced);
+		city.SetStoredShields(cost - 10);
+		var details = city.GetHurryProductionDetails();
+		Assert.Null(details.errorMessage);
+		var order = new MsgDoHurryProduction(city, player, details);
+		order.process();
+		order.process();
+		bool forced = type == Government.HurryProductionType.ForcedLabor;
+		Assert.Equal(forced ? 1 : 2, city.residents.Count);
+		Assert.Equal(forced ? game.rules.TurnPenaltyForEachHurrySacrifice : 0, city.turnsOfUnhappinessDueToPopRushing);
+		Assert.Equal(forced ? 1000 : 1000 - 10 * game.rules.ShieldValueInGold, player.gold);
+		Assert.Equal(cost, city.shieldsStored);
+		Assert.NotNull(city.GetHurryProductionDetails().errorMessage);
+		Assert.Single(EngineStorage.messagesToUI.OfType<MsgProductionHurried>());
+	}
+
+	[Fact]
+	public void ForcedLaborRequiresEnoughResidentsAndTheConfirmedProject() {
+		player.government = game.governments.First(g => g.hurryingType == Government.HurryProductionType.ForcedLabor);
+		city.SetItemBeingProduced(game.Buildings.First(b => b.name == "Barracks"));
+		city.SetStoredShields(player.ShieldCost(city.itemBeingProduced) - 10);
+		Assert.NotNull(city.GetHurryProductionDetails().errorMessage);
+		city.AddDefaultCitizen(game);
+		var details = city.GetHurryProductionDetails();
+		Assert.Equal(1, details.popCost);
+		city.SetItemBeingProduced(game.Buildings.First(b => b.name == "Granary"));
+		city.SetStoredShields(player.ShieldCost(city.itemBeingProduced) - 10);
+		new MsgDoHurryProduction(city, player, details).process();
+		Assert.Equal(2, city.residents.Count);
+		Assert.Equal(1, city.GetHurryProductionDetails().popCost);
+		Assert.Empty(EngineStorage.messagesToUI.OfType<MsgProductionHurried>());
+	}
+
 	[Fact]
 	public void APreviousTestGamesAnimationCannotBlockTheNextCheckpoint() {
 		var id = Guid.NewGuid();

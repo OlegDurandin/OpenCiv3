@@ -71,6 +71,7 @@ public partial class CityScreen : Control {
 	private Control pollutionRow;
 	private Label cityStatus;
 	private BaseButton draftButton;
+	private Button hurryButton;
 	private Texture2D pollutionTexture;
 
 	private ImageTexture shieldTexture;
@@ -195,6 +196,19 @@ public partial class CityScreen : Control {
 		draftButton.Pressed += OnDraftPressed;
 		background.AddChild(draftButton);
 
+		hurryButton = new Button {
+			Text = "»", TooltipText = Tr("Hurry Production"),
+			Position = new Vector2(864, 508), Size = new Vector2(40, 42)
+		};
+		hurryButton.AddThemeFontSizeOverride("font_size", 23);
+		hurryButton.Pressed += () => {
+			var city = tileAssignmentLayer.city;
+			if (!CanManageCity(city)) return;
+			CloseProductionMenu();
+			new MsgDisplayHurryProductionPopup(city, city.GetHurryProductionDetails()).send();
+		};
+		background.AddChild(hurryButton);
+
 		TextureLoader.SetButtonTextures(productionButton, "city_screen.buttons.production");
 		productionButton.TooltipText = Tr("Production queue and governor");
 		productionButton.Pressed += () => {
@@ -313,9 +327,10 @@ public partial class CityScreen : Control {
 		});
 	}
 
-	private void RefreshCity(GameData game, City city) {
+	internal void RefreshCity(GameData game, City city) {
 		if (lastInspectedCity != city || !Visible) return;
 		mapView.InvalidateCity();
+		RenderCityStatus(game, city);
 		city.RecalculateCitizenMoods(game);
 		RenderPopHeads(city);
 		RenderFoodDetails(city);
@@ -929,6 +944,7 @@ public partial class CityScreen : Control {
 		RenderGarrison(city);
 		RenderPollution(gameData, city);
 		RenderDraftButton(gameData, city);
+		hurryButton.Visible = city.owner == mapView.game.controller;
 		CorruptableValue shields = city.CurrentProductionYield();
 		RenderShieldBox(city.owner.ShieldCost(city.itemBeingProduced), city.shieldsStored);
 		RenderShieldRow(shields.useful, shields.corrupt);

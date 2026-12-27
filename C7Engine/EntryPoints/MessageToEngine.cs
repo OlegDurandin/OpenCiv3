@@ -494,14 +494,12 @@ namespace C7Engine {
 		}
 	}
 
-	public class MsgDoHurryProduction : MessageToEngine {
-		private City city;
-		public MsgDoHurryProduction(City c) {
-			city = c;
-		}
-
+	public class MsgDoHurryProduction(City city, Player payer, City.HurryProductionDetails confirmed) : MessageToEngine {
 		public override void process() {
-			city.HurryProduction();
+			if (confirmed == null || city.owner != payer || !payer.cities.Contains(city)
+					|| city.location.cityAtTile != city || !city.TryHurryProduction(confirmed)) return;
+			city.RecalculateCitizenMoods(EngineStorage.gameData);
+			new MsgProductionHurried(city).send();
 		}
 	}
 

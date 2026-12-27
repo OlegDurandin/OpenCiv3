@@ -266,6 +266,10 @@ namespace C7Engine {
 		}
 	}
 
+	public class MsgProductionHurried(City city) : MessageToUI {
+		public City City { get; } = city;
+	}
+
 	public class MsgDisplayHurryProductionPopup : MessageToUI {
 		public City city;
 		public City.HurryProductionDetails details;
