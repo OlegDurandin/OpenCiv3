@@ -396,6 +396,32 @@ public class TreatiesTest {
 	}
 
 	[Fact]
+	public void AnOutdatedAllianceCannotBuyAnImpossibleWar() {
+		us.gold = 100;
+		them.playerRelationships[enemy.id].attitudeMemory = 20;
+		var join = new TradeOffer { allianceAgainst = enemy };
+		var pay = new TradeOffer { allianceAgainst = enemy, gold = 100 };
+		Assert.True(them.WouldAcceptDealFrom(gameData, us, pay, join));
+		us.alliance = enemy.alliance = new Alliance(1, "League");
+		Assert.False(them.WouldAcceptDealFrom(gameData, us, pay, join));
+		them.ExecuteDeal(gameData, us, pay, join);
+		Assert.Equal(100, us.gold);
+		Assert.False(Treaties.AlliedAgainst(us, them, enemy));
+		Assert.False(PlayerRelationship.AtWar(them, enemy));
+	}
+
+	[Fact]
+	public void ARepeatedAllianceCannotTakeAnotherPayment() {
+		us.gold = 100;
+		var join = new TradeOffer { allianceAgainst = enemy };
+		var pay = new TradeOffer { allianceAgainst = enemy, gold = 50 };
+		them.ExecuteDeal(gameData, us, pay, join);
+		them.ExecuteDeal(gameData, us, pay, join);
+		Assert.Single(Treaties.AgreementsBetween(us, them));
+		Assert.Equal(50, us.gold);
+	}
+
+	[Fact]
 	public void AnAllianceTakesBothToWar() {
 		Sign(new TradeOffer() { allianceAgainst = enemy });
 
@@ -586,6 +612,7 @@ public class TreatiesTest {
 	[InlineData(true)]
 	[InlineData(false)]
 	public void CashCannotBuyMilitaryTrustUntilTheBreachFades(bool pact) {
+		us.gold = 500;
 		them.playerRelationships[us.id].giftGold = 50;
 		them.playerRelationships[enemy.id].attitudeMemory = 20;
 		var offer = new TradeOffer { mutualProtection = pact, allianceAgainst = pact ? null : enemy, gold = 500 };

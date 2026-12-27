@@ -14,11 +14,11 @@ public static class Negotiation {
 	// Minimum net value the AI must receive. A losing side can pay for
 	// peace. A null price means no amount of gold would change its mind.
 	public static int? RequiredMargin(GameData game, Player ai, Player other, TradeOffer otherGives, TradeOffer aiGives) {
-		if (!Trade.ValidTechs(game, ai, other, aiGives) || !Trade.ValidTechs(game, other, ai, otherGives)) return null;
+		if (!Trade.ValidDraft(game, ai, aiGives, other, otherGives)) return null;
 
 		// Check both budgets even when the offer came directly from the
 		// player. Computing a surplus can be expensive in large empires.
-		bool peace = otherGives.partOfPeaceTreaty || aiGives.partOfPeaceTreaty || PlayerRelationship.AtWar(ai, other);
+		bool peace = otherGives.partOfPeaceTreaty;
 		if (otherGives.goldPerTurn > 0 && otherGives.goldPerTurn > Trade.MaxGoldPerTurn(other)) return null;
 		if (aiGives.goldPerTurn > 0 && aiGives.goldPerTurn > Trade.MaxGoldPerTurn(ai) / (peace ? 2 : 1)) return null;
 		// A peace treaty doesn't lift a third party's embargo.
@@ -39,8 +39,7 @@ public static class Negotiation {
 					|| (Reputation.IsCredit(aiGives) && !PeaceTalks.CanPromisePayments(ai, other, game))) {
 				return null;
 			}
-			return otherGives.partOfPeaceTreaty && aiGives.partOfPeaceTreaty && PlayerRelationship.AtWar(ai, other)
-				? PeaceTalks.Price(ai, other, game) : null;
+			return PeaceTalks.Price(ai, other, game);
 		}
 		if (aiGives.cities.Count > 0 || Reputation.RefusesCredit(ai, other, otherGives, aiGives)
 			|| aiGives.techs.Any(t => EconomicAI.WithholdTech(ai, other, t, game))) {

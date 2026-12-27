@@ -38,12 +38,36 @@ public static class Trade {
 		&& EraUtils.GetEraIndex(tech.EraCivilopediaName) <= receiver.EraIndex()
 		&& tech.Prerequisites.All(required => receiver.HasTech(required.id));
 
-	// A pending proposal may reference another game or knowledge that
-	// changed since it was priced. Validate both sides before transferring anything.
-	internal static bool ValidTechs(GameData game, Player giver, Player receiver, TradeOffer offer) =>
-		offer.techs.Count == 0 || (offer.techs.All(t => t != null && game.GetTech(t.id) == t
-			&& CanTransferTech(giver, receiver, t))
-			&& offer.techs.Select(t => t.id).Distinct().Count() == offer.techs.Count);
+	// Quotes can replace the cash on the table. Acceptance and settlement
+	// must also check both treasuries before changing either one.
+	internal static bool CanSettleGold(Player a, TradeOffer fromA, Player b, TradeOffer fromB) {
+		long left = fromA.gold ?? 0, right = fromB.gold ?? 0;
+		return left >= 0 && right >= 0 && left <= a.gold && right <= b.gold
+			&& a.gold - left + right <= int.MaxValue && b.gold - right + left <= int.MaxValue;
+	}
+
+	// Recheck pending proposals against the current game before valuing or
+	// transferring them. Each item can only be handed over once.
+	internal static bool ValidDraft(GameData game, Player a, TradeOffer fromA, Player b, TradeOffer fromB) {
+		if (a == b || a.defeated || b.defeated || fromA.partOfPeaceTreaty != fromB.partOfPeaceTreaty
+				|| fromA.partOfPeaceTreaty != PlayerRelationship.AtWar(a, b)
+				|| (fromA.partOfPeaceTreaty && game.AreInLockedWar(a, b))) return false;
+		if (!Treaties.ValidTerms(game, a, b, fromA, fromB)) return false;
+		return ValidItems(game, a, b, fromA) && ValidItems(game, b, a, fromB);
+	}
+
+	private static bool ValidItems(GameData game, Player giver, Player receiver, TradeOffer offer) {
+		if (offer.gold < 0 || offer.goldPerTurn < 0) return false;
+		if (offer.techs.Count > 0 && (!offer.techs.All(t => t != null && game.GetTech(t.id) == t
+				&& CanTransferTech(giver, receiver, t))
+				|| offer.techs.Select(t => t.id).Distinct().Count() != offer.techs.Count)) return false;
+		if (offer.worldMap && (offer.territoryMap || !CanGiveWorldMap(giver, receiver))) return false;
+		if (offer.territoryMap && !CanGiveTerritoryMap(giver, receiver)) return false;
+		if (offer.contacts.Count > 0 && !offer.contacts.All(ContactsFor(game, giver, receiver).Remove)) return false;
+		if (offer.cities.Count > 0 && !offer.cities.All(CitiesFor(giver).Remove)) return false;
+		if (offer.workers.Count > 0 && !offer.workers.All(WorkersFor(giver).Remove)) return false;
+		return true;
+	}
 
 	public static bool CanTradeMaps(Player p) => KnowsTechWith(p, t => t.EnablesMapTrading);
 

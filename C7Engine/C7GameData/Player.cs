@@ -588,12 +588,14 @@ namespace C7GameData {
 		}
 
 		public bool WouldAcceptDealFrom(GameData gameData, Player other, TradeOffer theirOffer, TradeOffer ourOffer) {
+			if (!Trade.CanSettleGold(this, ourOffer, other, theirOffer)) return false;
 			int? margin = Negotiation.RequiredMargin(gameData, this, other, theirOffer, ourOffer);
 			return margin.HasValue && theirOffer.GoldEquivalentFor(gameData, this) - ourOffer.GoldEquivalentFor(gameData, this) >= margin.Value;
 		}
 
 		public void ExecuteDeal(GameData gameData, Player other, TradeOffer theirOffer, TradeOffer ourOffer, bool tribute = false) {
-			if (!Trade.ValidTechs(gameData, this, other, ourOffer) || !Trade.ValidTechs(gameData, other, this, theirOffer))
+			if (!Trade.CanSettleGold(this, ourOffer, other, theirOffer)
+					|| !Trade.ValidDraft(gameData, this, ourOffer, other, theirOffer))
 				return;
 			log.Information($"Executing trade between {this} and {other}");
 			log.Information($"  {this} gives {ourOffer.ToString()}, worth {ourOffer.GoldEquivalentFor(gameData, other)} gold");
@@ -602,14 +604,9 @@ namespace C7GameData {
 				SignPeaceAfterWar(this, other, gameData);
 			}
 
-			if (ourOffer.gold.HasValue) {
-				other.gold += ourOffer.gold.Value;
-				this.gold -= ourOffer.gold.Value;
-			}
-			if (theirOffer.gold.HasValue) {
-				this.gold += theirOffer.gold.Value;
-				other.gold -= theirOffer.gold.Value;
-			}
+			int netGold = (theirOffer.gold ?? 0) - (ourOffer.gold ?? 0);
+			gold += netGold;
+			other.gold -= netGold;
 
 			other.AcquireTechs(gameData, ourOffer.techs);
 			this.AcquireTechs(gameData, theirOffer.techs);
