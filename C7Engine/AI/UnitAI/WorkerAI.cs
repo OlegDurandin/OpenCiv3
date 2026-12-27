@@ -17,6 +17,7 @@ namespace C7Engine {
 
 		public bool PollutionOnly => data?.pollutionOnly ?? false;
 		internal bool HasNoPlan => data == null;
+		internal Terraform PlannedJob => data?.workerMove;
 
 		// Share tile evaluations only across consecutive idle workers of
 		// one player. PlayerAI discards this before any unit takes action.
@@ -96,6 +97,9 @@ namespace C7Engine {
 				?? Irrigate(unit, slowGrowth, reserved);
 			if (useAiPlanning && Infrastructure() is { } route)
 				return route;
+			// A recruit is never trained just to build a fortress.
+			if (useAiPlanning && !recruitment && FortificationAI.Plan(unit, player, reserved, EngineStorage.gameData) is { } works)
+				return works;
 			foreach (City city in player.cities) {
 				if (city.location.continent != unit.location.continent)
 					continue;
@@ -180,6 +184,7 @@ namespace C7Engine {
 			// Connect cities as we travel, but don't spend several turns
 			// mining intermediate squares or delay emergency work.
 			if (!data.IsRoute && !data.pollutionOnly && !data.relieveShortage && !data.workerMove.CleansPollution()
+					&& !FortificationAI.IsMilitary(data.workerMove)
 					&& unit.location.IsLand() && (unit.location.OwningPlayer() == null || unit.location.OwningPlayer() == player)
 					&& !ReservedByOthers(unit).Contains(unit.location)) {
 				var road = unit.unitType.terraformActions.FirstOrDefault(t => t.ProvidesRoad() && unit.CanPerformTerraformAction(t));

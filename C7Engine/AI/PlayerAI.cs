@@ -681,8 +681,11 @@ namespace C7Engine {
 			var assigned = await LandWarAI.Execute(player);
 			await CampaignAI.Muster(player, assigned);
 			await NavalWarAI.Execute(player, assigned);
-			if (useAiPlanning)
+			if (useAiPlanning) {
 				GarrisonAI.Reinforce(player, assigned);
+				AirTransportAI.Execute(player, assigned, EngineStorage.gameData);
+				FortificationAI.Man(player, assigned, EngineStorage.gameData);
+			}
 			if (player.units.Any(u => ModernizationAI.Bomber(u.unitType) && u.CanFlyMission())) {
 				AirAI.ScoutForStrike(player, assigned, NavalWarAI.KnownTargets(player)
 					.OrderByDescending(t => t.cityAtTile.id == player.campaign?.Objective));
@@ -800,6 +803,8 @@ namespace C7Engine {
 				return new DefenderAI(DefenderAI.MakeAiDataForDefendInPlace(unit, player));
 			} else if (VictoryLocationAI.ShouldHold(unit, player)) {
 				return VictoryLocationAI.Hold(unit);
+			} else if (FortificationAI.ShouldHold(unit, player)) {
+				return FortificationAI.Hold(unit);
 			} else if (VictoryLocationAI.MaybeTake(unit, player) is VictoryLocationAI takeLocation) {
 				return takeLocation;
 			} else if (GetCombatAIIfUnitCanAttackNearbyBarbCamp(unit, player) is UnitAI unitAI && unitAI != null) {

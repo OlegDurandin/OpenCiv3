@@ -244,6 +244,11 @@ namespace C7Engine {
 					if (!mobilizing || CountOwnedOrInProduction(player, city, ModernizationAI.Bomber) >= Math.Min(12, player.cities.Count))
 						return int.MinValue;
 					score += 40 + Math.Min(20, unit.bombard + unit.operationalRange);
+				} else if (unit.actions.Contains(UnitAction.Airdrop)) {
+					// A helicopter carries raiders (see AirTransportAI).
+					if (!atWar || CountOwnedOrInProduction(player, city, AirTransportAI.Raider) > player.cities.Count / 8)
+						return int.MinValue;
+					score += 30;
 				}
 			}
 
@@ -251,6 +256,11 @@ namespace C7Engine {
 					&& !city.location.unitsOnTile.Any(u => u.owner == player && !u.IsLoaded() && u.unitType.airDefense > 0)
 					&& ModernizationAI.AirThreat(player, city.location) > 0)
 				score += 40 + Math.Min(10, unit.airDefense);
+
+			// A few paratroopers, where they can take off.
+			if (!player.isHuman && atWar && cityGuarded && unit.IsLandUnit() && AirTransportAI.Raider(unit) && MapUnit.HasAirport(city)
+					&& CountOwnedOrInProduction(player, city, AirTransportAI.Raider) <= player.cities.Count / 8)
+				score += 14;
 
 			if (!player.isHuman && player.EraIndex() >= 2 && unit.IsLandUnit() && unit.defense > 0) {
 				if (unit.defense == stats.bestDefense && !cityGuarded)

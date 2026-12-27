@@ -8,15 +8,15 @@ using C7GameData;
 namespace C7Engine.AI;
 
 internal static class GarrisonAI {
-	private static bool Regular(UnitPrototype type) =>
+	internal static bool Regular(UnitPrototype type) =>
 		type.IsLandUnit() && type.defense > 0 && !type.isKing && !type.isLeader
 		&& !type.isWorker && !type.isSettler && !type.isArmy && !type.immobile
 		&& type.bombard == 0 && type.capacity == 0 && type.airDefense == 0;
 
-	private static bool Guard(MapUnit unit, Player player) =>
+	internal static bool Guard(MapUnit unit, Player player) =>
 		unit.owner == player && !unit.IsLoaded() && unit.CanDefendOnLand();
 
-	private static bool AtRisk(City city) => city.ResisterCount() > 0 || city.isInCivilDisorder
+	internal static bool AtRisk(City city) => city.ResisterCount() > 0 || city.isInCivilDisorder
 		|| city.location.GetTilesWithinRankDistance(2).Any(t => Tile.IsTileValid(t)
 			&& t.unitsOnTile.Count > 0 && city.owner.tileKnowledge.isActiveTile(t)
 			&& t.unitsOnTile.Any(u => u.owner != city.owner && u.CanAttack() && u.IsVisibleTo(city.owner)));

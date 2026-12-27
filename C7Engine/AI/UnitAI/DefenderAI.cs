@@ -53,7 +53,7 @@ namespace C7Engine.AI.UnitAI {
 				return C7GameData.UnitAI.Result.Done;
 			} else {
 				// A garrison order can outlive the city or a change of ownership.
-				if (data.destination.cityAtTile?.owner != player)
+				if (data.destination.cityAtTile?.owner != player && !FortificationAI.IsPost(player, data.destination))
 					return C7GameData.UnitAI.Result.Done;
 				// A peaceful transfer must stop if borders change or the route
 				// is blocked. The ordinary repath may allow hostile entry.
