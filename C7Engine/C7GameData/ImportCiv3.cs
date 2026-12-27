@@ -2709,6 +2709,7 @@ namespace C7GameData {
 
 			save.Rules.SpaceshipPartRequirements = theBiq.RuleSpaceship?.FirstOrDefault()?.ToArray();
 			save.Rules.GoldenAgeDuration = rule.GoldenAgeDuration;
+			save.Rules.RiotChancePercent = rule.ChanceOfRioting;
 			save.Rules.BuildingDefensiveBonus = rule.BuildingDefensiveBonus;
 			save.Rules.CitizenDefensiveBonus = rule.CitizenDefensiveBonus;
 			save.Rules.InterceptChance = rule.ChanceToInterceptEnemyAirMissions;

@@ -72,6 +72,7 @@ namespace C7GameData.Save {
 				GreatWondersBuilt = data.GreatWondersBuilt,
 				UnitedNations = data.unitedNations,
 				NuclearFallout = data.nuclearFallout,
+				UprisingEra = data.uprisingEra,
 				ActiveVolcanoes = data.activeVolcanoes,
 				BarbarianInfo = data.barbarianInfo,
 				Units = data.mapUnits.ConvertAll(unit => new SaveUnit(unit)),
@@ -288,6 +289,7 @@ namespace C7GameData.Save {
 				GreatWondersBuilt = GreatWondersBuilt,
 				unitedNations = UnitedNations ?? new(),
 				nuclearFallout = NuclearFallout,
+				uprisingEra = UprisingEra,
 				activeVolcanoes = ActiveVolcanoes ?? new(),
 				Codex = Codex,
 				pediaIcons = pediaIcons,
@@ -562,6 +564,7 @@ namespace C7GameData.Save {
 		public HashSet<string> GreatWondersBuilt = new();
 		public UnitedNations.State UnitedNations = new();
 		public int NuclearFallout = 0;
+		public int? UprisingEra;
 		public List<Volcanoes.ActiveVolcano> ActiveVolcanoes = new();
 		public List<SavePlayer> Players = new List<SavePlayer>();
 		public List<SaveCity> Cities = new List<SaveCity>();

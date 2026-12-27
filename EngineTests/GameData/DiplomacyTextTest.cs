@@ -129,4 +129,15 @@ public class DiplomacyTextTest {
 	public void ThePlaceholderCommentsSayWhoTheyStandFor(string description, Role role) {
 		Assert.Equal(role, RoleOf(description));
 	}
+
+	[Fact]
+	public void APlaceholderWithoutItsNumberIsTheSpeakersCiv() {
+		DiplomacyText text = Parse(
+			"; $AI0 = AI's name\n#GREET\n#civ 0\n#power 0\n#mood 0\n#random 1\n$AI0 of $CIVNAME greets you, $PLAYER.\n"
+			+ "\n#ODD\n#civ 0\n#power 0\n#mood 0\n#random 1\nTake $GIVE.\n");
+		static string Words(string word, Role role) => role == Role.AICiv ? "Egypt" : Fill(word, role);
+
+		Assert.Equal("Cleopatra of Egypt greets you, Oleg.", text.Pick("GREET", 0, 0, 0, new Random(0), Words));
+		Assert.Null(text.Pick("ODD", 0, 0, 0, new Random(0), Words));
+	}
 }

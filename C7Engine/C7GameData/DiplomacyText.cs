@@ -60,7 +60,7 @@ namespace C7GameData {
 			}
 		}
 
-		private static readonly Regex Placeholder = new(@"\$([A-Z]+)(\d+)");
+		private static readonly Regex Placeholder = new(@"\$([A-Z]+)(\d*)");
 		private static readonly Regex RoleComment = new(@"^;\s*\$([A-Z]+)(\d+)\s*=\s*(.*)$");
 
 		public Dictionary<string, Section> Sections { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -171,8 +171,14 @@ namespace C7GameData {
 		private static string Fill(string line, Section section, Func<string, Role, string> fill) {
 			bool ok = true;
 			string result = Placeholder.Replace(line, match => {
-				int index = int.Parse(match.Groups[2].Value);
-				string value = section.Roles.TryGetValue(index, out Role role) ? fill(match.Groups[1].Value, role) : null;
+				string word = match.Groups[1].Value;
+				Role role = Role.Other;
+				// A few lines of the original forgot the number. There the civ
+				// is always the speaker's own, and the player is the player.
+				bool known = match.Groups[2].Length > 0
+					? section.Roles.TryGetValue(int.Parse(match.Groups[2].Value), out role)
+					: (role = word switch { "CIVNAME" => Role.AICiv, "PLAYER" => Role.PlayerName, _ => Role.Other }) != Role.Other;
+				string value = known ? fill(word, role) : null;
 				if (string.IsNullOrEmpty(value)) {
 					ok = false;
 					return "";

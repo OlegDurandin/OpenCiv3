@@ -138,6 +138,12 @@ namespace C7Engine {
 		}
 	}
 
+	// Asks before the player cancels an agreement with another civ.
+	public class MsgConfirmCancelAgreement(string message, Action onConfirm) : MessageToUI {
+		public string message = message;
+		public Action onConfirm = onConfirm;
+	}
+
 	// Military
 	public class MsgDiplomacyWarDeclarationConfirmation(ID aggressorId, ID opponentId, Action callback)
 		: MsgWarDeclarationConfirmation(aggressorId, opponentId, callback);
@@ -192,6 +198,8 @@ namespace C7Engine {
 		public City city;
 		public string barbTribe;
 		public int goldLiberated;
+		public BarbarianInteractions.Loss loss;
+		public string lost; // the project or the walls that are gone
 
 		public MsgCityRansacked(ID controllerId, City city, string barbTribe, int goldLiberated) {
 			this.controllerId = controllerId;

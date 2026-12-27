@@ -225,6 +225,10 @@ namespace C7GameData {
 		// CivFanatics power plant article).
 		public int MeltdownChancePercent = 50;
 
+		// The chance a turn that people riot in a city left in civil disorder
+		// (the editor's "Chance of Rioting"); see Riots.
+		public int RiotChancePercent = 20;
+
 		public int MinimumPopulationForWeLoveTheKing = 6; // smallest city that can celebrate "We Love the King Day"
 	}
 }
