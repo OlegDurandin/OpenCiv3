@@ -61,6 +61,60 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void AirTradeDoesNotReplaceTheRoadbedToAnIndustrialCity() {
+		player.isHuman = false;
+		var east = CityInteractions.BuildCity(strip[4], player, "Industry");
+		var airport = game.Buildings.First(b => b.allowsAirTrade);
+		east.AddBuilding(airport);
+		town.AddBuilding(airport);
+		east.AddBuilding(new Building(new SaveBuilding { name = "Mill", productionBonus = 5 }, game));
+		var rail = game.Terraforms.First(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
+		player.knownTechs.Add(rail.RequiredTech);
+		road.OnComplete(player, strip[1]);
+		road.OnComplete(player, strip[3]);
+		var worker = Worker(strip[0]);
+		Assert.True(game.GetTradeNetwork().ConnectedToCity(town, east.location));
+		Assert.NotEmpty(rail.RequiredResources);
+		Assert.NotSame(strip[2], WorkerAI.MakeAiData(worker, player)?.destination);
+		rail.RequiredResources.Clear();
+		var job = WorkerAI.MakeAiData(worker, player);
+		Assert.Same(strip[2], job.destination);
+		Assert.Same(road, job.workerMove);
+		road.OnComplete(player, strip[2]);
+		Assert.Same(rail, WorkerAI.MakeAiData(worker, player).workerMove);
+	}
+
+	[Fact]
+	public void RailCrewsFavorIndustryButFinishASingleGapFirst() {
+		player.isHuman = false;
+		var east = CityInteractions.BuildCity(strip[4], player, "Industry");
+		var west = new Tile[4];
+		west[0] = strip[0];
+		for (int i = 1; i < west.Length; i++) {
+			var t = west[i] = west[i - 1].neighbors[TileDirection.WEST];
+			t.baseTerrainType = t.overlayTerrainType = strip[1].baseTerrainType;
+			t.continent = strip[0].continent;
+			t.Resource = Resource.NONE;
+			t.overlays.Clear();
+		}
+		CityInteractions.BuildCity(west[3], player, "Market");
+		var rail = game.Terraforms.First(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
+		player.knownTechs.Add(rail.RequiredTech);
+		rail.RequiredResources.Clear();
+		foreach (var tile in new[] { strip[1], strip[2], strip[3], west[1], west[2] })
+			road.OnComplete(player, tile);
+		var worker = Worker(strip[0]);
+		player.tileKnowledge.knownTiles.UnionWith(west);
+		Assert.Same(west[1], WorkerAI.MakeAiData(worker, player).destination);
+		east.AddBuilding(new Building(new SaveBuilding { name = "Mill", productionBonus = 5 }, game));
+		var job = WorkerAI.MakeAiData(worker, player);
+		Assert.Same(rail, job.workerMove);
+		Assert.Same(strip[1], job.destination);
+		rail.OnComplete(player, west[1]);
+		Assert.Same(west[2], WorkerAI.MakeAiData(worker, player).destination);
+	}
+
+	[Fact]
 	public async Task UpgradeTheTownCorridorWithoutDuplicatingRailOrders() {
 		player.isHuman = false;
 		CityInteractions.BuildCity(strip[4], player, "Terminus");

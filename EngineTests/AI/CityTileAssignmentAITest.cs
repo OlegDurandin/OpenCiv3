@@ -406,6 +406,27 @@ public class CityTileAssignmentAITest : MapBase {
 	}
 
 	[Fact]
+	public void FactorySpecializationRespectsFoodAndPopulationLimits() {
+		var (game, city, tiles) = MakeCity();
+		city.owner.isHuman = false;
+		for (int i = 0; i < 3; i++) {
+			tiles[i].overlayTerrainType.baseFoodProduction = 3;
+			tiles[i].overlayTerrainType.baseShieldProduction = 2;
+			tiles[i].overlayTerrainType.baseCommerceProduction = 5;
+			AddWorker(city, tiles[i]);
+		}
+		Assert.Equal(CityRole.Growth, DomesticAI.RoleFor(city));
+		city.AddBuilding(new Building(new SaveBuilding { name = "Mill", productionBonus = .5 }, game));
+		Assert.Equal(CityRole.Production, DomesticAI.RoleFor(city));
+		city.SetItemBeingProduced(new UnitPrototype { populationCost = 3 });
+		Assert.Equal(CityRole.Growth, DomesticAI.RoleFor(city));
+		city.SetItemBeingProduced(new UnitPrototype());
+		for (int i = 0; i < 3; i++)
+			tiles[i].overlayTerrainType.baseFoodProduction = 0;
+		Assert.Equal(CityRole.Growth, DomesticAI.RoleFor(city));
+	}
+
+	[Fact]
 	public void EconomicRolesFollowUsableOutputWithoutChangingHumanOrders() {
 		var (game, city, tiles) = MakeCity();
 		game.gameDifficulty.NumberOfCitizensBornContent = 5;

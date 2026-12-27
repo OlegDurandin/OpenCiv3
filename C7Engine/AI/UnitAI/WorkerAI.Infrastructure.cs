@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using C7Engine.AI;
 using C7Engine.Pathing;
 using C7GameData;
 using C7GameData.AIData;
@@ -194,7 +195,16 @@ public partial class WorkerAI {
 		if (player.isHuman || towns.Count < 2) return null;
 		var rail = worker.unitType.terraformActions.FirstOrDefault(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
 		if (rail == null || !player.HasTech(rail.RequiredTech)) return null;
-		return RoadTo(worker, rail, [hub], towns.Where(c => c != hub).Select(c => c.location).ToHashSet(), reserved);
+		var remaining = towns.Where(c => c != hub).Select(c => c.location).ToHashSet();
+		var upgrade = RoadTo(worker, rail, [hub], remaining, reserved);
+		// RoadTo removes every reached target. Air and sea trade can hide
+		// a missing land connection even on the same continent. Prepare a
+		// roadbed for priority towns only if the hub can supply the rails.
+		if (upgrade != null || remaining.Count == 0
+				|| !rail.RequiredResources.All(r => network.HasTradeAccess(hub.location, player, r)))
+			return upgrade;
+		remaining.RemoveWhere(t => !RailPriority(t.cityAtTile) || !network.ConnectedToCity(hub, t));
+		return remaining.Count == 0 ? null : RoadTo(worker, road, [hub], remaining, reserved);
 	}
 
 	internal static WorkerAIData FinishTownLink(MapUnit worker, Terraform road, City hub, IEnumerable<Tile> isolated, HashSet<Tile> reserved) {
@@ -209,6 +219,9 @@ public partial class WorkerAI {
 		return null;
 	}
 
+	private static bool RailPriority(City town) =>
+		town.owner.campaign?.Muster == town.id || DomesticAI.IsIndustrialCenter(town);
+
 	// Prefer a short stretch of new road over an expensive shortcut across
 	// mountains. Break equal construction costs by route length and FIFO order.
 	private static WorkerAIData RoadTo(MapUnit worker, Terraform road, IEnumerable<City> starts,
@@ -222,16 +235,30 @@ public partial class WorkerAI {
 			parent[town.location] = null;
 			queue.Enqueue(town.location, (0, 0, order++));
 		}
+		WorkerAIData PlanGaps(Tile target) {
+			List<Tile> gaps = [];
+			for (Tile t = target; t != null; t = parent[t])
+				if (Gap(t) && !reserved.Contains(t))
+					gaps.Add(t);
+			foreach (var gap in gaps.OrderBy(t => t.DistanceTo(worker.location)))
+				if (RouteJob(worker, road, gap) is { } plan)
+					return plan;
+			return null;
+		}
+
+		WorkerAIData best = null;
+		int bestScore = int.MaxValue;
 		while (queue.TryDequeue(out Tile tile, out var cost)) {
+			// Costs only increase. Prefer a factory or muster point by up to
+			// one extra plain tile, without delaying a one-work finish.
+			if (cost.work >= bestScore) break;
 			if (targets.Remove(tile)) {
-				List<Tile> gaps = [];
-				for (Tile t = tile; t != null; t = parent[t])
-					if (Gap(t) && !reserved.Contains(t))
-						gaps.Add(t);
-				foreach (var gap in gaps.OrderBy(t => t.DistanceTo(worker.location))) {
-					var plan = RouteJob(worker, road, gap);
-					if (plan != null)
-						return plan;
+				int penalty = rail && cost.work > 1 && !RailPriority(tile.cityAtTile) ? 2 : 0;
+				int score = cost.work + penalty;
+				if (cost.work > 0 && score < bestScore && PlanGaps(tile) is { } plan) {
+					if (penalty == 0) return plan;
+					best = plan;
+					bestScore = score;
 				}
 				if (targets.Count == 0)
 					break;
@@ -252,6 +279,6 @@ public partial class WorkerAI {
 				queue.Enqueue(next, (cost.work + work, cost.steps + 1, order++));
 			}
 		}
-		return null;
+		return best;
 	}
 }
