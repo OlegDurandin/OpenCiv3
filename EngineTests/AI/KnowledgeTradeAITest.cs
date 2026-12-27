@@ -1,0 +1,121 @@
+using System;
+using System.Linq;
+using C7Engine;
+using C7Engine.AI;
+using C7GameData;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.AI;
+
+// The AI's own offers of maps and contacts.
+public class KnowledgeTradeAITest : IClassFixture<SaveGameFixture> {
+	private readonly C7GameData.GameData game;
+	private readonly Player us;
+	private readonly Player them;
+	private readonly Player stranger;
+	private readonly int share;
+
+	public KnowledgeTradeAITest(SaveGameFixture fixture) {
+		game = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(game);
+		EngineStorage.messagesToUI.Clear();
+		var ais = game.players.Where(p => !p.isHuman && !p.isBarbarians).ToList();
+		(us, them, stranger) = (ais[0], ais[1], ais[2]);
+		foreach (Player p in game.players) {
+			p.playerRelationships.Clear();
+			p.gold = 1000;
+		}
+		us.EnsureRelationshipExists(them);
+		share = game.map.tiles.Count / 10;
+	}
+
+	private void Learn(Func<Tech, bool> flag, params Player[] players) {
+		foreach (Player p in players) p.knownTechs.Add(game.techs.First(flag).id);
+	}
+
+	private void Explore(Player p, int from) =>
+		p.tileKnowledge.AddTilesToKnown(game.map.tiles.Skip(from).Take(share).ToArray(), true);
+
+	private void MakeHuman(Player p) {
+		foreach (Player other in game.players) other.isHuman = other == p;
+	}
+
+	[Fact]
+	public void MapsAreSwappedForNothingOnceBothKnowHow() {
+		Explore(us, 0);
+		Explore(them, share * 5);
+		Assert.Null(KnowledgeTradeAI.Exchange(us, them, game));
+		Learn(t => t.EnablesMapTrading, us, them);
+		(int ours, int theirs) = (us.gold, them.gold);
+
+		KnowledgeTradeAI.TradeWithAIs(us, game);
+
+		Assert.True(us.tileKnowledge.isTileKnown(game.map.tiles[share * 5]));
+		Assert.True(them.tileKnowledge.isTileKnown(game.map.tiles[0]));
+		Assert.Equal((ours, theirs), (us.gold, them.gold));
+		// Nothing new is left to show.
+		Assert.Null(KnowledgeTradeAI.Exchange(us, them, game));
+	}
+
+	[Fact]
+	public void AFewNewSquaresAreNotWorthAConversation() {
+		Learn(t => t.EnablesMapTrading, us, them);
+		foreach (Player p in new[] { us, them })
+			p.tileKnowledge.AddTilesToKnown(game.map.tiles.Skip(10).ToArray(), true);
+		us.tileKnowledge.AddTilesToKnown(game.map.tiles.Take(10).ToArray(), true);
+		Assert.Null(KnowledgeTradeAI.Exchange(us, them, game));
+		Assert.Null(KnowledgeTradeAI.Exchange(them, us, game));
+	}
+
+	[Fact]
+	public void AnIntroductionIsSoldForGoldAndOnlyOnce() {
+		Learn(t => t.EnablesCommunicationTrading, us, them);
+		us.EnsureRelationshipExists(stranger);
+
+		KnowledgeTradeAI.TradeWithAIs(them, game);
+
+		Assert.True(them.playerRelationships.ContainsKey(stranger.id));
+		Assert.Equal(1000 - Trade.ContactValue(them), them.gold);
+		Assert.Equal(1000 + Trade.ContactValue(them), us.gold);
+		Assert.Null(KnowledgeTradeAI.Exchange(them, us, game));
+	}
+
+	[Fact]
+	public void WithoutGoldThereIsNoDeal() {
+		Learn(t => t.EnablesCommunicationTrading, us, them);
+		us.EnsureRelationshipExists(stranger);
+		them.gold = 0;
+		Assert.Null(KnowledgeTradeAI.Exchange(us, them, game));
+	}
+
+	[Fact]
+	public void OurEnemiesGetNoIntroductionsAndOurTargetsNoMaps() {
+		Learn(t => t.EnablesCommunicationTrading, us, them);
+		us.EnsureRelationshipExists(stranger);
+		us.DeclareWarOn(stranger, game.turn);
+		Assert.Null(KnowledgeTradeAI.Exchange(us, them, game));
+
+		Learn(t => t.EnablesMapTrading, us, them);
+		Explore(us, 0);
+		Explore(them, share * 5);
+		Assert.NotNull(KnowledgeTradeAI.Exchange(us, them, game));
+		us.DeclareWarOn(them, game.turn);
+		Assert.Null(KnowledgeTradeAI.Exchange(us, them, game));
+	}
+
+	[Fact]
+	public void AHumanIsAskedForTheSameSwapAndTheAiWouldAcceptItBack() {
+		MakeHuman(them);
+		Learn(t => t.EnablesMapTrading, us, them);
+		Explore(us, 0);
+		Explore(them, share * 5);
+
+		var (want, give) = PlayerAI.ProposalFor(us, them, game).Value;
+
+		Assert.True(want.worldMap && give.worldMap);
+		Assert.True(us.WouldAcceptDealFrom(game, them, want, give));
+		us.playerRelationships[them.id].lastProposalTurn = game.turn;
+		Assert.Null(PlayerAI.ProposalFor(us, them, game));
+	}
+}
