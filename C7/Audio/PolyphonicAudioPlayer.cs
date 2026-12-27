@@ -21,6 +21,8 @@ public class PolyphonicAudioPlayer {
 		return playback.PlayStream(stream);
 	}
 
+	public bool IsPlaying(long id) => playback.IsStreamPlaying(id);
+
 	public void Stop(long id) {
 		playback.StopStream(id);
 	}

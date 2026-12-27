@@ -264,8 +264,15 @@ public partial class Game : Node {
 	}
 
 	private void InitializeAudio() {
-		GlobalAudio.manager.StopMusic();
-		// TODO: switch to in-game playlist / music logic
+		diplomacy.Hidden += PlayEraMusic;
+		PlayEraMusic();
+	}
+
+	private void PlayEraMusic() {
+		if (C7Settings.UseStandaloneMode())
+			GlobalAudio.manager.StopMusic();
+		else if (!GlobalAudio.manager.PlayScenarioMusic())
+			GlobalAudio.manager.PlayEraMusic(controller.EraIndex(), controller.civilization.cultureGroup?.name);
 	}
 
 	private async Task StartGame() {
@@ -782,6 +789,7 @@ public partial class Game : Node {
 	}
 
 	private void OnPlayerStartTurn() {
+		PlayEraMusic();
 		EngineStorage.ReadGameData((GameData gameData) => {
 			log.Information("Starting player turn");
 			PerformAutosave(gameData);

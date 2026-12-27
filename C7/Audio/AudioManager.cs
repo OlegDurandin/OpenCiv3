@@ -1,6 +1,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using C7Engine;
 using Godot;
 using Serilog;
@@ -99,7 +100,7 @@ public partial class AudioManager : Node {
 		return 20.0f * (float)(Math.Log10(volume / 100.0f));
 	}
 
-	// TODO: playlists, mixing, transitions
+	// TODO: mixing, transitions
 	// See: https://www.youtube.com/watch?app=desktop&v=07Kyqqg31FI&t=346s
 
 	/*
@@ -157,6 +158,8 @@ public partial class AudioManager : Node {
 		if (stream == null)
 			return;
 
+		requestedTracks = [];
+		playlist = [];
 		if (currentMusicId != AudioStreamPlaybackPolyphonic.InvalidId) {
 			_polyMusicPlayer.Stop(currentMusicId);
 			currentMusicId = AudioStreamPlaybackPolyphonic.InvalidId;
@@ -165,7 +168,80 @@ public partial class AudioManager : Node {
 		currentMusicId = _polyMusicPlayer.Play(stream);
 	}
 
+	// The tracks of a game, played one after another, over and over.
+	private List<string> playlist = [];
+	private List<string> requestedTracks = [];
+	private int nextTrack;
+
+	private static readonly string[] EraMusic = ["ancient", "middle", "industrial", "modern"];
+
+	/// Plays the music of an era, starting with the player's own culture.
+	/// Does nothing if it is already playing.
+	public void PlayEraMusic(int eraIndex, string cultureGroup) {
+		var tracks = AudioLoader.ListPaths("music." + EraMusic[Math.Clamp(eraIndex, 0, EraMusic.Length - 1)]);
+		// OrderBy keeps the order of the others.
+		List<string> wanted = tracks.OrderBy(t => t.name == cultureGroup ? 0 : 1).Select(t => t.path).ToList();
+		PlayAll(wanted);
+	}
+
+	private void PlayAll(List<string> tracks) {
+		if (tracks.Count > 0 && tracks.SequenceEqual(requestedTracks))
+			return;
+
+		StopMusic();
+		// Keep the original request separate so missing files don't restart a track every turn.
+		requestedTracks = tracks;
+		playlist = new List<string>(tracks);
+		nextTrack = 0;
+		PlayNextTrack();
+	}
+
+	/// Plays what the scenario lists in its Text/music.txt, one file a line
+	/// under Sounds/Build. False if it has no such list.
+	public bool PlayScenarioMusic() {
+		var tracks = Util.ScenarioLines("Text/music.txt").Select(line => "Sounds/Build/" + line.Replace('\\', '/')).ToList();
+		tracks.RemoveAll(path => System.IO.Path.GetExtension(path).ToLowerInvariant() is not (".mp3" or ".ogg" or ".oga" or ".wav"));
+		if (tracks.Count == 0) return false;
+		PlayAll(tracks);
+		return playlist.Count > 0;
+	}
+
+	/// The music of a talk, by the other leader's culture, the time (up to the
+	/// middle ages, or later) and whether there is war.
+	public void PlayDiplomacyMusic(int eraIndex, string cultureGroup, bool war) {
+		if (C7Settings.UseStandaloneMode()) return;
+		string mood = (eraIndex < 2 ? "early_" : "late_") + (war ? "war" : "peace");
+		var track = AudioLoader.ListPaths("diplomacy." + cultureGroup).Where(t => t.name == mood).Select(t => t.path).ToList();
+		if (track.Count > 0) PlayAll(track);
+	}
+
+	public override void _Process(double delta) {
+		if (playlist.Count > 0 && !_polyMusicPlayer.IsPlaying(currentMusicId))
+			PlayNextTrack();
+	}
+
+	private void PlayNextTrack() {
+		// Drop the tracks this installation doesn't have.
+		while (playlist.Count > 0) {
+			nextTrack %= playlist.Count;
+			AudioStream stream = AudioLoader.LoadFromPath(playlist[nextTrack]);
+			if (stream != null) {
+				if (stream is AudioStreamMP3 mp3) mp3.Loop = false;
+				if (stream is AudioStreamOggVorbis ogg) ogg.Loop = false;
+				currentMusicId = _polyMusicPlayer.Play(stream);
+				if (currentMusicId == AudioStreamPlaybackPolyphonic.InvalidId)
+					playlist = [];
+				nextTrack++;
+				return;
+			}
+			log.Warning("Music track {track} not found", playlist[nextTrack]);
+			playlist.RemoveAt(nextTrack);
+		}
+	}
+
 	public void StopMusic() {
+		requestedTracks = [];
+		playlist = [];
 		if (currentMusicId != AudioStreamPlaybackPolyphonic.InvalidId) {
 			_polyMusicPlayer.Stop(currentMusicId);
 			currentMusicId = AudioStreamPlaybackPolyphonic.InvalidId;

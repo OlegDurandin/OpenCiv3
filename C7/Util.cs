@@ -165,6 +165,18 @@ public partial class Util {
 		throw new ApplicationException("Media path not found: " + mediaPath);
 	}
 
+	/// The lines of a text file of the scenario being played, or none: the base
+	/// game's file of the same name doesn't stand in for it.
+	internal static List<string> ScenarioLines(string mediaPath) {
+		foreach (string path in (modPath ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)) {
+			foreach (string root in new[] { path, "Conquests/Conquests/" + path, "Conquests/Scenarios/" + path, "civ3PTW/Scenarios/" + path }) {
+				if (CheckForCiv3Media(mediaPath, root) is string found)
+					return System.IO.File.ReadAllLines(found).Select(line => line.Trim()).Where(line => line.Length > 0).ToList();
+			}
+		}
+		return [];
+	}
+
 	private static string CheckForCiv3Media(string relPath, string rootPath) {
 		// Combine TryPaths[i] and relPath. Make sure not to leave an erroneous forward slash at the start if TryPaths[i] is empty
 		string fullPath = rootPath != "" ? rootPath + "/" + relPath : relPath;

@@ -28,7 +28,16 @@ public partial class Diplomacy : CenterContainer {
 		Show();
 	}
 
+	private static void PlayMusic(ID humanPlayer, ID opponentPlayer) {
+		Player human = EngineStorage.gameData.players.Find(p => p.id == humanPlayer);
+		Player opponent = EngineStorage.gameData.players.Find(p => p.id == opponentPlayer);
+		if (human == null || opponent == null) return;
+		GlobalAudio.manager.PlayDiplomacyMusic(opponent.EraIndex(), opponent.civilization.cultureGroup?.name,
+			PlayerRelationship.AtWar(human, opponent));
+	}
+
 	public void ShowProposal(MsgShowTradeOffer proposal) {
+		PlayMusic(proposal.humanPlayer.id, proposal.aiPlayer.id);
 		ShowScreen(new ProposalScreen(proposal));
 	}
 
@@ -45,6 +54,7 @@ public partial class Diplomacy : CenterContainer {
 	}
 
 	public void ShowDealScreenForPlayer(ID humanPlayer, ID opponentPlayer, TradeOffer humanGives, TradeOffer humanWants) {
+		PlayMusic(humanPlayer, opponentPlayer);
 		ShowScreen(new DealScreen(humanPlayer, opponentPlayer, humanGives, humanWants));
 	}
 
@@ -59,6 +69,7 @@ public partial class Diplomacy : CenterContainer {
 			return;
 		}
 
+		PlayMusic(humanPlayer, opponentPlayer);
 		ShowScreen(new TalkScreen(humanPlayer, opponentPlayer, afterDeal, reply));
 	}
 
