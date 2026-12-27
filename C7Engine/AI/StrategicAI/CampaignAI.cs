@@ -43,7 +43,7 @@ internal static class CampaignAI {
 			Player enemy = game.GetPlayer(plan.Enemy);
 			City target = enemy?.cities.Find(c => c.id == plan.Objective);
 			City muster = us.cities.Find(c => c.id == plan.Muster);
-			if (target == null && plan is { Launched: true, Overseas: true } && muster != null && enemy != null
+			if (target == null && plan.Launched && muster != null && enemy != null
 				&& AtWar(us, enemy) && us.cities.Find(c => c.id == plan.Objective) is City captured) {
 				// Secure the shrine and free transports for the delivery before
 				// looking for a second conquest.
@@ -51,7 +51,7 @@ internal static class CampaignAI {
 					? null : AdvanceFrom(us, enemy, captured, plan, game.turn);
 				return;
 			}
-			if (target == null || muster == null || !us.tileKnowledge.isTileKnown(target.location)) {
+			if (plan.ConsolidatingSince != null || target == null || muster == null || !us.tileKnowledge.isTileKnown(target.location)) {
 				us.campaign = null;
 				return;
 			}
@@ -270,13 +270,37 @@ internal static class CampaignAI {
 	// earns a fresh deadline; a razed city or third-party conquest does not.
 	private static CampaignPlan AdvanceFrom(Player us, Player enemy, City captured, CampaignPlan plan, int turn) {
 		Tile start = captured.location;
-		var next = enemy.cities.Where(c => c.location.continent == start.continent
+		// Land advances need a fresh column on the ground. Keep one
+		// defender in town and do not count troops from other garrisons.
+		var guard = Guard(start, us);
+		var column = start.unitsOnTile.Where(u => u.owner == us && u != guard && AssaultUnit(u)
+				&& u.CombatHitPoints() * 2 > u.CombatMaxHitPoints())
+			.OrderByDescending(LandWarAI.Attack).Take(8).ToList();
+		bool CanAdvance(City city) => captured.ResisterCount() == 0 && !captured.isInCivilDisorder
+			&& guard != null && column.Count >= 2
+			&& LandWarAI.CanPressAttack(us, city.location, null, column.Count, column.Sum(LandWarAI.Attack));
+		var targets = enemy.cities.Where(c => c.location.continent == start.continent
 				&& us.tileKnowledge.isTileKnown(c.location) && start.DistanceTo(c.location) <= LandWarAI.OffensiveRadius)
 			.OrderByDescending(c => ScenarioAI.RelicObjective(us, c.location))
 			.ThenByDescending(c => ScenarioAI.ScoresForHolding(c.location))
 			.ThenBy(c => start.DistanceTo(c.location) + LandWarAI.Resistance(us, c.location, null) / 6)
-			.FirstOrDefault(c => LandRoute(us, start, c));
-		if (next == null) return null;
+			.Where(c => LandRoute(us, start, c));
+		bool reachable = false;
+		City next = null;
+		foreach (var candidate in targets) {
+			reachable = true;
+			if (plan.Overseas || CanAdvance(candidate)) {
+				next = candidate;
+				break;
+			}
+		}
+		if (next == null) {
+			if (!reachable || turn - (plan.ConsolidatingSince ?? turn) >= 3) return null;
+			return plan with { ConsolidatingSince = plan.ConsolidatingSince ?? turn };
+		}
+		EngineStorage.gameData.scenarioTrace?.Invoke(us, $"advance-from/{captured.name}/{next.name}");
+		if (!plan.Overseas)
+			return plan with { Objective = next.id, ObjectiveTurn = turn, Muster = captured.id, ConsolidatingSince = null };
 		// Keep the supply port even when the army advances inland.
 		var port = us.cities.Find(c => c.id == plan.Beachhead)
 			?? (start.NeighborsOcean() ? captured : null);

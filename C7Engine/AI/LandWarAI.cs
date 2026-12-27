@@ -52,6 +52,7 @@ internal sealed partial class LandWarAI {
 		await plan.SecureLocations();
 		await plan.WithdrawIsolatedTroops();
 		plan.Intercept();
+		await plan.Consolidate();
 		await plan.Advance();
 		await plan.FireArtillery();
 		await plan.CoverArtillery();
@@ -59,6 +60,8 @@ internal sealed partial class LandWarAI {
 			.Where(a => a.group.Any(u => ReadyToAttack(u, a.target))).Select(a => a.target));
 		foreach (var (target, group) in plan.assaults) {
 			await Assault(player, target, group);
+			if (player.tileKnowledge.isActiveTile(target) && Enemy(player, target.cityAtTile?.owner))
+				await plan.CoverSiege(target, group);
 		}
 		return plan.assigned;
 	}
@@ -542,6 +545,8 @@ internal sealed partial class LandWarAI {
 				break;
 			}
 			ready.Remove(unit);
+			if (siege && !attacked)
+				EngineStorage.gameData.scenarioTrace?.Invoke(player, $"siege-attack/{target.cityAtTile.name}");
 			attacked = true;
 			float before = unit.movementPoints.remaining;
 			bool survived = await unit.Move(unit.location.DirectionTo(target));

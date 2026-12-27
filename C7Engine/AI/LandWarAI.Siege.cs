@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using C7GameData;
+using C7Engine.Pathing;
 
 namespace C7Engine.AI;
 
@@ -31,6 +32,64 @@ internal sealed partial class LandWarAI {
 			.ThenByDescending(t => t.HasRoad()).ThenByDescending(Cover)
 			.ThenByDescending(t => t == path.PeekNext()).FirstOrDefault();
 		return via == null || via == path.PeekNext() ? path : new TilePath(city, new([via, city]));
+	}
+
+	// Give an occupied objective a short window to gather the second
+	// wave. City relief, threatened posts and interceptions take priority.
+	private async Task Consolidate() {
+		if (player.campaign is not { ConsolidatingSince: not null } plan
+				|| player.cities.Find(c => c.id == plan.Objective) is not City city) return;
+		Tile rally = city.location;
+		int slots = 3;
+		foreach (var unit in troops.Where(Available).Where(u => !Wounded(u) && u.CanAttack()
+				&& (u.IsArmy() || u.unitType.attack >= u.unitType.defense)
+				&& u.location.DistanceTo(rally) <= 3 && u.location.continent == rally.continent)
+				.OrderBy(u => u.location.DistanceTo(rally)).ThenByDescending(Attack).ToList()) {
+			Tile from = unit.location;
+			if (from != rally) {
+				if (Exposed(from) || guns.Any(g => g.location == from)) continue;
+				var search = PathingAlgorithmChooser.Choose(unit, rally: false, useLandSearch: true, knownOnly: true);
+				var path = search.PathFrom(from, rally, unit);
+				if (path.PathLength() <= 0 || path.PathLength() > 3) continue;
+				await March(unit, path);
+				if (unit.location == from) continue;
+			}
+			Hold(unit);
+			if (--slots == 0) break;
+		}
+	}
+
+	// Once the assault stalls, cover the largest exposed stack. City
+	// defense and artillery escorts have already reserved their units.
+	private async Task CoverSiege(Tile city, List<MapUnit> group) {
+		var stack = group.Where(u => u.location != null && u.CombatHitPoints() > 0 && !u.IsLoaded()
+				&& u.location.DistanceTo(city) == 1 && !u.location.HasCity())
+			.GroupBy(u => u.location).OrderByDescending(g => g.Count()).FirstOrDefault();
+		if (stack == null) return;
+		Tile front = stack.Key;
+		var game = EngineStorage.gameData;
+		game.scenarioTrace?.Invoke(player, $"siege/{city.cityAtTile.name}/{stack.Count()}");
+		bool Shield(MapUnit u) => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand()
+			&& u.unitType.defense > u.unitType.attack && !Wounded(u);
+		var guard = front.unitsOnTile.FirstOrDefault(Shield);
+		if (guard != null) {
+			if (troops.Contains(guard) && !assigned.Contains(guard)) Hold(guard);
+			return;
+		}
+		// One step only. Never expose a civilian or a second front, or
+		// march through an unseen tile to get to the stack.
+		foreach (var unit in front.neighbors.Values.Where(t => Tile.IsTileValid(t) && t != city
+				&& player.tileKnowledge.isActiveTile(t) && t.unitsOnTile.Any(Shield)
+				&& !t.unitsOnTile.Any(u => u.owner == player && !u.CanDefendOnLand()) && !Exposed(t))
+				.SelectMany(t => t.unitsOnTile).Where(u => troops.Contains(u) && Available(u) && Shield(u))
+				.OrderByDescending(u => u.DefensiveValue(null)).ToList()) {
+			if (!MayOccupy(unit, front)) continue;
+			if (await unit.Move(unit.location.DirectionTo(front)) && unit.location == front) {
+				Hold(unit);
+				game.scenarioTrace?.Invoke(player, $"siege-cover/{city.cityAtTile.name}");
+				break;
+			}
+		}
 	}
 
 	// A stalled siege can cover another approach without giving up the

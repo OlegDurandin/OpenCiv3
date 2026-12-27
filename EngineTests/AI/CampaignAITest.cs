@@ -524,6 +524,59 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.Null(us.campaign);
 	}
 
+	[Theory]
+	[InlineData("reinforce")]
+	[InlineData("peace")]
+	[InlineData("timeout")]
+	[InlineData("resistance")]
+	[InlineData("overwhelming")]
+	[InlineData("reload")]
+	public async Task LandColumnRegroupsBeforeTheNextObjective(string outcome) {
+		var next = CityInteractions.BuildCity(game.map.tileAt(home.location.XCoordinate,
+			home.location.YCoordinate + 6), enemy, "Next");
+		us.tileKnowledge.AddTileToKnown(next.location, true);
+		if (us.IsAtPeaceWith(enemy)) us.DeclareWarOn(enemy, game.turn);
+		us.campaign = new CampaignPlan(enemy.id, objective.id, home.id, game.turn - 5, false, true);
+		CityInteractions.CaptureCity(us, objective);
+		var guard = Spawn(us, "Spearman", objective.location);
+		Spawn(us, "Swordsman", objective.location);
+		foreach (var citizen in objective.residents) citizen.isResisting = outcome == "resistance";
+		CampaignAI.Review(us, game);
+		Assert.Equal(game.turn, us.campaign?.ConsolidatingSince);
+		if (outcome == "reload") {
+			var restored = SaveGame.FromGameData(game).Clone().ToGameData(fixture.behaviors);
+			EngineStorage.InitializeGameDataForTests(restored);
+			var ai = restored.GetPlayer(us.id);
+			Assert.Equal(us.campaign, ai.campaign);
+			restored.turn += 2;
+			CampaignAI.Review(ai, restored);
+			Assert.Equal(game.turn, ai.campaign?.ConsolidatingSince);
+			restored.turn++;
+			CampaignAI.Review(ai, restored);
+			Assert.Null(ai.campaign);
+			return;
+		}
+		var reinforcement = Spawn(us, "Swordsman", Offset(2));
+		await LandWarAI.Execute(us);
+		Assert.Same(objective.location, reinforcement.location);
+		Assert.Same(objective.location, guard.location);
+		if (outcome == "peace") PlayerRelationship.SignPeaceAfterWar(us, enemy, game);
+		if (outcome == "overwhelming") {
+			for (int i = 0; i < 5; i++) Spawn(enemy, "Tank", next.location);
+			us.tileKnowledge.activeTiles.Add(next.location);
+		}
+		if (outcome == "timeout") reinforcement.hitPointsRemaining = 1;
+		game.turn += outcome == "timeout" ? 3 : 1;
+		CampaignAI.Review(us, game);
+		if (outcome == "reinforce") {
+			Assert.Equal(next.id, us.campaign?.Objective);
+			Assert.Equal(objective.id, us.campaign.Muster);
+			Assert.Equal(game.turn, us.campaign.ObjectiveTurn);
+			Assert.Null(us.campaign.ConsolidatingSince);
+		} else if (outcome is "peace" or "timeout") Assert.Null(us.campaign);
+		else Assert.Equal(objective.id, us.campaign?.Objective);
+	}
+
 	[Fact]
 	public void StalledObjectiveExpiresWithoutEndingTheWar() {
 		Prepare();
