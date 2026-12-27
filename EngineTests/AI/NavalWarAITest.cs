@@ -254,6 +254,65 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.Equal(1000, owner.victoryPoints);
 	}
 
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task RelicFollowsTheArmyToASecuredInlandSiteAcrossTheBay(bool secured) {
+		PrepareCampaign();
+		target.continent = beach.continent = port.continent;
+		game.victoryConditions.ReverseCaptureTheFlag = true;
+		game.victoryConditions.VictoryLocations = true;
+		game.rules.FlagPoints = 10000;
+		target.overlays.Add(game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
+		if (secured) CityInteractions.CaptureCity(ai, target.cityAtTile);
+		var escort = Spawn(ai, "Warrior", port);
+		escort.flagOrigin = new FlagOrigin("Relic", ai.id, new TileLocation(port));
+		var ship = Spawn(ai, "Galley", port);
+		int initial = ai.victoryPoints;
+		for (int turn = 0; turn < 5 && escort.location != beach; turn++) {
+			ai.tileKnowledge.knownTiles.RemoveWhere(t => t.YCoordinate != channel.YCoordinate);
+			await Orders();
+		}
+		Assert.False(escort.IsLoaded());
+		Assert.NotNull(escort.flagOrigin);
+		Assert.Equal(initial, ai.victoryPoints);
+		if (!secured) {
+			Assert.Same(port, escort.location);
+			Assert.Same(port, ship.location);
+			return;
+		}
+		Assert.Same(beach, escort.location);
+		escort.OnBeginTurn();
+		C7GameData.UnitAI delivery = VictoryLocationAI.Deliver(escort, game);
+		Assert.NotNull(delivery);
+		await delivery.PlayTurn(ai, escort);
+		Assert.Same(target, escort.location);
+		Assert.Null(escort.flagOrigin);
+		Assert.Equal(initial + 10000, ai.victoryPoints);
+	}
+
+	[Fact]
+	public async Task RelicReturnsToSafetyIfTheDestinationFallsDuringTheCrossing() {
+		OpenIsland();
+		CityInteractions.BuildCity(beach, ai, "Colony");
+		game.victoryConditions.ReverseCaptureTheFlag = true;
+		port.overlays.Add(game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
+		var escort = Spawn(ai, "Warrior", beach);
+		escort.flagOrigin = new FlagOrigin("Relic", ai.id, new TileLocation(beach));
+		var ship = Spawn(ai, "Galley", beach);
+		await Orders();
+		Assert.True(escort.IsLoadedIn(ship));
+		Assert.True(ship.location.IsWater());
+
+		CityInteractions.CaptureCity(enemy, port.cityAtTile);
+		int initial = ai.victoryPoints;
+		for (int turn = 0; turn < 4 && escort.IsLoaded(); turn++) await Orders();
+		Assert.Same(beach, escort.location);
+		Assert.False(escort.IsLoaded());
+		Assert.NotNull(escort.flagOrigin);
+		Assert.Equal(initial, ai.victoryPoints);
+	}
+
 	[Fact]
 	public async Task TreasureBypassesAnIsolatedDockAndFinishesOverland() {
 		OpenIsland();
@@ -466,6 +525,59 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		await Orders();
 		Assert.All(soldiers, u => Assert.Same(beach, u.location));
 		Assert.Contains(port.unitsOnTile, u => u.owner == ai && u.CanDefendOnLand());
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task CrossesTheBayForAScoringCityOnlyWhenSeaLanesAreKnown(bool charted) {
+		PrepareCampaign();
+		// Both shores are on the same continent, with no charted land connection.
+		target.continent = beach.continent = port.continent;
+		game.victoryConditions.VictoryLocations = true;
+		target.overlays.Add(game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
+		var soldier = Spawn(ai, "Swordsman", port);
+		Spawn(ai, "Swordsman", port);
+		var ship = Spawn(ai, "Galley", port);
+		if (!charted) ai.tileKnowledge.knownTiles.RemoveWhere(t => t.IsWater());
+		CampaignAI.Review(ai, game);
+		if (!charted) {
+			Assert.Null(ai.campaign);
+			Assert.True(ai.IsAtPeaceWith(enemy));
+			return;
+		}
+		Assert.True(ai.campaign.Overseas);
+		game.turn += 5;
+		CampaignAI.Review(ai, game);
+		Assert.True(ai.campaign.Launched);
+		await Orders();
+		Assert.True(soldier.IsLoadedIn(ship));
+		await Orders();
+		Assert.Same(beach, soldier.location);
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void ExistingWarCanLaunchAnExpeditionOnlyWithEnoughTroops(bool ready) {
+		PrepareCampaign();
+		game.victoryConditions.VictoryLocations = true;
+		target.overlays.Add(game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
+		Spawn(ai, "Swordsman", port);
+		if (ready) Spawn(ai, "Swordsman", port);
+		Spawn(ai, "Galley", port);
+		enemy.DeclareWarOn(ai, game.turn);
+		int start = ai.playerRelationships[enemy.id].warStartTurn;
+		game.turn += 30;
+		CampaignAI.Review(ai, game);
+		Assert.Equal(start, ai.playerRelationships[enemy.id].warStartTurn);
+		if (!ready) {
+			Assert.Null(ai.campaign);
+			return;
+		}
+		Assert.True(ai.campaign is { Overseas: true, Launched: true });
+		Assert.Equal(target.cityAtTile.id, ai.campaign.Objective);
+		Assert.Equal(game.turn, ai.campaign.ObjectiveTurn);
 	}
 
 	[Fact]

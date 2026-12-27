@@ -302,6 +302,65 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.Null(other.campaign);
 	}
 
+	[Theory]
+	[InlineData(true, 25, true)]
+	[InlineData(true, 0, false)]
+	[InlineData(false, 25, false)]
+	public void OccupationIncomeCanOutweighAnOrdinaryCapital(bool scoring, int points, bool preferSite) {
+		var site = CityInteractions.BuildCity(game.map.tileAt(home.location.XCoordinate, home.location.YCoordinate + 6), enemy, "Site");
+		site.location.overlays.Add(game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
+		game.victoryConditions.VictoryLocations = scoring;
+		game.rules.VictoryLocationPoints = points;
+		for (int i = 0; i < 3; i++) Spawn(us, "Swordsman", home.location);
+		CampaignAI.Review(us, game);
+		Assert.Equal(preferSite ? site.id : objective.id, us.campaign.Objective);
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task DistantRelicExpeditionRequiresAChartedRoadAndKeepsTheEscortHome(bool charted) {
+		const int distance = 16;
+		var road = game.map.tiles.Where(t => t.YCoordinate >= 6 && t.YCoordinate < game.map.numTilesTall - 6)
+			.Select(t => Enumerable.Range(0, distance + 1)
+				.Select(i => game.map.tileAt(t.XCoordinate + 2 * i, t.YCoordinate)).ToArray())
+			.First(line => line.All(t => Tile.IsTileValid(t) && !t.HasCity() && t.OwningPlayer() == null
+				&& !t.unitsOnTile.Any() && !t.HasBarbarianCamp() && !t.HasGoodyHut())
+				&& line[0].DistanceTo(line[^1]) == distance);
+		var plain = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && t.IsFlatLand()).baseTerrainType;
+		foreach (var tile in road) {
+			tile.baseTerrainType = tile.overlayTerrainType = plain;
+			tile.continent = 101;
+		}
+		var baseCity = CityInteractions.BuildCity(road[0], us, "Base");
+		var shrine = CityInteractions.BuildCity(road[^1], enemy, "Shrine");
+		shrine.location.overlays.Add(game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
+		game.victoryConditions.ReverseCaptureTheFlag = true;
+		game.victoryConditions.VictoryLocations = true;
+		Spawn(us, "Spearman", road[0]);
+		var escort = Spawn(us, "Warrior", road[0]);
+		escort.flagOrigin = new FlagOrigin("Relic", us.id, new TileLocation(road[0]));
+		var army = Enumerable.Range(0, 3).Select(_ => Spawn(us, "Swordsman", road[0])).ToList();
+		us.tileKnowledge.knownTiles.Clear();
+		us.tileKnowledge.AddTilesToKnown(road, false);
+		if (!charted) us.tileKnowledge.knownTiles.Remove(road[8]);
+		CampaignAI.Review(us, game);
+		if (!charted) {
+			Assert.Null(us.campaign);
+			return;
+		}
+		Assert.Equal(shrine.id, us.campaign.Objective);
+		Assert.Equal(baseCity.id, us.campaign.Muster);
+		Assert.False(us.campaign.Overseas);
+		game.turn += 6;
+		CampaignAI.Review(us, game);
+		Assert.True(us.campaign.Launched);
+		await LandWarAI.Execute(us);
+		Assert.All(army, u => Assert.True(u.location.DistanceTo(road[^1]) < distance));
+		Assert.Same(road[0], escort.location);
+		Assert.NotNull(escort.flagOrigin);
+	}
+
 	private void Prepare() {
 		for (int i = 0; i < 3; i++) {
 			Spawn(us, "Swordsman", home.location);
