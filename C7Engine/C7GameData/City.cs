@@ -782,7 +782,24 @@ namespace C7GameData {
 		}
 
 		internal int TaxesAtScienceRate(int rate) =>
-			CommerceAtRates(owner.government, true, null, null).Allocate(rate, owner.luxuryRate).taxes;
+			CurrentCommerceBudget(true).Allocate(rate, owner.luxuryRate).taxes;
+
+		// Scenario projects recover or consume actual commerce. Split the result
+		// between taxes, science and luxuries before applying building bonuses.
+		// The raw API stays script-free so a project can query its own baseline.
+		private CommerceBudget CurrentCommerceBudget(bool respectCivilDisorder) {
+			var budget = CommerceAtRates(owner.government, respectCivilDisorder, null, null);
+			if (owner.government.transitionType || (respectCivilDisorder && isInCivilDisorder)
+					|| itemBeingProduced is not Inflow project
+					|| !project.TryGetInflowYieldFunc(InflowYield.corruption, out var relief))
+				return budget;
+
+			var commerce = budget.commerce;
+			int restored = Math.Clamp(relief.Invoke(new ScriptContext(owner, this)), -commerce.useful, commerce.corrupt);
+			commerce.useful += restored;
+			commerce.corrupt -= restored;
+			return budget with { commerce = commerce };
+		}
 
 		private CommerceBudget CommerceAtRates(Government government, bool respectCivilDisorder, Building additional, CorruptionRates? projected) {
 			int uncorruptedCommerce = TileCommerce(government);
@@ -849,7 +866,7 @@ namespace C7GameData {
 
 		[MoonSharpHidden]
 		public CommerceBreakdown CurrentCommerceYield(bool respectCivilDisorder = true) {
-			CommerceBreakdown result = CurrentCommerceYieldRaw(respectCivilDisorder);
+			CommerceBreakdown result = CurrentCommerceBudget(respectCivilDisorder).Allocate(owner.scienceRate, owner.luxuryRate);
 
 			// commerce lua infow
 			if (this.itemBeingProduced is Inflow inflowCommerce && inflowCommerce.TryGetInflowYieldFunc(InflowYield.commerce, out var commerceYieldFunc)) {
@@ -867,12 +884,6 @@ namespace C7GameData {
 			if (this.itemBeingProduced is Inflow inflowHappiness && inflowHappiness.TryGetInflowYieldFunc(InflowYield.happiness, out var happinessYieldFunc)) {
 				int extraHappiness = happinessYieldFunc.Invoke(new ScriptContext(this.owner, this));
 				result.happiness += extraHappiness;
-			}
-
-			// corruption lua infow
-			if (this.itemBeingProduced is Inflow inflowCorruption && inflowCorruption.TryGetInflowYieldFunc(InflowYield.corruption, out var corruptionYieldFunc)) {
-				int lessCorruption = corruptionYieldFunc.Invoke(new ScriptContext(this.owner, this));
-				result.corrupted -= lessCorruption;
 			}
 
 			return result;
