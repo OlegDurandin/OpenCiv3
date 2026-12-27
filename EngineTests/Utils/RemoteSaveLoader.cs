@@ -28,22 +28,26 @@ public class RemoteSaveLoader {
 	}
 
 	protected static async Task<(SaveGame game, Exception ex, string savePath)> LoadGameAndData(string saveName, string savesFolder, string uri, string biqPath = "default", string pediaPath = "default") {
-		string savesPath = getDataPath(savesFolder);
-		Directory.CreateDirectory(savesPath);
-
+		// OC3_TEST_DATA points at an existing EngineTests/data directory.
+		// Use its fixtures read-only, including from a second worktree.
+		string local = Environment.GetEnvironmentVariable("OC3_TEST_DATA");
+		bool offline = !string.IsNullOrWhiteSpace(local);
+		string savesPath = offline ? Path.Combine(local, savesFolder) : getDataPath(savesFolder);
 		string savePath = Path.Combine(savesPath, saveName);
-		using HttpClient client = new();
-		byte[] fileData = await client.GetByteArrayAsync($"{uri}");
-		if (uri.Contains("dropbox") && uri.EndsWith("&dl=0"))
-			throw new Exception("Change the dl=0 to dl=1 at the end of the url to able to download the file, " +
-								"otherwise we will get an error from the .biq not being able to find the correct file headers");
-		await File.WriteAllBytesAsync(savePath, fileData);
-
-		FileInfo saveFile = new DirectoryInfo(savesPath).GetFiles().First(f => f.Name == saveName);
+		if (offline) {
+			if (!File.Exists(savePath))
+				throw new FileNotFoundException("Missing local test save under OC3_TEST_DATA", savePath);
+		} else {
+			Directory.CreateDirectory(savesPath);
+			if (uri.Contains("dropbox") && uri.EndsWith("&dl=0"))
+				throw new Exception("Use dl=1 for a direct save download.");
+			using HttpClient client = new();
+			await File.WriteAllBytesAsync(savePath, await client.GetByteArrayAsync(uri));
+		}
 
 		SaveGame game = null;
 		Exception ex = Record.Exception(() => {
-			game = SaveManager.LoadSave(saveFile.FullName, biqPath == "default" ? defaultBicPath : biqPath,
+			game = SaveManager.LoadSave(Path.GetFullPath(savePath), biqPath == "default" ? defaultBicPath : biqPath,
 				(relativeModePath) => { return pediaPath == "default" ? defaultPediaIconsPath : pediaPath; },
 				(relativeModePath) => { return defaultCivilopediaTextPath; });
 		});
