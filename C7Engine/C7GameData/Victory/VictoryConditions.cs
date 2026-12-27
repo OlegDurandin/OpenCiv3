@@ -21,6 +21,8 @@ public class VictoryConditions {
 	public bool CoalitionVictory { get; set; }
 	// Computer players knocked out early come back once (see Respawn).
 	public bool RespawnAI { get; set; }
+	// Civilizations of one culture group start near each other (see GameSetup).
+	public bool CulturallyLinkedStart { get; set; }
 	public bool PreserveRandomSeed { get; set; } = true;
 
 	// Every victory is on unless switched off: "By default, all Civ III
@@ -39,6 +41,7 @@ public class VictoryConditions {
 		string eliminationRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.CityElimination, "");
 		string victoryPointsRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.VictoryPointScoring, "");
 		string respawnRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.RespawnAIPlayers, "");
+		string linkedRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.CulturallyLinkedStart, "");
 		string preserveSeedRaw = C7Settings.GetSettingsValueOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.PreserveRandomSeed, "");
 
 		VictoryConditions vc = new() {
@@ -53,6 +56,7 @@ public class VictoryConditions {
 			CityElimination = bool.TryParse(eliminationRaw, out bool elimination) && elimination,
 			VictoryLocations = bool.TryParse(victoryPointsRaw, out bool victoryPoints) && victoryPoints,
 			RespawnAI = bool.TryParse(respawnRaw, out bool respawn) && respawn,
+			CulturallyLinkedStart = bool.TryParse(linkedRaw, out bool linked) && linked,
 			PreserveRandomSeed = !bool.TryParse(preserveSeedRaw, out bool preserveSeed) || preserveSeed,
 		};
 

@@ -29,6 +29,8 @@ namespace C7GameData.Save {
 			EnablesMobilization,
 			// Ends disease on terrain that sanitation cures (flood plains).
 			DisablesDiseases,
+			// Selling a building also recovers some of its shields (Recycling).
+			EnablesRecycling,
 		}
 
 		public ID id;
@@ -78,6 +80,7 @@ namespace C7GameData.Save {
 				EnablesIrrigationEverywhere = this.flags.Contains(Flag.EnablesIrrigationEverywhere),
 				DoublesWorkerRate = this.flags.Contains(Flag.DoublesWorkerRate),
 				DisablesDiseases = this.flags.Contains(Flag.DisablesDiseases),
+				EnablesRecycling = this.flags.Contains(Flag.EnablesRecycling),
 				RevealsWorldMap = this.flags.Contains(Flag.RevealsWorldMap),
 				EnablesPrecisionBombing = this.flags.Contains(Flag.EnablesPrecisionBombing),
 				CannotBeTraded = this.flags.Contains(Flag.CannotBeTraded),

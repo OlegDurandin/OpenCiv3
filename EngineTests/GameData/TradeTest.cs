@@ -313,6 +313,37 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		Assert.Null(Trade.RenewalFor(gameData, seller, buyer));
 	}
 
+	[Fact]
+	public void WithoutRenegotiationABarterRunsOnButASaleForCashEnds() {
+		buyer.isHuman = true;
+		GiveSources(sellerCapital, wine, 2);
+		GiveSources(buyerCapital, silk, 2);
+		buyer.gold = 1000;
+		buyer.ExecuteDeal(gameData, seller, new TradeOffer { resources = { wine } }, new TradeOffer { resources = { silk } });
+		gameData.turn = Trade.DealDuration(gameData);
+		C7Settings.SetBool(C7Settings.Orders.SectionName, C7Settings.Orders.RenegotiateDeals, false);
+		try {
+			Trade.ExpireDeals(gameData);
+			Assert.True(Has(buyerCapital, wine));
+			Assert.True(Has(sellerCapital, silk));
+			Assert.Empty(EngineStorage.messagesToUI.OfType<MsgDealsEnded>());
+			foreach (var (a, b) in new[] { (buyer, seller), (seller, buyer) }) {
+				var supplies = a.playerRelationships[b.id].multiTurnDeals.Where(d => d.supplyId != 0).ToList();
+				Assert.Equal(2, supplies.Count);
+				Assert.All(supplies, d => Assert.Equal(Trade.DealDuration(gameData), d.TurnsRemaining(gameData.turn)));
+			}
+			// A second wine for cash, on the same turn as the barter's new term.
+			GiveSources(sellerCapital, wine, 2);
+			buyer.ExecuteDeal(gameData, seller, new TradeOffer { resources = { wine } }, new TradeOffer { gold = 100 });
+			gameData.turn += Trade.DealDuration(gameData);
+			Trade.ExpireDeals(gameData);
+			Assert.Equal(wine.Key, Assert.Single(EngineStorage.messagesToUI.OfType<MsgDealsEnded>().Single().deals).resourcePerTurn);
+			Assert.Equal(2, buyer.playerRelationships[seller.id].multiTurnDeals.Count(d => d.supplyId != 0));
+		} finally {
+			C7Settings.SetBool(C7Settings.Orders.SectionName, C7Settings.Orders.RenegotiateDeals, true);
+		}
+	}
+
 	private void TwoIndependentSalesExpire() {
 		buyer.isHuman = true;
 		GiveSources(sellerCapital, wine, 2);

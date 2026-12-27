@@ -124,11 +124,8 @@ public class GameSetup {
 		// Add barbarian
 		AddPlayer(save, save.Civilizations.Find(c => c.isBarbarian), generatorData, isHuman: false);
 
-		// TODO: There is an option called "Culturally Linked Start Loc."
-		// which (if on) puts players with the same culture group near each other
-
 		// Add the human player.
-		AddPlayer(save, this.playerCivilization, generatorData, isHuman: true);
+		List<Civilization> playing = [this.playerCivilization];
 
 		// Add the opponents.
 		HashSet<string> taken = new();
@@ -168,8 +165,45 @@ public class GameSetup {
 			if (aggressionOffset != 0) {
 				civ.aggression = Math.Clamp(civ.aggression + aggressionOffset, -2, 2);
 			}
-			AddPlayer(save, civ, generatorData, isHuman: false);
+			playing.Add(civ);
 		}
+
+		if (victoryConditions?.CulturallyLinkedStart == true) LinkStarts(save, playing);
+		foreach (Civilization civ in playing) AddPlayer(save, civ, generatorData, isHuman: civ == this.playerCivilization);
+	}
+
+	// "Culturally Linked Start Loc.": civilizations of one culture group start
+	// near each other; players found it is a tendency, not a promise
+	// (CivFanatics 463472). Firaxis didn't publish the method.
+	//
+	// Ours: each civilization in turn, the human first, takes the start nearest
+	// to a civilization of its culture already placed. The first of a culture
+	// takes the start farthest from everyone else, to leave room around it.
+	// The human keeps the start the map drew.
+	internal static void LinkStarts(SaveGame save, List<Civilization> playing) {
+		List<SaveTile> free = save.Map.startingLocations.ToList();
+		List<(string culture, SaveTile start)> placed = [];
+		int width = save.Map.tilesWide, height = save.Map.tilesTall;
+		int Distance(SaveTile a, SaveTile b) {
+			int x = Math.Abs(a.X - b.X), y = Math.Abs(a.Y - b.Y);
+			if (save.Map.wrapHorizontally) x = Math.Min(x, width - x);
+			if (save.Map.wrapVertically) y = Math.Min(y, height - y);
+			return x + y;
+		}
+
+		foreach (var culture in playing.Take(free.Count).GroupBy(c => c.cultureGroupKey)) {
+			foreach (Civilization civ in culture) {
+				var kin = placed.Where(p => p.culture == civ.cultureGroupKey).ToList();
+				SaveTile start = placed.Count == 0 ? free[0]
+					: kin.Count > 0 ? free.MinBy(t => kin.Min(p => Distance(t, p.start)))
+					: free.MaxBy(t => placed.Min(p => Distance(t, p.start)));
+				free.Remove(start);
+				placed.Add((civ.cultureGroupKey, start));
+			}
+		}
+		// AddPlayer hands the starts out in the order of the players.
+		var order = playing.Take(placed.Count).GroupBy(c => c.cultureGroupKey).SelectMany(c => c).ToList();
+		save.Map.startingLocations = playing.Take(placed.Count).Select(c => placed[order.IndexOf(c)].start).Concat(free).ToList();
 	}
 
 	private void AddPlayer(SaveGame save, Civilization civ, MapGeneratorData generatorData, bool isHuman) {

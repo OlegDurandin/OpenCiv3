@@ -79,6 +79,9 @@ namespace C7GameData {
 		public bool AllowLesserUnitProduction; // for example, allow building a Spearman/Pikeman when we can build a Musketman (simultaneously)
 		public int RadarTileVisibility; // how many tiles, a unit with the Radar ability, can see ahead
 
+		// A conqueror keeps the culture a city gathered (scenario option).
+		public bool RetainCultureOnCapture;
+
 		// Military great leaders and armies: the unit an elite unit's victory
 		// can create, the unit a leader turns into to create an army, and how
 		// many cities each army needs.

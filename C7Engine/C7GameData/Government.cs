@@ -8,6 +8,9 @@ namespace C7GameData {
 		public string name;
 		public string civilopediaEntry;
 
+		// How the people address the ruler, see RulerTitle.
+		public List<RulerTitlePair> rulerTitles = new();
+
 		// If non-null, the tech required to use this government.
 		public ID prerequisiteTech;
 

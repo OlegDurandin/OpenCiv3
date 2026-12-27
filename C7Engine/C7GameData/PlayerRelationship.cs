@@ -326,6 +326,12 @@ public class MultiTurnDeal {
 		this.againstPlayer = againstPlayer;
 	}
 
+	// Lets the deal run for another term on the same conditions.
+	internal void Extend(int currentTurn) {
+		turnStartDeal = currentTurn;
+		turnEndDeal = currentTurn + dealDuration;
+	}
+
 	public int TurnsRemaining(int currentTurn) {
 		return turnEndDeal - currentTurn <= 0 ? 0 : turnEndDeal - currentTurn;
 	}

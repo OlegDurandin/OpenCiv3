@@ -170,6 +170,10 @@ namespace C7Engine {
 			city.isInCivilDisorder = false;
 			city.turnsInCivilDisorder = 0;
 			city.perPlayerCulture.TryAdd(newOwner, 0);
+			// Editor help, "Retain Culture on Capture": the conqueror keeps the
+			// full cultural value of the city. The buildings are lost as usual.
+			if (conquest && gameData.rules.RetainCultureOnCapture)
+				city.perPlayerCulture[newOwner] += city.perPlayerCulture.GetValueOrDefault(previousOwner);
 
 			// Only physical buildings can be lost. Wonder grants follow the new owner.
 			Building palace = gameData.Buildings.Find(x => x.isCenterOfEmpire);

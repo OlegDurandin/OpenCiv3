@@ -120,6 +120,9 @@ namespace C7GameData {
 		public int turnsOfUnhappinessDueToDrafting = 0;
 		public int unitsDraftedThisTurn = 0;
 
+		// The last turn a building was sold: one a turn (see BuildingSales).
+		public int? lastSaleTurn;
+
 		// The last turns a unit was airlifted out of and into the city: one
 		// each way a turn (manual p.208). -1 for never.
 		public int? lastConquestTurn;
@@ -453,6 +456,7 @@ namespace C7GameData {
 					Replay.Record(gameData, ReplayKind.WonderBuilt, owner, location, building.name);
 					VictoryPoints.OnWonderBuilt(gameData, owner, building);
 					WonderEffects.OnWonderBuilt(gameData, this, building);
+					WorldNews.OnWonderBuilt(gameData, this, building);
 
 					// Check if we meet the Wonder trait criteria to trigger a golden age
 					// Don't use the GetActiveWonders method because it excludes obsolete wonders
@@ -496,8 +500,14 @@ namespace C7GameData {
 				return;
 			}
 
-			SetItemBeingProduced(NextOrder(gameData) ?? ChooseProducible.Choose(this, owner));
+			SetItemBeingProduced(NextOrder(gameData) ?? RepeatOrder(gameData, producedItem) ?? ChooseProducible.Choose(this, owner));
 		}
+
+		// Civ3's preference "continue building the same units".
+		private IProducible RepeatOrder(GameData gameData, IProducible built) =>
+			owner.isHuman && built is UnitPrototype && Governor == GovernorFocus.Manual
+				&& C7Settings.GetBoolOrDefault("Preferences", "RepeatUnits", false)
+				&& ListProductionOptions(gameData).Contains(built) ? built : null;
 
 		private IProducible GetMostExpensiveItemToProduce() {
 			IProducible best = null;
@@ -984,6 +994,8 @@ namespace C7GameData {
 		}
 
 		public void AddCitizen(CityResident cr) {
+			// Ours: men and women in turn. Rolling for it would disturb the game's dice.
+			cr.woman = residents.Count(r => r.woman) * 2 < residents.Count;
 			residents.Add(cr);
 		}
 

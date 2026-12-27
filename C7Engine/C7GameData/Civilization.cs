@@ -44,6 +44,8 @@ namespace C7GameData {
 		public int primaryColorIndex;
 		public int secondaryColorIndex;
 		public Gender leaderGender;
+		// What other leaders are announced as: "Empress" for Catherine.
+		public string leaderTitle;
 
 		[JsonIgnore]
 		public CultureGroup cultureGroup { get; private set; }

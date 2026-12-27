@@ -128,11 +128,17 @@ public partial class MapUnit {
 		if (WorkerJob != null) return;
 		Wake();
 		if (path?.PathLength() > 0) path = TilePath.NONE;
-		if (isAutomated) {
-			isAutomated = false;
-			automation = AutomationMode.None;
-			currentAI = null;
-		}
+		if (isAutomated) StopAutomation();
+	}
+
+	// A worker drops the job it was given too, as the player didn't choose it.
+	internal void StopAutomation() {
+		isAutomated = false;
+		automation = AutomationMode.None;
+		currentAI = null;
+		if (path?.PathLength() > 0) path = TilePath.NONE;
+		WorkerJob = null;
+		WorkerProgressTowardsJob = 0;
 	}
 
 	// Which automation the unit is under, so that a loaded game can give it

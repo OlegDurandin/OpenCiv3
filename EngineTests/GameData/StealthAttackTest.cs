@@ -37,6 +37,25 @@ public class StealthAttackTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void ABarrierInTheCityHidesItsWeakerDefenders() {
+		static bool Open(Tile t) => Tile.IsTileValid(t) && t.IsLand() && !t.overlayTerrainType.impassable && !t.unitsOnTile.Any() && !t.HasCity();
+		Tile near = game.map.tiles.First(t => Open(t) && t.neighbors.Values.Any(Open));
+		var city = CityInteractions.BuildCity(near.neighbors.Values.First(Open), enemy, "Fort");
+		human.tileKnowledge.AddTilesToKnown([near, city.location], true);
+		var spy = Spawn(human, "Swordsman", near);
+		spy.unitType.flags.Add(SaveUnitPrototype.Flag.StealthAttack);
+		Spawn(enemy, "Warrior", city.location);
+		Spawn(enemy, "Spearman", city.location);
+		human.tileKnowledge.activeTiles.Add(city.location);
+		Assert.Equal(2, spy.StealthTargets(city.location).Count);
+		var wall = game.Buildings.Find(b => b.name == "Barracks");
+		city.AddBuilding(wall);
+		Assert.Equal(2, spy.StealthTargets(city.location).Count);
+		wall.stealthAttackBarrier = true;
+		Assert.Empty(spy.StealthTargets(city.location));
+	}
+
+	[Fact]
 	public void SelectionRespectsVisibilityCargoAndScenarioRules() {
 		var sub = Spawn(human, "Nuclear Submarine", from);
 		var escort = Spawn(enemy, "Battleship", to);

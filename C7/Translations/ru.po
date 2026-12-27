@@ -3757,3 +3757,16 @@ msgstr "Не удалось открыть сценарий. Проверьте,
 
 msgid "This file was made by the original Civilization III or Play the World. Only Conquests files (SAV and BIQ) can be opened."
 msgstr "Этот файл сделан в базовой Civilization III или Play the World. Открываются только файлы Conquests (SAV и BIQ)."
+
+# News of the world, told by the engine
+msgid "The {0} are building {1}."
+msgstr "{0} строят чудо {1}."
+
+msgid "We have lost our supply of {0}!"
+msgstr "Мы потеряли ресурс «{0}»!"
+
+msgid "Rumor has it that {0}, a city of the {1}, has completed {2}!"
+msgstr "По слухам, в городе {0} ({1}) построено чудо света: {2}!"
+
+msgid "The discovery of {0} makes {1} obsolete."
+msgstr "{1} устаревает с появлением технологии «{0}»."

@@ -10,6 +10,9 @@ public partial class MapUnit {
 	// permits every otherwise eligible defender. Scenario lists narrow it.
 	private List<MapUnit> EligibleStealthTargets(Tile tile, Player declaringAgainst) {
 		if (!unitType.stealthAttack || IsAirUnit()) return [];
+		// Editor help, "Stealth Attack Barrier": a city with such a building is
+		// immune to stealth attacks, the attacker meets its best defender.
+		if (tile.cityAtTile?.ActiveBuildings().Any(b => b.stealthAttackBarrier) == true) return [];
 		var choices = tile.unitsOnTile.Where(u => u.owner != owner && u.hitPointsRemaining > 0
 			&& !u.IsLoaded() && u.IsCombatUnit() && u.CanDefendAgainst(this) && u.IsVisibleTo(owner)
 			&& (u.owner == declaringAgainst || !owner.IsAtPeaceWith(u.owner) || CanFightWithoutWar(u))

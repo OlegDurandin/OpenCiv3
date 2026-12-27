@@ -10,8 +10,7 @@ namespace C7GameData;
 //
 // What each measure counts was worked out by players:
 // https://civfanatics.com/civ3/strategy/game-mechanics/how-the-demographics-works/
-// (Bamspeedy). Not covered: the wonders and the Literature tech that raise
-// literacy there.
+// (Bamspeedy).
 public static class Demographics {
 	public enum Measure {
 		ApprovalRating,
@@ -68,7 +67,7 @@ public static class Demographics {
 				// The sea inside our borders counts too.
 				return territory.Count() * 100;
 			case Measure.Literacy:
-				return ShareServed(gameData, player, citizens, b => b.researchBonus > 0);
+				return Literacy(gameData, player, citizens);
 			case Measure.Disease:
 				return Percent(territory.Count(t => TropicalDisease.Threatens(player, t)), territory.Count());
 			case Measure.Pollution:
@@ -112,6 +111,32 @@ public static class Demographics {
 		double served = player.cities.Sum(c =>
 			(double)c.residents.Count * c.constructed_buildings.Count(b => kinds.Contains(b.building)) / kinds.Count);
 		return Percent(served, citizens);
+	}
+
+	// Great wonders of science make their city fully literate; the Apollo
+	// Program and the Intelligence Agency count for half of that. Copernicus'
+	// Observatory does nothing. Players tested it wonder by wonder, there is
+	// no flag for it, so scenarios with wonders of their own get none.
+	private static readonly HashSet<string> LiterateWonders = [
+		"BLDG_Great_Library", "BLDG_Great_University", "BLDG_SETI_Program",
+		"BLDG_Theory_of_Evolution", "BLDG_Cure_for_Cancer", "BLDG_Internet",
+	];
+	private static readonly HashSet<string> HalfLiterateWonders = ["BLDG_Apollo_Project", "BLDG_Intelligence_Center"];
+	private const string LiteratureTech = "TECH_Literature";
+	private const double LiteratureBonus = 3;
+
+	// Ours: a city can't be more than fully literate, nor a nation.
+	private static double Literacy(GameData gameData, Player player, int citizens) {
+		List<Building> kinds = gameData.Buildings.Where(b => !b.IsGreatWonder() && !b.isSmallWonder && b.researchBonus > 0).ToList();
+		double literate = player.cities.Sum(c => {
+			// An obsolete Great Library still counts.
+			double share = c.constructed_buildings.Sum(b => LiterateWonders.Contains(b.building.civilopediaEntry) ? 1
+				: HalfLiterateWonders.Contains(b.building.civilopediaEntry) ? 0.5
+				: kinds.Contains(b.building) ? 1.0 / kinds.Count : 0);
+			return c.residents.Count * Math.Min(1, share);
+		});
+		bool literature = gameData.techs.Any(t => t.CivilopediaEntry == LiteratureTech && player.HasTech(t.id));
+		return citizens == 0 ? 0 : Math.Min(100, Percent(literate, citizens) + (literature ? LiteratureBonus : 0));
 	}
 
 	private static City Capital(Player player) => player.cities.Find(c => c.IsCapital()) ?? player.cities.FirstOrDefault();

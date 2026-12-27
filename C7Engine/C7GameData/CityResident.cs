@@ -6,6 +6,8 @@ namespace C7GameData {
 		public Tile tileWorked = Tile.NONE;
 		public Civilization nationality;
 		public City city;
+		// Only shows: half the faces are women's, as in Civ3.
+		public bool woman;
 
 		// A resister refuses to work under its city's new owner: it works no
 		// tile, eats nothing and has no mood. See Resistance.
