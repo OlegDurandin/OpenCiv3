@@ -183,7 +183,7 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	public void ScenarioStateSurvivesIosSaveFormat() {
 		var city = Found(us, "Port");
 		var spared = Found(rival, "Market");
-		us.campaign = new CampaignPlan(rival.id, spared.id, city.id, 4, true, true, LastRelicConvoyMove: 12);
+		us.campaign = new CampaignPlan(rival.id, spared.id, city.id, 4, true, true, LastRelicConvoyMove: 12, FirstLandingTurn: 13);
 		gameData.rules.FoodPerCitizen = 4;
 		gameData.plague = new ScenarioPlague {
 			Name = "Plague", Affected = [city.id], Resisted = [spared.id], ActiveUntil = 1200, Occurrences = 1

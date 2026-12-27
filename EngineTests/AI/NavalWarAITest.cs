@@ -568,18 +568,99 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.True(NavalWarAI.CanStageExpedition(port.cityAtTile, target, game, 30));
 	}
 
-	[Fact]
-	public async Task MovingRelicConvoyDefersPeaceButAStalledOneDoesNot() {
+	private MapUnit BeginCrusade() {
 		PrepareCampaign();
 		game.victoryConditions.ReverseCaptureTheFlag = true;
+		game.victoryConditions.VictoryLocations = true;
+		game.rules.FlagPoints = 10000;
 		target.overlays.Add(game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
-		var escort = Spawn(ai, "Warrior", port);
-		escort.flagOrigin = new FlagOrigin("Relic", ai.id, new TileLocation(port));
+		var carrier = Spawn(ai, "Warrior", port);
+		carrier.flagOrigin = new FlagOrigin("Relic", ai.id, new TileLocation(port));
+		ai.DeclareWarOn(enemy, game.turn);
+		ai.campaign = new(enemy.id, target.cityAtTile.id, port.cityAtTile.id, game.turn, true, true);
+		return carrier;
+	}
+
+	[Fact]
+	public void SiegeRequiresLiveTroopsAndDoesNotRenewTheDeadline() {
+		BeginCrusade();
+		game.turn += 18;
+		ai.campaign = ai.campaign with { FirstLandingTurn = game.turn };
+		var troops = Spawn(ai, "Swordsman", beach);
+		Spawn(ai, "Swordsman", beach);
+		game.turn += 3;
+		CampaignAI.Review(ai, game);
+		Assert.NotNull(ai.campaign);
+		Assert.Null(PeaceTalks.Price(ai, enemy, game));
+		game.RemoveUnit(troops);
+		Assert.NotNull(PeaceTalks.Price(ai, enemy, game));
+		game.turn += 17;
+		CampaignAI.Review(ai, game);
+		Assert.Null(ai.campaign);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void ReplaceLostLiftOnlyForAnUnprotectedBuild(bool wonder) {
+		BeginCrusade();
+		Spawn(ai, "Swordsman", port);
+		Spawn(ai, "Swordsman", port);
+		var ship = Spawn(ai, "Galley", port);
+		ai.knownTechs.Add(ship.unitType.requiredTech.id);
+		var city = port.cityAtTile;
+		city.SetItemBeingProduced(wonder ? game.Buildings.First(b => b.IsGreatWonder()) : game.unitPrototypes.First(u => u.name == "Warrior"));
+		var previous = city.itemBeingProduced;
+		CampaignAI.Review(ai, game);
+		Assert.Same(previous, city.itemBeingProduced);
+		game.RemoveUnit(ship);
+		CampaignAI.Review(ai, game);
+		if (wonder) Assert.Same(previous, city.itemBeingProduced);
+		else Assert.True(NavalWarAI.Transport(Assert.IsType<UnitPrototype>(city.itemBeingProduced)));
+	}
+
+	[Fact]
+	public async Task SecondLiftBreaksTheSiegeAndTheShipReturnsForTheRelic() {
+		var carrier = BeginCrusade();
+		target.cityAtTile.AddDefaultCitizen(game);
+		Spawn(ai, "Galley", port);
+		for (int i = 0; i < 4; i++) Spawn(ai, "Swordsman", port);
+		for (int i = 0; i < 3; i++) Spawn(enemy, "Warrior", target);
+		C7GameData.GameData.rng = new AlwaysHit();
+		int? landing = null;
+		int waves = 0;
+		int? captured = null;
+		game.scenarioTrace = (_, e) => { if (e.StartsWith("landed/")) waves++; };
+		for (int turn = 0; turn < 18 && carrier.flagOrigin != null; turn++, game.turn++) {
+			CampaignAI.Review(ai, game);
+			await Orders();
+			if (ai.campaign?.FirstLandingTurn != null) {
+				landing ??= ai.campaign.FirstLandingTurn;
+				Assert.Equal(landing, ai.campaign.FirstLandingTurn);
+			}
+			if (target.cityAtTile?.owner == ai) {
+				captured ??= game.turn;
+				if (!carrier.IsLoaded() && carrier.location == beach && carrier.movementPoints.canMove) {
+					C7GameData.UnitAI delivery = VictoryLocationAI.Deliver(carrier, game);
+					await delivery.PlayTurn(ai, carrier);
+				}
+			} else Assert.False(carrier.IsLoaded());
+		}
+		Assert.NotNull(landing);
+		Assert.Equal(4, waves);
+		Assert.True(captured > landing);
+		Assert.Null(ai.campaign);
+		Assert.Same(target, carrier.location);
+		Assert.Null(carrier.flagOrigin);
+		Assert.True(ai.victoryPoints >= game.rules.FlagPoints);
+	}
+
+	[Fact]
+	public async Task MovingRelicConvoyDefersPeaceButAStalledOneDoesNot() {
+		BeginCrusade();
 		Spawn(ai, "Swordsman", port);
 		Spawn(ai, "Swordsman", port);
 		Spawn(ai, "Galley", port);
-		ai.DeclareWarOn(enemy, game.turn);
-		ai.campaign = new(enemy.id, target.cityAtTile.id, port.cityAtTile.id, game.turn, true, true);
 		game.turn += PeaceTalks.MinimumWarTurns(ai);
 		Assert.NotNull(PeaceTalks.Price(ai, enemy, game));
 		await Orders();

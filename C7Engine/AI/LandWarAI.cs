@@ -275,6 +275,10 @@ internal sealed partial class LandWarAI {
 	// Give reserves first refusal on visible raiders before distant cities
 	// claim them. Use the same bombardment and strength checks as for a siege.
 	private void Intercept() {
+		// Leave the landing party together for Advance and Assault rather
+		// than chasing field units away from the expedition's objective.
+		Tile siege = player.campaign is { Launched: true, Overseas: true, FirstLandingTurn: not null } plan
+			? EngineStorage.gameData.GetPlayer(plan.Enemy)?.cities.Find(c => c.id == plan.Objective)?.location : null;
 		var raids = threats.Where(u => !u.location.HasCity()).GroupBy(u => u.location)
 			.OrderByDescending(g => g.Key.neighbors.Values.Any(t => t.cityAtTile?.owner == player))
 			.ThenByDescending(g => g.Key.OwningPlayer() == player).ThenByDescending(g => g.Sum(Attack))
@@ -285,6 +289,7 @@ internal sealed partial class LandWarAI {
 				continue;
 			}
 			var candidates = troops.Where(Available).Where(u => u.location.DistanceTo(target) == 1
+				&& (siege == null || u.location.DistanceTo(siege) > 1 || target.OwningPlayer() == player)
 				&& u.CanAttack() && u.CanAttackThisTurn() && u.CanEnter(target))
 				.OrderByDescending(Attack).ThenBy(u => target.HasRiverCrossing(target.DirectionTo(u.location))).ToList();
 			// A fortified field stack outside our territory should not pin
