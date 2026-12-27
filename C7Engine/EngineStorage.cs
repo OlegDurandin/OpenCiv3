@@ -92,6 +92,12 @@ namespace C7Engine {
 		}
 
 		public static void InitializeGameDataForTests(GameData gD) {
+			// Headless tests have no renderer to acknowledge animations left
+			// by the previous game. Those waits must not block a new save.
+			if (gameData != gD) {
+				animationMessages.Clear();
+				pendingAnimations.Clear();
+			}
 			gameData = gD;
 		}
 

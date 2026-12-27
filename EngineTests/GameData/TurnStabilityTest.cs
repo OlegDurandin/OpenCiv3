@@ -27,6 +27,20 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 	public void Dispose() => EngineStorage.messagesToUI.Clear();
 
+	[Fact]
+	public void APreviousTestGamesAnimationCannotBlockTheNextCheckpoint() {
+		var id = Guid.NewGuid();
+		try {
+			_ = EngineStorage.WaitForAnimationFinished(id);
+			Assert.True(EngineStorage.HasPendingAnimations());
+			EngineStorage.InitializeGameDataForTests(new C7GameData.GameData());
+			Assert.False(EngineStorage.HasPendingAnimations());
+		} finally {
+			EngineStorage.pendingAnimations.Remove(id);
+			EngineStorage.InitializeGameDataForTests(game);
+		}
+	}
+
 	[Theory]
 	[InlineData(true)]
 	[InlineData(false)]
@@ -49,6 +63,7 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 				Assert.Null(checkpoint);
 				return;
 			}
+			Assert.NotNull(checkpoint);
 			var restored = Autosave.ReadForContinue(root.FullName, checkpoint).Save.ToGameData(fixture.behaviors);
 			var human = restored.players.Single(p => p.isHuman);
 			Assert.Equal(28, restored.turn);
