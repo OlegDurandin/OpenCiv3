@@ -337,6 +337,22 @@ public class DiplomacyTest {
 	}
 
 	[Fact]
+	public void ObsoletePeaceCannotTransferGoldOrRestartTheTruce() {
+		us.gold = 150;
+		DeclareWar(them, us);
+		var paid = new TradeOffer { partOfPeaceTreaty = true, gold = 150 };
+		var peace = new TradeOffer { partOfPeaceTreaty = true };
+		them.ExecuteDeal(gameData, us, paid, new TradeOffer());
+		Assert.True(PlayerRelationship.AtWar(us, them));
+		PlayerRelationship.SignPeaceAfterWar(us, them, gameData);
+		gameData.turn++;
+		them.ExecuteDeal(gameData, us, paid, peace);
+		Assert.Equal(150, us.gold);
+		Assert.Equal(0, them.gold);
+		Assert.Equal(19, Relationship(us, them).multiTurnDeals.Single().TurnsRemaining(gameData.turn));
+	}
+
+	[Fact]
 	public void TheAIWantsPayingForPeaceWhenItIsWinning() {
 		DeclareWar(them, us);
 		gameData.turn = 30;
@@ -346,6 +362,7 @@ public class DiplomacyTest {
 		Assert.False(them.WouldAcceptDealFrom(gameData, us, peace(), peace()));
 
 		TradeOffer paid = peace();
+		us.gold = 150;
 		paid.gold = 150;
 		Assert.True(them.WouldAcceptDealFrom(gameData, us, paid, peace()));
 	}

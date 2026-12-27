@@ -189,6 +189,7 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	public void AskedWhatItWouldGiveTheAIOffersWhatItWouldAccept() {
 		GiveSources(sellerCapital, wine, 2);
 		seller.gold = 1000;
+		buyer.gold = 300;
 		TradeOffer humanGives = new() { gold = 300 };
 
 		TradeOffer counter = Negotiation.WhatWillYouGive(gameData, seller, buyer, humanGives);
@@ -658,6 +659,25 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void MapsAreValuedOnlyOnceAndOnlyWhileTheyRevealNewLand() {
+		KnowTech(seller, t => t.EnablesMapTrading);
+		KnowTech(buyer, t => t.EnablesMapTrading);
+		gameData.UpdateTileOwners();
+		seller.tileKnowledge.AddTileToKnown(sellerCapital.location, true);
+		buyer.gold = 10;
+		var maps = new TradeOffer { worldMap = true, territoryMap = true };
+		var payment = new TradeOffer { gold = 5 };
+		Assert.True(Trade.CanGiveTerritoryMap(seller, buyer));
+		Assert.False(buyer.WouldAcceptDealFrom(gameData, seller, maps, payment));
+		maps.territoryMap = false;
+		Assert.True(buyer.WouldAcceptDealFrom(gameData, seller, maps, payment));
+		buyer.ExecuteDeal(gameData, seller, maps, payment);
+		Assert.False(buyer.WouldAcceptDealFrom(gameData, seller, maps, payment));
+		buyer.ExecuteDeal(gameData, seller, maps, payment);
+		Assert.Equal(5, buyer.gold);
+	}
+
+	[Fact]
 	public void TheWorldMapShowsEverythingTheGiverKnows() {
 		KnowTech(seller, t => t.EnablesMapTrading);
 		KnowTech(buyer, t => t.EnablesMapTrading);
@@ -683,6 +703,24 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 
 		Assert.True(buyer.tileKnowledge.isTileKnown(sellerCapital.location));
 		Assert.False(buyer.tileKnowledge.isTileKnown(outside));
+	}
+
+	[Fact]
+	public void TheSameContactCannotBeSoldTwiceOrAfterMeeting() {
+		KnowTech(seller, t => t.EnablesCommunicationTrading);
+		KnowTech(buyer, t => t.EnablesCommunicationTrading);
+		var intro = new TradeOffer { contacts = { stranger, stranger } };
+		var payment = new TradeOffer { gold = 1 };
+		buyer.gold = 2;
+		Assert.False(buyer.WouldAcceptDealFrom(gameData, seller, intro, payment));
+		buyer.ExecuteDeal(gameData, seller, intro, payment);
+		Assert.Equal(2, buyer.gold);
+		intro.contacts.RemoveAt(0);
+		Assert.True(buyer.WouldAcceptDealFrom(gameData, seller, intro, payment));
+		buyer.ExecuteDeal(gameData, seller, intro, payment);
+		Assert.False(buyer.WouldAcceptDealFrom(gameData, seller, intro, payment));
+		buyer.ExecuteDeal(gameData, seller, intro, payment);
+		Assert.Equal(1, buyer.gold);
 	}
 
 	[Fact]
@@ -942,6 +980,7 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	[Fact]
 	public void TradeRefusesOnlyInputsForAnUnfinishedLeadingShip() {
 		var uranium = SetUpSpaceRace(8);
+		buyer.gold = 10000;
 		var part = SpaceRace.Parts(gameData).First(b => !SpaceRace.HasPart(buyer, b));
 		seller.knownTechs.Add(part.requiredTech.id);
 		var supply = new TradeOffer { resources = { uranium } };

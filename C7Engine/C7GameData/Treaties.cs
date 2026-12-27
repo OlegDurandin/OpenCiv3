@@ -300,11 +300,12 @@ public static class Treaties {
 
 		List<Player> thirdParties = gameData.players
 			.Where(x => x != a && x != b && !x.isBarbarians && !x.defeated && x.isIncludedInGame)
+			.Where(x => !gameData.AreInLockedPeace(a, x) && !gameData.AreInLockedPeace(b, x))
 			.Where(x => a.playerRelationships.ContainsKey(x.id) && b.playerRelationships.ContainsKey(x.id))
 			.ToList();
 		if (EitherKnows(a, b, gameData, t => t.EnablesMilitaryAlliances)) {
 			result.allianceTargets = thirdParties
-				.Where(x => !AlliedAgainst(a, b, x) && !gameData.AreInLockedPeace(a, x) && !gameData.AreInLockedPeace(b, x))
+				.Where(x => !AlliedAgainst(a, b, x))
 				.ToList();
 		}
 		if (EitherKnows(a, b, gameData, t => t.EnablesTradeEmbargoes)) {
@@ -313,6 +314,25 @@ public static class Treaties {
 				.ToList();
 		}
 		return result;
+	}
+
+	// The screen mirrors agreements on both sides. Never price one target
+	// and then sign against another, or re-sell a commitment already in force.
+	internal static bool ValidTerms(GameData game, Player a, Player b, TradeOffer left, TradeOffer right) {
+		if (!left.HasAgreements() && !right.HasAgreements()) return true;
+		if (left.partOfPeaceTreaty || !PlayerRelationship.TryGetRelationship(a, b, out _)) return false;
+		if (left.HasAgreements() && right.HasAgreements() &&
+				(left.rightOfPassage != right.rightOfPassage || left.mutualProtection != right.mutualProtection
+				|| left.allianceAgainst != right.allianceAgainst || left.embargoAgainst != right.embargoAgainst)) return false;
+		var terms = left.HasAgreements() ? left : right;
+		if (terms.rightOfPassage && Has(a, b, DealSubType.RightOfPassage)) return false;
+		if (terms.mutualProtection && Has(a, b, DealSubType.MutualProtectionPact)) return false;
+		bool ValidTarget(Player p) => p != a && p != b && !p.defeated && !p.isBarbarians && p.isIncludedInGame
+			&& game.GetPlayer(p.id) == p && !game.AreInLockedPeace(a, p) && !game.AreInLockedPeace(b, p);
+		if (terms.allianceAgainst is Player enemy && (!ValidTarget(enemy) || AlliedAgainst(a, b, enemy))) return false;
+		if (terms.embargoAgainst is Player target && (!ValidTarget(target)
+				|| (HasEmbargoAgainst(a, target) && HasEmbargoAgainst(b, target)))) return false;
+		return true;
 	}
 
 	// Signs the agreements on the table between a and b.

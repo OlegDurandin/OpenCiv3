@@ -46,6 +46,52 @@ public class TradeCitiesAndWorkersTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void RepeatedOrUnavailableItemsCannotBuyGold() {
+		var workerType = gameData.unitPrototypes.First(u => u.isWorker);
+		var home = gameData.SpawnUnit(human, workerType, human.cities[0].location);
+		var city = SecondCity(human);
+		var away = gameData.SpawnUnit(human, workerType, city.location);
+		ai.gold = 100;
+		int before = human.gold;
+		var price = new TradeOffer { gold = 1 };
+		foreach (var offer in new TradeOffer[] {
+			new() { workers = { home, home } },
+			new() { cities = { city, city } },
+			new() { cities = { human.cities[0] } },
+			new() { cities = { city }, workers = { away } },
+			new() { cities = { SecondCity(ai) } },
+		}) {
+			Assert.False(ai.WouldAcceptDealFrom(gameData, human, offer, price));
+			Assert.Null(Negotiation.CounterOffer(gameData, ai, human, offer, price));
+			ai.ExecuteDeal(gameData, human, offer, price);
+			Assert.Equal(100, ai.gold);
+			Assert.Equal(before, human.gold);
+			Assert.Same(human, home.owner);
+			Assert.Same(human, away.owner);
+			Assert.Same(human, city.owner);
+		}
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void CashMustStillBeAvailableBeforeEitherSideChangesHands(bool payerFirst) {
+		var city = SecondCity(human);
+		var offer = new TradeOffer { cities = { city } };
+		var payment = new TradeOffer { gold = Trade.CityValue(city, ai) };
+		ai.gold = payment.gold.Value;
+		int before = human.gold;
+		Assert.True(ai.WouldAcceptDealFrom(gameData, human, offer, payment));
+		ai.gold--;
+		Assert.False(ai.WouldAcceptDealFrom(gameData, human, offer, payment));
+		if (payerFirst) ai.ExecuteDeal(gameData, human, offer, payment);
+		else human.ExecuteDeal(gameData, ai, payment, offer);
+		Assert.Same(human, city.owner);
+		Assert.Equal(before, human.gold);
+		Assert.Equal(payment.gold.Value - 1, ai.gold);
+	}
+
+	[Fact]
 	public void AHandedOverCityKeepsItsPeopleAndLosesTheGiversUnits() {
 		City city = SecondCity(human);
 		UnitPrototype warrior = gameData.unitPrototypes.Find(u => u.name == "Warrior");
