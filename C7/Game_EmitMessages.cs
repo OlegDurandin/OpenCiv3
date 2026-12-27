@@ -300,10 +300,34 @@ public partial class Game {
 		));
 	}
 
+	private void EmitConfirmCancelAgreementSignal(MsgConfirmCancelAgreement msg) {
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new ConfirmPopUp(
+				controller.id,
+				Tr("Foreign Advisor"),
+				msg.message,
+				Advisor.Foreign,
+				Mood.Sad,
+				Tr("Yes, cancel it."),
+				Tr("No, let it stand."),
+				msg.onConfirm
+			) { ActivateOnTap = TouchUI.Enabled, OptionMinHeight = TouchUI.Enabled ? 46 : 0 }
+		));
+	}
+
 	public void EmitCityRansackedSignal(MsgCityRansacked msg) {
 		var ransacked = $"[url=no idea][color=Blue]{Tr("ransacked")}[/color][/url]";
 		var message = TrFormat("{0} was {1} by {2} tribe! They have carried away {3} gold!\nWe [i]must build[/i] our military!",
 			msg.city.name, ransacked, msg.barbTribe, msg.goldLiberated);
+		message = msg.loss switch {
+			BarbarianInteractions.Loss.Production => TrFormat("{0} was {1} by {2} tribe! All work on {3} has been destroyed!",
+				msg.city.name, ransacked, msg.barbTribe, Tr(msg.lost ?? "")),
+			BarbarianInteractions.Loss.Population => TrFormat("{0} was {1} by {2} tribe! Some of the citizens are dead!",
+				msg.city.name, ransacked, msg.barbTribe),
+			BarbarianInteractions.Loss.Walls => TrFormat("{0} was {1} by {2} tribe! They have destroyed its defenses: {3}!",
+				msg.city.name, ransacked, msg.barbTribe, Tr(msg.lost)),
+			_ => message,
+		};
 
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(

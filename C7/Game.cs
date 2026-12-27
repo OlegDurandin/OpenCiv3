@@ -540,6 +540,9 @@ public partial class Game : Node {
 				this.EmitCityCaptureOrDestroySignal(mCCD);
 				InterestingEvent();
 				break;
+			case MsgConfirmCancelAgreement mCCA:
+				EmitConfirmCancelAgreementSignal(mCCA);
+				break;
 			case MsgCityRansacked mCRS:
 				if (mCRS.city.owner.id == controller.id)
 					this.ensureLocationIsInView(mCRS.city.location);

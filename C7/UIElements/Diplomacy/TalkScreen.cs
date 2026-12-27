@@ -14,6 +14,12 @@ public partial class TalkScreen : TextureRect {
 	private bool afterDeal;
 	private readonly string reply;
 
+	// On a touch screen the replies are finger-sized rows of a list.
+	private const int TOUCH_ROW = 45;
+	private int nextChoice = 425;
+	private ScrollContainer touchList;
+	private VBoxContainer touchChoices;
+
 	public TalkScreen(ID humanPlayer, ID opponentPlayer, bool afterDeal = false, string reply = null) {
 		this.humanPlayerId = humanPlayer;
 		this.opponentPlayerId = opponentPlayer;
@@ -94,37 +100,32 @@ public partial class TalkScreen : TextureRect {
 
 		// The choices start below the greeting; with many agreements to
 		// cancel, there are enough of them to fill the panel.
-		int offset = 425;
-		int gap = 20;
+		if (TouchUI.Enabled) {
+			touchList = new ScrollContainer {
+				Position = new Vector2(304, 440),
+				HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+			};
+			TouchUI.SetRowHeight(touchList, TOUCH_ROW);
+			touchChoices = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+			touchChoices.AddThemeConstantOverride("separation", 0);
+			touchList.AddChild(touchChoices);
+			AddChild(touchList);
+		}
 
-		Button proposeDeal = new();
-		proposeDeal.FocusMode = Control.FocusModeEnum.None;
-		proposeDeal.Text = proposeText;
-		proposeDeal.SetPosition(new Vector2(512 - 205, offset));
-		proposeDeal.Theme = fontTheme;
-		proposeDeal.Pressed += () => {
+		AddChoice(proposeText, () => {
 			GetParent<Diplomacy>().ShowDealScreenForPlayer(humanPlayerId, opponentPlayerId);
-		};
-		AddChild(proposeDeal);
-		offset += gap;
+		});
 
 		EngineStorage.ReadGameData((GameData gD) => {
 			Player human = gD.GetPlayer(humanPlayerId);
 			Player opponent = gD.GetPlayer(opponentPlayerId);
 			if (Treaties.CanEstablishEmbassy(human, opponent, gD)) {
-				Button embassy = new();
-				embassy.FocusMode = Control.FocusModeEnum.None;
-				embassy.Text = TrFormat("We wish to establish an embassy ({0} gold).", Treaties.EmbassyCost(human, opponent));
-				embassy.SetPosition(new Vector2(512 - 205, offset));
-				embassy.Theme = fontTheme;
-				embassy.Pressed += () => {
+				AddChoice(TrFormat("We wish to establish an embassy ({0} gold).", Treaties.EmbassyCost(human, opponent)), () => {
 					EngineStorage.ReadGameData((GameData data) => {
 						Treaties.EstablishEmbassy(data.GetPlayer(humanPlayerId), data.GetPlayer(opponentPlayerId), data);
 					});
 					GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId);
-				};
-				AddChild(embassy);
-				offset += gap;
+				});
 			}
 		});
 
@@ -132,12 +133,7 @@ public partial class TalkScreen : TextureRect {
 			Player human = gD.GetPlayer(humanPlayerId);
 			Player opponent = gD.GetPlayer(opponentPlayerId);
 			if (Trespass.VisibleTrespassers(human, opponent).Count > 0) {
-				Button leave = new();
-				leave.FocusMode = Control.FocusModeEnum.None;
-				leave.Text = Tr("Withdraw your troops from our territory!");
-				leave.SetPosition(new Vector2(512 - 205, offset));
-				leave.Theme = fontTheme;
-				leave.Pressed += () => {
+				AddChoice(Tr("Withdraw your troops from our territory!"), () => {
 					bool withdrew = true;
 					EngineStorage.ReadGameData((GameData data) => {
 						withdrew = Trespass.AskAIToLeave(data, data.GetPlayer(humanPlayerId), data.GetPlayer(opponentPlayerId));
@@ -148,9 +144,7 @@ public partial class TalkScreen : TextureRect {
 					} else {
 						GetParent<Diplomacy>().Hide();
 					}
-				};
-				AddChild(leave);
-				offset += gap;
+				});
 			}
 		});
 
@@ -164,21 +158,14 @@ public partial class TalkScreen : TextureRect {
 			}
 			foreach (MultiTurnDeal agreement in Treaties.AgreementsBetween(human, opponent)) {
 				string label = Diplomacy.AgreementLabel(Treaties.OfferFor(agreement, gD));
-				Button cancel = new();
-				cancel.FocusMode = Control.FocusModeEnum.None;
-				cancel.Text = Treaties.CancellingBreaksIt(agreement, gD.turn)
+				bool breaks = Treaties.CancellingBreaksIt(agreement, gD.turn);
+				string text = breaks
 					? TrFormat("We are cancelling this agreement before its term is up: {0}.", label)
 					: TrFormat("We wish to cancel this agreement: {0}.", label);
-				cancel.SetPosition(new Vector2(512 - 205, offset));
-				cancel.Theme = fontTheme;
-				cancel.Pressed += () => {
-					EngineStorage.ReadGameData((GameData data) => {
-						Treaties.Cancel(data, data.GetPlayer(humanPlayerId), data.GetPlayer(opponentPlayerId), agreement);
-					});
-					GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId);
-				};
-				AddChild(cancel);
-				offset += gap;
+				string question = breaks
+					? TrFormat("If we cancel this agreement now, we break our word and the other nations will trust us less: {0}. Are you sure?", label)
+					: TrFormat("Shall we cancel this agreement: {0}?", label);
+				AddChoice(text, () => new MsgConfirmCancelAgreement(question, () => CancelAgreement(agreement)).send());
 			}
 		});
 
@@ -186,32 +173,46 @@ public partial class TalkScreen : TextureRect {
 			Player human = gD.GetPlayer(humanPlayerId);
 			Player opponent = gD.GetPlayer(opponentPlayerId);
 			if (!gD.AreInLockedPeace(human, opponent) && !PlayerRelationship.AtWar(human, opponent)) {
-				Button declareWar = new();
-				declareWar.FocusMode = Control.FocusModeEnum.None;
-				declareWar.Text = LeaderLines.Reply("USERWAR", opponent, human, gD, Tr("That's it! Prepare for WAR!"));
-				declareWar.SetPosition(new Vector2(512 - 205, offset));
-				declareWar.Theme = fontTheme;
-				declareWar.Pressed += DeclareWar;
-				AddChild(declareWar);
+				AddChoice(LeaderLines.Reply("USERWAR", opponent, human, gD, Tr("That's it! Prepare for WAR!")), DeclareWar);
 			} else {
-				Button tradeWorldMaps = new();
-				tradeWorldMaps.FocusMode = Control.FocusModeEnum.None;
-				tradeWorldMaps.Text = LeaderLines.Reply("USERMAPTRADE", opponent, human, gD, Tr("Care to trade World Maps?"));
-				tradeWorldMaps.SetPosition(new Vector2(512 - 205, offset));
-				tradeWorldMaps.Theme = fontTheme;
-				tradeWorldMaps.Pressed += TradeWorldMaps;
-				AddChild(tradeWorldMaps);
+				AddChoice(LeaderLines.Reply("USERMAPTRADE", opponent, human, gD, Tr("Care to trade World Maps?")), TradeWorldMaps);
 			}
-			offset += gap;
 		});
 
-		Button goodbye = new();
-		goodbye.FocusMode = Control.FocusModeEnum.None;
-		goodbye.Text = goodbyeText;
-		goodbye.SetPosition(new Vector2(512 - 205, offset));
-		goodbye.Theme = fontTheme;
-		goodbye.Pressed += () => { GetParent<Diplomacy>().Hide(); };
-		AddChild(goodbye);
+		AddChoice(goodbyeText, () => { GetParent<Diplomacy>().Hide(); });
+
+		if (touchList != null) {
+			// The painted sheet has room for two such rows. Lay a longer one
+			// over it, as long as the replies need and the screen allows.
+			const int top = 327, bottom = 760;
+			float height = Mathf.Min(touchChoices.GetChildCount() * TOUCH_ROW, bottom - 12 - touchList.Position.Y);
+			touchList.Size = new Vector2(424, height);
+			var paper = Popup.CreateBackground(436, (int)(touchList.Position.Y + height + 12) - top);
+			paper.Position = new Vector2(298, top);
+			AddChild(paper);
+			MoveChild(paper, 0);
+		}
+	}
+
+	private void AddChoice(string text, System.Action action) {
+		if (touchChoices != null) {
+			Diplomacy.AddReply(touchChoices, text, action);
+			return;
+		}
+		Button choice = new() {
+			FocusMode = Control.FocusModeEnum.None, Text = text, Theme = fontTheme,
+			Position = new Vector2(512 - 205, nextChoice),
+		};
+		choice.Pressed += action;
+		AddChild(choice);
+		nextChoice += 20;
+	}
+
+	private void CancelAgreement(MultiTurnDeal agreement) {
+		EngineStorage.ReadGameData((GameData data) => {
+			Treaties.Cancel(data, data.GetPlayer(humanPlayerId), data.GetPlayer(opponentPlayerId), agreement);
+		});
+		GetParent<Diplomacy>().ShowTalkScreenForPlayer(humanPlayerId, opponentPlayerId);
 	}
 
 	private void DeclareWar() {

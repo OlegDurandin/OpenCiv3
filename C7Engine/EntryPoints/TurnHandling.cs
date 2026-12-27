@@ -120,11 +120,14 @@ namespace C7Engine {
 				Trade.ExpireDeals(gameData);
 				Espionage.DoTurn(gameData);
 				Reputation.DoTurn(gameData);
+				BarbarianInteractions.CheckForUprising(gameData);
+				Riots.DoTurn(gameData, GameData.rng);
 				NuclearMeltdown.DoTurn(gameData, GameData.rng);
 				Volcanoes.DoTurn(gameData, GameData.rng);
 				TropicalDisease.DoTurn(gameData, GameData.rng);
 				CityPollution.DoTurn(gameData, GameData.rng);
 				GlobalWarming.DoTurn(gameData, GameData.rng);
+				ResourceDepletion.DoTurn(gameData, GameData.rng);
 				await UnitedNations.DoTurn(gameData);
 				ScenarioFlags.DoTurn(gameData);
 				VictoryPoints.DoTurn(gameData);

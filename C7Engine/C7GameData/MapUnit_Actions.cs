@@ -66,17 +66,15 @@ public partial class MapUnit {
 		}
 
 		// Capture or destroy the enemy city on the tile unless we're the
-		// barbarians, in which case we'll just take some gold.
+		// barbarians, who ransack it and leave.
 		City city = tile.cityAtTile;
 		if (tile.HasCity() && !owner.IsAtPeaceWith(city.owner)) {
 			Treaties.OnAttack(owner, city.owner, tile, EngineStorage.gameData);
 			if (owner.isBarbarians) {
-				int goldTaken = RansackGold(city);
-				city.owner.gold -= goldTaken;
+				var losses = BarbarianInteractions.PossibleLosses(city);
+				var loss = losses[GameData.rng.Next(losses.Count)];
+				BarbarianInteractions.Ransack(this, city, loss, () => RansackGold(city));
 				this.RemoveFromPlay();
-				if (city.owner.isHuman) {
-					new MsgCityRansacked(city.owner.id, city, this.owner.civilization.adjective, goldTaken).send();
-				}
 			} else if (CityInteractions.IsDestroyedOnCapture(city, owner)) {
 				CityInteractions.RazeCity(owner, city, tellAttacker: true);
 			} else if (owner.isHuman) {

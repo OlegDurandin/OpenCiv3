@@ -147,6 +147,9 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 		suggestion.SetPosition(new Vector2(0, 25));
 		suggestion.AnchorRight = 1.0f;
 		suggestion.OffsetRight = -45;
+		// A long translation wraps rather than run out of the box.
+		suggestion.OffsetLeft = 45;
+		suggestion.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		boxRightRectangle.AddChild(suggestion);
 
 		// Keep both sprites owned by the HUD throughout unit changes.
@@ -182,7 +185,7 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 
 	private void SetEndOfTurnStatus() {
 		HideUnitInfo();
-		suggestion.Text = Tr("ENTER or SPACEBAR for next turn");
+		suggestion.Text = Tr(TouchUI.Enabled ? "Tap here for the next turn" : "ENTER or SPACEBAR for next turn");
 		suggestion.Visible = true;
 
 		toggleEndTurnButton();
@@ -217,6 +220,8 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 		suggestion.Text = Tr("Please wait...");
 		suggestion.Visible = true;
 	}
+
+	internal void EndTurn() => TurnEnded();
 
 	private void TurnEnded() {
 		log.Debug("Emitting the blinky button pressed signal");

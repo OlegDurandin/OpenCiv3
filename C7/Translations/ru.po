@@ -5064,3 +5064,54 @@ msgstr "{0}: начался золотой век"
 
 msgid "This file was made by the original Civilization III or Play the World. Only Conquests files (SAV and BIQ) can be opened."
 msgstr "Этот файл сделан в базовой Civilization III или Play the World. Открываются только файлы Conquests (SAV и BIQ)."
+
+msgid "Diplomacy"
+msgstr "Дипломатия"
+
+msgid "Palace"
+msgstr "Дворец"
+
+msgid "Victory"
+msgstr "Победа"
+
+msgid "Tap here for the next turn"
+msgstr "Коснитесь, чтобы закончить ход"
+
+msgid "If we cancel this agreement now, we break our word and the other nations will trust us less: {0}. Are you sure?"
+msgstr "Разорвав это соглашение сейчас, мы нарушим слово, и другие народы станут меньше нам доверять: {0}. Вы уверены?"
+
+msgid "Shall we cancel this agreement: {0}?"
+msgstr "Расторгнуть это соглашение: {0}?"
+
+msgid "Yes, cancel it."
+msgstr "Да, расторгнуть."
+
+msgid "No, let it stand."
+msgstr "Нет, пусть действует."
+
+msgid "{0} was {1} by {2} tribe! All work on {3} has been destroyed!"
+msgstr "Город {0} {1} племенем {2}! Все результаты работы над заданием «{3}» уничтожены!"
+
+msgid "{0} was {1} by {2} tribe! Some of the citizens are dead!"
+msgstr "Город {0} {1} племенем {2}! Несколько жителей погибло!"
+
+msgid "{0} was {1} by {2} tribe! They have destroyed its defenses: {3}!"
+msgstr "Город {0} {1} племенем {2}! Разрушены его укрепления: {3}!"
+
+msgid "A barbarian uprising has broken out near {0}!"
+msgstr "Близ города {0} вспыхнуло восстание варваров!"
+
+msgid "Our source of {0} is exhausted!"
+msgstr "Источник ресурса «{0}» исчерпан!"
+
+msgid "A new source of {0} has been found!"
+msgstr "Найден новый источник ресурса «{0}»!"
+
+msgid "The disorder in {0} is getting worse! {1} lies in ruins!"
+msgstr "Беспорядки в городе {0} усиливаются! {1} лежит в руинах!"
+
+msgid "The disorder in {0} is getting worse! All work on {1} has been destroyed!"
+msgstr "Беспорядки в городе {0} усиливаются! Все результаты работы над заданием «{1}» уничтожены!"
+
+msgid "The people have overthrown our government ({0}). The country is in anarchy!"
+msgstr "Народ сверг существующий строй ({0}). Страна погрузилась в пучину анархии!"

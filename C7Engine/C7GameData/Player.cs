@@ -802,11 +802,12 @@ namespace C7GameData {
 			return stable.Count > 0 ? stable : known;
 		}
 
-		internal bool BeginRevolution(GameData game, bool duringSettlement = false) {
+		internal bool BeginRevolution(GameData game, bool duringSettlement = false, bool overthrown = false) {
 			var anarchy = game.governments.Find(g => g.transitionType);
 			if (anarchy == null || government == null || government.transitionType || cities.Count == 0)
 				return false;
-			if (!duringSettlement && !GetAvailableGovernments(game).Any(g => g != government))
+			// The people don't ask whether there is anything to change to.
+			if (!duringSettlement && !overthrown && !GetAvailableGovernments(game).Any(g => g != government))
 				return false;
 
 			// Empire size is measured under the outgoing government. A collapse
