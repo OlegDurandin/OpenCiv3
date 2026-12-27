@@ -19,6 +19,7 @@ public static class ScenarioFlags {
 
 	internal static void Surrender(MapUnit flag, Player captor) {
 		flag.flagOrigin ??= new(flag.unitType.name, flag.owner.id, new(flag.location));
+		EngineStorage.gameData.scenarioTrace?.Invoke(captor, $"captured-flag/{flag.unitType.name}/{flag.owner.civilization.name}");
 		flag.ChangeOwner(captor);
 	}
 
@@ -36,7 +37,7 @@ public static class ScenarioFlags {
 			if (flag == null) return;
 			escort.flagOrigin = flag.flagOrigin ?? new(flag.unitType.name, flag.owner.id, new(tile));
 			flag.flagOrigin = null;
-			game.RemoveUnit(flag);
+			game.RemoveUnit(flag, pickedUp: true);
 			game.scenarioTrace?.Invoke(player, $"pickup/{escort.flagOrigin.Prototype}");
 			if (player.isHuman)
 				new MsgShowTemporaryPopup(player.id, Translation.TrFormat("Escort acquired {0}.", Translation.Tr(escort.flagOrigin.Prototype)), tile).send();

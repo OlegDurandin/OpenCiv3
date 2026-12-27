@@ -427,7 +427,11 @@ namespace C7GameData {
 			RemoveUnit(unit);
 		}
 
-		internal void RemoveUnit(MapUnit unit) {
+		internal void RemoveUnit(MapUnit unit) => RemoveUnit(unit, pickedUp: false);
+
+		internal void RemoveUnit(MapUnit unit, bool pickedUp) {
+			if (!pickedUp && unit.unitType.isFlag && ScenarioFlags.Enabled(this))
+				scenarioTrace?.Invoke(unit.owner, $"lost/{unit.unitType.name}/{(unit.owner.defeated ? "elimination" : "unescorted")}");
 			ScenarioFlags.Drop(this, unit);
 			// The units it carries go down with it.
 			if (Tile.IsTileValid(unit.location) && unit.unitType.capacity > 0) {

@@ -614,6 +614,21 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		return carrier;
 	}
 
+	[Theory]
+	[InlineData(1, false, false)]
+	[InlineData(2, true, false)]
+	[InlineData(2, false, true)]
+	public void LandExpeditionNeedsALiveSiegeToRefusePeace(int troops, bool lostCity, bool refuse) {
+		BeginCrusade();
+		ai.campaign = ai.campaign with { Overseas = false, ObjectiveTurn = game.turn };
+		game.turn += 18;
+		for (int i = 0; i < troops; ++i) Spawn(ai, "Swordsman", beach);
+		if (lostCity) ai.playerRelationships[enemy.id].citiesLostThisWar++;
+		Assert.Equal(refuse, PeaceTalks.Price(ai, enemy, game) == null);
+		game.turn += 10;
+		Assert.NotNull(PeaceTalks.Price(ai, enemy, game));
+	}
+
 	[Fact]
 	public void SiegeRequiresLiveTroopsAndDoesNotRenewTheDeadline() {
 		BeginCrusade();
@@ -650,6 +665,27 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		CampaignAI.Review(ai, game);
 		if (wonder) Assert.Same(previous, city.itemBeingProduced);
 		else Assert.True(NavalWarAI.Transport(Assert.IsType<UnitPrototype>(city.itemBeingProduced)));
+	}
+
+	[Theory]
+	[InlineData(5000, true)]
+	[InlineData(0, false)]
+	public void FirstRelicLiftOnlyUsesSpareGold(int treasury, bool hurry) {
+		BeginCrusade();
+		ai.gold = treasury;
+		ai.government = game.governments.First(g => g.hurryingType == Government.HurryProductionType.PaidLabor);
+		var hull = game.unitPrototypes.First(u => u.name == "Galley");
+		ai.knownTechs.Add(hull.requiredTech.id);
+		var city = port.cityAtTile;
+		city.SetItemBeingProduced(hull);
+		city.SetStoredShields(1);
+		int population = city.residents.Count;
+		Spawn(ai, "Swordsman", port);
+		Spawn(ai, "Swordsman", port);
+		CampaignAI.Review(ai, game);
+		Assert.Equal(hurry, ai.gold < treasury);
+		Assert.Equal(hurry, city.shieldsStored > 1);
+		Assert.Equal(population, city.residents.Count);
 	}
 
 	[Fact]

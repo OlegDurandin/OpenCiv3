@@ -79,6 +79,24 @@ public class CorruptionTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void RemovingAnExtraPalaceRestoresTheOriginalLossesAcrossTheEmpire() {
+		var capital = Found("Capital", 0);
+		var center = Found("Second palace", 8);
+		var neighbor = Found("Frontier", 11);
+		Rule(Government.CorruptionType.Nuisance);
+		human.DoCorruptionCalculations(gameData);
+		var before = (center.corruption, neighbor.corruption);
+		var palace = gameData.Buildings.Single(b => b.name == "Forbidden Palace");
+		center.AddBuilding(palace);
+		human.DoCorruptionCalculations(gameData);
+		Assert.Contains(center, human.citiesWithCorruptionWonders);
+		Assert.True(center.corruption < before.Item1);
+		center.RemoveBuilding(center.constructed_buildings.Single(b => b.building == palace));
+		Assert.Same(capital, Assert.Single(human.citiesWithCorruptionWonders));
+		Assert.Equal(before, (center.corruption, neighbor.corruption));
+	}
+
+	[Fact]
 	public void CelebrationImmediatelyChangesWasteButNotCommerce() {
 		Found("Capital", 0);
 		var town = Found("Outpost", 8);

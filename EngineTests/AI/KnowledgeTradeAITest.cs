@@ -82,6 +82,26 @@ public class KnowledgeTradeAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void BuyOnlyAnAffordableChartedShrineContact() {
+		Learn(t => t.EnablesCommunicationTrading, us, them);
+		them.EnsureRelationshipExists(stranger);
+		them.EnsureRelationshipExists(game.players.First(p => p.isHuman));
+		var shrine = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any());
+		CityInteractions.BuildCity(shrine, stranger, "Shrine");
+		shrine.overlays.Add(game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
+		game.victoryConditions.ReverseCaptureTheFlag = true;
+		var carrier = game.SpawnUnit(us, game.unitPrototypes.First(u => u.name == "Warrior"), us.units.First().location);
+		carrier.flagOrigin = new FlagOrigin("Relic", us.id, new C7GameData.Save.TileLocation(carrier.location));
+		us.gold = 2 * Trade.ContactValue(us);
+		us.tileKnowledge.knownTiles.Remove(shrine);
+		Assert.Null(KnowledgeTradeAI.Exchange(us, them, game));
+		us.tileKnowledge.knownTiles.Add(shrine);
+		var offer = KnowledgeTradeAI.Exchange(us, them, game).Value;
+		Assert.Same(stranger, Assert.Single(offer.want.contacts));
+		Assert.Equal(Trade.ContactValue(us), offer.give.gold);
+	}
+
+	[Fact]
 	public void WithoutGoldThereIsNoDeal() {
 		Learn(t => t.EnablesCommunicationTrading, us, them);
 		us.EnsureRelationshipExists(stranger);

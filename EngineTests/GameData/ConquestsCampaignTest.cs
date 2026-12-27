@@ -44,6 +44,49 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		return game;
 	}
 
+	// Controlled final leg using the real scenario's flag, goal, units
+	// and scoring. The empty garrison is deliberate, not a campaign win.
+	[SkippableFact]
+	public async Task MiddleAgesEscortDeliversOnceAfterTakingTheShrine() {
+		var game = Scenario("4");
+		EngineStorage.animationsEnabled = false;
+		Assert.True(game.victoryConditions.ReverseCaptureTheFlag);
+		var goal = Assert.Single(VictoryPoints.Locations(game));
+		var city = goal.cityAtTile;
+		var flag = game.mapUnits.First(u => u.unitType.isFlag && !u.owner.isHuman && u.owner != city.owner);
+		var us = flag.owner;
+		var type = us.units.First(u => u.CanDefendOnLand() && u.CanAttack() && !u.unitType.immobile
+			&& !u.unitType.isKing && !u.IsLoaded()).unitType;
+		var start = goal.GetLandNeighbors().First(t => !t.HasCity() && !t.unitsOnTile.Any() && !t.IsImpassableTo(type));
+		var escort = game.SpawnUnit(us, type, flag.location);
+		ScenarioFlags.Visit(game, escort);
+		Assert.NotNull(escort.flagOrigin);
+		// Stage the expedition on the last square of the route.
+		escort.location.unitsOnTile.Remove(escort);
+		escort.location = start;
+		start.unitsOnTile.Add(escort);
+		escort.OnBeginTurn();
+		var vanguard = game.SpawnUnit(us, type, start);
+		vanguard.OnBeginTurn();
+		us.tileKnowledge.AddTilesToKnown([start, goal], true);
+		us.EnsureRelationshipExists(city.owner);
+		us.DeclareWarOn(city.owner, game.turn);
+		foreach (var unit in goal.unitsOnTile.ToList()) game.RemoveUnit(unit);
+		Assert.Null(C7Engine.AI.UnitAI.VictoryLocationAI.Deliver(escort, game));
+		await vanguard.Move(start.DirectionTo(goal));
+		Assert.Same(us, goal.cityAtTile?.owner);
+		int before = us.victoryPoints;
+		C7GameData.UnitAI delivery = C7Engine.AI.UnitAI.VictoryLocationAI.Deliver(escort, game);
+		Assert.NotNull(delivery);
+		await delivery.PlayTurn(us, escort);
+		Assert.Same(goal, escort.location);
+		Assert.Null(escort.flagOrigin);
+		Assert.True(game.rules.FlagPoints > 0);
+		Assert.Equal(before + game.rules.FlagPoints, us.victoryPoints);
+		ScenarioFlags.Visit(game, escort);
+		Assert.Equal(before + game.rules.FlagPoints, us.victoryPoints);
+	}
+
 	[SkippableFact]
 	public void FallOfRomePlagueUsesTheCampaignCalendar() {
 		var game = Scenario("3");
@@ -242,7 +285,12 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		using var log = new StreamWriter(File.Open(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
 		log.WriteLine($"# {Path.GetFileName(file)} limit={game.timeOptions.turnLimit} seed={game.seed} difficulty={difficulty}");
 		var events = new System.Collections.Generic.List<string>();
-		game.scenarioTrace = (player, detail) => events.Add($"{player.civilization.name}/{detail}");
+		int CountFlags() => game.mapUnits.Count(u => u.unitType.isFlag || u.flagOrigin != null);
+		int outstanding = CountFlags();
+		game.scenarioTrace = (player, detail) => {
+			events.Add($"{player.civilization.name}/{detail}");
+			if (detail.StartsWith("lost/") || detail.StartsWith("delivered/")) outstanding--;
+		};
 		log.WriteLine("turn\tcities\tunits\tplagues\tinfected\tflags\tescorts\tpoints\tlocations\tvictory\twinners\tobjectives\tevents");
 		try {
 			EngineStorage.animationsEnabled = false;
@@ -283,6 +331,8 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 					game.players.Sum(p => (long)p.victoryPoints), string.Join(",", holders),
 					result?.victory.GetType().Name, string.Join(",", game.Winners().Select(p => p.civilization.name)),
 					string.Join(",", objectives), string.Join(" | ", events)));
+				if (number == "4" && !game.rules.RespawnFlags && producers.Count == 0)
+					Assert.Equal(outstanding, CountFlags());
 				events.Clear();
 				// A destroyed town must not survive in a player's production or defense list.
 				var towns = game.players.SelectMany(p => p.cities).ToHashSet();

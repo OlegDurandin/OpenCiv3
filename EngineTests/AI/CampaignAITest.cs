@@ -439,6 +439,7 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 
 	[Theory]
 	[InlineData("passage", true)]
+	[InlineData("detour", true)]
 	[InlineData("hostile", false)]
 	[InlineData("human", false)]
 	[InlineData("no funds", false)]
@@ -474,6 +475,16 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 			case "hostile": second.playerRelationships[us.id].attitudeMemory = 50; break;
 			case "human": second.isHuman = true; break;
 			case "no funds": us.gold = 60; break;
+			case "detour":
+				// The two-hop detour around the first border costs only
+				// the second embassy. The shorter road requires both.
+				foreach (int dx in new[] { 1, 3 }) {
+					var tile = game.map.tileAt(home.location.XCoordinate + dx, home.location.YCoordinate - 1);
+					tile.owningCity = null;
+					us.tileKnowledge.knownTiles.Add(tile);
+				}
+				us.gold = 2 * Treaties.EmbassyCost(us, second).Value;
+				break;
 			case "truce":
 				us.DeclareWarOn(enemy, game.turn);
 				PlayerRelationship.SignPeaceAfterWar(us, enemy, game);
@@ -485,8 +496,9 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.True(us.IsAtPeaceWith(enemy));
 		Assert.Equal(expected, us.campaign?.Objective == objective.id);
 		Assert.All(hosts, host => {
-			Assert.Equal(expected, PlayerRelationship.HaveActiveRightOfPassage(us, host));
-			Assert.Equal(expected, Treaties.HasEmbassy(us, host));
+			bool needed = expected && (condition != "detour" || host == second);
+			Assert.Equal(needed, PlayerRelationship.HaveActiveRightOfPassage(us, host));
+			Assert.Equal(needed, Treaties.HasEmbassy(us, host));
 		});
 		if (expected) Assert.True(us.gold < gold);
 		else Assert.Equal(gold, us.gold);

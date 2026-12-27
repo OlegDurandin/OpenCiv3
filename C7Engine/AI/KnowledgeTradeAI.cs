@@ -32,6 +32,18 @@ internal static class KnowledgeTradeAI {
 			(theirMap, nothing),
 			(nothing, ourMap),
 		];
+		// A bundle of introductions can exceed the budget even though
+		// the contact needed for a charted expedition is affordable.
+		// Only split legal offers. Keep the usual price and refusal checks.
+		if (game.victoryConditions?.ReverseCaptureTheFlag == true && theirContacts.contacts.Count > 1
+				&& us.units.Any(u => u.flagOrigin != null && !u.unitType.isFlag)) {
+			foreach (Player contact in theirContacts.contacts.Where(p =>
+					p.cities.Any(c => us.tileKnowledge.isTileKnown(c.location) && VictoryPoints.IsLocation(c.location)))) {
+				var introduction = new TradeOffer { contacts = [contact] };
+				packages.Add((introduction, ourMap));
+				packages.Add((introduction, nothing));
+			}
+		}
 		foreach (var (want, give) in packages) {
 			if (want.IsEmpty() && give.IsEmpty()) continue;
 			if (Priced(us, them, want, give, game) is { } deal) return deal;

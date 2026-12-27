@@ -57,17 +57,8 @@ public static class PeaceTalks {
 		if (!ai.isHuman && CapitalInDanger(ai, enemy))
 			s = Math.Min(-0.75, s - 1.5);
 
-		// Protect a moving convoy and its live siege, not just the war plan.
-		// Scattered survivors or a ship returning empty cannot block peace.
 		if (!ai.isHuman && ours.startedCurrentWar && ours.citiesLostThisWar == 0 && s > -0.5
-				&& turnsAtWar < 2 * term
-				&& ai.campaign is { Launched: true, Overseas: true } plan && plan.Enemy == enemy.id
-				&& enemy.cities.Find(c => c.id == plan.Objective) is City goal
-				&& C7Engine.AI.ScenarioAI.RelicObjective(ai, goal.location)
-				&& ((plan.LastRelicConvoyMove is int move && move >= ours.warStartTurn && gameData.turn - move <= 1)
-					|| (plan.FirstLandingTurn is int landed && landed >= ours.warStartTurn && gameData.turn - landed < 10
-						&& ai.units.Count(u => u.IsLandUnit() && !u.IsLoaded() && u.CanAttack() && u.flagOrigin == null
-							&& u.location.continent == goal.location.continent && u.location.DistanceTo(goal.location) <= 2) >= 2)))
+				&& turnsAtWar < 2 * term && ActiveExpedition(ai, enemy, gameData.turn, ours.warStartTurn))
 			return null;
 
 		if (ours.startedCurrentWar && s >= 0 && turnsAtWar < MinimumWarTurns(ai)) {
@@ -88,6 +79,23 @@ public static class PeaceTalks {
 			price = (s + 0.5) * k;
 		}
 		return (int)Math.Round(price / 10) * 10;
+	}
+
+	// Do not buy peace in the middle of a live assault on a delivery site.
+	// A remote plan, the relic carrier and survivors of a broken siege
+	// cannot veto negotiations. Anchors cannot predate this war.
+	private static bool ActiveExpedition(Player ai, Player enemy, int turn, int start) {
+		if (ai.campaign is not { Launched: true } plan || plan.Enemy != enemy.id
+				|| enemy.cities.Find(c => c.id == plan.Objective) is not City goal
+				|| !C7Engine.AI.ScenarioAI.RelicObjective(ai, goal.location)) return false;
+		if (plan.Overseas && plan.LastRelicConvoyMove is int move && move >= start && turn - move is 0 or 1)
+			return true;
+		int? arrival = plan.Overseas ? plan.FirstLandingTurn : plan.ObjectiveTurn ?? start;
+		if (arrival is not int begun || begun < start || turn - begun < 0
+				|| turn - begun >= (plan.Overseas ? 10 : 2 * C7Engine.AI.LandWarAI.OffensiveRadius)) return false;
+		return ai.units.Count(u => u.IsLandUnit() && !u.IsLoaded() && u.CanAttack() && !u.unitType.immobile
+			&& u.flagOrigin == null && u.location.continent == goal.location.continent
+			&& u.location.DistanceTo(goal.location) <= 2) >= 2;
 	}
 
 	private static bool CapitalInDanger(Player ai, Player enemy) {

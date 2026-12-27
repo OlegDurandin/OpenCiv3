@@ -106,7 +106,7 @@ internal static class CampaignAI {
 					int seats = muster.location.unitsOnTile.Where(u => u.owner == us && NavalWarAI.Transport(u.unitType))
 						.Sum(u => u.FreeCapacity());
 					game.scenarioTrace(us, odds < RequiredOdds(us) ? $"outmatched/{target.name}"
-						: $"gather/{muster.name}/troops={troops}/seats={seats}");
+						: $"gather/{muster.name}/{(plan.Overseas ? "sea" : "land")}/troops={troops}/seats={seats}/build={muster.itemBeingProduced?.name}");
 				}
 				return;
 			}
@@ -143,10 +143,11 @@ internal static class CampaignAI {
 			return;
 		}
 		// Prefer settling open land early. Aggressive leaders switch sooner.
-		if (game.turn < 100 - 15 * us.civilization.aggression && UtilityCalculations.CalculateAvailableLandScore(us) > 0) {
-			return;
-		}
-		us.campaign = Choose(us, game, victory.Aim == VictoryAim.Military, relicOnly: relicReview);
+		bool settling = game.turn < 100 - 15 * us.civilization.aggression && UtilityCalculations.CalculateAvailableLandScore(us) > 0;
+		// A known delivery site may be many turns away. Open land should
+		// postpone ordinary conquests, not consume the expedition window.
+		if (settling && !HasRelic(us, game)) return;
+		us.campaign = Choose(us, game, victory.Aim == VictoryAim.Military, relicOnly: relicReview || settling);
 		if (us.campaign != null) {
 			Log.Information("{Player} prepares for war against {Enemy} from {Muster} to take {Objective}",
 				us, us.campaign.Enemy, us.campaign.Muster, us.campaign.Objective);
@@ -530,9 +531,22 @@ internal static class CampaignAI {
 		List<Player> borders = new();
 		if (!LandRoute(us, muster.location, target, CanNegotiate, borders)) return false;
 		int budget = DomesticAI.SpendableGold(us, game) / 2;
-		if (borders.Sum(p => quotes[p].Value.embassy + quotes[p].Value.price) > budget) {
-			overBudget = true;
-			return false;
+		long Cost(Player host) => (long)quotes[host].Value.embassy + quotes[host].Value.price;
+		if (borders.Sum(Cost) > budget) {
+			// Shortest by distance need not be affordable. Try a bounded
+			// detour around each expensive border before spending anything.
+			List<Player> affordable = null;
+			foreach (var avoid in borders.OrderByDescending(Cost).Take(3)) {
+				List<Player> detour = new();
+				if (!LandRoute(us, muster.location, target, p => p != avoid && CanNegotiate(p), detour)
+						|| detour.Sum(Cost) > budget) continue;
+				if (affordable == null || detour.Sum(Cost) < affordable.Sum(Cost)) affordable = detour;
+			}
+			if (affordable == null) {
+				overBudget = true;
+				return false;
+			}
+			borders = affordable;
 		}
 		foreach (Player host in borders) {
 			var (embassy, price) = quotes[host].Value;
@@ -606,8 +620,15 @@ internal static class CampaignAI {
 		// Give a second transport a short opportunity to join a larger
 		// operation. A missing hull must not veto an otherwise ready force.
 		int minimum = 2;
-		if (us.campaign is { } plan && EngineStorage.gameData.turn - plan.Started < PreparationLimit / 2 && HasMoreTargets(us, target))
-			minimum = Math.Clamp(force.Count(u => u.IsLoadable() && !u.IsArmy()), 2, 4);
+		if (us.campaign is { } plan) {
+			int elapsed = EngineStorage.gameData.turn - plan.Started;
+			if (LongCrossing(us, muster, target) && elapsed < PreparationLimit) {
+				// Another round trip may take longer than the siege. Try to
+				// bring reserves now, but release a smaller viable wave later.
+				minimum = Math.Clamp(force.Count(u => u.IsLoadable() && !u.IsArmy()), 4, 6);
+			} else if (elapsed < PreparationLimit / 2 && HasMoreTargets(us, target))
+				minimum = Math.Clamp(force.Count(u => u.IsLoadable() && !u.IsArmy()), 2, 4);
+		}
 
 		// Allocate each attacker once. Fill foot-only holds first, leaving
 		// unrestricted space for mounted and mechanized troops.
@@ -637,6 +658,10 @@ internal static class CampaignAI {
 		&& c.location.continent == target.location.continent && us.tileKnowledge.isTileKnown(c.location)
 		&& target.location.DistanceTo(c.location) <= LandWarAI.OffensiveRadius);
 
+	private static bool LongCrossing(Player us, City muster, City target) =>
+		muster.location.DistanceTo(target.location) > LandWarAI.OffensiveRadius
+		&& ScenarioAI.RelicObjective(us, target.location);
+
 	// Provide a reserve to hold the first city while the column moves on.
 	private static int RequiredSeats(Player us, City muster, City target) {
 		var defense = LandWarAI.AssessDefense(us, target.location, null, target.owner);
@@ -649,6 +674,7 @@ internal static class CampaignAI {
 			seats++;
 			if (seats >= defense.count && strength >= Math.Max(6, defense.strength)) break;
 		}
+		if (LongCrossing(us, muster, target)) return 6;
 		return Math.Clamp(Math.Max(seats, defense.count), HasMoreTargets(us, target) ? 4 : 2, 6);
 	}
 
@@ -657,11 +683,25 @@ internal static class CampaignAI {
 	private static void OrderTransport(City city, Tile target) {
 		if (city.ProductionQueue.Count > 0 || Guard(city.location, city.owner) == null
 			|| (city.itemBeingProduced is Building b && (b.IsGreatWonder() || b.isSmallWonder))
-			|| (city.itemBeingProduced is UnitPrototype u && NavalWarAI.Transport(u))
 			|| (city.shieldsStored > 0 && city.TurnsUntilProductionFinished() <= 2)) {
 			return;
 		}
-		var ship = city.ListProductionOptions(EngineStorage.gameData).OfType<UnitPrototype>()
+		var game = EngineStorage.gameData;
+		var us = city.owner;
+		if (city.itemBeingProduced is UnitPrototype hull && NavalWarAI.CanInvade(city, target, hull)
+				&& hull.CanProduce(city, city.GetAccessibleResources(game))) {
+			// Finance only the first usable lift. Keep the army reserve plus
+			// ten turns of deficit. Never spend citizens on an expedition.
+			if (!us.isHuman && us.government?.hurryingType == Government.HurryProductionType.PaidLabor
+					&& city.shieldsStored > 0 && ScenarioAI.RelicObjective(us, target)
+					&& !NavalWarAI.HasLift(city, target, city.TurnsUntilProductionFinished())) {
+				long spare = DomesticAI.SpendableGold(us, game) + 10L * Math.Min(0, us.CalculateGoldPerTurn());
+				int cost = city.GetHurryProductionDetails().goldCost;
+				if (cost > 0 && cost <= spare / 2) city.HurryProduction();
+			}
+			return;
+		}
+		var ship = city.ListProductionOptions(game).OfType<UnitPrototype>()
 			.Where(t => NavalWarAI.Transport(t) && NavalWarAI.CanInvade(city, target, t))
 			.OrderBy(city.TurnsToProduce).ThenByDescending(t => t.capacity).FirstOrDefault();
 		if (ship != null) {
@@ -691,10 +731,12 @@ internal static class CampaignAI {
 			}
 		}
 		int remaining = plan.Overseas ? Math.Max(4, seats) : 6;
+		bool expedition = plan.Overseas && LongCrossing(us, muster, target);
 		foreach (var unit in us.units.Where(u => !assigned.Contains(u) && AssaultUnit(u)
 			&& (!plan.Overseas || u.IsLoadable() && !u.IsArmy()) && u.location.continent == start.continent
 			&& u.location.DistanceTo(start) <= RecruitRadius)
-			.OrderBy(u => u.location.DistanceTo(start)).ThenByDescending(LandWarAI.Attack)) {
+			.OrderByDescending(u => expedition ? LandWarAI.Attack(u) : 0)
+			.ThenBy(u => u.location.DistanceTo(start)).ThenByDescending(LandWarAI.Attack)) {
 			if (unit.location != start) {
 				var path = PathingAlgorithmChooser.GetAlgorithm(unit).PathFrom(unit.location, start, unit);
 				if (path.PathLength() <= 0) {
