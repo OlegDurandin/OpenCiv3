@@ -1,0 +1,95 @@
+using System;
+using System.Linq;
+using C7Engine;
+using C7GameData;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+// Corruption in Conquests is computed in whole units. The numbers come from
+// real Conquests saves, see doc/civ3-compatibility-audit.ru.md.
+public class CorruptionTest : IClassFixture<SaveGameFixture> {
+	private readonly C7GameData.GameData gameData;
+	private readonly Player human;
+
+	public CorruptionTest(SaveGameFixture fixture) {
+		EngineStorage.animationsEnabled = false;
+		EngineStorage.messagesToUI.Clear();
+		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(gameData);
+		human = gameData.players.First(p => p.isHuman);
+	}
+
+	private City Found(string name, int minDistance) {
+		Tile start = human.units[0].location;
+		Tile tile = start.GetTilesWithinRankDistance(minDistance + 8)
+			.Where(t => t.RankDistanceTo(start) >= minDistance && t.IsLand() && t.IsAllowCities() && t.unitsOnTile.Count == 0
+				&& !t.HasCity() && t.neighbors.Values.All(n => !n.HasCity()))
+			.OrderBy(t => t.RankDistanceTo(start)).First();
+		return CityInteractions.BuildCity(tile, human, name);
+	}
+
+	private void Rule(Government.CorruptionType type) =>
+		human.government = gameData.governments.First(g => g.corruptionType == type);
+
+	// Napoleonic Europe sets the Corruption Modifier to 95%.
+	[Theory]
+	[InlineData(15, .2632f, 95, 3)] // Edinburgh
+	[InlineData(12, .0458f, 95, 0)] // Portsmouth
+	[InlineData(23, .2317f, 95, 4)] // Lyons
+	[InlineData(15, .2632f, 100, 4)]
+	[InlineData(15, .2632f, 0, 0)]
+	public void DifficultyScalesTheWholeUnitsLost(int gross, float rate, int percent, int loss) {
+		Assert.Equal(loss, CorruptableValue.After(gross, rate, percent, 0, 9).corrupt);
+	}
+
+	[Theory]
+	[InlineData(13, 95, 0, 9, 11)] // Dnepropetrovsk
+	[InlineData(10, 95, 0, 9, 9)]
+	[InlineData(7, 95, 0, 9, 6)]   // Sevastopol
+	[InlineData(10, 100, 1, 9, 9)] // the policeman works on what is over the limit
+	[InlineData(10, 100, 5, 9, 7)]
+	[InlineData(1, 100, 0, 9, 0)]
+	[InlineData(10, 100, 50, 9, 0)]
+	public void TheMaximumLimitsTheWholeUnitsLost(int gross, int percent, int police, int tenths, int loss) {
+		var result = CorruptableValue.After(gross, 1.2f, percent, police, tenths);
+		Assert.Equal(loss, result.corrupt);
+		Assert.Equal(gross - loss, result.useful);
+	}
+
+	[Theory]
+	[InlineData(Government.CorruptionType.Minimal, .75f)]
+	[InlineData(Government.CorruptionType.Nuisance, 1f)]
+	[InlineData(Government.CorruptionType.Rampant, 1.5f)]
+	public void DistanceDropsTheFractionAfterEachFactor(Government.CorruptionType type, float factor) {
+		City capital = Found("Capital", 0);
+		Rule(type);
+		gameData.gameDifficulty.CorruptionPercentage = 100;
+		foreach (int away in new[] { 5, 9 }) {
+			City city = Found("Outpost " + away, away);
+			human.DoCorruptionCalculations(gameData);
+			int d = city.location.RankDistanceTo(capital.location);
+			double counted = Math.Floor(1.25 * Math.Floor(factor * d));
+			float max = (gameData.map.numTilesWide + gameData.map.numTilesTall) / 4f;
+			float rank = City.CalculateRankCorruption(city.rankIndex, human.GetAdjustedOptimalCityNumber(gameData));
+			Assert.False(gameData.GetTradeNetwork().ConnectedToCapital(human, city));
+			Assert.Equal(Math.Min(.9f, (float)Math.Min(counted, max) / max + rank), city.corruption, 4);
+		}
+	}
+
+	[Fact]
+	public void TheCapitalLosesNothingEvenUnderCommunism() {
+		City capital = Found("Capital", 0);
+		City[] others = [Found("Second", 4), Found("Third", 6)];
+		Assert.True(capital.IsCapital());
+		Rule(Government.CorruptionType.Communal);
+		human.DoCorruptionCalculations(gameData);
+
+		Assert.Equal(0, capital.corruption);
+		Assert.Equal(0, capital.waste);
+		Assert.All(others, c => Assert.True(c.corruption > 0));
+		// Everywhere else the losses are shared equally.
+		Assert.Equal(others[0].corruption, others[1].corruption);
+	}
+}
