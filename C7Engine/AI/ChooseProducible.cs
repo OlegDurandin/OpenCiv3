@@ -270,7 +270,10 @@ namespace C7Engine {
 					score += 18 + Math.Min(6, unit.movement);
 			}
 
-			if (preparing && unit.IsLandUnit() && unit.attack > 0 && unit.attack >= unit.defense
+			bool reinforce = atWar && cityGuarded && plan is { Launched: true, Overseas: true }
+				&& plan.Muster == city.id && city.location.unitsOnTile.Count(u => u.owner == player
+					&& !u.IsLoaded() && u.CanAttack() && u.IsLandUnit() && u.flagOrigin == null) < 4;
+			if ((preparing || reinforce) && unit.IsLandUnit() && unit.attack > 0 && unit.attack >= unit.defense
 				&& !unit.isWorker && !unit.isSettler && !unit.isKing && !unit.isLeader
 				&& (!plan.Overseas || unit.actions.Contains(UnitAction.Load))) {
 				score += 16;

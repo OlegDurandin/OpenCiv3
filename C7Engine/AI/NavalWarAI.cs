@@ -59,17 +59,23 @@ internal sealed partial class NavalWarAI {
 	// Owning a ship on a different sea is not a way to reach this port.
 	// Use the same charted route and cargo restrictions as GatherTransport.
 	internal static bool CanStageExpedition(City port, Tile target, GameData game, int turns) {
-		var fleet = new NavalWarAI(port.owner, new());
-		foreach (var ship in port.owner.units.Where(u => Transport(u.unitType) && !u.unitType.immobile
-				&& u.IsEmpty() && !u.IsLoaded()).OrderBy(u => u.location.DistanceTo(port.location))) {
-			if (fleet.Route(ship, [port.location]) is TilePath path
-					&& path.PathLength() <= (long)turns * ship.MaxMovementPoints()
-					&& CanInvade(port, target, ship.unitType)) return true;
-		}
+		if (HasLift(port, target, turns, emptyOnly: true)) return true;
 		if (port.ProductionQueue.Count > 0 || port.itemBeingProduced is Building b && (b.IsGreatWonder() || b.isSmallWonder))
 			return false;
 		return port.ListProductionOptions(game).OfType<UnitPrototype>().Any(t =>
 			Transport(t) && port.TurnsToProduce(t) <= turns && CanInvade(port, target, t));
+	}
+
+	internal static bool HasLift(City port, Tile target, int turns, bool emptyOnly = false) {
+		var fleet = new NavalWarAI(port.owner, new());
+		foreach (var ship in port.owner.units.Where(u => Transport(u.unitType) && !u.unitType.immobile
+				&& !u.IsLoaded() && (u.IsEmpty() || !emptyOnly && u.location.unitsOnTile.Any(t =>
+					t.IsLoadedIn(u) && t.flagOrigin == null && LandingTroop(t)))).OrderBy(u => u.location.DistanceTo(port.location))) {
+			if (fleet.Route(ship, [port.location]) is TilePath path
+					&& path.PathLength() <= (long)turns * ship.MaxMovementPoints()
+					&& CanInvade(port, target, ship.unitType)) return true;
+		}
+		return false;
 	}
 
 	internal static async Task<bool> GatherTransport(City port, Tile target, HashSet<MapUnit> assigned, int seats) {
@@ -123,8 +129,8 @@ internal sealed partial class NavalWarAI {
 			// Escorts fire first. Remaining bombers can then support the
 			// landing before we assess the surviving defenders as one wave.
 			await AirAI.SupportAssaults(player, assigned, plan.landings.Select(l => l.objective));
-			foreach (var wave in plan.landings.GroupBy(l => l.beach, l => l.ship)) {
-				await plan.Disembark(wave.Key, wave);
+			foreach (var wave in plan.landings.GroupBy(l => (l.beach, l.objective), l => l.ship)) {
+				await plan.Disembark(wave.Key.beach, wave, wave.Key.objective);
 			}
 		}
 	}
@@ -344,7 +350,7 @@ internal sealed partial class NavalWarAI {
 		crossings.Add((ship, path, beach, objective));
 	}
 
-	private async Task Disembark(Tile beach, IEnumerable<MapUnit> ships) {
+	private async Task Disembark(Tile beach, IEnumerable<MapUnit> ships, Tile objective) {
 		if (!player.tileKnowledge.isActiveTile(beach)) {
 			return;
 		}
@@ -358,8 +364,13 @@ internal sealed partial class NavalWarAI {
 			foreach (var soldier in troops) {
 				if (soldier.CanEnterPeacefully(beach, out var intent) && intent == MapUnit.Intent.MoveFreely) {
 					if (await soldier.Move(soldier.location.DirectionTo(beach)) && soldier.location == beach
-							&& objectiveCity != null && ScenarioAI.RelicObjective(player, objectiveCity))
-						EngineStorage.gameData.scenarioTrace?.Invoke(player, $"landed/{objectiveCity.cityAtTile?.name}");
+							&& objective == objectiveCity && objective != null && player.campaign is { } plan
+							&& (ScenarioAI.RelicObjective(player, objective) || ScenarioAI.ScoresForHolding(objective))) {
+						var game = EngineStorage.gameData;
+						if (plan.FirstLandingTurn == null)
+							player.campaign = plan with { FirstLandingTurn = game.turn };
+						game.scenarioTrace?.Invoke(player, $"landed/{objective.cityAtTile?.name}");
+					}
 				}
 			}
 		}

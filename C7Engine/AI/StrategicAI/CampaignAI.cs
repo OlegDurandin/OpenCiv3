@@ -45,7 +45,10 @@ internal static class CampaignAI {
 			City muster = us.cities.Find(c => c.id == plan.Muster);
 			if (target == null && plan is { Launched: true, Overseas: true } && muster != null && enemy != null
 				&& AtWar(us, enemy) && us.cities.Find(c => c.id == plan.Objective) is City captured) {
-				us.campaign = AdvanceFrom(us, enemy, captured, plan, game.turn);
+				// Secure the shrine and free transports for the delivery before
+				// looking for a second conquest.
+				us.campaign = ScenarioAI.RelicObjective(us, captured.location)
+					? null : AdvanceFrom(us, enemy, captured, plan, game.turn);
 				return;
 			}
 			if (target == null || muster == null || !us.tileKnowledge.isTileKnown(target.location)) {
@@ -60,9 +63,21 @@ internal static class CampaignAI {
 					int distance = muster.location.DistanceTo(target.location);
 					deadline += Math.Max(0, distance / (plan.Overseas ? 2 : 1) - LandWarAI.OffensiveRadius);
 				}
+				// Give a late landing time for a return trip. Additional
+				// landings must not keep renewing the campaign indefinitely.
+				bool reinforcing = plan.FirstLandingTurn is int landed && game.turn - landed < ObjectiveLimit;
 				if (!TryGetRelationship(us, enemy, out var war) || !war.AtWar()
-					|| game.turn - (plan.ObjectiveTurn ?? war.warStartTurn) >= deadline) {
+					|| (!reinforcing && game.turn - (plan.ObjectiveTurn ?? war.warStartTurn) >= deadline)) {
 					us.campaign = null;
+				} else if (plan.Overseas && (ScenarioAI.RelicObjective(us, target.location)
+						|| ScenarioAI.ScoresForHolding(target.location))) {
+					// Replace a lost lift only when there is another wave to send.
+					// Loaded ships on their way out still count towards capacity.
+					var guard = Guard(muster.location, us);
+					if (guard != null && muster.location.unitsOnTile.Count(u => u != guard && u.owner == us
+							&& AssaultUnit(u) && u.IsLoadable() && !u.IsArmy()) >= 2
+							&& !NavalWarAI.HasLift(muster, target.location, deadline))
+						OrderTransport(muster, target.location);
 				}
 				return;
 			}
@@ -263,7 +278,7 @@ internal static class CampaignAI {
 		// Keep the supply port even when the army advances inland.
 		var port = us.cities.Find(c => c.id == plan.Beachhead)
 			?? (start.NeighborsOcean() ? captured : null);
-		return plan with { Objective = next.id, ObjectiveTurn = turn, Beachhead = port?.id, LastRelicConvoyMove = null };
+		return plan with { Objective = next.id, ObjectiveTurn = turn, Beachhead = port?.id, LastRelicConvoyMove = null, FirstLandingTurn = null };
 	}
 
 	private static bool CanCampaign(Player us, GameData game) =>

@@ -57,13 +57,17 @@ public static class PeaceTalks {
 		if (!ai.isHuman && CapitalInDanger(ai, enemy))
 			s = Math.Min(-0.75, s - 1.5);
 
-		// A sailing relic expedition needs time to reach the coast. A
-		// stalled convoy, a lost city or a threatened capital reopens talks.
+		// Protect a moving convoy and its live siege, not just the war plan.
+		// Scattered survivors or a ship returning empty cannot block peace.
 		if (!ai.isHuman && ours.startedCurrentWar && ours.citiesLostThisWar == 0 && s > -0.5
 				&& turnsAtWar < 2 * term
-				&& ai.campaign is { Launched: true, Overseas: true, LastRelicConvoyMove: int move } plan
-				&& plan.Enemy == enemy.id && move >= ours.warStartTurn && gameData.turn - move <= 1
-				&& enemy.cities.Any(c => c.id == plan.Objective && C7Engine.AI.ScenarioAI.RelicObjective(ai, c.location)))
+				&& ai.campaign is { Launched: true, Overseas: true } plan && plan.Enemy == enemy.id
+				&& enemy.cities.Find(c => c.id == plan.Objective) is City goal
+				&& C7Engine.AI.ScenarioAI.RelicObjective(ai, goal.location)
+				&& ((plan.LastRelicConvoyMove is int move && move >= ours.warStartTurn && gameData.turn - move <= 1)
+					|| (plan.FirstLandingTurn is int landed && landed >= ours.warStartTurn && gameData.turn - landed < 10
+						&& ai.units.Count(u => u.IsLandUnit() && !u.IsLoaded() && u.CanAttack() && u.flagOrigin == null
+							&& u.location.continent == goal.location.continent && u.location.DistanceTo(goal.location) <= 2) >= 2)))
 			return null;
 
 		if (ours.startedCurrentWar && s >= 0 && turnsAtWar < MinimumWarTurns(ai)) {
