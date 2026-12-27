@@ -401,11 +401,11 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		ai.DoCorruptionCalculations(game);
 		var local = host.ExtraOutput(palace);
 		float normal = ChooseProducible.Score(host, ai, palace);
-		var gains = host.CorruptionSavingsElsewhere(palace);
+		var gains = host.ExtraOutputElsewhere(palace);
 		Assert.True(gains.shields > 0);
 		foreach (var city in others) city.isInCivilDisorder = true;
 		Assert.Equal(local, host.ExtraOutput(palace));
-		Assert.Equal((0, 0, 0), host.CorruptionSavingsElsewhere(palace));
+		Assert.Equal((0, 0, 0), host.ExtraOutputElsewhere(palace));
 		Assert.True(normal > ChooseProducible.Score(host, ai, palace));
 		Assert.Same(capital, Assert.Single(ai.citiesWithCorruptionWonders));
 	}

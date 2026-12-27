@@ -589,8 +589,9 @@ namespace C7GameData {
 
 		// Includes free buildings granted by wonders. Keep the full inventory
 		// for display, culture, prerequisites and capture.
-		internal IEnumerable<Building> ActiveBuildings(Government government = null, Building additional = null) =>
-			GetBuildings(government, additional).Select(cb => cb.building).Where(b => IsBuildingActive(b, government));
+		internal IEnumerable<Building> ActiveBuildings(Government government = null, Building additional = null,
+				(City source, Building wonder)? preview = null) =>
+			GetBuildings(government, additional, preview).Select(cb => cb.building).Where(b => IsBuildingActive(b, government));
 
 		internal bool IsBuildingActive(Building building, Government government = null) =>
 			(!building.onlyUsefulInTowns || SizeLevel() == 1)
@@ -667,8 +668,8 @@ namespace C7GameData {
 		// building is still in the city.
 		public double ProductionMultiplier() => ProductionMultiplier(null);
 
-		private double ProductionMultiplier(Building additional) {
-			HashSet<Building> buildingsInCity = ActiveBuildings(additional: additional).ToHashSet();
+		private double ProductionMultiplier(Building additional, (City source, Building wonder)? preview = null) {
+			HashSet<Building> buildingsInCity = ActiveBuildings(additional: additional, preview: preview).ToHashSet();
 			List<Building> bonusBuildings = buildingsInCity
 				.Where(b => b.productionBonus > 0)
 				.Where(b => b.requiredBuilding == null || buildingsInCity.Contains(b.requiredBuilding))
@@ -688,7 +689,8 @@ namespace C7GameData {
 		// Exclude construction specialists and bonuses tied to the current order.
 		internal int SustainedProduction() => ProductionYieldFor(null).useful;
 
-		private CorruptableValue ProductionYieldFor(IProducible item, Building additional = null, CorruptionRates? projected = null) {
+		private CorruptableValue ProductionYieldFor(IProducible item, Building additional = null, CorruptionRates? projected = null,
+				(City source, Building wonder)? preview = null) {
 			int yield = location.ProductionYield(this, item).yield;
 			foreach (CityResident r in residents) {
 				if (r.tileWorked != Tile.NONE)
@@ -710,7 +712,7 @@ namespace C7GameData {
 			} else {
 				// Like the commerce bonuses, production bonuses apply to the
 				// shields left after waste.
-				result.useful = (int)Math.Floor(result.useful * ProductionMultiplier(additional));
+				result.useful = (int)Math.Floor(result.useful * ProductionMultiplier(additional, preview));
 				// Civil engineers add their shields to buildings and wonders,
 				// never to units (editor help on the Construction Bonus).
 				if (item is Building) {
@@ -761,16 +763,18 @@ namespace C7GameData {
 				taxes = after.taxes - before.taxes;
 				science = after.beakers - before.beakers;
 			}
-			if (projected != null || building.productionBonus > 0 || building.replacesOtherBuildings)
+			if (projected != null || building.productionBonus > 0 || building.replacesOtherBuildings || building.GrantsProduction())
 				shields = ProductionYieldFor(null, building, projected).useful - ProductionYieldFor(null).useful;
 			return (taxes, science, shields);
 		}
 
-		// ExtraOutput covers the host. A second palace also changes the
-		// empire optimum and possibly the nearest center for other cities.
-		// Keep their actual projects, sliders and ranks throughout the preview.
-		internal (int taxes, int science, int shields) CorruptionSavingsElsewhere(Building building, int stopAt = int.MaxValue) {
-			if (!building.AffectsEmpireCorruption() || !IsBuildingActive(building)
+		// ExtraOutput covers the host. Elsewhere, apply the new loss rate
+		// and granted factories or power plants together, keeping current
+		// projects, sliders and ranks. Capitals can still gain production.
+		internal (int taxes, int science, int shields) ExtraOutputElsewhere(Building building, int stopAt = int.MaxValue) {
+			bool industry = building.GrantsProduction();
+			bool corruption = building.AffectsEmpireCorruption();
+			if ((!industry && !corruption) || !IsBuildingActive(building)
 					|| owner.cities.Any(c => c.constructed_buildings.Any(cb => cb.building == building)))
 				return default;
 
@@ -781,14 +785,17 @@ namespace C7GameData {
 			float optimal = owner.GetAdjustedOptimalCityNumber(game, owner.government, extraWonder: newCenter);
 			int taxes = 0, science = 0, shields = 0;
 			foreach (var city in owner.cities) {
-				if (city == this || city.IsCapital() || city.isInCivilDisorder) continue;
-				var projected = city.LocalCorruption(game, optimal, centers: centers, preview: (this, building));
-				if (projected == city.CurrentLosses) continue;
-				var before = city.CurrentCommerceYieldRaw();
-				var after = city.CommerceYieldFor(true, null, projected);
-				taxes += after.taxes - before.taxes;
-				science += after.beakers - before.beakers;
-				shields += city.ProductionYieldFor(city.itemBeingProduced, projected: projected).useful
+				if (city == this || city.isInCivilDisorder) continue;
+				var projected = corruption
+					? city.LocalCorruption(game, optimal, centers: centers, preview: (this, building))
+					: city.CurrentLosses;
+				if (projected != city.CurrentLosses) {
+					var before = city.CurrentCommerceYieldRaw();
+					var after = city.CommerceYieldFor(true, null, projected);
+					taxes += after.taxes - before.taxes;
+					science += after.beakers - before.beakers;
+				} else if (!industry) continue;
+				shields += city.ProductionYieldFor(city.itemBeingProduced, projected: projected, preview: (this, building)).useful
 					- city.CurrentProductionYield().useful;
 				if (taxes + science + shields >= stopAt) break;
 			}

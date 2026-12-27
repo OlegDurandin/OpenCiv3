@@ -612,9 +612,7 @@ namespace C7Engine {
 			// Mass Transit and Recycling Centers are worth it where the city
 			// pollutes (our weight).
 			if (building.removesPopulationPollution || building.reducesBuildingPollution) {
-				List<Building> now = city.ActiveBuildings().ToList();
-				int saved = CityPollution.Points(city, player.rules, now) - CityPollution.Points(city, player.rules, now.Append(building));
-				score += saved * pollutionPointWeight;
+				score += CityPollution.PointsSavedBy(city, building) * pollutionPointWeight;
 			}
 
 			// A town that is at war might consider building walls, otherwise it
@@ -691,9 +689,9 @@ namespace C7Engine {
 			score += 9 * (taxes + science + shields) - 4 * upkeep;
 			// Value savings in the rest of the empire once, without the
 			// host's specialization bonus or an unlimited large-map bonus.
-			if (building.AffectsEmpireCorruption()) {
+			if (building.AffectsEmpireCorruption() || building.GrantsProduction()) {
 				const int maxSavings = 10;
-				var gains = city.CorruptionSavingsElsewhere(building, maxSavings);
+				var gains = city.ExtraOutputElsewhere(building, maxSavings);
 				score += 9 * Math.Min(maxSavings, gains.taxes + gains.science + gains.shields);
 			}
 			score += 5 * (stats.role switch {

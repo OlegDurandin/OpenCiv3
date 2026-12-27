@@ -53,6 +53,11 @@ public static class CityPollution {
 		return city.celebratingWeLoveTheKingDay ? points / 2 : points;
 	}
 
+	// Compare the actual inventories, including displaced power plants,
+	// recycling, population limits and the current celebration.
+	internal static int PointsSavedBy(City city, Building project) =>
+		Points(city, city.owner.rules) - Points(city, city.owner.rules, city.ActiveBuildings(additional: project));
+
 	// The chance in percent that the city pollutes a square this turn.
 	public static int Chance(City city, Rules rules) {
 		return Math.Min(100, Points(city, rules) * PercentPerPoint);

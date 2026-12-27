@@ -141,6 +141,48 @@ public class ModernizationAITest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(ModernizationAI.Research(ai, effects, true), ModernizationAI.Research(ai, effects, false));
 	}
 
+	[Theory]
+	[InlineData(true, true, false, true)]
+	[InlineData(false, true, false, false)]
+	[InlineData(true, false, false, false)]
+	[InlineData(true, true, true, false)]
+	public void HooverForecastMatchesActualNetShields(bool sameContinent, bool factory, bool nuclear, bool gains) {
+		var dam = game.Buildings.Single(b => b.name == "Hoover Dam");
+		var mill = game.Buildings.Single(b => b.name == "Factory");
+		other.location.continent = capital.location.continent + (sameContinent ? 0 : 1);
+		capital.location.overlayTerrainType.baseShieldProduction = 20;
+		other.location.overlayTerrainType.baseShieldProduction = 20;
+		capital.AddBuilding(mill);
+		if (factory) other.AddBuilding(mill);
+		if (nuclear) other.AddBuilding(game.Buildings.Single(b => b.name == "Nuclear Plant"));
+		ai.DoCorruptionCalculations(game);
+		int here = capital.SustainedProduction(), there = other.SustainedProduction();
+		var local = capital.ExtraOutput(dam);
+		var empire = capital.ExtraOutputElsewhere(dam);
+		Assert.Equal(here, capital.SustainedProduction());
+		Assert.Equal(there, other.SustainedProduction());
+		capital.AddBuilding(dam);
+		Assert.True(capital.SustainedProduction() > here);
+		Assert.Equal(gains, other.SustainedProduction() > there);
+		Assert.Equal(capital.SustainedProduction() - here, local.shields);
+		Assert.Equal(other.SustainedProduction() - there, empire.shields);
+		Assert.Equal((0, 0, 0), capital.ExtraOutputElsewhere(dam));
+	}
+
+	[Fact]
+	public void RecyclingChangesThePriceOfAdditionalIndustrialPollution() {
+		var factory = game.Buildings.Single(b => b.name == "Factory");
+		var coal = game.Buildings.Single(b => b.name == "Coal Plant");
+		capital.AddBuilding(factory);
+		capital.SetStoredShields(ai.ShieldCost(coal) - 5);
+		int dirty = ModernizationAI.Industry(capital, coal, 4, game);
+		capital.AddBuilding(game.Buildings.Single(b => b.name == "Recycling Center"));
+		int capped = ModernizationAI.Industry(capital, coal, 4, game);
+		Assert.True(capped > dirty);
+		Assert.Equal(1, CityPollution.Points(capital, ai.rules));
+		Assert.DoesNotContain(coal, capital.ActiveBuildings());
+	}
+
 	[Fact]
 	public void ForecastReplacesTheOldPlantWithoutChangingTheCity() {
 		Building Plant(string name, double bonus, int pollution = 0) => new(new SaveBuilding {
@@ -160,6 +202,25 @@ public class ModernizationAITest : IClassFixture<SaveGameFixture> {
 		Assert.DoesNotContain(solar, capital.ActiveBuildings());
 		capital.AddBuilding(solar);
 		Assert.Equal(before + delta, capital.CurrentProductionYield().useful);
+	}
+
+	[Fact]
+	public void EqualPowerNeedsRealSavingsBeforeTheLastTurn() {
+		var factory = game.Buildings.Single(b => b.name == "Factory");
+		var coal = game.Buildings.Single(b => b.name == "Coal Plant");
+		var hydro = game.Buildings.Single(b => b.name == "Hydro Plant");
+		capital.AddBuilding(factory);
+		capital.AddBuilding(coal);
+		capital.SetStoredShields(ai.ShieldCost(hydro) - 1);
+		Assert.Equal(0, capital.ExtraOutput(hydro).shields);
+		Assert.True(ModernizationAI.Industry(capital, hydro, 0, game) > 0);
+		game.turn = game.timeOptions.turnLimit - 1;
+		Assert.True(ModernizationAI.Industry(capital, hydro, 0, game) < 0);
+		game.turn = 100;
+		capital.AddBuilding(game.Buildings.Single(b => b.name == "Recycling Center"));
+		Assert.Equal(0, CityPollution.PointsSavedBy(capital, hydro));
+		Assert.True(ModernizationAI.Industry(capital, hydro, 0, game) < 0);
+		Assert.Contains(coal, capital.ActiveBuildings());
 	}
 
 	[Fact]

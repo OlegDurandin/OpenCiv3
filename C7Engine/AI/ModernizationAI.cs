@@ -12,22 +12,24 @@ internal static class ModernizationAI {
 	internal static int Industry(City city, Building building, int extraShields, GameData game) {
 		if (city.owner.isHuman || building.productionBonus <= 0 || city.owner.EraIndex() < 2)
 			return 0;
-		if (extraShields <= 0) {
-			// Equally productive clean power can still retire a polluting plant.
-			if (extraShields == 0 && building.replacesOtherBuildings && city.AdditionalMaintenance(building) <= 0) {
-				int saved = CityPollution.BuildingPoints(city.ActiveBuildings())
-					- CityPollution.BuildingPoints(city.ActiveBuildings(additional: building));
-				if (saved > 0) return 4 * saved;
-			}
-			return -40;
-		}
 		int turns = city.TurnsToProduce(building);
 		int horizon = (game.timeOptions?.turnLimit ?? 540) - game.turn;
+		if (extraShields < 0 || turns >= horizon) return -40 - 12 * Math.Max(0, extraShields);
+		int saved = CityPollution.PointsSavedBy(city, building);
+		// The general building score already values transit and recycling.
+		int environmental = building.removesPopulationPollution || building.reducesBuildingPollution ? 0 : 4 * saved;
+		if (extraShields == 0) {
+			// Retire a plant only for a real gain in pollution or upkeep.
+			int upkeep = city.AdditionalMaintenance(building);
+			if (building.replacesOtherBuildings && upkeep <= 0 && saved >= 0 && (saved > 0 || upkeep < 0))
+				return environmental;
+			return -40;
+		}
 		int cost = Math.Max(0, city.owner.ShieldCost(building) - city.shieldsStored);
-		if (turns >= horizon || (long)(horizon - turns) * extraShields < cost)
+		if ((long)(horizon - turns) * extraShields < cost)
 			return -12 * extraShields - 20;
 		// Prefer clean power when the city has a choice.
-		return Math.Clamp(48 - cost / (2 * extraShields), 0, 40) - 4 * Math.Max(0, building.pollution);
+		return Math.Clamp(48 - cost / (2 * extraShields), 0, 40) + environmental;
 	}
 
 	internal static bool Fighter(UnitPrototype type) =>
