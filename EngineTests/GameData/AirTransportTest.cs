@@ -129,6 +129,28 @@ public class AirTransportTest : IClassFixture<SaveGameFixture> {
 		Assert.False(trespasser.CanPerformTerraformAction(BuildAirfield));
 	}
 
+	[Theory]
+	[InlineData("Airfield", "Flight")]
+	[InlineData("Radar Tower", "Advanced Flight")]
+	[InlineData("Outpost", "Masonry")]
+	public void WorkersUsedUpAtTheEndOfATurnDoNotStopTheTurn(string name, string tech) {
+		Learn(human, tech);
+		Terraform job = gameData.Terraforms.Find(t => t.Name == name);
+		Tile site = LandFrom(home, 6);
+		MapUnit first = Spawn(human, "Worker", site), second = Spawn(human, "Worker", site), later = Spawn(human, "Worker", home.location);
+		foreach (MapUnit worker in new[] { first, second }) {
+			worker.WorkerJob = job;
+			worker.WorkerProgressTowardsJob = 100;
+		}
+
+		TurnHandling.OnEndTurn(human);
+
+		Assert.DoesNotContain(first, human.units);
+		Assert.DoesNotContain(second, human.units);
+		Assert.Contains(later, human.units);
+		Assert.Contains(site.overlays.GetImprovements(), i => i == job.Improvement);
+	}
+
 	[Fact]
 	public void PlanesUseOnlyTheirOwnAirfields() {
 		Learn(human, "Flight");
