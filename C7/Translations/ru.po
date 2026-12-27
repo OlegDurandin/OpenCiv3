@@ -3848,3 +3848,6 @@ msgstr "Стоп автомату рядом с другом"
 
 msgid "Stop automation near enemies"
 msgstr "Стоп автомату рядом с врагом"
+
+msgid "Culturally Linked Starts"
+msgstr "Старт по культурам"
