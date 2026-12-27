@@ -28,7 +28,7 @@ public class EmpireSimulationTest {
 		bool animations = EngineStorage.animationsEnabled;
 		using var csv = new StreamWriter(File.Open(output, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
 		var rail = game.Terraforms.First(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
-		csv.WriteLine("turn,civ,cities,pop,techs,land,gold,income,support,beakers,continents,roads,rails,eligible,linked,overseas,supplied,harbors,railTech,railInputs,railCrews,industrial,industrialLinked");
+		csv.WriteLine("turn,civ,cities,pop,techs,land,gold,income,support,beakers,continents,roads,rails,eligible,linked,overseas,supplied,harbors,railTech,railInputs,railCrews,industrial,industrialLinked,scienceRate,luxuryRate,usableTrade,corruption,maintenance,specialistScience,metropolises,hungry,atRisk");
 		try {
 			EngineStorage.animationsEnabled = false;
 			EngineStorage.uiControllerID = controller.id;
@@ -74,7 +74,11 @@ public class EmpireSimulationTest {
 						colonies.Count(c => game.GetTradeNetwork().ConnectedToCapital(p, c)),
 						p.cities.Count(c => c.ActiveBuildings().Any(b => b.allowsWaterTrade)),
 						p.HasTech(rail.RequiredTech) ? 1 : 0, hasInputs ? 1 : 0, crews,
-						industrial.Count, industrial.Count(c => connected.Contains(c.location))));
+						industrial.Count, industrial.Count(c => connected.Contains(c.location)),
+						p.scienceRate, p.luxuryRate, p.cities.Sum(c => c.UsefulTileCommerce()), flows.corrupted,
+						flows.maintenance, p.cities.Sum(c => c.residents.Sum(r => r.citizenType.Research)),
+						p.cities.Count(c => c.SizeLevel() == 3), p.cities.Count(c => c.FoodGrowthPerTurn() < 0),
+						p.cities.Count(c => c.residents.Count > 1 && c.foodStored + c.FoodGrowthPerTurn() < 0)));
 				}
 			}
 		} finally {

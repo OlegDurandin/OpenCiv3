@@ -29,6 +29,14 @@ survivors and the results of every subsequent turn.
 * **pop** sums city residents. **land** counts owned land tiles.
 * **techs** counts known advances. **gold** is the treasury. **income**,
   **support** and **beakers** are current per-turn flows at the sample point.
+* **scienceRate** and **luxuryRate** count slider steps of ten percentage
+  points. **usableTrade** sums tile trade after corruption, before allocation
+  and city multipliers. **corruption** and **maintenance** come from the budget.
+  **specialistScience** sums the base research of assigned specialists.
+* **metropolises** counts cities above the scenario's second size threshold.
+  **hungry** counts cities consuming more than they produce. **atRisk** counts
+  cities with more than one resident and insufficient food for the next harvest.
+  These are point-in-time observations. A deficit need not cause a death.
 * **continents** counts distinct landmasses with cities, including conquests.
 * **roads** includes rail. **rails** counts owned land tiles with rail.
 * **eligible** counts non-capital cities on the capital's continent.

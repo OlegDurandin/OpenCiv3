@@ -347,14 +347,37 @@ internal static class DomesticAI {
 		}
 		int current = player.TotalUnitsAllowedUnitsAndSupportCostRaw().Item3;
 		int payroll = recruits == 0 ? current : player.TotalUnitsAllowedUnitsAndSupportCostRaw(player.government, recruits).Item3;
-		long protectedGold = Math.Max(reserve, Math.Min(player.gold, ArmyReserve(player, game, payroll)));
-		long futureCosts = (horizon - 1) * (Math.Max(0, maintenance) + payroll - current);
-		// An expiring sale cannot keep funding research without renewal.
-		foreach (var relation in player.playerRelationships.Values)
-			foreach (var deal in relation.multiTurnDeals)
-				if (deal.dealSubType == DealSubType.GoldPerTurn && deal.dealDetails == DealDetails.Inbound)
-					futureCosts += (long)deal.goldPerTurn * Math.Max(0, horizon - deal.TurnsRemaining(game.turn));
-		return (int)Math.Ceiling((protectedGold + futureCosts - player.gold) / (double)horizon);
+		long buffer = Math.Min(player.gold, ArmyReserve(player, game, payroll));
+		// The current balance includes both sides of GPT deals. Each expiry
+		// changes recurring costs starting with the following settlement.
+		Span<long> changes = stackalloc long[horizon];
+		changes.Clear();
+		changes[1] = Math.Max(0, maintenance) + payroll - current;
+		foreach (var relation in player.playerRelationships.Values) {
+			foreach (var deal in relation.multiTurnDeals) {
+				if (deal.dealSubType != DealSubType.GoldPerTurn) continue;
+				int remaining = deal.TurnsRemaining(game.turn);
+				if (remaining >= horizon) continue;
+				if (deal.dealDetails == DealDetails.Inbound)
+					changes[remaining] += deal.goldPerTurn;
+				// Bundled shipments may renew automatically. Do not spend
+				// those savings until the shipment has actually ended.
+				else if (deal.dealDetails == DealDetails.Outbound && deal.supplyId == 0)
+					changes[remaining] -= deal.goldPerTurn;
+			}
+		}
+
+		// Savings later in the plan cannot pay an earlier bill. Preserve
+		// the army buffer throughout and reach the revolution target by turn ten.
+		long recurring = 0, costs = 0;
+		int floor = int.MinValue;
+		for (int turn = 1; turn <= horizon; turn++) {
+			recurring += changes[turn - 1];
+			costs += recurring;
+			long target = turn == horizon ? Math.Max(reserve, buffer) : buffer;
+			floor = Math.Max(floor, (int)Math.Ceiling((target + costs - player.gold) / (double)turn));
+		}
+		return floor;
 	}
 
 	internal static void SetResearchBudget(Player player, GameData game, int reserve) {
