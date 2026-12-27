@@ -115,6 +115,65 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public async Task RecoverAnIdleFieldButDoNotFollowAnObsoleteCleanupOrder() {
+		player.isHuman = false;
+		var end = CityInteractions.BuildCity(strip[4], player, "Terminus");
+		var rail = game.Terraforms.Single(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
+		player.knownTechs.Add(rail.RequiredTech);
+		rail.RequiredResources.Clear();
+		for (int i = 1; i < 4; i++) road.OnComplete(player, strip[i]);
+		var worker = Worker(strip[0]);
+		if (strip[3].personWorkingTile is { } resident) {
+			resident.tileWorked = Tile.NONE;
+			strip[3].personWorkingTile = null;
+		}
+		Assert.Same(end, strip[3].owningCity);
+		strip[3].Pollute();
+		var job = WorkerAI.MakeAiData(worker, player);
+		Assert.Same(strip[3], job.destination);
+		Assert.True(job.workerMove.CleansPollution());
+		Assert.False(job.pollutionOnly);
+		worker.currentAI = new WorkerAI(job);
+		strip[3].CleanPollution();
+		await worker.currentAI.PlayTurn(player, worker);
+		Assert.Same(strip[0], worker.location);
+		Assert.Null(worker.WorkerJob);
+		Assert.Same(rail, WorkerAI.MakeAiData(worker, player).workerMove);
+	}
+
+	[Fact]
+	public async Task CleanTheCityAndItsFieldsBeforeExtendingRail() {
+		player.isHuman = false;
+		CityInteractions.BuildCity(strip[4], player, "Terminus");
+		var rail = game.Terraforms.Single(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
+		player.knownTechs.Add(rail.RequiredTech);
+		rail.RequiredResources.Clear();
+		for (int i = 1; i < 4; i++) road.OnComplete(player, strip[i]);
+		var first = Worker(strip[0]);
+		var second = Worker(strip[1]);
+		strip[0].Pollute();
+		strip[1].Pollute();
+		var home = WorkerAI.MakeAiData(first, player);
+		Assert.Same(strip[0], home.destination);
+		Assert.True(home.workerMove.CleansPollution());
+		Assert.False(home.pollutionOnly);
+		first.currentAI = new WorkerAI(home);
+		var field = WorkerAI.MakeAiData(second, player);
+		Assert.Same(strip[1], field.destination);
+		Assert.True(field.workerMove.CleansPollution());
+		second.currentAI = new WorkerAI(field);
+		foreach (var crew in new[] { first, second }) {
+			for (int turn = 0; turn < 20 && crew.location.HasPollution(); turn++) {
+				crew.OnBeginTurn();
+				await crew.currentAI.PlayTurn(player, crew);
+				await crew.PerformEndOfTurnAction();
+			}
+			Assert.False(crew.location.HasPollution());
+		}
+		Assert.Same(rail, WorkerAI.MakeAiData(second, player).workerMove);
+	}
+
+	[Fact]
 	public async Task UpgradeTheTownCorridorWithoutDuplicatingRailOrders() {
 		player.isHuman = false;
 		CityInteractions.BuildCity(strip[4], player, "Terminus");
