@@ -94,13 +94,15 @@ namespace C7GameData {
 		private CorruptionRates cachedLosses = new(0, 0, 10, 100);
 		private int? tradeRevision;
 		private float cachedEmpireOptimalCities;
+		private bool cachedCelebration;
 
 		// A road, harbor or airport can change the distance penalty mid-turn.
 		// Rank and the empire-wide optimum are independent of trade routes.
 		private CorruptionRates CurrentLosses {
 			get {
 				if (tradeRevision is int revision && EngineStorage.gameData is GameData game
-						&& revision != game.TradeNetworkRevision && owner.citiesWithCorruptionWonders.Count > 0)
+						&& (revision != game.TradeNetworkRevision || cachedCelebration != celebratingWeLoveTheKingDay)
+						&& owner.citiesWithCorruptionWonders.Count > 0)
 					CalculateCorruption(game, cachedEmpireOptimalCities);
 				return cachedLosses;
 			}
@@ -755,7 +757,7 @@ namespace C7GameData {
 			return (taxes, science, shields);
 		}
 
-		private int TileCommerce(Government government) {
+		internal int TileCommerce(Government government) {
 			int uncorruptedCommerce = location.CommerceYield(this, government).yield;
 			foreach (CityResident r in residents) {
 				if (r.tileWorked != Tile.NONE)
@@ -1095,7 +1097,10 @@ namespace C7GameData {
 		public void RemoveBuilding(CityBuilding building) {
 			constructed_buildings.Remove(building);
 			InvalidateTradeRoutesFor(building.building);
-			if (building.building.reducesCorruption && tradeRevision.HasValue && owner.citiesWithCorruptionWonders.Count > 0)
+			if (!tradeRevision.HasValue || owner.citiesWithCorruptionWonders.Count == 0) return;
+			if (building.building.IsActiveCorruptionWonder(owner, owner.government))
+				owner.DoCorruptionCalculations(EngineStorage.gameData);
+			else if (building.building.reducesCorruption)
 				CalculateCorruption(EngineStorage.gameData);
 		}
 
@@ -1233,6 +1238,7 @@ namespace C7GameData {
 		internal void CalculateCorruption(GameData gameData, float empireOptimalCities) {
 			cachedLosses = LocalCorruption(gameData, empireOptimalCities);
 			cachedEmpireOptimalCities = empireOptimalCities;
+			cachedCelebration = celebratingWeLoveTheKingDay;
 			tradeRevision = gameData.TradeNetworkRevision;
 		}
 
@@ -1322,6 +1328,7 @@ namespace C7GameData {
 					continue;
 				}
 
+				r.hasImportedMood = false;
 				if (content > 0) {
 					--content;
 					r.mood = CityResident.Mood.Content;

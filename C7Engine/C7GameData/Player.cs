@@ -987,12 +987,12 @@ namespace C7GameData {
 			int balance = gold + budget.Netflows();
 			LastSettlement = cities.Count > 0 ? (Math.Max(0, -balance), luxuryRate, budget.unitSupport, government, budget.beakers) : null;
 			gold = Math.Max(0, balance);
-			if (balance < 0 && gameData.DifficultyIndex != 0) {
+			if (balance < 0 && gameData.DifficultyIndex >= 2) {
 				ApplyDeficitPenalty(gameData, budget);
 			}
 		}
 
-		// Chieftain forgives deficits. On higher levels we take at most one
+		// Chieftain and Warlord forgive deficits. From Regent we take at most one
 		// loss per turn, preferring a unit if we're paying for unit support.
 		// The exact selection order in Civ3 is uncertain.
 		private void ApplyDeficitPenalty(GameData gameData, PlayerCommerceBreakdown budget) {

@@ -163,15 +163,16 @@ public static class Demographics {
 	// resources, military strength, nuclear weapons and wonders" (the game's
 	// own text), but its formula is unknown.
 	//
-	// Ours: fitted to the values stored in original Conquests saves. For small
-	// nations these show 203 for a first city, 10 for an advance, half a point
-	// for a gold piece and 80 for a warrior, whose strength is 15. With 263
-	// for every further city it stays within about a tenth of the original on
-	// average, a quarter at worst (nations of 1 to 17 cities, two games).
+	// Estimate for new history entries only. SAV samples suggest that the
+	// contribution of advances scales with the number of cities. Raw army
+	// strength grows much faster than recorded power in later eras. Use
+	// diminishing returns relative to a regular warrior (15 strength).
+	// This is an empirical fit, not the original formula.
 	public static int Power(Player player) =>
 		Power(player.cities.Count, player.knownTechs.Count, player.gold,
 			player.CalculateMilitaryStrength() - Player.MilitaryStrengthBase);
 
 	internal static int Power(int cities, int techs, int gold, float strength) =>
-		(int)((cities > 0 ? 203 + 263 * (cities - 1) : 0) + 10 * techs + Math.Max(0, gold) / 2 + strength * 80 / 15);
+		(int)Math.Min(int.MaxValue, 203d * cities + 10d * techs * Math.Max(1, cities)
+			+ Math.Max(0, gold) / 2 + 80 * Math.Pow(Math.Max(0, strength) / 15d, 0.75));
 }

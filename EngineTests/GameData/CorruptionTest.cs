@@ -79,6 +79,20 @@ public class CorruptionTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void CelebrationImmediatelyChangesWasteButNotCommerce() {
+		Found("Capital", 0);
+		var town = Found("Outpost", 8);
+		Rule(Government.CorruptionType.Problematic);
+		human.DoCorruptionCalculations(gameData);
+		float normal = town.waste;
+		town.celebratingWeLoveTheKingDay = true;
+		Assert.True(town.waste < normal);
+		Assert.Equal(normal, town.corruption);
+		town.celebratingWeLoveTheKingDay = false;
+		Assert.Equal(normal, town.waste);
+	}
+
+	[Fact]
 	public void TheCapitalLosesNothingEvenUnderCommunism() {
 		City capital = Found("Capital", 0);
 		City[] others = [Found("Second", 4), Found("Third", 6)];

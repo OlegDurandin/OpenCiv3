@@ -1,0 +1,69 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using C7Engine;
+using C7GameData;
+using EngineTests.Utils;
+using Xunit;
+
+namespace EngineTests.GameData;
+
+// Optional, read-only comparison against a local collection of Conquests SAVs.
+// Does not write save paths, city names or player names to the report.
+public class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixture<SaveGameFixture> {
+	[SkippableFact]
+	public void CompareStoredYieldsAndHistory() {
+		string output = Environment.GetEnvironmentVariable("OC3_SNAPSHOT_LOG");
+		Skip.If(string.IsNullOrWhiteSpace(output), "Set OC3_SNAPSHOT_LOG to a new TSV file.");
+		string folder = Environment.GetEnvironmentVariable("OC3_SAVES")
+			?? Path.Combine(QueryCiv3.Civ3Location.GetCiv3Path(), "Conquests", "Saves");
+		using var log = new StreamWriter(File.Open(output, FileMode.CreateNew, FileAccess.Write));
+		log.WriteLine("file turn owner x y rank distance connected gov grossGold gold calcGold grossShields waste calcWaste mood calcMood maintenance calcMaintenance corruption optimal power calcPower cities techs treasury strength population tiles units baseG baseS percent police lux loadedMood capital wltkd".Replace(' ', '\t'));
+		int number = 0;
+		var rules = QueryCiv3.Util.ReadFile(PathUtils.defaultBicPath);
+		foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+				.Where(f => f.EndsWith(".sav", StringComparison.OrdinalIgnoreCase)).OrderBy(f => f, StringComparer.Ordinal)) {
+			number++;
+			var raw = new QueryCiv3.SavData(QueryCiv3.Util.ReadFile(file), rules);
+			var save = ImportCiv3.ImportSav(file, PathUtils.defaultBicPath, _ => PathUtils.defaultPediaIconsPath,
+				_ => PathUtils.defaultCivilopediaTextPath);
+			var game = save.ToGameData(fixture.behaviors);
+			EngineStorage.InitializeGameDataForTests(game);
+			game.onGameCreation();
+			foreach (var p in game.players.Where(p => p.cities.Count > 0)) {
+				int estimate = Demographics.Power(p);
+				int power = game.history?.GetValueOrDefault(p.id.ToString())?.LastOrDefault()?.Power ?? 0;
+				int tiles = game.map.tiles.Count(t => t.OwningPlayer() == p);
+				foreach (var c in p.cities) {
+					var t = c.location;
+					int index = Array.FindIndex(raw.City, a => a.X == t.XCoordinate && a.Y == t.YCoordinate);
+					Assert.True(index >= 0);
+					var r = raw.City[index];
+					var prod = c.CurrentProductionYield();
+					var v = c.CurrentCommerceYieldRaw();
+					string Faces() => string.Join(",", Enumerable.Range(0, 3).Select(i => c.residents.Count(x => x.IsLaborer && (int)x.mood == i)));
+					string loaded = Faces();
+					c.RecalculateCitizenMoods(game);
+					var moods = Enumerable.Range(0, 3);
+					var expected = string.Join(",", moods.Select(i => raw.CityCtzn[index].Count(x => x.Type == i)));
+					var actual = Faces();
+					Assert.Equal(expected, loaded);
+					int shields = t.ProductionYield(c, c.itemBeingProduced).yield + c.residents.Where(x => x.tileWorked != Tile.NONE)
+						.Sum(x => x.tileWorked.ProductionYield(c, c.itemBeingProduced).yield);
+					log.WriteLine(string.Join("\t", new object[] { number, game.turn, r.Owner, r.X, r.Y, c.rankIndex,
+						p.citiesWithCorruptionWonders.Select(k => k.location.RankDistanceTo(t)).DefaultIfEmpty(-1).Min(), game.GetTradeNetwork().ConnectedToCapital(p, c),
+						p.government.corruptionType, r.CommercePerTurn, r.CorruptGoldPerTurn, v.corrupted, r.ShieldsPerTurn,
+						r.CorruptShieldsPerTurn, prod.corrupt, expected, actual, r.MaintenanceGPT, c.MaintenanceCostsRaw(),
+						c.corruption, p.GetAdjustedOptimalCityNumber(game), power, estimate, p.cities.Count,
+						p.knownTechs.Count, p.gold, p.CalculateMilitaryStrength(), p.cities.Sum(x => x.residents.Count), tiles, p.units.Count,
+						c.TileCommerce(p.government), shields, p.PersonalDifficulty(game).CorruptionPercentage,
+						c.PoliceReduction(), c.GetLuxuries(game).Count, loaded, c.IsCapital(), c.celebratingWeLoveTheKingDay }
+						.Select(value => Convert.ToString(value, CultureInfo.InvariantCulture))));
+				}
+			}
+		}
+		Assert.True(number > 0);
+	}
+}

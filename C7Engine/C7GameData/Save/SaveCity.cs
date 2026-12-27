@@ -9,6 +9,7 @@ namespace C7GameData.Save {
 		public TileLocation tileWorked;
 		public bool resisting;
 		public bool woman;
+		public CityResident.Mood? importedMood;
 	}
 
 	public class SaveCityBuilding {
@@ -112,6 +113,7 @@ namespace C7GameData.Save {
 					citizenType = resident.citizenType.Id,
 					resisting = resident.isResisting,
 					woman = resident.woman,
+					importedMood = resident.IsLaborer && resident.hasImportedMood ? resident.mood : null,
 				};
 			});
 			buildings = city.constructed_buildings.ConvertAll(building => new SaveCityBuilding(building));
@@ -176,6 +178,8 @@ namespace C7GameData.Save {
 							? Tile.NONE : gameMap.tileAt(resident.tileWorked.X, resident.tileWorked.Y),
 					city = city,
 					isResisting = resident.resisting,
+					mood = resident.importedMood ?? default,
+					hasImportedMood = resident.importedMood.HasValue,
 					woman = resident.woman,
 				};
 			});

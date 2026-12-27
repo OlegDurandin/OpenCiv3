@@ -123,8 +123,10 @@ public class DemographicsTest : IClassFixture<SaveGameFixture>, IDisposable {
 	[InlineData(11, 21, 101, 311, 5476)]
 	[InlineData(15, 28, 24, 804, 8896)]
 	[InlineData(17, 29, 46, 628, 9774)]
+	[InlineData(16, 42, 201, 769, 12514)]
+	[InlineData(17, 43, 149, 3363, 15638)]
 	public void PowerIsCloseToTheOriginal(int cities, int techs, int gold, float strength, int original) {
-		Assert.InRange(Demographics.Power(cities, techs, gold, strength), original * 0.75, original * 1.25);
+		Assert.InRange(Demographics.Power(cities, techs, gold, strength), original * 0.90, original * 1.10);
 	}
 
 	[Fact]

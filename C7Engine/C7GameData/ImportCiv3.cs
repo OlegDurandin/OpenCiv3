@@ -1632,6 +1632,7 @@ namespace C7GameData {
 						nationality = save.Civilizations[ctzn.Nationality].name,
 						citizenType = citizen.Id,
 						resisting = ctzn.Type == 3,
+						importedMood = ctzn.Type is 0 or 1 or 2 ? (CityResident.Mood)ctzn.Type : null,
 						woman = ctzn.Sex == 1,
 						// Unassigned laborers are assigned after borders are restored.
 						tileWorked = ctzn.Type is 3 or 4 || ctzn.TileWorked == 0
