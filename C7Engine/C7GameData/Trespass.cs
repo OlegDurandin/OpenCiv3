@@ -148,6 +148,7 @@ public static class Trespass {
 			u.location = destination;
 			new MsgUnitMoved(u).send();
 		}
+		EngineStorage.gameData.CheckBlockadeChange(unit, origin, destination);
 		log.Information($"{unit} withdrew from {origin} to {destination}");
 	}
 }

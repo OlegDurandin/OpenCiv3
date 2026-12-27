@@ -454,6 +454,7 @@ namespace C7GameData {
 
 			// EngineStorage.animTracker.endAnimation(unit, false);   TODO: Must send message instead of call directly
 			unit.location.unitsOnTile.Remove(unit);
+			CheckBlockadeChange(unit, unit.location, null);
 			mapUnits.Remove(unit);
 
 			Player owner = unit.owner;
@@ -490,6 +491,7 @@ namespace C7GameData {
 			newUnit.hitPointsRemaining = newUnit.maxHitPoints;
 
 			tile.unitsOnTile.Add(newUnit);
+			CheckBlockadeChange(newUnit, null, tile);
 			this.mapUnits.Add(newUnit);
 			player.units.Add(newUnit);
 
@@ -539,6 +541,11 @@ namespace C7GameData {
 				tradeNetwork = new(this);
 			}
 			return tradeNetwork;
+		}
+
+		internal void CheckBlockadeChange(MapUnit unit, Tile from, Tile to) {
+			if (tradeNetwork != null && (tradeNetwork.BlockadeChanged(unit, from) || tradeNetwork.BlockadeChanged(unit, to)))
+				InvalidateCachedTradeNetwork();
 		}
 
 		public void InvalidateCachedTradeNetwork() {

@@ -428,6 +428,7 @@ public partial class MapUnit {
 		// Make sure the unit is on the new location before claiming we have entered the tile
 		newLoc.unitsOnTile.Add(this);
 		location = newLoc;
+		EngineStorage.gameData.CheckBlockadeChange(this, previousTile, newLoc);
 		if (EngineStorage.gameData.scenarioTrace is { } trace && newLoc.OwningPlayer() is Player host
 				&& host != owner && host != previousTile.OwningPlayer()
 				&& PlayerRelationship.HaveActiveRightOfPassage(owner, host))
