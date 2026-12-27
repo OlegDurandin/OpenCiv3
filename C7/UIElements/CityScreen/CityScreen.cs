@@ -396,11 +396,11 @@ public partial class CityScreen : Control {
 		}
 
 		foreach ((Building building, int commerce, int culture) in city.GetPerBuildingYields()) {
-			existingBuildings.AddChild(BuildBuildingRow(building, commerce, culture));
+			existingBuildings.AddChild(BuildBuildingRow(city, building, commerce, culture));
 		}
 	}
 
-	private HBoxContainer BuildBuildingRow(Building building, int commerce, int culture) {
+	private HBoxContainer BuildBuildingRow(City city, Building building, int commerce, int culture) {
 		HBoxContainer row = new();
 		row.AddThemeConstantOverride("separation", 4);
 
@@ -444,7 +444,26 @@ public partial class CityScreen : Control {
 		}
 
 		row.AddChild(details);
+		if (city.owner == mapView.game.controller) OfferSale(row, city, building);
 		return row;
+	}
+
+	private void OfferSale(HBoxContainer row, City city, Building building) {
+		row.TooltipText = TrFormat("Right-click to sell {0}", TrName(building.name));
+		row.MouseFilter = MouseFilterEnum.Pass;
+		row.GuiInput += input => {
+			if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) return;
+			var game = mapView.game;
+			if (!IsVisibleInTree() || lastInspectedCity != city || city.owner != game.controller
+					|| city.location.cityAtTile != city || game.CurrentState != Game.GameState.PlayerTurn) return;
+			row.AcceptEvent();
+			CloseProductionMenu();
+			game.OfferBuildingSale(city, building, () => EngineStorage.ReadGameData(data => {
+				if (lastInspectedCity != city || !Visible) return;
+				RenderExistingBuildings(city);
+				RefreshCity(data, city);
+			}));
+		};
 	}
 
 	private HBoxContainer BuildOverlappingIconGroup(string textureKey, int count, string tooltip) {
@@ -459,7 +478,7 @@ public partial class CityScreen : Control {
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 				CustomMinimumSize = new Vector2(20, 20),
 				TooltipText = tooltip,
-				MouseFilter = MouseFilterEnum.Stop,
+				MouseFilter = MouseFilterEnum.Pass,
 			};
 			group.AddChild(icon);
 		}

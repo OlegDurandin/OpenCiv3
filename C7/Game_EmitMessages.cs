@@ -289,6 +289,39 @@ public partial class Game {
 		));
 	}
 
+	internal void OfferBuildingSale(City city, Building building, Action sold) {
+		var data = EngineStorage.gameData;
+		var refusal = BuildingSales.WhyNot(data, controller, city, building);
+		if (refusal != BuildingSales.Refusal.None) {
+			EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+				new InformationPopup(controller.id, Tr("Domestic Advisor"), refusal switch {
+					BuildingSales.Refusal.NotOurs => Tr("Only what the city built itself can be sold, not what a wonder provides."),
+					BuildingSales.Refusal.NotForSale => TrFormat("{0} can't be sold.", TrName(building.name)),
+					BuildingSales.Refusal.Needed => TrFormat("{0} can't be sold while another building depends on it.", TrName(building.name)),
+					_ => Tr("This city has already sold a building this turn."),
+				}, Advisor.Domestic, Mood.Sad)));
+			return;
+		}
+		int gold = BuildingSales.Price(data, building);
+		int shields = BuildingSales.RecycledShields(data, city, building);
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new ConfirmPopUp(
+				controller.id,
+				TrName(building.name),
+				shields > 0 ? TrFormat("Sell this building for {0} gold and {1} shields?", gold, shields)
+					: TrFormat("Sell this building for {0} gold?", gold),
+				Advisor.Domestic,
+				Mood.Sad,
+				Tr("Of course!"),
+				Tr("No, I need to think about it."),
+				() => {
+					if (CurrentState == GameState.PlayerTurn && BuildingSales.Sell(EngineStorage.gameData, controller, city, building)) sold();
+				},
+				hSize: 350
+			)
+		));
+	}
+
 	public void EmitCityRansackedSignal(MsgCityRansacked msg) {
 		var ransacked = $"[url=no idea][color=Blue]{Tr("ransacked")}[/color][/url]";
 		var message = TrFormat("{0} was {1} by {2} tribe! They have carried away {3} gold!\nWe [i]must build[/i] our military!",

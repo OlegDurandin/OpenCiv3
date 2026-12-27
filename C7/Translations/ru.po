@@ -3770,3 +3770,30 @@ msgstr "По слухам, в городе {0} ({1}) построено чудо
 
 msgid "The discovery of {0} makes {1} obsolete."
 msgstr "{1} устаревает с появлением технологии «{0}»."
+
+msgid "Right-click to sell {0}"
+msgstr "Правый щелчок — продать: {0}"
+
+msgid "Only what the city built itself can be sold, not what a wonder provides."
+msgstr "Продать можно только то, что построено в самом городе, а не получено благодаря чуду света."
+
+msgid "{0} can't be sold."
+msgstr "Этот объект нельзя продать: {0}."
+
+msgid "{0} can't be sold while another building depends on it."
+msgstr "Этот объект нельзя продать, пока от него зависит другая постройка: {0}."
+
+msgid "This city has already sold a building this turn."
+msgstr "На этом ходу в городе уже продали одну постройку."
+
+msgid "Sell this building for {0} gold and {1} shields?"
+msgstr "Продать этот объект за {0} ед. золота и {1} ед. продукции?"
+
+msgid "Sell this building for {0} gold?"
+msgstr "Продать этот объект за {0} ед. золота?"
+
+msgid "Of course!"
+msgstr "Разумеется!"
+
+msgid "No, I need to think about it."
+msgstr "Нет, мне надо еще подумать."
