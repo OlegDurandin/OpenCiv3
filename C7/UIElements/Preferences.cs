@@ -38,6 +38,9 @@ public partial class Preferences : Control {
 	[Export] LineEdit autosaveCount;
 	[Export] Control autosaveRow;
 	[Export] OptionButton languageSelector;
+	private List<string> languages;
+	private Label title;
+	public event Action LanguageChanged;
 	[Export] Civ3TextureButton close;
 	[Export] TextureRect background;
 
@@ -49,7 +52,7 @@ public partial class Preferences : Control {
 		// Match the advisor screens: the background texture is set on the
 		// TextureRect via textureConfigKey, and the title is drawn with the
 		// shared helper so the font and spacing match the other full-screen views.
-		AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), Tr("PREFERENCES"));
+		title = AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), "PREFERENCES");
 
 		promptForResearch.ButtonPressed = PreferencesSettings.GetPromptForResearch();
 		promptForResearch.Toggled += enabled => {
@@ -142,7 +145,7 @@ public partial class Preferences : Control {
 		// The first item follows the OS language. It is left to the OptionButton
 		// to translate, so that it follows a language change right away. The
 		// others are listed by their own names, as language pickers usually do.
-		List<string> languages = [Localization.SystemLanguage, .. Localization.AvailableLanguages()];
+		languages = [Localization.SystemLanguage, .. Localization.AvailableLanguages()];
 		string current = PreferencesSettings.GetLanguage();
 		for (int i = 0; i < languages.Count; i++) {
 			string language = languages[i];
@@ -154,14 +157,22 @@ public partial class Preferences : Control {
 			}
 		}
 
-		languageSelector.ItemSelected += index => {
-			PreferencesSettings.SetLanguage(languages[(int)index]);
-			Localization.ApplyLanguagePreference();
-		};
+		languageSelector.ItemSelected += index => ChooseLanguage(languages[(int)index]);
+	}
+
+	public void ChooseLanguage(string language) {
+		if (PreferencesSettings.GetLanguage() == language) return;
+		PreferencesSettings.SetLanguage(language);
+		Localization.ApplyLanguagePreference();
+		languageSelector?.Select(languages.IndexOf(language));
+		// The title is measured and positioned for the translated text.
+		title.QueueFree();
+		title = AdvisorUtils.CreateAdvisorTitle(background, background.Texture.GetWidth(), "PREFERENCES");
+		LanguageChanged?.Invoke();
 	}
 
 	private void SetAutosaveToggleLabel(bool enabled) {
-		autosaveToggle.Text = enabled ? Tr("Enable autosaving    #Saves to keep: ") : Tr("Enable autosaving");
+		autosaveToggle.Text = enabled ? "Enable autosaving    #Saves to keep: " : "Enable autosaving";
 	}
 
 	private void ApplyAutosaveCountFromText() {
@@ -200,7 +211,7 @@ public partial class Preferences : Control {
 	}
 
 	private static void UpdateVolumeLabel(Label label, int volume) {
-		label.Text = volume == 0 ? Localization.Tr("Off") : $"{volume}%";
+		label.Text = volume == 0 ? "Off" : $"{volume}%";
 	}
 
 	public void ShowPreferences() {
