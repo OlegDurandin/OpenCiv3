@@ -439,6 +439,8 @@ namespace C7GameData {
 			(greatWonderProperties?.buildingGainedInEveryCity is Building global && affects(global))
 			|| (greatWonderProperties?.buildingGainedInEveryCityOnContinent is Building local && affects(local));
 
+		internal bool GrantsProduction() => GrantsImprovement(b => b.productionBonus > 0);
+
 		internal bool AffectsTradeRoutes() => allowsWaterTrade || allowsAirTrade
 			|| GrantsImprovement(b => b.allowsWaterTrade || b.allowsAirTrade);
 

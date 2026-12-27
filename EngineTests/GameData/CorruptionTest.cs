@@ -163,7 +163,7 @@ public class CorruptionTest : IClassFixture<SaveGameFixture> {
 		int Shields(City town) => town.CurrentProductionYield().useful;
 		int home = Shields(host), near = Shields(nearby), far = Shields(overseas), existing = Shields(covered);
 		var here = host.ExtraOutput(wonder);
-		var elsewhere = host.CorruptionSavingsElsewhere(wonder);
+		var elsewhere = host.ExtraOutputElsewhere(wonder);
 		Assert.Equal(near, Shields(nearby));
 		Assert.DoesNotContain(courthouse, nearby.ActiveBuildings());
 		host.AddBuilding(wonder);
@@ -172,7 +172,7 @@ public class CorruptionTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(existing, Shields(covered));
 		Assert.Equal(Shields(host) - home, here.shields);
 		Assert.Equal(Shields(nearby) - near + Shields(overseas) - far, elsewhere.shields);
-		Assert.Equal((0, 0, 0), host.CorruptionSavingsElsewhere(wonder));
+		Assert.Equal((0, 0, 0), host.ExtraOutputElsewhere(wonder));
 	}
 
 	[Fact]
@@ -214,7 +214,7 @@ public class CorruptionTest : IClassFixture<SaveGameFixture> {
 			towns.Sum(c => c.CurrentCommerceYieldRaw().beakers),
 			towns.Sum(c => c.CurrentProductionYield().useful));
 		var before = Output();
-		var predicted = host.CorruptionSavingsElsewhere(wonder);
+		var predicted = host.ExtraOutputElsewhere(wonder);
 		Assert.True(predicted.shields > 0);
 		Assert.Equal(before, Output());
 		Assert.Same(capital, Assert.Single(human.citiesWithCorruptionWonders));
@@ -222,7 +222,7 @@ public class CorruptionTest : IClassFixture<SaveGameFixture> {
 		var actual = Output();
 		Assert.Equal((actual.taxes - before.taxes, actual.science - before.science, actual.shields - before.shields), predicted);
 		Assert.Equal(ranks, human.cities.Select(c => c.rankIndex));
-		Assert.Equal((0, 0, 0), host.CorruptionSavingsElsewhere(wonder));
+		Assert.Equal((0, 0, 0), host.ExtraOutputElsewhere(wonder));
 		host.RemoveBuilding(host.constructed_buildings.Single(cb => cb.building == wonder));
 		Assert.Equal(before, Output());
 	}
