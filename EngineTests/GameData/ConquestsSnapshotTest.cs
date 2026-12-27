@@ -44,6 +44,24 @@ public class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixture<Save
 		}
 	}
 
+	// A different tie break can only help if both cities still have the
+	// right losses after exchanging ranks. Probe a pair without changing
+	// the saved order, worked tiles, trade network or palace locations.
+	private static (int gold, int waste) ProbeLosses(City city, C7GameData.GameData game, int rank, bool celebrate) {
+		int currentRank = city.rankIndex;
+		bool currentCelebration = city.celebratingWeLoveTheKingDay;
+		try {
+			city.rankIndex = rank;
+			city.celebratingWeLoveTheKingDay = celebrate;
+			city.CalculateCorruption(game);
+			return (city.CurrentCommerceYieldRaw().corrupted, city.CurrentProductionYield().corrupt);
+		} finally {
+			city.rankIndex = currentRank;
+			city.celebratingWeLoveTheKingDay = currentCelebration;
+			city.CalculateCorruption(game);
+		}
+	}
+
 	// Rebuild the support bill from raw units, residents and rules, independent
 	// of imported player lists. This is a rules check, not a recorded debit.
 	private static int SupportFromSave(QueryCiv3.SavData raw, int slot, bool human) {
@@ -73,7 +91,7 @@ public class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixture<Save
 		string folder = Environment.GetEnvironmentVariable("OC3_SAVES")
 			?? Path.Combine(QueryCiv3.Civ3Location.GetCiv3Path(), "Conquests", "Saves");
 		using var log = new StreamWriter(File.Open(output, FileMode.CreateNew, FileAccess.Write));
-		log.WriteLine("file turn owner x y rank distance connected gov grossGold gold calcGold grossShields waste calcWaste mood calcMood maintenance calcMaintenance corruption optimal power calcPower cities techs treasury strength population tiles units baseG baseS percent police lux loadedMood capital wltkd slot first palace center route capRoute human mapOCN difficultyOCN reducers centers wasteRate nominalMaintenance chargesUpkeep transition roadAccess globalGold globalWaste tourist netGold science calcScience taxes calcTaxes luxGold calcLuxGold supportFromRules calcSupport".Replace(' ', '\t'));
+		log.WriteLine("file turn owner x y rank distance connected gov grossGold gold calcGold grossShields waste calcWaste mood calcMood maintenance calcMaintenance corruption optimal power calcPower cities techs treasury strength population tiles units baseG baseS percent police lux loadedMood capital wltkd slot first palace center route capRoute human mapOCN difficultyOCN reducers centers wasteRate nominalMaintenance chargesUpkeep transition roadAccess globalGold globalWaste tourist netGold science calcScience taxes calcTaxes luxGold calcLuxGold supportFromRules calcSupport rankPeers rankSwapMatch celebrationMatch celebrationRegression".Replace(' ', '\t'));
 		int number = 0;
 		var rules = QueryCiv3.Util.ReadFile(PathUtils.defaultBicPath);
 		foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
@@ -93,7 +111,9 @@ public class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixture<Save
 				var global = GlobalLosses(p, game);
 				int? supportFromRules = null;
 				int support = p.TotalUnitsAllowedUnitsAndSupportCostRaw().Item3;
-				var roads = RoadAccess(p, (capital ?? p.cities[0]).location);
+				var origin = (capital ?? p.cities[0]).location;
+				var roads = RoadAccess(p, origin);
+				var byDistance = p.cities.ToLookup(c => c.location.RankDistanceTo(origin));
 				foreach (var c in p.cities) {
 					var t = c.location;
 					int index = Array.FindIndex(raw.City, a => a.X == t.XCoordinate && a.Y == t.YCoordinate);
@@ -113,6 +133,30 @@ public class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixture<Save
 					Assert.Equal(expected, loaded);
 					int shields = t.ProductionYield(c, c.itemBeingProduced).yield + c.residents.Where(x => x.tileWorked != Tile.NONE)
 						.Sum(x => x.tileWorked.ProductionYield(c, c.itemBeingProduced).yield);
+					var peers = byDistance[t.RankDistanceTo(origin)];
+					bool swapMatch = false;
+					var stored = (r.CorruptGoldPerTurn, r.CorruptShieldsPerTurn);
+					bool mismatch = stored != (v.corrupted, prod.corrupt);
+					bool celebrationMatch = false, celebrationRegression = false;
+					if (mismatch || c.celebratingWeLoveTheKingDay) {
+						var toggled = ProbeLosses(c, game, c.rankIndex, !c.celebratingWeLoveTheKingDay);
+						celebrationMatch = mismatch && toggled == stored;
+						celebrationRegression = !mismatch && toggled != stored;
+					}
+					if (mismatch) {
+						foreach (var peer in peers) {
+							if (peer == c || ProbeLosses(c, game, peer.rankIndex, c.celebratingWeLoveTheKingDay) != stored)
+								continue;
+							var other = raw.City.First(a => a.X == peer.location.XCoordinate && a.Y == peer.location.YCoordinate);
+							if (ProbeLosses(peer, game, c.rankIndex, peer.celebratingWeLoveTheKingDay)
+									== (other.CorruptGoldPerTurn, other.CorruptShieldsPerTurn)) {
+								swapMatch = true;
+								break;
+							}
+						}
+					}
+					if (mismatch || c.celebratingWeLoveTheKingDay)
+						Assert.Equal((v.corrupted, prod.corrupt), (c.CurrentCommerceYieldRaw().corrupted, c.CurrentProductionYield().corrupt));
 					log.WriteLine(string.Join("\t", new object[] { number, game.turn, r.Owner, r.X, r.Y, c.rankIndex,
 						p.citiesWithCorruptionWonders.Select(k => k.location.RankDistanceTo(t)).DefaultIfEmpty(-1).Min(), game.GetTradeNetwork().ConnectedToCapital(p, c),
 						p.government.corruptionType, r.CommercePerTurn, r.CorruptGoldPerTurn, v.corrupted, r.ShieldsPerTurn,
@@ -129,7 +173,7 @@ public class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixture<Save
 						global[c].gold, global[c].waste, WonderEffects.TouristCommerce(c),
 						r.UncorruptGoldPerTurn, r.ScienceGoldPerTurn, v.beakers, r.TreasuryGoldPerTurn, v.taxes,
 						r.LuxuryGoldPerTurn, v.happiness - c.residents.Sum(x => x.citizenType.Luxuries),
-						supportFromRules, support }
+						supportFromRules, support, peers.Count() - 1, swapMatch, celebrationMatch, celebrationRegression }
 						.Select(value => Convert.ToString(value, CultureInfo.InvariantCulture))));
 				}
 			}

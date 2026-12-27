@@ -49,6 +49,16 @@ def summarize(rows):
             total = sum(r["human"] == human for r in rows)
             mismatches = sum(r["human"] == human for r in losses)
             print(f"{label}: {mismatches} discrepancies in {total} cities")
+    if "rankSwapMatch" in rows[0]:
+        tied = sum(int(r["rankPeers"]) > 0 for r in losses)
+        swapped = sum(r["rankSwapMatch"] == "True" for r in losses)
+        toggled = sum(r["celebrationMatch"] == "True" for r in losses)
+        print(f"Discrepancies with a distance tie: {tied}, matching both cities after a rank swap: {swapped}")
+        print(f"Discrepancies resolved by toggling celebration alone: {toggled}")
+        if "celebrationRegression" in rows[0]:
+            fixed = sum(r["wltkd"] == "True" and r["celebrationMatch"] == "True" for r in losses)
+            broken = sum(r["celebrationRegression"] == "True" for r in rows)
+            print(f"Ignoring active celebrations: {fixed} corrected, {broken} new discrepancies")
     if "globalGold" in rows[0]:
         global_losses = sum(r["gold"] != r["globalGold"] or r["waste"] != r["globalWaste"] for r in rows)
         print(f"Using only GAME difficulty: {global_losses} discrepant cities")

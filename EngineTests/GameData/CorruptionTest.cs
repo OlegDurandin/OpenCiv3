@@ -139,6 +139,42 @@ public class CorruptionTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(baseline.corruption, town.corruption);
 	}
 
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void PreviewCountsOnlyNewCourthousesInTheWondersReach(bool local) {
+		Found("Capital", 0);
+		var host = Found("Host", 8);
+		var nearby = Found("Nearby", 10);
+		var overseas = Found("Overseas", 12);
+		var covered = Found("Already covered", 14);
+		nearby.location.continent = covered.location.continent = host.location.continent;
+		overseas.location.continent = host.location.continent + 1;
+		Rule(Government.CorruptionType.Problematic);
+		var courthouse = gameData.Buildings.Single(b => b.name == "Courthouse");
+		var wonder = gameData.Buildings.First(b => b.IsGreatWonder() && b.IsActiveFor(human)
+			&& !b.IsActiveCorruptionWonder(human) && !b.reducesCorruption && b.productionBonus == 0);
+		wonder.greatWonderProperties.buildingGainedInEveryCity = local ? null : courthouse;
+		wonder.greatWonderProperties.buildingGainedInEveryCityOnContinent = local ? courthouse : null;
+		covered.AddBuilding(courthouse);
+		foreach (var town in human.cities)
+			town.location.overlayTerrainType.baseShieldProduction = 32;
+		human.DoCorruptionCalculations(gameData);
+		int Shields(City town) => town.CurrentProductionYield().useful;
+		int home = Shields(host), near = Shields(nearby), far = Shields(overseas), existing = Shields(covered);
+		var here = host.ExtraOutput(wonder);
+		var elsewhere = host.CorruptionSavingsElsewhere(wonder);
+		Assert.Equal(near, Shields(nearby));
+		Assert.DoesNotContain(courthouse, nearby.ActiveBuildings());
+		host.AddBuilding(wonder);
+		Assert.True(Shields(host) > home && Shields(nearby) > near);
+		Assert.Equal(!local, Shields(overseas) > far);
+		Assert.Equal(existing, Shields(covered));
+		Assert.Equal(Shields(host) - home, here.shields);
+		Assert.Equal(Shields(nearby) - near + Shields(overseas) - far, elsewhere.shields);
+		Assert.Equal((0, 0, 0), host.CorruptionSavingsElsewhere(wonder));
+	}
+
 	[Fact]
 	public void CelebrationImmediatelyChangesWasteButNotCommerce() {
 		Found("Capital", 0);

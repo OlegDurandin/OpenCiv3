@@ -209,7 +209,8 @@ namespace C7GameData {
 
 		public List<CityBuilding> GetBuildings() => GetBuildings(owner.government);
 
-		private List<CityBuilding> GetBuildings(Government government, Building additional = null) {
+		private List<CityBuilding> GetBuildings(Government government, Building additional = null,
+				(City source, Building wonder)? preview = null) {
 			HashSet<Building> buildingsSeen = new();
 			List<CityBuilding> result = new();
 			foreach (CityBuilding cb in constructed_buildings) {
@@ -220,7 +221,9 @@ namespace C7GameData {
 			if (additional != null && buildingsSeen.Add(additional))
 				result.Add(new CityBuilding { building = additional, builtByPlayer = owner });
 
-			foreach (var grant in WonderGrants(government)) {
+			if (additional?.greatWonderProperties != null && IsBuildingActive(additional, government))
+				preview = (this, additional);
+			foreach (var grant in WonderGrants(government, preview)) {
 				if (buildingsSeen.Add(grant.building))
 					result.Add(new CityBuilding { building = grant.building, builtByPlayer = owner, year = grant.year });
 			}
@@ -229,8 +232,14 @@ namespace C7GameData {
 
 		// A constructed improvement keeps its own history, but the wonder
 		// covers its upkeep just as it does for a virtual copy.
-		private IEnumerable<(Building building, int year)> WonderGrants(Government government) {
-			foreach ((City source, CityBuilding wonder) in owner.GetActiveWonders(government)) {
+		private IEnumerable<(Building building, int year)> WonderGrants(Government government,
+				(City source, Building wonder)? preview = null) {
+			// GetActiveWonders builds a temporary list. Share its normal scope
+			// and deduplication rules without installing the candidate in a city.
+			var wonders = owner.GetActiveWonders(government);
+			if (preview is { } candidate && candidate.wonder.greatWonderProperties != null)
+				wonders.Add(Tuple.Create(candidate.source, new CityBuilding { building = candidate.wonder, builtByPlayer = owner }));
+			foreach ((City source, CityBuilding wonder) in wonders) {
 				var properties = wonder.building.greatWonderProperties;
 				if (properties.buildingGainedInEveryCity is Building global)
 					yield return (global, wonder.year);
@@ -739,7 +748,7 @@ namespace C7GameData {
 			int taxes = 0, science = 0, shields = 0;
 			CorruptionRates? projected = null;
 			bool newCenter = building.IsActiveCorruptionWonder(owner);
-			if ((building.reducesCorruption || newCenter) && !ActiveBuildings().Contains(building)) {
+			if ((building.reducesCorruption || building.AffectsEmpireCorruption()) && !ActiveBuildings().Contains(building)) {
 				var game = EngineStorage.gameData;
 				var centers = owner.CorruptionCenters(owner.government).ToList();
 				if (newCenter) centers.Add(this);
@@ -761,18 +770,19 @@ namespace C7GameData {
 		// empire optimum and possibly the nearest center for other cities.
 		// Keep their actual projects, sliders and ranks throughout the preview.
 		internal (int taxes, int science, int shields) CorruptionSavingsElsewhere(Building building, int stopAt = int.MaxValue) {
-			if (!building.IsActiveCorruptionWonder(owner) || !IsBuildingActive(building)
+			if (!building.AffectsEmpireCorruption() || !IsBuildingActive(building)
 					|| owner.cities.Any(c => c.constructed_buildings.Any(cb => cb.building == building)))
 				return default;
 
 			var game = EngineStorage.gameData;
 			var centers = owner.CorruptionCenters(owner.government).ToList();
-			centers.Add(this);
-			float optimal = owner.GetAdjustedOptimalCityNumber(game, owner.government, extraWonder: true);
+			bool newCenter = building.IsActiveCorruptionWonder(owner);
+			if (newCenter) centers.Add(this);
+			float optimal = owner.GetAdjustedOptimalCityNumber(game, owner.government, extraWonder: newCenter);
 			int taxes = 0, science = 0, shields = 0;
 			foreach (var city in owner.cities) {
 				if (city == this || city.IsCapital() || city.isInCivilDisorder) continue;
-				var projected = city.LocalCorruption(game, optimal, centers: centers);
+				var projected = city.LocalCorruption(game, optimal, centers: centers, preview: (this, building));
 				if (projected == city.CurrentLosses) continue;
 				var before = city.CurrentCommerceYieldRaw();
 				var after = city.CommerceYieldFor(true, null, projected);
@@ -1293,7 +1303,7 @@ namespace C7GameData {
 		}
 
 		private CorruptionRates LocalCorruption(GameData gameData, float empireOptimalCities, Building additional = null,
-				Government government = null, List<City> centers = null) {
+				Government government = null, List<City> centers = null, (City source, Building wonder)? preview = null) {
 			government ??= owner.government;
 			// "In [...] capital cities [...] corruption is automatically set and
 			// no formula is calculated" (editor help on the Corruption
@@ -1304,7 +1314,7 @@ namespace C7GameData {
 			if (government.corruptionType == Government.CorruptionType.Off || IsCapital())
 				return new(0, 0, 10, 100);
 
-			List<CityBuilding> buildings = GetBuildings(government, additional);
+			List<CityBuilding> buildings = GetBuildings(government, additional, preview);
 			int improvements = buildings.Count(cb => cb.building.reducesCorruption && IsBuildingActive(cb.building, government));
 			int wonders = buildings.Count(cb => cb.building.IsActiveCorruptionWonder(owner, government));
 			float quarterOCN = gameData.map.optimalNumberOfCities / 4f;
