@@ -13,7 +13,11 @@ def summarize(rows):
         return r["gold"] != r["calcGold"] or r["waste"] != r["calcWaste"]
 
     losses = [r for r in rows if losses_differ(r)]
-    different_base = sum(r["grossGold"] != r["baseG"] or r["grossShields"] != r["baseS"] for r in losses)
+    # TileCommerce includes the tourism bonus. Compare the tiles separately.
+    def different_tiles(r):
+        return int(r["grossGold"]) != int(r["baseG"]) - int(r.get("tourist", 0))
+
+    different_base = sum(different_tiles(r) or r["grossShields"] != r["baseS"] for r in losses)
     print(f"Cities {len(rows)}, discrepant losses {len(losses)} (commerce {len(commerce)}, waste {len(shields)})")
     print(f"Of these, different gross yields {different_base}")
     for field, measured in [("gold", "calcGold"), ("waste", "calcWaste")]:
@@ -26,13 +30,26 @@ def summarize(rows):
             total = sum(r["human"] == human for r in rows)
             mismatches = sum(r["human"] == human for r in losses)
             print(f"{label}: {mismatches} discrepancies in {total} cities")
+    if "globalGold" in rows[0]:
+        global_losses = sum(r["gold"] != r["globalGold"] or r["waste"] != r["globalWaste"] for r in rows)
+        print(f"Using only GAME difficulty: {global_losses} discrepant cities")
     if "route" in rows[0]:
         routes = [r for r in rows if int(r["route"]) >= 0 and int(r["capRoute"]) >= 0]
         def differs(r):
             return (r["connected"] == "True") != (r["route"] == r["capRoute"])
+        if "roadAccess" in rows[0]:
+            road_diff = sum((r["roadAccess"] == "True") != (r["route"] == r["capRoute"]) for r in routes)
+            print(f"Road access vs TILE groups: {road_diff} differences in {len(routes)} cities")
         print(f"Capital connections {sum(map(differs, routes))} differences in {len(routes)} cities")
         print(f"Losses and connection both differ in {sum(differs(r) for r in routes if losses_differ(r))} cities")
-        print(f"Gross commerce {sum(r['grossGold'] != r['baseG'] for r in rows)} differences")
+    print(f"Gross commerce {sum(map(different_tiles, rows))} differences")
+    if "tourist" in rows[0]:
+        print(f"Tourism in {sum(int(r['tourist']) > 0 for r in rows)} cities")
+        for stored, measured in [("science", "calcScience"), ("taxes", "calcTaxes"), ("luxGold", "calcLuxGold")]:
+            diffs = [r for r in rows if r[stored] != r[measured]]
+            print(f"{stored}: {len(diffs)} differences, {sum(r['gold'] == r['calcGold'] for r in diffs)} with matching corruption")
+        net = sum(int(r["netGold"]) != sum(int(r[k]) for k in ("calcScience", "calcTaxes", "calcLuxGold")) for r in rows)
+        print(f"Net commerce: {net} differences")
     for file_id, count in Counter(r["file"] for r in losses).items():
         print(f"  Save {file_id}: {count}")
     if "nominalMaintenance" in rows[0]:

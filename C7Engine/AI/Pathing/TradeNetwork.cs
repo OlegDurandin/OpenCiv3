@@ -44,6 +44,22 @@ namespace C7Engine.Pathing {
 		private Dictionary<Player, Dictionary<Resource, int>> imports = new();
 		private Dictionary<Player, Dictionary<Resource, int>> exports = new();
 
+		private readonly HashSet<Player> maritimeTraders = new();
+
+		// Called after insertion or removal. Only the first hostile ship to
+		// arrive or the last to leave can change a trader's access to a tile.
+		internal bool BlockadeChanged(MapUnit ship, Tile tile) {
+			if (!Tile.IsTileValid(tile) || !tile.IsWater() || !ship.IsWaterUnit()) return false;
+			foreach (var trader in maritimeTraders) {
+				if (trader == ship.owner || !trader.tileKnowledge.isTileKnown(tile)
+						|| !PlayerRelationship.AtWar(trader, ship.owner)) continue;
+				if (!tile.unitsOnTile.Any(u => u != ship && u.IsWaterUnit()
+						&& u.owner != trader && PlayerRelationship.AtWar(trader, u.owner)))
+					return true;
+			}
+			return false;
+		}
+
 		internal readonly List<(Player player, Player partner, MultiTurnDeal shipment)> Interrupted = new();
 
 		public TradeNetwork(GameData gameData) {
@@ -176,7 +192,7 @@ namespace C7Engine.Pathing {
 			// Charted water remains usable under fog. Unexplored water cannot
 			// connect a distant port before the sea lane has been discovered.
 			bool Sailable(Tile t) {
-				if (!t.IsWater() || !player.tileKnowledge.isTileKnown(t) || !Open(t) || t.unitsOnTile.Any(u => Hostile(u.owner))) {
+				if (!t.IsWater() || !player.tileKnowledge.isTileKnown(t) || !Open(t) || t.unitsOnTile.Any(u => u.IsWaterUnit() && Hostile(u.owner))) {
 					return false;
 				}
 				return t.IsCoast() || (t.IsSea() && overSea) || (t.IsOcean() && overOcean);
@@ -226,6 +242,7 @@ namespace C7Engine.Pathing {
 						continue;
 					}
 					if (HasBuildingThat(x.cityAtTile, b => b.allowsWaterTrade)) {
+						maritimeTraders.Add(player);
 						foreach (Tile n in x.neighbors.Values) {
 							if (Sailable(n) && seen.Add(n)) {
 								toCheck.Enqueue(n);

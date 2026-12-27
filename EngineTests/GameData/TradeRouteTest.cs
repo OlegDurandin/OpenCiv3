@@ -54,18 +54,24 @@ public class TradeRouteTest : IClassFixture<SaveGameFixture> {
 		return seen;
 	}
 
-	// Two coastal capitals at least eight squares apart, one a coastal
-	// voyage from the other, with no road between them.
-	private (City, City) TwoCoastalCapitals(bool charted = true) {
-		foreach (Tile a in gameData.map.tiles.Where(t => IsFreeLand(t) && CoastAround(t).Count > 0)) {
-			HashSet<Tile> reachable = CoastReachableFrom(CoastAround(a));
+	// The domestic test needs a single approach a galley can enter from sea.
+	private static bool CanStageShip(Tile approach, Tile t) =>
+		Tile.IsTileValid(t) && t.IsSea() && !t.unitsOnTile.Any() && !GameMap.IsLandStrip(approach, t);
+
+	// Two ports at least eight squares apart with a coastal route and no road.
+	private (City, City) TwoPorts(bool charted = true, bool domestic = false) {
+		foreach (Tile a in gameData.map.tiles.Where(IsFreeLand)) {
+			var coast = CoastAround(a);
+			if (coast.Count == 0) continue;
+			if (domestic && (coast.Count != 1 || !coast[0].neighbors.Values.Any(t => CanStageShip(coast[0], t)))) continue;
+			HashSet<Tile> reachable = CoastReachableFrom(coast);
 			Tile b = gameData.map.tiles.FirstOrDefault(t => IsFreeLand(t) && t.DistanceTo(a) >= 8
 				&& CoastAround(t).Any(reachable.Contains));
 			if (b == null) {
 				continue;
 			}
 			City ours = CityInteractions.BuildCity(a, us, "Our Port");
-			City theirs = CityInteractions.BuildCity(b, them, "Their Port");
+			City theirs = CityInteractions.BuildCity(b, domestic ? us : them, "Their Port");
 			if (charted) us.tileKnowledge.knownTiles.UnionWith(reachable);
 			gameData.InvalidateCachedTradeNetwork();
 			return (ours, theirs);
@@ -102,7 +108,7 @@ public class TradeRouteTest : IClassFixture<SaveGameFixture> {
 	[InlineData(true)]
 	[InlineData(false)]
 	public void ChartingTheLastSeaLaneConnectsHarborsEvenUnderFog(bool mapTrade) {
-		var (ours, theirs) = TwoCoastalCapitals(charted: false);
+		var (ours, theirs) = TwoPorts(charted: false);
 		ours.AddBuilding(Harbor);
 		theirs.AddBuilding(Harbor);
 		var route = CoastReachableFrom(CoastAround(ours.location));
@@ -119,7 +125,7 @@ public class TradeRouteTest : IClassFixture<SaveGameFixture> {
 
 	[Fact]
 	public void HarborsInBothCitiesJoinThemAlongTheCoast() {
-		(City ours, City theirs) = TwoCoastalCapitals();
+		(City ours, City theirs) = TwoPorts();
 		Assert.False(Connected());
 
 		ours.AddBuilding(Harbor);
@@ -131,7 +137,7 @@ public class TradeRouteTest : IClassFixture<SaveGameFixture> {
 
 	[Fact]
 	public void TheSeaNeedsTheTechThatAllowsIt() {
-		(City ours, City theirs) = TwoCoastalCapitals();
+		(City ours, City theirs) = TwoPorts();
 		ours.AddBuilding(Harbor);
 		theirs.AddBuilding(Harbor);
 		// Turn the coast into sea, but for the squares next to the two ports.
@@ -148,21 +154,54 @@ public class TradeRouteTest : IClassFixture<SaveGameFixture> {
 
 	[Fact]
 	public void EnemyShipsBlockadeAHarbor() {
-		(City ours, City theirs) = TwoCoastalCapitals();
+		(City ours, City theirs) = TwoPorts();
 		ours.AddBuilding(Harbor);
 		theirs.AddBuilding(Harbor);
 		PlayerRelationship.DeclareWar(enemy, us, false, gameData.turn, 0);
-		UnitPrototype galley = gameData.unitPrototypes.Find(p => p.name == "Galley");
-		foreach (Tile water in ours.location.neighbors.Values.Where(n => n != Tile.NONE && n.IsWater())) {
-			gameData.SpawnUnit(enemy, galley, water);
-		}
+		Assert.True(Connected());
+		var galley = gameData.unitPrototypes.First(p => p.name == "Galley");
+		var ships = CoastAround(ours.location).Select(t => gameData.SpawnUnit(enemy, galley, t)).ToList();
+		var blocked = gameData.GetTradeNetwork();
+		Assert.False(blocked.CapitalsConnected(us, them));
+		var reinforcement = gameData.SpawnUnit(enemy, galley, ships[0].location);
+		Assert.Same(blocked, gameData.GetTradeNetwork());
+		gameData.RemoveUnit(reinforcement);
+		Assert.Same(blocked, gameData.GetTradeNetwork());
+		foreach (var ship in ships) gameData.RemoveUnit(ship);
+		Assert.True(gameData.GetTradeNetwork().CapitalsConnected(us, them));
+	}
 
-		Assert.False(Connected());
+	[Fact]
+	public async System.Threading.Tasks.Task BlockadeChangesDomesticCorruptionAndWasteWithinTheTurn() {
+		var (capital, port) = TwoPorts(domestic: true);
+		us.government = gameData.governments.First(g => g.corruptionType == Government.CorruptionType.Nuisance);
+		capital.AddBuilding(Harbor);
+		port.AddBuilding(Harbor);
+		PlayerRelationship.DeclareWar(enemy, us, false, gameData.turn, 0);
+		us.DoCorruptionCalculations(gameData);
+		var open = (port.corruption, port.waste);
+		Assert.True(gameData.GetTradeNetwork().ConnectedToCapital(us, port));
+
+		var galley = gameData.unitPrototypes.First(p => p.name == "Galley");
+		// The deep water is outside our trade network. The galley sails
+		// into the only coastal approach and back without exploring new tiles.
+		var approach = Assert.Single(CoastAround(capital.location));
+		var (outward, offshore) = approach.neighbors.First(pair => CanStageShip(approach, pair.Value));
+		enemy.tileKnowledge.knownTiles.UnionWith(gameData.map.tiles);
+		var ship = gameData.SpawnUnit(enemy, galley, offshore);
+		Assert.True(gameData.GetTradeNetwork().ConnectedToCapital(us, port));
+		Assert.True(await ship.Move(outward.Reversed()));
+		Assert.True(port.corruption > open.corruption);
+		Assert.True(port.waste > open.waste);
+		Assert.False(gameData.GetTradeNetwork().ConnectedToCapital(us, port));
+		Assert.True(await ship.Move(outward));
+		Assert.Equal(open, (port.corruption, port.waste));
+		Assert.True(gameData.GetTradeNetwork().ConnectedToCapital(us, port));
 	}
 
 	[Fact]
 	public void AirportsInBothCitiesJoinThem() {
-		(City ours, City theirs) = TwoCoastalCapitals();
+		(City ours, City theirs) = TwoPorts();
 		ours.AddBuilding(Airport);
 		theirs.AddBuilding(Airport);
 
@@ -171,7 +210,7 @@ public class TradeRouteTest : IClassFixture<SaveGameFixture> {
 
 	[Fact]
 	public void NoTradeRouteLeadsToAnEnemy() {
-		(City ours, City theirs) = TwoCoastalCapitals();
+		(City ours, City theirs) = TwoPorts();
 		ours.AddBuilding(Airport);
 		theirs.AddBuilding(Airport);
 		Assert.True(Connected());
