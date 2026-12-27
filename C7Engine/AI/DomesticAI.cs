@@ -62,6 +62,7 @@ internal static class DomesticAI {
 		var aviation = ModernizationAI.AviationPath(player, game);
 		bool catchingUp = game.GetKnownRivals(player).Any(p => p.isIncludedInGame
 			&& (p.EraIndex() > player.EraIndex() || p.knownTechs.Count >= player.knownTechs.Count + 5));
+		var needs = new ResearchAI(player, game, war);
 		double Score(Tech tech) {
 			var effects = new TechEffects(game, tech, player.civilization);
 			double value = tech.RequiredForEraAdvancement ? 10 : 6;
@@ -99,6 +100,8 @@ internal static class DomesticAI {
 			value += victory.ResearchBonus(tech, effects, path);
 			if (effects.Governments.Any(g => !g.transitionType && !g.hasTilePenalty))
 				value += player.government?.hasTilePenalty == true ? 14 : 4;
+			// Losing a wonder may put an advance off, never rule it out.
+			value = Math.Max(1, value + needs.Value(tech, effects));
 
 			// A free advance saves more time on expensive technologies. For paid
 			// research prefer quicker returns, without always taking the cheapest.
