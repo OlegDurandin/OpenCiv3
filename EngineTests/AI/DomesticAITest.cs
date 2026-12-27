@@ -359,6 +359,40 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.DoesNotContain(factory, capital.ActiveBuildings());
 	}
 
+	[Theory]
+	[InlineData(0, 2, 0)]
+	[InlineData(6, 2, -3)]
+	[InlineData(30, 2, -7)]
+	[InlineData(30, 10, -3)]
+	[InlineData(30, 2, -3, 1)]
+	public void ResearchCanUseSavingsOnlyAfterTheLastInstallment(int gold, int duration, int floor, int supplyId = 0) {
+		ai.gold = gold;
+		ai.government.allUnitsFree = true;
+		var other = game.players.Single(p => p.isHuman);
+		ai.EnsureRelationshipExists(other);
+		var deal = new MultiTurnDeal(DealType.Gold, DealSubType.GoldPerTurn, DealDetails.Outbound,
+			goldPerTurn: 5, dealDuration: duration, turnStartDeal: game.turn, supplyId: supplyId);
+		ai.playerRelationships[other.id].multiTurnDeals.Add(deal);
+		Assert.Equal(floor, DomesticAI.ResearchIncomeFloor(ai, 0));
+		Assert.Equal(duration, deal.TurnsRemaining(game.turn));
+		Assert.Equal(gold, ai.gold);
+	}
+
+	[Fact]
+	public void ResearchMustCoverTheGapBetweenSalesAndPurchases() {
+		ai.gold = 12;
+		ai.government.allUnitsFree = true;
+		var other = game.players.Single(p => p.isHuman);
+		ai.EnsureRelationshipExists(other);
+		var deals = ai.playerRelationships[other.id].multiTurnDeals;
+		deals.Add(new MultiTurnDeal(DealType.Gold, DealSubType.GoldPerTurn, DealDetails.Inbound,
+			goldPerTurn: 4, dealDuration: 2, turnStartDeal: game.turn));
+		deals.Add(new MultiTurnDeal(DealType.Gold, DealSubType.GoldPerTurn, DealDetails.Outbound,
+			goldPerTurn: 8, dealDuration: 6, turnStartDeal: game.turn));
+		// Turn six needs 16 beyond current expenses. Turn ten breaks even.
+		Assert.Equal(1, DomesticAI.ResearchIncomeFloor(ai, 0));
+	}
+
 	[Fact]
 	public void ProlongedWarProtectsAnExtraPayrollUntilPeace() {
 		ai.gold = 20;

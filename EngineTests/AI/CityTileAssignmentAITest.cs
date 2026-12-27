@@ -135,11 +135,16 @@ public class CityTileAssignmentAITest : MapBase {
 	[InlineData(10, 3, 0, false)]
 	[InlineData(10, 1, 5, false)]
 	[InlineData(9, 1, 0, false)]
-	public void ProvinceCanPauseNearbyGrowthAtLimitedCost(int rank, int stored, int shields, bool swap) {
+	[InlineData(1, 1, 0, true, true)]
+	[InlineData(1, 1, 5, false, true)]
+	[InlineData(1, 3, 0, false, true)]
+	public void PreventiveFoodReliefForProvincesAndMetropolises(int rank, int stored, int shields, bool swap, bool metropolis = false) {
 		var (game, city, tiles) = MakeCity();
 		game.gameDifficulty.NumberOfCitizensBornContent = 5;
 		var player = city.owner;
 		player.isHuman = false;
+		if (metropolis)
+			player.rules.MaximumLevel1CitySize = player.rules.MaximumLevel2CitySize = 1;
 		city.rankIndex = rank;
 		city.foodStored = stored;
 		var neighbor = new City(tiles[1], player, "Neighbor", ID.FromString("city-2"));

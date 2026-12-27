@@ -85,6 +85,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int factories = 0, powered = 0, dirtyTurns = 0, cleaned = 0;
 		var pollution = game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.POLLUTION);
 		HashSet<Tile> dirty = [];
+		int metroTurns = 0, metroHunger = 0, metroRisk = 0;
 		int atRisk = 0, insufficientTiles = 0, withEntertainers = 0;
 		int shortOnWorkers = 0, withoutEntertainers = 0;
 		long lostCommerce = 0, lostShields = 0;
@@ -287,6 +288,11 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 						&& (b.requiredBuilding == null || active.Contains(b.requiredBuilding)))) powered++;
 				int surplus = city.FoodGrowthPerTurn();
 				bool province = city.rankIndex >= 10 && !city.owner.government.transitionType;
+				if (city.SizeLevel() == 3) {
+					metroTurns++;
+					if (surplus < 0) metroHunger++;
+					if (city.foodStored + surplus < 0 && city.residents.Count > 1) metroRisk++;
+				}
 				if (surplus < 0) {
 					hunger++;
 					if (city.foodStored + surplus < 0 && city.residents.Count > 1) atRisk++;
@@ -391,6 +397,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				+ $"{totals.support} support, {totals.research} beakers at settlement");
 		output.WriteLine($"Budget: {insolvent}/{budgets} at risk, {stalled}/{researching} with no beakers, "
 			+ $"{support} support, {maintenance} maintenance, {outputValue} allocated output, {corruption} corrupted (every ten turns)");
+		output.WriteLine($"Metropolises: {metroTurns} city turns, {metroHunger} food deficits, {metroRisk} without reserves");
 		output.WriteLine($"Shortages: {atRisk} without reserves, {insufficientTiles} without enough farmland, "
 			+ $"{withEntertainers} with entertainers (overlapping groups)");
 		output.WriteLine($"Losses: {lostShields} shields, {lostCommerce} commerce (all city turns, including anarchy and disorder)");
