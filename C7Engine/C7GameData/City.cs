@@ -445,11 +445,8 @@ namespace C7GameData {
 					}
 					capital = true;
 					gameData.InvalidateCachedTradeNetwork();
-				}
-				if (building.isCenterOfEmpire || building.IsActiveCorruptionWonder(owner, owner.government))
 					owner.DoCorruptionCalculations(gameData);
-				else if (building.reducesCorruption && owner.citiesWithCorruptionWonders.Count > 0)
-					CalculateCorruption(gameData);
+				}
 
 				// If we completed a great wonder, mark it as completed so no
 				// other civ can build it. Respect queued replacements first.
@@ -1092,23 +1089,25 @@ namespace C7GameData {
 				year = CurrentYear(),
 				totalCulture = 0
 			});
-			InvalidateTradeRoutesFor(building);
-		}
-		public void RemoveBuilding(CityBuilding building) {
-			constructed_buildings.Remove(building);
-			InvalidateTradeRoutesFor(building.building);
-			if (!tradeRevision.HasValue || owner.citiesWithCorruptionWonders.Count == 0) return;
-			if (building.building.IsActiveCorruptionWonder(owner, owner.government))
-				owner.DoCorruptionCalculations(EngineStorage.gameData);
-			else if (building.building.reducesCorruption)
-				CalculateCorruption(EngineStorage.gameData);
+			RefreshBuildingEffects(building);
 		}
 
-		// Harbors and airports are part of the trade network.
-		private static void InvalidateTradeRoutesFor(Building building) {
-			if (building.allowsWaterTrade || building.allowsAirTrade) {
-				EngineStorage.gameData?.InvalidateCachedTradeNetwork();
-			}
+		public void RemoveBuilding(CityBuilding building) {
+			if (constructed_buildings.Remove(building))
+				RefreshBuildingEffects(building.building);
+		}
+
+		private void RefreshBuildingEffects(Building building) {
+			var game = EngineStorage.gameData;
+			if (building.AffectsTradeRoutes())
+				game?.InvalidateCachedTradeNetwork();
+			// During creation and import the owner establishes the ranks once
+			// all cities and their palaces have been added.
+			if (!tradeRevision.HasValue || owner.citiesWithCorruptionWonders.Count == 0) return;
+			if (building.AffectsEmpireCorruption())
+				owner.DoCorruptionCalculations(game);
+			else if (building.reducesCorruption)
+				CalculateCorruption(game);
 		}
 
 		// The same facilities that train veterans repair and upgrade their

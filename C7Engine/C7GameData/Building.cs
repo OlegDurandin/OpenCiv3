@@ -433,6 +433,18 @@ namespace C7GameData {
 			return !IsObsolete(owner) && (requiredGovernment == null || (government ?? owner.government)?.id == requiredGovernment.id);
 		}
 
+		// A scenario wonder can grant an improvement in every city or on
+		// one continent. The effect vanishes together with the source.
+		internal bool GrantsImprovement(Func<Building, bool> affects) =>
+			(greatWonderProperties?.buildingGainedInEveryCity is Building global && affects(global))
+			|| (greatWonderProperties?.buildingGainedInEveryCityOnContinent is Building local && affects(local));
+
+		internal bool AffectsTradeRoutes() => allowsWaterTrade || allowsAirTrade
+			|| GrantsImprovement(b => b.allowsWaterTrade || b.allowsAirTrade);
+
+		internal bool AffectsEmpireCorruption() => HasWonderFlag(SaveBuilding.WonderFlag.ReducesCorruption)
+			|| GrantsImprovement(b => b.reducesCorruption);
+
 		internal bool IsActiveCorruptionWonder(Player owner, Government government = null) {
 			return HasWonderFlag(SaveBuilding.WonderFlag.ReducesCorruption) && IsActiveFor(owner, government);
 		}

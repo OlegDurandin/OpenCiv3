@@ -142,8 +142,8 @@ public class TradeRouteTest : IClassFixture<SaveGameFixture> {
 		}
 		Assert.False(Connected());
 
-		us.knownTechs.Add(gameData.techs.First(t => t.EnablesTradeOverSea).id);
-		Assert.True(Connected());
+		us.AcquireTechs(gameData, [gameData.techs.First(t => t.EnablesTradeOverSea)]);
+		Assert.True(gameData.GetTradeNetwork().CapitalsConnected(us, them));
 	}
 
 	[Fact]
