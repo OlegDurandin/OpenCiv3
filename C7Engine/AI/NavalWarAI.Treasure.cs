@@ -20,6 +20,17 @@ internal sealed partial class NavalWarAI {
 		foreach (var ship in transports.Where(s => !s.IsEmpty() && !assigned.Contains(s))) {
 			var cargo = ship.location.unitsOnTile.Where(u => u.IsLoadedIn(ship)).ToList();
 			if (!cargo.Any(u => u.flagOrigin != null && !u.unitType.isFlag)) continue;
+			if (goals.Count == 0 && objectiveCity != null && ScenarioAI.RelicObjective(player, objectiveCity)) {
+				// The invasion owns mixed cargo until the soldiers disembark.
+				// Keep the carrier aboard offshore only while the siege is live.
+				if (cargo.Any(u => u.flagOrigin == null && LandingTroop(u))) continue;
+				if (ship.location.DistanceTo(objectiveCity) <= 3 && player.units.Any(u => !u.IsLoaded()
+						&& u.flagOrigin == null && LandingTroop(u) && u.location.DistanceTo(objectiveCity) <= 2)) {
+					Assign(ship);
+					assigned.UnionWith(cargo);
+					continue;
+				}
+			}
 			Assign(ship);
 			assigned.UnionWith(cargo);
 			await ReturnTreasure(ship, cargo, goals);

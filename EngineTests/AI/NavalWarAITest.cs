@@ -688,6 +688,45 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.Equal(population, city.residents.Count);
 	}
 
+	[Theory]
+	[InlineData(4, 3, true)]
+	[InlineData(4, 2, false)]
+	[InlineData(20, 3, false)]
+	public async Task LastCrossingKeepsTheRelicAboardUntilTheArmySecuresTheGoal(int turnsLeft, int force, bool sails) {
+		var carrier = BeginCrusade();
+		game.turn = game.timeOptions.turnLimit - turnsLeft;
+		target.cityAtTile.AddDefaultCitizen(game);
+		var ship = Spawn(ai, "Galleon", port);
+		// A five-tile crossing takes two turns even with a seafaring bonus.
+		ship.unitType.movement += 3 - ship.MaxMovementPoints();
+		Assert.Equal(4, ship.Capacity());
+		for (int i = 0; i < force; i++) Spawn(ai, "Swordsman", port);
+		await Orders();
+		Assert.Equal(sails, carrier.IsLoadedIn(ship));
+		if (!sails) {
+			Assert.Same(port, carrier.location);
+			return;
+		}
+		game.turn++;
+		await Orders();
+		Assert.True(carrier.IsLoadedIn(ship));
+		Assert.NotNull(ai.campaign.FirstLandingTurn);
+		Assert.Same(enemy, target.cityAtTile.owner);
+		int deliveries = 0;
+		game.scenarioTrace = (_, entry) => { if (entry.StartsWith("delivered/")) deliveries++; };
+		int before = ai.victoryPoints;
+		game.turn++;
+		await Orders();
+		Assert.Same(ai, target.cityAtTile.owner);
+		Assert.Same(target, carrier.location);
+		Assert.False(carrier.IsLoaded());
+		ScenarioFlags.Visit(game, carrier);
+		Assert.Equal(1, deliveries);
+		Assert.True(ai.victoryPoints >= before + game.rules.FlagPoints);
+		Assert.Null(carrier.flagOrigin);
+		Assert.True(game.turn < game.timeOptions.turnLimit);
+	}
+
 	[Fact]
 	public async Task SecondLiftBreaksTheSiegeAndTheShipReturnsForTheRelic() {
 		var carrier = BeginCrusade();
@@ -722,6 +761,91 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.Same(target, carrier.location);
 		Assert.Null(carrier.flagOrigin);
 		Assert.True(ai.victoryPoints >= game.rules.FlagPoints);
+	}
+
+	[Theory]
+	[InlineData(3, true, true)]
+	[InlineData(2, true, false)]
+	[InlineData(3, false, false)]
+	public async Task BlockadedExpeditionCanOnlyCrossDeepWaterToAVisibleSafeStop(int moves, bool visible, bool lands) {
+		BeginCrusade();
+		var ship = Spawn(ai, "Galley", channel);
+		var troop = Spawn(ai, "Swordsman", channel);
+		troop.BoardTransport(ship);
+		troop.OnBeginTurn();
+		ship.movementPoints.reset(moves);
+		var blocker = Spawn(enemy, "Galley", channel.neighbors[TileDirection.EAST]);
+		var first = channel.neighbors[TileDirection.NORTHEAST];
+		var second = first.neighbors[TileDirection.EAST];
+		var exit = beach.neighbors[TileDirection.WEST];
+		var deep = game.map.tiles.First(t => t.IsOcean()).baseTerrainType;
+		foreach (var tile in new[] { first, second }) {
+			tile.baseTerrainType = tile.overlayTerrainType = deep;
+			Assert.True(ship.RisksSinkingAt(tile));
+		}
+		ai.tileKnowledge.knownTiles.Clear();
+		ai.tileKnowledge.knownTiles.UnionWith([channel, blocker.location, first, second, exit, beach, target]);
+		ai.tileKnowledge.activeTiles.UnionWith(ai.tileKnowledge.knownTiles);
+		if (!visible) ai.tileKnowledge.activeTiles.Remove(second);
+		await NavalWarAI.Execute(ai, new());
+		Assert.Same(lands ? exit : channel, ship.location);
+		Assert.False(ship.RisksSinkingAt(ship.location));
+		Assert.Equal(lands, troop.location == beach);
+		Assert.Equal(lands, ai.campaign.FirstLandingTurn == game.turn);
+		Assert.Equal(blocker.maxHitPoints, blocker.hitPointsRemaining);
+		Assert.Contains(ai.campaign.Blockades, b => b.Tile == blocker.location.Id);
+	}
+
+	[Fact]
+	public void MultipleBlockadeReportsSurviveAnIpadCheckpoint() {
+		BeginCrusade();
+		ai.campaign = ai.campaign with { Blockades = [
+			new(channel.Id, game.turn - 1), new(channel.neighbors[TileDirection.EAST].Id, game.turn)] };
+		var data = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(SaveGame.FromGameData(game), IosSaveJson.Options);
+		var restored = System.Text.Json.JsonSerializer.Deserialize<SaveGame>(data, IosSaveJson.Options);
+		var leader = restored.ToGameData(game.luaBehaviorEngine).GetPlayer(ai.id);
+		Assert.Equal(ai.campaign.Blockades, leader.campaign.Blockades);
+	}
+
+	[Theory]
+	[InlineData(1, false, true)]
+	[InlineData(11, false, false)]
+	[InlineData(1, true, false)]
+	public async Task ConvoyRemembersTheBlockadeUntilTheLaneIsClearOrTheReportExpires(
+			int age, bool observed, bool detour) {
+		BeginCrusade();
+		ai.campaign = ai.campaign with { Blockades = [new(channel.Id, game.turn - age)] };
+		var ship = Spawn(ai, "Galley", channel.neighbors[TileDirection.WEST]);
+		Spawn(ai, "Swordsman", ship.location).BoardTransport(ship);
+		ship.movementPoints.reset(1);
+		var bypass = channel.neighbors[TileDirection.NORTHWEST];
+		ai.tileKnowledge.knownTiles.Clear();
+		ai.tileKnowledge.knownTiles.UnionWith([ship.location, channel, bypass, channel.neighbors[TileDirection.NORTHEAST],
+			channel.neighbors[TileDirection.EAST], beach.neighbors[TileDirection.WEST], beach, target]);
+		if (observed) ai.tileKnowledge.activeTiles.Add(channel);
+		else ai.tileKnowledge.activeTiles.Remove(channel);
+		await NavalWarAI.Execute(ai, new());
+		Assert.Same(detour ? bypass : channel, ship.location);
+	}
+
+	[Theory]
+	[InlineData("Tank", 2, 5, 1)]
+	[InlineData("Tank", 1, 5, 0)]
+	[InlineData("Tank", 2, 0, 0)]
+	[InlineData("Warrior", 2, 5, 0)]
+	public async Task OutnumberedLandingKeepsAReserveAndOnlyTakesAFavorableOpening(
+			string type, int size, int turnsAshore, int losses) {
+		BeginCrusade();
+		ai.campaign = ai.campaign with { FirstLandingTurn = game.turn };
+		game.turn += turnsAshore;
+		var troops = Enumerable.Range(0, size).Select(_ => Spawn(ai, type, beach)).ToList();
+		foreach (var unit in troops) unit.movementPoints.reset(1);
+		var defenders = Enumerable.Range(0, 3).Select(_ => Spawn(enemy, "Spearman", target)).ToList();
+		ai.tileKnowledge.activeTiles.Add(target);
+		C7GameData.GameData.rng = new AlwaysHit();
+		await LandWarAI.Assault(ai, target, troops);
+		Assert.Equal(3 - losses, defenders.Count(game.mapUnits.Contains));
+		Assert.Same(enemy, target.cityAtTile.owner);
 	}
 
 	[Fact]

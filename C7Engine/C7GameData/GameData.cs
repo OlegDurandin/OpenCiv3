@@ -433,6 +433,8 @@ namespace C7GameData {
 			if (!pickedUp && unit.unitType.isFlag && ScenarioFlags.Enabled(this))
 				scenarioTrace?.Invoke(unit.owner, $"lost/{unit.unitType.name}/{(unit.owner.defeated ? "elimination" : "unescorted")}");
 			ScenarioFlags.Drop(this, unit);
+			if (scenarioTrace != null && Tile.IsTileValid(unit.location) && unit.IsWaterUnit() && unit.unitType.capacity > 0 && !unit.IsEmpty())
+				scenarioTrace(unit.owner, $"transport-lost/{unit.id}/{unit.location.XCoordinate},{unit.location.YCoordinate}");
 			// The units it carries go down with it.
 			if (Tile.IsTileValid(unit.location) && unit.unitType.capacity > 0) {
 				foreach (MapUnit cargo in unit.location.unitsOnTile.Where(u => u.IsLoadedIn(unit)).ToList()) {
