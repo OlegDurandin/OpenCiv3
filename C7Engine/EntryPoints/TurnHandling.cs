@@ -19,7 +19,8 @@ namespace C7Engine {
 		public static void OnEndTurn(Player player) {
 			GameData gameData = EngineStorage.gameData;
 
-			var busyWorkers = gameData.mapUnits.Where(u => u.owner.id == player.id && u.WorkerJob != null);
+			// A copy: an airfield, outpost or radar tower uses up its builders.
+			var busyWorkers = gameData.mapUnits.Where(u => u.owner.id == player.id && u.WorkerJob != null).ToList();
 			foreach (MapUnit busyWorker in busyWorkers)
 				if (busyWorker.WorkerJob != null)
 					_ = busyWorker.PerformEndOfTurnAction();
