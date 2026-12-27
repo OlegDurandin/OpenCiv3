@@ -31,7 +31,7 @@ internal sealed partial class LandWarAI {
 	internal static bool CanMobilize(MapUnit u) => u.flagOrigin == null && u.IsLandUnit() && !u.IsLoaded()
 			&& !u.unitType.isKing && !u.unitType.isLeader && !u.unitType.isSettler && !u.unitType.isWorker
 			&& !u.IsMissile() && u.currentAI is (null or DefenderAI or CombatAI or ExplorerAI)
-			&& !VictoryLocationAI.ShouldHold(u, u.owner);
+			&& !VictoryLocationAI.ShouldHold(u, u.owner) && !FortificationAI.ShouldHold(u, u.owner);
 
 	private LandWarAI(Player player) {
 		this.player = player;

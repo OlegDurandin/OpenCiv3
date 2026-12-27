@@ -1539,8 +1539,7 @@ namespace C7GameData {
 		}
 
 		public bool CanBridgeRoads() {
-			ID engineeringTechId = EngineStorage.gameData.techs.FirstOrDefault(tech => tech.EnablesBridges)?.id;
-			return knownTechs?.FirstOrDefault(tech => tech == engineeringTechId) != null;
+			return KnowsAdvance(t => t.EnablesBridges);
 		}
 
 		public int ShieldCost(IProducible producible) {
