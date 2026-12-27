@@ -70,7 +70,7 @@ public static class VictoryPoints {
 
 	// Whose unit able to defend holds the victory location, if anyone's.
 	public static Player Holder(Tile location) {
-		return location.unitsOnTile.FirstOrDefault(u => !u.owner.isBarbarians && u.CanDefendOnLand())?.owner;
+		return location.unitsOnTile.FirstOrDefault(u => !u.owner.isBarbarians && !u.IsLoaded() && u.CanDefendOnLand())?.owner;
 	}
 
 	// At the end of the turn, the victory locations held score.
