@@ -48,6 +48,26 @@ public class RegicideTest : IClassFixture<SaveGameFixture>, System.IDisposable {
 		return gameData.SpawnUnit(owner, proto, where);
 	}
 
+	[Fact]
+	public void LosingTheLastKingRemovesOlderPassengersWithTheirTransport() {
+		Start(new VictoryConditions { Regicide = true });
+		var city = Found(rival, "Capital");
+		King(rival, city.location);
+		var sea = gameData.map.tiles.First(t => t.IsCoast() && !t.unitsOnTile.Any());
+		var infantry = gameData.unitPrototypes.First(p => p.name == "Warrior");
+		var passengers = Enumerable.Range(0, 2).Select(_ => gameData.SpawnUnit(rival, infantry, sea)).ToList();
+		var ship = gameData.SpawnUnit(rival, gameData.unitPrototypes.First(p => p.name == "Galley"), sea);
+		foreach (var passenger in passengers) passenger.BoardTransport(ship);
+		Assert.All(passengers, u => Assert.True(u.IsLoadedIn(ship)));
+
+		CityInteractions.FlipCity(city, human);
+
+		Assert.True(rival.defeated);
+		Assert.Empty(rival.units);
+		Assert.Empty(sea.unitsOnTile);
+		Assert.DoesNotContain(gameData.mapUnits, u => u.owner == rival);
+	}
+
 	[Theory]
 	[InlineData("capture")]
 	[InlineData("flip")]
