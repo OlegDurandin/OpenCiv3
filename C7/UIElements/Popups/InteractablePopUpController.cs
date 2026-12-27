@@ -297,13 +297,12 @@ public partial class InteractablePopUpController : Control {
 		this.confirm.Show();
 	}
 
-	// The little circle and cross are under 20 points: on a touch screen they
-	// get a finger-sized button around them, the drawing grows with it.
+	// Keep the original artwork centered inside a finger-sized touch target.
 	private static void MakeTouchable(TextureButton button) {
 		if (!TouchUI.Enabled) return;
 		button.CustomMinimumSize = new(48, 48);
 		button.IgnoreTextureSize = true;
-		button.StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered;
+		button.StretchMode = TextureButton.StretchModeEnum.KeepCentered;
 	}
 
 	private void SetUpConfirmButton() {
