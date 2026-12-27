@@ -67,6 +67,7 @@ namespace C7Engine {
 			if (GameData.rng.Next(100) < 25) {
 				await AttemptTrading(player);
 				AttemptResourceTrades(player, gameData);
+				KnowledgeTradeAI.TradeWithAIs(player, gameData);
 			}
 
 			VictoryPlan.Evaluate(player, gameData).ScheduleLaunch(player, gameData);
@@ -233,8 +234,8 @@ namespace C7Engine {
 		// mutual protection pact or a right of passage if we like them
 		// enough to sign one for nothing, an embargo against an enemy of
 		// ours, and else (unless we are furious with them) a resource we can
-		// spare for one of theirs, gold or gold per turn. We would accept
-		// each, see Player.WouldAcceptDealFrom.
+		// spare for one of theirs, gold or gold per turn, or maps and
+		// contacts. We would accept each, see Player.WouldAcceptDealFrom.
 		public static (TradeOffer aiWants, TradeOffer aiGives)? ProposalFor(Player us, Player them, GameData gameData) {
 			if (!PlayerRelationship.TryGetRelationship(us, them, out PlayerRelationship relationship) || relationship.AtWar()) {
 				return null;
@@ -266,7 +267,7 @@ namespace C7Engine {
 			if (agreement != null) {
 				return (agreement(), agreement());
 			}
-			return ResourceProposalFor(us, them, gameData);
+			return ResourceProposalFor(us, them, gameData) ?? KnowledgeTradeAI.Exchange(us, them, gameData);
 		}
 
 		private static (TradeOffer aiWants, TradeOffer aiGives)? ResourceProposalFor(Player us, Player them, GameData gameData) {
