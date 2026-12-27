@@ -167,6 +167,7 @@ public partial class WorkerAI {
 		var isolated = towns.Where(c => !network.ConnectedToCity(hub, c.location)).Select(c => c.location).ToHashSet();
 		var missing = resources.Where(t => t.continent == worker.location.continent
 			&& !towns.Any(c => network.ConnectedToCity(c, t))).ToHashSet();
+		var rail = worker.unitType.terraformActions.FirstOrDefault(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
 		if (missing.Count > 0) {
 			// Finish the last gap outside a town before starting a resource
 			// spur. Longer connections must not starve strategic resources.
@@ -177,6 +178,17 @@ public partial class WorkerAI {
 			// the ordinary search as a fallback for unreachable priorities.
 			if (!player.isHuman && missing.Count > 1) {
 				var available = hub.GetAccessibleResources(EngineStorage.gameData);
+				// Work from the local hub, including on islands without a
+				// capital connection. A single domestic source can also
+				// replace a rail input currently available only by import.
+				if (rail != null && player.HasTech(rail.RequiredTech)) {
+					var inputs = missing.Where(t => rail.RequiredResources.Contains(t.Resource)
+						&& (!available.Contains(t.Resource) || network.DependsOnImport(player, t.Resource))
+						&& rail.RequiredResources.All(r => r == t.Resource || available.Contains(r))).ToHashSet();
+					if (inputs.Count > 0 && inputs.Count < missing.Count
+							&& RoadTo(worker, road, towns, inputs, reserved) is { } supply)
+						return supply;
+				}
 				var firstSources = missing.Where(t => !available.Contains(t.Resource)).ToHashSet();
 				if (firstSources.Count > 0 && firstSources.Count < missing.Count
 						&& RoadTo(worker, road, towns, firstSources, reserved) is { } first)
@@ -193,7 +205,6 @@ public partial class WorkerAI {
 		// Once ordinary links are in place, upgrade a continuous corridor
 		// from the hub. Sea trade alone does not provide rail movement.
 		if (player.isHuman || towns.Count < 2) return null;
-		var rail = worker.unitType.terraformActions.FirstOrDefault(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
 		if (rail == null || !player.HasTech(rail.RequiredTech)) return null;
 		var remaining = towns.Where(c => c != hub).Select(c => c.location).ToHashSet();
 		var upgrade = RoadTo(worker, rail, [hub], remaining, reserved);
