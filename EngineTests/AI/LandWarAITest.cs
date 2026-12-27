@@ -41,6 +41,28 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		EngineStorage.messagesToUI.Clear();
 	}
 
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task AStalledSiegeReceivesOnlySpareCover(bool spare) {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Stronghold");
+		var rear = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities());
+		CityInteractions.BuildCity(rear, ai, "Rear");
+		var last = Spawn(ai, "Spearman", rear);
+		var extra = spare ? Spawn(ai, "Spearman", rear) : null;
+		var attacker = Spawn(ai, "Swordsman", front);
+		for (int i = 0; i < 3; i++) Spawn(enemy, "Pikeman", target).unitType.attack = 0;
+		ai.tileKnowledge.AddTilesToKnown(new[] { target, front, rear }, true);
+		var orders = await LandWarAI.Execute(ai);
+		Assert.Same(front, attacker.location);
+		Assert.Same(rear, last.location);
+		if (spare) {
+			Assert.Contains(extra, orders);
+			Assert.Same(front, extra.location);
+		}
+	}
+
 	private void War() {
 		ai.playerRelationships[enemy.id].multiTurnDeals.Clear();
 		enemy.playerRelationships[ai.id].multiTurnDeals.Clear();

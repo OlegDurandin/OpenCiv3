@@ -275,7 +275,7 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 				var holders = VictoryPoints.Locations(game).Select(t => VictoryPoints.Holder(t)?.civilization.name ?? "-");
 				var objectives = game.players.Where(p => !p.defeated && p.campaign != null)
 					.Select(p => (player: p, city: game.GetPlayer(p.campaign.Enemy)?.cities.Find(c => c.id == p.campaign.Objective)))
-					.Where(o => o.city != null && VictoryPoints.IsLocation(o.city.location))
+					.Where(o => o.city != null)
 					.Select(o => $"{o.player.civilization.name}/{o.city.name}/{(o.player.campaign.Overseas ? "sea" : "land")}/{(o.player.campaign.Launched ? "attack" : "prepare")}");
 				log.WriteLine(string.Join("\t", game.turn, game.cities.Count, game.mapUnits.Count,
 					game.plague?.Occurrences ?? 0, game.plague?.Affected.Count ?? 0,
