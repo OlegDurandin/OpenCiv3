@@ -235,6 +235,49 @@ public class AirUnitsTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public async Task TheAIStrikesFactoriesWithSmartWeaponsOnceTheFieldIsClear() {
+		City rich = CityInteractions.BuildCity(LandAt(5), enemy, "Rich");
+		City poor = CityInteractions.BuildCity(LandAt(7), enemy, "Poor");
+		rich.AddBuilding(gameData.Buildings.Find(b => b.name == "Factory"));
+		poor.AddBuilding(gameData.Buildings.Find(b => b.name == "Temple"));
+		MapUnit guard = Spawn(enemy, "Infantry", rich.location);
+		MapUnit f15 = Spawn(human, "F-15", HumanCityTile());
+		human.tileKnowledge.activeTiles.UnionWith(gameData.map.tiles);
+		Tile Precise(Tile ordinary) => AirAI.PrecisionTarget(human, f15, [enemy], ordinary);
+
+		Assert.Null(Precise(null));
+		human.knownTechs.Add(gameData.techs.First(t => t.EnablesPrecisionBombing).id);
+		Assert.Same(rich.location, Precise(null));
+		Assert.Same(rich.location, Precise(poor.location));
+		// Troops in the open come first, and the garrison of our objective.
+		Assert.Null(Precise(LandAt(2)));
+		human.campaign = new CampaignPlan(enemy.id, rich.id, human.cities[0].id, gameData.turn, false);
+		Assert.Null(Precise(rich.location));
+		Assert.Same(poor.location, Precise(null));
+		human.campaign = null;
+		// An unseen city is no target.
+		human.tileKnowledge.activeTiles.Remove(rich.location);
+		Assert.Same(poor.location, Precise(null));
+		human.tileKnowledge.activeTiles.UnionWith(gameData.map.tiles);
+		Assert.Null(AirAI.PrecisionTarget(human, Spawn(human, "Bomber", HumanCityTile()), [enemy], null));
+
+		// A lone fighter guards its base. With another on watch it goes.
+		C7GameData.UnitAI wing = new AirAI();
+		f15.OnBeginTurn();
+		await wing.PlayTurn(human, f15);
+		Assert.True(f15.onAirSuperiority);
+		Spawn(human, "Fighter", HumanCityTile()).StartAirSuperiority();
+
+		for (int i = 0; i < 40 && rich.GetBuildings().Any(b => b.building.name == "Factory"); i++) {
+			f15.OnBeginTurn();
+			human.tileKnowledge.activeTiles.UnionWith(gameData.map.tiles);
+			await wing.PlayTurn(human, f15);
+		}
+		Assert.DoesNotContain(rich.GetBuildings(), b => b.building.name == "Factory");
+		Assert.Equal(guard.maxHitPoints, guard.hitPointsRemaining);
+	}
+
+	[Fact]
 	public async Task AnAIFighterFliesAirSuperiority() {
 		MapUnit fighter = Spawn(enemy, "Fighter", LandAt(4));
 		C7GameData.UnitAI ai = new C7Engine.AI.UnitAI.AirAI();

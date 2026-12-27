@@ -7,7 +7,8 @@ using Serilog;
 namespace C7Engine.AI.UnitAI {
 	// Planes of an AI (our own simple plan; Civ3's AI is unknown): fighters
 	// fly air superiority over their base; bombers bomb the enemy units
-	// nearest our cities, else enemy cities, in range; a bomber with nothing
+	// nearest our cities, else enemy cities, in range, with smart weapons at
+	// their buildings (see PrecisionTarget); a bomber with nothing
 	// in reach boards a carrier in its port that will take it to the enemy
 	// (see CarrierAI); a recon plane looks at the nearest enemy city it
 	// doesn't see; a plane with nothing to do in reach rebases to the base
@@ -24,6 +25,13 @@ namespace C7Engine.AI.UnitAI {
 			List<Player> enemies = gameData.players.Where(p => p != player && PlayerRelationship.AtWar(player, p)).ToList();
 
 			if (unit.HasAirMission(UnitAction.AirSuperiority)) {
+				// A multirole fighter may strike while another covers its base.
+				if (enemies.Count > 0 && unit.CanFlyMission() && HasCover(unit, player)
+						&& PrecisionTarget(player, unit, enemies, ordinary: null) is Tile factory) {
+					unit.onAirSuperiority = false;
+					log.Information($"{player}'s {unit} strikes the buildings of {factory}");
+					return C7GameData.UnitAI.MoveResult.MoveRequested(Bomb(unit, factory, precision: true));
+				}
 				if (PatrolBase(player, unit) is Tile baseTile) {
 					unit.Rebase(baseTile);
 					return C7GameData.UnitAI.Result.InProgress;
@@ -42,6 +50,10 @@ namespace C7Engine.AI.UnitAI {
 			}
 
 			Tile target = BombingTarget(gameData, player, unit, enemies);
+			if (PrecisionTarget(player, unit, enemies, target) is Tile strike) {
+				log.Information($"{player}'s {unit} strikes the buildings of {strike}");
+				return C7GameData.UnitAI.MoveResult.MoveRequested(Bomb(unit, strike, precision: true));
+			}
 			if (target != null) {
 				log.Information($"{player}'s {unit} bombs {target}");
 				return C7GameData.UnitAI.MoveResult.MoveRequested(Bomb(unit, target));
@@ -94,8 +106,8 @@ namespace C7Engine.AI.UnitAI {
 				.Select(c => c.location).FirstOrDefault();
 		}
 
-		private static async Task<bool> Bomb(MapUnit unit, Tile target) {
-			await unit.Bombard(target);
+		private static async Task<bool> Bomb(MapUnit unit, Tile target, bool precision = false) {
+			await unit.Bombard(target, precision);
 			return unit.hitPointsRemaining > 0;
 		}
 
@@ -130,9 +142,9 @@ namespace C7Engine.AI.UnitAI {
 			}
 		}
 
-		private static bool HasCover(MapUnit scout, Player player) => player.units.Any(u => u != scout
-			&& u.loadedOnUnitId == scout.loadedOnUnitId && u.HasAirMission(UnitAction.AirSuperiority)
-			&& (u.onAirSuperiority || u.CanFlyMission()) && u.location.DistanceTo(scout.location) <= u.InterceptRange());
+		private static bool HasCover(MapUnit plane, Player player) => player.units.Any(u => u != plane
+			&& u.loadedOnUnitId == plane.loadedOnUnitId && u.HasAirMission(UnitAction.AirSuperiority)
+			&& (u.onAirSuperiority || u.CanFlyMission()) && u.location.DistanceTo(plane.location) <= u.InterceptRange());
 
 		// Use conventional missiles against defended positions first, then
 		// short-range aircraft. Recheck defenders after every attack.
@@ -177,6 +189,39 @@ namespace C7Engine.AI.UnitAI {
 				.ThenBy(t => AirRisk(player, t))
 				.ThenBy(t => player.cities.Count == 0 ? 0 : player.cities.Min(c => c.location.DistanceTo(t)))
 				.FirstOrDefault();
+		}
+
+		// The enemy city whose buildings a plane with smart weapons strikes
+		// instead of its ordinary target, or null. A garrison heals; a factory
+		// has to be built again. Troops in the field still come first, unless
+		// their owner is about to launch a spaceship, and so does the garrison
+		// of the city we mean to take, whose buildings we would rather keep.
+		internal static Tile PrecisionTarget(Player player, MapUnit unit, List<Player> enemies, Tile ordinary) {
+			if (!unit.HasAirMission(UnitAction.PrecisionBombing)) {
+				return null;
+			}
+			GameData game = EngineStorage.gameData;
+			ID objective = player.campaign?.Objective;
+			bool fieldTarget = ordinary != null && (!ordinary.HasCity() || ordinary.cityAtTile.id == objective);
+			return enemies.Where(e => !fieldTarget || VictoryPlan.LaunchThreat(player, e, game) > 0)
+				.SelectMany(e => e.cities)
+				.Where(c => c.id != objective && player.tileKnowledge.isActiveTile(c.location)
+					&& unit.CanPrecisionBombTile(c.location))
+				.Select(c => (city: c, value: StrikeValue(c)))
+				.Where(t => t.value > 0)
+				.OrderByDescending(t => t.value)
+				.ThenBy(t => AirRisk(player, t.city.location))
+				.Select(t => t.city.location)
+				.FirstOrDefault();
+		}
+
+		// The bomb picks a building at random, so this is an average: the
+		// shields to replace it, counted double where it arms the enemy.
+		private static double StrikeValue(City city) {
+			return city.BombardableBuildings().Select(b => b.building)
+				.Select(b => b.shieldCost * (b.productionBonus > 0 || b.airPower > 0 || b.providesVeteranGroundUnits
+					|| b.providesVeteranSeaUnits || b.providesVeteranAirUnits ? 2.0 : 1.0))
+				.DefaultIfEmpty(0).Average();
 		}
 
 		// Our base nearest an enemy city that the plane can rebase to, if it
