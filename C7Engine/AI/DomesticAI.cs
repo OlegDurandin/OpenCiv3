@@ -236,15 +236,24 @@ internal static class DomesticAI {
 		return maintenance + flows.toOtherCivs + player.TotalUnitsAllowedUnitsAndSupportCostRaw(government).Item3;
 	}
 
+	// After one agreement term, a war is no longer a short emergency.
+	// Use the scenario's term, and ignore defeated opponents and barbarians.
+	internal static bool ProlongedWar(Player player, GameData game) =>
+		game.players.Any(other => other != player && !other.isBarbarians && !other.defeated
+			&& player.playerRelationships.TryGetValue(other.id, out var relation) && relation.AtWar()
+			&& game.turn - relation.warStartTurn >= Trade.DealDuration(game));
+
+	private static long ArmyReserve(Player player, GameData game, int payroll) =>
+		payroll > 0 && ProlongedWar(player, game) ? 2L * payroll : payroll;
+
 	// Protect the transition fund on both sides of AI trades. The government
 	// changes at the start of our turn, before the next round of upkeep.
 	internal static int SpendableGold(Player player, GameData game) {
 		if (player.isHuman || player.government == null || player.cities.Count == 0)
 			return player.gold;
 		if (!player.government.transitionType) {
-			// Discretionary purchases must leave one turn of army upkeep.
-			int payroll = player.TotalUnitsAllowedUnitsAndSupportCostRaw().Item3;
-			return Math.Max(0, player.gold - payroll);
+			int payroll = player.TotalUnitsAllowedUnitsAndSupportCost().Item3;
+			return (int)Math.Max(0, player.gold - ArmyReserve(player, game, payroll));
 		}
 		if (player.inAnarchyUntilTurn <= game.turn)
 			return player.gold;
@@ -307,15 +316,35 @@ internal static class DomesticAI {
 			RebalanceExpenses(player, game, player.GetKnownSpecialists(game), emergency: false);
 	}
 
-	// Only spend the part of the treasury above the transition fund
-	// or one turn of army support. Include units finishing this turn:
-	// their first bill arrives before the next round of production.
+	// The slider compares current income. Settlement precedes production,
+	// so this turn's completions affect the next nine bills in a ten-turn plan.
 	internal static int ResearchIncomeFloor(Player player, int reserve) {
-		int recruits = player.cities.Count(c => c.itemBeingProduced is UnitPrototype u && u.requiresSupport
-			&& !c.isInCivilDisorder && c.residents.Count > u.populationCost && c.TurnsUntilProductionFinished() == 1);
-		int payroll = player.TotalUnitsAllowedUnitsAndSupportCostRaw(player.government, recruits).Item3;
-		int protectedGold = Math.Max(reserve, Math.Min(player.gold, payroll));
-		return (int)Math.Ceiling((protectedGold - player.gold) / 10.0);
+		const int horizon = 10;
+		var game = EngineStorage.gameData;
+		int recruits = 0;
+		long maintenance = 0;
+		foreach (var city in player.cities) {
+			if (city.isInCivilDisorder) continue;
+			switch (city.itemBeingProduced) {
+				case UnitPrototype u when u.requiresSupport && city.residents.Count > u.populationCost
+						&& city.TurnsUntilProductionFinished() == 1:
+					recruits++;
+					break;
+				case Building b when city.TurnsUntilProductionFinished() == 1:
+					maintenance += city.AdditionalMaintenance(b);
+					break;
+			}
+		}
+		int current = player.TotalUnitsAllowedUnitsAndSupportCostRaw().Item3;
+		int payroll = recruits == 0 ? current : player.TotalUnitsAllowedUnitsAndSupportCostRaw(player.government, recruits).Item3;
+		long protectedGold = Math.Max(reserve, Math.Min(player.gold, ArmyReserve(player, game, payroll)));
+		long futureCosts = (horizon - 1) * (Math.Max(0, maintenance) + payroll - current);
+		// An expiring sale cannot keep funding research without renewal.
+		foreach (var relation in player.playerRelationships.Values)
+			foreach (var deal in relation.multiTurnDeals)
+				if (deal.dealSubType == DealSubType.GoldPerTurn && deal.dealDetails == DealDetails.Inbound)
+					futureCosts += (long)deal.goldPerTurn * Math.Max(0, horizon - deal.TurnsRemaining(game.turn));
+		return (int)Math.Ceiling((protectedGold + futureCosts - player.gold) / (double)horizon);
 	}
 
 	internal static void SetResearchBudget(Player player, GameData game, int reserve) {
