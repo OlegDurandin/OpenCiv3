@@ -169,7 +169,9 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		var path = Environment.GetEnvironmentVariable("OC3_CAMPAIGN_LOG") ?? $"campaign-{number}.tsv";
 		using var log = new StreamWriter(File.Open(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
 		log.WriteLine($"# {Path.GetFileName(file)} limit={game.timeOptions.turnLimit} seed={game.seed} difficulty={difficulty}");
-		log.WriteLine("turn\tcities\tunits\tplagues\tinfected\tflags\tescorts\tpoints\tlocations\tvictory\twinners\tobjectives");
+		var events = new System.Collections.Generic.List<string>();
+		game.scenarioTrace = (player, detail) => events.Add($"{player.civilization.name}/{detail}");
+		log.WriteLine("turn\tcities\tunits\tplagues\tinfected\tflags\tescorts\tpoints\tlocations\tvictory\twinners\tobjectives\tevents");
 		try {
 			EngineStorage.animationsEnabled = false;
 			EngineStorage.uiControllerID = controller.id;
@@ -194,7 +196,8 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 					game.mapUnits.Count(u => u.unitType.isFlag), game.mapUnits.Count(u => !u.unitType.isFlag && u.flagOrigin != null),
 					game.players.Sum(p => (long)p.victoryPoints), string.Join(",", holders),
 					result?.victory.GetType().Name, string.Join(",", game.Winners().Select(p => p.civilization.name)),
-					string.Join(",", objectives)));
+					string.Join(",", objectives), string.Join(" | ", events)));
+				events.Clear();
 				// A destroyed town must not survive in a player's production or defense list.
 				var towns = game.players.SelectMany(p => p.cities).ToHashSet();
 				Assert.True(towns.SetEquals(game.cities), $"City roster mismatch on turn {game.turn}");
@@ -210,6 +213,7 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 				Assert.Equal(best, VictoryPoints.OfSide(game, game.winner));
 			}
 		} finally {
+			game.scenarioTrace = null;
 			EngineStorage.messagesToUI.Clear();
 			EngineStorage.uiControllerID = previous;
 			EngineStorage.animationsEnabled = animations;

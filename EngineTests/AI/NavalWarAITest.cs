@@ -556,6 +556,44 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.Same(beach, soldier.location);
 	}
 
+	[Fact]
+	public void ShipOnAnUnconnectedSeaCannotStageARelicExpedition() {
+		PrepareCampaign();
+		port.cityAtTile.SetItemBeingProduced(game.Buildings.First(b => b.IsGreatWonder()));
+		var isolated = game.map.tiles.First(t => t.IsCoast() && t.DistanceTo(port) > 12 && !t.unitsOnTile.Any());
+		var ship = Spawn(ai, "Galley", isolated);
+		Assert.True(NavalWarAI.CanInvade(port.cityAtTile, target, ship.unitType));
+		Assert.False(NavalWarAI.CanStageExpedition(port.cityAtTile, target, game, 30));
+		Spawn(ai, "Galley", port);
+		Assert.True(NavalWarAI.CanStageExpedition(port.cityAtTile, target, game, 30));
+	}
+
+	[Fact]
+	public async Task MovingRelicConvoyDefersPeaceButAStalledOneDoesNot() {
+		PrepareCampaign();
+		game.victoryConditions.ReverseCaptureTheFlag = true;
+		target.overlays.Add(game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
+		var escort = Spawn(ai, "Warrior", port);
+		escort.flagOrigin = new FlagOrigin("Relic", ai.id, new TileLocation(port));
+		Spawn(ai, "Swordsman", port);
+		Spawn(ai, "Swordsman", port);
+		Spawn(ai, "Galley", port);
+		ai.DeclareWarOn(enemy, game.turn);
+		ai.campaign = new(enemy.id, target.cityAtTile.id, port.cityAtTile.id, game.turn, true, true);
+		game.turn += PeaceTalks.MinimumWarTurns(ai);
+		Assert.NotNull(PeaceTalks.Price(ai, enemy, game));
+		await Orders();
+		Assert.Equal(game.turn, ai.campaign.LastRelicConvoyMove);
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(game.luaBehaviorEngine);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var leader = loaded.GetPlayer(ai.id);
+		var defender = loaded.GetPlayer(enemy.id);
+		loaded.turn++;
+		Assert.Null(PeaceTalks.Price(leader, defender, loaded));
+		loaded.turn++;
+		Assert.NotNull(PeaceTalks.Price(leader, defender, loaded));
+	}
+
 	[Theory]
 	[InlineData(true)]
 	[InlineData(false)]

@@ -16,7 +16,7 @@ namespace C7GameData {
 
 	// Store IDs only. Units, routes and diplomatic constraints are re-evaluated each turn.
 	public sealed record CampaignPlan(ID Enemy, ID Objective, ID Muster, int Started, bool Overseas, bool Launched = false,
-		ID Beachhead = null, int? ObjectiveTurn = null);
+		ID Beachhead = null, int? ObjectiveTurn = null, int? LastRelicConvoyMove = null);
 
 	public struct PlayerCommerceBreakdown {
 		public int corrupted;           // Amount of commerce lost directly to corruption

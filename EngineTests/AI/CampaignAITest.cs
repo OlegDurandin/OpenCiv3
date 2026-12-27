@@ -361,6 +361,86 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.NotNull(escort.flagOrigin);
 	}
 
+	[Theory]
+	[InlineData("passage", true)]
+	[InlineData("hostile", false)]
+	[InlineData("human", false)]
+	[InlineData("no funds", false)]
+	[InlineData("truce", false)]
+	[InlineData("no map", false)]
+	public void RelicRoadRequiresEveryTransitAgreementBeforeSpending(string condition, bool expected) {
+		var second = game.players.First(p => p != us && p != other && p != enemy && !p.isBarbarians);
+		var hosts = new[] { other, second };
+		for (int i = 0; i < hosts.Length; i++) {
+			var host = hosts[i];
+			host.isIncludedInGame = true;
+			us.EnsureRelationshipExists(host);
+			us.playerRelationships[host.id].giftGold = 100;
+			host.playerRelationships[us.id].giftGold = 100;
+			var city = CityInteractions.BuildCity(game.map.tileAt(home.location.XCoordinate,
+				home.location.YCoordinate + (i == 0 ? 6 : -6)), host, "Border");
+			Offset(i + 1).owningCity = city;
+		}
+		// Restrict the known road to two successive borders.
+		Offset(1).owningCity = other.cities.Last();
+		us.knownTechs.Add(game.techs.First(t => t.EnablesRightOfPassage).id);
+		us.knownTechs.Add(game.techs.First(t => t.EnablesDiplomats).id);
+		game.victoryConditions.ReverseCaptureTheFlag = true;
+		game.victoryConditions.VictoryLocations = true;
+		objective.location.overlays.Add(game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
+		var escort = Spawn(us, "Warrior", home.location);
+		escort.flagOrigin = new FlagOrigin("Relic", us.id, new TileLocation(home.location));
+		for (int i = 0; i < 3; i++) Spawn(us, "Swordsman", home.location);
+		us.tileKnowledge.knownTiles.Clear();
+		us.tileKnowledge.AddTilesToKnown(Enumerable.Range(0, 4).Select(Offset), false);
+		us.turnsUntilPriorityReevaluation = 10;
+		switch (condition) {
+			case "hostile": second.playerRelationships[us.id].attitudeMemory = 50; break;
+			case "human": second.isHuman = true; break;
+			case "no funds": us.gold = 60; break;
+			case "truce":
+				us.DeclareWarOn(enemy, game.turn);
+				PlayerRelationship.SignPeaceAfterWar(us, enemy, game);
+				break;
+			case "no map": us.tileKnowledge.knownTiles.Remove(Offset(2)); break;
+		}
+		int gold = us.gold;
+		CampaignAI.Review(us, game);
+		Assert.True(us.IsAtPeaceWith(enemy));
+		Assert.Equal(expected, us.campaign?.Objective == objective.id);
+		Assert.All(hosts, host => {
+			Assert.Equal(expected, PlayerRelationship.HaveActiveRightOfPassage(us, host));
+			Assert.Equal(expected, Treaties.HasEmbassy(us, host));
+		});
+		if (expected) Assert.True(us.gold < gold);
+		else Assert.Equal(gold, us.gold);
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void AllyCanSupportARelicFleetOnlyWithItsOwnRoute(bool charted) {
+		var allyBase = SetUpIntervention();
+		game.victoryConditions.ReverseCaptureTheFlag = true;
+		objective.location.overlays.Add(game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
+		var escort = Spawn(us, "Warrior", home.location);
+		escort.flagOrigin = new FlagOrigin("Relic", us.id, new TileLocation(home.location));
+		var fleet = new CampaignPlan(enemy.id, objective.id, home.id, game.turn - 8, true, true);
+		us.campaign = fleet;
+		other.tileKnowledge.knownTiles.Clear();
+		if (charted) other.tileKnowledge.AddTilesToKnown(home.location.GetTilesWithinTileSquare(3), true);
+		else other.tileKnowledge.AddTileToKnown(objective.location, false);
+		var joint = CampaignAI.JointTarget(us, other, enemy);
+		Assert.Equal(charted, joint != null);
+		joint?.Launch(game.turn);
+		Assert.Same(fleet, us.campaign);
+		if (charted) {
+			Assert.Equal(objective.id, other.campaign.Objective);
+			Assert.Equal(allyBase.id, other.campaign.Muster);
+			Assert.False(other.campaign.Overseas);
+		} else Assert.Null(other.campaign);
+	}
+
 	private void Prepare() {
 		for (int i = 0; i < 3; i++) {
 			Spawn(us, "Swordsman", home.location);

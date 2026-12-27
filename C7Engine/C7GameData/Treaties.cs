@@ -289,13 +289,17 @@ public static class Treaties {
 		public bool Any => rightOfPassage || mutualProtection || allianceTargets.Count > 0 || embargoTargets.Count > 0;
 	}
 
+	// A campaign can budget the embassy and the agreement together.
+	internal static bool PassageUnlocked(GameData game, Player a, Player b) =>
+		EitherKnows(a, b, game, t => t.EnablesRightOfPassage) && !Has(a, b, DealSubType.RightOfPassage);
+
 	public static Options Available(GameData gameData, Player a, Player b) {
 		Options result = new();
 		if (a.isBarbarians || b.isBarbarians || !a.playerRelationships.ContainsKey(b.id) || PlayerRelationship.AtWar(a, b)
 			|| !EitherHasEmbassy(a, b)) {
 			return result;
 		}
-		result.rightOfPassage = EitherKnows(a, b, gameData, t => t.EnablesRightOfPassage) && !Has(a, b, DealSubType.RightOfPassage);
+		result.rightOfPassage = PassageUnlocked(gameData, a, b);
 		result.mutualProtection = EitherKnows(a, b, gameData, t => t.EnablesMutualProtection) && !Has(a, b, DealSubType.MutualProtectionPact);
 
 		List<Player> thirdParties = gameData.players

@@ -183,6 +183,7 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	public void ScenarioStateSurvivesIosSaveFormat() {
 		var city = Found(us, "Port");
 		var spared = Found(rival, "Market");
+		us.campaign = new CampaignPlan(rival.id, spared.id, city.id, 4, true, true, LastRelicConvoyMove: 12);
 		gameData.rules.FoodPerCitizen = 4;
 		gameData.plague = new ScenarioPlague {
 			Name = "Plague", Affected = [city.id], Resisted = [spared.id], ActiveUntil = 1200, Occurrences = 1
@@ -191,6 +192,7 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		carrier.flagOrigin = new FlagOrigin("Relic", rival.id, new TileLocation(6, 8));
 		var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(SaveGame.FromGameData(gameData), IosSaveJson.Options);
 		var loaded = System.Text.Json.JsonSerializer.Deserialize<SaveGame>(bytes, IosSaveJson.Options).ToGameData(fixture.behaviors);
+		Assert.Equal(us.campaign, loaded.GetPlayer(us.id).campaign);
 		Assert.Equal(4, loaded.cities.Single(c => c.id == city.id).FoodConsumedPerTurn());
 		Assert.Contains(city.id, loaded.plague.Affected);
 		Assert.Contains(spared.id, loaded.plague.Resisted);
@@ -255,6 +257,8 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
 		EngineStorage.InitializeGameDataForTests(loaded);
 		var carrier = loaded.GetUnit(escort.id);
+		List<string> events = new();
+		loaded.scenarioTrace = (_, detail) => events.Add(detail);
 		var owner = carrier.owner;
 		int before = owner.gold;
 		var home = loaded.cities.Single(c => c.id == capital.id).location;
@@ -271,6 +275,7 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		ScenarioFlags.Visit(loaded, carrier);
 		Assert.Null(carrier.flagOrigin);
 		Assert.Equal(before + 200, owner.gold);
+		Assert.StartsWith("delivered/", Assert.Single(events));
 		Assert.Equal(1000, owner.victoryPoints);
 		Assert.Single(loaded.map.tileAt(source.XCoordinate, source.YCoordinate).unitsOnTile.Where(u => u.unitType.isFlag));
 	}

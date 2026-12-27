@@ -56,6 +56,22 @@ internal sealed partial class NavalWarAI {
 		return new NavalWarAI(port.owner, new(), target).Landing(ship, wave ?? []).path != null;
 	}
 
+	// Owning a ship on a different sea is not a way to reach this port.
+	// Use the same charted route and cargo restrictions as GatherTransport.
+	internal static bool CanStageExpedition(City port, Tile target, GameData game, int turns) {
+		var fleet = new NavalWarAI(port.owner, new());
+		foreach (var ship in port.owner.units.Where(u => Transport(u.unitType) && !u.unitType.immobile
+				&& u.IsEmpty() && !u.IsLoaded()).OrderBy(u => u.location.DistanceTo(port.location))) {
+			if (fleet.Route(ship, [port.location]) is TilePath path
+					&& path.PathLength() <= (long)turns * ship.MaxMovementPoints()
+					&& CanInvade(port, target, ship.unitType)) return true;
+		}
+		if (port.ProductionQueue.Count > 0 || port.itemBeingProduced is Building b && (b.IsGreatWonder() || b.isSmallWonder))
+			return false;
+		return port.ListProductionOptions(game).OfType<UnitPrototype>().Any(t =>
+			Transport(t) && port.TurnsToProduce(t) <= turns && CanInvade(port, target, t));
+	}
+
 	internal static async Task<bool> GatherTransport(City port, Tile target, HashSet<MapUnit> assigned, int seats) {
 		var fleet = new NavalWarAI(port.owner, assigned);
 		foreach (var ship in port.owner.units.Where(u => Transport(u.unitType) && u.IsEmpty() && !u.unitType.immobile
@@ -341,7 +357,9 @@ internal sealed partial class NavalWarAI {
 		} else if (OpenBeach(beach)) {
 			foreach (var soldier in troops) {
 				if (soldier.CanEnterPeacefully(beach, out var intent) && intent == MapUnit.Intent.MoveFreely) {
-					await soldier.Move(soldier.location.DirectionTo(beach));
+					if (await soldier.Move(soldier.location.DirectionTo(beach)) && soldier.location == beach
+							&& objectiveCity != null && ScenarioAI.RelicObjective(player, objectiveCity))
+						EngineStorage.gameData.scenarioTrace?.Invoke(player, $"landed/{objectiveCity.cityAtTile?.name}");
 				}
 			}
 		}
