@@ -513,7 +513,7 @@ namespace C7Engine {
 
 		// A town with at most one guard facing visible attackers should not be left
 		// waiting for a long civilian project, even in a rich empire.
-		private static bool NeedsRelief(City city) {
+		internal static bool NeedsRelief(City city) {
 			var player = city.owner;
 			return city.location.unitsOnTile.Count(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand()) <= 1
 				&& city.location.GetTilesWithinRankDistance(2)

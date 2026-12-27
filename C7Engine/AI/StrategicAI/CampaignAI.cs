@@ -148,6 +148,8 @@ internal static class CampaignAI {
 
 	internal record JointOffensive(City Target, City First, City Second) {
 		internal void Launch(int turn) {
+			EngineStorage.gameData.scenarioTrace?.Invoke(First.owner,
+				$"joint-target/{Second.owner.civilization.name}/{Target.owner.civilization.name}/{Target.name}");
 			// Joining an existing offensive must not reset its deadline.
 			foreach (City muster in new[] { First, Second }) {
 				muster.owner.campaign ??= new CampaignPlan(Target.owner.id, Target.id, muster.id,

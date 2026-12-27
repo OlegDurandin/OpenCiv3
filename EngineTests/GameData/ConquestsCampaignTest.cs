@@ -18,7 +18,7 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 
 	public void Dispose() => EngineStorage.messagesToUI.Clear();
 
-	private C7GameData.GameData Load(string number, out string file, out string difficulty) {
+	private C7GameData.GameData Load(string number, out string file, out string difficulty, int seed = 123456, int? level = null) {
 		Skip.If(Civ3TestData.ShouldSkipCiv3DependentTests(), "No Civ3 install found.");
 		var folder = Path.Combine(Civ3Location.GetCiv3Path(), "Conquests", "Conquests");
 		Skip.IfNot(Directory.Exists(folder), "Conquests folder missing.");
@@ -27,7 +27,12 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		var save = ImportCiv3.ImportBiq(file, PathUtils.defaultBicPath,
 			mod => Path.GetFullPath(Path.Combine(folder, mod.Replace('\\', '/'), "Text", "PediaIcons.txt")),
 			_ => Path.Combine(folder, "..", "Text", "Civilopedia.txt"));
-		save.Seed = 123456;
+		save.Seed = seed;
+		save.RandomState = null;
+		if (level is int index) {
+			Assert.InRange(index, 0, save.Difficulties.Count - 1);
+			save.GameDifficulty = save.Difficulties[index];
+		}
 		save.VictoryConditions.PreserveRandomSeed = true;
 		difficulty = save.GameDifficulty.Name;
 		return save.ToGameData(fixture.behaviors);
@@ -82,6 +87,43 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 	}
 
 	[SkippableFact]
+	public void DiscoveryReplansOnlyAfterAResourceIsKnownAndPreservesWonders() {
+		var game = Scenario("6");
+		var producer = game.Buildings.First(b => C7Engine.AI.ScenarioAI.ProducesTreasure(b)
+			&& b.requiredResources.Count == 1 && b.requiredResources.First().Prerequisite != null);
+		var city = game.cities.First(c => c.IsCapital() && !c.owner.isBarbarians);
+		var player = city.owner;
+		player.isHuman = false;
+		city.ClearProductionQueue();
+		var resource = producer.requiredResources.Single();
+		city.location.Resource = resource;
+		game.InvalidateCachedTradeNetwork();
+		player.tileKnowledge.AddTileToKnown(city.location, true);
+		player.knownTechs.Remove(resource.Prerequisite);
+		Assert.False(producer.CanProduce(city, city.GetAccessibleResources(game)));
+		player.knownTechs.Add(resource.Prerequisite);
+		player.knownTechs.Add(producer.requiredTech.id);
+		Assert.True(producer.CanProduce(city, city.GetAccessibleResources(game)));
+		var guard = game.unitPrototypes.First(u => u.IsLandUnit() && u.defense > 0 && !u.isKing && !u.isWorker && !u.isSettler);
+		game.SpawnUnit(player, guard, city.location);
+		var wonder = game.Buildings.First(b => b.IsGreatWonder());
+		city.SetItemBeingProduced(wonder);
+		C7Engine.AI.ScenarioAI.ReviewTreasureOrders(player, game);
+		Assert.Same(wonder, city.itemBeingProduced);
+		city.SetItemBeingProduced(guard);
+		city.SetStoredShields(0);
+		C7Engine.AI.ScenarioAI.ReviewTreasureOrders(player, game);
+		Assert.True(city.itemBeingProduced is Building b && C7Engine.AI.ScenarioAI.ProducesTreasure(b));
+		// A producer finishing exactly on an output turn can ship then.
+		game.turn = game.timeOptions.turnLimit - 2;
+		producer.unitFrequency = game.turn + 1;
+		city.SetStoredShields(player.ShieldCost(producer) - 1);
+		Assert.True(C7Engine.AI.ScenarioAI.BuildingBonus(game, city, producer) > 0);
+		producer.unitFrequency++;
+		Assert.Equal(0, C7Engine.AI.ScenarioAI.BuildingBonus(game, city, producer));
+	}
+
+	[SkippableFact]
 	public void DiscoveryProducesTreasureWithRequiredResources() {
 		var game = Scenario("6");
 		var city = game.cities.First(c => c.IsCapital() && !c.owner.isBarbarians);
@@ -124,23 +166,44 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		Assert.Equal(score + points, player.victoryPoints);
 	}
 
+	private sealed class WinningRolls : Random {
+		public override double NextDouble() => 0;
+	}
+
 	[SkippableFact]
-	public void MesoamericanCaptiveNeedsRitualAndBenefitsFromAltar() {
+	public async Task MesoamericanCaptiveNeedsRitualAndBenefitsFromAltar() {
 		var game = Scenario("5");
 		var founder = game.mapUnits.First(u => u.unitType.isSettler && !u.owner.isBarbarians);
 		var player = founder.owner;
 		var rival = game.players.First(p => !p.isBarbarians && p != player);
 		var city = CityInteractions.BuildCity(founder.location, player, player.GetNextCityName());
-		var captor = game.SpawnUnit(player, game.unitPrototypes.First(p => p.enslaves && p.IsLandUnit()), city.location);
-		var loser = rival.units.First();
-		int before = player.units.Count;
-		for (int i = 0; i < 100 && player.units.Count == before; i++)
-			captor.RollToEnslave(loser);
-		Assert.Equal(before + 1, player.units.Count);
-		var captive = player.units.Last();
+		player.isHuman = false;
+		player.EnsureRelationshipExists(rival);
+		if (player.IsAtPeaceWith(rival)) player.DeclareWarOn(rival, game.turn);
+		var captor = game.SpawnUnit(player, game.unitPrototypes.First(p => p.enslaves && p.IsLandUnit() && p.attack > 0), city.location);
+		var field = city.location.neighbors.Values.First(t => Tile.IsTileValid(t) && t.IsLand()
+			&& !t.HasCity() && !t.unitsOnTile.Any() && !t.IsImpassableTo(captor.unitType));
+		var loser = game.SpawnUnit(rival, game.unitPrototypes.First(p => p.IsLandUnit() && p.defense > 0
+			&& p.movement == 1 && !p.isKing && !p.isWorker), field);
+		captor.OnBeginTurn();
+		var rng = C7GameData.GameData.rng;
+		bool animations = EngineStorage.animationsEnabled;
+		try {
+			EngineStorage.animationsEnabled = false;
+			C7GameData.GameData.rng = new WinningRolls();
+			Assert.True(await captor.Move(city.location.DirectionTo(field)));
+		} finally {
+			EngineStorage.animationsEnabled = animations;
+			C7GameData.GameData.rng = rng;
+		}
+		Assert.DoesNotContain(loser, game.mapUnits);
+		Assert.Same(field, captor.location);
+		var captive = Assert.Single(city.location.unitsOnTile, u => u.owner == player && u.IsCaptive());
 		Assert.Equal(rival.civilization, captive.nationality);
 		Assert.False(captive.movementPoints.canMove);
-		captive.movementPoints.reset(1);
+		Assert.Equal(0, Sacrifice.Culture(captive));
+		game.turn++;
+		captive.OnBeginTurn();
 		var ritual = game.techs.Single(t => t.PermitsSacrifice);
 		player.knownTechs.Remove(ritual.id);
 		Assert.Equal(0, Sacrifice.Culture(captive));
@@ -150,7 +213,11 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		city.AddBuilding(game.Buildings.First(b => b.doublesSacrifice));
 		Assert.Equal(2 * reward, Sacrifice.Culture(captive));
 		int culture = city.GetCulture();
-		Assert.True(Sacrifice.Execute(captive, city, 2 * reward));
+		// Leave the workforce required by the AI in addition to the prisoner.
+		var worker = game.unitPrototypes.First(p => p.isWorker);
+		for (int i = 0; i < player.cities.Count; i++) game.SpawnUnit(player, worker, city.location);
+		await C7Engine.AI.ScenarioAI.UseCaptives(player, new());
+		Assert.DoesNotContain(captive, game.mapUnits);
 		Assert.False(Sacrifice.Execute(captive, city, 2 * reward));
 		Assert.Equal(culture + 2 * reward, city.GetCulture());
 	}
@@ -160,7 +227,12 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		var number = Environment.GetEnvironmentVariable("OC3_CAMPAIGN");
 		Skip.If(string.IsNullOrEmpty(number), "Set OC3_CAMPAIGN to a campaign number (1-9).");
 		Assert.InRange(int.Parse(number), 1, 9);
-		var game = Load(number, out var file, out var difficulty);
+		int seed = int.Parse(Environment.GetEnvironmentVariable("OC3_SEED") ?? "123456");
+		Assert.InRange(seed, 0, int.MaxValue);
+		int? level = Environment.GetEnvironmentVariable("OC3_DIFFICULTY") is string index ? int.Parse(index) : null;
+		var game = Load(number, out var file, out var difficulty, seed, level);
+		Assert.Equal(seed, game.seed);
+		if (level.HasValue) Assert.Equal(level.Value, game.DifficultyIndex);
 		var previous = EngineStorage.uiControllerID;
 		bool animations = EngineStorage.animationsEnabled;
 		EngineStorage.InitializeGameDataForTests(game);
@@ -175,6 +247,8 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		try {
 			EngineStorage.animationsEnabled = false;
 			EngineStorage.uiControllerID = controller.id;
+			var producers = game.Buildings.Where(C7Engine.AI.ScenarioAI.ProducesTreasure).ToList();
+			var seen = new System.Collections.Generic.HashSet<(ID, string)>();
 			TurnHandling.OnBeginTurn();
 			TurnHandling.InitTurnData();
 			await TurnHandling.AdvanceTurn();
@@ -184,6 +258,18 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 				TurnHandling.OnEndTurn(controller);
 				controller.hasPlayedThisTurn = true;
 				await TurnHandling.AdvanceTurn();
+				foreach (var building in producers) {
+					foreach (var p in game.players.Where(p => !p.isBarbarians && !p.defeated)) {
+						void First(string eventName) {
+							string key = $"{eventName}/{building.name}";
+							if (seen.Add((p.id, key))) game.scenarioTrace(p, key);
+						}
+						if (!p.HasRequiredTechnology(building)) continue;
+						First("treasure-tech");
+						if (p.cities.Any(c => c.itemBeingProduced == building)) First("treasure-build");
+						if (p.cities.Any(c => c.ActiveBuildings().Contains(building))) First("treasure-ready");
+					}
+				}
 				var result = EngineStorage.messagesToUI.OfType<MsgVictory>().SingleOrDefault();
 				EngineStorage.messagesToUI.Clear();
 				var holders = VictoryPoints.Locations(game).Select(t => VictoryPoints.Holder(t)?.civilization.name ?? "-");
