@@ -635,6 +635,9 @@ public partial class Game : Node {
 				break;
 			// The engine sends English text: fixed messages are translated
 			// here, messages with game data in them are shown as sent.
+			case MsgFinalYears final:
+				EmitFinalYears(final);
+				break;
 			case MsgShowTemporaryPopup mSTP:
 				if (mSTP.controllerId != this.controller.id) return;
 				if (EngineStorage.gameData.observerMode) return; // TODO: make configurable

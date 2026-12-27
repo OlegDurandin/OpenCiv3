@@ -3797,3 +3797,15 @@ msgstr "Разумеется!"
 
 msgid "No, I need to think about it."
 msgstr "Нет, мне надо еще подумать."
+
+msgid "The end of the game"
+msgstr "Конец игры"
+
+msgid "This is the last turn of your reign! The game ends in {0}."
+msgstr "Год вашей отставки! Игра окончится в {0}."
+
+msgid "{0} turn is left: the game ends in {1}."
+msgid_plural "{0} turns are left: the game ends in {1}."
+msgstr[0] "Остался {0} ход: игра окончится в {1}."
+msgstr[1] "Осталось {0} хода: игра окончится в {1}."
+msgstr[2] "Осталось {0} ходов: игра окончится в {1}."

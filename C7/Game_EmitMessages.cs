@@ -289,6 +289,18 @@ public partial class Game {
 		));
 	}
 
+	private void EmitFinalYears(MsgFinalYears msg) {
+		if (msg.controllerId != controller.id || EngineStorage.gameData.observerMode) return;
+		var time = EngineStorage.gameData.timeOptions;
+		string end = time.GetDisplayTime(time.turnLimit).TrimEnd('.');
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new InformationPopup(controller.id, Tr("The end of the game"),
+				msg.turnsLeft == 1 ? TrFormat("This is the last turn of your reign! The game ends in {0}.", end)
+					: TrPlural("{0} turn is left: the game ends in {1}.", "{0} turns are left: the game ends in {1}.", msg.turnsLeft, end),
+				Advisor.Domestic, Mood.Surprised)));
+		InterestingEvent();
+	}
+
 	internal void OfferBuildingSale(City city, Building building, Action sold) {
 		var data = EngineStorage.gameData;
 		var refusal = BuildingSales.WhyNot(data, controller, city, building);
