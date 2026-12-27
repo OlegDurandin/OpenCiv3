@@ -142,6 +142,7 @@ namespace C7Engine {
 				// about which players have played.
 				OnBeginTurn();
 				InitTurnData();
+				WorldNews.DoTurn(gameData);
 				foreach (Player player in gameData.players) {
 					player.hasPlayedThisTurn = false;
 				}

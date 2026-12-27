@@ -51,6 +51,8 @@ namespace C7GameData {
 		public bool EnablesIrrigationEverywhere;
 		public bool DoublesWorkerRate;
 		public bool DisablesDiseases;
+		// Selling a building recovers shields too (see BuildingSales).
+		public bool EnablesRecycling;
 		public bool RevealsWorldMap;
 		public bool EnablesPrecisionBombing;
 		public bool CannotBeTraded;

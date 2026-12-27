@@ -114,6 +114,18 @@ public partial class Util {
 	/// <param name="mediaPath">The media path, e.g. Art/Units/units_32.pcx</param>
 	/// <returns>The path to the media on the file system, or an exception if it cannot be found</returns>
 	/// <exception cref="ApplicationException"></exception>
+	/// The lines of a text file of the scenario being played, or none: the base
+	/// game's file of the same name doesn't stand in for it.
+	internal static List<string> ScenarioLines(string mediaPath) {
+		foreach (string path in (modPath ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)) {
+			foreach (string root in new[] { path, "Conquests/Conquests/" + path, "Conquests/Scenarios/" + path, "civ3PTW/Scenarios/" + path }) {
+				if (CheckForCiv3Media(mediaPath, root) is string found)
+					return System.IO.File.ReadAllLines(found).Select(line => line.Trim()).Where(line => line.Length > 0).ToList();
+			}
+		}
+		return [];
+	}
+
 	public static string Civ3MediaPath(string mediaPath) {
 		//First, check if the file exists via a scenario's mod path
 		//For now this is only checked relative to Civ3, not relative to C7.

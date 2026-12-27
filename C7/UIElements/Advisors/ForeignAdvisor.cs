@@ -530,7 +530,7 @@ public partial class ForeignAdvisor : Control {
 	}
 
 	private static IEnumerable<string> DetailLines(GameData gameData, Player viewer, Player civ) {
-		yield return TrFormat("Leader: {0}", TrName(civ.civilization.leader));
+		yield return TrFormat("Leader: {0}", LeaderWithTitle(civ.civilization));
 		int knownBreaches = Reputation.KnownBreaches(civ, viewer);
 		if (knownBreaches > 0) {
 			yield return TrPlural("They have broken their word {0} time.", "They have broken their word {0} times.", knownBreaches);

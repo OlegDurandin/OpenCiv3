@@ -179,13 +179,34 @@ public partial class AudioManager : Node {
 		var tracks = AudioLoader.ListPaths("music." + EraMusic[Math.Clamp(eraIndex, 0, EraMusic.Length - 1)]);
 		// OrderBy keeps the order of the others.
 		List<string> wanted = tracks.OrderBy(t => t.name == cultureGroup ? 0 : 1).Select(t => t.path).ToList();
-		if (wanted.SequenceEqual(playlist))
+		PlayAll(wanted);
+	}
+
+	private void PlayAll(List<string> tracks) {
+		if (tracks.SequenceEqual(playlist))
 			return;
 
 		StopMusic();
-		playlist = wanted;
+		playlist = tracks;
 		nextTrack = 0;
 		PlayNextTrack();
+	}
+
+	/// Plays what the scenario lists in its Text/music.txt, one file a line
+	/// under Sounds/Build. False if it has no such list.
+	public bool PlayScenarioMusic() {
+		var tracks = Util.ScenarioLines("Text/music.txt").Select(line => "Sounds/Build/" + line.Replace('\\', '/')).ToList();
+		if (tracks.Count == 0) return false;
+		PlayAll(tracks);
+		return true;
+	}
+
+	/// The music of a talk, by the other leader's culture, the time (up to the
+	/// middle ages, or later) and whether there is war.
+	public void PlayDiplomacyMusic(int eraIndex, string cultureGroup, bool war) {
+		string mood = (eraIndex < 2 ? "early_" : "late_") + (war ? "war" : "peace");
+		var track = AudioLoader.ListPaths("diplomacy." + cultureGroup).Where(t => t.name == mood).Select(t => t.path).ToList();
+		if (track.Count > 0) PlayAll(track);
 	}
 
 	public override void _Process(double delta) {

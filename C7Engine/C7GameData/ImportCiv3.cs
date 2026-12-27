@@ -659,6 +659,7 @@ namespace C7GameData {
 				// "Coalition" rather than "Individual" on the Locked Alliances page.
 				CoalitionVictory = game.AllianceVictoryType == 1,
 				RespawnAI = game.RespawnAiPlayers,
+				CulturallyLinkedStart = game.CulturallyLinkedStart,
 				PreserveRandomSeed = game.PreserveRandomSeed,
 			};
 		}
@@ -689,6 +690,7 @@ namespace C7GameData {
 				ReverseCaptureTheFlag = game.ReverseCaptureTheFlag,
 				CoalitionVictory = biq.Game[0].AllianceVictoryType == 1,
 				RespawnAI = game.RespawnAiPlayers,
+				CulturallyLinkedStart = game.CulturallyLinkedStart,
 				PreserveRandomSeed = game.PreserveRandomSeed,
 			};
 
@@ -811,6 +813,7 @@ namespace C7GameData {
 					noun = race.Noun,
 					adjective = race.Adjective,
 					leader = race.LeaderName,
+					leaderTitle = string.IsNullOrWhiteSpace(race.LeaderTitle) ? null : race.LeaderTitle.Trim(),
 					leaderGender = race.LeaderGender == 0 ? Gender.Male : Gender.Female,
 					primaryColorIndex = race.DefaultColor,
 					secondaryColorIndex = race.UniqueColor,
@@ -1629,6 +1632,7 @@ namespace C7GameData {
 						nationality = save.Civilizations[ctzn.Nationality].name,
 						citizenType = citizen.Id,
 						resisting = ctzn.Type == 3,
+						woman = ctzn.Sex == 1,
 						// Unassigned laborers are assigned after borders are restored.
 						tileWorked = ctzn.Type is 3 or 4 || ctzn.TileWorked == 0
 							? new TileLocation() : GetTileFromSpiral(saveCity.location, ctzn.TileWorked),
@@ -2199,6 +2203,7 @@ namespace C7GameData {
 				(bldg.ReducesWarWeariness, SaveBuilding.Flag.ReducesWarWeariness),
 				(bldg.DoublesSacrifice, SaveBuilding.Flag.DoublesSacrifice),
 				(bldg.ContinentalMoodEffects, SaveBuilding.Flag.ContinentalMoodEffects),
+				(bldg.StealthAttackBarrier, SaveBuilding.Flag.StealthAttackBarrier),
 			}
 			.Where(t => t.Item1)
 			.Select(t => t.Item2);
@@ -2491,6 +2496,7 @@ namespace C7GameData {
 				(t.PermitsSacrifice, SaveTech.Flag.PermitsSacrifice),
 				(t.EnablesMobilization, SaveTech.Flag.EnablesMobilization),
 				(t.DisablesDiseases, SaveTech.Flag.DisablesDiseases),
+				(t.EnablesRecycling, SaveTech.Flag.EnablesRecycling),
 			}
 			.Where(t => t.Item1)
 			.Select(t => t.Item2);
@@ -2616,6 +2622,13 @@ namespace C7GameData {
 		// missions (ESPN), which is what a government's ImmuneTo names.
 		private const int PropagandaMission = 6;
 
+		private static List<RulerTitlePair> RulerTitles(QueryCiv3.Biq.GOVT govt) => new (string male, string female)[] {
+				(govt.MaleRulerTitle1, govt.FemaleRulerTitle1), (govt.MaleRulerTitle2, govt.FemaleRulerTitle2),
+				(govt.MaleRulerTitle3, govt.FemaleRulerTitle3), (govt.MaleRulerTitle4, govt.FemaleRulerTitle4),
+			}.Take(Math.Clamp(govt.RulerTitlePairsUsed, 0, 4))
+			.Select(t => new RulerTitlePair { male = t.male?.Trim(), female = t.female?.Trim() })
+			.Where(t => !string.IsNullOrEmpty(t.male) || !string.IsNullOrEmpty(t.female)).ToList();
+
 		private void ImportGovernments() {
 			BiqData theBiq = biq.Govt is null ? defaultBiq : biq;
 
@@ -2650,6 +2663,7 @@ namespace C7GameData {
 				g.freeUnitsPerCity = govt.FreeUnitsPerCity;
 				g.freeUnitsPerMetropolis = govt.FreeUnitsPerMetropolis;
 				g.unitCost = govt.UnitCost;
+				g.rulerTitles = RulerTitles(govt);
 
 				save.Governments.Add(g);
 			}
@@ -2754,6 +2768,7 @@ namespace C7GameData {
 			}
 			if (biq.Game is { Length: > 0 } objectives) {
 				var scenario = objectives[0];
+				save.Rules.RetainCultureOnCapture = scenario.RetainCulture != 0;
 				save.Rules.FlagGold = Math.Max(0, scenario.GoldForCapture);
 				save.Rules.FlagPoints = Math.Max(0, scenario.CapturingSpecialUnit);
 				save.Rules.CaptureAnyFlag = scenario.CaptureAnyFlag != 0;

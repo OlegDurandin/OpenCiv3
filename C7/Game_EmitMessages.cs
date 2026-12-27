@@ -189,7 +189,7 @@ public partial class Game {
 			new InformationPopup(
 				controller.id,
 				Tr("Science Advisor"),
-				Tr("Sir, out Prophets need guidance. What shall we research?"),
+				TrFormat("{0}, our wise men need guidance. What shall we research?", RulerTitleOf(controller)),
 				Advisor.Science,
 				Mood.Sad,
 				350
@@ -295,6 +295,51 @@ public partial class Game {
 				noText,
 				() => {
 					new MsgDoHurryProduction(msg.city, controller, msg.details).send();
+				},
+				hSize: TouchUI.Enabled ? 420 : 350
+			) { ActivateOnTap = TouchUI.Enabled, OptionMinHeight = TouchUI.Enabled ? 46 : 0 }
+		));
+	}
+
+	private void EmitFinalYears(MsgFinalYears msg) {
+		if (msg.controllerId != controller.id || EngineStorage.gameData.observerMode) return;
+		var time = EngineStorage.gameData.timeOptions;
+		string end = time.GetDisplayTime(time.turnLimit);
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new InformationPopup(controller.id, Tr("The end of the game"),
+				msg.turnsLeft == 1 ? TrFormat("This is the last turn of your reign! The game ends in {0}.", end)
+					: TrPlural("{0} turn is left: the game ends in {1}.", "{0} turns are left: the game ends in {1}.", msg.turnsLeft, end),
+				Advisor.Domestic, Mood.Surprised)));
+		InterestingEvent();
+	}
+
+	internal void OfferBuildingSale(City city, Building building, Action sold) {
+		var data = EngineStorage.gameData;
+		var refusal = BuildingSales.WhyNot(data, controller, city, building);
+		if (refusal != BuildingSales.Refusal.None) {
+			EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+				new InformationPopup(controller.id, Tr("Domestic Advisor"), refusal switch {
+					BuildingSales.Refusal.NotOurs => Tr("Only what the city built itself can be sold, not what a wonder provides."),
+					BuildingSales.Refusal.NotForSale => TrFormat("{0} can't be sold.", TrName(building.name)),
+					BuildingSales.Refusal.Needed => TrFormat("{0} can't be sold while another building depends on it.", TrName(building.name)),
+					_ => Tr("This city has already sold a building this turn."),
+				}, Advisor.Domestic, Mood.Sad)));
+			return;
+		}
+		int gold = BuildingSales.Price(data, building);
+		int shields = BuildingSales.RecycledShields(data, city, building);
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new ConfirmPopUp(
+				controller.id,
+				TrName(building.name),
+				shields > 0 ? TrFormat("Sell this building for {0} gold and {1} shields?", gold, shields)
+					: TrFormat("Sell this building for {0} gold?", gold),
+				Advisor.Domestic,
+				Mood.Sad,
+				Tr("Of course!"),
+				Tr("No, I need to think about it."),
+				() => {
+					if (CurrentState == GameState.PlayerTurn && BuildingSales.Sell(EngineStorage.gameData, controller, city, building)) sold();
 				},
 				hSize: TouchUI.Enabled ? 420 : 350
 			) { ActivateOnTap = TouchUI.Enabled, OptionMinHeight = TouchUI.Enabled ? 46 : 0 }
@@ -471,10 +516,10 @@ public partial class Game {
 		var winningMood = Mood.Happy;
 
 		var losingMessage = TrFormat(
-			"Terrible news, Sir!\n" +
+			"Terrible news, {3}!\n" +
 			"The evil {0} have stolen [i]{1} gold[/i] from {2} and burned it to the ground!\n" +
 			"They should pay dearly for this atrocity!",
-			TrAdjective(attacker.civilization), msg.goldTaken, msg.city.name);
+			TrAdjective(attacker.civilization), msg.goldTaken, msg.city.name, RulerTitleOf(controller));
 
 		var losingMood = Mood.Angry;
 
@@ -501,10 +546,10 @@ public partial class Game {
 				new InformationPopup(
 					controller.id,
 					Tr("Military Advisor"),
-					TrFormat("Terrible news, Sir!\n" +
+					TrFormat("Terrible news, {3}!\n" +
 						"The evil {0} have captured {1} and stole [i]{2} gold[/i] from its vaults!\n" +
 						"They should pay dearly for this atrocity!",
-						TrAdjective(attacker.civilization), msg.city.name, msg.goldTaken),
+						TrAdjective(attacker.civilization), msg.city.name, msg.goldTaken, RulerTitleOf(controller)),
 					Advisor.Military,
 					Mood.Angry,
 					350
@@ -803,7 +848,7 @@ public partial class Game {
 
 			var currentTurn = data.turn;
 
-			message = TrFormat("Sir, this will cause war with the {0} people.\nAre you sure?", TrAdjective(opponent.civilization));
+			message = TrFormat("{1}, this will cause war with the {0} people.\nAre you sure?", TrAdjective(opponent.civilization), RulerTitleOf(aggressor));
 
 			yesAction = () => {
 				aggressor.DeclareWarOn(opponent, currentTurn);
@@ -990,7 +1035,7 @@ public partial class Game {
 			new InformationPopup(
 				controller.id,
 				Tr("Domestic Advisor"),
-				Tr("Sir! We are already undergoing a revolt..!\n\nDid you take your medication?"),
+				TrFormat("{0}! We are already undergoing a revolt..!\n\nDid you take your medication?", RulerTitleOf(controller)),
 				Advisor.Domestic,
 				Mood.Angry,
 				350

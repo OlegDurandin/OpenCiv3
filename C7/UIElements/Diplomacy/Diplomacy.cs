@@ -34,7 +34,16 @@ public partial class Diplomacy : CenterContainer {
 		Show();
 	}
 
+	private static void PlayMusic(ID humanPlayer, ID opponentPlayer) {
+		Player human = EngineStorage.gameData.players.Find(p => p.id == humanPlayer);
+		Player opponent = EngineStorage.gameData.players.Find(p => p.id == opponentPlayer);
+		if (human == null || opponent == null) return;
+		GlobalAudio.manager.PlayDiplomacyMusic(opponent.EraIndex(), opponent.civilization.cultureGroup?.name,
+			PlayerRelationship.AtWar(human, opponent));
+	}
+
 	public void ShowProposal(MsgShowTradeOffer proposal) {
+		PlayMusic(proposal.humanPlayer.id, proposal.aiPlayer.id);
 		ShowScreen(new ProposalScreen(proposal));
 	}
 
@@ -51,6 +60,7 @@ public partial class Diplomacy : CenterContainer {
 	}
 
 	public void ShowDealScreenForPlayer(ID humanPlayer, ID opponentPlayer, TradeOffer humanGives, TradeOffer humanWants) {
+		PlayMusic(humanPlayer, opponentPlayer);
 		ShowScreen(new DealScreen(humanPlayer, opponentPlayer, humanGives, humanWants));
 	}
 
@@ -65,6 +75,7 @@ public partial class Diplomacy : CenterContainer {
 			return;
 		}
 
+		PlayMusic(humanPlayer, opponentPlayer);
 		ShowScreen(new TalkScreen(humanPlayer, opponentPlayer, afterDeal, reply));
 	}
 
@@ -164,7 +175,7 @@ public partial class Diplomacy : CenterContainer {
 			initial.AddThemeColorOverride("font_color", new Color("fff5d8"));
 			paper.AddChild(initial);
 			var name = new Label {
-				Text = TrName(player.civilization.leader), AutowrapMode = TextServer.AutowrapMode.WordSmart,
+				Text = LeaderWithTitle(player.civilization), AutowrapMode = TextServer.AutowrapMode.WordSmart,
 				Position = new(8, 151), Size = new(184, 70), HorizontalAlignment = HorizontalAlignment.Center,
 			};
 			name.AddThemeFontSizeOverride("font_size", 19);

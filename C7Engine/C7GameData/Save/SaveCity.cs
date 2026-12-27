@@ -8,6 +8,7 @@ namespace C7GameData.Save {
 		public ID city;
 		public TileLocation tileWorked;
 		public bool resisting;
+		public bool woman;
 	}
 
 	public class SaveCityBuilding {
@@ -70,6 +71,7 @@ namespace C7GameData.Save {
 		public bool celebratingWeLoveTheKingDay;
 		public int turnsInCivilDisorder;
 		public int? lastConquestTurn;
+		public int? lastSaleTurn;
 		public int lastAirliftOutTurn = -1;
 		public int lastAirliftInTurn = -1;
 		public List<SaveCityResident> residents = new List<SaveCityResident>();
@@ -99,6 +101,7 @@ namespace C7GameData.Save {
 			celebratingWeLoveTheKingDay = city.celebratingWeLoveTheKingDay;
 			turnsInCivilDisorder = city.turnsInCivilDisorder;
 			lastConquestTurn = city.lastConquestTurn;
+			lastSaleTurn = city.lastSaleTurn;
 			lastAirliftOutTurn = city.lastAirliftOutTurn;
 			lastAirliftInTurn = city.lastAirliftInTurn;
 			residents = city.residents.ConvertAll(resident => {
@@ -108,6 +111,7 @@ namespace C7GameData.Save {
 					tileWorked = new TileLocation(resident.tileWorked),
 					citizenType = resident.citizenType.Id,
 					resisting = resident.isResisting,
+					woman = resident.woman,
 				};
 			});
 			buildings = city.constructed_buildings.ConvertAll(building => new SaveCityBuilding(building));
@@ -148,6 +152,7 @@ namespace C7GameData.Save {
 				turnsInCivilDisorder = turnsInCivilDisorder,
 				isInCivilDisorder = turnsInCivilDisorder > 0,
 				lastConquestTurn = lastConquestTurn,
+				lastSaleTurn = lastSaleTurn,
 				lastAirliftOutTurn = lastAirliftOutTurn,
 				lastAirliftInTurn = lastAirliftInTurn,
 				capital = capital,
@@ -171,6 +176,7 @@ namespace C7GameData.Save {
 							? Tile.NONE : gameMap.tileAt(resident.tileWorked.X, resident.tileWorked.Y),
 					city = city,
 					isResisting = resident.resisting,
+					woman = resident.woman,
 				};
 			});
 

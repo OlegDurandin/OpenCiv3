@@ -162,7 +162,7 @@ public partial class PlayerSetup : Control {
 			var button = new Civ3Checkbox { Text = Tr(name), ButtonPressed = enabled };
 			rulesContainer.AddChild(button);
 			button.FontSize = 13;
-			button.CustomMinimumSize = new Vector2(301, 20);
+			button.CustomMinimumSize = new Vector2(301, 18);
 			defaults.Add((button, defaultOn));
 			button.Toggled += state => {
 				apply(state);
@@ -186,6 +186,8 @@ public partial class PlayerSetup : Control {
 		Rule("Respawn AI Players", rules.RespawnAI, v => rules.RespawnAI = v);
 		Rule("Allow Wonder Victory", rules.AllowWonderVictory, v => rules.AllowWonderVictory = v, true);
 		Rule("Preserve Random Seed", rules.PreserveRandomSeed, v => rules.PreserveRandomSeed = v, true);
+		rulesContainer.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore });
+		Rule("Culturally Linked Starts", rules.CulturallyLinkedStart, v => rules.CulturallyLinkedStart = v);
 		// The two-column rules grid is full. Use the free space in its header.
 		bool fast = save.ScenarioSearchPath != null ? save.Rules.AcceleratedProduction == true : C7Settings.GetBoolOrDefault(C7Settings.Rules.SectionName, C7Settings.Rules.AcceleratedProduction, false);
 		save.Rules.AcceleratedProduction = fast;
@@ -258,7 +260,9 @@ public partial class PlayerSetup : Control {
 			container.AddChild(optionButton);
 
 			container.CustomMinimumSize = new Vector2(312 / columns, Math.Max(28, 312 / rows));
-			optionButton.CustomMinimumSize = new Vector2(columns == 1 ? 252 : 150, 24);
+			// A finger needs the whole row, or as much of it as there is.
+			float height = TouchUI.Enabled ? Math.Min(44, container.CustomMinimumSize.Y - 3) : 24;
+			optionButton.CustomMinimumSize = new Vector2(columns == 1 ? 252 : 150, height);
 
 			optionButton.AddItem(SelectedOpponent.NONE);
 			optionButton.AddItem(SelectedOpponent.RANDOM);
@@ -453,6 +457,12 @@ public partial class PlayerSetup : Control {
 				Position = new Vector2(461, y), Size = new Vector2(104, 20),
 				MouseDefaultCursorShape = CursorShape.PointingHand,
 			};
+			if (TouchUI.Enabled) {
+				// The painted plates are 37 apart: share the space between them.
+				button.Position -= new Vector2(8, 8);
+				button.Size = new Vector2(120, 36);
+				foreach (string state in new[] { "normal", "hover", "focus" }) button.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+			}
 			button.AddThemeStyleboxOverride("pressed", new StyleBoxEmpty());
 			button.AddThemeFontSizeOverride("font_size", 13);
 			button.Pressed += () => {
@@ -590,6 +600,7 @@ public partial class PlayerSetup : Control {
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.CityElimination, vcs.CityElimination.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.VictoryPointScoring, vcs.VictoryLocations.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.RespawnAIPlayers, vcs.RespawnAI.ToString());
+		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.CulturallyLinkedStart, vcs.CulturallyLinkedStart.ToString());
 		C7Settings.SetValue(C7Settings.Rules.SectionName, C7Settings.Rules.PreserveRandomSeed, vcs.PreserveRandomSeed.ToString());
 	}
 

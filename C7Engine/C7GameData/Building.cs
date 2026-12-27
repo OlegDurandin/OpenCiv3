@@ -106,6 +106,8 @@ namespace C7GameData {
 		// continent as the city with this building. Implemented in
 		// Player.GetNetContentFacesFromOtherCities.
 		public bool continentalMoodEffects;
+		// No stealth attack picks its target in this city, see MapUnit_Stealth.
+		public bool stealthAttackBarrier;
 		public StrengthBonus? combatDefenseBonus;
 
 		// Naval defense modifies garrison strength against ships. Bombard
@@ -262,6 +264,7 @@ namespace C7GameData {
 			reducesWarWeariness = building.flags.Contains(SaveBuilding.Flag.ReducesWarWeariness);
 			doublesSacrifice = building.flags.Contains(SaveBuilding.Flag.DoublesSacrifice);
 			continentalMoodEffects = building.flags.Contains(SaveBuilding.Flag.ContinentalMoodEffects);
+			stealthAttackBarrier = building.flags.Contains(SaveBuilding.Flag.StealthAttackBarrier);
 			providesVeteranGroundUnits = building.flags.Contains(SaveBuilding.Flag.VeteranGroundUnits);
 			providesVeteranSeaUnits = building.flags.Contains(SaveBuilding.Flag.VeteranSeaUnits);
 			providesVeteranAirUnits = building.flags.Contains(SaveBuilding.Flag.VeteranAirUnits);

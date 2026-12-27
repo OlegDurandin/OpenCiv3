@@ -453,13 +453,14 @@ public partial class CityScreen : Control {
 		}
 
 		foreach ((Building building, int commerce, int culture) in city.GetPerBuildingYields()) {
-			existingBuildings.AddChild(BuildBuildingRow(building, commerce, culture));
+			existingBuildings.AddChild(BuildBuildingRow(city, building, commerce, culture));
 		}
 	}
 
-	private HBoxContainer BuildBuildingRow(Building building, int commerce, int culture) {
+	private HBoxContainer BuildBuildingRow(City city, Building building, int commerce, int culture) {
 		HBoxContainer row = new();
 		row.AddThemeConstantOverride("separation", 4);
+		if (city.owner == mapView.game.controller) OfferSale(row, city, building);
 
 		TextureRect buildingIcon = new() {
 			Texture = TextureLoader.Load("building_icons.small", building, useCache: true),
@@ -504,6 +505,38 @@ public partial class CityScreen : Control {
 		return row;
 	}
 
+	// As in Civ3, a right click on a building offers to sell it; on a touch
+	// screen a tap does. Ours: saying why a building can't be sold.
+	private void OfferSale(HBoxContainer row, City city, Building building) {
+		row.TooltipText = TrFormat("Right-click to sell {0}", TrName(building.name));
+		row.MouseFilter = MouseFilterEnum.Pass;
+		if (TouchUI.Enabled) row.CustomMinimumSize = new Vector2(0, 46);
+		var tap = new ListTap();
+		row.GuiInput += input => {
+			if (input is InputEventMouseMotion drag) tap.Move(drag.GlobalPosition.X, drag.GlobalPosition.Y);
+			if (input is not InputEventMouseButton click) return;
+			bool sell;
+			if (click.ButtonIndex == MouseButton.Right) {
+				sell = click.Pressed;
+			} else if (!TouchUI.Enabled || click.ButtonIndex != MouseButton.Left) {
+				return;
+			} else if (click.Pressed) {
+				tap.Begin(click.GlobalPosition.X, click.GlobalPosition.Y, Time.GetTicksMsec());
+				return;
+			} else {
+				sell = tap.End(click.GlobalPosition.X, click.GlobalPosition.Y, Time.GetTicksMsec(), click.Canceled) != ListTap.Command.None;
+			}
+			if (!sell || !CanManageCity(city)) return;
+			CancelCityGesture();
+			mapView.game.OfferBuildingSale(city, building, () => EngineStorage.ReadGameData(game => {
+				if (lastInspectedCity != city || !Visible) return;
+				RenderExistingBuildings(city);
+				RenderCityStatus(game, city);
+				RefreshCity(game, city);
+			}));
+		};
+	}
+
 	private HBoxContainer BuildOverlappingIconGroup(string textureKey, int count, string tooltip) {
 		HBoxContainer group = new();
 		group.AddThemeConstantOverride("separation", count > 1 ? -8 : 0);
@@ -516,7 +549,7 @@ public partial class CityScreen : Control {
 				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
 				CustomMinimumSize = new Vector2(20, 20),
 				TooltipText = tooltip,
-				MouseFilter = MouseFilterEnum.Stop,
+				MouseFilter = MouseFilterEnum.Pass,
 			};
 			group.AddChild(icon);
 		}

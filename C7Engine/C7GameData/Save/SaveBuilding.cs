@@ -32,6 +32,7 @@ namespace C7GameData.Save {
 			ReducesWarWeariness,
 			DoublesSacrifice,
 			ContinentalMoodEffects,
+			StealthAttackBarrier,
 		}
 
 		// Flags that apply to wonders, both small and great. Kept separate from

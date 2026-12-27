@@ -37,6 +37,9 @@ public static class Installations {
 
 	public static bool BuildsRadarTower(this Terraform terraform) => terraform.Improvement?.key == Tile.TileOverlays.RADAR_TOWER;
 
+	public static bool BuildsFortification(this Terraform terraform) =>
+		terraform.Improvement is { } built && (built.key == Tile.TileOverlays.FORTRESS || built.upgradesFrom?.key == Tile.TileOverlays.FORTRESS);
+
 	public static bool BuildsInstallation(this Terraform terraform) => terraform.BuildsOutpost() || terraform.BuildsRadarTower();
 
 	// Where a worker of the player may build one, besides the terraform's own

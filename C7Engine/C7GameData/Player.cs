@@ -173,6 +173,10 @@ namespace C7GameData {
 		// Respawn).
 		public bool hasRespawned;
 
+		// What WorldNews last knew. Not saved: a loaded game takes stock anew.
+		internal HashSet<(ID rival, string wonder)> rivalWonders;
+		internal HashSet<Resource> knownSupplies;
+
 		// How many military great leaders this player has had, which picks the
 		// name of the next one.
 		public int greatLeadersCreated;
@@ -1174,6 +1178,7 @@ namespace C7GameData {
 			}
 
 			knownTechs.Add(tech.id);
+			WorldNews.OnTechLearned(this, tech);
 			if (tech.RevealsWorldMap) tileKnowledge.RevealWorld(gameData.map.tiles);
 			VictoryPoints.OnAdvance(gameData, this, tech);
 			// trigger callback for techs that enable improvements to redraw map

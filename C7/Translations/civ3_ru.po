@@ -5368,3 +5368,233 @@ msgstr "Дым-Обезьяна"
 
 msgid "Storm Sky"
 msgstr "Грозовое небо"
+
+# What the people call the ruler, and the titles of the leaders
+
+msgctxt "ruler title"
+msgid "Hey, you"
+msgstr "Эй, ты"
+
+msgctxt "ruler title"
+msgid "Chieftain"
+msgstr "Атаман"
+
+msgctxt "ruler title"
+msgid "Lord"
+msgstr "Господин"
+
+msgctxt "ruler title"
+msgid "Lady"
+msgstr "Госпожа"
+
+msgctxt "ruler title"
+msgid "Sovereign"
+msgstr "Владыка"
+
+msgctxt "ruler title"
+msgid "Mistress"
+msgstr "Владычица"
+
+msgctxt "ruler title"
+msgid "Master"
+msgstr "Хозяин"
+
+msgctxt "ruler title"
+msgid "Great One"
+msgstr "Великий"
+
+msgctxt "ruler title"
+msgid "Sire"
+msgstr "Сир"
+
+msgctxt "ruler title"
+msgid "Madam"
+msgstr "Мадам"
+
+msgctxt "ruler title"
+msgid "Your Majesty"
+msgstr "Ваше величество"
+
+msgctxt "ruler title"
+msgid "Your Royal Highness"
+msgstr "Царственный"
+
+msgctxt "ruler title"
+msgid "My Lord"
+msgstr "Милорд"
+
+msgctxt "ruler title"
+msgid "My Lady"
+msgstr "Миледи"
+
+msgctxt "ruler title"
+msgid "Comrade"
+msgstr "Товарищ"
+
+msgctxt "ruler title"
+msgid "Sir"
+msgstr "Сэр"
+
+msgctxt "ruler title"
+msgid "Prime Minister"
+msgstr "Премьер-министр"
+
+msgctxt "ruler title"
+msgid "President"
+msgstr "Президент"
+
+msgctxt "ruler title"
+msgid "Your Excellency"
+msgstr "Ваше превосходительство"
+
+msgctxt "ruler title"
+msgid "My Führer"
+msgstr "Мой фюрер"
+
+msgctxt "ruler title"
+msgid "Emperor"
+msgstr "Император"
+
+msgctxt "ruler title"
+msgid "Empress"
+msgstr "Императрица"
+
+msgctxt "ruler title"
+msgid "Baron"
+msgstr "Барон"
+
+msgctxt "ruler title"
+msgid "Baroness"
+msgstr "Баронесса"
+
+msgctxt "ruler title"
+msgid "Your Grace"
+msgstr "Ваша светлость"
+
+msgctxt "ruler title"
+msgid "Suzerain"
+msgstr "Сюзерен"
+
+msgctxt "title of Caesar"
+msgid "Emperor"
+msgstr "Император"
+
+msgctxt "title of Cleopatra"
+msgid "Queen"
+msgstr "Царица"
+
+msgctxt "title of Alexander"
+msgid "King"
+msgstr "Царь"
+
+msgctxt "title of Hammurabi"
+msgid "King"
+msgstr "Царь"
+
+msgctxt "title of Bismarck"
+msgid "Chancellor"
+msgstr "Канцлер"
+
+msgctxt "title of Catherine"
+msgid "Empress"
+msgstr "Императрица"
+
+msgctxt "title of Mao"
+msgid "Chairman"
+msgstr "Председатель"
+
+msgctxt "title of Lincoln"
+msgid "President"
+msgstr "Президент"
+
+msgctxt "title of Tokugawa"
+msgid "Shogun"
+msgstr "Сёгун"
+
+msgctxt "title of Joan d'Arc"
+msgid "Saint"
+msgstr "Святая"
+
+msgctxt "title of Gandhi"
+msgid "Mahatma"
+msgstr "Махатма"
+
+msgctxt "title of Xerxes"
+msgid "Emperor"
+msgstr "Император"
+
+msgctxt "title of Montezuma"
+msgid "Chief"
+msgstr "Вождь"
+
+msgctxt "title of Shaka"
+msgid "Chief"
+msgstr "Вождь"
+
+msgctxt "title of Hiawatha"
+msgid "Chief"
+msgstr "Вождь"
+
+msgctxt "title of Elizabeth"
+msgid "Queen"
+msgstr "Королева"
+
+msgctxt "title of Temujin"
+msgid "Great Khan"
+msgstr "Великий хан"
+
+msgctxt "title of Isabella"
+msgid "Queen"
+msgstr "Королева"
+
+msgctxt "title of Ragnar Lodbrok"
+msgid "King"
+msgstr "Король"
+
+msgctxt "title of Osman"
+msgid "Sultan"
+msgstr "Султан"
+
+msgctxt "title of Brennus"
+msgid "King"
+msgstr "Король"
+
+msgctxt "title of Abu Bakr"
+msgid "Caliph"
+msgstr "Халиф"
+
+msgctxt "title of Hannibal"
+msgid "General"
+msgstr "Генерал"
+
+msgctxt "title of Wang Kon"
+msgid "King"
+msgstr "Король"
+
+msgctxt "title of Gilgamesh"
+msgid "King"
+msgstr "Царь"
+
+msgctxt "title of Mursilis"
+msgid "King"
+msgstr "Царь"
+
+msgctxt "title of William"
+msgid "King"
+msgstr "Король"
+
+msgctxt "title of Henry"
+msgid "Prince"
+msgstr "Принц"
+
+msgctxt "title of Theodora"
+msgid "Empress"
+msgstr "Императрица"
+
+msgctxt "title of Pachacuti"
+msgid "Great Inca"
+msgstr "Великий Инка"
+
+msgctxt "title of Smoke-Jaguar"
+msgid "Holy Lord"
+msgstr "Священный царь"

@@ -64,6 +64,7 @@ namespace C7Engine {
 			public const string VictoryPointScoring = nameof(VictoryPointScoring);
 			public const string AcceleratedProduction = nameof(AcceleratedProduction);
 			public const string RespawnAIPlayers = nameof(RespawnAIPlayers);
+			public const string CulturallyLinkedStart = nameof(CulturallyLinkedStart);
 			public const string PreserveRandomSeed = nameof(PreserveRandomSeed);
 		}
 

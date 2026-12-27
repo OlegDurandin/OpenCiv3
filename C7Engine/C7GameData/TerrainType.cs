@@ -19,6 +19,8 @@ namespace C7GameData {
 		// Whether a worker may found a colony on it (the editor's "Allows
 		// Colonies"; see Colonies).
 		public bool allowColonies { get; set; }
+		// The editor's "Allows Forts", for fortresses and barricades.
+		public bool allowForts { get; set; } = true;
 		// The editor's "Allows Airfields", "Allows Outposts" and "Allows Radar
 		// Towers" (see Airfields and Installations).
 		public bool allowAirfields { get; set; } = true;
@@ -140,6 +142,7 @@ namespace C7GameData {
 				movementCost = civ3Terrain.MovementCost,
 				allowCities = civ3Terrain.AllowCities != 0,
 				allowColonies = civ3Terrain.AllowColonies != 0,
+				allowForts = civ3Terrain.AllowForts != 0,
 				allowAirfields = civ3Terrain.AllowAirfields != 0,
 				allowOutposts = civ3Terrain.AllowOutposts != 0,
 				allowRadarTowers = civ3Terrain.AllowRadarTowers != 0,

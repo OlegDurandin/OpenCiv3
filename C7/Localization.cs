@@ -88,6 +88,14 @@ public static class Localization {
 	/// </summary>
 	public static string TrName(string name) => Tr(name);
 
+	/// <summary>What the people call the player, as in "{0}, terrible news!"</summary>
+	public static string RulerTitleOf(Player player) =>
+		RulerTitle.For(player, System.Random.Shared) is { } title ? TrContext(title, "ruler title") : Tr("Sir");
+
+	/// <summary>A leader as they are announced: "Queen Elizabeth".</summary>
+	public static string LeaderWithTitle(Civilization civ) => string.IsNullOrEmpty(civ.leaderTitle) ? TrName(civ.leader)
+		: TrFormat("{0} {1}", TrContext(civ.leaderTitle, "title of " + civ.leader), TrName(civ.leader));
+
 	/// <summary>The civilization's people, as in "The {0} have been destroyed."</summary>
 	public static string TrNoun(Civilization civ) => TrContext(civ?.noun, NounContext);
 

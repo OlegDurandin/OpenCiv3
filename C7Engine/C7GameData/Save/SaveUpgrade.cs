@@ -25,7 +25,7 @@ public static class SaveUpgrade {
 	// Saves written from this revision on already have everything the
 	// ruleset has. Increase it when the ruleset gains something older saves
 	// should pick up.
-	public const int CurrentRevision = 20;
+	public const int CurrentRevision = 21;
 
 	// The revisions that brought the space race, the cultural victory and
 	// the wonder victory. New games could not allow them before, so older
@@ -40,6 +40,10 @@ public static class SaveUpgrade {
 
 	// What each civilization's AI builds often.
 	private const int BuildPreferencesRevision = 20;
+
+	// Terrain without fortresses, shields recovered from buildings sold, and
+	// the titles of rulers.
+	private const int TitlesRevision = 21;
 
 	// Lists of rule definitions. Civilizations are left out on purpose: their
 	// name lists are used up during play.
@@ -100,6 +104,7 @@ public static class SaveUpgrade {
 			}
 			changed |= AddDiseaseRevision(copy, ruleset);
 			changed |= AddBuildPreferences(copy, ruleset);
+			changed |= AddTitlesRevision(copy, ruleset);
 			if (!changed) return save;
 			copy.Codex = save.Codex;
 			copy.pediaIcons = save.pediaIcons;
@@ -148,6 +153,7 @@ public static class SaveUpgrade {
 		upgraded.pediaIcons = save.pediaIcons;
 		if (save.RulesetRevision < DiseaseRevision && AddDiseaseRevision(upgraded, ruleset)) ++changes;
 		if (save.RulesetRevision < BuildPreferencesRevision && AddBuildPreferences(upgraded, ruleset)) ++changes;
+		if (save.RulesetRevision < TitlesRevision && AddTitlesRevision(upgraded, ruleset)) ++changes;
 		upgraded.RulesetRevision = CurrentRevision;
 		log.Information("Upgraded a save from ruleset revision {From} to {To}: {Changes} rule fields updated",
 			save.RulesetRevision, CurrentRevision, changes);
@@ -197,6 +203,33 @@ public static class SaveUpgrade {
 			var source = ruleset.Civilizations.Find(c => c.civilopediaEntry == civ.civilopediaEntry && c.name == civ.name);
 			if (source == null || source.buildOften.Count == 0) continue;
 			civ.buildOften.UnionWith(source.buildOften);
+			changed = true;
+		}
+		return changed;
+	}
+
+	private static bool AddTitlesRevision(SaveGame save, SaveGame ruleset) {
+		bool changed = false;
+		foreach (var terrain in save.TerrainTypes.Where(t => t.allowForts)) {
+			if (ruleset.TerrainTypes.Find(t => t.Key == terrain.Key)?.allowForts != false) continue;
+			terrain.allowForts = false;
+			changed = true;
+		}
+		foreach (var tech in save.Techs) {
+			if (ruleset.Techs.Any(t => t.id == tech.id && t.CivilopediaEntry == tech.CivilopediaEntry
+					&& t.flags.Contains(SaveTech.Flag.EnablesRecycling)))
+				changed |= tech.flags.Add(SaveTech.Flag.EnablesRecycling);
+		}
+		foreach (var government in save.Governments.Where(g => g.rulerTitles.Count == 0)) {
+			var source = ruleset.Governments.Find(g => g.civilopediaEntry == government.civilopediaEntry);
+			if (source == null || source.rulerTitles.Count == 0) continue;
+			government.rulerTitles.AddRange(source.rulerTitles);
+			changed = true;
+		}
+		foreach (var civ in save.Civilizations.Where(c => c.leaderTitle == null)) {
+			var source = ruleset.Civilizations.Find(c => c.civilopediaEntry == civ.civilopediaEntry && c.leader == civ.leader);
+			if (source?.leaderTitle == null) continue;
+			civ.leaderTitle = source.leaderTitle;
 			changed = true;
 		}
 		return changed;

@@ -71,6 +71,7 @@ public partial class Preferences : Control {
 		detailedUniqueUnits.ButtonPressed = PreferencesSettings.GetDetailedUniqueUnits();
 		detailedUniqueUnits.Toggled += PreferencesSettings.SetDetailedUniqueUnits;
 
+		SetupSwitches();
 		SetupAutosave();
 		SetupLanguageSelector();
 		if (TouchUI.Enabled) SetupBatterySaver();
@@ -94,6 +95,40 @@ public partial class Preferences : Control {
 		close.Pressed += HidePreferences;
 	}
 
+	// The rest of Civ3's switches, in the free columns.
+	private void SetupSwitches() {
+		var game = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
+		game.AddThemeConstantOverride("separation", TouchUI.Enabled ? 0 : 8);
+		promptForResearch.GetParent().GetParent().AddChild(game);
+		void Add(Control parent, string text, PreferencesSettings.Switch setting) {
+			var toggle = new Civ3Checkbox { Text = text, FontSize = 11 };
+			parent.AddChild(toggle);
+			toggle.CustomMinimumSize = new Vector2(260, TouchUI.Enabled ? 40 : 18);
+			toggle.ButtonPressed = setting.Value;
+			toggle.Toggled += on => setting.Value = on;
+		}
+		Add(game, "Always wait at end of turn", PreferencesSettings.WaitAtEndOfTurn);
+		Add(game, "Show wonder initiation messages", PreferencesSettings.WonderStarts);
+		Add(game, "Warn about civil disorder", PreferencesSettings.DisorderWarnings);
+		// The names are too long for three columns.
+		var units = advancedUnitButtons.GetParent<GridContainer>();
+		units.Columns = 2;
+		units.AddThemeConstantOverride("h_separation", 60);
+		if (TouchUI.Enabled) {
+			units.AddThemeConstantOverride("v_separation", 0);
+			advancedUnitButtons.CustomMinimumSize = detailedUniqueUnits.CustomMinimumSize = new Vector2(212, 40);
+			foreach (var row in new[] { masterVolumeRow, musicVolumeRow, sfxVolumeRow, uiVolumeRow, ambienceVolumeRow })
+				row.CustomMinimumSize = new Vector2(0, 34);
+			languageSelector.CustomMinimumSize = new Vector2(160, 44);
+		}
+		Add(units, "Keep building the same units", PreferencesSettings.RepeatUnits);
+		Add(units, "Animate battles", PreferencesSettings.AnimateBattles);
+		Add(units, "Animate our moves", PreferencesSettings.AnimateMoves);
+		Add(units, "Animate our automated moves", PreferencesSettings.AnimateAutomated);
+		Add(units, "Animate moves of friends", PreferencesSettings.AnimateFriends);
+		Add(units, "Animate moves of enemies", PreferencesSettings.AnimateEnemies);
+	}
+
 	private void SetupBatterySaver() {
 		var toggle = new Civ3Checkbox {
 			Name = "BatterySaver",
@@ -112,11 +147,6 @@ public partial class Preferences : Control {
 		deviceInfo.AddThemeFontSizeOverride("font_size", 14);
 		deviceInfo.AddThemeColorOverride("font_color", new Color("36280f"));
 		grid.AddChild(deviceInfo);
-		var fast = new Civ3Checkbox { Name = "FastMoves", Text = "Skip AI movement animations" };
-		advancedUnitButtons.GetParent().AddChild(fast);
-		fast.CustomMinimumSize = new Vector2(260, 44);
-		fast.ButtonPressed = PreferencesSettings.GetFastMoves();
-		fast.Toggled += PreferencesSettings.SetFastMoves;
 		VisibilityChanged += RefreshDeviceInfo;
 		RefreshDeviceInfo();
 	}

@@ -66,6 +66,25 @@ audio.music = {
   },
 }
 
+-- The music of talks with a leader. Civ3 has no late track for the
+-- Mediterranean cultures and calls the late European one "Eu".
+local DIPLOMACY = SOUNDS .. "Diplomusic/Dip"
+local function talks(early, late, late_peace)
+  return {
+    early_peace = DIPLOMACY .. early .. "EarlyPeace.mp3",
+    early_war = DIPLOMACY .. early .. "EarlyWar.mp3",
+    late_peace = DIPLOMACY .. late .. (late_peace or "LatePeace.mp3"),
+    late_war = DIPLOMACY .. late .. "LateWar.mp3",
+  }
+end
+audio.diplomacy = {
+  American = talks("NA", "NA"),
+  European = talks("EC", "Eu"),
+  Mediterranean = talks("GR", "Eu"),
+  ["Mid East"] = talks("ME", "ME"),
+  Asian = talks("AS", "AS", "LatePeace-2.mp3"),
+}
+
 audio.popups = {
   advisor = SOUNDS .. "PopupAdvisor.wav",
   console = SOUNDS .. "PopupConsole.wav",

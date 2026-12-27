@@ -297,7 +297,17 @@ public partial class InteractablePopUpController : Control {
 		this.confirm.Show();
 	}
 
+	// The little circle and cross are under 20 points: on a touch screen they
+	// get a finger-sized button around them, the drawing grows with it.
+	private static void MakeTouchable(TextureButton button) {
+		if (!TouchUI.Enabled) return;
+		button.CustomMinimumSize = new(48, 48);
+		button.IgnoreTextureSize = true;
+		button.StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered;
+	}
+
 	private void SetUpConfirmButton() {
+		MakeTouchable(this.confirm);
 		ImageTexture circleTexture= TextureLoader.Load("ui.confirm.normal");
 		ImageTexture circleHover = TextureLoader.Load("ui.confirm.hover");
 		ImageTexture circlePressed = TextureLoader.Load("ui.confirm.pressed");
@@ -332,6 +342,7 @@ public partial class InteractablePopUpController : Control {
 	}
 
 	private void SetUpCancelButton() {
+		MakeTouchable(this.cancel);
 		ImageTexture xTexture = TextureLoader.Load("ui.cancel.normal");
 		ImageTexture xHover = TextureLoader.Load("ui.cancel.hover");
 		ImageTexture xPressed = TextureLoader.Load("ui.cancel.pressed");

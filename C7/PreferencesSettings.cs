@@ -26,15 +26,32 @@ public static class PreferencesSettings {
 	public const string DetailedUniqueUnits = nameof(DetailedUniqueUnits);
 	public const bool DefaultDetailedUniqueUnits = true;
 	private const string BatterySaver = "IPadBatterySaver";
-	private const string FastMoves = "IPadFastMoves";
-	public static bool GetFastMoves() => C7Settings.GetBoolOrDefault(SectionName, FastMoves, false);
-
-	public static void SetFastMoves(bool value) {
-		C7Settings.SetBool(SectionName, FastMoves, value);
-		C7Settings.SaveSettings();
-	}
+	// The iPad once had a single switch for the moves of all the others.
+	private static readonly bool showOthers = !C7Settings.GetBoolOrDefault(SectionName, "IPadFastMoves", false);
 	public const string Language = nameof(Language);
 	public const string DefaultLanguage = Localization.SystemLanguage;
+
+	/// <summary>A switch of Civ3's Preferences screen.</summary>
+	public class Switch(string key, bool byDefault) {
+		public bool Value {
+			get => C7Settings.GetBoolOrDefault(SectionName, key, byDefault);
+			set {
+				C7Settings.SetBool(SectionName, key, value);
+				C7Settings.SaveSettings();
+			}
+		}
+	}
+
+	// All as Civ3 has them. Without the wait, a turn with nothing left to move ends by itself.
+	public static readonly Switch WaitAtEndOfTurn = new(nameof(WaitAtEndOfTurn), true);
+	public static readonly Switch WonderStarts = new(nameof(WonderStarts), true);
+	public static readonly Switch DisorderWarnings = new(nameof(DisorderWarnings), true);
+	public static readonly Switch AnimateBattles = new(nameof(AnimateBattles), true);
+	public static readonly Switch AnimateMoves = new(nameof(AnimateMoves), true);
+	public static readonly Switch AnimateAutomated = new(nameof(AnimateAutomated), true);
+	public static readonly Switch AnimateFriends = new(nameof(AnimateFriends), showOthers);
+	public static readonly Switch AnimateEnemies = new(nameof(AnimateEnemies), showOthers);
+	public static readonly Switch RepeatUnits = new(nameof(RepeatUnits), false);
 
 	public static bool GetBatterySaver() => C7Settings.GetBoolOrDefault(SectionName, BatterySaver, true);
 

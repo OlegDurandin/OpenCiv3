@@ -439,6 +439,16 @@ namespace C7Engine {
 		public readonly Building building = wonder;
 	}
 
+	// A rival is at work on a great wonder: its own type, since the player can
+	// switch these off.
+	public class MsgWonderStarted(ID receiver, string message, Tile location) : MsgShowTemporaryPopup(receiver, message, location);
+
+	// The time limit is near (see WorldNews).
+	public class MsgFinalYears(ID controllerId, int turnsLeft) : MessageToUI {
+		public readonly ID controllerId = controllerId;
+		public readonly int turnsLeft = turnsLeft;
+	}
+
 	public class MsgShowTemporaryPopup : MessageToUI {
 		public ID controllerId;
 		public string message;

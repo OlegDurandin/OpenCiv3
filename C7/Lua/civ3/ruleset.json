@@ -10,6 +10,7 @@
       "movementCost": 1,
       "allowCities": true,
       "allowColonies": true,
+      "allowForts": true,
       "allowAirfields": true,
       "allowOutposts": true,
       "allowRadarTowers": true,
@@ -35,6 +36,7 @@
       "movementCost": 1,
       "allowCities": true,
       "allowColonies": true,
+      "allowForts": true,
       "allowAirfields": true,
       "allowOutposts": true,
       "allowRadarTowers": true,
@@ -63,6 +65,7 @@
       "movementCost": 1,
       "allowCities": true,
       "allowColonies": true,
+      "allowForts": true,
       "allowAirfields": true,
       "allowOutposts": true,
       "allowRadarTowers": true,
@@ -90,6 +93,7 @@
       "movementCost": 1,
       "allowCities": true,
       "allowColonies": true,
+      "allowForts": true,
       "allowAirfields": true,
       "allowOutposts": true,
       "allowRadarTowers": true,
@@ -118,6 +122,7 @@
       "movementCost": 1,
       "allowCities": true,
       "allowColonies": true,
+      "allowForts": true,
       "allowAirfields": true,
       "allowOutposts": true,
       "allowRadarTowers": true,
@@ -140,6 +145,7 @@
       "movementCost": 2,
       "allowCities": true,
       "allowColonies": true,
+      "allowForts": true,
       "allowAirfields": true,
       "allowOutposts": true,
       "allowRadarTowers": true,
@@ -171,6 +177,7 @@
       "movementCost": 3,
       "allowCities": false,
       "allowColonies": true,
+      "allowForts": true,
       "allowAirfields": true,
       "allowOutposts": true,
       "allowRadarTowers": true,
@@ -204,6 +211,7 @@
       "movementCost": 2,
       "allowCities": true,
       "allowColonies": true,
+      "allowForts": true,
       "allowAirfields": true,
       "allowOutposts": true,
       "allowRadarTowers": true,
@@ -241,6 +249,7 @@
       "movementCost": 3,
       "allowCities": true,
       "allowColonies": true,
+      "allowForts": true,
       "allowAirfields": true,
       "allowOutposts": true,
       "allowRadarTowers": true,
@@ -281,6 +290,7 @@
       "movementCost": 2,
       "allowCities": false,
       "allowColonies": false,
+      "allowForts": false,
       "allowAirfields": false,
       "allowOutposts": true,
       "allowRadarTowers": false,
@@ -316,6 +326,7 @@
       "movementCost": 3,
       "allowCities": false,
       "allowColonies": false,
+      "allowForts": false,
       "allowAirfields": false,
       "allowOutposts": false,
       "allowRadarTowers": false,
@@ -341,6 +352,7 @@
       "movementCost": 1,
       "allowCities": false,
       "allowColonies": false,
+      "allowForts": false,
       "allowAirfields": false,
       "allowOutposts": false,
       "allowRadarTowers": false,
@@ -363,6 +375,7 @@
       "movementCost": 1,
       "allowCities": false,
       "allowColonies": false,
+      "allowForts": false,
       "allowAirfields": false,
       "allowOutposts": false,
       "allowRadarTowers": false,
@@ -386,6 +399,7 @@
       "movementCost": 1,
       "allowCities": false,
       "allowColonies": false,
+      "allowForts": false,
       "allowAirfields": false,
       "allowOutposts": false,
       "allowRadarTowers": false,
@@ -10862,6 +10876,7 @@
       "noun": "Romans",
       "adjective": "Roman",
       "leader": "Caesar",
+      "leaderTitle": "Emperor",
       "primaryColorIndex": 1,
       "secondaryColorIndex": 1,
       "leaderGender": "male",
@@ -10954,6 +10969,7 @@
       "noun": "Egyptians",
       "adjective": "Egyptian",
       "leader": "Cleopatra",
+      "leaderTitle": "Queen",
       "primaryColorIndex": 3,
       "secondaryColorIndex": 3,
       "leaderGender": "female",
@@ -11031,6 +11047,7 @@
       "noun": "Greeks",
       "adjective": "Greek",
       "leader": "Alexander",
+      "leaderTitle": "King",
       "primaryColorIndex": 10,
       "secondaryColorIndex": 10,
       "leaderGender": "male",
@@ -11110,6 +11127,7 @@
       "noun": "Babylonians",
       "adjective": "Babylonian",
       "leader": "Hammurabi",
+      "leaderTitle": "King",
       "primaryColorIndex": 1,
       "secondaryColorIndex": 13,
       "leaderGender": "male",
@@ -11183,6 +11201,7 @@
       "noun": "Germans",
       "adjective": "German",
       "leader": "Bismarck",
+      "leaderTitle": "Chancellor",
       "primaryColorIndex": 6,
       "secondaryColorIndex": 6,
       "leaderGender": "male",
@@ -11251,6 +11270,7 @@
       "noun": "Russians",
       "adjective": "Russian",
       "leader": "Catherine",
+      "leaderTitle": "Empress",
       "primaryColorIndex": 9,
       "secondaryColorIndex": 9,
       "leaderGender": "female",
@@ -11337,6 +11357,7 @@
       "noun": "Chinese",
       "adjective": "Chinese",
       "leader": "Mao",
+      "leaderTitle": "Chairman",
       "primaryColorIndex": 5,
       "secondaryColorIndex": 15,
       "leaderGender": "male",
@@ -11403,6 +11424,7 @@
       "noun": "Americans",
       "adjective": "American",
       "leader": "Lincoln",
+      "leaderTitle": "President",
       "primaryColorIndex": 5,
       "secondaryColorIndex": 5,
       "leaderGender": "male",
@@ -11494,6 +11516,7 @@
       "noun": "Japanese",
       "adjective": "Japanese",
       "leader": "Tokugawa",
+      "leaderTitle": "Shogun",
       "primaryColorIndex": 4,
       "secondaryColorIndex": 11,
       "leaderGender": "male",
@@ -11561,6 +11584,7 @@
       "noun": "French",
       "adjective": "French",
       "leader": "Joan d'Arc",
+      "leaderTitle": "Saint",
       "primaryColorIndex": 7,
       "secondaryColorIndex": 7,
       "leaderGender": "female",
@@ -11627,6 +11651,7 @@
       "noun": "Indians",
       "adjective": "Indian",
       "leader": "Gandhi",
+      "leaderTitle": "Mahatma",
       "primaryColorIndex": 8,
       "secondaryColorIndex": 12,
       "leaderGender": "male",
@@ -11695,6 +11720,7 @@
       "noun": "Persians",
       "adjective": "Persian",
       "leader": "Xerxes",
+      "leaderTitle": "Emperor",
       "primaryColorIndex": 10,
       "secondaryColorIndex": 14,
       "leaderGender": "male",
@@ -11769,6 +11795,7 @@
       "noun": "Aztecs",
       "adjective": "Aztec",
       "leader": "Montezuma",
+      "leaderTitle": "Chief",
       "primaryColorIndex": 4,
       "secondaryColorIndex": 4,
       "leaderGender": "male",
@@ -11852,6 +11879,7 @@
       "noun": "Zulu",
       "adjective": "Zulu",
       "leader": "Shaka",
+      "leaderTitle": "Chief",
       "primaryColorIndex": 3,
       "secondaryColorIndex": 16,
       "leaderGender": "male",
@@ -11911,6 +11939,7 @@
       "noun": "Iroquois",
       "adjective": "Iroquois",
       "leader": "Hiawatha",
+      "leaderTitle": "Chief",
       "primaryColorIndex": 8,
       "secondaryColorIndex": 8,
       "leaderGender": "male",
@@ -11984,6 +12013,7 @@
       "noun": "English",
       "adjective": "English",
       "leader": "Elizabeth",
+      "leaderTitle": "Queen",
       "primaryColorIndex": 2,
       "secondaryColorIndex": 2,
       "leaderGender": "female",
@@ -12061,6 +12091,7 @@
       "noun": "Mongols",
       "adjective": "Mongol",
       "leader": "Temujin",
+      "leaderTitle": "Great Khan",
       "primaryColorIndex": 3,
       "secondaryColorIndex": 26,
       "leaderGender": "male",
@@ -12136,6 +12167,7 @@
       "noun": "Spanish",
       "adjective": "Spanish",
       "leader": "Isabella",
+      "leaderTitle": "Queen",
       "primaryColorIndex": 5,
       "secondaryColorIndex": 20,
       "leaderGender": "female",
@@ -12212,6 +12244,7 @@
       "noun": "Vikings",
       "adjective": "Viking",
       "leader": "Ragnar Lodbrok",
+      "leaderTitle": "King",
       "primaryColorIndex": 8,
       "secondaryColorIndex": 31,
       "leaderGender": "male",
@@ -12291,6 +12324,7 @@
       "noun": "Ottomans",
       "adjective": "Ottoman",
       "leader": "Osman",
+      "leaderTitle": "Sultan",
       "primaryColorIndex": 2,
       "secondaryColorIndex": 18,
       "leaderGender": "male",
@@ -12367,6 +12401,7 @@
       "noun": "Celts",
       "adjective": "Celtic",
       "leader": "Brennus",
+      "leaderTitle": "King",
       "primaryColorIndex": 4,
       "secondaryColorIndex": 25,
       "leaderGender": "male",
@@ -12442,6 +12477,7 @@
       "noun": "Arabs",
       "adjective": "Arabic",
       "leader": "Abu Bakr",
+      "leaderTitle": "Caliph",
       "primaryColorIndex": 7,
       "secondaryColorIndex": 30,
       "leaderGender": "male",
@@ -12514,6 +12550,7 @@
       "noun": "Carthaginians",
       "adjective": "Carthaginian",
       "leader": "Hannibal",
+      "leaderTitle": "General",
       "primaryColorIndex": 9,
       "secondaryColorIndex": 11,
       "leaderGender": "male",
@@ -12589,6 +12626,7 @@
       "noun": "Koreans",
       "adjective": "Korean",
       "leader": "Wang Kon",
+      "leaderTitle": "King",
       "primaryColorIndex": 6,
       "secondaryColorIndex": 19,
       "leaderGender": "male",
@@ -12662,6 +12700,7 @@
       "noun": "Sumerians",
       "adjective": "Sumerian",
       "leader": "Gilgamesh",
+      "leaderTitle": "King",
       "primaryColorIndex": 5,
       "secondaryColorIndex": 20,
       "leaderGender": "male",
@@ -12733,6 +12772,7 @@
       "noun": "Hittites",
       "adjective": "Hittite",
       "leader": "Mursilis",
+      "leaderTitle": "King",
       "primaryColorIndex": 14,
       "secondaryColorIndex": 27,
       "leaderGender": "male",
@@ -12803,6 +12843,7 @@
       "noun": "Dutch",
       "adjective": "Dutch",
       "leader": "William",
+      "leaderTitle": "King",
       "primaryColorIndex": 2,
       "secondaryColorIndex": 18,
       "leaderGender": "male",
@@ -12874,6 +12915,7 @@
       "noun": "Portuguese",
       "adjective": "Portuguese",
       "leader": "Henry",
+      "leaderTitle": "Prince",
       "primaryColorIndex": 8,
       "secondaryColorIndex": 17,
       "leaderGender": "male",
@@ -12958,6 +13000,7 @@
       "noun": "Byzantines",
       "adjective": "Byzantine",
       "leader": "Theodora",
+      "leaderTitle": "Empress",
       "primaryColorIndex": 11,
       "secondaryColorIndex": 1,
       "leaderGender": "female",
@@ -13030,6 +13073,7 @@
       "noun": "Inca",
       "adjective": "Incan",
       "leader": "Pachacuti",
+      "leaderTitle": "Great Inca",
       "primaryColorIndex": 7,
       "secondaryColorIndex": 8,
       "leaderGender": "male",
@@ -13103,6 +13147,7 @@
       "noun": "Maya",
       "adjective": "Mayan",
       "leader": "Smoke-Jaguar",
+      "leaderTitle": "Holy Lord",
       "primaryColorIndex": 6,
       "secondaryColorIndex": 5,
       "leaderGender": "male",
@@ -14328,6 +14373,9 @@
       "y": 153,
       "prerequisites": [
         "tech-73"
+      ],
+      "flags": [
+        "enablesRecycling"
       ]
     },
     {
@@ -14833,7 +14881,15 @@
       "freeUnitsPerTown": 0,
       "freeUnitsPerCity": 0,
       "freeUnitsPerMetropolis": 0,
-      "unitCost": 1
+      "unitCost": 1,
+      "rulerTitles": [
+        {
+          "male": "Hey, you"
+        },
+        {
+          "male": "Chieftain"
+        }
+      ]
     },
     {
       "hasTilePenalty": true,
@@ -14869,7 +14925,24 @@
       "freeUnitsPerTown": 4,
       "freeUnitsPerCity": 4,
       "freeUnitsPerMetropolis": 4,
-      "unitCost": 1
+      "unitCost": 1,
+      "rulerTitles": [
+        {
+          "male": "Lord",
+          "female": "Lady"
+        },
+        {
+          "male": "Sovereign",
+          "female": "Mistress"
+        },
+        {
+          "male": "Master",
+          "female": "Mistress"
+        },
+        {
+          "male": "Great One"
+        }
+      ]
     },
     {
       "hasTilePenalty": false,
@@ -14906,7 +14979,23 @@
       "freeUnitsPerTown": 2,
       "freeUnitsPerCity": 4,
       "freeUnitsPerMetropolis": 8,
-      "unitCost": 1
+      "unitCost": 1,
+      "rulerTitles": [
+        {
+          "male": "Sire",
+          "female": "Madam"
+        },
+        {
+          "male": "Your Majesty"
+        },
+        {
+          "male": "Your Royal Highness"
+        },
+        {
+          "male": "My Lord",
+          "female": "My Lady"
+        }
+      ]
     },
     {
       "hasTilePenalty": false,
@@ -14943,7 +15032,12 @@
       "freeUnitsPerTown": 6,
       "freeUnitsPerCity": 6,
       "freeUnitsPerMetropolis": 6,
-      "unitCost": 1
+      "unitCost": 1,
+      "rulerTitles": [
+        {
+          "male": "Comrade"
+        }
+      ]
     },
     {
       "hasTilePenalty": false,
@@ -14981,7 +15075,16 @@
       "freeUnitsPerTown": 1,
       "freeUnitsPerCity": 3,
       "freeUnitsPerMetropolis": 4,
-      "unitCost": 2
+      "unitCost": 2,
+      "rulerTitles": [
+        {
+          "male": "Sir",
+          "female": "Madam"
+        },
+        {
+          "male": "Prime Minister"
+        }
+      ]
     },
     {
       "hasTilePenalty": false,
@@ -15019,7 +15122,19 @@
       "freeUnitsPerTown": 0,
       "freeUnitsPerCity": 0,
       "freeUnitsPerMetropolis": 0,
-      "unitCost": 1
+      "unitCost": 1,
+      "rulerTitles": [
+        {
+          "male": "Sir",
+          "female": "Madam"
+        },
+        {
+          "male": "President"
+        },
+        {
+          "male": "Your Excellency"
+        }
+      ]
     },
     {
       "hasTilePenalty": false,
@@ -15057,7 +15172,16 @@
       "freeUnitsPerTown": 4,
       "freeUnitsPerCity": 7,
       "freeUnitsPerMetropolis": 10,
-      "unitCost": 1
+      "unitCost": 1,
+      "rulerTitles": [
+        {
+          "male": "My Führer"
+        },
+        {
+          "male": "Emperor",
+          "female": "Empress"
+        }
+      ]
     },
     {
       "hasTilePenalty": false,
@@ -15096,7 +15220,19 @@
       "freeUnitsPerTown": 5,
       "freeUnitsPerCity": 2,
       "freeUnitsPerMetropolis": 1,
-      "unitCost": 3
+      "unitCost": 3,
+      "rulerTitles": [
+        {
+          "male": "Baron",
+          "female": "Baroness"
+        },
+        {
+          "male": "Your Grace"
+        },
+        {
+          "male": "Suzerain"
+        }
+      ]
     }
   ],
   "difficulties": [

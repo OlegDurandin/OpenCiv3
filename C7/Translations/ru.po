@@ -218,8 +218,8 @@ msgid "Science Advisor"
 msgstr "Научный советник"
 
 #: res://Game_EmitMessages.cs
-msgid "Sir, out Prophets need guidance. What shall we research?"
-msgstr "Повелитель, нашим мудрецам нужны указания. Что нам исследовать?"
+msgid "{0}, our wise men need guidance. What shall we research?"
+msgstr "{0}, нашим мудрецам нужны указания. Что нам исследовать?"
 
 #: res://Game_EmitMessages.cs
 #: res://UIElements/Popups/ConfirmationPopup.cs
@@ -335,11 +335,11 @@ msgstr ""
 
 #: res://Game_EmitMessages.cs
 msgid ""
-"Terrible news, Sir!\n"
+"Terrible news, {3}!\n"
 "The evil {0} have stolen [i]{1} gold[/i] from {2} and burned it to the ground!\n"
 "They should pay dearly for this atrocity!"
 msgstr ""
-"Ужасные новости, повелитель!\n"
+"{3}, ужасные новости!\n"
 "Коварный {0} враг похитил [i]{1} зол.[/i] из города {2} и сжег его дотла!\n"
 "Они дорого заплатят за это злодеяние!"
 
@@ -358,10 +358,10 @@ msgstr "Нет. Вы правы, пожалуй, стоит еще подума�
 
 #: res://Game_EmitMessages.cs
 msgid ""
-"Sir, this will cause war with the {0} people.\n"
+"{1}, this will cause war with the {0} people.\n"
 "Are you sure?"
 msgstr ""
-"Повелитель, это приведет к войне: {0} народ станет нашим врагом.\n"
+"{1}, это приведет к войне: {0} народ станет нашим врагом.\n"
 "Вы уверены?"
 
 #: res://Game_EmitMessages.cs
@@ -421,11 +421,11 @@ msgstr "Выберите транспорт для юнита «{0}»."
 
 #: res://Game_EmitMessages.cs
 msgid ""
-"Sir! We are already undergoing a revolt..!\n"
+"{0}! We are already undergoing a revolt..!\n"
 "\n"
 "Did you take your medication?"
 msgstr ""
-"Повелитель! У нас уже идет революция!\n"
+"{0}! У нас уже идет революция!\n"
 "\n"
 "Вы не забыли принять лекарство?"
 
@@ -655,9 +655,6 @@ msgstr "НАСТРОЙКИ"
 #: res://UIElements/Preferences.cs
 msgid "Battery saver (30 FPS)"
 msgstr "Экономия заряда (30 кадр/с)"
-
-msgid "Skip AI movement animations"
-msgstr "Пропускать движения соперников"
 
 msgid "Stop exploring · {0}"
 msgstr "Остановить разведку · {0}"
@@ -2339,11 +2336,11 @@ msgstr "Золотой век ({0}) – "
 
 #: res://Game_EmitMessages.cs
 msgid ""
-"Terrible news, Sir!\n"
+"Terrible news, {3}!\n"
 "The evil {0} have captured {1} and stole [i]{2} gold[/i] from its vaults!\n"
 "They should pay dearly for this atrocity!"
 msgstr ""
-"Ужасные новости, господин!\n"
+"{3}, ужасные новости!\n"
 "Подлый {0} враг захватил город {1} и похитил из его казны [i]{2} зол.[/i]!\n"
 "Они дорого заплатят за это злодеяние!"
 
@@ -5118,3 +5115,90 @@ msgstr "Беспорядки в городе {0} усиливаются! Все 
 
 msgid "The people have overthrown our government ({0}). The country is in anarchy!"
 msgstr "Народ сверг существующий строй ({0}). Страна погрузилась в пучину анархии!"
+
+msgid "Sir"
+msgstr "Повелитель"
+
+msgid "{0} {1}"
+msgstr "{0} {1}"
+
+msgid "Right-click to sell {0}"
+msgstr "Правый щелчок — продать: {0}"
+
+msgid "Only what the city built itself can be sold, not what a wonder provides."
+msgstr "Продать можно только то, что построено в самом городе, а не получено благодаря чуду света."
+
+msgid "{0} can't be sold."
+msgstr "Этот объект нельзя продать: {0}."
+
+msgid "{0} can't be sold while another building depends on it."
+msgstr "Этот объект нельзя продать, пока от него зависит другая постройка: {0}."
+
+msgid "This city has already sold a building this turn."
+msgstr "На этом ходу в городе уже продали одну постройку."
+
+msgid "Sell this building for {0} gold and {1} shields?"
+msgstr "Продать этот объект за {0} ед. золота и {1} ед. продукции?"
+
+msgid "Sell this building for {0} gold?"
+msgstr "Продать этот объект за {0} ед. золота?"
+
+msgid "Of course!"
+msgstr "Разумеется!"
+
+msgid "No, I need to think about it."
+msgstr "Нет, мне надо еще подумать."
+
+msgid "The {0} are building {1}."
+msgstr "{0} строят чудо {1}."
+
+msgid "We have lost our supply of {0}!"
+msgstr "Мы потеряли ресурс «{0}»!"
+
+msgid "Rumor has it that {0}, a city of the {1}, has completed {2}!"
+msgstr "По слухам, в городе {0} ({1}) построено чудо света: {2}!"
+
+msgid "The discovery of {0} makes {1} obsolete."
+msgstr "{1} устаревает с появлением технологии «{0}»."
+
+msgid "The end of the game"
+msgstr "Конец игры"
+
+msgid "This is the last turn of your reign! The game ends in {0}."
+msgstr "Год вашей отставки! Игра окончится в {0}."
+
+msgid "{0} turn is left: the game ends in {1}."
+msgid_plural "{0} turns are left: the game ends in {1}."
+msgstr[0] "Остался {0} ход: игра окончится в {1}."
+msgstr[1] "Осталось {0} хода: игра окончится в {1}."
+msgstr[2] "Осталось {0} ходов: игра окончится в {1}."
+
+msgid "Always wait at end of turn"
+msgstr "Ожидание в конце каждого хода"
+
+msgid "Show wonder initiation messages"
+msgstr "Сообщать о начале чудес"
+
+msgid "Warn about civil disorder"
+msgstr "Предупреждать о беспорядках"
+
+msgid "Keep building the same units"
+msgstr "Продолжать создание таких же юнитов"
+
+msgid "Animate battles"
+msgstr "Анимация боя"
+
+msgid "Animate our moves"
+msgstr "Анимация своих ходов"
+
+msgid "Animate our automated moves"
+msgstr "Анимация своих ходов в авторежиме"
+
+msgid "Animate moves of friends"
+msgstr "Анимация ходов союзников"
+
+msgid "Animate moves of enemies"
+msgstr "Анимация ходов противников"
+
+msgid "Culturally Linked Starts"
+msgstr "Старт по культурам"

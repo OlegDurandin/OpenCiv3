@@ -86,6 +86,9 @@ public class Terraform {
 			res => EngineStorage.gameData.GetTradeNetwork().HasTradeAccess(tile, player, res)
 		);
 
+		if (this.BuildsFortification() && !tile.overlayTerrainType.allowForts) {
+			return false;
+		}
 		if (this.BuildsAirfield() && !Airfields.CanBuildOn(player, tile)) {
 			return false;
 		}

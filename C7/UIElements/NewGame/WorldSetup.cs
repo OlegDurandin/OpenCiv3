@@ -79,11 +79,30 @@ public partial class WorldSetup : Control {
 	private WorldSize _worldSize = WorldSize.Generic();
 	private SaveGame _saveGame;
 
+	// The painted layout is made for short English names. Shrink the names under
+	// the small pictures to the pictures' width, and move the seed after its label.
+	private void FitLabels() {
+		const float room = 74;
+		for (int i = 4; i <= 12; i++) {
+			var label = background.GetNode<Label>("Label" + i);
+			int size = label.GetThemeFontSize("font_size");
+			while (size > 9 && TextWidth(label, size) > room) size--;
+			label.AddThemeFontSizeOverride("font_size", size);
+		}
+		var caption = background.GetNode<Label>("Label3");
+		float end = caption.Position.X + TextWidth(caption, caption.GetThemeFontSize("font_size")) + 8;
+		if (end > seedInput.Position.X) seedInput.Position = new Vector2(end, seedInput.Position.Y);
+	}
+
+	private static float TextWidth(Label label, int size) =>
+		label.GetThemeFont("font").GetStringSize(Localization.Tr(label.Text), HorizontalAlignment.Left, -1, size).X;
+
 	private int GameSeed => int.Parse(seedInput.Text);
 
 	// Called when the node enters the scene tree for the first time.
 	public override void _Ready() {
 		background.Texture = TextureLoader.Load("world_setup.background");
+		FitLabels();
 
 		TextureLoader.SetButtonTextures(pangaea80, "world_setup.pangaea80");
 		pangaea80.Pressed += () => {
