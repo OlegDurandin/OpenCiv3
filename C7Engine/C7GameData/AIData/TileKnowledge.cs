@@ -53,7 +53,9 @@ namespace C7GameData {
 
 		// Satellites reveal terrain, not enemy sight or live reconnaissance.
 		internal void RevealWorld(IEnumerable<Tile> tiles) {
+			int count = knownTiles.Count;
 			knownTiles.UnionWith(tiles);
+			if (knownTiles.Count != count) EngineStorage.gameData?.InvalidateCachedTradeNetwork();
 			borderTiles.Clear();
 			aiExplorationTargets.Clear();
 		}
@@ -68,7 +70,7 @@ namespace C7GameData {
 		}
 
 		internal void ObserveBorder(Tile location, HashSet<Tile> seen) {
-			knownTiles.Add(location);
+			Remember(location);
 			borderTiles.Remove(location);
 			// Keep the normal line of sight for sentries, radar and outposts.
 			if (_player.HasUnitsOnTile(location) || location.IsOutpostOf(_player)) {
@@ -81,7 +83,7 @@ namespace C7GameData {
 		}
 
 		public void AddTileToKnown(Tile location, bool recomputeActiveTiles) {
-			knownTiles.Add(location);
+			Remember(location);
 			borderTiles.Remove(location);
 
 			// Crude benchmarking tool for GetTilesVisibleToUnit, which can be
@@ -108,8 +110,15 @@ namespace C7GameData {
 			}
 		}
 
+		private bool Remember(Tile tile) {
+			if (!knownTiles.Add(tile)) return false;
+			if (EngineStorage.gameData is GameData game && game.map == tile.map && Tile.IsTileValid(tile) && tile.IsWater())
+				game.InvalidateCachedTradeNetwork();
+			return true;
+		}
+
 		private void Discover(Tile tile) {
-			knownTiles.Add(tile);
+			Remember(tile);
 			borderTiles.Remove(tile);
 			TileSeen(tile);
 			foreach (Tile border in tile.neighbors.Values)
@@ -121,7 +130,7 @@ namespace C7GameData {
 		// improvements that civ knows of there.
 		public void LearnTilesFrom(TileKnowledge other, IEnumerable<Tile> tiles) {
 			foreach (Tile tile in tiles) {
-				if (!knownTiles.Add(tile)) {
+				if (!Remember(tile)) {
 					continue;
 				}
 				borderTiles.Remove(tile);

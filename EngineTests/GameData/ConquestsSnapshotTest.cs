@@ -20,7 +20,7 @@ public class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixture<Save
 		string folder = Environment.GetEnvironmentVariable("OC3_SAVES")
 			?? Path.Combine(QueryCiv3.Civ3Location.GetCiv3Path(), "Conquests", "Saves");
 		using var log = new StreamWriter(File.Open(output, FileMode.CreateNew, FileAccess.Write));
-		log.WriteLine("file turn owner x y rank distance connected gov grossGold gold calcGold grossShields waste calcWaste mood calcMood maintenance calcMaintenance corruption optimal power calcPower cities techs treasury strength population tiles units baseG baseS percent police lux loadedMood capital wltkd".Replace(' ', '\t'));
+		log.WriteLine("file turn owner x y rank distance connected gov grossGold gold calcGold grossShields waste calcWaste mood calcMood maintenance calcMaintenance corruption optimal power calcPower cities techs treasury strength population tiles units baseG baseS percent police lux loadedMood capital wltkd slot first palace center route capRoute".Replace(' ', '\t'));
 		int number = 0;
 		var rules = QueryCiv3.Util.ReadFile(PathUtils.defaultBicPath);
 		foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
@@ -42,6 +42,8 @@ public class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixture<Save
 					Assert.True(index >= 0);
 					var r = raw.City[index];
 					var prod = c.CurrentProductionYield();
+					int Route(Tile a) => raw.Tile[game.map.tiles.IndexOf(a)].TradeGroup(r.Owner);
+					var capital = p.cities.FirstOrDefault(k => k.IsCapital());
 					var v = c.CurrentCommerceYieldRaw();
 					string Faces() => string.Join(",", Enumerable.Range(0, 3).Select(i => c.residents.Count(x => x.IsLaborer && (int)x.mood == i)));
 					string loaded = Faces();
@@ -59,7 +61,9 @@ public class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixture<Save
 						c.corruption, p.GetAdjustedOptimalCityNumber(game), power, estimate, p.cities.Count,
 						p.knownTechs.Count, p.gold, p.CalculateMilitaryStrength(), p.cities.Sum(x => x.residents.Count), tiles, p.units.Count,
 						c.TileCommerce(p.government), shields, p.PersonalDifficulty(game).CorruptionPercentage,
-						c.PoliceReduction(), c.GetLuxuries(game).Count, loaded, c.IsCapital(), c.celebratingWeLoveTheKingDay }
+						c.PoliceReduction(), c.GetLuxuries(game).Count, loaded, c.IsCapital(), c.celebratingWeLoveTheKingDay,
+						r.ID, index == Array.FindIndex(raw.City, a => a.Owner == r.Owner),
+						c.ActiveBuildings().Any(b => b.isCenterOfEmpire), t.CommerceYield(c).yield, Route(t), capital == null ? -2 : Route(capital.location) }
 						.Select(value => Convert.ToString(value, CultureInfo.InvariantCulture))));
 				}
 			}

@@ -50,6 +50,7 @@ namespace C7GameData.Save {
 		public string eraCivilopediaName;
 
 		public CampaignPlan campaign;
+		public ID initialTradeCenter;
 		public int turnsUntilPriorityReevaluation = 0;
 
 		// The values of the science/happiness/tax sliders (tax is implicit)
@@ -124,6 +125,7 @@ namespace C7GameData.Save {
 				taxRate = taxRate,
 				gold = gold,
 				campaign = campaign,
+				initialTradeCenter = initialTradeCenter,
 				turnsUntilPriorityReevaluation = turnsUntilPriorityReevaluation,
 				inAnarchyUntilTurn = inAnarchyUntilTurn,
 				goldenAgeEnds = goldenAgeEnds,
@@ -203,6 +205,7 @@ namespace C7GameData.Save {
 			reconTiles = player.tileKnowledge.reconTiles.Select(t => new TileLocation(t)).ToList();
 			tileKnowledge = player.tileKnowledge.AllKnownTiles().ConvertAll(tile => new TileLocation(tile));
 			campaign = player.campaign;
+			initialTradeCenter = player.initialTradeCenter;
 			turnsUntilPriorityReevaluation = player.turnsUntilPriorityReevaluation;
 			knownTechs = player.knownTechs;
 			currentlyResearchedTech = player.currentlyResearchedTech;

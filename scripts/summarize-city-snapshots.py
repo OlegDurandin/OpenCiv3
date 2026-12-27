@@ -13,6 +13,12 @@ def summarize(rows):
     different_base = sum(r["grossGold"] != r["baseG"] or r["grossShields"] != r["baseS"] for r in losses)
     print(f"Cities {len(rows)}, discrepant losses {len(losses)} (commerce {len(commerce)}, waste {len(shields)})")
     print(f"Of these, different gross yields {different_base}")
+    if "route" in rows[0]:
+        routes = [r for r in rows if int(r["route"]) >= 0 and int(r["capRoute"]) >= 0]
+        def differs(r):
+            return (r["connected"] == "True") != (r["route"] == r["capRoute"])
+        print(f"Capital connections {sum(map(differs, routes))} differences in {len(routes)} cities")
+        print(f"Gross commerce {sum(r['grossGold'] != r['baseG'] for r in rows)} differences")
     for file_id, count in Counter(r["file"] for r in losses).items():
         print(f"  Save {file_id}: {count}")
     for stored, measured in [("mood", "loadedMood"), ("mood", "calcMood"), ("maintenance", "calcMaintenance")]:

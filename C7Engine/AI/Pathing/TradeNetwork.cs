@@ -173,8 +173,10 @@ namespace C7Engine.Pathing {
 			// The enemy's land and waters cut trade off, and so do its ships.
 			bool Hostile(Player other) => other != null && other != player && PlayerRelationship.AtWar(player, other);
 			bool Open(Tile t) => !Hostile(t.OwningPlayer());
+			// Charted water remains usable under fog. Unexplored water cannot
+			// connect a distant port before the sea lane has been discovered.
 			bool Sailable(Tile t) {
-				if (!t.IsWater() || !Open(t) || t.unitsOnTile.Any(u => Hostile(u.owner))) {
+				if (!t.IsWater() || !player.tileKnowledge.isTileKnown(t) || !Open(t) || t.unitsOnTile.Any(u => Hostile(u.owner))) {
 					return false;
 				}
 				return t.IsCoast() || (t.IsSea() && overSea) || (t.IsOcean() && overOcean);
