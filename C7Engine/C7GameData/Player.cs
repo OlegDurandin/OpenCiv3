@@ -1265,9 +1265,14 @@ namespace C7GameData {
 					freeUnits += difficulty.UnitSupportBonusForEachSettlement;
 				}
 
-				if (city.residents.Count <= rules.MaximumLevel1CitySize) {
+				// Adoption resettles citizens before the first army payment.
+				// For the current government this has already happened.
+				int population = city.residents.Count;
+				if (government != this.government && government.forcedResettlement && population > 1)
+					population -= city.ResettlementLoss(rules);
+				if (population <= rules.MaximumLevel1CitySize) {
 					freeUnits += government.freeUnitsPerTown;
-				} else if (city.residents.Count <= rules.MaximumLevel2CitySize) {
+				} else if (population <= rules.MaximumLevel2CitySize) {
 					freeUnits += government.freeUnitsPerCity;
 				} else {
 					freeUnits += government.freeUnitsPerMetropolis;

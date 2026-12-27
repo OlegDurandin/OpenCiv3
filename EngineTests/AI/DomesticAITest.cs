@@ -47,6 +47,71 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.All(capital.residents, r => Assert.Equal(CityResident.Mood.Content, r.mood));
 	}
 
+	[Theory]
+	[InlineData(0)]
+	[InlineData(10)]
+	public void RecoveredCommerceIsAllocatedBeforeBuildingBonuses(int scienceRate) {
+		ai.scienceRate = scienceRate;
+		ai.taxRate = 10 - scienceRate;
+		ai.luxuryRate = 0;
+		capital.itemBeingProduced = new Inflow(new SaveInflow {
+			name = "Recover commerce",
+			localYield = [new(InflowYield.corruption, "inflows.result.wealth.commerce")]
+		}, fixture.behaviors);
+		capital.AddBuilding(game.Buildings.Single(b => b.name == "Library"));
+		capital.AddBuilding(game.Buildings.Single(b => b.name == "Marketplace"));
+		ai.DoCorruptionCalculations(game);
+		var intact = capital.CurrentCommerceYieldRaw();
+		Assert.True(intact.taxes + intact.beakers > 0);
+		Assert.Equal(intact, capital.CurrentCommerceYield());
+		capital.corruption = 1f / capital.TileCommerce(ai.government);
+		Assert.Equal(1, capital.CurrentCommerceYieldRaw().corrupted);
+		Assert.Equal(intact, capital.CurrentCommerceYield());
+		var flows = ai.AggregateFlows();
+		Assert.Equal(intact.taxes, flows.taxes);
+		Assert.Equal(intact.beakers, flows.beakers);
+		Assert.Equal(0, flows.corrupted);
+		Assert.Equal(intact.taxes, capital.TaxesAtScienceRate(scienceRate));
+		capital.isInCivilDisorder = true;
+		Assert.Equal(capital.CurrentCommerceYieldRaw(), capital.CurrentCommerceYield());
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void ArmyBudgetUsesCitySizesAfterResettlementOnlyOnce(bool metropolis) {
+		var next = game.governments.Single(g => g.forcedResettlement);
+		next.prerequisiteTech = null;
+		next.allUnitsFree = false;
+		next.freeUnits = 0;
+		next.freeUnitsPerTown = 1;
+		next.freeUnitsPerCity = 3;
+		next.freeUnitsPerMetropolis = 5;
+		next.unitCost = 2;
+		game.gameDifficulty.AdditionalFreeUnitSupport = 1;
+		game.gameDifficulty.UnitSupportBonusForEachSettlement = 1;
+		int threshold = metropolis ? game.rules.MaximumLevel2CitySize : game.rules.MaximumLevel1CitySize;
+		while (capital.residents.Count <= threshold)
+			capital.residents.Add(new CityResident { city = capital, citizenType = capital.residents[0].citizenType, nationality = ai.civilization });
+		var troop = game.unitPrototypes.Single(u => u.name == "Spearman");
+		for (int i = 0; i < 10; i++) game.SpawnUnit(ai, troop, capital.location);
+		capital.SetItemBeingProduced(game.Buildings.Single(b => b.name == "Temple"));
+		ai.government = game.governments.First(g => g.transitionType);
+		ai.inAnarchyUntilTurn = game.turn;
+		int expected = (ai.units.Count(u => u.RequiresSupport()) - 2 - (metropolis ? 3 : 1)) * 2;
+		var forecast = DomesticAI.Forecast(ai, game, next);
+		Assert.Equal(threshold + 1, capital.residents.Count);
+		Assert.Equal(expected, forecast.Support);
+		Assert.True(ai.AdoptGovernment(game, next));
+		Assert.Equal(threshold + 1 - (metropolis ? 3 : 2), capital.residents.Count);
+		Assert.Equal(expected, DomesticAI.Forecast(ai, game, next).Support);
+		ai.gold = 100;
+		var flows = ai.AggregateFlows();
+		Assert.Equal(expected, flows.unitSupport);
+		ai.DoPerTurnFinanceUpdates(game);
+		Assert.Equal(100 + flows.taxes + flows.taxmenTaxes - flows.maintenance - expected, ai.gold);
+	}
+
 	[Fact]
 	public void MaintenanceReliefCannotPayGoldWhenThereIsNoBill() {
 		// Use a positive yield from the fixture as a scenario maintenance discount.
