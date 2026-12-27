@@ -67,6 +67,8 @@ namespace C7GameData {
 		// The civilopedia name of the era this tech is part of
 		// (like ERA_Ancient_Times). This is what art lookups are based on.
 		public string EraCivilopediaName { get; set; }
+		// BIQ era -1 is a scenario marker, not an early research choice.
+		public bool IsHidden => EraCivilopediaName == "Hidden";
 
 		// The path, like "Art\tech chooser\Icons\39-Mapmaking-small.pcx", of
 		// the small icon for this tech.

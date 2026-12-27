@@ -4460,6 +4460,9 @@ msgstr "{0} — сопротивление подавлено."
 msgid "Plague"
 msgstr "Чума"
 
+msgid "{0} lost {1} to {2}."
+msgstr "{0} теряет отряд «{1}». Причина — {2}."
+
 msgid "{0} lost a citizen to {1}."
 msgstr "{0} теряет одного жителя. Причина — {1}."
 

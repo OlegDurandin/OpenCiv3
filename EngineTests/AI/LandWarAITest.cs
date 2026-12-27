@@ -47,6 +47,17 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	}
 
 	[Fact]
+	public async Task DefenseDoesNotSendReservesToAMissingTown() {
+		War();
+		CityInteractions.BuildCity(target, ai, "Capital");
+		Spawn(enemy, "Warrior", front);
+		ai.tileKnowledge.activeTiles.Add(front);
+		target.cityAtTile = null;
+		var orders = await LandWarAI.Execute(ai);
+		Assert.DoesNotContain(orders, unit => unit.location == target);
+	}
+
+	[Fact]
 	public void BesiegedCapitalCanUseStoredShieldsButKeepsItsWonder() {
 		War();
 		var city = CityInteractions.BuildCity(target, ai, "Capital");

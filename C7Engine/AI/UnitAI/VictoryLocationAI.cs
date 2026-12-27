@@ -33,9 +33,9 @@ namespace C7Engine.AI.UnitAI {
 			var goals = ScenarioFlags.KnownGoals(game, player);
 			var algorithm = PathingAlgorithmChooser.GetAlgorithm(unit);
 			foreach (var target in goals.OrderBy(t => t.DistanceTo(unit.location))) {
-				if (target == unit.location || !unit.CanEnter(target) || HeldByFriend(player, target)) continue;
+				if (target == unit.location || !unit.CanEnterPeacefully(target) || HeldByFriend(player, target)) continue;
 				var route = algorithm.PathFrom(unit.location, target, unit);
-				if (route?.PathLength() > 0) return new VictoryLocationAI(target, route);
+				if (route?.PathLength() > 0 && route.path.All(t => unit.CanEnterPeacefully(t))) return new VictoryLocationAI(target, route);
 			}
 			return null;
 		}

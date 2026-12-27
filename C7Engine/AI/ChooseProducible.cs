@@ -666,6 +666,8 @@ namespace C7Engine {
 					score += Math.Min(30, 3 * city.CurrentProductionYield().useful);
 			}
 
+			if (!stats.needsReinforcements)
+				score += ScenarioAI.BuildingBonus(EngineStorage.gameData, city, building);
 			score += stats.victory.BuildingBonus(city, building);
 			score += CultureScore(city, player, building);
 			score += SpaceRaceScore(player, building);

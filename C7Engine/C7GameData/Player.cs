@@ -691,8 +691,8 @@ namespace C7GameData {
 		// This queue is being reversed in the end, to provide the actual queue
 		// that the player would go through
 		public void CalculateFreshTechQueueAndAssignNewCurrent(Tech tech) {
-			ResearchQueue.Clear();
-			IEnumerable<Tech> techQueue = GetResearchQueueFor(tech, ResearchQueue).Reverse();
+			var techQueue = GetResearchQueueFor(tech, new Queue<Tech>()).Reverse().ToList();
+			if (techQueue.Any(t => t.IsHidden)) return;
 			ResearchQueue = new Queue<Tech>(techQueue);
 
 			if (ResearchQueue.Count > 0)
@@ -701,7 +701,8 @@ namespace C7GameData {
 
 		// Append a new queue at the tail end of the current queue
 		public void CalculateTechQueueAndAppendToCurrentQueue(Tech tech) {
-			IEnumerable<Tech> techQueue = GetResearchQueueFor(tech, new Queue<Tech>()).Reverse();
+			var techQueue = GetResearchQueueFor(tech, new Queue<Tech>()).Reverse().ToList();
+			if (techQueue.Any(t => t.IsHidden)) return;
 			foreach (Tech t in techQueue) {
 				if (!ResearchQueue.Contains(t)) {
 					AddTechItemToResearchQueue(t);
@@ -766,7 +767,7 @@ namespace C7GameData {
 				if (knownTechs.Contains(tech.id)) {
 					continue;
 				}
-				if (GetEraIndex(tech.EraCivilopediaName) > EraIndex()) {
+				if (tech.IsHidden || GetEraIndex(tech.EraCivilopediaName) > EraIndex()) {
 					continue;
 				}
 
@@ -782,7 +783,7 @@ namespace C7GameData {
 				}
 			}
 			// Past the end of the tree there is always another future technology.
-			if (result.Count == 0 && allTechs.Count > 0 && rules?.FutureTech is Tech future && allTechs.All(t => knownTechs.Contains(t.id))) {
+			if (result.Count == 0 && allTechs.Count > 0 && rules?.FutureTech is Tech future && allTechs.All(t => t.IsHidden || knownTechs.Contains(t.id))) {
 				result.Add(future);
 			}
 			return OrderTechs(result.ToList());
@@ -1112,7 +1113,7 @@ namespace C7GameData {
 		/// Grants a tech for free. Returns false if there was no advance to spend.
 		/// </summary>
 		public bool ClaimFreeTech(GameData gameData, Tech tech) {
-			if (freeTechsRemaining <= 0 || tech == null) {
+			if (freeTechsRemaining <= 0 || tech == null || tech.IsHidden) {
 				return false;
 			}
 			if (knownTechs.Contains(tech.id) || !tech.IsFutureTech && GetEraIndex(tech.EraCivilopediaName) > EraIndex()) {

@@ -44,6 +44,26 @@ public class ColoniesTest : IClassFixture<SaveGameFixture>, System.IDisposable {
 	}
 
 	[Fact]
+	public async System.Threading.Tasks.Task AiKeepsItsLastWorkerAndUsesOnlySpareCaptives() {
+		var city = CityInteractions.BuildCity(gameData.map.tiles.First(t => IsFree(t) && t.IsAllowCities()), rival, "Port");
+		foreach (var u in rival.units.Where(u => u.unitType.isWorker).ToList()) gameData.RemoveUnit(u);
+		var tech = gameData.techs.First();
+		tech.PermitsSacrifice = true;
+		rival.knownTechs.Add(tech.id);
+		var captive = Spawn(rival, "Worker", city.location);
+		captive.unitType.actions.Add(UnitAction.Sacrifice);
+		captive.nationality = human.civilization;
+		int before = city.GetCulture();
+		await C7Engine.AI.ScenarioAI.UseCaptives(rival, []);
+		Assert.Contains(captive, rival.units);
+		var local = Spawn(rival, "Worker", city.location);
+		await C7Engine.AI.ScenarioAI.UseCaptives(rival, []);
+		Assert.DoesNotContain(captive, rival.units);
+		Assert.Contains(local, rival.units);
+		Assert.Equal(before + 20, city.GetCulture());
+	}
+
+	[Fact]
 	public void SacrificeRequiresCaptiveTechAndUnchangedConfirmation() {
 		var city = CityInteractions.BuildCity(gameData.map.tiles.First(t => IsFree(t) && t.IsAllowCities()), human, "Port");
 		var worker = Spawn(human, "Worker", city.location);

@@ -220,7 +220,7 @@ local function hut_tech_candidates(context)
   local candidates = {}
 
   for _, tech in ipairs(context.gameData.techs) do
-    if not context:KnowsTech(tech) and context:TechEraIndex(tech) <= config.max_tech_era then
+    if not tech.IsHidden and not context:KnowsTech(tech) and context:TechEraIndex(tech) <= config.max_tech_era then
       local prerequisites_known = true
       for _, prerequisite in ipairs(tech.Prerequisites) do
         if not context:KnowsTech(prerequisite) then

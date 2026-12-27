@@ -48,6 +48,26 @@ public class RegicideTest : IClassFixture<SaveGameFixture>, System.IDisposable {
 		return gameData.SpawnUnit(owner, proto, where);
 	}
 
+	[Theory]
+	[InlineData("capture")]
+	[InlineData("flip")]
+	[InlineData("raze")]
+	public void LastKingInGarrisonCannotLeaveAPhantomCity(string action) {
+		Start(new VictoryConditions { Regicide = true });
+		var city = Found(rival, "Dyfed");
+		King(rival, city.location);
+		switch (action) {
+			case "capture": CityInteractions.CaptureCity(human, city); break;
+			case "flip": CityInteractions.FlipCity(city, human); break;
+			case "raze": CityInteractions.DestroyCity(city); break;
+		}
+		Assert.True(rival.defeated);
+		Assert.Null(city.location.cityAtTile);
+		Assert.DoesNotContain(city, gameData.cities);
+		Assert.DoesNotContain(city, human.cities);
+		Assert.DoesNotContain(city, rival.cities);
+	}
+
 	[Fact]
 	public void EveryCivHasItsKing() {
 		Start(new VictoryConditions());
