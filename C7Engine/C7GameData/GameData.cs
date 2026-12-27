@@ -379,11 +379,10 @@ namespace C7GameData {
 				Replay.Record(this, ReplayKind.CivilizationDestroyed, player, null, null);
 			}
 
-			// Start from the end and start deleting backwards
-			// because the other way doesn't actually go through all units
-			// probably because we keep modifying the list and its count gets all messed up
-			for (int i = player.units.Count - 1; i >= 0; --i) {
-				RemoveUnit(player.units[i]);
+			// Removing a transport also removes its passengers, which can
+			// precede the ship in this list. Read the new tail after each removal.
+			while (player.units.Count > 0) {
+				RemoveUnit(player.units[^1]);
 			}
 
 			// Remove this civ from all other player's relationships.
