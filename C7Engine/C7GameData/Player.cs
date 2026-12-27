@@ -398,6 +398,7 @@ namespace C7GameData {
 
 		// honoringTreaty is for automatic intervention under a defensive pact.
 		public void DeclareWarOn(Player other, int currentTurn, bool honoringTreaty = false, bool provoked = false) {
+			if (EngineStorage.gameData?.AreInLockedPeace(this, other) == true) return;
 			EnsureRelationshipExists(other);
 			// A repeated order must not reset losses, refusal or war weariness.
 			if (!TryGetRelationship(this, other, out var relation) || relation.AtWar())
@@ -405,8 +406,8 @@ namespace C7GameData {
 
 			// Staging troops inside foreign borders costs future passage even
 			// without a signed agreement. Only a broken deal costs trade credit.
-			bool isSneakAttack = IsASneakAttackOn(other);
-			abusedRightOfPassage |= isSneakAttack && !honoringTreaty;
+			bool isSneakAttack = !honoringTreaty && IsASneakAttackOn(other);
+			abusedRightOfPassage |= isSneakAttack;
 
 			// Refuse contact from the aggressor civ until enough turns have
 			// elapsed. The exact civ3 mechanism here is unknown, so we just
@@ -613,15 +614,18 @@ namespace C7GameData {
 			other.AcquireTechs(gameData, ourOffer.techs);
 			this.AcquireTechs(gameData, theirOffer.techs);
 
-			bool supplyDeal = ourOffer.OnlyResourcesAndGold() && theirOffer.OnlyResourcesAndGold();
-			int supplyId = ourOffer.resources.Count + theirOffer.resources.Count == 0 ? 0
-				: 1 + playerRelationships[other.id].multiTurnDeals.Max(d => d.supplyId);
-			Trade.Give(gameData, this, other, ourOffer, supplyDeal && theirOffer.resources.Count > 0, supplyId);
-			Trade.Give(gameData, other, this, theirOffer, supplyDeal && ourOffer.resources.Count > 0, supplyId);
-
 			TradeOffer agreements = theirOffer.HasAgreements() ? theirOffer : ourOffer;
+			bool supplyDeal = ourOffer.OnlyResourcesAndGold() && theirOffer.OnlyResourcesAndGold();
+			// A military alliance can also be bought on installments. Link its
+			// recurring terms independently of other trades on the same turn.
+			bool alliance = agreements.allianceAgainst != null;
+			bool recurring = alliance || ourOffer.resources.Count > 0 || theirOffer.resources.Count > 0;
+			int supplyId = recurring ? 1 + playerRelationships[other.id].multiTurnDeals.Max(d => d.supplyId) : 0;
+			Trade.Give(gameData, this, other, ourOffer, supplyDeal && theirOffer.resources.Count > 0, supplyId, alliance);
+			Trade.Give(gameData, other, this, theirOffer, supplyDeal && ourOffer.resources.Count > 0, supplyId, alliance);
+
 			if (agreements.HasAgreements()) {
-				Treaties.Sign(gameData, this, other, agreements);
+				Treaties.Sign(gameData, this, other, agreements, supplyId);
 			}
 
 			// A coerced payment is not a gift.

@@ -130,11 +130,13 @@ public static class Trade {
 	public static int WorkerValue(MapUnit worker) => 3 * worker.unitType.shieldCost;
 
 	// Carries out what the giver promised the receiver, besides gold and techs.
-	public static void Give(GameData gameData, Player giver, Player receiver, TradeOffer offer, bool paysForResources = false, int supplyId = 0) {
+	public static void Give(GameData gameData, Player giver, Player receiver, TradeOffer offer, bool paysForResources = false,
+			int supplyId = 0, bool alliance = false) {
 		int duration = DealDuration(gameData);
 		if (offer.goldPerTurn is int gpt && gpt > 0) {
 			PlayerRelationship.RegisterMultiTurnDeal(giver, receiver, new MultiTurnDeal(DealType.Gold, DealSubType.GoldPerTurn,
-				DealDetails.Outbound, gpt, null, duration, gameData.turn, paysForResources: paysForResources, supplyId: paysForResources ? supplyId : 0));
+				DealDetails.Outbound, gpt, null, duration, gameData.turn, paysForResources: paysForResources,
+				supplyId: paysForResources || alliance ? supplyId : 0));
 		}
 
 		foreach (Resource r in offer.resources) {
