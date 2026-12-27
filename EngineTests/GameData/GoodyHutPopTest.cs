@@ -161,6 +161,21 @@ public class GoodyHutPopTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void HutSettlersRespectScenarioRoster() {
+		var original = gameData.unitPrototypes.ToList();
+		try {
+			gameData.unitPrototypes.RemoveAll(p => p.isSettler);
+			Assert.False(CanApply("settlers", Context()));
+			var settler = original.First(p => p.isSettler && p.producibleBy.Contains(human.civilization));
+			gameData.unitPrototypes.Add(settler);
+			Assert.Same(settler, Context().HutSettler("Поселенец"));
+		} finally {
+			gameData.unitPrototypes.Clear();
+			gameData.unitPrototypes.AddRange(original);
+		}
+	}
+
+	[Fact]
 	public void SettlersAppearOnTheHut() {
 		Tile tile = unit.location;
 		int before = tile.unitsOnTile.Count;

@@ -576,7 +576,8 @@ namespace C7GameData {
 				if (r <= 0) continue;
 				Tile winner = t.FindInRing(r, tile => tile.HasCity() && (tile.cityAtTile == a || tile.cityAtTile == b), false);
 				if (winner == null) continue;
-				owner = winner.owningCity;
+				// During a transfer the border sweep may not have restored this city tile yet.
+				owner = winner.cityAtTile;
 				return true;
 			}
 

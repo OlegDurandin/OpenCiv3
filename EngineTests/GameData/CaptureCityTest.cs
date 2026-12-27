@@ -50,6 +50,23 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 		}
 	}
 
+	[Fact]
+	public void TiedBorderUsesCityEvenBeforeItsCenterIsReclaimed() {
+		var disputed = gameData.map.tiles.First(t => t.IsLand()
+			&& t.neighbors.TryGetValue(TileDirection.NORTH, out var n) && n.IsLand() && n.IsAllowCities()
+			&& t.neighbors.TryGetValue(TileDirection.SOUTH, out var s) && s.IsLand() && s.IsAllowCities());
+		var south = CityInteractions.BuildCity(disputed.neighbors[TileDirection.SOUTH], attacker, "South");
+		var north = CityInteractions.BuildCity(disputed.neighbors[TileDirection.NORTH], victim, "North");
+		WithoutCulture(south);
+		WithoutCulture(north);
+		// The southern city is visited first. The northern city wins the
+		// ring tie even though its central tile was cleared during transfer.
+		disputed.owningCity = north;
+		north.location.owningCity = null;
+		gameData.UpdateTileOwners(popGoodyHuts: false);
+		Assert.Same(north, disputed.owningCity);
+	}
+
 	[Theory]
 	[InlineData("conquest")]
 	[InlineData("trade")]
