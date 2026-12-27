@@ -1,7 +1,26 @@
 """Summarize a TSV from ConquestsSnapshotTest, counting each nation once per save."""
 import argparse
 import csv
-from collections import Counter
+from collections import Counter, defaultdict
+
+
+def compare_repeated_cities(rows):
+    # A slot can be reused. Require the same owner, location and model inputs.
+    # These groups are diagnostic leads, not proof that saves share a campaign.
+    inputs = ("owner", "slot", "x", "y", "rank", "distance", "gov", "capital",
+              "connected", "roadAccess", "optimal", "reducers", "percent", "police",
+              "wltkd", "corruption", "wasteRate", "grossGold", "grossShields",
+              "calcGold", "calcWaste", "transition", "mood")
+    if not set(inputs).issubset(rows[0]):
+        return
+    observations = defaultdict(list)
+    for row in rows:
+        observations[tuple(row[k] for k in inputs)].append(row)
+    for group in observations.values():
+        if len({(r["gold"], r["waste"]) for r in group}) > 1:
+            first = group[0]
+            details = ", ".join(f"save {r['file']} turn {r['turn']} = {r['gold']}/{r['waste']}" for r in group)
+            print(f"Same model inputs, different stored commerce loss/waste (owner {first['owner']}, slot {first['slot']}): {details}")
 
 
 def summarize(rows):
@@ -52,6 +71,7 @@ def summarize(rows):
         print(f"Net commerce: {net} differences")
     for file_id, count in Counter(r["file"] for r in losses).items():
         print(f"  Save {file_id}: {count}")
+    compare_repeated_cities(rows)
     if "nominalMaintenance" in rows[0]:
         # CITY records list active building costs even during a government exemption.
         exempt = [r for r in rows if r["chargesUpkeep"] == "False"]
@@ -60,6 +80,11 @@ def summarize(rows):
         print(f"Exempt: {len(exempt)} cities, nominal {waived}, billed {sum(int(r['calcMaintenance']) for r in exempt)}")
     for stored, measured in [("mood", "loadedMood"), ("mood", "calcMood"), ("maintenance", "calcMaintenance")]:
         print(f"{measured}: {sum(r[stored] != r[measured] for r in rows)} differences")
+    if "supportFromRules" in rows[0]:
+        bills = {(r["file"], r["owner"]): r for r in rows}
+        paid = sum(int(r["supportFromRules"]) > 0 for r in bills.values())
+        mismatches = sum(r["supportFromRules"] != r["calcSupport"] for r in bills.values())
+        print(f"Unit support vs save rules: {mismatches} differences in {len(bills)} budgets ({paid} nonzero)")
     # Turn zero may have no HIST sample. Estimate only for recorded positive values.
     nations = {(r["file"], r["owner"]): r for r in rows if int(r["power"]) > 0}
     if nations:

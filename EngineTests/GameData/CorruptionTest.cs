@@ -153,6 +153,44 @@ public class CorruptionTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(normal, town.waste);
 	}
 
+	[Theory]
+	[InlineData(Government.CorruptionType.Nuisance, "Forbidden Palace")]
+	[InlineData(Government.CorruptionType.Communal, "Forbidden Palace")]
+	[InlineData(Government.CorruptionType.Communal, "Secret Police HQ")]
+	public void EmpireSavingsMatchTheOtherCitiesAfterConstruction(Government.CorruptionType type, string name) {
+		var capital = Found("Capital", 0);
+		var host = Found("Host", 9);
+		var towns = new[] { Found("East", 12), Found("West", 15) };
+		var wonder = gameData.Buildings.Single(b => b.name == name);
+		// Make changes in shared rank visible even at whole-shield precision.
+		gameData.map.optimalNumberOfCities = 4;
+		gameData.gameDifficulty.PercentageOfOptimalCities = 100;
+		gameData.gameDifficulty.CorruptionPercentage = 100;
+		foreach (var town in towns) {
+			town.location.overlayTerrainType.baseShieldProduction = 32;
+			town.AddBuilding(gameData.Buildings.Single(b => b.name == "Factory"));
+		}
+		Rule(type);
+		human.DoCorruptionCalculations(gameData);
+		var ranks = human.cities.Select(c => c.rankIndex).ToArray();
+		(int taxes, int science, int shields) Output() => (
+			towns.Sum(c => c.CurrentCommerceYieldRaw().taxes),
+			towns.Sum(c => c.CurrentCommerceYieldRaw().beakers),
+			towns.Sum(c => c.CurrentProductionYield().useful));
+		var before = Output();
+		var predicted = host.CorruptionSavingsElsewhere(wonder);
+		Assert.True(predicted.shields > 0);
+		Assert.Equal(before, Output());
+		Assert.Same(capital, Assert.Single(human.citiesWithCorruptionWonders));
+		host.AddBuilding(wonder);
+		var actual = Output();
+		Assert.Equal((actual.taxes - before.taxes, actual.science - before.science, actual.shields - before.shields), predicted);
+		Assert.Equal(ranks, human.cities.Select(c => c.rankIndex));
+		Assert.Equal((0, 0, 0), host.CorruptionSavingsElsewhere(wonder));
+		host.RemoveBuilding(host.constructed_buildings.Single(cb => cb.building == wonder));
+		Assert.Equal(before, Output());
+	}
+
 	[Fact]
 	public void TheCapitalLosesNothingEvenUnderCommunism() {
 		City capital = Found("Capital", 0);

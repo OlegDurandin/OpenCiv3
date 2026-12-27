@@ -44,6 +44,28 @@ public class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixture<Save
 		}
 	}
 
+	// Rebuild the support bill from raw units, residents and rules, independent
+	// of imported player lists. This is a rules check, not a recorded debit.
+	private static int SupportFromSave(QueryCiv3.SavData raw, int slot, bool human) {
+		var leader = raw.Lead[slot];
+		var government = raw.Bic.Govt[leader.Government];
+		if (government.FreeUnits == -1) return 0;
+		var difficulty = raw.Bic.Diff[raw.Game.DifficultyID];
+		var rules = raw.Bic.Rule[0];
+		int paid = raw.Unit.Count(u => u.OwnerID == slot && u.Nationality == leader.RaceID
+			&& raw.Bic.Prto[u.UnitType].RequireSupport != 0);
+		paid -= government.FreeUnits;
+		if (!human) paid -= difficulty.AdditionalFreeSupport;
+		for (int i = 0; i < raw.City.Length; i++) {
+			if (raw.City[i].Owner != slot) continue;
+			int size = raw.CityCtzn[i].Length;
+			paid -= size <= rules.MaximumLevel1CitySize ? government.FreeUnitsPerTown
+				: size <= rules.MaximumLevel2CitySize ? government.FreeUnitsPerCity : government.FreeUnitsPerMetropolis;
+			if (!human) paid -= difficulty.UnitSupportBonusForEachSettlement;
+		}
+		return Math.Max(0, paid) * government.UnitCost;
+	}
+
 	[SkippableFact]
 	public void CompareStoredYieldsAndHistory() {
 		string output = Environment.GetEnvironmentVariable("OC3_SNAPSHOT_LOG");
@@ -51,7 +73,7 @@ public class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixture<Save
 		string folder = Environment.GetEnvironmentVariable("OC3_SAVES")
 			?? Path.Combine(QueryCiv3.Civ3Location.GetCiv3Path(), "Conquests", "Saves");
 		using var log = new StreamWriter(File.Open(output, FileMode.CreateNew, FileAccess.Write));
-		log.WriteLine("file turn owner x y rank distance connected gov grossGold gold calcGold grossShields waste calcWaste mood calcMood maintenance calcMaintenance corruption optimal power calcPower cities techs treasury strength population tiles units baseG baseS percent police lux loadedMood capital wltkd slot first palace center route capRoute human mapOCN difficultyOCN reducers centers wasteRate nominalMaintenance chargesUpkeep transition roadAccess globalGold globalWaste tourist netGold science calcScience taxes calcTaxes luxGold calcLuxGold".Replace(' ', '\t'));
+		log.WriteLine("file turn owner x y rank distance connected gov grossGold gold calcGold grossShields waste calcWaste mood calcMood maintenance calcMaintenance corruption optimal power calcPower cities techs treasury strength population tiles units baseG baseS percent police lux loadedMood capital wltkd slot first palace center route capRoute human mapOCN difficultyOCN reducers centers wasteRate nominalMaintenance chargesUpkeep transition roadAccess globalGold globalWaste tourist netGold science calcScience taxes calcTaxes luxGold calcLuxGold supportFromRules calcSupport".Replace(' ', '\t'));
 		int number = 0;
 		var rules = QueryCiv3.Util.ReadFile(PathUtils.defaultBicPath);
 		foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
@@ -69,12 +91,15 @@ public class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixture<Save
 				int tiles = game.map.tiles.Count(t => t.OwningPlayer() == p);
 				var capital = p.cities.FirstOrDefault(k => k.IsCapital());
 				var global = GlobalLosses(p, game);
+				int? supportFromRules = null;
+				int support = p.TotalUnitsAllowedUnitsAndSupportCostRaw().Item3;
 				var roads = RoadAccess(p, (capital ?? p.cities[0]).location);
 				foreach (var c in p.cities) {
 					var t = c.location;
 					int index = Array.FindIndex(raw.City, a => a.X == t.XCoordinate && a.Y == t.YCoordinate);
 					Assert.True(index >= 0);
 					var r = raw.City[index];
+					supportFromRules ??= SupportFromSave(raw, r.Owner, p.isHuman);
 					var prod = c.CurrentProductionYield();
 					int Route(Tile a) => raw.Tile[game.map.tiles.IndexOf(a)].TradeGroup(r.Owner);
 					// CITY's luxury allocation excludes the happiness of specialists.
@@ -103,7 +128,8 @@ public class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixture<Save
 						c.NominalMaintenance(p.government), p.government.ChargesBuildingUpkeep, p.government.transitionType, roads.Contains(t),
 						global[c].gold, global[c].waste, WonderEffects.TouristCommerce(c),
 						r.UncorruptGoldPerTurn, r.ScienceGoldPerTurn, v.beakers, r.TreasuryGoldPerTurn, v.taxes,
-						r.LuxuryGoldPerTurn, v.happiness - c.residents.Sum(x => x.citizenType.Luxuries) }
+						r.LuxuryGoldPerTurn, v.happiness - c.residents.Sum(x => x.citizenType.Luxuries),
+						supportFromRules, support }
 						.Select(value => Convert.ToString(value, CultureInfo.InvariantCulture))));
 				}
 			}
