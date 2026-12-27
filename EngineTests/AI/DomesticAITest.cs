@@ -330,9 +330,55 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		capital.SetStoredShields(0);
 		Assert.Equal(-2, DomesticAI.ResearchIncomeFloor(ai, 0));
 		capital.SetStoredShields(ai.ShieldCost(warrior) - 1);
-		Assert.Equal(-1, DomesticAI.ResearchIncomeFloor(ai, 0));
-		Assert.Equal(0, DomesticAI.ResearchIncomeFloor(ai, 15));
-		Assert.Equal(1, DomesticAI.ResearchIncomeFloor(ai, 25));
+		// The unit completes after settlement. The following nine bills
+		// cost 18 in total, leaving exactly one payment in reserve.
+		Assert.Equal(0, DomesticAI.ResearchIncomeFloor(ai, 0));
+		Assert.Equal(2, DomesticAI.ResearchIncomeFloor(ai, 15));
+		Assert.Equal(3, DomesticAI.ResearchIncomeFloor(ai, 25));
+	}
+
+	[Fact]
+	public void ResearchAccountsForACompletedFactoryAndTheLastForeignPayment() {
+		ai.gold = 10;
+		ai.government.allUnitsFree = true;
+		ai.government.requiresMaintenance = true;
+		var factory = new Building(new SaveBuilding { name = "Mill", maintenanceCost = 3, shieldCost = 40 }, game);
+		capital.SetItemBeingProduced(factory);
+		capital.SetStoredShields(ai.ShieldCost(factory) - 1);
+		Assert.Equal(2, DomesticAI.ResearchIncomeFloor(ai, 0));
+		var other = game.players.Single(p => p.isHuman);
+		ai.EnsureRelationshipExists(other);
+		var deal = new MultiTurnDeal(DealType.Gold, DealSubType.GoldPerTurn, DealDetails.Inbound,
+			goldPerTurn: 5, dealDuration: 5, turnStartDeal: game.turn);
+		ai.playerRelationships[other.id].multiTurnDeals.Add(deal);
+		// Nine turns of upkeep and five missing payments, minus our ten gold.
+		Assert.Equal(5, DomesticAI.ResearchIncomeFloor(ai, 0));
+		capital.isInCivilDisorder = true;
+		Assert.Equal(2, DomesticAI.ResearchIncomeFloor(ai, 0));
+		Assert.Equal(10, ai.gold);
+		Assert.DoesNotContain(factory, capital.ActiveBuildings());
+	}
+
+	[Fact]
+	public void ProlongedWarProtectsAnExtraPayrollUntilPeace() {
+		ai.gold = 20;
+		ai.government.allUnitsFree = false;
+		ai.government.freeUnitsPerTown = 0;
+		ai.government.freeUnits = 0;
+		ai.government.unitCost = 3;
+		game.gameDifficulty.AdditionalFreeUnitSupport = ai.units.Count(u => u.RequiresSupport());
+		game.gameDifficulty.UnitSupportBonusForEachSettlement = 0;
+		capital.AddUnit(game.unitPrototypes.Single(u => u.name == "Warrior"), game);
+		var enemy = game.players.Single(p => p.isHuman);
+		game.turn = 40;
+		ai.EnsureRelationshipExists(enemy);
+		PlayerRelationship.DeclareWar(ai, enemy, false, game.turn, 0);
+		Assert.Equal(17, DomesticAI.SpendableGold(ai, game));
+		game.turn += Trade.DealDuration(game);
+		Assert.Equal(14, DomesticAI.SpendableGold(ai, game));
+		Assert.Equal(3, ai.AggregateFlows().unitSupport);
+		PlayerRelationship.SignPeaceAfterWar(ai, enemy, game);
+		Assert.Equal(17, DomesticAI.SpendableGold(ai, game));
 	}
 
 	[Fact]
@@ -439,6 +485,8 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.True(ChooseProducible.Score(capital, ai, warrior) < ChooseProducible.Score(capital, ai, wealth));
 		StartWar();
 		Assert.True(ChooseProducible.Score(capital, ai, warrior) > ChooseProducible.Score(capital, ai, wealth));
+		game.turn += Trade.DealDuration(game);
+		Assert.True(ChooseProducible.Score(capital, ai, warrior) < ChooseProducible.Score(capital, ai, wealth));
 		Assert.Equal(10, ai.scienceRate);
 	}
 

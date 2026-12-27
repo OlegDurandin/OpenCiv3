@@ -799,7 +799,9 @@ namespace C7Engine {
 			// leaving more room for military spending in wartime.
 			if (!player.isHuman && player.currentlyResearchedTech != null && !player.government.transitionType
 					&& stats.projectedSupport > stats.budget.unitSupport) {
-				int rate = Math.Min(Math.Min(player.maxScienceRate, 10 - player.luxuryRate), IsInAnyWar(player, EngineStorage.gameData.players) ? 1 : 3);
+				var game = EngineStorage.gameData;
+				bool emergency = IsInAnyWar(player, game.players) && !DomesticAI.ProlongedWar(player, game);
+				int rate = Math.Min(Math.Min(player.maxScienceRate, 10 - player.luxuryRate), emergency ? 1 : 3);
 				int taxes = player.cities.Sum(c => c.TaxesAtScienceRate(rate));
 				stats.crowdsOutResearch = taxes + stats.budget.fromOtherCivs < stats.projectedSupport
 					+ stats.budget.maintenance + stats.budget.toOtherCivs;
