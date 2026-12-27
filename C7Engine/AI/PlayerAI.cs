@@ -984,12 +984,19 @@ namespace C7Engine {
 			if (hungry.Count == 0)
 				return;
 
+			// Even a smaller deficit can save a resident this turn when
+			// the granary covers the remainder. Compare the whole group so
+			// shifting a shortage to a neighbour is not counted as relief.
+			int AtRisk() => hungry.Count(c => c.residents.Count > 1 && c.foodStored + c.FoodGrowthPerTurn() < 0);
+			int threatened = AtRisk();
 			for (int rate = initial + 1; rate <= Math.Min(initial + 2, maxLuxury); ++rate) {
 				player.luxuryRate = rate;
 				player.taxRate = 10 - rate - player.scienceRate;
 				foreach (City city in hungry)
 					city.ReassignCitizens(game, manageMoods: true);
-				if (hungry.Any(c => c.FoodGrowthPerTurn() >= 0) && player.gold + player.CalculateGoldPerTurn() >= 0)
+				int remaining = AtRisk();
+				if ((remaining < threatened || (remaining == threatened && hungry.Any(c => c.FoodGrowthPerTurn() >= 0)))
+						&& player.gold + player.CalculateGoldPerTurn() >= 0)
 					return;
 			}
 			player.luxuryRate = initial;

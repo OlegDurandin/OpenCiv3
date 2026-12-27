@@ -379,6 +379,37 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void ScienceRecoversAsTheLastTwoPaymentsComeDue() {
+		ai.government.allUnitsFree = true;
+		ai.SetCurrentlyResearchedTech(game.techs.First().id);
+		ai.taxRate = 10;
+		ai.scienceRate = ai.luxuryRate = 0;
+		int payment = ai.CalculateGoldPerTurn();
+		Assert.True(payment > 0);
+		ai.gold = payment * 2;
+		var other = game.players.Single(p => p.isHuman);
+		ai.EnsureRelationshipExists(other);
+		var deal = new MultiTurnDeal(DealType.Gold, DealSubType.GoldPerTurn, DealDetails.Outbound,
+			goldPerTurn: payment, dealDuration: 10, turnStartDeal: game.turn);
+		PlayerRelationship.RegisterMultiTurnDeal(ai, other, deal);
+		DomesticAI.SetResearchBudget(ai, game, 0);
+		int before = ai.AggregateFlows().beakers;
+
+		game.turn += 8;
+		DomesticAI.SetResearchBudget(ai, game, 0);
+		Assert.True(ai.AggregateFlows().beakers > before);
+		for (int i = 0; i < 2; i++) {
+			Player.SettleAllBudgets(game);
+			Assert.True(ai.gold >= 0);
+			Assert.Contains(deal, ai.playerRelationships[other.id].multiTurnDeals);
+			game.turn++;
+			Trade.ExpireDeals(game);
+		}
+		Assert.DoesNotContain(deal, ai.playerRelationships[other.id].multiTurnDeals);
+		Assert.True(ai.CalculateGoldPerTurn() >= 0);
+	}
+
+	[Fact]
 	public void ResearchMustCoverTheGapBetweenSalesAndPurchases() {
 		ai.gold = 12;
 		ai.government.allUnitsFree = true;

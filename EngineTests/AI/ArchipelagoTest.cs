@@ -230,7 +230,12 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			foreach (var p in players) {
 				if (p.LastSettlement is not { } payment) continue;
 				payments++;
-				if (payment.Shortfall > 0) deficits++;
+				if (payment.Shortfall > 0) {
+					deficits++;
+					output.WriteLine($"Shortfall on turn {turn}, {p.civilization.name} under {payment.Government.name}: "
+						+ $"{payment.Shortfall} unpaid gold, {payment.Support} support, "
+						+ $"{payment.LuxuryRate} luxury steps, {payment.Beakers} beakers at settlement");
+				}
 				shortfall += payment.Shortfall;
 				luxuryRates += payment.LuxuryRate;
 				paidSupport += payment.Support;
