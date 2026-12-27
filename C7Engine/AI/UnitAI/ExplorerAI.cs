@@ -85,6 +85,13 @@ namespace C7Engine {
 
 		private static Dictionary<Tile, float> CalculateExplorationScores(Player player, MapUnit unit, IEnumerable<Tile> possibleNewLocations) {
 			Dictionary<Tile, float> explorationScores = new Dictionary<Tile, float>();
+			// Steer ordinary exploration toward a charted relic destination,
+			// even before diplomatic contact enables a campaign.
+			Tile goal = null;
+			if (EngineStorage.gameData?.victoryConditions?.ReverseCaptureTheFlag == true
+					&& player.units.Any(u => u.flagOrigin != null && !u.unitType.isFlag))
+				goal = player.tileKnowledge.knownTiles.Where(t => VictoryPoints.IsLocation(t) && t.OwningPlayer() != player)
+					.MinBy(t => t.DistanceTo(unit.location));
 			foreach (Tile t in possibleNewLocations) {
 				int numUnknownNeighbors = numUnknownNeighboringTiles(player, t);
 
@@ -121,6 +128,8 @@ namespace C7Engine {
 					score += DistanceToNearestExplorationTarget(player, t);
 				}
 
+				if (goal != null)
+					score += 3 * Math.Clamp(unit.location.DistanceTo(goal) - t.DistanceTo(goal), -12, 12);
 				explorationScores[t] = score;
 			}
 

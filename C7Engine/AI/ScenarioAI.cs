@@ -15,6 +15,12 @@ internal static class ScenarioAI {
 		&& player.tileKnowledge.isTileKnown(tile) && VictoryPoints.IsLocation(tile)
 		&& player.units.Any(u => u.flagOrigin != null && !u.unitType.isFlag);
 
+	// Only reward occupation when the scenario actually pays for it. A
+	// marked tile can instead be a delivery point with no per-turn income.
+	internal static bool ScoresForHolding(Tile tile) =>
+		VictoryPoints.On(EngineStorage.gameData) && EngineStorage.gameData.rules.VictoryLocationPoints > 0
+		&& VictoryPoints.IsLocation(tile);
+
 	internal static bool ProducesTreasure(Building building) =>
 		building.unitProduced?.isFlag == true && building.unitFrequency > 0;
 

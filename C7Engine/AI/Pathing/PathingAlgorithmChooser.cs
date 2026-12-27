@@ -8,7 +8,7 @@ namespace C7Engine.Pathing {
 		public static PathingAlgorithm GetAlgorithm(MapUnit unit, bool rally = false) =>
 			Choose(unit, rally, useLandSearch: true);
 
-		internal static PathingAlgorithm Choose(MapUnit unit, bool rally, bool useLandSearch) {
+		internal static PathingAlgorithm Choose(MapUnit unit, bool rally, bool useLandSearch, bool knownOnly = false) {
 			// The AI keeps its troops out of the land of those it is at peace
 			// with, unless they have a right of passage (see Trespass); troops
 			// already in such land may still walk out of it.
@@ -23,6 +23,7 @@ namespace C7Engine.Pathing {
 			}
 
 			bool Passable(Tile neighbor, Tile destination) {
+				if (knownOnly && !unit.owner.tileKnowledge.isTileKnown(neighbor)) return false;
 				if (rally) {
 					return unit.owner.tileKnowledge.isTileKnown(neighbor)
 						&& (neighbor.OwningPlayer() is not Player owner || owner == unit.owner)

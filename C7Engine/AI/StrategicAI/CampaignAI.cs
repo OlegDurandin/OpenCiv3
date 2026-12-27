@@ -48,8 +48,13 @@ internal static class CampaignAI {
 			if (plan.Launched) {
 				// A stalled attack must eventually give way to nearer, weaker targets.
 				// Releasing the objective leaves the ordinary wartime orders in charge.
+				int deadline = ObjectiveLimit;
+				if (ScenarioAI.RelicObjective(us, target.location) || ScenarioAI.ScoresForHolding(target.location)) {
+					int distance = muster.location.DistanceTo(target.location);
+					deadline += Math.Max(0, distance / (plan.Overseas ? 2 : 1) - LandWarAI.OffensiveRadius);
+				}
 				if (!TryGetRelationship(us, enemy, out var war) || !war.AtWar()
-					|| game.turn - (plan.ObjectiveTurn ?? war.warStartTurn) >= ObjectiveLimit) {
+					|| game.turn - (plan.ObjectiveTurn ?? war.warStartTurn) >= deadline) {
 					us.campaign = null;
 				}
 				return;
@@ -70,6 +75,14 @@ internal static class CampaignAI {
 			us.campaign = plan with { Launched = true };
 			us.DeclareWarOn(enemy, game.turn);
 			new MsgWarDeclarationNotification(us, enemy).send();
+			return;
+		}
+
+		// Locked wars can last the entire scenario. Use a force already in
+		// position, without starting another war or resetting an existing one.
+		if (VictoryPoints.On(game) && IsInAnyWar(us, game.players)) {
+			if (!us.government.transitionType && us.cities.Count > 0)
+				us.campaign = Choose(us, game, militaryVictory: false, wartime: true);
 			return;
 		}
 
@@ -198,7 +211,9 @@ internal static class CampaignAI {
 		Tile start = captured.location;
 		var next = enemy.cities.Where(c => c.location.continent == start.continent
 				&& us.tileKnowledge.isTileKnown(c.location) && start.DistanceTo(c.location) <= LandWarAI.OffensiveRadius)
-			.OrderBy(c => start.DistanceTo(c.location) + LandWarAI.Resistance(us, c.location, null) / 6)
+			.OrderByDescending(c => ScenarioAI.RelicObjective(us, c.location))
+			.ThenByDescending(c => ScenarioAI.ScoresForHolding(c.location))
+			.ThenBy(c => start.DistanceTo(c.location) + LandWarAI.Resistance(us, c.location, null) / 6)
 			.FirstOrDefault(c => LandRoute(us, start, c));
 		if (next == null) return null;
 		// Keep the supply port even when the army advances inland.
@@ -237,17 +252,22 @@ internal static class CampaignAI {
 
 	private static double RequiredOdds(Player us) => 1.15 - 0.1 * us.civilization.aggression;
 
-	private static CampaignPlan Choose(Player us, GameData game, bool militaryVictory) {
-		var options = new List<(City muster, City target, double score, bool overseas)>();
-		foreach (Player enemy in game.GetKnownRivals(us).Where(p => CanTarget(us, p, game))) {
-			double odds = Odds(us, enemy, game);
-			if (odds < RequiredOdds(us) - 0.15) {
+	private static CampaignPlan Choose(Player us, GameData game, bool militaryVictory, bool wartime = false) {
+		var options = new List<(City muster, City target, double score, bool overseas, bool special)>();
+		foreach (Player enemy in game.GetKnownRivals(us).Where(p => wartime ? AtWar(us, p) : CanTarget(us, p, game))) {
+			// For an existing war the local force matters more than the
+			// global balance of power. Ready checks it before issuing orders.
+			double odds = wartime ? 1 : Odds(us, enemy, game);
+			if (!wartime && odds < RequiredOdds(us) - 0.15) {
 				continue;
 			}
 			double appeal = 8 * Math.Log2(Math.Min(odds, 4))
 				+ Math.Clamp(Attitude.Points(us, enemy, game), -8, 8) + 2 * us.civilization.aggression;
 			int launch = VictoryPlan.LaunchThreat(us, enemy, game);
 			foreach (var target in enemy.cities.Where(c => us.tileKnowledge.isTileKnown(c.location))) {
+				bool relic = ScenarioAI.RelicObjective(us, target.location);
+				bool scoring = ScenarioAI.ScoresForHolding(target.location);
+				if (wartime && !relic && !scoring) continue;
 				double value = appeal + (target.capital ? 3 : 0) - LandWarAI.AssessDefense(us, target.location, null, enemy).strength / 4;
 				if (target.IsCapital()) value += launch / 5;
 				if (target.GetTilesWithinBorders().Any(t => t.owningCity == target && us.tileKnowledge.isTileKnown(t)
@@ -255,8 +275,8 @@ internal static class CampaignAI {
 						&& !game.GetTradeNetwork().CapitalHasAccess(us, r) && EconomicAI.UnlocksProduction(us, r, game)))
 					value += 6;
 				// A guarded relic should follow the army, not lead the assault.
-				if (ScenarioAI.RelicObjective(us, target.location))
-					value += 18;
+				if (relic) value += 28;
+				else if (scoring) value += 10;
 				// Favor visible population centers and known capitals, while
 				// retaining the diplomatic, strength and route checks.
 				if (militaryVictory && us.tileKnowledge.isActiveTile(target.location))
@@ -264,18 +284,27 @@ internal static class CampaignAI {
 				foreach (City muster in us.cities) {
 					bool overseas = target.location.continent != muster.location.continent;
 					int distance = muster.location.DistanceTo(target.location);
-					if (overseas ? distance > 25 || !muster.location.NeighborsOcean() : distance > LandWarAI.OffensiveRadius) {
-						continue;
-					}
-					double score = value - distance - (overseas ? 4 : 0);
-					if (score >= -15) {
-						options.Add((muster, target, score, overseas));
-					}
+					// A continent can wrap around a sea. Consider the port as
+					// well as the road when borders block a march to a prize.
+					double score = value - distance * (relic ? 0.35 : scoring ? 0.75 : 1);
+					if (!overseas && distance <= (relic ? 80 : scoring ? 20 : LandWarAI.OffensiveRadius) && score >= -15)
+						options.Add((muster, target, score, false, relic || scoring));
+					if ((overseas || relic || scoring) && distance <= (relic ? 80 : scoring ? 40 : 25)
+							&& score - 4 >= -15 && muster.location.NeighborsOcean())
+						options.Add((muster, target, score - 4, true, relic || scoring));
 				}
 			}
 		}
 
-		foreach (var (muster, target, _, overseas) in options.OrderByDescending(c => c.score).Take(12)) {
+		// Unreachable inland bases must not crowd all ports out of the
+		// shortlist (or leave no room for an ordinary, reachable target).
+		var shortlist = options.GroupBy(o => (o.overseas, o.special))
+			.SelectMany(g => g.OrderByDescending(o => o.score).Take(g.Key.special ? 6 : 12));
+		foreach (var (muster, target, _, overseas, _) in shortlist.OrderByDescending(c => c.score)) {
+			if (wartime) {
+				if (!Ready(us, muster, target, overseas)) continue;
+				return new(target.owner.id, target.id, muster.id, game.turn, overseas, Launched: true, ObjectiveTurn: game.turn);
+			}
 			if (overseas) {
 				var ships = us.units.Select(u => u.unitType).Concat(muster.ListProductionOptions(game).OfType<UnitPrototype>());
 				if (!ships.Where(NavalWarAI.Transport).Distinct().Any(t => NavalWarAI.CanInvade(muster, target.location, t))) {
@@ -339,7 +368,7 @@ internal static class CampaignAI {
 		// Give a second transport a short opportunity to join a larger
 		// operation. A missing hull must not veto an otherwise ready force.
 		int minimum = 2;
-		if (EngineStorage.gameData.turn - us.campaign.Started < PreparationLimit / 2 && HasMoreTargets(us, target))
+		if (us.campaign is { } plan && EngineStorage.gameData.turn - plan.Started < PreparationLimit / 2 && HasMoreTargets(us, target))
 			minimum = Math.Clamp(force.Count(u => u.IsLoadable() && !u.IsArmy()), 2, 4);
 
 		// Allocate each attacker once. Fill foot-only holds first, leaving

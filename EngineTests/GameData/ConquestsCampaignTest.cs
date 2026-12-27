@@ -169,7 +169,7 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		var path = Environment.GetEnvironmentVariable("OC3_CAMPAIGN_LOG") ?? $"campaign-{number}.tsv";
 		using var log = new StreamWriter(File.Open(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
 		log.WriteLine($"# {Path.GetFileName(file)} limit={game.timeOptions.turnLimit} seed={game.seed} difficulty={difficulty}");
-		log.WriteLine("turn\tcities\tunits\tplagues\tinfected\tflags\tescorts\tpoints\tlocations\tvictory\twinners");
+		log.WriteLine("turn\tcities\tunits\tplagues\tinfected\tflags\tescorts\tpoints\tlocations\tvictory\twinners\tobjectives");
 		try {
 			EngineStorage.animationsEnabled = false;
 			EngineStorage.uiControllerID = controller.id;
@@ -185,11 +185,16 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 				var result = EngineStorage.messagesToUI.OfType<MsgVictory>().SingleOrDefault();
 				EngineStorage.messagesToUI.Clear();
 				var holders = VictoryPoints.Locations(game).Select(t => VictoryPoints.Holder(t)?.civilization.name ?? "-");
+				var objectives = game.players.Where(p => !p.defeated && p.campaign != null)
+					.Select(p => (player: p, city: game.GetPlayer(p.campaign.Enemy)?.cities.Find(c => c.id == p.campaign.Objective)))
+					.Where(o => o.city != null && VictoryPoints.IsLocation(o.city.location))
+					.Select(o => $"{o.player.civilization.name}/{o.city.name}/{(o.player.campaign.Overseas ? "sea" : "land")}/{(o.player.campaign.Launched ? "attack" : "prepare")}");
 				log.WriteLine(string.Join("\t", game.turn, game.cities.Count, game.mapUnits.Count,
 					game.plague?.Occurrences ?? 0, game.plague?.Affected.Count ?? 0,
 					game.mapUnits.Count(u => u.unitType.isFlag), game.mapUnits.Count(u => !u.unitType.isFlag && u.flagOrigin != null),
 					game.players.Sum(p => (long)p.victoryPoints), string.Join(",", holders),
-					result?.victory.GetType().Name, string.Join(",", game.Winners().Select(p => p.civilization.name))));
+					result?.victory.GetType().Name, string.Join(",", game.Winners().Select(p => p.civilization.name)),
+					string.Join(",", objectives)));
 				// A destroyed town must not survive in a player's production or defense list.
 				var towns = game.players.SelectMany(p => p.cities).ToHashSet();
 				Assert.True(towns.SetEquals(game.cities), $"City roster mismatch on turn {game.turn}");

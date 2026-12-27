@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using C7Engine.Pathing;
+using C7Engine.AI.UnitAI;
 using C7GameData;
 
 namespace C7Engine.AI;
@@ -10,7 +11,8 @@ internal sealed partial class NavalWarAI {
 	// The escort owns the objective even at sea. Rebuild routes from current
 	// knowledge each turn so a reload or lost port doesn't strand the mission.
 	private async Task DeliverTreasure(List<MapUnit> ships, GameData game) {
-		var goals = ScenarioFlags.KnownGoals(game, player).ToList();
+		var goals = ScenarioFlags.KnownGoals(game, player)
+			.Where(t => t.OwningPlayer() is not Player host || host == player).ToList();
 		var transports = ships.Where(s => Transport(s.unitType)).ToList();
 		if (transports.Count == 0) return;
 
@@ -27,8 +29,13 @@ internal sealed partial class NavalWarAI {
 		foreach (var escort in player.units.Where(u => !u.IsLoaded() && !assigned.Contains(u)
 				&& u.flagOrigin != null && !u.unitType.isFlag && u.CanDefendOnLand()).ToList()) {
 			// A previous pickup may already have taken several escorts from this port.
-			if (assigned.Contains(escort) || escort.IsLoaded() || escort.flagOrigin == null
-					|| goals.Any(t => t.continent == escort.location.continent)) continue;
+			if (assigned.Contains(escort) || escort.IsLoaded() || escort.flagOrigin == null) continue;
+			if (goals.Any(t => t.continent == escort.location.continent)) {
+				// A captured shrine across a bay can share the home continent.
+				// Leave direct deliveries to the normal overland orders.
+				if (!game.victoryConditions.ReverseCaptureTheFlag || goals.Contains(escort.location)
+						|| VictoryLocationAI.Deliver(escort, game) != null) continue;
+			}
 			// Reserve the escort even when no charted crossing is open yet.
 			Assign(escort);
 			await CollectTreasure(escort, transports, goals);
@@ -50,7 +57,7 @@ internal sealed partial class NavalWarAI {
 			foreach (var ship in available.OrderBy(s => s.location.DistanceTo(dock))) {
 				if (Route(ship, [dock]) is not TilePath pickup) continue;
 				var preview = ship.unitType.GetInstance(ID.None(ship.unitType.name), ship.unitType, player, location: dock);
-				if (TreasureRoute(preview, goals) == null) continue;
+				if (TreasureRoute(preview, goals).route == null) continue;
 				if (approach != null) await LandWarAI.March(escort, approach);
 				await Sail(ship, pickup);
 				if (escort.location == dock && ship.location == dock && escort.movementPoints.canMove
@@ -72,19 +79,49 @@ internal sealed partial class NavalWarAI {
 		}
 	}
 
-	private TilePath TreasureRoute(MapUnit ship, List<Tile> goals) {
-		// Prefer a direct delivery. An inland capital requires a landing at
-		// a friendly port followed by the normal land delivery order.
+	private (TilePath route, Tile beach) TreasureRoute(MapUnit ship, List<Tile> goals) {
 		var direct = goals.Where(ports.Contains).ToHashSet();
-		return Route(ship, direct) ?? Route(ship, ports.Where(p => goals.Any(g => g.continent == p.continent)).ToHashSet());
+		if (Route(ship, direct) is TilePath port) return (port, null);
+
+		// A newly secured inland objective may have no friendly port.
+		// Land only on a charted, friendly beach one step from the goal.
+		if (EngineStorage.gameData.victoryConditions.ReverseCaptureTheFlag) {
+			Dictionary<Tile, Tile> stations = new();
+			foreach (var goal in goals.Where(g => g.cityAtTile?.owner == player)) {
+				foreach (var beach in goal.neighbors.Values.Where(t => OpenBeach(t) && t.OwningPlayer() == player
+						&& !t.overlayTerrainType.impassable)) {
+					foreach (var water in beach.neighbors.Values.Where(t => Tile.IsTileValid(t) && t.IsWater()))
+						stations.TryAdd(water, beach);
+				}
+			}
+			if (Route(ship, stations.Keys.ToHashSet()) is TilePath crossing)
+				return (crossing, stations[crossing.destination]);
+		}
+
+		// For more distant inland goals, finish overland from a friendly
+		// port. Never take a zero-length ferry back to the pickup dock.
+		var docks = ports.Where(p => goals.Any(g => g.continent == p.continent
+			&& (ship.location.IsWater() || ship.location.continent != g.continent))).ToHashSet();
+		return (Route(ship, docks), null);
 	}
 
 	private async Task ReturnTreasure(MapUnit ship, List<MapUnit> cargo, List<Tile> goals) {
-		var route = TreasureRoute(ship, goals);
-		if (route == null) return;
+		var (route, beach) = TreasureRoute(ship, goals);
+		if (route == null) {
+			// If the destination fell during the crossing, get the relic
+			// back to safety instead of stranding its ship indefinitely.
+			route = Route(ship, ports.ToHashSet());
+			if (route == null) return;
+		}
 		await Sail(ship, route);
 		if (ship.location != route.destination || ship.hitPointsRemaining <= 0) return;
 		foreach (var escort in cargo.Where(u => u.flagOrigin != null && !u.unitType.isFlag && u.IsLoadedIn(ship))) {
+			if (beach != null) {
+				if (escort.movementPoints.canMove && player.tileKnowledge.isActiveTile(beach) && OpenBeach(beach)
+						&& escort.CanEnterPeacefully(beach, out var intent) && intent == MapUnit.Intent.MoveFreely)
+					await escort.Move(ship.location.DirectionTo(beach));
+				continue;
+			}
 			escort.UnboardTransport(ship);
 			ScenarioFlags.Visit(EngineStorage.gameData, escort);
 		}

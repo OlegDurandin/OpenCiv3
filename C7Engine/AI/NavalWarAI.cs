@@ -192,10 +192,13 @@ internal sealed partial class NavalWarAI {
 			: cargo.All(u => u.unitType.amphibious);
 		foreach (Tile city in targets.OrderByDescending(t => t.cityAtTile.id == player.campaign?.Objective)
 			.ThenByDescending(t => ScenarioAI.RelicObjective(player, t))
+			.ThenByDescending(ScenarioAI.ScoresForHolding)
 			.ThenBy(t => ship.location.DistanceTo(t))) {
 			bool local = ship.location.IsLand() ? city.continent == ship.location.continent
 				: ports.Count > 0 && ports.All(p => p.continent == city.continent);
-			if (local) {
+			bool previewCrossing = prospectiveEnemy != null
+				&& (ScenarioAI.RelicObjective(player, city) || ScenarioAI.ScoresForHolding(city));
+			if (local && city != objectiveCity && !previewCrossing) {
 				continue;
 			}
 			if (marines) {
@@ -210,12 +213,14 @@ internal sealed partial class NavalWarAI {
 					stations.TryAdd(water, (beach, city));
 				}
 			}
-			if (city.cityAtTile.id == player.campaign?.Objective || ScenarioAI.RelicObjective(player, city)) {
+			if (city.cityAtTile.id == player.campaign?.Objective || ScenarioAI.RelicObjective(player, city)
+					|| ScenarioAI.ScoresForHolding(city)) {
 				if (Route(ship, stations.Keys.ToHashSet()) is TilePath priority) {
-					return (priority, stations[priority.destination].beach, city);
+					var landing = stations[priority.destination];
+					return (priority, landing.beach, landing.objective);
 				}
 				if (Route(ship, assaults.Keys.ToHashSet()) is TilePath assault) {
-					return (assault, city, city);
+					return (assault, assaults[assault.destination], assaults[assault.destination]);
 				}
 			}
 		}
@@ -283,7 +288,7 @@ internal sealed partial class NavalWarAI {
 		// their orders and bring them home instead of landing them in enemy territory.
 		assigned.UnionWith(cargo);
 		bool inPort = ship.location.cityAtTile?.owner == player;
-		var embarkation = ports.Where(p => targets.Any(t => t.continent != p.continent)).ToHashSet();
+		var embarkation = ports.Where(p => p == muster || targets.Any(t => t.continent != p.continent)).ToHashSet();
 		if (cargo.Count == 0 && ship.location == beachhead && muster != null && Route(ship, [muster]) is TilePath shuttle) {
 			await Sail(ship, shuttle);
 			return;
@@ -387,7 +392,7 @@ internal sealed partial class NavalWarAI {
 		await DefendCoast(escorts);
 		// Return unneeded transports for the next wave. Prefer the
 		// original staging port when it still serves the active campaign.
-		var pickups = ports.Where(p => targets.Any(t => t.continent != p.continent)).ToHashSet();
+		var pickups = ports.Where(p => p == muster || targets.Any(t => t.continent != p.continent)).ToHashSet();
 		foreach (var ship in ships.Where(s => Transport(s.unitType) && s.IsEmpty() && !assigned.Contains(s)
 				&& s.location.IsWater() && s.movementPoints.canMove)) {
 			var home = (muster == null ? null : Route(ship, [muster])) ?? Route(ship, pickups);
@@ -410,7 +415,8 @@ internal sealed partial class NavalWarAI {
 		foreach (Tile city in targets) {
 			var exits = Approaches(player, city).ToList();
 			stations.UnionWith(exits);
-			if (city.cityAtTile.id == player.campaign?.Objective || (player.tileKnowledge.isActiveTile(city)
+			if (city.cityAtTile.id == player.campaign?.Objective || ScenarioAI.ScoresForHolding(city)
+					|| (player.tileKnowledge.isActiveTile(city)
 				&& city.cityAtTile.ActiveBuildings().Any(b => b.allowsWaterTrade))) {
 				priority.UnionWith(exits);
 			}

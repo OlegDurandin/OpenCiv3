@@ -255,7 +255,8 @@ internal sealed partial class LandWarAI {
 		}
 
 		foreach (var need in needs.OrderByDescending(n => n.threatened)
-			.ThenByDescending(n => n.threatened && n.capital).ThenByDescending(n => n.defenders)
+			.ThenByDescending(n => n.threatened && n.capital)
+			.ThenByDescending(n => ScenarioAI.ScoresForHolding(n.city)).ThenByDescending(n => n.defenders)
 			.ThenByDescending(n => n.occupation)) {
 			var (city, defense, occupation, _, _) = need;
 			foreach (var (unit, path) in Reserves(city, need.threatened)) {
