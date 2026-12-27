@@ -635,6 +635,8 @@ public partial class Game : Node {
 				break;
 			// The engine sends English text: fixed messages are translated
 			// here, messages with game data in them are shown as sent.
+			case MsgWonderStarted when !PreferencesSettings.WonderStarts.Value:
+				break;
 			case MsgFinalYears final:
 				EmitFinalYears(final);
 				break;
@@ -695,6 +697,7 @@ public partial class Game : Node {
 		ProcessCameraScrolling(delta);
 		if (rallyCity != null && (HasVisibleModal() || CurrentState != GameState.PlayerTurn || rallyCity.owner != controller))
 			CancelRallyPoint();
+		EndIdleTurn();
 
 		if (!EngineStorage.HasPendingAnimations())
 			EngineStorage.ProcessNextMessageToEngine();
@@ -800,6 +803,18 @@ public partial class Game : Node {
 		EmitSignal(SignalName.PlayerTurnStart);
 	}
 
+	private int idleTurnEnded = -1;
+
+	// With "Always wait at end of turn" off, a turn with nothing left to move
+	// ends by itself: once, so that a riot warning leaves the turn to the player.
+	private void EndIdleTurn() {
+		if (CurrentState != GameState.PlayerTurn || unitSelector?.NothingLeftToMove != true || PreferencesSettings.WaitAtEndOfTurn.Value
+				|| HasVisibleModal() || pendingResearchPrompt || EngineStorage.HasPendingAnimations()
+				|| EngineStorage.HasPendingMessagesToUI() || EngineStorage.gameData.observerMode || idleTurnEnded == EngineStorage.gameData.turn) return;
+		idleTurnEnded = EngineStorage.gameData.turn;
+		OnPlayerEndTurn();
+	}
+
 	private void OnPlayerEndTurn() {
 		if (CurrentState != GameState.PlayerTurn) {
 			return;
@@ -808,7 +823,7 @@ public partial class Game : Node {
 		// Prompt the user if they would have a city riot when the turn ended.
 		bool doEndTurn = true;
 		EngineStorage.ReadGameData((GameData gameData) => {
-			if (controller.isHuman) {
+			if (controller.isHuman && PreferencesSettings.DisorderWarnings.Value) {
 				foreach (City city in controller.cities) {
 					City.Mood cityMood = city.RecalculateCitizenMoods(gameData);
 					if (cityMood == City.Mood.Unhappy) {

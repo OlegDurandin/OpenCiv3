@@ -1,3 +1,4 @@
+using C7.UIElements;
 using C7Engine;
 using C7GameData;
 using Godot;
@@ -19,12 +20,30 @@ public partial class AnimationController : Node {
 		animTracker = new AnimationTracker(civ3AnimData);
 	}
 
+	// The "Animate..." switches of the Preferences screen. A friend is anyone
+	// we aren't at war with.
+	private bool Animated(MapUnit unit, MapUnit.AnimatedAction action) {
+		if (action is MapUnit.AnimatedAction.ATTACK1 or MapUnit.AnimatedAction.ATTACK2 or MapUnit.AnimatedAction.ATTACK3
+				or MapUnit.AnimatedAction.DEFEND or MapUnit.AnimatedAction.DEATH)
+			return PreferencesSettings.AnimateBattles.Value;
+		if (action is not (MapUnit.AnimatedAction.RUN or MapUnit.AnimatedAction.WALK)) return true;
+		if (unit.owner == game.controller)
+			return (unit.isAutomated ? PreferencesSettings.AnimateAutomated : PreferencesSettings.AnimateMoves).Value;
+		return (PlayerRelationship.AtWar(unit.owner, game.controller) || unit.owner.isBarbarians
+			? PreferencesSettings.AnimateEnemies : PreferencesSettings.AnimateFriends).Value;
+	}
+
 	public void HandleEngineMessage(AnimationMessage msg) {
 		GameData gameData = EngineStorage.gameData;
 
 		switch (msg) {
 			case MsgStartUnitAnimation mSUA:
 				MapUnit unit = gameData.GetUnit(mSUA.unitID);
+				if (unit != null && !Animated(unit, mSUA.action)) {
+					animTracker.endAnimation(unit);
+					mSUA.markCompleted();
+					break;
+				}
 				if (unit != null && (game.controller.tileKnowledge.isActiveTile(unit.location) || game.controller.tileKnowledge.isActiveTile(unit.previousLocation))) {
 					// TODO: This needs to be extended so that the player is shown when AIs found cities, when they move units
 					// (optionally, depending on preferences) and generalized so that modders can specify whether custom

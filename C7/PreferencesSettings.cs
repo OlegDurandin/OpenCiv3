@@ -28,6 +28,33 @@ public static class PreferencesSettings {
 	public const string Language = nameof(Language);
 	public const string DefaultLanguage = Localization.SystemLanguage;
 
+	/// <summary>A switch of Civ3's Preferences screen.</summary>
+	public class Switch(string key, bool byDefault) {
+		public bool Value {
+			get => C7Settings.GetBoolOrDefault(SectionName, key, byDefault);
+			set {
+				C7Settings.SetBool(SectionName, key, value);
+				C7Settings.SaveSettings();
+			}
+		}
+	}
+
+	// All as Civ3 has them. Without the wait, a turn with nothing left to move ends by itself.
+	public static readonly Switch WaitAtEndOfTurn = new(nameof(WaitAtEndOfTurn), true);
+	public static readonly Switch WonderStarts = new(nameof(WonderStarts), true);
+	public static readonly Switch DisorderWarnings = new(nameof(DisorderWarnings), true);
+	public static readonly Switch AnimateBattles = new(nameof(AnimateBattles), true);
+	public static readonly Switch AnimateMoves = new(nameof(AnimateMoves), true);
+	public static readonly Switch AnimateAutomated = new(nameof(AnimateAutomated), true);
+	public static readonly Switch AnimateFriends = new(nameof(AnimateFriends), true);
+	public static readonly Switch AnimateEnemies = new(nameof(AnimateEnemies), true);
+	public static readonly Switch RepeatUnits = new(nameof(RepeatUnits), false);
+	public static readonly Switch TeamDiscs = new(nameof(TeamDiscs), false);
+	// The engine follows these.
+	public static readonly Switch RenegotiateDeals = new(C7Settings.Orders.RenegotiateDeals, true);
+	public static readonly Switch StopAutomationForFriends = new(C7Settings.Orders.StopAutomationForFriends, false);
+	public static readonly Switch StopAutomationForEnemies = new(C7Settings.Orders.StopAutomationForEnemies, false);
+
 	public static bool GetPromptForResearch() {
 		return C7Settings.GetBoolOrDefault(SectionName, PromptForResearch, DefaultPromptForResearch);
 	}

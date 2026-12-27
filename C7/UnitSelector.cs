@@ -27,6 +27,8 @@ public partial class UnitSelector : Node {
 
 	private bool NoMoreAutoselectableUnitsEmitted = false;
 
+	internal bool NothingLeftToMove => NoMoreAutoselectableUnitsEmitted && CurrentlySelectedUnit == MapUnit.NONE;
+
 	// Automatic selection waits until this time (Time.GetTicksMsec), so a
 	// message about the current unit can be read before the view moves on.
 	private ulong autoselectHeldUntilMsec = 0;

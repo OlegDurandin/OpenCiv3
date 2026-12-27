@@ -68,6 +68,7 @@ public partial class Preferences : Control {
 		detailedUniqueUnits.ButtonPressed = PreferencesSettings.GetDetailedUniqueUnits();
 		detailedUniqueUnits.Toggled += PreferencesSettings.SetDetailedUniqueUnits;
 
+		SetupSwitches();
 		SetupAutosave();
 		SetupLanguageSelector();
 
@@ -88,6 +89,46 @@ public partial class Preferences : Control {
 
 		TextureLoader.SetButtonTextures(close, "ui.exit");
 		close.Pressed += HidePreferences;
+	}
+
+	// The rest of Civ3's switches, in the free columns.
+	private void SetupSwitches() {
+		var columns = promptForResearch.GetParent().GetParent<GridContainer>();
+		columns.AddThemeConstantOverride("h_separation", 18);
+		VBoxContainer Column() {
+			var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
+			column.AddThemeConstantOverride("separation", 8);
+			columns.AddChild(column);
+			return column;
+		}
+		var game = Column();
+		// The unit switches that would push the volumes off a small screen.
+		var moreSwitches = Column();
+		void Add(Control parent, string text, PreferencesSettings.Switch setting) {
+			var toggle = new Civ3Checkbox { Text = Tr(text), FontSize = 11 };
+			parent.AddChild(toggle);
+			toggle.CustomMinimumSize = new Vector2(260, 18);
+			toggle.ButtonPressed = setting.Value;
+			toggle.Toggled += on => setting.Value = on;
+			LanguageChanged += () => toggle.Text = Tr(text);
+		}
+		Add(game, "Always wait at end of turn", PreferencesSettings.WaitAtEndOfTurn);
+		Add(game, "Show wonder initiation messages", PreferencesSettings.WonderStarts);
+		Add(game, "Warn about civil disorder", PreferencesSettings.DisorderWarnings);
+		Add(game, "Always renegotiate deals", PreferencesSettings.RenegotiateDeals);
+		// The names are too long for three columns.
+		var units = advancedUnitButtons.GetParent<GridContainer>();
+		units.Columns = 2;
+		units.AddThemeConstantOverride("h_separation", 60);
+		Add(units, "Keep building the same units", PreferencesSettings.RepeatUnits);
+		Add(units, "Animate battles", PreferencesSettings.AnimateBattles);
+		Add(units, "Animate our moves", PreferencesSettings.AnimateMoves);
+		Add(units, "Animate our automated moves", PreferencesSettings.AnimateAutomated);
+		Add(units, "Animate moves of friends", PreferencesSettings.AnimateFriends);
+		Add(units, "Animate moves of enemies", PreferencesSettings.AnimateEnemies);
+		Add(moreSwitches, "Show team color discs", PreferencesSettings.TeamDiscs);
+		Add(moreSwitches, "Stop automation near friends", PreferencesSettings.StopAutomationForFriends);
+		Add(moreSwitches, "Stop automation near enemies", PreferencesSettings.StopAutomationForEnemies);
 	}
 
 	private void SetupAutosave() {

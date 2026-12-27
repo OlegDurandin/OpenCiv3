@@ -3809,3 +3809,42 @@ msgid_plural "{0} turns are left: the game ends in {1}."
 msgstr[0] "Остался {0} ход: игра окончится в {1}."
 msgstr[1] "Осталось {0} хода: игра окончится в {1}."
 msgstr[2] "Осталось {0} ходов: игра окончится в {1}."
+
+msgid "Always wait at end of turn"
+msgstr "Ожидание в конце каждого хода"
+
+msgid "Show wonder initiation messages"
+msgstr "Сообщать о начале чудес"
+
+msgid "Warn about civil disorder"
+msgstr "Предупреждать о беспорядках"
+
+msgid "Keep building the same units"
+msgstr "Продолжать создание таких же юнитов"
+
+msgid "Animate battles"
+msgstr "Анимация боя"
+
+msgid "Animate our moves"
+msgstr "Анимация своих ходов"
+
+msgid "Animate our automated moves"
+msgstr "Анимация своих ходов в авторежиме"
+
+msgid "Animate moves of friends"
+msgstr "Анимация ходов союзников"
+
+msgid "Animate moves of enemies"
+msgstr "Анимация ходов противников"
+
+msgid "Always renegotiate deals"
+msgstr "Всегда пересматривать сделки"
+
+msgid "Show team color discs"
+msgstr "Цветной круг под юнитом"
+
+msgid "Stop automation near friends"
+msgstr "Стоп автомату рядом с другом"
+
+msgid "Stop automation near enemies"
+msgstr "Стоп автомату рядом с врагом"
