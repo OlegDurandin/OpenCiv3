@@ -754,6 +754,34 @@ namespace C7GameData {
 			return (taxes, science, shields);
 		}
 
+		// ExtraOutput covers the host. A second palace also changes the
+		// empire optimum and possibly the nearest center for other cities.
+		// Keep their actual projects, sliders and ranks throughout the preview.
+		internal (int taxes, int science, int shields) CorruptionSavingsElsewhere(Building building, int stopAt = int.MaxValue) {
+			if (!building.IsActiveCorruptionWonder(owner) || !IsBuildingActive(building)
+					|| owner.cities.Any(c => c.constructed_buildings.Any(cb => cb.building == building)))
+				return default;
+
+			var game = EngineStorage.gameData;
+			var centers = owner.CorruptionCenters(owner.government).ToList();
+			centers.Add(this);
+			float optimal = owner.GetAdjustedOptimalCityNumber(game, owner.government, extraWonder: true);
+			int taxes = 0, science = 0, shields = 0;
+			foreach (var city in owner.cities) {
+				if (city == this || city.IsCapital() || city.isInCivilDisorder) continue;
+				var projected = city.LocalCorruption(game, optimal, centers: centers);
+				if (projected == city.CurrentLosses) continue;
+				var before = city.CurrentCommerceYieldRaw();
+				var after = city.CommerceYieldFor(true, null, projected);
+				taxes += after.taxes - before.taxes;
+				science += after.beakers - before.beakers;
+				shields += city.ProductionYieldFor(city.itemBeingProduced, projected: projected).useful
+					- city.CurrentProductionYield().useful;
+				if (taxes + science + shields >= stopAt) break;
+			}
+			return (taxes, science, shields);
+		}
+
 		internal int TileCommerce(Government government) {
 			int uncorruptedCommerce = location.CommerceYield(this, government).yield;
 			foreach (CityResident r in residents) {

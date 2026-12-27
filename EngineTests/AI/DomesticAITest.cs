@@ -336,6 +336,35 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void GovernorCountsTheOtherCitiesWhenScoringASecondPalace() {
+		var palace = game.Buildings.Single(b => b.name == "Forbidden Palace");
+		ai.civilization.noSmallWonders = false;
+		ai.government = game.governments.First(g => g.corruptionType == Government.CorruptionType.Communal);
+		game.map.optimalNumberOfCities = 8;
+		ai.corruptionDifficultyIndex = -1;
+		game.gameDifficulty.PercentageOfOptimalCities = game.gameDifficulty.CorruptionPercentage = 100;
+		for (int i = 1; i < 12; i++) {
+			var site = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any()
+				&& ai.cities.All(c => c.location.DistanceTo(t) >= 4));
+			CityInteractions.BuildCity(site, ai, $"Province {i}");
+		}
+		var host = ai.cities[1];
+		var others = ai.cities.Skip(2).ToArray();
+		foreach (var city in others)
+			city.location.overlayTerrainType.baseShieldProduction = 12;
+		ai.DoCorruptionCalculations(game);
+		var local = host.ExtraOutput(palace);
+		float normal = ChooseProducible.Score(host, ai, palace);
+		var gains = host.CorruptionSavingsElsewhere(palace);
+		Assert.True(gains.shields > 0);
+		foreach (var city in others) city.isInCivilDisorder = true;
+		Assert.Equal(local, host.ExtraOutput(palace));
+		Assert.Equal((0, 0, 0), host.CorruptionSavingsElsewhere(palace));
+		Assert.True(normal > ChooseProducible.Score(host, ai, palace));
+		Assert.Same(capital, Assert.Single(ai.citiesWithCorruptionWonders));
+	}
+
+	[Fact]
 	public void GovernorValuesExtraOutputAtCurrentRatesWithoutBuildingAnything() {
 		var library = new Building(new SaveBuilding { name = "Research", researchBonus = 1 }, game);
 		var market = new Building(new SaveBuilding { name = "Trade", commerceBonus = 1 }, game);
