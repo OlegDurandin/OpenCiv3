@@ -44,11 +44,57 @@ public partial class MainMenu : Node {
 
 		try {
 			ConnectButtonSignals();
+			AddLanguagePicker();
 			DisplayTitleScreen();
 			PlayMusic();
 		} catch (Exception ex) {
 			log.Error(ex, "Could not set up the main menu");
 		}
+	}
+
+	private void AddLanguagePicker() {
+		var row = new HBoxContainer { Name = "Languages" };
+		GetNode<Control>("Control").AddChild(row);
+		row.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
+		row.GrowHorizontal = Control.GrowDirection.Begin;
+		row.OffsetRight = -24;
+		row.OffsetTop = 24;
+		row.AddThemeConstantOverride("separation", 4);
+		var group = new ButtonGroup();
+		var normal = new StyleBoxFlat {
+			BgColor = new Color("ffefc8"), BorderColor = new Color("8a683c")
+		};
+		normal.SetBorderWidthAll(2);
+		normal.SetCornerRadiusAll(6);
+		var selected = (StyleBoxFlat)normal.Duplicate();
+		selected.BgColor = new Color("155639");
+		selected.BorderColor = new Color("eed59d");
+		foreach (string language in new[] { Localization.SourceLanguage, "ru" }) {
+			var button = new Button {
+				Name = language, Text = Localization.LanguageName(language),
+				AutoTranslateMode = AutoTranslateModeEnum.Disabled,
+				CustomMinimumSize = new Vector2(104, 46),
+				ToggleMode = true, ButtonGroup = group
+			};
+			button.AddThemeFontSizeOverride("font_size", 17);
+			button.AddThemeColorOverride("font_color", new Color("392610"));
+			button.AddThemeColorOverride("font_hover_color", new Color("155639"));
+			button.AddThemeColorOverride("font_focus_color", new Color("392610"));
+			button.AddThemeStyleboxOverride("normal", normal);
+			button.AddThemeStyleboxOverride("hover", normal);
+			foreach (string state in new[] { "pressed", "hover_pressed" }) {
+				button.AddThemeStyleboxOverride(state, selected);
+				button.AddThemeColorOverride($"font_{state}_color", Colors.White);
+			}
+			button.Pressed += () => preferences.ChooseLanguage(language);
+			row.AddChild(button);
+		}
+		void SyncSelection() {
+			string current = TranslationServer.GetLocale().StartsWith("ru") ? "ru" : Localization.SourceLanguage;
+			row.GetNode<Button>(current).ButtonPressed = true;
+		}
+		preferences.LanguageChanged += SyncSelection;
+		SyncSelection();
 	}
 
 	private void DisplayTitleScreen() {
@@ -75,7 +121,7 @@ public partial class MainMenu : Node {
 			SavePaths.EnsureSaveFolderExists();
 			string checkpoint = Autosave.LatestCheckpoint(SavePaths.AutosaveFolder);
 			if (checkpoint != null) {
-				var resume = new Civ3MenuButton { Text = Tr("Continue game") };
+				var resume = new Civ3MenuButton { Text = "Continue game" };
 				resume.Pressed += () => {
 					PlayButtonPressedSound();
 					Global.ContinueCampaign = true;
@@ -138,9 +184,9 @@ public partial class MainMenu : Node {
 
 	private void SetToggleGraphicsText() {
 		if (C7Settings.UseStandaloneMode()) {
-			ButtonContainer.ToggleGraphics.Text = Tr("Use Civilization III Media");
+			ButtonContainer.ToggleGraphics.Text = "Use Civilization III Media";
 		} else {
-			ButtonContainer.ToggleGraphics.Text = Tr("Use OpenCiv3 Media");
+			ButtonContainer.ToggleGraphics.Text = "Use OpenCiv3 Media";
 		}
 	}
 
