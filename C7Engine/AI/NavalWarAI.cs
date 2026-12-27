@@ -142,7 +142,7 @@ internal sealed partial class NavalWarAI {
 	// A single breadth-first search finds the nearest reachable member of a set
 	// of ports, landing stations or enemy ships. A loaded ship's Unload intent
 	// on land must never be treated as permission to sail across the land.
-	private TilePath Route(MapUnit ship, HashSet<Tile> goals, bool attack = false) {
+	private TilePath Route(MapUnit ship, HashSet<Tile> goals, bool attack = false, bool detour = false, HashSet<ID> avoid = null) {
 		if (goals.Count == 0) {
 			return null;
 		}
@@ -159,9 +159,11 @@ internal sealed partial class NavalWarAI {
 			}
 			foreach (Tile next in here.neighbors.Values) {
 				if (!Tile.IsTileValid(next) || previous.ContainsKey(next)
+					|| avoid?.Contains(next.Id) == true
 					|| (!next.IsWater() && next.cityAtTile?.owner != player)
 					|| !player.tileKnowledge.isTileKnown(next) || !MayEnter(next)
-					|| GameMap.IsLandStrip(here, next) || ship.RisksSinkingAt(next)) {
+					|| GameMap.IsLandStrip(here, next)
+					|| (ship.RisksSinkingAt(next) && (!detour || goals.Contains(next) || !player.tileKnowledge.isActiveTile(next)))) {
 					continue;
 				}
 				// CanEnterPeacefully also sees hidden submarines. Only use
@@ -178,12 +180,57 @@ internal sealed partial class NavalWarAI {
 		return null;
 	}
 
+	// Remember an observed obstruction while rounding it. Otherwise a
+	// transport backs away, loses sight of it and immediately doubles back.
+	// Seeing the square again or having no other course overrides the report.
+	private TilePath ConvoyRoute(MapUnit ship, HashSet<Tile> stops) {
+		var plan = player.campaign;
+		int turn = EngineStorage.gameData.turn;
+		var sightings = ship.location.GetTilesWithinTileSquare(2).Where(t =>
+			Tile.IsTileValid(t) && t.IsWater() && player.tileKnowledge.isActiveTile(t)
+			&& t.UnitsVisibleTo(player).Any(u => u.owner != player && u.IsWaterUnit())).ToList();
+		if (sightings.Count == 0 && plan.Blockades == null) return Route(ship, stops);
+		// Keep separate reports for both ends of a strait and for different
+		// convoys. A new sighting must not erase a still relevant detour.
+		var reports = plan.Blockades?.Where(b => turn - b.Turn is >= 0 and <= 10
+			&& !player.tileKnowledge.activeTiles.Any(t => t.Id == b.Tile)).ToList() ?? [];
+		reports.AddRange(sightings.Select(t => new SeaObstruction(t.Id, turn)));
+		player.campaign = plan with { Blockades = reports.Count > 0 ? reports : null };
+		var avoid = reports.Select(b => b.Tile).ToHashSet();
+		var coastal = Route(ship, stops, avoid: avoid);
+		if (sightings.Count > 0 && (coastal == null || coastal.PathLength() > ship.location.DistanceTo(objectiveCity) + Steps(ship))
+				&& Route(ship, stops, detour: true, avoid: avoid) is TilePath bypass
+				&& (coastal == null || bypass.PathLength() < coastal.PathLength())
+				&& CanClearDetour(ship, bypass.path.Take(Steps(ship)))) return bypass;
+		return coastal ?? (reports.Count == sightings.Count ? null : Route(ship, stops));
+	}
+
+	// A blockade can cut the only coastal lane. A loaded convoy may skirt
+	// it through visible deep water only if it can regain safe water now.
+	// Validate the entire crossing before leaving shelter, including terrain
+	// costs and actual entry permissions. Never end a shortened escort leg at sea.
+	private bool CanClearDetour(MapUnit ship, IEnumerable<Tile> steps) {
+		var moves = ship.movementPoints;
+		Tile from = ship.location;
+		foreach (Tile step in steps) {
+			if (!moves.canMove || !player.tileKnowledge.isActiveTile(step)
+					|| !ship.CanEnterPeacefully(step)) return false;
+			moves.onUnitMove(TilePath.GetMovementCost(ship, from, from.DirectionTo(step), step, entering: true));
+			if (!ship.RisksSinkingAt(step)) return true;
+			from = step;
+		}
+		return false;
+	}
+
 	private async Task Sail(MapUnit ship, TilePath path, bool attack = false, int maxSteps = int.MaxValue) {
 		Assign(ship);
+		int moved = 0;
 		foreach (Tile step in path.path.Take(maxSteps)) {
-			if (!ship.movementPoints.canMove || ship.RisksSinkingAt(step)) {
+			if (!ship.movementPoints.canMove || (ship.RisksSinkingAt(step)
+					&& !CanClearDetour(ship, path.path.Take(maxSteps).Skip(moved)))) {
 				break;
 			}
+			moved++;
 			if (attack && step == path.destination) {
 				if (ship.CanAttackThisTurn() && EnemyShip(step) && ship.CanEnter(step)) {
 					await ship.Move(ship.location.DirectionTo(step));
@@ -237,7 +284,10 @@ internal sealed partial class NavalWarAI {
 			}
 			if (city.cityAtTile.id == player.campaign?.Objective || ScenarioAI.RelicObjective(player, city)
 					|| ScenarioAI.ScoresForHolding(city)) {
-				if (Route(ship, stations.Keys.ToHashSet()) is TilePath priority) {
+				var stops = stations.Keys.ToHashSet();
+				var priority = city == objectiveCity && cargo.Count > 0 && ship.location.IsWater()
+					? ConvoyRoute(ship, stops) : Route(ship, stops);
+				if (priority != null) {
 					var landing = stations[priority.destination];
 					return (priority, landing.beach, landing.objective);
 				}
@@ -271,6 +321,25 @@ internal sealed partial class NavalWarAI {
 			&& u.location.continent == port.continent && u.location.DistanceTo(port) <= 5
 			&& u.GetTransportsToBoard(port).Contains(ship))
 			.OrderBy(u => u.location.DistanceTo(port)).ThenByDescending(LandWarAI.Attack).ToList();
+		// If a second voyage would miss the scenario deadline, take the
+		// guarded relic along only when the remaining wave is viable.
+		if (ship.location == muster && objective == objectiveCity && cargo.Count == 0 && places >= 4
+				&& ScenarioAI.RelicObjective(player, objective)
+				&& EngineStorage.gameData.timeOptions.turnLimit - EngineStorage.gameData.turn
+					<= 2 * System.Math.Ceiling((double)course.PathLength() / System.Math.Max(1, ship.MaxMovementPoints()))) {
+			var wave = recruits.Where(u => u.location == port).Take(places - 1).ToList();
+			var carrier = port.unitsOnTile.FirstOrDefault(u => u.owner == player && u.flagOrigin != null
+				&& !u.unitType.isFlag && !assigned.Contains(u) && !u.IsLoaded() && u.movementPoints.canMove
+				&& u.GetTransportsToBoard(port).Contains(ship));
+			if (carrier != null && wave.Count >= 3 && LandWarAI.CanPressAttack(player, objective, null,
+					wave.Count, wave.Sum(LandWarAI.Attack))) {
+				carrier.BoardTransport(ship);
+				Assign(carrier);
+				cargo.Add(carrier);
+				places--;
+				EngineStorage.gameData.scenarioTrace?.Invoke(player, $"relic-embarked/{objective.cityAtTile.name}");
+			}
+		}
 		// Don't sacrifice a full second lift just to gain an escort.
 		if (cargo.Count == 0 && recruits.Count < places && KeepForCover(ship, course, objective)) return false;
 		foreach (MapUnit soldier in recruits) {
@@ -322,7 +391,12 @@ internal sealed partial class NavalWarAI {
 			return;
 		}
 
-		var (path, beach, objective) = cargo.All(LandingTroop) ? Landing(ship, cargo) : (null, null, null);
+		var (path, beach, objective) = cargo.All(u => LandingTroop(u) || u.flagOrigin != null) ? Landing(ship, cargo) : (null, null, null);
+		if (EngineStorage.gameData.scenarioTrace != null && cargo.Count > 0 && objectiveCity != null
+				&& ScenarioAI.RelicObjective(player, objectiveCity)) {
+			EngineStorage.gameData.scenarioTrace(player,
+				$"transport/{ship.id}/{ship.location.XCoordinate},{ship.location.YCoordinate}/{cargo.Count}/{objective?.cityAtTile?.name ?? "no-route"}/{path?.PathLength()}");
+		}
 		if (path == null) {
 			if (cargo.Count == 0) {
 				return;
@@ -355,7 +429,7 @@ internal sealed partial class NavalWarAI {
 			return;
 		}
 		var troops = ships.Where(s => s.location.DistanceTo(beach) == 1)
-			.SelectMany(s => s.location.unitsOnTile.Where(u => u.IsLoadedIn(s) && u.movementPoints.canMove))
+			.SelectMany(s => s.location.unitsOnTile.Where(u => u.IsLoadedIn(s) && u.flagOrigin == null && u.movementPoints.canMove))
 			.OrderByDescending(LandWarAI.Attack).ToList();
 		if (beach.HasCity()) {
 			troops.RemoveAll(u => !u.unitType.amphibious);

@@ -72,6 +72,7 @@ internal static class CampaignAI {
 				bool reinforcing = plan.FirstLandingTurn is int landed && game.turn - landed < ObjectiveLimit;
 				if (!TryGetRelationship(us, enemy, out var war) || !war.AtWar()
 					|| (!reinforcing && game.turn - (plan.ObjectiveTurn ?? war.warStartTurn) >= deadline)) {
+					game.scenarioTrace?.Invoke(us, $"campaign-end/{target.name}/{(war?.AtWar() == true ? "deadline" : "peace")}");
 					us.campaign = null;
 				} else if (plan.Overseas && (ScenarioAI.RelicObjective(us, target.location)
 						|| ScenarioAI.ScoresForHolding(target.location))) {
@@ -379,7 +380,8 @@ internal static class CampaignAI {
 		// Keep the supply port even when the army advances inland.
 		var port = us.cities.Find(c => c.id == plan.Beachhead)
 			?? (start.NeighborsOcean() ? captured : null);
-		return plan with { Objective = next.id, ObjectiveTurn = turn, Beachhead = port?.id, LastRelicConvoyMove = null, FirstLandingTurn = null };
+		return plan with { Objective = next.id, ObjectiveTurn = turn, Beachhead = port?.id, LastRelicConvoyMove = null,
+			FirstLandingTurn = null, Blockades = null };
 	}
 
 	private static bool CanCampaign(Player us, GameData game) =>
@@ -460,7 +462,11 @@ internal static class CampaignAI {
 						options.Add((muster, target, score, false, relic || scoring));
 					if ((overseas || relic || scoring) && distance <= (relic ? ExpeditionRadius : scoring ? 40 : 25)
 							&& score - 4 >= -15 && muster.location.NeighborsOcean())
-						options.Add((muster, target, score - 4, true, relic || scoring));
+						// Ships usually cover several tiles per turn. A distant
+						// march can outlast both passage agreements and the war.
+						// CanStageExpedition still has to find a viable route and lift.
+						options.Add((muster, target, score - 4 + (relic ? Math.Max(0, distance - LandWarAI.OffensiveRadius) * 0.2 : 0),
+							true, relic || scoring));
 				}
 			}
 		}
@@ -625,7 +631,11 @@ internal static class CampaignAI {
 			if (LongCrossing(us, muster, target) && elapsed < PreparationLimit) {
 				// Another round trip may take longer than the siege. Try to
 				// bring reserves now, but release a smaller viable wave later.
-				minimum = Math.Clamp(force.Count(u => u.IsLoadable() && !u.IsArmy()), 4, 6);
+				bool launchingSoon = muster.itemBeingProduced is UnitPrototype type && NavalWarAI.Transport(type)
+					&& muster.TurnsUntilProductionFinished() is >= 0 and <= 2;
+				minimum = elapsed < PreparationLimit / 3 || launchingSoon
+					? Math.Clamp(force.Count(u => u.IsLoadable() && !u.IsArmy()), 4, 6)
+					: 4;
 			} else if (elapsed < PreparationLimit / 2 && HasMoreTargets(us, target))
 				minimum = Math.Clamp(force.Count(u => u.IsLoadable() && !u.IsArmy()), 2, 4);
 		}
@@ -732,6 +742,23 @@ internal static class CampaignAI {
 		}
 		int remaining = plan.Overseas ? Math.Max(4, seats) : 6;
 		bool expedition = plan.Overseas && LongCrossing(us, muster, target);
+		// Stage a late relic at the dock while the invasion force gathers.
+		// Stay on friendly ground and never take a carrier away from a delivery.
+		var game = EngineStorage.gameData;
+		if (expedition && game.timeOptions.turnLimit - game.turn <= start.DistanceTo(target.location)
+				&& !ScenarioFlags.KnownGoals(game, us).Any(t => t.OwningPlayer() == us)) {
+			var carrier = us.units.Where(u => u.flagOrigin != null && !u.unitType.isFlag && !u.IsLoaded()
+					&& u.CanDefendOnLand() && u.IsLoadable() && !assigned.Contains(u) && u.location.continent == start.continent)
+				.OrderBy(u => u.location.DistanceTo(start)).FirstOrDefault();
+			if (carrier != null && carrier.location != start) {
+				var path = PathingAlgorithmChooser.Choose(carrier, rally: false, useLandSearch: true, knownOnly: true)
+					.PathFrom(carrier.location, start, carrier);
+				if (path.PathLength() > 0 && path.path.All(t => t.OwningPlayer() == us)) {
+					await LandWarAI.March(carrier, path);
+					PlayerAI.AssignForTurn(carrier, assigned);
+				}
+			}
+		}
 		foreach (var unit in us.units.Where(u => !assigned.Contains(u) && AssaultUnit(u)
 			&& (!plan.Overseas || u.IsLoadable() && !u.IsArmy()) && u.location.continent == start.continent
 			&& u.location.DistanceTo(start) <= RecruitRadius)

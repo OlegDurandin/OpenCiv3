@@ -57,6 +57,8 @@ public static class PeaceTalks {
 		if (!ai.isHuman && CapitalInDanger(ai, enemy))
 			s = Math.Min(-0.75, s - 1.5);
 
+		if (gameData.scenarioTrace != null && ai.campaign is { Launched: true } active && active.Enemy == enemy.id)
+			gameData.scenarioTrace(ai, $"peace-check/{active.Objective}/{s:F2}/{ours.citiesLostThisWar}/{turnsAtWar}/{active.LastRelicConvoyMove}");
 		if (!ai.isHuman && ours.startedCurrentWar && ours.citiesLostThisWar == 0 && s > -0.5
 				&& turnsAtWar < 2 * term && ActiveExpedition(ai, enemy, gameData.turn, ours.warStartTurn))
 			return null;

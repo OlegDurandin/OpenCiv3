@@ -549,6 +549,16 @@ internal sealed partial class LandWarAI {
 				if (unit != null)
 					EngineStorage.gameData.scenarioTrace?.Invoke(player, $"joint-strike/{target.cityAtTile.name}");
 			}
+			if (unit == null && siege && !attacked && ready.Count >= 2
+					&& player.campaign is { Overseas: true, FirstLandingTurn: int landed }
+					&& EngineStorage.gameData.turn - landed >= 5 && Committed(player, target.cityAtTile)
+					&& ScenarioAI.RelicObjective(player, target)) {
+				// Reinforcements may be a round trip away. Keep a reserve,
+				// but take one favorable fight and reassess the garrison.
+				unit = ready.FirstOrDefault(u => u.PreviewAttack(target)?.WinChance >= 0.65);
+				EngineStorage.gameData.scenarioTrace?.Invoke(player,
+					$"siege-balance/{target.cityAtTile.name}/{ready.Count}/{AssessDefense(player, target, null).count}/{ready.Max(u => u.PreviewAttack(target)?.WinChance):F2}");
+			}
 			if (unit == null) {
 				if (siege && !attacked) await Surround(player, target, ready);
 				foreach (var reserve in ready.Where(u => u.CombatHitPoints() > 0)) {
