@@ -245,6 +245,7 @@ public partial class Game {
 	}
 
 	public void EmitHurryProductionSignal(MsgDisplayHurryProductionPopup msg) {
+		if (msg.city.owner != controller) return;
 		if (msg.details.errorMessage != null) {
 			EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 				new InformationPopup(
@@ -281,7 +282,7 @@ public partial class Game {
 				yesText,
 				noText,
 				() => {
-					new MsgDoHurryProduction(msg.city).send();
+					new MsgDoHurryProduction(msg.city, controller, msg.details).send();
 				},
 				hSize: 350
 			)

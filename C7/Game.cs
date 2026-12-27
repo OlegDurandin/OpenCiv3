@@ -585,6 +585,9 @@ public partial class Game : Node {
 			case MsgShowTradeOffer mSTO:
 				diplomacy.ShowProposal(mSTO);
 				break;
+			case MsgProductionHurried hurried:
+				cityScreen.RefreshCity(gameData, hurried.City);
+				break;
 			case MsgDisplayHurryProductionPopup mDHPP:
 				EmitHurryProductionSignal(mDHPP);
 				break;
