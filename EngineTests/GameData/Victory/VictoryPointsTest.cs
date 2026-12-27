@@ -109,6 +109,56 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void OneResidentTownCanLoseTheGarrisonButNotTheLastCitizen() {
+		var town = Found(us, "Fort");
+		var troop = gameData.SpawnUnit(us, Unit("Warrior"), town.location);
+		var outbreak = new ScenarioPlague { EarliestStart = 1000, Duration = 100, Strength = 100, MaxOccurrences = 1 };
+		gameData.timeOptions = new TimeOptions { startYear = 1000 };
+		var previous = C7GameData.GameData.rng;
+		try {
+			C7GameData.GameData.rng = new AlwaysStrike();
+			outbreak.DoTurn(gameData);
+		} finally {
+			C7GameData.GameData.rng = previous;
+		}
+		Assert.Single(town.residents);
+		Assert.DoesNotContain(troop, us.units);
+		Assert.Contains(town.id, outbreak.Affected);
+	}
+
+	[Fact]
+	public void ExposureDependsOnStrengthAndAnUnbrokenTradeRoute() {
+		var start = gameData.map.tiles.First(t => t.IsLand() && t.IsAllowCities()
+			&& t.XCoordinate + 12 < gameData.map.numTilesWide && Enumerable.Range(0, 7).All(i => {
+				var tile = gameData.map.tileAt(t.XCoordinate + 2 * i, t.YCoordinate);
+				return !tile.HasCity() && tile.unitsOnTile.Count == 0;
+			}));
+		var path = Enumerable.Range(0, 7).Select(i => gameData.map.tileAt(start.XCoordinate + 2 * i, start.YCoordinate)).ToList();
+		foreach (var tile in path) {
+			tile.baseTerrainType = tile.overlayTerrainType = start.baseTerrainType;
+			tile.continent = start.continent;
+		}
+		var port = CityInteractions.BuildCity(path[0], us, "Port");
+		var town = CityInteractions.BuildCity(path[^1], us, "Town");
+		var plague = new ScenarioPlague { Strength = 50 };
+		int Risk() => plague.ExposureRisk(gameData, town, [port]);
+		Assert.Equal(0, Risk());
+		plague.Strength = 80;
+		Assert.True(Risk() > 0);
+		town.location.continent++;
+		Assert.Equal(0, Risk());
+		town.location.continent--;
+		plague.Strength = 50;
+		var road = gameData.terrainImprovements.Single(t => t.key == Tile.TileOverlays.ROAD);
+		foreach (var tile in path) tile.overlays.Add(road);
+		gameData.InvalidateCachedTradeNetwork();
+		Assert.True(Risk() > 0);
+		path[3].overlays.Remove(road);
+		gameData.InvalidateCachedTradeNetwork();
+		Assert.Equal(0, Risk());
+	}
+
+	[Fact]
 	public void PlagueProtectsKingsAndSanitationReducesRisk() {
 		var city = Found(us, "Port");
 		city.AddDefaultCitizen(gameData);

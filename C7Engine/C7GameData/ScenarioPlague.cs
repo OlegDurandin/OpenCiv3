@@ -59,16 +59,16 @@ public class ScenarioPlague {
 		}
 
 		var sources = game.cities.Where(c => Affected.Contains(c.id)).ToList();
-		var candidates = game.cities.Where(c => c.residents.Count > 1 && !Affected.Contains(c.id)
-			&& !Resisted.Contains(c.id)).ToList();
+		var candidates = game.cities.Where(c => !Affected.Contains(c.id) && !Resisted.Contains(c.id)
+			&& (c.residents.Count > 1 || c.location.unitsOnTile.Any(Susceptible))).ToList();
 		if (candidates.Count == 0) return;
 		if (sources.Count == 0) {
 			if (Affected.Count == 0) Expose(game, candidates[GameData.rng.Next(candidates.Count)]);
 			return;
 		}
 		foreach (var city in candidates) {
-			int distance = sources.Min(c => c.location.DistanceTo(city.location));
-			if (distance <= 6) Expose(game, city, distance);
+			int risk = ExposureRisk(game, city, sources);
+			if (risk > 0) Expose(game, city, risk);
 		}
 	}
 
@@ -88,24 +88,45 @@ public class ScenarioPlague {
 	internal static bool Susceptible(MapUnit unit) => unit.IsLandUnit() && !unit.unitType.isKing
 		&& !unit.unitType.isFlag && !unit.IsLoaded() && !unit.IsArmy() && !unit.IsInArmy() && (unit.unitType.capacity == 0 || unit.IsEmpty());
 
-	private void Expose(GameData game, City city, int distance = 0) {
-		// At the fringe of the local radius exposure is weaker than at the source.
-		int risk = Risk(game, city) * (8 - distance) / 8;
+	// These ranges are model parameters, not extra BIQ fields. A trade
+	// connection can bridge water, proximity alone cannot. Use the strongest
+	// exposure this turn, independent of city order, with a single roll.
+	internal int ExposureRisk(GameData game, City city, IEnumerable<City> sources) {
+		int localRadius = 3 + Math.Clamp(Strength, 0, 100) / 25;
+		int best = 0;
+		foreach (var source in sources) {
+			int distance = source.location.DistanceTo(city.location);
+			if (distance > localRadius + 2) continue;
+			bool connected = game.GetTradeNetwork().ConnectedToCity(city, source.location);
+			if (!connected && source.location.continent != city.location.continent) continue;
+			int radius = localRadius + (connected ? 2 : 0);
+			if (distance <= radius)
+				best = Math.Max(best, 100 * (radius + 2 - distance) / (radius + 2));
+		}
+		return best == 0 ? 0 : Risk(game, city) * best / 100;
+	}
+
+	private void Expose(GameData game, City city, int? exposure = null) {
+		int risk = exposure ?? Risk(game, city);
 		if (GameData.rng.Next(100) >= risk) {
 			Resisted.Add(city.id);
 			return;
 		}
 		Affected.Add(city.id);
-		city.RemoveRandomCitizen();
 		string disease = string.IsNullOrWhiteSpace(Name) ? Translation.Tr("Plague") : Name;
-		if (city.owner.isHuman)
-			new MsgShowTemporaryPopup(city.owner.id, Translation.TrFormat("{0} lost a citizen to {1}.",
-				city.name, disease), city.location).send();
+		if (city.residents.Count > 1) {
+			city.RemoveRandomCitizen();
+			if (city.owner.isHuman)
+				new MsgShowTemporaryPopup(city.owner.id, Translation.TrFormat("{0} lost a citizen to {1}.",
+					city.name, disease), city.location).send();
+		}
 
-		// At most one further casualty. Never remove an entire transport or army.
+		// The last citizen is protected, but the garrison can still suffer.
+		game.scenarioTrace?.Invoke(city.owner, $"plague/{city.name}/risk={risk}");
 		var troops = city.location.unitsOnTile.Where(Susceptible).ToList();
 		if (troops.Count == 0 || GameData.rng.Next(100) >= risk / 2) return;
 		var lost = troops[GameData.rng.Next(troops.Count)];
+		game.scenarioTrace?.Invoke(lost.owner, $"plague-casualty/{city.name}/{lost.unitType.name}");
 		game.RemoveUnit(lost);
 		if (lost.owner.isHuman)
 			new MsgShowTemporaryPopup(lost.owner.id, Translation.TrFormat("{0} lost {1} to {2}.",
