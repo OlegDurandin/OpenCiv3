@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using C7Engine;
+using C7Engine.AI;
 using C7GameData;
 using EngineTests.Utils;
 using Xunit;
@@ -26,7 +27,8 @@ public class EmpireSimulationTest {
 		var previous = EngineStorage.uiControllerID;
 		bool animations = EngineStorage.animationsEnabled;
 		using var csv = new StreamWriter(File.Open(output, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
-		csv.WriteLine("turn,civ,cities,pop,techs,land,gold,income,support,beakers,continents,roads,rails,eligible,linked,overseas,supplied,harbors");
+		var rail = game.Terraforms.First(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
+		csv.WriteLine("turn,civ,cities,pop,techs,land,gold,income,support,beakers,continents,roads,rails,eligible,linked,overseas,supplied,harbors,railTech,railInputs,railCrews,industrial,industrialLinked");
 		try {
 			EngineStorage.animationsEnabled = false;
 			EngineStorage.uiControllerID = controller.id;
@@ -59,13 +61,20 @@ public class EmpireSimulationTest {
 							if (Tile.IsTileValid(next) && next.OwningPlayer() == p && (next.HasRailroad() || next.HasCity())
 									&& connected.Add(next))
 								queue.Enqueue(next);
+					var industrial = towns.Where(DomesticAI.IsIndustrialCenter).ToList();
+					bool hasInputs = capital != null && rail.RequiredResources.All(
+						r => game.GetTradeNetwork().HasTradeAccess(capital.location, p, r));
+					int crews = p.units.Count(u => !u.IsLoaded() && u.location.continent == capital?.location.continent
+						&& u.unitType.terraformActions.Contains(rail));
 					csv.WriteLine(string.Join(",", game.turn, p.civilization.name, p.cities.Count,
 						p.cities.Sum(c => c.residents.Count), p.knownTechs.Count, tiles.Count, p.gold,
 						flows.Netflows(), flows.unitSupport, flows.beakers, p.cities.Select(c => c.location.continent).Distinct().Count(),
 						tiles.Count(t => t.IsRoaded()), tiles.Count(t => t.HasRailroad()), towns.Count,
 						towns.Count(c => connected.Contains(c.location)), colonies.Count,
 						colonies.Count(c => game.GetTradeNetwork().ConnectedToCapital(p, c)),
-						p.cities.Count(c => c.ActiveBuildings().Any(b => b.allowsWaterTrade))));
+						p.cities.Count(c => c.ActiveBuildings().Any(b => b.allowsWaterTrade)),
+						p.HasTech(rail.RequiredTech) ? 1 : 0, hasInputs ? 1 : 0, crews,
+						industrial.Count, industrial.Count(c => connected.Contains(c.location))));
 				}
 			}
 		} finally {

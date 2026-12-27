@@ -676,6 +676,9 @@ namespace C7GameData {
 
 		public CorruptableValue CurrentProductionYield() => ProductionYieldFor(itemBeingProduced);
 
+		// Exclude construction specialists and bonuses tied to the current order.
+		internal int SustainedProduction() => ProductionYieldFor(null).useful;
+
 		private CorruptableValue ProductionYieldFor(IProducible item, Building additional = null, CorruptionRates? projected = null) {
 			int yield = location.ProductionYield(this, item).yield;
 			foreach (CityResident r in residents) {

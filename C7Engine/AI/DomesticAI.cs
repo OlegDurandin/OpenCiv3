@@ -13,6 +13,11 @@ internal enum CityRole { Balanced, Growth, Production, Trade, Research }
 internal static class DomesticAI {
 	private const int TurnsBetweenRevolutions = 20;
 
+	// Count only operating industry with useful output after waste.
+	internal static bool IsIndustrialCenter(City city) =>
+		!city.isInCivilDisorder && city.ResisterCount() == 0
+		&& city.ProductionMultiplier() > 1 && city.SustainedProduction() >= 6;
+
 	// Reconsider specialization using the last worked tiles before rearranging
 	// residents. This is a planning hint, never a saved governor order.
 	internal static CityRole RoleFor(City city) {
@@ -21,12 +26,17 @@ internal static class DomesticAI {
 			return CityRole.Balanced;
 		if (player.campaign?.Muster == city.id || city.itemBeingProduced is Building { greatWonderProperties: not null })
 			return CityRole.Production;
-		// Population-consuming orders can stall with a full shield box.
-		// A fertile town can also recover quickly enough to train settlers.
-		if (!city.isInCivilDisorder && city.ResisterCount() == 0
-				&& city.CanGrowTo(city.residents.Count + 1, player.rules)
-				&& ((city.itemBeingProduced is UnitPrototype unit && unit.populationCost >= city.residents.Count && unit.populationCost > 0)
-					|| (city.residents.Count >= 2 && city.FoodGrowthPerTurn() >= 3 && city.CurrentProductionYield().useful >= 2)))
+		bool settled = !city.isInCivilDisorder && city.ResisterCount() == 0;
+		bool canGrow = settled && city.CanGrowTo(city.residents.Count + 1, player.rules);
+		// Feed residents and unblock population-consuming orders before
+		// favoring industrial output over optional growth.
+		int food = city.FoodGrowthPerTurn();
+		if ((settled && food < 0) || (canGrow && city.itemBeingProduced is UnitPrototype unit
+				&& unit.populationCost >= city.residents.Count && unit.populationCost > 0))
+			return CityRole.Growth;
+		if (IsIndustrialCenter(city))
+			return CityRole.Production;
+		if (canGrow && city.residents.Count >= 2 && food >= 3 && city.CurrentProductionYield().useful >= 2)
 			return CityRole.Growth;
 		if (city.residents.Count < 3)
 			return CityRole.Balanced;
