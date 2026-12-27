@@ -122,6 +122,7 @@ namespace C7GameData {
 		// Older saves have no maintenance setting. Use the standard rules
 		// for those, but allow a scenario to override them in either direction.
 		public bool? requiresMaintenance;
+		internal bool ChargesBuildingUpkeep => requiresMaintenance ?? !transitionType;
 		public int scienceRateCap = 10;
 		public int freeUnits;
 		public bool allUnitsFree;
