@@ -348,12 +348,14 @@ public static class Treaties {
 
 		if (offer.rightOfPassage) {
 			PlayerRelationship.RegisterMultiTurnDeal(a, b, Deal(DealType.DiplomaticAgreement, DealSubType.RightOfPassage));
+			gameData.scenarioTrace?.Invoke(a, $"right-of-passage/{b.civilization.name}");
 		}
 		if (offer.mutualProtection) {
 			PlayerRelationship.RegisterMultiTurnDeal(a, b, Deal(DealType.DiplomaticAgreement, DealSubType.MutualProtectionPact));
 		}
 		if (offer.allianceAgainst is Player enemy) {
 			PlayerRelationship.RegisterMultiTurnDeal(a, b, Deal(DealType.Alliance, DealSubType.MilitaryAlliance, enemy));
+			gameData.scenarioTrace?.Invoke(a, $"alliance/{b.civilization.name}/{enemy.civilization.name}");
 			foreach (Player ally in new[] { a, b }) {
 				if (!PlayerRelationship.AtWar(ally, enemy)) {
 					// Joining an offensive alliance is voluntary. A staged

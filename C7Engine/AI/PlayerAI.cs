@@ -75,6 +75,7 @@ namespace C7Engine {
 			MaybeUpgradeUnits(player, gameData);
 			await DoUnitActions(player);
 			SettlementAI.ReviewOrders(player);
+			ScenarioAI.ReviewTreasureOrders(player, gameData);
 			PillageEnemySquares(player);
 
 			// Before ending the turn, adjust our sliders. We do this after unit

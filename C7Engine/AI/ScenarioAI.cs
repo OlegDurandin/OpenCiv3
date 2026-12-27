@@ -24,6 +24,9 @@ internal static class ScenarioAI {
 	internal static bool ProducesTreasure(Building building) =>
 		building.unitProduced?.isFlag == true && building.unitFrequency > 0;
 
+	internal static bool ShipsTreasure(GameData game) => game.victoryConditions?.CaptureTheFlag == true
+		&& !game.victoryConditions.ReverseCaptureTheFlag && game.rules.CaptureAnyFlag;
+
 	internal static int BuildingBonus(GameData game, City city, Building building) {
 		if (city.owner.isHuman) return 0;
 		if (building.doublesSacrifice && city.owner.units.Any(u => EligibleCaptive(u)
@@ -32,8 +35,52 @@ internal static class ScenarioAI {
 		int remaining = game.timeOptions.turnLimit - game.turn;
 		int construction = city.TurnsToProduce(building);
 		if (construction >= remaining) return 0;
-		int shipments = (remaining - construction) / building.unitFrequency;
-		return shipments == 0 ? 0 : 55 + 10 * Math.Min(shipments, 5);
+		// ProduceUnits runs on calendar multiples, not every N turns
+		// since construction. Leave at least one turn for pickup.
+		int shipments = (game.timeOptions.turnLimit - 1) / building.unitFrequency
+			- (game.turn + construction - 1) / building.unitFrequency;
+		if (shipments <= 0) return 0;
+		return 55 + 10 * Math.Min(shipments, 5);
+	}
+
+	// A new road or discovery can unlock a producer long before a
+	// colony finishes its current project. Never override a queue or a
+	// wonder, strip a town's defense, or spend more shields than required.
+	internal static void ReviewTreasureOrders(Player player, GameData game) {
+		if (player.isHuman || player.isBarbarians || !ShipsTreasure(game)) return;
+		var producers = game.Buildings.Where(b => ProducesTreasure(b) && player.HasRequiredTechnology(b)).ToList();
+		if (producers.Count == 0) return;
+		foreach (var city in player.cities) {
+			if (city.ProductionQueue.Count != 0 || city.isInCivilDisorder || city.ResisterCount() > 0
+					|| ChooseProducible.NeedsRelief(city)) continue;
+			if (city.itemBeingProduced is Building underway && ProducesTreasure(underway)) {
+				// Buy only a real extra shipment. Never use population or
+				// assume income from a treasure that hasn't arrived yet.
+				int turns = city.TurnsToProduce(underway);
+				int wait = underway.unitFrequency - game.turn % underway.unitFrequency;
+				if (city.shieldsStored <= 0 || turns <= wait || game.turn + wait >= game.timeOptions.turnLimit
+						|| player.government?.hurryingType != Government.HurryProductionType.PaidLabor
+						|| !underway.CanProduce(city, city.GetAccessibleResources(game))) continue;
+				int cost = city.GetHurryProductionDetails().goldCost;
+				long spare = DomesticAI.SpendableGold(player, game) + 10L * Math.Min(0, player.CalculateGoldPerTurn());
+				if (cost > 0 && cost <= spare / 2 && cost < game.rules.FlagGold && city.TryHurryProduction(null))
+					game.scenarioTrace?.Invoke(player, $"treasure-rush/{city.name}/{cost}");
+				continue;
+			}
+			if (city.itemBeingProduced is Building current && (current.IsGreatWonder() || current.isSmallWonder)
+					|| city.itemBeingProduced is UnitPrototype unit && (unit.isWorker || unit.isSettler || NavalWarAI.Transport(unit))
+					|| !city.location.unitsOnTile.Any(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand())
+					|| city.itemBeingProduced != null && city.shieldsStored > 0 && city.TurnsUntilProductionFinished() <= 2) continue;
+			var resources = city.GetAccessibleResources(game);
+			var order = producers.Where(b => b.requiredResources.All(resources.Contains)
+					&& city.shieldsStored <= player.ShieldCost(b) && b.CanProduce(city, resources)
+					&& BuildingBonus(game, city, b) > 0)
+				.OrderBy(b => city.TurnsToProduce(b) + b.unitFrequency).FirstOrDefault();
+			if (order != null) {
+				city.SetItemBeingProduced(order);
+				game.scenarioTrace?.Invoke(player, $"treasure-order/{city.name}/{order.name}");
+			}
+		}
 	}
 
 	private static bool EligibleCaptive(MapUnit u) =>

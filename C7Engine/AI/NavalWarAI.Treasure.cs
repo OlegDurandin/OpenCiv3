@@ -40,6 +40,31 @@ internal sealed partial class NavalWarAI {
 			Assign(escort);
 			await CollectTreasure(escort, transports, goals);
 		}
+		if (ScenarioAI.ShipsTreasure(game) && player.campaign == null)
+			await StageTreasureShip(transports, goals, game);
+	}
+
+	// After serving existing cargo, send one free hull ahead of a scheduled
+	// shipment. Recheck the resource, escort and both sea lanes each turn.
+	private async Task StageTreasureShip(List<MapUnit> transports, List<Tile> goals, GameData game) {
+		foreach (var dock in ports.Where(p => goals.All(g => p.continent != g.continent))) {
+			var city = dock.cityAtTile;
+			int wait = city.ActiveBuildings().Where(ScenarioAI.ProducesTreasure)
+				.Where(b => b.requiredResources.All(city.GetAccessibleResources(game).Contains))
+				.Select(b => b.unitFrequency - game.turn % b.unitFrequency).DefaultIfEmpty(int.MaxValue).Min();
+			if (wait > 6 || wait >= game.timeOptions.turnLimit - game.turn) continue;
+			var guard = dock.unitsOnTile.FirstOrDefault(u => u.owner == player && !u.IsLoaded()
+				&& u.flagOrigin == null && u.CanDefendOnLand() && u.IsLoadable());
+			if (guard == null) continue;
+			foreach (var ship in transports.Where(s => !assigned.Contains(s) && s.IsEmpty()
+					&& guard.GetTransportsToBoard(s.location).Contains(s)).OrderBy(s => s.location.DistanceTo(dock))) {
+				if (Route(ship, [dock]) is not TilePath approach) continue;
+				var preview = ship.unitType.GetInstance(ID.None(ship.unitType.name), ship.unitType, player, location: dock);
+				if (TreasureRoute(preview, goals).route == null) continue;
+				await Sail(ship, approach);
+				return;
+			}
+		}
 	}
 
 	private async Task CollectTreasure(MapUnit escort, List<MapUnit> transports, List<Tile> goals) {
