@@ -428,17 +428,19 @@ internal static class DomesticAI {
 	// since we chose the sliders. Give up only the necessary research steps.
 	internal static void CoverUnexpectedLoss(Player player, GameData game) {
 		if (player.isHuman || player.isBarbarians || player.cities.Count == 0
-				|| player.government.transitionType || player.scienceRate == 0)
+				|| player.government.transitionType)
 			return;
 		if (player.gold + player.CalculateGoldPerTurn() >= 0)
 			return;
 
-		do {
+		// An AI already at zero science may still have a spare worker.
+		while (player.scienceRate > 0) {
 			--player.scienceRate;
 			++player.taxRate;
-		} while (player.scienceRate > 0 && player.gold + player.CalculateGoldPerTurn() < 0);
-		if (player.scienceRate == 0)
-			AssignEmergencySpecialists(player, game, player.currentlyResearchedTech != null);
+			if (player.scienceRate > 0 && player.gold + player.CalculateGoldPerTurn() >= 0)
+				return;
+		}
+		AssignEmergencySpecialists(player, game, player.currentlyResearchedTech != null);
 	}
 
 	// Retire one outclassed regular at home when the peacetime economy
