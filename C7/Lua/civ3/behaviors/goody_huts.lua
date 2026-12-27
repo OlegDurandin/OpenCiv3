@@ -318,10 +318,10 @@ goody_huts.outcomes.nothing = {
 goody_huts.outcomes.settlers = {
   can_apply = function(context)
     -- Ignoring the settler in production prevents popping a settler rule
-    return not_ahead_in_cities(context)
+    return not_ahead_in_cities(context) and context:HutSettler(goody_huts.config.pop.settlers.unit) ~= nil
   end,
   apply = function(context)
-    context:SpawnUnit(context.player, goody_huts.config.pop.settlers.unit, context.tile)
+    context:SpawnUnitOfType(context.player, context:HutSettler(goody_huts.config.pop.settlers.unit), context.tile)
     context:Notify("settlers", context.gameData.Tr(goody_huts.config.messages.settlers))
   end,
 }

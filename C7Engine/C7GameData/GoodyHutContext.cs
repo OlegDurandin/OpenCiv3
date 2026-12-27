@@ -109,6 +109,14 @@ public class GoodyHutContext {
 	public UnitPrototype FindUnitPrototype(string name)
 		=> gameData.unitPrototypes.Find(p => p.name == name);
 
+	// Localized BIQs and mods need not have a unit named "Settler".
+	public UnitPrototype HutSettler(string configuredName) {
+		bool Eligible(UnitPrototype p) => p.isSettler && !p.unproducible && p.producibleBy.Contains(player.civilization);
+		return gameData.unitPrototypes.Find(p => p.name == configuredName && Eligible(p))
+			?? gameData.unitPrototypes.Find(p => p.name == gameData.rules.StartUnitType1 && Eligible(p))
+			?? gameData.unitPrototypes.Find(p => Eligible(p));
+	}
+
 	public Player barbarianPlayer => gameData.players.Find(p => p.isBarbarians);
 
 	// ---- Actions ----
