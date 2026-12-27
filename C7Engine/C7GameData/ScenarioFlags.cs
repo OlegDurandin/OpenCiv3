@@ -37,6 +37,7 @@ public static class ScenarioFlags {
 			escort.flagOrigin = flag.flagOrigin ?? new(flag.unitType.name, flag.owner.id, new(tile));
 			flag.flagOrigin = null;
 			game.RemoveUnit(flag);
+			game.scenarioTrace?.Invoke(player, $"pickup/{escort.flagOrigin.Prototype}");
 			if (player.isHuman)
 				new MsgShowTemporaryPopup(player.id, Translation.TrFormat("Escort acquired {0}.", Translation.Tr(escort.flagOrigin.Prototype)), tile).send();
 		}
@@ -48,6 +49,7 @@ public static class ScenarioFlags {
 		// A replacement at its own goal must not become an infinite source of points.
 		if (game.rules.RespawnFlags && tile == game.map.tileAt(origin.Home.X, origin.Home.Y)) return;
 		escort.flagOrigin = null;
+		game.scenarioTrace?.Invoke(player, $"delivered/{origin.Prototype}/{tile.XCoordinate},{tile.YCoordinate}");
 		player.gold += game.rules.FlagGold;
 		if (game.rules.RespawnFlags) Replace(game, origin);
 		if (player.isHuman)
@@ -68,11 +70,17 @@ public static class ScenarioFlags {
 		if (escort.flagOrigin is not FlagOrigin origin || escort.unitType.isFlag) return;
 		escort.flagOrigin = null;
 		if (!escort.location.IsLand() || escort.owner.defeated) {
+			game.scenarioTrace?.Invoke(escort.owner, $"lost/{origin.Prototype}");
 			if (game.rules.RespawnFlags) Replace(game, origin);
 			return;
 		}
 		var proto = game.unitPrototypes.Find(p => p.name == origin.Prototype);
-		if (proto != null) game.SpawnUnit(escort.owner, proto, escort.location).flagOrigin = origin;
+		if (proto != null) {
+			game.SpawnUnit(escort.owner, proto, escort.location).flagOrigin = origin;
+			game.scenarioTrace?.Invoke(escort.owner, $"dropped/{origin.Prototype}");
+		} else {
+			game.scenarioTrace?.Invoke(escort.owner, $"lost/{origin.Prototype}");
+		}
 	}
 
 	internal static void DoTurn(GameData game) {

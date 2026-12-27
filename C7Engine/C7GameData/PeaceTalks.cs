@@ -57,6 +57,15 @@ public static class PeaceTalks {
 		if (!ai.isHuman && CapitalInDanger(ai, enemy))
 			s = Math.Min(-0.75, s - 1.5);
 
+		// A sailing relic expedition needs time to reach the coast. A
+		// stalled convoy, a lost city or a threatened capital reopens talks.
+		if (!ai.isHuman && ours.startedCurrentWar && ours.citiesLostThisWar == 0 && s > -0.5
+				&& turnsAtWar < 2 * term
+				&& ai.campaign is { Launched: true, Overseas: true, LastRelicConvoyMove: int move } plan
+				&& plan.Enemy == enemy.id && move >= ours.warStartTurn && gameData.turn - move <= 1
+				&& enemy.cities.Any(c => c.id == plan.Objective && C7Engine.AI.ScenarioAI.RelicObjective(ai, c.location)))
+			return null;
+
 		if (ours.startedCurrentWar && s >= 0 && turnsAtWar < MinimumWarTurns(ai)) {
 			return null;
 		}

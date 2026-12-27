@@ -16,15 +16,22 @@ internal static class CampaignAI {
 	private const int PreparationLimit = 15;
 	private const int ObjectiveLimit = 20;
 	private const int RecruitRadius = 8;
+	private const int ExpeditionRadius = 80;
+	private const int ExpeditionPreparation = PreparationLimit * 2;
+
+	private static bool HasRelic(Player us, GameData game) =>
+		game.victoryConditions?.ReverseCaptureTheFlag == true
+		&& us.units.Any(u => u.flagOrigin != null && !u.unitType.isFlag);
 
 	internal static void Review(Player us, GameData game) {
 		if (us.isHuman || us.isBarbarians || us.defeated || !us.isIncludedInGame) {
 			return;
 		}
 		CampaignPlan plan = us.campaign;
-		if (plan == null && us.turnsUntilPriorityReevaluation > 0) {
-			return;
-		}
+		// New maps can open a short-lived opportunity well before the
+		// next general review. Keep existing commitments intact.
+		bool relicReview = plan == null && us.turnsUntilPriorityReevaluation > 0;
+		if (relicReview && (game.turn % 5 != 0 || !HasRelic(us, game))) return;
 		var victory = VictoryPlan.Evaluate(us, game);
 		// Avoid opening a new front near a launch or a cultural victory.
 		// Existing wars continue to receive normal combat orders.
@@ -59,29 +66,53 @@ internal static class CampaignAI {
 				}
 				return;
 			}
-			if (!CanCampaign(us, game) || !CanTarget(us, enemy, game) || game.turn - plan.Started > PreparationLimit) {
+			bool expedition = ScenarioAI.RelicObjective(us, target.location);
+			int limit = expedition ? ExpeditionPreparation : PreparationLimit;
+			if (!CanCampaign(us, game) || !CanTarget(us, enemy, game) || game.turn - plan.Started > limit) {
+				if (expedition) game.scenarioTrace?.Invoke(us, game.turn - plan.Started > limit
+					? $"muster-timeout/{target.name}" : $"diplomacy-changed/{target.name}");
 				us.campaign = null;
 				return;
 			}
 			double odds = Odds(us, enemy, game);
 			if (odds < 0.85) {
+				if (expedition) game.scenarioTrace?.Invoke(us, $"outmatched/{target.name}");
 				us.campaign = null;
 				return;
 			}
-			if (game.turn - plan.Started < 5 - us.civilization.aggression
-				|| odds < RequiredOdds(us) || !Ready(us, muster, target, plan.Overseas)) {
+			if (game.turn - plan.Started < 5 - us.civilization.aggression) return;
+			if (odds < RequiredOdds(us) || !Ready(us, muster, target, plan.Overseas)) {
+				if (expedition && game.scenarioTrace != null) {
+					int troops = muster.location.unitsOnTile.Count(u => u.owner == us && AssaultUnit(u));
+					int seats = muster.location.unitsOnTile.Where(u => u.owner == us && NavalWarAI.Transport(u.unitType))
+						.Sum(u => u.FreeCapacity());
+					game.scenarioTrace(us, odds < RequiredOdds(us) ? $"outmatched/{target.name}"
+						: $"gather/{muster.name}/troops={troops}/seats={seats}");
+				}
 				return;
 			}
 			us.campaign = plan with { Launched = true };
+			if (expedition) game.scenarioTrace?.Invoke(us, $"depart/{target.name}");
 			us.DeclareWarOn(enemy, game.turn);
 			new MsgWarDeclarationNotification(us, enemy).send();
 			return;
 		}
 
+		if (game.scenarioTrace != null && HasRelic(us, game)) {
+			foreach (var tile in ScenarioFlags.KnownGoals(game, us)) {
+				if (tile.cityAtTile is not City goal || goal.owner == us || AtWar(us, goal.owner)) continue;
+				string reason = !us.playerRelationships.ContainsKey(goal.owner.id) ? "no-contact"
+					: !CanTarget(us, goal.owner, game) ? "diplomacy"
+					: !CanCampaign(us, game) ? "unavailable"
+					: Odds(us, goal.owner, game) < RequiredOdds(us) - 0.15 ? "outmatched" : null;
+				if (reason != null) game.scenarioTrace(us, $"{reason}/{goal.name}");
+			}
+		}
+
 		// Locked wars can last the entire scenario. Use a force already in
 		// position, without starting another war or resetting an existing one.
 		if (VictoryPoints.On(game) && IsInAnyWar(us, game.players)) {
-			if (!us.government.transitionType && us.cities.Count > 0)
+			if (!relicReview && !us.government.transitionType && us.cities.Count > 0)
 				us.campaign = Choose(us, game, militaryVictory: false, wartime: true);
 			return;
 		}
@@ -93,7 +124,7 @@ internal static class CampaignAI {
 		if (game.turn < 100 - 15 * us.civilization.aggression && UtilityCalculations.CalculateAvailableLandScore(us) > 0) {
 			return;
 		}
-		us.campaign = Choose(us, game, victory.Aim == VictoryAim.Military);
+		us.campaign = Choose(us, game, victory.Aim == VictoryAim.Military, relicOnly: relicReview);
 		if (us.campaign != null) {
 			Log.Information("{Player} prepares for war against {Enemy} from {Muster} to take {Objective}",
 				us, us.campaign.Enemy, us.campaign.Muster, us.campaign.Objective);
@@ -118,28 +149,41 @@ internal static class CampaignAI {
 			return null;
 		}
 		CampaignPlan active = a.campaign ?? b.campaign;
-		if (active != null && (!active.Launched || active.Overseas || active.Enemy != enemy.id)) {
+		if (active != null && (!active.Launched || active.Enemy != enemy.id)) {
 			return null;
 		}
 
-		IEnumerable<City> Bases(Player p, City target) => p.cities
-			.Where(c => (p.campaign == null || p.campaign.Muster == c.id)
-				&& c.location.continent == target.location.continent
-				&& c.location.DistanceTo(target.location) <= LandWarAI.OffensiveRadius)
-			.OrderBy(c => c.location.DistanceTo(target.location));
+		// A fleet already under way can request land support. Preserve its
+		// original staging port and deadline. The joining army must have a
+		// road on its own map and never inherits the fleet's passage rights.
+		bool Relic(City t) => ScenarioAI.RelicObjective(a, t.location) || ScenarioAI.RelicObjective(b, t.location);
+		IEnumerable<City> Bases(Player p, City target) {
+			if (p.campaign is { Overseas: true } fleet)
+				return p.cities.Where(c => c.id == fleet.Muster && Relic(target));
+			int radius = Relic(target) && (ScenarioAI.ScoresForHolding(target.location)
+				|| ScenarioAI.RelicObjective(p, target.location)) ? ExpeditionRadius : LandWarAI.OffensiveRadius;
+			return p.cities.Where(c => (p.campaign == null || p.campaign.Muster == c.id)
+					&& c.location.continent == target.location.continent
+					&& c.location.DistanceTo(target.location) <= radius)
+				.OrderBy(c => c.location.DistanceTo(target.location));
+		}
+
+		City Reachable(Player p, City target) => Bases(p, target).FirstOrDefault(c =>
+			p.campaign?.Overseas == true || LandRoute(p, c.location, target));
 
 		var options = enemy.cities.Where(c => (!capitalOnly || c.IsCapital()) && (active == null || active.Objective == c.id)
 				&& a.tileKnowledge.isTileKnown(c.location) && b.tileKnowledge.isTileKnown(c.location))
 			.Select(c => new JointOffensive(c, Bases(a, c).FirstOrDefault(), Bases(b, c).FirstOrDefault()))
 			.Where(o => o.First != null && o.Second != null)
-			.OrderBy(o => o.First.location.DistanceTo(o.Target.location) + o.Second.location.DistanceTo(o.Target.location)
+			.OrderByDescending(o => Relic(o.Target))
+			.ThenBy(o => o.First.location.DistanceTo(o.Target.location) + o.Second.location.DistanceTo(o.Target.location)
 				+ Math.Max(LandWarAI.AssessDefense(a, o.Target.location, null, enemy).strength,
 					LandWarAI.AssessDefense(b, o.Target.location, null, enemy).strength) / 6);
 		foreach (var option in options.Take(6)) {
 			City target = option.Target;
-			City first = Bases(a, target).FirstOrDefault(c => LandRoute(a, c.location, target));
+			City first = Reachable(a, target);
 			if (first == null) continue;
-			City second = Bases(b, target).FirstOrDefault(c => LandRoute(b, c.location, target));
+			City second = Reachable(b, target);
 			if (second != null) return new(target, first, second);
 		}
 		return null;
@@ -219,7 +263,7 @@ internal static class CampaignAI {
 		// Keep the supply port even when the army advances inland.
 		var port = us.cities.Find(c => c.id == plan.Beachhead)
 			?? (start.NeighborsOcean() ? captured : null);
-		return plan with { Objective = next.id, ObjectiveTurn = turn, Beachhead = port?.id };
+		return plan with { Objective = next.id, ObjectiveTurn = turn, Beachhead = port?.id, LastRelicConvoyMove = null };
 	}
 
 	private static bool CanCampaign(Player us, GameData game) =>
@@ -252,9 +296,10 @@ internal static class CampaignAI {
 
 	private static double RequiredOdds(Player us) => 1.15 - 0.1 * us.civilization.aggression;
 
-	private static CampaignPlan Choose(Player us, GameData game, bool militaryVictory, bool wartime = false) {
+	private static CampaignPlan Choose(Player us, GameData game, bool militaryVictory, bool wartime = false, bool relicOnly = false) {
 		var options = new List<(City muster, City target, double score, bool overseas, bool special)>();
 		foreach (Player enemy in game.GetKnownRivals(us).Where(p => wartime ? AtWar(us, p) : CanTarget(us, p, game))) {
+			if (relicOnly && !enemy.cities.Any(c => ScenarioAI.RelicObjective(us, c.location))) continue;
 			// For an existing war the local force matters more than the
 			// global balance of power. Ready checks it before issuing orders.
 			double odds = wartime ? 1 : Odds(us, enemy, game);
@@ -266,6 +311,7 @@ internal static class CampaignAI {
 			int launch = VictoryPlan.LaunchThreat(us, enemy, game);
 			foreach (var target in enemy.cities.Where(c => us.tileKnowledge.isTileKnown(c.location))) {
 				bool relic = ScenarioAI.RelicObjective(us, target.location);
+				if (relicOnly && !relic) continue;
 				bool scoring = ScenarioAI.ScoresForHolding(target.location);
 				if (wartime && !relic && !scoring) continue;
 				double value = appeal + (target.capital ? 3 : 0) - LandWarAI.AssessDefense(us, target.location, null, enemy).strength / 4;
@@ -287,9 +333,16 @@ internal static class CampaignAI {
 					// A continent can wrap around a sea. Consider the port as
 					// well as the road when borders block a march to a prize.
 					double score = value - distance * (relic ? 0.35 : scoring ? 0.75 : 1);
-					if (!overseas && distance <= (relic ? 80 : scoring ? 20 : LandWarAI.OffensiveRadius) && score >= -15)
+					if (relic) {
+						// Prefer a slightly more distant base with a field army
+						// over an isolated outpost with no recruits.
+						int local = us.units.Count(u => u.location.continent == muster.location.continent
+							&& u.location.DistanceTo(muster.location) <= RecruitRadius && AssaultUnit(u));
+						score += 2 * Math.Min(5, local);
+					}
+					if (!overseas && distance <= (relic ? ExpeditionRadius : scoring ? 20 : LandWarAI.OffensiveRadius) && score >= -15)
 						options.Add((muster, target, score, false, relic || scoring));
-					if ((overseas || relic || scoring) && distance <= (relic ? 80 : scoring ? 40 : 25)
+					if ((overseas || relic || scoring) && distance <= (relic ? ExpeditionRadius : scoring ? 40 : 25)
 							&& score - 4 >= -15 && muster.location.NeighborsOcean())
 						options.Add((muster, target, score - 4, true, relic || scoring));
 				}
@@ -300,27 +353,88 @@ internal static class CampaignAI {
 		// shortlist (or leave no room for an ordinary, reachable target).
 		var shortlist = options.GroupBy(o => (o.overseas, o.special))
 			.SelectMany(g => g.OrderByDescending(o => o.score).Take(g.Key.special ? 6 : 12));
+		var blocked = new List<(City muster, City target)>();
 		foreach (var (muster, target, _, overseas, _) in shortlist.OrderByDescending(c => c.score)) {
 			if (wartime) {
 				if (!Ready(us, muster, target, overseas)) continue;
 				return new(target.owner.id, target.id, muster.id, game.turn, overseas, Launched: true, ObjectiveTurn: game.turn);
 			}
-			if (overseas) {
+			if (overseas && ScenarioAI.RelicObjective(us, target.location)) {
+				if (!NavalWarAI.CanStageExpedition(muster, target.location, game, ExpeditionPreparation)) continue;
+			} else if (overseas) {
 				var ships = us.units.Select(u => u.unitType).Concat(muster.ListProductionOptions(game).OfType<UnitPrototype>());
 				if (!ships.Where(NavalWarAI.Transport).Distinct().Any(t => NavalWarAI.CanInvade(muster, target.location, t))) {
 					continue;
 				}
 			} else if (!LandRoute(us, muster.location, target)) {
+				if (ScenarioAI.RelicObjective(us, target.location)) blocked.Add((muster, target));
 				continue;
 			}
+			if (!ScenarioAI.RelicObjective(us, target.location) && TryPassages() is CampaignPlan expedition)
+				return expedition;
 			return new(target.owner.id, target.id, muster.id, game.turn, overseas);
 		}
-		return null;
+		return TryPassages();
+
+		CampaignPlan TryPassages() {
+			foreach (var group in blocked.GroupBy(o => o.target)) {
+				bool overBudget = false;
+				foreach (var (muster, target) in group) {
+					if (OpenPassage(us, muster, target, game, ref overBudget))
+						return new(target.owner.id, target.id, muster.id, game.turn, false);
+				}
+				game.scenarioTrace?.Invoke(us, overBudget ? $"passage-budget/{group.Key.name}" : $"no-route/{group.Key.name}");
+			}
+			return null;
+		}
+	}
+
+	// The road may cross multiple neutral states. Price the complete route
+	// before buying the first embassy or signing a binding agreement.
+	private static bool OpenPassage(Player us, City muster, City target, GameData game, ref bool overBudget) {
+		if (us.isHuman || us.campaign != null || !ScenarioAI.RelicObjective(us, target.location)) return false;
+		TradeOffer passage = new() { rightOfPassage = true };
+		Dictionary<Player, (int embassy, int price)?> quotes = new();
+		bool CanNegotiate(Player host) {
+			if (quotes.TryGetValue(host, out var quote)) return quote.HasValue;
+			quotes[host] = null;
+			if (host.isHuman || host.defeated || host.isBarbarians || !host.isIncludedInGame
+					|| !us.playerRelationships.ContainsKey(host.id) || host.campaign?.Enemy == us.id
+					|| !Treaties.PassageUnlocked(game, us, host)
+					|| Treaties.Price(us, host, passage, game) == null
+					|| Treaties.Price(host, us, passage, game) is not int price) return false;
+			int embassy = 0;
+			if (!Treaties.EitherHasEmbassy(us, host)) {
+				if (!Treaties.CanEstablishEmbassy(us, host, game)) return false;
+				embassy = Treaties.EmbassyCost(us, host).Value;
+			}
+			quotes[host] = (embassy, price);
+			return true;
+		}
+
+		List<Player> borders = new();
+		if (!LandRoute(us, muster.location, target, CanNegotiate, borders)) return false;
+		int budget = DomesticAI.SpendableGold(us, game) / 2;
+		if (borders.Sum(p => quotes[p].Value.embassy + quotes[p].Value.price) > budget) {
+			overBudget = true;
+			return false;
+		}
+		foreach (Player host in borders) {
+			var (embassy, price) = quotes[host].Value;
+			if (embassy > 0) Treaties.EstablishEmbassy(us, host, game);
+			if (!Treaties.Available(game, us, host).rightOfPassage) return false;
+			us.ExecuteDeal(game, host, passage, new TradeOffer { rightOfPassage = true, gold = price });
+			if (!HaveActiveRightOfPassage(us, host)) return false;
+			game.scenarioTrace?.Invoke(us, $"passage/{host.civilization.name}/{embassy + price}");
+		}
+		return true;
 	}
 
 	// Check the known approach before declaring war. Standard movement correctly
 	// disallows entering the future opponent's territory while still at peace.
-	private static bool LandRoute(Player us, Tile from, City target) {
+	private static bool LandRoute(Player us, Tile from, City target, Func<Player, bool> canNegotiate = null,
+			List<Player> borders = null) {
+		Dictionary<Tile, Tile> previous = borders == null ? null : new();
 		HashSet<Tile> seen = [from];
 		Queue<Tile> open = new();
 		open.Enqueue(from);
@@ -331,14 +445,23 @@ internal static class CampaignAI {
 					continue;
 				}
 				if (next == target.location) {
+					if (previous != null) {
+						for (Tile step = tile; step != from; step = previous[step]) {
+							if (step.OwningPlayer() is Player host && host != target.owner
+									&& Trespass.WouldTrespass(us, host) && !borders.Contains(host)) borders.Add(host);
+						}
+						borders.Reverse();
+					}
 					return true;
 				}
 				if (next.cityAtTile is City city && city.owner != us) {
 					continue;
 				}
-				if (next.OwningPlayer() is Player owner && owner != target.owner && Trespass.WouldTrespass(us, owner)) {
+				if (next.OwningPlayer() is Player owner && owner != target.owner && Trespass.WouldTrespass(us, owner)
+						&& canNegotiate?.Invoke(owner) != true) {
 					continue;
 				}
+				previous?.Add(next, tile);
 				open.Enqueue(next);
 			}
 		}

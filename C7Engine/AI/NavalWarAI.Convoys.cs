@@ -58,8 +58,16 @@ internal sealed partial class NavalWarAI {
 	private async Task SailConvoys() {
 		foreach (var convoy in crossings.GroupBy(c => (c.ship.location, c.path.destination))
 			.OrderByDescending(g => g.Count())) {
+			Tile departure = convoy.Key.Item1;
 			await SailGroup(convoy.Select(c => (c.ship, c.path)).ToList());
 			foreach (var (ship, path, beach, objective) in convoy) {
+				if (ship.location != departure && ship.hitPointsRemaining > 0 && objective == objectiveCity
+						&& objective != null && ScenarioAI.RelicObjective(player, objective)
+						&& player.campaign is { } plan && plan.LastRelicConvoyMove != EngineStorage.gameData.turn) {
+					var game = EngineStorage.gameData;
+					player.campaign = plan with { LastRelicConvoyMove = game.turn };
+					game.scenarioTrace?.Invoke(player, $"convoy/{objective.cityAtTile?.name}/{ship.location.DistanceTo(objective)}");
+				}
 				if (ship.location == beachhead && beach == beachhead && beach.cityAtTile?.owner == player) {
 					foreach (var troop in beach.unitsOnTile.Where(u => u.IsLoadedIn(ship)).ToList())
 						troop.UnboardTransport(ship);
