@@ -24,5 +24,7 @@ namespace C7GameData {
 			Unhappy
 		};
 		public Mood mood;
+		// An imported mid-turn snapshot is valid until the next mood update.
+		internal bool hasImportedMood;
 	}
 }

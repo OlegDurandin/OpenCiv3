@@ -154,10 +154,43 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.Equal(1, fired.defensiveBombardsRemaining);
 	}
 
-	private C7GameData.GameData Reload() {
+	[Fact]
+	public void ImportedFacesSurviveReloadOnlyUntilTheNextMoodUpdate() {
+		var save = SaveGame.FromGameData(game);
+		var citizen = save.Cities.Single(c => c.id == city.id).residents.Single();
+		citizen.importedMood = CityResident.Mood.Unhappy;
+		var imported = save.ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(imported);
+		imported.onGameCreation();
+		var loaded = Reload(imported);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		loaded.onGameCreation();
+		var town = loaded.cities.Single(c => c.id == city.id);
+		var worker = town.residents.Single();
+		Assert.Equal(CityResident.Mood.Unhappy, worker.mood);
+		town.RecalculateCitizenMoods(loaded);
+		Assert.False(worker.hasImportedMood);
+		Assert.NotEqual(CityResident.Mood.Unhappy, worker.mood);
+	}
+
+	[Theory]
+	[InlineData(false, 0)]
+	[InlineData(true, 1)]
+	public void AnarchyChargesOnlyWhenTheScenarioRequiresMaintenance(bool charge, int expected) {
+		player.government = game.governments.First(g => g.transitionType);
+		player.government.requiresMaintenance = charge;
+		player.gold = 20;
+		int before = player.CalculateGoldPerTurn();
+		city.AddBuilding(game.Buildings.Single(b => b.name == "Temple"));
+		Assert.Equal(expected, city.MaintenanceCosts());
+		player.DoPerTurnFinanceUpdates(game);
+		Assert.Equal(20 + before - expected, player.gold);
+	}
+
+	private C7GameData.GameData Reload(C7GameData.GameData source = null) {
 		string path = Path.GetTempFileName();
 		try {
-			SaveGame.FromGameData(game).Save(path);
+			SaveGame.FromGameData(source ?? game).Save(path);
 			return SaveGame.Load(path, s => s, s => s).ToGameData(fixture.behaviors);
 		} finally {
 			File.Delete(path);
@@ -201,9 +234,11 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.Equal(3, city.constructed_buildings.Count);
 	}
 
-	[Fact]
-	public void FirstDifficultyAllowsDeficitWithoutLosingImprovements() {
-		game.gameDifficulty = game.difficulties[0];
+	[Theory]
+	[InlineData(0)]
+	[InlineData(1)]
+	public void BeginnerDifficultiesAllowDeficitWithoutLosingImprovements(int difficulty) {
+		game.gameDifficulty = game.difficulties[difficulty];
 		player.gold = 0;
 		city.isInCivilDisorder = true;
 		city.AddBuilding(game.Buildings.Single(b => b.name == "Temple"));
@@ -212,9 +247,12 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.Equal(1, city.MaintenanceCosts());
 	}
 
-	[Fact]
-	public void DeficitDoesNotDisbandAnEntireArmyOrRewriteTheBudget() {
-		game.gameDifficulty = game.difficulties[2];
+	[Theory]
+	[InlineData(0, 0)]
+	[InlineData(1, 0)]
+	[InlineData(2, 1)]
+	public void DeficitDoesNotDisbandAnEntireArmyOrRewriteTheBudget(int difficulty, int losses) {
+		game.gameDifficulty = game.difficulties[difficulty];
 		player.gold = 0;
 		player.scienceRate = 10;
 		player.taxRate = 0;
@@ -227,7 +265,7 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.True(budget.Netflows() < -1);
 		Assert.True(budget.beakers > 0);
 		player.DoPerTurnFinanceUpdates(game);
-		Assert.Equal(count - 1, player.units.Count);
+		Assert.Equal(count - losses, player.units.Count);
 		Assert.Equal(0, player.gold);
 		Assert.Equal(10, player.scienceRate);
 		Assert.Equal(budget.beakers, player.beakers);

@@ -53,6 +53,29 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		return unit;
 	}
 
+	[Fact]
+	public void OlderCityWinsAnEqualCulturalClaimRegardlessOfSweepOrder() {
+		var rival = CityInteractions.BuildCity(Offset(2), other, "Border");
+		var contested = Offset(1);
+		home.foundedTurn = 10;
+		rival.foundedTurn = 10;
+		game.UpdateTileOwners(false);
+		var sameTurn = contested.owningCity;
+		foreach (bool reverse in new[] { false, true }) {
+			home.foundedTurn = reverse ? 11 : 9;
+			game.UpdateTileOwners(false);
+			Assert.Same(reverse ? rival : home, contested.owningCity);
+			game.cities.Reverse();
+		}
+		home.foundedTurn = null;
+		game.UpdateTileOwners(false);
+		Assert.Same(sameTurn, contested.owningCity);
+		home.perPlayerCulture[us] = 2;
+		home.foundedTurn = 11;
+		game.UpdateTileOwners(false);
+		Assert.Same(home, contested.owningCity);
+	}
+
 	private City SetUpIntervention(bool atWar = true) {
 		City allyBase = CityInteractions.BuildCity(game.map.tileAt(home.location.XCoordinate, home.location.YCoordinate + 6), other, "Ally");
 		us.EnsureRelationshipExists(other);

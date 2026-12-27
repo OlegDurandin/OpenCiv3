@@ -252,11 +252,13 @@ namespace C7GameData.Save {
 				}
 				p.tileKnowledge.RecomputeActiveTiles();
 
-				// TODO: this may require more than one loop, because if all the
-				// citizens are happy it reduces wasted shields via we love the
-				// king day.
 				p.DoCorruptionCalculations(EngineStorage.gameData);
-				p.RecalculateCitizenMoods(EngineStorage.gameData);
+				// The SAV already records each laborer's mood. A fresh calculation
+				// can see luxuries that were connected since the last update.
+				foreach (City c in p.cities) {
+					if (c.residents.Any(r => r.IsLaborer && !r.hasImportedMood))
+						c.RecalculateCitizenMoods(EngineStorage.gameData);
+				}
 			}
 		}
 

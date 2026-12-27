@@ -565,8 +565,11 @@ namespace C7GameData {
 
 			// Law V
 			// If the cultures are equal the oldest city gets the tile.
-			// TODO: track city age - for now we are going to skip this.
-			// return a;
+			// Old saves may lack a founding date. Unknown is not turn zero.
+			if (a.foundedTurn is int first && b.foundedTurn is int second && first != second) {
+				owner = first < second ? a : b;
+				return true;
+			}
 
 			// Law VI
 			// Starting North of the disputed tile, we go counter-clockwise
