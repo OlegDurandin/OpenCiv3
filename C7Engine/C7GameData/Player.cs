@@ -910,8 +910,11 @@ namespace C7GameData {
 			float communalCorruptionFactor =
 				government.corruptionType == Government.CorruptionType.Communal ? 3.0f : 3.0f/8.0f;
 
-			return mapOptimalCityNumber * percentOptimalCitiesForDifficultyLevel / 100.0f
-				  * (1 + commercialCivFactor + govtFactor + communalCorruptionFactor * activeWonders);
+			// Take the difficulty-adjusted base in whole cities before applying
+			// empire bonuses. At 90% on a 32-city map the commercial base is
+			// 28 * 1.25 = 35. Keep subsequent fractions for local improvements.
+			int baseCities = mapOptimalCityNumber * percentOptimalCitiesForDifficultyLevel / 100;
+			return baseCities * (1 + commercialCivFactor + govtFactor + communalCorruptionFactor * activeWonders);
 		}
 
 		// Notes:

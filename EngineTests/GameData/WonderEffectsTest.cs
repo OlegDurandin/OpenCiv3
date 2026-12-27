@@ -266,7 +266,7 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		human.DoCorruptionCalculations(gameData);
 		Assert.DoesNotContain(city, human.citiesWithCorruptionWonders);
 		Assert.True(city.corruption > .2f);
-		float bonus = 3f * gameData.map.optimalNumberOfCities * gameData.gameDifficulty.PercentageOfOptimalCities / 100;
+		float bonus = 3f * (gameData.map.optimalNumberOfCities * gameData.gameDifficulty.PercentageOfOptimalCities / 100);
 		Assert.Equal(bonus, withHQ - human.GetAdjustedOptimalCityNumber(gameData), 4);
 	}
 

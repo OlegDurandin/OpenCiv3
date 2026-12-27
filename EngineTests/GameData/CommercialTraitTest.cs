@@ -31,14 +31,32 @@ public class CommercialTraitTest : IClassFixture<SaveGameFixture> {
 		}
 	}
 
-	private float BaseOptimalCities() => 16 * gameData.gameDifficulty.PercentageOfOptimalCities / 100f;
+	private int BaseOptimalCities() => gameData.map.optimalNumberOfCities * gameData.gameDifficulty.PercentageOfOptimalCities / 100;
 
 	[Fact]
-	public void FractionalOptimalCityCountSurvivesDifficultyAndTraitModifiers() {
+	public void FractionalTraitBonusSurvivesUntilLocalModifiers() {
 		gameData.gameDifficulty.PercentageOfOptimalCities = 85;
 		gameData.map.optimalNumberOfCities = 14;
 		SetCommercial(true);
-		Assert.Equal(14.875f, player.GetAdjustedOptimalCityNumber(gameData), 4);
+		Assert.Equal(13.75f, player.GetAdjustedOptimalCityNumber(gameData), 4);
+	}
+
+	[Theory]
+	// Connected cities with one courthouse, no celebration, and 95% losses
+	// in the two Napoleonic Europe saves. The map measures 70 by 104.
+	[InlineData(true, 6, 7, 10, 1)]
+	[InlineData(true, 9, 11, 24, 5)]
+	[InlineData(true, 10, 13, 17, 4)]
+	[InlineData(false, 4, 5, 32, 3)]
+	public void DifficultyPrecedesTraitAndGovernmentBonuses(bool commercial, int rank, int distance, int gross, int lost) {
+		SetCommercial(commercial);
+		var type = commercial ? Government.CorruptionType.Problematic : Government.CorruptionType.Nuisance;
+		player.government = gameData.governments.First(g => g.corruptionType == type);
+		gameData.map.optimalNumberOfCities = 32;
+		gameData.gameDifficulty.PercentageOfOptimalCities = 90;
+		float optimum = player.GetAdjustedOptimalCityNumber(gameData);
+		float rate = distance / (2 * 43.5f) + City.CalculateRankCorruption(rank, optimum + 8);
+		Assert.Equal(lost, CorruptableValue.After(gross, rate, 95, 0, 8).corrupt);
 	}
 
 	[Theory]
@@ -99,13 +117,13 @@ public class CommercialTraitTest : IClassFixture<SaveGameFixture> {
 	public void CommercialCivsHaveAQuarterMoreOptimalCities() {
 		SetCommercial(true);
 
-		Assert.Equal((int)(BaseOptimalCities() * 1.25f), player.GetAdjustedOptimalCityNumber(gameData));
+		Assert.Equal(BaseOptimalCities() * 1.25f, player.GetAdjustedOptimalCityNumber(gameData));
 	}
 
 	[Fact]
 	public void OtherCivsDoNot() {
 		SetCommercial(false);
 
-		Assert.Equal((int)BaseOptimalCities(), player.GetAdjustedOptimalCityNumber(gameData));
+		Assert.Equal(BaseOptimalCities(), player.GetAdjustedOptimalCityNumber(gameData));
 	}
 }

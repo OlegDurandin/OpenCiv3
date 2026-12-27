@@ -103,8 +103,38 @@ def summarize(rows):
         print(f"Power ({len(nations)} samples): {error}/{recorded} = {error / recorded:.2%} weighted absolute error")
 
 
+def compare_losses(before, after):
+    # Compare the same saves, even when a change reorders the city list.
+    # Use stored yields and losses, never recalculated values, for identity.
+    def index(rows):
+        fields = ("file", "turn", "owner", "slot", "x", "y", "grossGold",
+                  "grossShields", "gold", "waste")
+        result = {tuple(row[k] for k in fields): row for row in rows}
+        if len(result) != len(rows):
+            raise ValueError("Duplicate city in snapshot")
+        return result
+
+    old, new = index(before), index(after)
+    if old.keys() != new.keys():
+        raise ValueError("Snapshots must cover the same saved cities and stored yields")
+    for label, fields in (("Commerce", ("gold",)), ("Shields", ("waste",)), ("Either", ("gold", "waste"))):
+        def mismatches(report):
+            return {k for k, r in report.items()
+                    if any(r[f] != r["calc" + f.capitalize()] for f in fields)}
+        previous, current = mismatches(old), mismatches(new)
+        print(f"{label} loss discrepancies {len(previous)} -> {len(current)}, "
+              f"{len(previous - current)} corrected, {len(current - previous)} new")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=argparse.FileType("r", encoding="utf-8"))
-    with parser.parse_args().report as report:
-        summarize(list(csv.DictReader(report, delimiter="\t")))
+    parser.add_argument("--baseline", type=argparse.FileType("r", encoding="utf-8"),
+                        help="Earlier report for the same saves")
+    args = parser.parse_args()
+    with args.report as report:
+        rows = list(csv.DictReader(report, delimiter="\t"))
+    if args.baseline:
+        with args.baseline as baseline:
+            compare_losses(list(csv.DictReader(baseline, delimiter="\t")), rows)
+    summarize(rows)
