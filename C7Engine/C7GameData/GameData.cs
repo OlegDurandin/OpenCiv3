@@ -371,6 +371,7 @@ namespace C7GameData {
 			// we don't have to check each time if the civ is destroyed
 			player.defeated = true;
 			if (!player.isBarbarians) {
+				Treaties.OnElimination(this, player);
 				Replay.Record(this, ReplayKind.CivilizationDestroyed, player, null, null);
 			}
 

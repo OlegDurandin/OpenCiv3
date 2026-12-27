@@ -195,24 +195,48 @@ public static class Treaties {
 		return !gameData.AreInLockedPeace(a, b);
 	}
 
+	// A military alliance and the payments or shipments signed with it end
+	// together. Never guess which legacy payments (id zero) bought an alliance.
+	private static void RemoveAgreement(PlayerRelationship relation, MultiTurnDeal agreement) {
+		relation.multiTurnDeals.RemoveAll(d => d.turnStartDeal == agreement.turnStartDeal &&
+			((d.dealSubType == agreement.dealSubType && d.againstPlayer == agreement.againstPlayer)
+			|| (agreement.dealSubType == DealSubType.MilitaryAlliance && agreement.supplyId != 0 && d.supplyId == agreement.supplyId)));
+	}
+
+	// Eliminating the target fulfils the alliance. Neither side broke its word.
+	internal static void OnElimination(GameData game, Player target) {
+		foreach (var player in game.players) {
+			foreach (var relation in player.playerRelationships.Values) {
+				foreach (var agreement in relation.multiTurnDeals.FindAll(d => d.againstPlayer == target.id
+						&& d.dealSubType is DealSubType.MilitaryAlliance or DealSubType.TradeEmbargo))
+					RemoveAgreement(relation, agreement);
+			}
+		}
+		game.InvalidateCachedTradeNetwork();
+	}
+
 	// Ends the agreement on both sides. Doing so before its term is up
 	// breaks it.
 	public static void Cancel(GameData gameData, Player canceller, Player partner, MultiTurnDeal agreement) {
+		if (!CanCancel(gameData, canceller, partner) || !IsAgreement(agreement)) return;
 		// A repeated cancellation (e.g. from a stale offer) isn't another breach.
-		bool Matches(MultiTurnDeal d) => d.dealSubType == agreement.dealSubType
-			&& d.againstPlayer == agreement.againstPlayer && d.turnStartDeal == agreement.turnStartDeal;
-		if (!IsAgreement(agreement) || !AgreementsBetween(canceller, partner).Any(Matches)) return;
+		var active = AgreementsBetween(canceller, partner).Find(d => d.dealSubType == agreement.dealSubType
+			&& d.againstPlayer == agreement.againstPlayer && d.turnStartDeal == agreement.turnStartDeal);
+		if (active != null) EndAgreement(gameData, canceller, partner, active);
+	}
+
+	private static void EndAgreement(GameData gameData, Player canceller, Player partner, MultiTurnDeal agreement) {
 		bool broken = CancellingBreaksIt(agreement, gameData.turn);
 		foreach ((Player from, Player to) in new[] { (canceller, partner), (partner, canceller) }) {
 			if (PlayerRelationship.TryGetRelationship(from, to, out PlayerRelationship r)) {
-				r.multiTurnDeals.RemoveAll(Matches);
+				RemoveAgreement(r, agreement);
 			}
 		}
 		if (broken) {
 			Attitude.OnAgreementBroken(canceller, partner, agreement.dealSubType, gameData.players);
 			Reputation.OnWordBroken(canceller, $"cancelled its {agreement.dealSubType} with {partner} early", partner);
 		}
-		if (agreement.dealSubType == DealSubType.TradeEmbargo) {
+		if (agreement.dealSubType == DealSubType.TradeEmbargo || agreement.supplyId != 0) {
 			gameData.InvalidateCachedTradeNetwork();
 		}
 		log.Information($"{canceller} cancelled its {agreement.dealSubType} with {partner}{(broken ? " early" : "")}");
@@ -292,10 +316,11 @@ public static class Treaties {
 	}
 
 	// Signs the agreements on the table between a and b.
-	public static void Sign(GameData gameData, Player a, Player b, TradeOffer offer) {
+	public static void Sign(GameData gameData, Player a, Player b, TradeOffer offer, int supplyId = 0) {
 		int duration = Trade.DealDuration(gameData);
 		MultiTurnDeal Deal(DealType type, DealSubType subType, Player against = null) =>
-			new(type, subType, DealDetails.Exchange, 0, null, duration, gameData.turn, against?.id);
+			new(type, subType, DealDetails.Exchange, 0, null, duration, gameData.turn, against?.id,
+				supplyId: subType == DealSubType.MilitaryAlliance ? supplyId : 0);
 
 		if (offer.rightOfPassage) {
 			PlayerRelationship.RegisterMultiTurnDeal(a, b, Deal(DealType.DiplomaticAgreement, DealSubType.RightOfPassage));
@@ -405,7 +430,7 @@ public static class Treaties {
 				} else {
 					// Match both copies after a reload and penalize only an
 					// early exit, just as for an explicit cancellation.
-					Cancel(gameData, traitor, ally, alliance);
+					EndAgreement(gameData, traitor, ally, alliance);
 				}
 			}
 		}

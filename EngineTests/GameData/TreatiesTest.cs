@@ -334,6 +334,36 @@ public class TreatiesTest {
 	}
 
 	[Fact]
+	public void RespondingToAPactDoesNotTurnVisitorsIntoSneakAttackers() {
+		Sign(new TradeOffer { mutualProtection = true });
+		Treaties.Sign(gameData, us, enemy, new TradeOffer { rightOfPassage = true });
+		Arm(us, 1);
+		us.units.Single().location = Home(enemy);
+		enemy.DeclareWarOn(them, gameData.turn);
+		Treaties.OnAttack(enemy, them, Home(them), gameData);
+
+		var victim = enemy.playerRelationships[us.id];
+		Assert.True(victim.AtWar());
+		Assert.False(victim.wasSneakAttacked);
+		Assert.False(us.abusedRightOfPassage);
+		Assert.Equal(1, us.dealsBroken);
+		Assert.Equal(8, victim.attitudeMemory); // Declaration and broken passage only.
+		Assert.Equal(0, bystander.playerRelationships[us.id].warDeclarationsWitnessed);
+	}
+
+	[Fact]
+	public void LockedPartnersCannotCancelTheirPactOrDeclareWar() {
+		us.alliance = them.alliance = new Alliance(1, "League");
+		PlayerRelationship.RegisterMultiTurnDeal(us, them, MultiTurnDeal.DEFAULT_MUTUAL_PROTECTION_PACT);
+		var pact = Treaties.AgreementsBetween(us, them).Single();
+		Treaties.Cancel(gameData, us, them, pact);
+		Assert.True(Treaties.Has(us, them, DealSubType.MutualProtectionPact));
+		us.DeclareWarOn(them, gameData.turn);
+		Assert.False(PlayerRelationship.AtWar(us, them));
+		Assert.Equal(0, us.dealsBroken);
+	}
+
+	[Fact]
 	public void HonoringAPactIsNoBetrayal() {
 		Sign(new TradeOffer() { mutualProtection = true });
 

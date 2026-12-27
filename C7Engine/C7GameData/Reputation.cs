@@ -37,7 +37,13 @@ public static class Reputation {
 		if (observer == null || observer == p || p.dealsBroken == 0) return p.dealsBroken;
 		int known = p.dealsBroken - p.brokenDealPartners.Count;
 		foreach (var victim in p.brokenDealPartners) {
-			if (observer.id == victim || (observer.playerRelationships.TryGetValue(victim, out var relation) && !relation.AtWar()))
+			// Surviving leaders lose the active relationship on elimination.
+			// The defeated side still records whom it met, including in saves.
+			bool heardReport = observer.playerRelationships.TryGetValue(victim, out var relation)
+				? !relation.AtWar()
+				: EngineStorage.gameData?.GetPlayer(victim) is { defeated: true } former
+					&& former.playerRelationships.ContainsKey(observer.id);
+			if (observer.id == victim || heardReport)
 				known++;
 		}
 		return known;

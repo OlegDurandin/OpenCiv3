@@ -130,6 +130,63 @@ public class ReputationTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void DestroyingAVictimDoesNotEraseItsReportForKnownPartnersAfterReload() {
+		Player victim = gameData.players.First(p => p.isHuman);
+		ai.EnsureRelationshipExists(victim);
+		other.EnsureRelationshipExists(victim);
+		Reputation.OnWordBroken(other, "broken promise", victim);
+		Assert.False(Reputation.TrustedWithCredit(other, ai));
+
+		gameData.DestroyCivilization(victim);
+		Assert.False(ai.playerRelationships.ContainsKey(victim.id));
+		Assert.False(Reputation.TrustedWithCredit(other, ai));
+		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		Assert.False(Reputation.TrustedWithCredit(loaded.GetPlayer(other.id), loaded.GetPlayer(ai.id)));
+		loaded.turn += Reputation.MarkFadesAfterTurns;
+		Reputation.DoTurn(loaded);
+		Assert.True(Reputation.TrustedWithCredit(loaded.GetPlayer(other.id), loaded.GetPlayer(ai.id)));
+	}
+
+	[Fact]
+	public void UnmetVictimDoesNotBecomeKnownOnDefeat() {
+		Player victim = gameData.players.First(p => p.isHuman);
+		Reputation.OnWordBroken(other, "broken promise", victim);
+		gameData.DestroyCivilization(victim);
+		Assert.True(Reputation.TrustedWithCredit(other, ai));
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void AllianceEndsOnlyItsOwnPaymentsAfterReload(bool defeated) {
+		Player target = gameData.players.First(p => p.isHuman);
+		ai.EnsureRelationshipExists(target);
+		other.EnsureRelationshipExists(target);
+		var alliance = new TradeOffer { allianceAgainst = target };
+		var payment = new TradeOffer { allianceAgainst = target, goldPerTurn = 4 };
+		ai.ExecuteDeal(gameData, other, payment, alliance);
+		ai.ExecuteDeal(gameData, other, new TradeOffer { goldPerTurn = 4 }, new TradeOffer());
+		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var a = loaded.GetPlayer(ai.id);
+		var b = loaded.GetPlayer(other.id);
+		var enemy = loaded.GetPlayer(target.id);
+		Assert.True(Treaties.AlliedAgainst(a, b, enemy));
+		Assert.Equal(2, b.playerRelationships[a.id].multiTurnDeals.Count(d => d.goldPerTurn == 4));
+		if (defeated)
+			loaded.DestroyCivilization(enemy);
+		else
+			PlayerRelationship.SignPeaceAfterWar(b, enemy, loaded);
+		Assert.False(Treaties.HasAllianceAgainst(a, enemy));
+		Assert.False(Treaties.HasAllianceAgainst(b, enemy));
+		Assert.Single(a.playerRelationships[b.id].multiTurnDeals, d => d.goldPerTurn == 4 && d.dealDetails == DealDetails.Inbound);
+		Assert.Single(b.playerRelationships[a.id].multiTurnDeals, d => d.goldPerTurn == 4 && d.dealDetails == DealDetails.Outbound);
+		Assert.Equal(0, a.dealsBroken);
+		Assert.Equal(defeated ? 0 : 1, b.dealsBroken);
+	}
+
+	[Fact]
 	public void OldMarksFadeBeforeNamedVictims() {
 		other.dealsBroken = 1;
 		Reputation.OnWordBroken(other, "broken promise", ai);
