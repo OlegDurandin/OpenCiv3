@@ -24,7 +24,8 @@ local function validate_input(pair)
   return resident, era_num
 end
 
-local function get_laborer(resident, era_num)
+-- Ten faces a row: five regions of men, then the same of women.
+local function get_laborer(resident, era_num, face)
   local column = nil
 
   if resident.isResisting then
@@ -41,15 +42,16 @@ local function get_laborer(resident, era_num)
     error "Unknown mood type"
   end
 
-  local x = 1
+	local x = HEAD_SIZE_WITH_BORDER * face + 1
   local y = MOODS_PER_ERA * HEAD_SIZE_WITH_BORDER * era_num + HEAD_SIZE_WITH_BORDER * column + 1
 
   return { x, y, HEAD_SIZE, HEAD_SIZE }
 end
 
-local function get_specialist(resident, era_num)
+-- One man an era, and the women five columns to the right.
+local function get_specialist(resident, era_num, woman)
   local citizen_type = resident.citizenType
-  local x = HEAD_SIZE_WITH_BORDER * era_num
+	local x = HEAD_SIZE_WITH_BORDER * (era_num + (woman and 5 or 0))
 
   local num_rows_of_laborers = NUM_ERAS * MOODS_PER_ERA
   local y = HEAD_SIZE_WITH_BORDER * num_rows_of_laborers + HEAD_SIZE_WITH_BORDER * (citizen_type.SpecialistIndex - 1)
@@ -63,9 +65,9 @@ function popheads:map_object_to_sprite(pair)
 
   local crop_region
   if citizen_type.IsDefaultCitizen then
-    crop_region = get_laborer(resident, eru_num)
+		crop_region = get_laborer(resident, eru_num, pair.face)
   else
-    crop_region = get_specialist(resident, eru_num)
+		crop_region = get_specialist(resident, eru_num, pair.woman)
   end
 
   return { crop_region = crop_region, path = self.extra_data.path }
