@@ -74,6 +74,25 @@ public class TileYieldTest : MapBase {
 	}
 
 	[Theory]
+	[InlineData(1, 0, 1, 1)]
+	[InlineData(6, 0, 2, 2)]
+	[InlineData(6, 1, 1, 2)]
+	[InlineData(7, 0, 1, 2)]
+	[InlineData(7, 1, 1, 3)]
+	[InlineData(13, 0, 1, 4)]
+	public void CenterCountsKnownResourcesBeforeApplyingMinimum(int size, int terrain, int bonus, int expected) {
+		var (center, city) = MakeCityCenter(size);
+		center.overlayTerrainType.baseShieldProduction = terrain;
+		center.Resource = new Resource { ShieldsBonus = bonus, Prerequisite = ID.None("tech") };
+		int withoutResource = center.ProductionYield(city).yield;
+		center.Resource.Prerequisite = null;
+		Assert.Equal(expected, center.ProductionYield(city).yield);
+		Assert.Equal(expected, center.ProductionYield(city.owner).yield);
+		center.Resource = Resource.NONE;
+		Assert.Equal(withoutResource, center.ProductionYield(city).yield);
+	}
+
+	[Theory]
 	[InlineData(0, false)]
 	[InlineData(1, true)]
 	[InlineData(20, true)]

@@ -100,22 +100,18 @@ public partial class Tile {
 			yield++;
 		}
 
+		int resourceShields = Resource != Resource.NONE && player.KnowsAboutResource(Resource)
+			? Resource.ShieldsBonus : 0;
+		yield += resourceShields;
 		if (HasCity()) {
-			// Towns get one shield. At city size only sites that already
-			// produce shields (including bonus grassland) gain a second.
-			// Resource bonuses are applied separately below.
+			// The town's guaranteed shield is a floor on the site's output,
+			// including known resources. Apply the growth bonus before the floor.
 			int size = cityAtTile.residents.Count;
 			Rules rules = EngineStorage.gameData.rules;
 			if (size > rules.MaximumLevel2CitySize)
-				yield = cityAtTile.owner.IsIndustrious() ? 4 : 3;
+				yield = (cityAtTile.owner.IsIndustrious() ? 4 : 3) + resourceShields;
 			else
-				yield = size > rules.MaximumLevel1CitySize && yield > 0 ? 2 : 1;
-		}
-
-		// Bonus resources provide a boost in yield regardless of whether
-		// there is a city.
-		if (Resource != Resource.NONE && player.KnowsAboutResource(Resource)) {
-			yield += this.Resource.ShieldsBonus;
+				yield = Math.Max(1, yield + (size > rules.MaximumLevel1CitySize ? 1 : 0));
 		}
 
 		yield += this.overlays.GetBaseYieldBonus(YieldType.Production);
