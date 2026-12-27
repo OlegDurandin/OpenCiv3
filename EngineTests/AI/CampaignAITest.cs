@@ -264,6 +264,59 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.Null(us.campaign);
 	}
 
+	[Theory]
+	[InlineData("ready")]
+	[InlineData("between reviews")]
+	[InlineData("no treaty")]
+	[InlineData("no route")]
+	[InlineData("late")]
+	[InlineData("no reserves")]
+	[InlineData("occupied")]
+	public void AlliesCanRejoinOnReviewWithoutRenewingTheDeadline(string state) {
+		City allyBase = SetUpIntervention();
+		other.tileKnowledge.AddTilesToKnown(home.location.GetTilesWithinTileSquare(3), true);
+		if (state == "no treaty") us.DeclareWarOn(enemy, game.turn);
+		else Treaties.Sign(game, us, other, new TradeOffer { allianceAgainst = enemy });
+		var original = new CampaignPlan(enemy.id, objective.id, allyBase.id, game.turn - 22, false, true,
+			ObjectiveTurn: game.turn - (state == "late" ? 19 : 4));
+		other.campaign = original;
+		us.turnsUntilPriorityReevaluation = 0;
+		if (state == "between reviews") {
+			us.turnsUntilPriorityReevaluation = 12;
+			game.turn = 152;
+		}
+		if (state == "no route") {
+			us.tileKnowledge.knownTiles.Clear();
+			us.tileKnowledge.AddTileToKnown(objective.location, false);
+		}
+		if (state == "no reserves")
+			foreach (var unit in us.units) unit.hitPointsRemaining = 1;
+		if (state == "occupied") us.campaign = original with { Muster = rear.id };
+		CampaignAI.Review(us, game);
+		Assert.Same(original, other.campaign);
+		if (state is "ready" or "between reviews") {
+			Assert.Equal(objective.id, us.campaign?.Objective);
+			Assert.Equal(home.id, us.campaign.Muster);
+			Assert.Equal(original.ObjectiveTurn, us.campaign.ObjectiveTurn);
+		} else if (state == "occupied") Assert.Equal(rear.id, us.campaign?.Muster);
+		else Assert.Null(us.campaign);
+	}
+
+	[Fact]
+	public void BothColumnsCanReachTheSameFrontBeforeTheCloserEmptyTown() {
+		SetUpIntervention(false);
+		other.tileKnowledge.AddTilesToKnown(home.location.GetTilesWithinTileSquare(3), true);
+		Treaties.Sign(game, us, other, new TradeOffer { allianceAgainst = enemy });
+		var open = CityInteractions.BuildCity(game.map.tileAt(home.location.XCoordinate,
+			home.location.YCoordinate + 2), enemy, "Open");
+		Spawn(enemy, "Spearman", objective.location);
+		Spawn(us, "Swordsman", Offset(2));
+		var flank = objective.location.neighbors.Values.First(t => t != Offset(2)
+			&& t.IsLand() && t.DistanceTo(open.location) > 1 && us.tileKnowledge.isTileKnown(t));
+		Spawn(other, "Swordsman", flank);
+		Assert.Same(objective, CampaignAI.JointTarget(us, other, enemy)?.Target);
+	}
+
 	[Fact]
 	public void RecruitedArmyJoinsTheExistingOffensiveWithoutRestartingIt() {
 		City allyBase = SetUpIntervention();

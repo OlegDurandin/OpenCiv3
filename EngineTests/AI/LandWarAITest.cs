@@ -313,6 +313,42 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		Assert.Same(join ? target : alternative, soldier.location);
 	}
 
+	[Theory]
+	[InlineData("coordinated")]
+	[InlineData("hidden")]
+	[InlineData("no treaty")]
+	[InlineData("other objective")]
+	[InlineData("wounded")]
+	[InlineData("bad odds")]
+	public async Task JointSiegeOnlyOpensAFavorableFightWithVisibleSupport(string state) {
+		War();
+		var ally = game.players.First(p => p != ai && !p.isHuman && !p.isBarbarians && !p.defeated);
+		ai.EnsureRelationshipExists(ally);
+		ally.EnsureRelationshipExists(enemy);
+		if (state == "no treaty") ally.DeclareWarOn(enemy, game.turn);
+		else Treaties.Sign(game, ai, ally, new TradeOffer { allianceAgainst = enemy });
+		var city = CityInteractions.BuildCity(target, enemy, "Fortress");
+		var flank = target.neighbors.Values.First(t => t != front);
+		var reserve = Spawn(ally, "Tank", flank);
+		if (state == "wounded") reserve.hitPointsRemaining = 1;
+		var attacker = Spawn(ai, state == "bad odds" ? "Warrior" : "Tank", front);
+		var defenders = Enumerable.Range(0, 2).Select(_ => Spawn(enemy, "Spearman", target)).ToList();
+		ai.campaign = new CampaignPlan(enemy.id, city.id, city.id, game.turn, false, true);
+		if (state != "other objective") ally.campaign = ai.campaign;
+		ai.tileKnowledge.activeTiles.Add(target);
+		if (state == "hidden") ai.tileKnowledge.activeTiles.Remove(flank);
+		else ai.tileKnowledge.activeTiles.Add(flank);
+		// Keep one attack order, even for the tank.
+		attacker.movementPoints.reset(1);
+		C7GameData.GameData.rng = new FixedRandom(0);
+		var moves = reserve.movementPoints.remaining;
+		await LandWarAI.Assault(ai, target, [attacker]);
+		Assert.Equal(state == "coordinated" ? 1 : 2, defenders.Count(game.mapUnits.Contains));
+		Assert.Same(enemy, city.owner);
+		Assert.Same(flank, reserve.location);
+		Assert.Equal(moves, reserve.movementPoints.remaining);
+	}
+
 	[Fact]
 	public async Task TwoOpenFrontsReceiveSeparateAssaultsAndOccupationGuards() {
 		War();
