@@ -63,6 +63,11 @@ namespace C7Engine {
 				if (city.location.continent != unit.location.continent)
 					continue;
 				int food = city.FoodGrowthPerTurn();
+				// Imported city centers can be polluted too. They have no
+				// assigned resident, even when losing their food causes hunger.
+				if (!player.isHuman && food < 0 && city.location.HasPollution()
+						&& !reserved.Contains(city.location) && city.location.DistanceTo(unit.location) <= 4)
+					foodShortages.Add(city.location);
 				bool needsWater = food < 2 && city.CanGrowPopulationBy(1, EngineStorage.gameData)
 					&& city.Governor != GovernorFocus.Production;
 				foreach (CityResident cr in city.residents) {
@@ -86,10 +91,30 @@ namespace C7Engine {
 			// Owned tiles that aren't worked are lower priority, but if they
 			// have a resource they're a higher priority.
 			List<Tile> lowPriorityTiles = new();
-			var resources = player.tileKnowledge.knownTiles.Where(t =>
-				t.Resource.Category is ResourceCategory.LUXURY or ResourceCategory.STRATEGIC
-				&& t.continent == unit.location.continent && t.IsLand()
-				&& (t.OwningPlayer() == player || t.IsColonyOf(player)) && player.KnowsAboutResource(t.Resource)).ToHashSet();
+			HashSet<Tile> resources = [];
+			// A polluted field may already have lost its resident. Find it in
+			// the same pass as resources, even when a rail project is pending.
+			var pollution = player.isHuman ? null : EngineStorage.gameData.terrainImprovements
+				.Find(i => i.key == Tile.TileOverlays.POLLUTION);
+			List<Tile> cleanup = null;
+			foreach (var t in player.tileKnowledge.knownTiles) {
+				if (t.continent != unit.location.continent || !t.IsLand()) continue;
+				if (t.Resource.Category is ResourceCategory.LUXURY or ResourceCategory.STRATEGIC
+						&& (t.OwningPlayer() == player || t.IsColonyOf(player)) && player.KnowsAboutResource(t.Resource))
+					resources.Add(t);
+				if (pollution != null && t.overlays.HasImprovement(pollution) && !reserved.Contains(t)
+						&& t.OwningPlayer() == player && (t.HasCity() || t.personWorkingTile != null
+							|| t.owningCity?.location.RankDistanceTo(t) <= player.rules.MaxRankOfWorkableTiles))
+					(cleanup ??= []).Add(t);
+			}
+			if (cleanup != null) {
+				foreach (var t in cleanup.OrderByDescending(t => t.HasCity()).ThenByDescending(t => t.personWorkingTile != null)
+						.ThenBy(t => t.DistanceTo(unit.location))) {
+					if (Accessible(unit, t) && GetTileImprovement(t, unit, pollutionOnly: true, relieveShortage: false) is { } clean
+							&& RouteJob(unit, clean, t) is { } plan)
+						return plan;
+				}
+			}
 			// A connection or irrigation order needs no inventory of spare
 			// land. Defer that scan until the worker actually needs it.
 			bool useAiPlanning = !player.isHuman;
@@ -147,8 +172,14 @@ namespace C7Engine {
 				return UnitAI.Result.Error;
 			}
 
+			// A cleanup destination can change hands or another crew can
+			// finish the work before we arrive.
+			bool cleaning = data.workerMove.CleansPollution();
+			if (cleaning && unit.WorkerJob == null && (data.destination.OwningPlayer() != player || !data.destination.HasPollution()))
+				return UnitAI.Result.Done;
+
 			// A colony needs a road to carry its resource home.
-			if (!data.pollutionOnly && !data.IsRoute && unit.location.IsRoaded() && IsWorthAColony(unit, player, unit.location)
+			if (!cleaning && !data.pollutionOnly && !data.IsRoute && unit.location.IsRoaded() && IsWorthAColony(unit, player, unit.location)
 				&& Colonies.BuildColony(unit)) {
 				return UnitAI.Result.Done;
 			}
@@ -183,7 +214,7 @@ namespace C7Engine {
 
 			// Connect cities as we travel, but don't spend several turns
 			// mining intermediate squares or delay emergency work.
-			if (!data.IsRoute && !data.pollutionOnly && !data.relieveShortage && !data.workerMove.CleansPollution()
+			if (!data.IsRoute && !data.pollutionOnly && !data.relieveShortage && !cleaning
 					&& !FortificationAI.IsMilitary(data.workerMove)
 					&& unit.location.IsLand() && (unit.location.OwningPlayer() == null || unit.location.OwningPlayer() == player)
 					&& !ReservedByOthers(unit).Contains(unit.location)) {

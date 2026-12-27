@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading.Tasks;
 using C7Engine;
 using C7GameData;
 using C7GameData.AIData;
@@ -60,6 +61,23 @@ public class PollutionCleanupAutomationTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(near, plan.destination);
 		Assert.True(plan.workerMove.CleansPollution());
 		Assert.True(plan.pollutionOnly);
+	}
+
+	[Fact]
+	public async Task CrewsDoNotDuplicateOrPursueALostCleanupTarget() {
+		var field = OurNeighbor();
+		field.Pollute();
+		var plan = WorkerAI.MakeAiData(worker, human, pollutionOnly: true);
+		Assert.Same(field, plan.destination);
+		worker.currentAI = new WorkerAI(plan);
+		var second = Spawn("Worker", city.location);
+		Assert.Null(WorkerAI.MakeAiData(second, human, pollutionOnly: true));
+		field.owningCity = null;
+		Assert.NotSame(human, field.OwningPlayer());
+		await worker.currentAI.PlayTurn(human, worker);
+		Assert.Same(city.location, worker.location);
+		Assert.True(field.HasPollution());
+		Assert.Null(worker.WorkerJob);
 	}
 
 	[Fact]

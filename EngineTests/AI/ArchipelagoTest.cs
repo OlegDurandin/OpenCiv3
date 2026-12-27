@@ -82,6 +82,9 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		var seen = new Dictionary<ID, Player>();
 		int changes = 0;
 		int cityTurns = 0, hunger = 0, disorder = 0, wealth = 0;
+		int factories = 0, powered = 0, dirtyTurns = 0, cleaned = 0;
+		var pollution = game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.POLLUTION);
+		HashSet<Tile> dirty = [];
 		int atRisk = 0, insufficientTiles = 0, withEntertainers = 0;
 		int shortOnWorkers = 0, withoutEntertainers = 0;
 		long lostCommerce = 0, lostShields = 0;
@@ -270,8 +273,18 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 					if (network.HasTradeAccess(t, p, t.Resource)) linked++;
 				}
 			}
+			// Sample tile state at turn boundaries. Count disappearances
+			// separately from new pollution on other squares.
+			cleaned += dirty.RemoveWhere(t => !t.HasPollution());
+			foreach (var tile in game.map.tiles)
+				if (tile.overlays.HasImprovement(pollution)) dirty.Add(tile);
+			dirtyTurns += dirty.Count;
 			foreach (var city in game.cities) {
 				cityTurns++;
+				var active = city.ActiveBuildings().ToHashSet();
+				if (active.Any(b => b.productionBonus > 0 && !b.replacesOtherBuildings)) factories++;
+				if (active.Any(b => b.replacesOtherBuildings && b.productionBonus > 0
+						&& (b.requiredBuilding == null || active.Contains(b.requiredBuilding)))) powered++;
 				int surplus = city.FoodGrowthPerTurn();
 				bool province = city.rankIndex >= 10 && !city.owner.government.transitionType;
 				if (surplus < 0) {
@@ -369,6 +382,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			+ $"{players.Max(p => SpaceRace.PartsBuilt(p, game))} parts on leading ship");
 		output.WriteLine($"Economy: {cityTurns} city turns, {hunger} food deficits, {disorder} riots, {wealth} inflows, "
 			+ $"{population} residents, {production} useful shields, {research} beakers (summed across snapshots)");
+		output.WriteLine($"Industry: {factories} city turns with production buildings, {powered} with working plants, "
+			+ $"{dirtyTurns} polluted tile turns, {cleaned} observed removals");
 		output.WriteLine($"Payments: {deficits}/{payments} deficits, {shortfall} unpaid gold, "
 			+ $"{luxuryRates} luxury slider steps, {paidSupport} support (all turns with cities)");
 		foreach (var (government, totals) in governments)
