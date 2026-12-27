@@ -148,6 +148,28 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 		Assert.True(Score() < first);
 	}
 
+	[Theory]
+	[InlineData(true, true, 2)]
+	[InlineData(false, true, 1)]
+	[InlineData(true, false, 1)]
+	public void RoadCrewPrioritizesTheLastRailInput(bool technology, bool otherInput, int destination) {
+		player.isHuman = false;
+		town.perPlayerCulture[player] = 100;
+		game.UpdateTileOwners();
+		var rail = game.Terraforms.Single(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
+		// Reveal the deposits independently of the rail technology.
+		foreach (var r in rail.RequiredResources) r.Prerequisite = null;
+		player.knownTechs.Remove(rail.RequiredTech);
+		if (technology) player.knownTechs.Add(rail.RequiredTech);
+		if (otherInput) strip[0].Resource = rail.RequiredResources[0];
+		strip[1].Resource = game.Resources.First(r => r.Category == ResourceCategory.LUXURY && r.Prerequisite == null);
+		strip[2].Resource = rail.RequiredResources[1];
+		var worker = Worker(strip[2]);
+		var plan = WorkerAI.MakeAiData(worker, player);
+		Assert.Same(road, plan.workerMove);
+		Assert.Same(strip[destination], plan.destination);
+	}
+
 	[Fact]
 	public void AiRoadCrewPrioritizesFirstAccessOverAnotherExport() {
 		player.isHuman = false;

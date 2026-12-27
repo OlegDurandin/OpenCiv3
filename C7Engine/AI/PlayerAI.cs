@@ -350,7 +350,7 @@ namespace C7Engine {
 				where quote.HasValue
 				let deal = quote.Value
 				orderby priorities.Contains(resource) descending,
-					EconomicAI.UnlocksProduction(us, resource, gameData) descending,
+					EconomicAI.InputPriority(us, resource, gameData) descending,
 					resource.Category == ResourceCategory.STRATEGIC descending,
 					deal.payment.resources.Count descending,
 					(deal.payment.gold ?? 0) + (deal.payment.goldPerTurn ?? 0) * Trade.DealDuration(gameData)

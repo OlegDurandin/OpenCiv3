@@ -793,6 +793,53 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void RailSupplyOnlyCommandsAPremiumWithTechnologyAndTheOtherInput() {
+		var rail = gameData.Terraforms.Single(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
+		var fuel = new Resource { Key = "TEST_FUEL", Category = ResourceCategory.STRATEGIC };
+		var ore = new Resource { Key = "TEST_ORE", Category = ResourceCategory.STRATEGIC };
+		gameData.Resources.AddRange([fuel, ore]);
+		rail.RequiredResources = [fuel, ore];
+		GiveSources(sellerCapital, fuel, 2);
+		buyer.knownTechs.Add(rail.RequiredTech);
+		Assert.Equal(0, EconomicAI.ScarcityPremium(seller, buyer, fuel, gameData));
+		buyer.knownTechs.Remove(rail.RequiredTech);
+		GiveSources(buyerCapital, ore, 1);
+		Assert.Equal(0, EconomicAI.ScarcityPremium(seller, buyer, fuel, gameData));
+		buyer.knownTechs.Add(rail.RequiredTech);
+		Assert.Equal(Trade.DealDuration(gameData), EconomicAI.ScarcityPremium(seller, buyer, fuel, gameData));
+	}
+
+	[Fact]
+	public void BuyingTheLastRailInputBeatsAnotherMilitaryResource() {
+		var metal = StrategicSupply(buyer, sellerCapital);
+		stranger.EnsureRelationshipExists(buyer);
+		var site = buyerCapital.location.neighbors.Values.First(t => t != Tile.NONE && IsFreeLand(t));
+		var rival = CityInteractions.BuildCity(site, stranger, "Rail supplier");
+		var rail = gameData.Terraforms.Single(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
+		Assert.Equal(2, rail.RequiredResources.Count);
+		var fuel = rail.RequiredResources[0];
+		var ore = rail.RequiredResources[1];
+		foreach (var resource in rail.RequiredResources) {
+			buyer.knownTechs.Add(resource.Prerequisite);
+			stranger.knownTechs.Add(resource.Prerequisite);
+		}
+		buyer.knownTechs.Add(rail.RequiredTech);
+		GiveSources(buyerCapital, ore, 1);
+		GiveSources(rival, fuel, 2);
+		buyer.gold = 500;
+		Assert.NotNull(EconomicAI.ResourceDeal(seller, buyer, metal, gameData));
+		Assert.NotNull(EconomicAI.ResourceDeal(stranger, buyer, fuel, gameData));
+		var road = buyerCapital.location.neighbors.Values.First(t => t.IsLand() && t.IsRoaded() && !t.HasCity());
+		Assert.False(rail.MeetsRequirements(buyer, road));
+		PlayerAI.AttemptResourceTrades(buyer, gameData);
+		Assert.True(rail.MeetsRequirements(buyer, road));
+		Assert.True(Has(buyerCapital, fuel));
+		Assert.False(Has(buyerCapital, metal));
+		Assert.True(EconomicAI.ReliesOnSupplier(gameData, buyer, stranger));
+		Assert.True(rail.RequiredResources.All(r => gameData.GetTradeNetwork().CapitalHasAccess(buyer, r)));
+	}
+
+	[Fact]
 	public void ExclusiveSupplierChargesMoreOnlyForAUsableResource() {
 		var metal = StrategicSupply(buyer, sellerCapital);
 		int price = Trade.ResourceValue(gameData, metal, seller);

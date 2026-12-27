@@ -33,13 +33,23 @@ internal static class EconomicAI {
 
 	// One missing input can complete a production chain. Do not pay a
 	// scarcity premium for oil if the tank still needs unavailable rubber.
-	internal static bool UnlocksProduction(Player buyer, Resource resource, GameData game) {
-		if (resource.Category != ResourceCategory.STRATEGIC) return false;
+	internal static bool UnlocksProduction(Player buyer, Resource resource, GameData game) =>
+		InputPriority(buyer, resource, game) > 0;
+
+	// A rail input serves the entire connected network. Read the actual
+	// worker action so scenarios can change both its tech and its inputs.
+	internal static int InputPriority(Player buyer, Resource resource, GameData game) {
+		if (resource.Category != ResourceCategory.STRATEGIC) return 0;
+		if (game.Terraforms.Any(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD
+				&& t.RequiredResources.Contains(resource) && buyer.HasTech(t.RequiredTech)
+				&& t.RequiredResources.All(r => r == resource || game.GetTradeNetwork().CapitalHasAccess(buyer, r))))
+			return 2;
 		bool Ready(IProducible item) => item.requiredResources.Contains(resource)
 			&& buyer.HasRequiredTechnology(item) && item.requiredResources.All(r =>
 				r == resource || game.GetTradeNetwork().CapitalHasAccess(buyer, r));
-		return game.unitPrototypes.Any(u => !u.unproducible && u.producibleBy.Contains(buyer.civilization) && Ready(u))
+		bool usable = game.unitPrototypes.Any(u => !u.unproducible && u.producibleBy.Contains(buyer.civilization) && Ready(u))
 			|| game.Buildings.Any(b => Ready(b) && (b.spaceshipPart == null || !SpaceRace.HasPart(buyer, b)));
+		return usable ? 1 : 0;
 	}
 
 	// Quote one extra gold per turn for a critical input with no competing
@@ -59,7 +69,7 @@ internal static class EconomicAI {
 
 	internal static IEnumerable<Resource> Imports(Player buyer, Player seller, GameData game, HashSet<Resource> priorities) =>
 		Trade.ResourcesFor(game, seller, buyer).OrderByDescending(r => priorities.Contains(r))
-			.ThenByDescending(r => UnlocksProduction(buyer, r, game))
+			.ThenByDescending(r => InputPriority(buyer, r, game))
 			.ThenByDescending(r => r.Category == ResourceCategory.STRATEGIC);
 
 	// Try barter first, then cash. Compare each side's minimum before
