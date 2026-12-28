@@ -355,7 +355,7 @@ internal static class DomesticAI {
 
 	// The slider compares current income. Settlement precedes production,
 	// so this turn's completions affect the next nine bills in a ten-turn plan.
-	internal static int ResearchIncomeFloor(Player player, int reserve) {
+	internal static int ResearchIncomeFloor(Player player, int reserve, int upfront = 0) {
 		const int horizon = 10;
 		var game = EngineStorage.gameData;
 		int recruits = 0;
@@ -396,7 +396,7 @@ internal static class DomesticAI {
 
 		// Savings later in the plan cannot pay an earlier bill. Preserve
 		// the army buffer throughout and reach the revolution target by turn ten.
-		long recurring = 0, costs = 0;
+		long recurring = 0, costs = upfront;
 		int floor = int.MinValue;
 		for (int turn = 1; turn <= horizon; turn++) {
 			recurring += changes[turn - 1];
@@ -445,11 +445,40 @@ internal static class DomesticAI {
 		}
 		player.scienceRate = bestRate;
 		player.taxRate = available - bestRate;
-		if (bestRate == 0 && !player.government.transitionType && !player.isHuman)
+		if (bestRate == 0 && !player.government.transitionType && !player.isHuman) {
 			AssignEmergencySpecialists(player, game, tech != null, minIncome);
+			if (tech != null && !player.isBarbarians && player.cities.Count > 0)
+				RestartResearchAfterPeace(player, game, reserve);
+		}
 		if (player.luxuryRate > 0)
 			foreach (var city in player.cities)
 				city.RecalculateCitizenMoods(game);
+	}
+
+	// During the first ten turns of peace, a full slider step for ten
+	// turns may be too expensive even though a single turn is safe.
+	// Pay for just the cheapest useful step and recheck next turn.
+	private static void RestartResearchAfterPeace(Player player, GameData game, int reserve) {
+		if (!player.playerRelationships.Values.Any(r => r.multiTurnDeals.Any(d =>
+				d.dealSubType == DealSubType.Peace && d.dealDuration > 0 && game.turn - d.turnStartDeal is >= 0 and < 10))
+				|| PlayerRelationship.IsInAnyWar(player, game.players))
+			return;
+		var baseline = player.AggregateFlows();
+		if (baseline.beakers > 0) return;
+		int available = 10 - player.luxuryRate;
+		for (int rate = 1; rate <= Math.Min(player.maxScienceRate, available); ++rate) {
+			player.scienceRate = rate;
+			player.taxRate = available - rate;
+			var trial = player.AggregateFlows();
+			if (trial.beakers == 0) continue;
+			int cost = baseline.Netflows() - trial.Netflows();
+			if (cost > 0 && baseline.Netflows() >= ResearchIncomeFloor(player, reserve, cost)
+					&& player.cities.All(c => c.RecalculateCitizenMoods(game) != City.Mood.Unhappy))
+				return;
+			break;
+		}
+		player.scienceRate = 0;
+		player.taxRate = available;
 	}
 
 	// Another player may have captured a city or broken a trade route
@@ -490,11 +519,24 @@ internal static class DomesticAI {
 			&& u.RequiresSupport() && !u.IsLoaded() && u.unitType.actions.Contains(UnitAction.Disband)
 			&& !u.unitType.isKing && !u.unitType.isLeader && u.flagOrigin == null && !u.unitType.isFlag
 			&& u.unitType.capacity == 0 && u.unitType.attack == 0 && u.unitType.defense == 0).ToList();
-		if (workers.Count <= 2 * player.cities.Count) return null;
+		// For an imminent shortfall, include the local work capacity of
+		// captives, but retain a paid worker on each occupied landmass.
+		bool crisis = player.gold + budget.Netflows() < 0 && EngineStorage.gameData.DifficultyIndex >= 2;
+		bool CanSpare(MapUnit worker) {
+			int land = worker.location.continent;
+			int local = workers.Count(u => u.location.continent == land);
+			if (local < 2) return false;
+			if (workers.Count > 2 * player.cities.Count) return true;
+			if (!crisis) return false;
+			int towns = player.cities.Count(c => c.location.continent == land);
+			float captiveWork = player.units.Where(u => u.unitType.isWorker && u.IsCaptive()
+				&& !u.IsLoaded() && u.location.continent == land && u.location.IsLand()).Sum(u => u.workerSpeed());
+			return captiveWork > 0 && (local - 1) * worker.workerSpeed() + captiveWork >= 2 * towns * worker.workerSpeed();
+		}
 		return workers.Where(u => u.WorkerJob == null && !(u.path?.PathLength() > 0)
 				&& u.currentAI is null or WorkerAI { HasNoPlan: true }
 				&& u.settlementTarget == null && u.location.IsLand()
-				&& workers.Any(other => other != u && other.location.continent == u.location.continent))
+				&& CanSpare(u))
 			.OrderByDescending(u => u.location.cityAtTile?.owner == player)
 			.ThenBy(u => u.unitType.shieldCost).FirstOrDefault();
 	}
@@ -552,12 +594,21 @@ internal static class DomesticAI {
 			.OrderBy(u => u.unitType.bombard).ThenBy(u => u.unitType.shieldCost).FirstOrDefault();
 	}
 
-	private static bool PayrollAtRisk(Player player, GameData game) {
+	// Prefer an idle scout to a random loss only if this turn's bill
+	// cannot be paid. Keep active exploration and scenario objectives.
+	internal static MapUnit IdleScout(Player player, GameData game, HashSet<MapUnit> assigned) {
+		if (!PayrollAtRisk(player, game, turns: 1)) return null;
+		return player.units.FirstOrDefault(u => !assigned.Contains(u) && !u.IsLoaded() && u.IsLandUnit()
+			&& u.location.IsLand() && !u.IsCombatUnit() && u.unitType.bombard == 0 && u.canExplore()
+			&& !ScenarioAI.ScoresForHolding(u.location) && !u.location.HasFortress && CanRetireRegular(u, game));
+	}
+
+	private static bool PayrollAtRisk(Player player, GameData game, long turns = 5) {
 		if (player.isHuman || player.isBarbarians || player.cities.Count == 0
 				|| player.government.transitionType || player.scienceRate > 0 || game.DifficultyIndex < 2)
 			return false;
 		var budget = player.AggregateFlows();
-		return budget.unitSupport > 0 && player.gold + 5L * budget.Netflows() < 0;
+		return budget.unitSupport > 0 && player.gold + turns * budget.Netflows() < 0;
 	}
 
 	private static bool CanRetireRegular(MapUnit unit, GameData game) {

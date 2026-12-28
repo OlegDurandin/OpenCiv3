@@ -87,6 +87,7 @@ namespace C7Engine {
 			int reserve = DomesticAI.ConsiderRevolution(player, gameData);
 			AdjustSliders(player, reserve);
 			if (retiredGun == null && (DomesticAI.SurplusWorker(player) ?? DomesticAI.SurplusGarrison(player, gameData)
+					?? DomesticAI.IdleScout(player, gameData, assigned)
 					?? DomesticAI.SurplusDetachment(player, gameData, assigned)) is MapUnit surplus) {
 				await gameData.DisbandUnit(surplus);
 				DomesticAI.SetResearchBudget(player, gameData, reserve);
