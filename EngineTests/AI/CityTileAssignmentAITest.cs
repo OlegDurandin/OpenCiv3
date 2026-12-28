@@ -148,6 +148,55 @@ public class CityTileAssignmentAITest : MapBase {
 		}
 	}
 
+	[Theory]
+	[InlineData(1, false, false, true)]
+	[InlineData(10, false, false, true)]
+	[InlineData(11, false, false, false)]
+	[InlineData(1, true, false, false)]
+	[InlineData(1, false, true, false)]
+	public void ReturningResidentsCanTriggerPairedHarvestRelief(int age, bool research, bool upkeep, bool saved) {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 2;
+		city.owner.isHuman = false;
+		city.owner.scienceRate = city.owner.gold = 0;
+		city.owner.taxRate = 10;
+		game.turn = 25;
+		city.lastConquestTurn = game.turn - age;
+		if (research) {
+			var tech = new Tech { id = ID.FromString("tech-1"), Cost = 10 };
+			game.techs.Add(tech);
+			city.owner.SetCurrentlyResearchedTech(tech.id);
+		}
+		if (upkeep)
+			city.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = 4 }, game));
+		tiles[0].overlayTerrainType.baseFoodProduction = 4;
+		tiles[1].overlayTerrainType.baseFoodProduction = 1;
+		tiles[2].overlayTerrainType.baseFoodProduction = 1;
+		AddWorker(city, tiles[0]);
+		var specialist = upkeep ? new CitizenType { Taxes = 5 } : new CitizenType { Research = 3 };
+		AddWorker(city).citizenType = specialist;
+		AddWorker(city).citizenType = specialist;
+		var returning = AddWorker(city);
+		Resistance.StartResisting(returning);
+		var guard = MakeLandUnit();
+		guard.owner = city.owner;
+		guard.unitType.attack = 1;
+		city.location.unitsOnTile.Add(guard);
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+		Resistance.QuellResisters(city, game);
+		Assert.False(returning.isResisting);
+		Assert.Equal(-1, city.FoodGrowthPerTurn());
+
+		Assert.Equal(saved, CityTileAssignmentAI.RescueHarvest(city, game));
+		Assert.Equal(saved ? 0 : -1, city.FoodGrowthPerTurn());
+		Assert.Equal(saved ? 1 : 0, city.residents.Count(r => r.citizenType == entertainer));
+		Assert.Equal(saved ? 0 : 2, city.residents.Count(r => r.citizenType == specialist));
+		Assert.Equal(saved ? 3 : 2, tiles.Count(t => t.personWorkingTile != null));
+		Assert.NotEqual(City.Mood.Unhappy, city.RecalculateCitizenMoods(game));
+		city.HandleCityGrowth(game);
+		Assert.Equal(saved ? 4 : 3, city.residents.Count);
+	}
+
 	[Fact]
 	public void EmergencyHarvestPreservesLastSourceOfActiveResearch() {
 		var (game, city, tiles) = MakeCity();

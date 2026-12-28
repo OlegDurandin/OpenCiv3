@@ -71,6 +71,8 @@ namespace C7GameData {
 		public List<ReplayEvent> replay = new();
 		// Optional per-game observer for scenario runs. Never stored in saves.
 		internal Action<Player, string> scenarioTrace;
+		internal enum CityEvent { OwnerChanged, Quelled, Starvation }
+		internal Action<City, CityEvent> cityEconomyTrace;
 		// The borders as last recorded in the replay. Read from it when needed.
 		internal Dictionary<(int X, int Y), ID> replayBorders;
 		public Codex Codex;

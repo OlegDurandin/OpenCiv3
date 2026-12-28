@@ -180,6 +180,7 @@ namespace C7Engine {
 				CityTileAssignmentAI.AssignNewCitizenToTile(gameData, resident);
 			}
 			if (quelled > 0) {
+				gameData.cityEconomyTrace?.Invoke(city, GameData.CityEvent.Quelled);
 				if (city.owner.isHuman && city.ResisterCount() == 0)
 					new MsgShowTemporaryPopup(city.owner.id, Translation.TrFormat("Resistance has ended in {0}.", city.name), city.location).send();
 				log.Information($"{city.name}: {quelled} resisters quelled, {city.ResisterCount()} left");
