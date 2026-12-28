@@ -535,6 +535,68 @@ internal static class DomesticAI {
 		return best;
 	}
 
+	// A battery cannot take a city by itself. Before issuing fire orders,
+	// trim the weakest regular gun if there is no assault force nearby.
+	// Keep a pair, and never divert artillery from a home defense.
+	internal static MapUnit SurplusSiegeGun(Player player, GameData game) {
+		if (player.luxuryRate > 0 || !PayrollAtRisk(player, game)) return null;
+		return player.units.Where(u => LandWarAI.IsArtillery(u.unitType) && !u.IsLoaded() && !u.IsCombatUnit())
+			.GroupBy(u => u.location)
+			.Where(group => group.Count() > 2 && !group.Key.HasCity() && !group.Key.HasFortress
+				&& !ScenarioAI.ScoresForHolding(group.Key)
+				&& !player.cities.Any(c => group.Key.RankDistanceTo(c.location) <= 4)
+				&& !player.units.Any(u => u.IsLandUnit() && u.IsCombatUnit()
+					&& group.Key.RankDistanceTo(u.location) <= 4))
+			.SelectMany(group => group)
+			.Where(u => CanRetireRegular(u, game) && !u.unitType.isLandBombardmentLethal)
+			.OrderBy(u => u.unitType.bombard).ThenBy(u => u.unitType.shieldCost).FirstOrDefault();
+	}
+
+	private static bool PayrollAtRisk(Player player, GameData game) {
+		if (player.isHuman || player.isBarbarians || player.cities.Count == 0
+				|| player.government.transitionType || player.scienceRate > 0 || game.DifficultyIndex < 2)
+			return false;
+		var budget = player.AggregateFlows();
+		return budget.unitSupport > 0 && player.gold + 5L * budget.Netflows() < 0;
+	}
+
+	private static bool CanRetireRegular(MapUnit unit, GameData game) {
+		var type = unit.unitType;
+		return unit.currentAI == null && !unit.hasAttackedThisTurn && !(unit.path?.PathLength() > 0)
+			&& unit.settlementTarget == null && unit.WorkerJob == null && unit.flagOrigin == null
+			&& unit.RequiresSupport() && type.actions.Contains(UnitAction.Disband)
+			&& !unit.IsArmy() && !type.isLeader && !type.isKing && !type.isFlag && !type.isWorker && !type.isSettler
+			&& type.capacity == 0 && !unit.IsMissile() && !type.immobile
+			&& (!type.startsGoldenAge || unit.owner.HasHadGA)
+			&& unit.experienceLevel.baseHitPoints <= game.defaultExperienceLevel.baseHitPoints;
+	}
+
+	// After losing a beachhead, reinforcements can be marooned without
+	// a ship. Prefer one idle regular over a random payroll loss.
+	internal static MapUnit SurplusDetachment(Player player, GameData game, HashSet<MapUnit> assigned) {
+		if (!PayrollAtRisk(player, game) || player.units.Any(u => NavalWarAI.Transport(u.unitType))
+				|| player.cities.Any(c => c.itemBeingProduced is UnitPrototype ship && NavalWarAI.Transport(ship)))
+			return null;
+
+		MapUnit best = null;
+		foreach (var stack in player.units.Where(u => !u.IsLoaded() && u.CanDefendOnLand()).GroupBy(u => u.location)) {
+			Tile tile = stack.Key;
+			if (stack.Count() <= 2 || tile.HasCity() || tile.HasFortress || ScenarioAI.ScoresForHolding(tile)
+					|| player.cities.Any(c => c.location.continent == tile.continent)
+					|| tile.unitsOnTile.Any(u => u.owner == player && (u.unitType.isSettler || u.flagOrigin != null))
+					|| tile.GetTilesWithinRankDistance(3).Any(t => Tile.IsTileValid(t) && player.tileKnowledge.isActiveTile(t)
+						&& (t.HasCity() || t.unitsOnTile.Any(u => u.owner != player && u.IsVisibleTo(player)))))
+				continue;
+			foreach (var unit in stack) {
+				if (assigned.Contains(unit) || !CanRetireRegular(unit, game))
+					continue;
+				if (best == null || unit.unitType.shieldCost < best.unitType.shieldCost)
+					best = unit;
+			}
+		}
+		return best;
+	}
+
 	// At maximum taxes try to avert a forced sale or disbandment. Otherwise
 	// a scientist can keep research going within the planned budget.
 	private static void AssignEmergencySpecialists(Player player, GameData game, bool researching, int minIncome = 0) {
