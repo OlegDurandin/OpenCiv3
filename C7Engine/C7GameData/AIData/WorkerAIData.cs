@@ -11,6 +11,7 @@ namespace C7GameData.AIData {
 		public City farmFor;
 		// Only the next job is issued. Replan the rest when it finishes.
 		public bool connectingRoad;
+		internal (City Hub, City Town)? supplyLink;
 		public List<Tile> irrigationChain;
 		public bool IsRoute => connectingRoad || irrigationChain != null;
 

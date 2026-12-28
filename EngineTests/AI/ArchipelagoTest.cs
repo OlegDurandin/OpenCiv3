@@ -109,7 +109,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			}
 		};
 		int scienceTurns = 0, noScience = 0;
-		int anarchyLosses = 0, rescued = 0, paired = 0;
+		int anarchyLosses = 0, rescued = 0, paired = 0, sharedRescues = 0;
+		int repairs = 0, recoveryFarms = 0;
 		int transitions = 0, restored = 0, restoredLosses = 0;
 		var lastGovernment = new Dictionary<Player, Government>();
 		var transitionLosses = new Dictionary<Player, int>();
@@ -124,6 +125,12 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				rescued++;
 			} else if (entry == "harvest-pair") {
 				paired++;
+			} else if (entry == "harvest-shared") {
+				sharedRescues++;
+			} else if (entry == "recovery-farm") {
+				recoveryFarms++;
+			} else if (entry == "supply-repair") {
+				repairs++;
 			}
 		};
 		int factories = 0, powered = 0, dirtyTurns = 0, cleaned = 0;
@@ -472,10 +479,12 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			+ $"{noScience}/{scienceTurns} research turns without beakers outside anarchy");
 		output.WriteLine($"Transitions: {transitions} completed, {restored} restored the previous government, "
 			+ $"{restoredLosses} citizens lost to starvation during those reversals");
+		output.WriteLine($"Reconstruction: {repairs} priority road repairs and {recoveryFarms} spare farms started");
 		output.WriteLine($"Conquest: {conquests} captures, {recentLosses} starvation losses in first ten harvests, "
 			+ $"{firstHarvest} in the first harvest, {resisting} with resisters, {onReturn} on quelling, "
 			+ $"{afterReturn} one to three harvests later (overlapping groups)");
-		output.WriteLine($"Harvest: {anarchyLosses} losses during anarchy, {rescued} deficits covered just before settlement, {paired} by paired assignments");
+		output.WriteLine($"Harvest: {anarchyLosses} losses during anarchy, {rescued} deficits covered just before settlement, "
+			+ $"{paired} by paired assignments, {sharedRescues} on released fields (overlapping groups)");
 		output.WriteLine($"Metropolises: {metroTurns} city turns, {metroHunger} food deficits, {metroRisk} without reserves");
 		output.WriteLine($"Shortages: {atRisk} without reserves, {insufficientTiles} without enough farmland, "
 			+ $"{withEntertainers} with entertainers (overlapping groups)");

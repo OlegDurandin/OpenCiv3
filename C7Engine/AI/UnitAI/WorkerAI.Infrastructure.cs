@@ -89,11 +89,11 @@ public partial class WorkerAI {
 			r.IsLaborer && r.tileWorked != Tile.NONE && r.tileWorked.FoodYield(city).yield < food);
 	}
 
-	private static WorkerAIData IrrigateSpareField(MapUnit worker, HashSet<Tile> reserved) {
+	private static WorkerAIData IrrigateSpareField(MapUnit worker, HashSet<Tile> reserved, IEnumerable<City> candidates = null) {
 		var job = worker.unitType.terraformActions.FirstOrDefault(t => t.Improvement?.key == Tile.TileOverlays.IRRIGATION);
 		if (job == null)
 			return null;
-		foreach (var city in worker.owner.cities.Where(c => c.location.continent == worker.location.continent
+		foreach (var city in (candidates ?? worker.owner.cities).Where(c => c.location.continent == worker.location.continent
 				&& c.FoodGrowthPerTurn() < 0).OrderBy(c => c.foodStored)) {
 			foreach (var tile in city.GetWorkableTiles().OrderBy(t => t.DistanceTo(worker.location))) {
 				if (reserved.Contains(tile) || tile.DistanceTo(worker.location) > 4 || !Accessible(worker, tile)
@@ -168,6 +168,12 @@ public partial class WorkerAI {
 		var missing = resources.Where(t => t.continent == worker.location.continent
 			&& !towns.Any(c => network.ConnectedToCity(c, t))).ToHashSet();
 		var rail = worker.unitType.terraformActions.FirstOrDefault(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
+		// Do not divert crews from the first source of a missing good.
+		// For a single remaining town with no competing spur RoadTo already
+		// prefers the cheapest connection.
+		if (!player.isHuman && isolated.Count > 0 && (isolated.Count > 1 || missing.Count > 0)
+				&& RepairSupplyLink(worker, road, hub, isolated, missing, reserved) is { } repair)
+			return repair;
 		if (missing.Count > 0) {
 			// Finish the last gap outside a town before starting a resource
 			// spur. Longer connections must not starve strategic resources.
@@ -216,6 +222,51 @@ public partial class WorkerAI {
 			return upgrade;
 		remaining.RemoveWhere(t => !RailPriority(t.cityAtTile) || !network.ConnectedToCity(hub, t));
 		return remaining.Count == 0 ? null : RoadTo(worker, road, [hub], remaining, reserved);
+	}
+
+	// A sea trade segment can run next to the gap but only a land
+	// connection can be extended by building a road here.
+	private static bool BordersNetwork(Tile gap, City town, TradeNetwork network) =>
+		gap.neighbors.Values.Any(n => network.ConnectedToCity(town, n) && n.IsLand());
+
+	private static bool StillNeedsLink(MapUnit worker, Tile gap, City hub, City town) {
+		if (hub.owner != worker.owner || town.owner != worker.owner || !Accessible(worker, gap) || gap.IsRoaded())
+			return false;
+		var game = EngineStorage.gameData;
+		var network = game.GetTradeNetwork();
+		return !network.ConnectedToCity(hub, town.location)
+			&& BordersNetwork(gap, hub, network) && BordersNetwork(gap, town, network)
+			&& hub.GetLuxuries(game).Keys.Except(town.GetLuxuries(game).Keys).Any();
+	}
+
+	// One broken road can cut a captured city off from luxuries and
+	// tie up its farmers as entertainers. Check both ends of the gap,
+	// including road segments that already extend beyond the city gates.
+	private static WorkerAIData RepairSupplyLink(MapUnit worker, Terraform road, City hub,
+			HashSet<Tile> isolated, HashSet<Tile> missing, HashSet<Tile> reserved) {
+		var game = EngineStorage.gameData;
+		var network = game.GetTradeNetwork();
+		var towns = isolated.Select(t => t.cityAtTile).Where(c => c.RecentlyConquered(game)
+			&& (c.ResisterCount() > 0 || c.FoodGrowthPerTurn() < 0 || c.residents.Any(r => r.citizenType.Luxuries > 0))).ToList();
+		if (towns.Count == 0) return null;
+		var goods = hub.GetAccessibleResources(game);
+		if (missing.Any(t => !goods.Contains(t.Resource))) return null;
+		goods.RemoveWhere(r => r.Category != ResourceCategory.LUXURY);
+		if (goods.Count == 0) return null;
+		towns.RemoveAll(c => !goods.Except(c.GetLuxuries(game).Keys).Any());
+		if (towns.Count == 0) return null;
+		// Only interrupt the normal road plan for a local repair. Distant
+		// gaps remain candidates for the least-cost network search.
+		foreach (var gap in worker.location.GetTilesWithinTileSquare(1).Where(t => Accessible(worker, t)
+				&& !t.IsRoaded() && !t.HasCity() && !reserved.Contains(t)
+				&& BordersNetwork(t, hub, network)).OrderBy(t => t.DistanceTo(worker.location))) {
+			var town = towns.FirstOrDefault(c => BordersNetwork(gap, c, network));
+			if (town != null && worker.CanPerformTerraformAction(road, gap) && RouteJob(worker, road, gap) is { } link) {
+				link.supplyLink = (hub, town);
+				return link;
+			}
+		}
+		return null;
 	}
 
 	internal static WorkerAIData FinishTownLink(MapUnit worker, Terraform road, City hub, IEnumerable<Tile> isolated, HashSet<Tile> reserved) {

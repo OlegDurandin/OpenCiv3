@@ -400,6 +400,44 @@ public class CityTileAssignmentAITest : MapBase {
 	}
 
 	[Theory]
+	[InlineData(1, 2, 1, 0, true)]
+	[InlineData(11, 2, 1, 0, false)]
+	[InlineData(1, 1, 1, 0, false)]
+	[InlineData(1, 2, 2, 0, false)]
+	[InlineData(1, 2, 1, 5, false)]
+	public void CapturedTownNeedsBothASpareFieldAndAFreeSpecialist(int age, int content, int donorSize, int trade, bool saved) {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = content;
+		var player = city.owner;
+		player.isHuman = false;
+		game.turn = 15;
+		city.lastConquestTurn = game.turn - age;
+		var neighbor = new City(tiles[1], player, "Neighbor", ID.FromString("city-2"));
+		neighbor.location.cityAtTile = neighbor;
+		player.cities.Add(neighbor);
+		var common = city.GetWorkableTiles().Intersect(neighbor.GetWorkableTiles()).ToList();
+		var field = common[0];
+		field.overlayTerrainType.baseFoodProduction = 1;
+		field.overlayTerrainType.baseCommerceProduction = trade;
+		var donor = AddWorker(neighbor, field);
+		if (donorSize == 2) AddWorker(neighbor, common[1]);
+		common[2].overlayTerrainType.baseFoodProduction = 1;
+		AddWorker(city, common[2]);
+		var resident = AddWorker(city);
+		resident.citizenType = entertainer;
+		Assert.Equal(-1, city.FoodGrowthPerTurn());
+		int before = neighbor.FoodGrowthPerTurn();
+		Assert.Equal(saved, CityTileAssignmentAI.RescueHarvest(city, game));
+		Assert.Same(saved ? resident : donor, field.personWorkingTile);
+		Assert.Same(saved ? field : Tile.NONE, resident.tileWorked);
+		Assert.Same(saved ? laborer : entertainer, resident.citizenType);
+		Assert.Same(donor, donor.tileWorked.personWorkingTile);
+		Assert.Equal(saved ? 0 : before, neighbor.FoodGrowthPerTurn());
+		Assert.Equal(saved ? 0 : -1, city.FoodGrowthPerTurn());
+		Assert.Equal(donorSize + (saved ? 2 : 1), tiles.Count(t => t.personWorkingTile != null));
+	}
+
+	[Theory]
 	[InlineData(false, 1, true)]
 	[InlineData(false, 0, false)]
 	[InlineData(true, 1, false)]

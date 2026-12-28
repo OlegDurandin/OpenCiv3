@@ -191,7 +191,40 @@ public static class CityTileAssignmentAI {
 		// available fields after the normal planning pass.
 		return TryImproveHarvest(city, game, HarvestPolicy.Rescue)
 			|| TryReturnSpecialists(city, game, missing)
-			|| TryImproveHarvest(city, game, HarvestPolicy.Borrow);
+			|| TryImproveHarvest(city, game, HarvestPolicy.Borrow)
+			|| (city.RecentlyConquered(game) && TryFreeSharedField(city, game, missing));
+	}
+
+	// A specialist has no field to exchange. A neighbour can still move
+	// its farmer to a vacant tile and open a shared plot for this harvest.
+	private static bool TryFreeSharedField(City city, GameData game, int missing) {
+		if (!city.residents.Any(r => !r.isResisting && r.tileWorked == Tile.NONE))
+			return false;
+		foreach (var field in city.GetWorkableTiles()) {
+			var farmer = field.personWorkingTile;
+			var donor = farmer?.city;
+			if (donor == null || donor == city || donor.owner != city.owner || !farmer.IsLaborer
+					|| donor.Governor != GovernorFocus.Manual || donor.isInCivilDisorder || field.FoodYield(city).yield <= 0)
+				continue;
+			int surplus = donor.FoodGrowthPerTurn();
+			if (surplus < 0) continue;
+			int needed = field.FoodYield(donor).yield - surplus;
+			int commerce = donor.UsefulTileCommerce();
+			foreach (var replacement in AvailableTiles(donor).Where(t => t.Food >= needed)
+					.OrderByDescending(t => t.Score(0, donor.Governor))) {
+				field.personWorkingTile = null;
+				Work(farmer, replacement.Tile);
+				if (donor.UsefulTileCommerce() >= commerce && donor.RecalculateCitizenMoods(game) != City.Mood.Unhappy
+						&& TryReturnSpecialists(city, game, missing)) {
+					game.scenarioTrace?.Invoke(city.owner, "harvest-shared");
+					return true;
+				}
+				replacement.Tile.personWorkingTile = null;
+				Work(farmer, field);
+				donor.RecalculateCitizenMoods(game);
+			}
+		}
+		return false;
 	}
 
 	private static bool TryReturnSpecialists(City city, GameData game, int missing) {
@@ -244,7 +277,7 @@ public static class CityTileAssignmentAI {
 
 		// Try a pair only if simpler assignments failed. In a newly taken town
 		// a second specialist can keep order as the last farmer returns.
-		if (workers.Count - changes.Count >= 2 && city.lastConquestTurn is int taken && game.turn - taken is >= 1 and <= 10
+		if (workers.Count - changes.Count >= 2 && city.RecentlyConquered(game) && city.lastConquestTurn != game.turn
 				&& player.GetKnownSpecialists(game).MaxBy(t => t.Luxuries) is { Luxuries: > 0 } entertainer) {
 			foreach (var other in workers) {
 				if (other.tileWorked != Tile.NONE || other.citizenType.Luxuries >= entertainer.Luxuries) continue;
