@@ -433,9 +433,9 @@ internal sealed partial class LandWarAI {
 		}
 	}
 
-	// Follow the infantry only if the gun can reach cover this turn.
-	// Roads can carry the whole group several tiles in one move.
+	// Prefer reaching infantry this turn over marching with a new escort.
 	private async Task FollowInfantry(MapUnit gun) {
+		Tile staging = null;
 		foreach (var (city, group) in assaults) {
 			if (!city.HasCity()) {
 				continue;
@@ -443,11 +443,15 @@ internal sealed partial class LandWarAI {
 			int distance = gun.location.DistanceTo(city);
 			var positions = group.Where(u => u.CombatHitPoints() > 0).Select(u => u.location).Distinct()
 				.Where(t => t.DistanceTo(city) < distance && t.DistanceTo(gun.location) <= ReinforcementRadius)
-				.OrderBy(t => t.DistanceTo(gun.location)).Take(3);
+				.OrderByDescending(t => t.DistanceTo(city) <= gun.unitType.bombardRange)
+				.ThenBy(t => t.DistanceTo(gun.location)).Take(3);
 			foreach (Tile cover in positions) {
 				TilePath path = PathingAlgorithmChooser.GetAlgorithm(gun).PathFrom(gun.location, cover, gun);
-				if (path.PathLength() <= 0 || path.PathCost(player, gun.location, gun.MaxMovementPoints(),
-					gun.movementPoints.remaining, gun) != 1) {
+				if (path.PathLength() <= 0) continue;
+				if (path.PathCost(player, gun.location, gun.MaxMovementPoints(), gun.movementPoints.remaining, gun) != 1) {
+					if (staging == null && cover.DistanceTo(city) == 1 && player.tileKnowledge.isActiveTile(city)
+							&& Enemy(player, city.cityAtTile.owner) && path.PeekNext().DistanceTo(city) < distance)
+						staging = path.PeekNext();
 					continue;
 				}
 				// Guns are noncombatants for pathing, so check borders explicitly.
@@ -463,6 +467,31 @@ internal sealed partial class LandWarAI {
 				return;
 			}
 		}
+		if (staging != null) await EscortBattery(gun, staging);
+	}
+
+	// Infantry can outpace a battery on unroaded terrain. Take one step
+	// along its route only after a spare defender secures the next tile.
+	private async Task EscortBattery(MapUnit gun, Tile next) {
+		var from = gun.location;
+		if (from.HasCity() || from.unitsOnTile.Any(u => u != gun && u.owner == player && !u.CanDefendOnLand())
+				|| !player.tileKnowledge.isActiveTile(next) || !next.IsLand() || next.HasCity()
+				|| next.HasGoodyHut() || next.HasBarbarianCamp() || Exposed(next)
+				|| (next.OwningPlayer() is Player owner && Trespass.WouldTrespass(player, owner))
+				|| !MayOccupy(gun, next))
+			return;
+
+		var escort = from.unitsOnTile.Where(u => troops.Contains(u) && Available(u) && !Wounded(u)
+				&& u.unitType.defense > u.unitType.attack && MayOccupy(u, next))
+			.MaxBy(u => u.DefensiveValue(null));
+		if (escort == null) return;
+
+		var direction = from.DirectionTo(next);
+		if (!await escort.Move(direction) || escort.location != next) return;
+		Hold(escort);
+		if (escort.CombatHitPoints() <= 0 || !MayOccupy(gun, next)) return;
+		Assign(gun);
+		await gun.Move(direction);
 	}
 
 	// A battery can be captured the moment its last escort attacks. Bring

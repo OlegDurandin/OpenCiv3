@@ -365,6 +365,21 @@ internal sealed partial class NavalWarAI {
 				waiting = true;
 			}
 		}
+		// Use a spare seat on a reinforcement run. Never replace infantry,
+		// delay departure or send an undefended battery in the first wave.
+		if (!waiting && places > 0 && beach == beachhead && port == muster
+				&& cargo.Any(LandingTroop) && !cargo.Any(u => LandWarAI.IsArtillery(u.unitType))) {
+			var gun = port.unitsOnTile.Where(u => u.owner == player && !assigned.Contains(u)
+					&& LandWarAI.IsArtillery(u.unitType) && LandWarAI.CanMobilize(u) && !u.unitType.immobile
+					&& u.movementPoints.canMove && !beach.IsImpassableTo(u.unitType)
+					&& u.GetTransportsToBoard(port).Contains(ship))
+				.MaxBy(u => u.unitType.bombard);
+			if (gun != null) {
+				gun.BoardTransport(ship);
+				Assign(gun);
+				cargo.Add(gun);
+			}
+		}
 		return waiting;
 	}
 
@@ -391,7 +406,13 @@ internal sealed partial class NavalWarAI {
 			return;
 		}
 
-		var (path, beach, objective) = cargo.All(u => LandingTroop(u) || u.flagOrigin != null) ? Landing(ship, cargo) : (null, null, null);
+		// If the captured docks fall, take the battery home rather than
+		// treating it as an assault unit on an open beach.
+		bool battery = cargo.Any(u => LandWarAI.IsArtillery(u.unitType));
+		bool military = cargo.All(u => LandingTroop(u) || u.flagOrigin != null || LandWarAI.IsArtillery(u.unitType));
+		var (path, beach, objective) = military ? Landing(ship, cargo) : (null, null, null);
+		if (battery && (beach != beachhead || !cargo.Any(LandingTroop)))
+			path = null;
 		if (EngineStorage.gameData.scenarioTrace != null && cargo.Count > 0 && objectiveCity != null
 				&& ScenarioAI.RelicObjective(player, objectiveCity)) {
 			EngineStorage.gameData.scenarioTrace(player,

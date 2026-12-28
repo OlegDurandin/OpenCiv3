@@ -1085,6 +1085,42 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		Assert.True(gun.hasAttackedThisTurn);
 	}
 
+	[Theory]
+	[InlineData(false, false)]
+	[InlineData(true, false)]
+	[InlineData(true, true)]
+	public async Task DistantBatteryNeedsItsOwnFreeEscortToJoinSiege(bool guard, bool civilian) {
+		War();
+		CityInteractions.BuildCity(target, enemy, "Fort");
+		for (int i = 0; i < 3; i++) Spawn(enemy, "Spearman", target).unitType.attack = 0;
+		var infantry = Spawn(ai, "Warrior", front);
+		var rear = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities()
+			&& t.neighbors.Values.Any(n => n.DistanceTo(target) == 3 && n.IsAllowCities()));
+		var origin = rear.neighbors.Values.First(t => t.DistanceTo(target) == 3 && t.IsAllowCities());
+		var gun = Spawn(ai, "Catapult", origin);
+		gun.unitType.wheeled = false;
+		var escort = guard ? Spawn(ai, "Pikeman", origin) : null;
+		if (civilian) Spawn(ai, "Settler", origin);
+		ai.tileKnowledge.AddTilesToKnown(target.GetTilesWithinRankDistance(3), true);
+		var orders = await LandWarAI.Execute(ai);
+		Assert.False(gun.hasAttackedThisTurn);
+		if (!guard || civilian) {
+			Assert.Same(origin, gun.location);
+			if (guard) Assert.Same(origin, escort.location);
+			return;
+		}
+		Assert.Contains(escort, orders);
+		Assert.Contains(gun, orders);
+		Assert.Same(escort.location, gun.location);
+		Assert.Equal(2, gun.location.DistanceTo(target));
+		for (int i = 0; i < 2; i++) {
+			foreach (var unit in new[] { infantry, gun, escort }) unit.OnBeginTurn();
+			await LandWarAI.Execute(ai);
+			Assert.Same(front, gun.location);
+		}
+		Assert.True(gun.hasAttackedThisTurn);
+	}
+
 	[Fact]
 	public async Task DoesNotReassignSettlerEscortsOrSendAnUnprotectedGun() {
 		War();
