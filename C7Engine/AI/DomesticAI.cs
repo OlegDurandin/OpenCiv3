@@ -442,6 +442,10 @@ internal static class DomesticAI {
 				return;
 		}
 		AssignEmergencySpecialists(player, game, player.currentlyResearchedTech != null);
+		// Only at settlement, after all ordinary options failed, allow a
+		// well-stocked city to cover a single harvest from its stores.
+		if (player.gold + player.CalculateGoldPerTurn() < 0)
+			RebalanceExpenses(player, game, player.GetKnownSpecialists(game), emergency: true, useStores: true);
 	}
 
 	// Retire one outclassed regular at home when the peacetime economy
@@ -501,12 +505,12 @@ internal static class DomesticAI {
 
 	// At zero science evaluate lower luxury rates from the same assignments.
 	// Only spend growth or specialist research to prevent a forced loss.
-	private static bool RebalanceExpenses(Player player, GameData game, List<CitizenType> options, bool emergency) {
+	private static bool RebalanceExpenses(Player player, GameData game, List<CitizenType> options, bool emergency, bool useStores = false) {
 		var baseline = emergency ? default : player.AggregateFlows();
 		var entertainer = options.Where(t => t.Luxuries > 0).MaxBy(t => t.Luxuries);
 		var collector = options.Where(t => t.Taxes > 0).MaxBy(t => t.Taxes);
 		int originalRate = player.luxuryRate;
-		var plan = new SpecialistPlan(game);
+		var plan = new SpecialistPlan(game, useStores);
 		for (int rate = emergency ? originalRate : originalRate - 1; rate >= 0; --rate) {
 			player.luxuryRate = rate;
 			player.taxRate = 10 - rate;
@@ -531,7 +535,19 @@ internal static class DomesticAI {
 
 	// Trial assignments touch both the resident and the field. Undo in
 	// reverse order since a new entertainer may also be tried as a taxman.
-	private sealed class SpecialistPlan(GameData game) {
+	private sealed class SpecialistPlan(GameData game, bool useStores = false) {
+		// Keep two more turns in reserve and never deepen an existing
+		// shortage. Use the same floor for entertainers and collectors.
+		private readonly Dictionary<City, int> foodFloors = new();
+		private int FoodFloor(City city) {
+			if (!foodFloors.TryGetValue(city, out int floor)) {
+				int surplus = city.FoodGrowthPerTurn();
+				floor = surplus < 0 ? surplus : useStores ? -(city.foodStored / 3) : 0;
+				foodFloors[city] = floor;
+			}
+			return floor;
+		}
+
 		private readonly Stack<(CityResident resident, Tile tile, CitizenType job)> changes = new();
 
 		public void Assign(CityResident resident, CitizenType job) {
@@ -562,7 +578,7 @@ internal static class DomesticAI {
 			if (entertainer == null || city.Governor != GovernorFocus.Manual || city.isInCivilDisorder)
 				return false;
 			int shields = city.CurrentProductionYield().useful;
-			int food = emergency ? 0 : city.FoodGrowthPerTurn();
+			int food = emergency ? FoodFloor(city) : city.FoodGrowthPerTurn();
 			foreach (var resident in city.residents.Where(r => !r.isResisting && r.citizenType.Luxuries < entertainer.Luxuries)
 					.OrderBy(r => r.tileWorked == Tile.NONE ? r.citizenType.Taxes : r.tileWorked.CommerceYield(city).yield)) {
 				Assign(resident, entertainer);
@@ -587,7 +603,7 @@ internal static class DomesticAI {
 					continue;
 				// A hungry town can change an existing specialist's job without
 				// losing another meal. Never deepen an existing shortage.
-				int foodFloor = Math.Min(0, city.FoodGrowthPerTurn());
+				int foodFloor = FoodFloor(city);
 				int shields = city.CurrentProductionYield().useful;
 				foreach (var resident in city.residents.Where(r => !r.isResisting && r.citizenType != collector)
 						.OrderBy(r => r.tileWorked == Tile.NONE ? 0 : r.tileWorked.CommerceYield(city).yield)) {

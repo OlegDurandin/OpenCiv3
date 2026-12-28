@@ -79,7 +79,7 @@ public class CityTileAssignmentAITest : MapBase {
 		city.owner.isHuman = human;
 		city.foodStored = stores;
 		tiles[0].overlayTerrainType.baseFoodProduction = 1;
-		tiles[1].overlayTerrainType.baseFoodProduction = 2;
+		tiles[1].overlayTerrainType.baseFoodProduction = 1;
 		AddWorker(city, tiles[0]);
 		var resident = AddWorker(city);
 		resident.citizenType = entertainer;
@@ -90,6 +90,76 @@ public class CityTileAssignmentAITest : MapBase {
 		Assert.Same(saved ? tiles[1] : Tile.NONE, resident.tileWorked);
 		city.HandleCityGrowth(game);
 		Assert.Equal(saved || stores > 0 ? 2 : 1, city.residents.Count);
+	}
+
+	[Theory]
+	[InlineData(2, 2, false, true)]
+	[InlineData(1, 2, false, false)]
+	[InlineData(2, 1, false, false)]
+	[InlineData(2, 2, true, false)]
+	public void EmergencyHarvestReassignsOnlyEnoughSpecialistsForACompleteRescue(int fields, int content, bool resisting, bool saved) {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = content;
+		city.owner.isHuman = false;
+		foreach (var tile in tiles.Take(fields))
+			tile.overlayTerrainType.baseFoodProduction = 1;
+		var scientist = new CitizenType { Research = 3 };
+		var first = AddWorker(city);
+		first.citizenType = scientist;
+		var second = AddWorker(city);
+		second.citizenType = entertainer;
+		second.isResisting = resisting;
+		if (resisting)
+			AddWorker(city, tiles[2]);
+		Assert.Equal(-2, city.FoodGrowthPerTurn());
+		Assert.Equal(saved, CityTileAssignmentAI.RescueHarvest(city, game));
+		Assert.Same(saved ? laborer : scientist, first.citizenType);
+		Assert.Same(saved ? laborer : entertainer, second.citizenType);
+		Assert.Equal(saved ? 0 : -2, city.FoodGrowthPerTurn());
+		Assert.Equal(saved ? 2 : 0, tiles.Take(2).Count(t => t.personWorkingTile != null));
+		foreach (var resident in new[] { first, second }) {
+			if (saved) Assert.Same(resident, resident.tileWorked.personWorkingTile);
+			else Assert.Same(Tile.NONE, resident.tileWorked);
+		}
+	}
+
+	[Fact]
+	public void EmergencyHarvestPreservesLastSourceOfActiveResearch() {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 2;
+		city.owner.isHuman = false;
+		city.owner.scienceRate = 0;
+		city.owner.taxRate = 10;
+		var tech = new Tech { id = ID.FromString("tech-1"), Cost = 10 };
+		game.techs.Add(tech);
+		city.owner.SetCurrentlyResearchedTech(tech.id);
+		var scientist = new CitizenType { Research = 3 };
+		AddWorker(city).citizenType = scientist;
+		AddWorker(city, tiles[0]);
+		tiles[0].overlayTerrainType.baseFoodProduction = 1;
+		tiles[1].overlayTerrainType.baseFoodProduction = 1;
+		Assert.False(CityTileAssignmentAI.RescueHarvest(city, game));
+		Assert.Equal(3, city.owner.AggregateFlows().beakers);
+		Assert.Null(tiles[1].personWorkingTile);
+	}
+
+	[Theory]
+	[InlineData(0, false)]
+	[InlineData(10, true)]
+	public void EmergencyHarvestKeepsTaxesNeededToPayUpkeep(int treasury, bool saved) {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 2;
+		city.owner.isHuman = false;
+		city.owner.gold = treasury;
+		var taxman = new CitizenType { Taxes = 5 };
+		AddWorker(city).citizenType = taxman;
+		AddWorker(city, tiles[0]);
+		tiles[0].overlayTerrainType.baseFoodProduction = 1;
+		tiles[1].overlayTerrainType.baseFoodProduction = 1;
+		city.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = 4 }, game));
+		Assert.Equal(saved, CityTileAssignmentAI.RescueHarvest(city, game));
+		Assert.True(city.owner.gold + city.owner.CalculateGoldPerTurn() >= 0);
+		Assert.Same(saved ? laborer : taxman, city.residents.First(r => r.tileWorked != tiles[0]).citizenType);
 	}
 
 	[Theory]
@@ -225,10 +295,12 @@ public class CityTileAssignmentAITest : MapBase {
 	}
 
 	[Theory]
-	[InlineData(0, false)]
-	[InlineData(5, false)]
-	[InlineData(6, true)]
-	public void BorrowForOneHarvestOnlyWithAdequateNeighbourReserves(int stored, bool saved) {
+	[InlineData(0, false, false)]
+	[InlineData(5, false, false)]
+	[InlineData(6, true, false)]
+	[InlineData(5, false, true)]
+	[InlineData(6, true, true)]
+	public void BorrowForOneHarvestOnlyWithAdequateNeighbourReserves(int stored, bool saved, bool settlement) {
 		var (game, city, tiles) = MakeCity();
 		game.gameDifficulty.NumberOfCitizensBornContent = 5;
 		var player = city.owner;
@@ -243,7 +315,10 @@ public class CityTileAssignmentAITest : MapBase {
 		AddWorker(city, common[2]);
 		AddWorker(city, city.GetWorkableTiles().Except(common).First());
 		neighbor.foodStored = stored;
-		CityTileAssignmentAI.ShareFoodTiles(player, game);
+		if (settlement)
+			Assert.Equal(saved, CityTileAssignmentAI.RescueHarvest(city, game));
+		else
+			CityTileAssignmentAI.ShareFoodTiles(player, game);
 		Assert.Equal(saved ? 0 : -2, city.FoodGrowthPerTurn());
 		Assert.Equal(saved ? -2 : 0, neighbor.FoodGrowthPerTurn());
 		Assert.Equal(stored, neighbor.foodStored);
@@ -665,6 +740,36 @@ public class CityTileAssignmentAITest : MapBase {
 		Assert.Equal(rescue ? 1 : -deficit, player.CalculateGoldPerTurn());
 		Assert.Same(rescue ? collector : laborer, worker.citizenType);
 		Assert.Same(rescue ? null : worker, tiles[0].personWorkingTile);
+	}
+
+	[Theory]
+	[InlineData(5, 1, false)]
+	[InlineData(6, 1, true)]
+	[InlineData(6, 3, false)]
+	public void EmergencyTaxCollectionUsesReservesOnlyToSettleTheEntireBill(int stored, int deficit, bool rescued) {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 2;
+		var player = city.owner;
+		player.isHuman = false;
+		player.gold = player.luxuryRate = player.scienceRate = 0;
+		player.taxRate = 10;
+		city.foodStored = stored;
+		var collector = new CitizenType { Taxes = 2 };
+		game.citizenTypes.Add(collector);
+		tiles[0].overlayTerrainType.baseFoodProduction = 2;
+		tiles[1].overlayTerrainType.baseShieldProduction = 1;
+		var farmer = AddWorker(city, tiles[0]);
+		AddWorker(city, tiles[1]);
+		city.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = 1 + deficit }, game));
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+		DomesticAI.CoverUnexpectedLoss(player, game);
+		Assert.Same(rescued ? collector : laborer, farmer.citizenType);
+		Assert.Same(rescued ? null : farmer, tiles[0].personWorkingTile);
+		Assert.Equal(rescued ? -2 : 0, city.FoodGrowthPerTurn());
+		Assert.Equal(rescued ? 2 - deficit : -deficit, player.CalculateGoldPerTurn());
+		city.HandleCityGrowth(game);
+		Assert.Equal(2, city.residents.Count);
+		Assert.Equal(rescued ? stored - 2 : stored, city.foodStored);
 	}
 
 	[Fact]

@@ -177,31 +177,66 @@ public static class CityTileAssignmentAI {
 		}
 	}
 
-	// Between the AI's move and settlement, a garrison, a new luxury or
-	// the end of a mood penalty can make an entertainer free to farm.
+	// Recheck specialist jobs after other players have moved. Only commit
+	// the change if this harvest actually prevents a population loss.
 	internal static bool RescueHarvest(City city, GameData game) {
-		if (city.owner.isHuman || city.owner.isBarbarians || city.Governor != GovernorFocus.Manual
+		var player = city.owner;
+		if (player.isHuman || player.isBarbarians || city.Governor != GovernorFocus.Manual
 				|| city.residents.Count <= 1 || city.isInCivilDisorder)
 			return false;
-		var resident = city.residents.FirstOrDefault(r => !r.isResisting && r.tileWorked == Tile.NONE
-			&& r.citizenType.Luxuries > 0 && r.citizenType.Taxes == 0 && r.citizenType.Research == 0);
-		if (resident == null) return false;
 		int missing = -city.foodStored - city.FoodGrowthPerTurn();
 		if (missing <= 0) return false;
-		var original = resident.citizenType;
+
+		// Occupation, a newly freed worker or a blockade can change the
+		// available fields after the normal planning pass.
+		return TryImproveHarvest(city, game, HarvestPolicy.Rescue)
+			|| TryReturnSpecialists(city, game, missing)
+			|| TryImproveHarvest(city, game, HarvestPolicy.Borrow);
+	}
+
+	private static bool TryReturnSpecialists(City city, GameData game, int missing) {
+		var player = city.owner;
 		var laborer = game.citizenTypes.Find(t => t.IsDefaultCitizen);
 		if (laborer == null) return false;
-		foreach (var field in AvailableTiles(city).Where(t => t.Food >= missing)
-				.OrderByDescending(t => t.Food).ThenByDescending(t => t.Commerce)) {
-			resident.citizenType = laborer;
-			Work(resident, field.Tile);
-			if (city.RecalculateCitizenMoods(game) != City.Mood.Unhappy)
-				return true;
-			field.Tile.personWorkingTile = null;
+		var workers = city.residents.Where(r => !r.isResisting && r.tileWorked == Tile.NONE)
+			.OrderBy(r => r.citizenType.Taxes + r.citizenType.Research)
+			.ThenBy(r => r.citizenType.Luxuries).ToList();
+		if (workers.Count == 0) return false;
+		var fields = AvailableTiles(city).Where(t => t.Food > 0)
+			.OrderByDescending(t => t.Food).ThenByDescending(t => t.Commerce).ToList();
+		if (fields.Take(workers.Count).Sum(t => t.Food) < missing) return false;
+
+		// The last scientist may be the only source of research at zero funding.
+		bool preserveResearch = !player.government.transitionType && player.currentlyResearchedTech != null
+			&& workers.Any(r => r.citizenType.Research > 0) && player.AggregateFlows().beakers > 0;
+		var changes = new List<(CityResident Resident, CitizenType Job)>();
+		void Restore(CityResident resident, CitizenType job) {
+			resident.tileWorked.personWorkingTile = null;
 			resident.tileWorked = Tile.NONE;
-			resident.citizenType = original;
-			city.RecalculateCitizenMoods(game);
+			resident.citizenType = job;
 		}
+
+		foreach (var worker in workers) {
+			var job = worker.citizenType;
+			foreach (var field in fields) {
+				if (field.Tile.personWorkingTile != null) continue;
+				worker.citizenType = laborer;
+				Work(worker, field.Tile);
+				if (city.RecalculateCitizenMoods(game) == City.Mood.Unhappy
+						|| (job.Taxes > 0 && player.gold + player.CalculateGoldPerTurn() < 0)
+						|| (preserveResearch && job.Research > 0 && player.AggregateFlows().beakers == 0)) {
+					Restore(worker, job);
+					continue;
+				}
+				missing -= field.Food;
+				if (missing <= 0) return true;
+				changes.Add((worker, job));
+				break;
+			}
+		}
+		foreach (var (resident, job) in changes)
+			Restore(resident, job);
+		city.RecalculateCitizenMoods(game);
 		return false;
 	}
 
@@ -240,7 +275,7 @@ public static class CityTileAssignmentAI {
 	}
 
 	private readonly record struct Exchange(CityResident Farmer, Tile Field, Tile Replacement, int Gain, double Score);
-	private enum HarvestPolicy { Normal, Preventive, Borrow }
+	private enum HarvestPolicy { Normal, Preventive, Borrow, Rescue }
 
 	private static bool TryImproveHarvest(City city, GameData game, HarvestPolicy policy = HarvestPolicy.Normal) {
 		bool borrow = policy == HarvestPolicy.Borrow;
@@ -271,6 +306,8 @@ public static class CityTileAssignmentAI {
 				var farmer = current.Tile.personWorkingTile;
 				int gain = Math.Min(deficit, harvest.Food - current.Food);
 				if (gain <= 0)
+					continue;
+				if (policy == HarvestPolicy.Rescue && gain + city.foodStored < deficit)
 					continue;
 				if (preventive && gain < deficit)
 					continue;
