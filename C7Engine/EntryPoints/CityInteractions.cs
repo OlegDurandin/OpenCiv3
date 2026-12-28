@@ -168,6 +168,7 @@ namespace C7Engine {
 			city.owner = newOwner;
 			Replay.Record(gameData, ReplayKind.CityTaken, newOwner, city.location, city.name);
 			city.lastConquestTurn = conquest ? gameData.turn : null;
+			gameData.cityEconomyTrace?.Invoke(city, GameData.CityEvent.OwnerChanged);
 			// The old ruler's celebration and riot streak don't carry over.
 			// Evaluate unrest normally at the next turn boundary.
 			city.celebratingWeLoveTheKingDay = false;

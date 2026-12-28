@@ -10,6 +10,7 @@ using C7GameData.Save;
 using EngineTests.Utils;
 using Xunit;
 using Xunit.Abstractions;
+using CityEvent = C7GameData.GameData.CityEvent;
 
 namespace EngineTests.AI;
 
@@ -83,8 +84,32 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int changes = 0;
 		int cityTurns = 0, hunger = 0, disorder = 0, wealth = 0;
 		int overseas = 0, overseasHunger = 0, overseasPorts = 0, starvation = 0;
+		// Cities change hands more than once. Never charge the next ruler
+		// for the previous garrison's last round of quelling.
+		var quelled = new Dictionary<City, int>();
+		int conquests = 0, recentLosses = 0, firstHarvest = 0, resisting = 0, onReturn = 0, afterReturn = 0;
+		game.cityEconomyTrace = (city, action) => {
+			switch (action) {
+				case CityEvent.OwnerChanged:
+					if (city.lastConquestTurn != null) conquests++;
+					quelled.Remove(city);
+					break;
+				case CityEvent.Quelled:
+					quelled[city] = game.turn;
+					break;
+				case CityEvent.Starvation:
+					int age = city.lastConquestTurn is int taken ? game.turn - taken : -1;
+					int sinceReturn = quelled.TryGetValue(city, out int turnQuelled) ? game.turn - turnQuelled : -1;
+					if (age is >= 1 and <= 10) recentLosses++;
+					if (age == 1) firstHarvest++;
+					if (city.ResisterCount() > 0) resisting++;
+					if (sinceReturn == 0) onReturn++;
+					if (sinceReturn is >= 1 and <= 3) afterReturn++;
+					break;
+			}
+		};
 		int scienceTurns = 0, noScience = 0;
-		int anarchyLosses = 0, rescued = 0;
+		int anarchyLosses = 0, rescued = 0, paired = 0;
 		int transitions = 0, restored = 0, restoredLosses = 0;
 		var lastGovernment = new Dictionary<Player, Government>();
 		var transitionLosses = new Dictionary<Player, int>();
@@ -97,6 +122,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				}
 			} else if (entry == "harvest-rescue") {
 				rescued++;
+			} else if (entry == "harvest-pair") {
+				paired++;
 			}
 		};
 		int factories = 0, powered = 0, dirtyTurns = 0, cleaned = 0;
@@ -445,7 +472,10 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			+ $"{noScience}/{scienceTurns} research turns without beakers outside anarchy");
 		output.WriteLine($"Transitions: {transitions} completed, {restored} restored the previous government, "
 			+ $"{restoredLosses} citizens lost to starvation during those reversals");
-		output.WriteLine($"Harvest: {anarchyLosses} losses during anarchy, {rescued} deficits covered just before settlement");
+		output.WriteLine($"Conquest: {conquests} captures, {recentLosses} starvation losses in first ten harvests, "
+			+ $"{firstHarvest} in the first harvest, {resisting} with resisters, {onReturn} on quelling, "
+			+ $"{afterReturn} one to three harvests later (overlapping groups)");
+		output.WriteLine($"Harvest: {anarchyLosses} losses during anarchy, {rescued} deficits covered just before settlement, {paired} by paired assignments");
 		output.WriteLine($"Metropolises: {metroTurns} city turns, {metroHunger} food deficits, {metroRisk} without reserves");
 		output.WriteLine($"Shortages: {atRisk} without reserves, {insufficientTiles} without enough farmland, "
 			+ $"{withEntertainers} with entertainers (overlapping groups)");

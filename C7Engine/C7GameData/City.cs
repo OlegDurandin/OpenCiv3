@@ -546,6 +546,7 @@ namespace C7GameData {
 				// an empty city that still exists on the map.
 				// Resisters are the first to starve.
 				if (residents.Count > 1) {
+					gameData.cityEconomyTrace?.Invoke(this, GameData.CityEvent.Starvation);
 					int resister = residents.FindLastIndex(r => r.isResisting);
 					RemoveCitizenAt(resister >= 0 ? resister : residents.Count - 1);
 					gameData.scenarioTrace?.Invoke(owner, "starvation");

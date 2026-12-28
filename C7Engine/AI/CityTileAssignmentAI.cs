@@ -216,15 +216,18 @@ public static class CityTileAssignmentAI {
 			resident.citizenType = job;
 		}
 
-		foreach (var worker in workers) {
+		bool TryFarm(CityResident worker, CitizenType secondJob = null) {
 			var job = worker.citizenType;
+			bool losingTaxes = job.Taxes > 0 || secondJob?.Taxes > 0;
+			bool losingScience = job.Research > 0 || secondJob?.Research > 0;
 			foreach (var field in fields) {
+				if (secondJob != null && field.Food < missing) break;
 				if (field.Tile.personWorkingTile != null) continue;
 				worker.citizenType = laborer;
 				Work(worker, field.Tile);
 				if (city.RecalculateCitizenMoods(game) == City.Mood.Unhappy
-						|| (job.Taxes > 0 && player.gold + player.CalculateGoldPerTurn() < 0)
-						|| (preserveResearch && job.Research > 0 && player.AggregateFlows().beakers == 0)) {
+						|| (losingTaxes && player.gold + player.CalculateGoldPerTurn() < 0)
+						|| (preserveResearch && losingScience && player.AggregateFlows().beakers == 0)) {
 					Restore(worker, job);
 					continue;
 				}
@@ -233,7 +236,28 @@ public static class CityTileAssignmentAI {
 				changes.Add((worker, job));
 				break;
 			}
+			return false;
 		}
+
+		foreach (var worker in workers)
+			if (TryFarm(worker)) return true;
+
+		// Try a pair only if simpler assignments failed. In a newly taken town
+		// a second specialist can keep order as the last farmer returns.
+		if (workers.Count - changes.Count >= 2 && city.lastConquestTurn is int taken && game.turn - taken is >= 1 and <= 10
+				&& player.GetKnownSpecialists(game).MaxBy(t => t.Luxuries) is { Luxuries: > 0 } entertainer) {
+			foreach (var other in workers) {
+				if (other.tileWorked != Tile.NONE || other.citizenType.Luxuries >= entertainer.Luxuries) continue;
+				var previous = other.citizenType;
+				other.citizenType = entertainer;
+				if (workers.Any(r => r != other && r.tileWorked == Tile.NONE && TryFarm(r, previous))) {
+					game.scenarioTrace?.Invoke(player, "harvest-pair");
+					return true;
+				}
+				other.citizenType = previous;
+			}
+		}
+
 		foreach (var (resident, job) in changes)
 			Restore(resident, job);
 		city.RecalculateCitizenMoods(game);
