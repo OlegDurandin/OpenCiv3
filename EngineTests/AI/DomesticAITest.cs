@@ -378,6 +378,36 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(gold, ai.gold);
 	}
 
+	[Theory]
+	[InlineData(0, 0, true)]
+	[InlineData(9, 0, true)]
+	[InlineData(10, 0, false)]
+	[InlineData(0, 1, false)]
+	public void PostwarScienceBuysOnlyOneAffordableTurn(int elapsed, int reserve, bool funded) {
+		var enemy = game.players.Single(p => p.isHuman);
+		StartWar();
+		PlayerRelationship.SignPeaceAfterWar(ai, enemy, game);
+		game.turn += elapsed;
+		ai.government.allUnitsFree = true;
+		ai.SetCurrentlyResearchedTech(game.techs.First().id);
+		ai.gold = 1;
+		ai.taxRate = 10;
+		ai.scienceRate = ai.luxuryRate = 0;
+		int payment = ai.CalculateGoldPerTurn();
+		Assert.True(payment > 0);
+		PlayerRelationship.RegisterMultiTurnDeal(ai, enemy, new MultiTurnDeal(DealType.Gold,
+			DealSubType.GoldPerTurn, DealDetails.Outbound, goldPerTurn: payment, dealDuration: 20, turnStartDeal: game.turn));
+		DomesticAI.SetResearchBudget(ai, game, reserve);
+		Assert.Equal(funded, ai.AggregateFlows().beakers > 0);
+		Assert.Equal(10, ai.taxRate + ai.scienceRate + ai.luxuryRate);
+		Assert.Equal(1, ai.gold);
+		Player.SettleAllBudgets(game);
+		Assert.Equal(funded ? 0 : 1, ai.gold);
+		Assert.Equal(0, ai.LastSettlement.Value.Shortfall);
+		DomesticAI.SetResearchBudget(ai, game, reserve);
+		Assert.Equal(0, ai.scienceRate);
+	}
+
 	[Fact]
 	public void ScienceRecoversAsTheLastTwoPaymentsComeDue() {
 		ai.government.allUnitsFree = true;
@@ -1008,6 +1038,45 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 				.All(n => !Tile.IsTileValid(n) || (!n.HasCity() && !n.unitsOnTile.Any())));
 		island.continent = capital.location.continent + 1;
 		return island;
+	}
+
+	[Fact]
+	public void EmergencyLaborReserveCountsOnlyLocalCaptivesAndKeepsAPaidWorker() {
+		var island = PayrollCrisis();
+		var worker = game.unitPrototypes.Single(u => u.name == "Worker");
+		foreach (var initial in ai.units.Where(u => u.unitType.isWorker).ToList())
+			game.RemoveUnit(initial);
+		var home = capital.location;
+		var paid = game.SpawnUnit(ai, worker, home);
+		var busy = game.SpawnUnit(ai, worker, home);
+		busy.WorkerJob = game.Terraforms.First();
+		void Captive(Tile tile) => game.SpawnUnit(ai, worker, tile).nationality = game.players.Single(p => p.isHuman).civilization;
+		Captive(island);
+		Captive(home);
+		Assert.Null(DomesticAI.SurplusWorker(ai));
+		Captive(home);
+		Assert.Same(paid, DomesticAI.SurplusWorker(ai));
+		ai.gold = -ai.CalculateGoldPerTurn();
+		Assert.Null(DomesticAI.SurplusWorker(ai));
+		ai.gold = 0;
+		game.RemoveUnit(paid);
+		busy.WorkerJob = null;
+		Captive(home);
+		Captive(home);
+		Assert.Null(DomesticAI.SurplusWorker(ai));
+	}
+
+	[Fact]
+	public void OnlyAnIdlePaidScoutCanBeRetiredToCoverAnImmediateDeficit() {
+		var field = PayrollCrisis();
+		var scout = game.SpawnUnit(ai, game.unitPrototypes.Single(u => u.name == "Scout"), field);
+		Assert.Same(scout, DomesticAI.IdleScout(ai, game, []));
+		Assert.Null(DomesticAI.IdleScout(ai, game, [scout]));
+		ai.gold = -ai.CalculateGoldPerTurn();
+		Assert.Null(DomesticAI.IdleScout(ai, game, []));
+		ai.gold = 0;
+		scout.unitType.flags.Add(SaveUnitPrototype.Flag.NoSupport);
+		Assert.Null(DomesticAI.IdleScout(ai, game, []));
 	}
 
 	[Fact]

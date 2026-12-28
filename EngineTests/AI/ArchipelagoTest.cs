@@ -149,6 +149,9 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		long population = 0, production = 0, research = 0;
 		int budgets = 0, insolvent = 0, researching = 0, stalled = 0;
 		int payments = 0, deficits = 0;
+		var peaceStarts = new Dictionary<Player, int>();
+		int peaceTurns = 0, peaceDeficits = 0, peaceResearch = 0, peaceStalls = 0;
+		long peaceSupport = 0, peaceBeakers = 0;
 		var governments = new Dictionary<Government, (int turns, int deficits, long support, long research)>();
 		long shortfall = 0, luxuryRates = 0, paidSupport = 0;
 		long support = 0, maintenance = 0, outputValue = 0, corruption = 0;
@@ -259,6 +262,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 						if (wars.Add((a, b))) declarations++;
 					} else if (wars.Remove((a, b))) {
 						peaceTreaties++;
+						peaceStarts[a] = peaceStarts[b] = turn;
 					}
 					foreach (var deal in relation.multiTurnDeals) {
 						if (deal.dealSubType == DealSubType.MutualProtectionPact)
@@ -281,6 +285,22 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			foreach (var p in players) {
 				if (p.LastSettlement is not { } payment) continue;
 				payments++;
+				// Count the first ten settlements after a treaty ends the last
+				// active war. A new war or elimination cannot extend a window.
+				if (peaceStarts.TryGetValue(p, out int signed)) {
+					if (turn - signed >= 10 || p.defeated || PlayerRelationship.IsInAnyWar(p, game.players))
+						peaceStarts.Remove(p);
+					else {
+						peaceTurns++;
+						peaceSupport += payment.Support;
+						if (payment.Shortfall > 0) peaceDeficits++;
+						if (payment.Researching && !payment.Government.transitionType) {
+							peaceResearch++;
+							peaceBeakers += payment.Beakers;
+							if (payment.Beakers == 0) peaceStalls++;
+						}
+					}
+				}
 				if (payment.Government.transitionType) {
 					transitionLosses.TryAdd(p, 0);
 				} else {
@@ -467,6 +487,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			+ $"{population} residents, {production} useful shields, {research} beakers (summed across snapshots)");
 		output.WriteLine($"Industry: {factories} city turns with production buildings, {powered} with working plants, "
 			+ $"{dirtyTurns} polluted tile turns, {cleaned} observed removals");
+		output.WriteLine($"Recovery: {peaceDeficits}/{peaceTurns} deficits in first ten peace turns, "
+			+ $"{peaceSupport} support, {peaceStalls}/{peaceResearch} stalled research turns, {peaceBeakers} beakers");
 		output.WriteLine($"Payments: {deficits}/{payments} deficits, {shortfall} unpaid gold, "
 			+ $"{luxuryRates} luxury slider steps, {paidSupport} support (all turns with cities)");
 		foreach (var (government, totals) in governments)
