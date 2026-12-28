@@ -721,6 +721,18 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void AlternativeLuxuryForecastLeavesActualRatesUntouched() {
+		ai.luxuryRate = 5;
+		ai.taxRate = 3;
+		ai.scienceRate = 2;
+		var preview = DomesticAI.Forecast(ai, game, ai.government, 0);
+		Assert.Equal((5, 3, 2), (ai.luxuryRate, ai.taxRate, ai.scienceRate));
+		ai.luxuryRate = 0;
+		ai.taxRate = 8;
+		Assert.Equal(preview, DomesticAI.Forecast(ai, game, ai.government));
+	}
+
+	[Fact]
 	public void RevolutionWaitsOneTurnForAnImminentDiscovery() {
 		UnlockGovernments();
 		var tech = game.techs.First(t => !ai.HasTech(t.id));

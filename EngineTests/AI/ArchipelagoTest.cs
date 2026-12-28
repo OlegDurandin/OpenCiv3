@@ -85,10 +85,16 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int overseas = 0, overseasHunger = 0, overseasPorts = 0, starvation = 0;
 		int scienceTurns = 0, noScience = 0;
 		int anarchyLosses = 0, rescued = 0;
+		int transitions = 0, restored = 0, restoredLosses = 0;
+		var lastGovernment = new Dictionary<Player, Government>();
+		var transitionLosses = new Dictionary<Player, int>();
 		game.scenarioTrace = (owner, entry) => {
 			if (entry == "starvation") {
 				starvation++;
-				if (owner.government.transitionType) anarchyLosses++;
+				if (owner.government.transitionType) {
+					anarchyLosses++;
+					transitionLosses[owner] = transitionLosses.GetValueOrDefault(owner) + 1;
+				}
 			} else if (entry == "harvest-rescue") {
 				rescued++;
 			}
@@ -241,6 +247,18 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			foreach (var p in players) {
 				if (p.LastSettlement is not { } payment) continue;
 				payments++;
+				if (payment.Government.transitionType) {
+					transitionLosses.TryAdd(p, 0);
+				} else {
+					if (transitionLosses.Remove(p, out int lost) && lastGovernment.TryGetValue(p, out var previous)) {
+						transitions++;
+						if (previous == payment.Government) {
+							restored++;
+							restoredLosses += lost;
+						}
+					}
+					lastGovernment[p] = payment.Government;
+				}
 				if (payment.Researching && !payment.Government.transitionType) {
 					scienceTurns++;
 					if (payment.Beakers == 0) noScience++;
@@ -425,6 +443,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		output.WriteLine($"Overseas: {overseas} city turns, {overseasHunger} food deficits, {overseasPorts} with water trade");
 		output.WriteLine($"Continuity: {starvation} citizens lost to starvation across all cities, "
 			+ $"{noScience}/{scienceTurns} research turns without beakers outside anarchy");
+		output.WriteLine($"Transitions: {transitions} completed, {restored} restored the previous government, "
+			+ $"{restoredLosses} citizens lost to starvation during those reversals");
 		output.WriteLine($"Harvest: {anarchyLosses} losses during anarchy, {rescued} deficits covered just before settlement");
 		output.WriteLine($"Metropolises: {metroTurns} city turns, {metroHunger} food deficits, {metroRisk} without reserves");
 		output.WriteLine($"Shortages: {atRisk} without reserves, {insufficientTiles} without enough farmland, "
