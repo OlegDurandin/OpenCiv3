@@ -1020,6 +1020,41 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.Equal(int.MinValue, ChooseProducible.Score(port.cityAtTile, ai, galley));
 	}
 
+	[Theory]
+	[InlineData(true, false, false)]
+	[InlineData(false, false, false)]
+	[InlineData(true, true, false)]
+	[InlineData(true, false, true)]
+	public async Task OnlyShipSpareArtilleryToASecuredPort(bool secured, bool full, bool recaptured) {
+		var next = AddSecondObjective();
+		ai.campaign = new(enemy.id, target.cityAtTile.id, port.cityAtTile.id, game.turn, true, true);
+		if (secured) {
+			CityInteractions.CaptureCity(ai, target.cityAtTile);
+			Spawn(ai, "Spearman", target);
+			Spawn(enemy, "Pikeman", next.location);
+			CampaignAI.Review(ai, game);
+		}
+		Spawn(ai, "Spearman", port);
+		var soldier = Spawn(ai, "Swordsman", port);
+		var ship = Spawn(ai, "Galley", port);
+		var gun = Spawn(ai, "Catapult", port);
+		if (full) Spawn(ai, "Swordsman", port);
+		await Orders();
+		Assert.True(soldier.IsLoadedIn(ship));
+		if (!secured || full) {
+			Assert.False(gun.IsLoaded());
+			Assert.Same(port, gun.location);
+			return;
+		}
+		Assert.True(gun.IsLoadedIn(ship));
+		if (recaptured)
+			CityInteractions.CaptureCity(enemy, target.cityAtTile);
+		for (int i = 0; i < 4 && gun.IsLoaded(); i++) await Orders();
+		Assert.False(gun.IsLoaded());
+		Assert.Same(recaptured ? port : target, gun.location);
+		Assert.Same(gun.location, soldier.location);
+	}
+
 	[Fact]
 	public async Task CapturedPortReceivesReinforcementsAfterReloadAndReturnsTheEmptyShip() {
 		var next = AddSecondObjective();
