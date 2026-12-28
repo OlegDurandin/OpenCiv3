@@ -692,6 +692,38 @@ public class CityTileAssignmentAITest : MapBase {
 	}
 
 	[Theory]
+	[InlineData(0, 0, true)]
+	[InlineData(1, 0, false)]
+	[InlineData(0, 1, false)]
+	[InlineData(1, 0, true, 3)]
+	public void ScientistMaySpendSpareCommerceWhileKeepingGrowthAndProduction(int food, int shields, bool expected, int extraFood = 0) {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 2;
+		game.gameDifficulty.AiCostFactor = 10;
+		game.map.techRate = 160;
+		var player = city.owner;
+		player.isHuman = false;
+		player.gold = player.luxuryRate = player.government.scienceRateCap = 0;
+		var tech = new Tech { id = ID.FromString("tech-1"), Cost = 10 };
+		game.techs.Add(tech);
+		player.SetCurrentlyResearchedTech(tech.id);
+		var scientist = new CitizenType { Research = 3 };
+		game.citizenTypes.Add(scientist);
+		tiles[0].overlayTerrainType.baseFoodProduction = food;
+		tiles[0].overlayTerrainType.baseShieldProduction = shields;
+		tiles[0].overlayTerrainType.baseCommerceProduction = 1;
+		var worker = AddWorker(city, tiles[0]);
+		if (extraFood > 0) {
+			tiles[1].overlayTerrainType.baseFoodProduction = extraFood;
+			AddWorker(city, tiles[1]);
+		}
+		DomesticAI.SetResearchBudget(player, game, 0);
+		Assert.Same(expected ? scientist : laborer, worker.citizenType);
+		Assert.Equal(expected ? 3 : 0, player.AggregateFlows().beakers);
+		Assert.True(player.CalculateGoldPerTurn() >= 0);
+	}
+
+	[Theory]
 	[InlineData(0, 0, 0, 1, true)]
 	[InlineData(1, 0, 0, 1, false)]
 	[InlineData(0, 1, 0, 1, false)]
