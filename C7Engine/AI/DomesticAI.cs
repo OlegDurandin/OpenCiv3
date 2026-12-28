@@ -273,9 +273,26 @@ internal static class DomesticAI {
 		return (int)Math.Max(0, player.gold - reserve);
 	}
 
+	private static bool NeedsEntertainer(City city, Government transition, GameData game) {
+		// The government setter can cap research and return the excess to taxes.
+		var player = city.owner;
+		var original = (player.government, player.scienceRate, player.taxRate);
+		var moods = city.residents.Select(r => (r, r.mood, r.hasImportedMood)).ToList();
+		try {
+			player.government = transition;
+			return city.RecalculateCitizenMoods(game) == City.Mood.Unhappy;
+		} finally {
+			(player.government, player.scienceRate, player.taxRate) = original;
+			foreach (var (resident, mood, imported) in moods) {
+				resident.mood = mood;
+				resident.hasImportedMood = imported;
+			}
+		}
+	}
+
 	// Only wait when one more normal harvest can build up a useful reserve.
 	// A full granary about to turn into population will not provide that buffer.
-	internal static bool NeedsFoodBeforeRevolution(City city, Government transition, int turns) {
+	internal static bool NeedsFoodBeforeRevolution(City city, Government transition, int turns, GameData game) {
 		if (city.residents.Count <= 1 || city.isInCivilDisorder) return false;
 		int growth = city.FoodGrowthPerTurn();
 		if (growth <= 0 || city.foodStored + growth >= city.FoodNeededToGrow()) return false;
@@ -284,6 +301,11 @@ internal static class DomesticAI {
 		foreach (var resident in city.residents)
 			if (resident.tileWorked != Tile.NONE)
 				food += resident.tileWorked.FoodUnderGovernment(city, transition);
+		// Anarchy also removes commerce-funded happiness. If order relies
+		// on it, budget for at least one farmer becoming an entertainer.
+		if (city.owner.luxuryRate > 0 && NeedsEntertainer(city, transition, game))
+			food -= city.residents.Where(r => r.IsLaborer && r.tileWorked != Tile.NONE)
+				.Select(r => r.tileWorked.FoodUnderGovernment(city, transition)).DefaultIfEmpty().Min();
 		int shortage = city.FoodConsumedPerTurn() - food;
 		return shortage > 0 && city.foodStored < (long)turns * shortage;
 	}
@@ -311,7 +333,7 @@ internal static class DomesticAI {
 		if (double.IsFinite(gain)) {
 			if (player.luxuryRate > 0 && BestGovernment(player, game, war, out _, 0) == player.government)
 				return 0;
-			if (player.cities.Any(c => NeedsFoodBeforeRevolution(c, anarchy, turns)))
+			if (player.cities.Any(c => NeedsFoodBeforeRevolution(c, anarchy, turns, game)))
 				return 0;
 		}
 
@@ -578,10 +600,15 @@ internal static class DomesticAI {
 	}
 
 	// A battery cannot take a city by itself. Before issuing fire orders,
-	// trim the weakest regular gun if there is no assault force nearby.
+	// trim a spare gun if there is no assault force nearby.
 	// Keep a pair, and never divert artillery from a home defense.
 	internal static MapUnit SurplusSiegeGun(Player player, GameData game) {
 		if (player.luxuryRate > 0 || !PayrollAtRisk(player, game)) return null;
+		// A last city facing an immediate default may also give up one
+		// veteran from a stranded battery, but never the highest rank.
+		var veteran = game.GetExperienceLevelAfter(game.defaultExperienceLevel);
+		bool desperate = player.cities.Count == 1 && veteran != null
+			&& game.GetExperienceLevelAfter(veteran) != null && player.gold + player.CalculateGoldPerTurn() < 0;
 		return player.units.Where(u => LandWarAI.IsArtillery(u.unitType) && !u.IsLoaded() && !u.IsCombatUnit())
 			.GroupBy(u => u.location)
 			.Where(group => group.Count() > 2 && !group.Key.HasCity() && !group.Key.HasFortress
@@ -590,8 +617,8 @@ internal static class DomesticAI {
 				&& !player.units.Any(u => u.IsLandUnit() && u.IsCombatUnit()
 					&& group.Key.RankDistanceTo(u.location) <= 4))
 			.SelectMany(group => group)
-			.Where(u => CanRetireRegular(u, game) && !u.unitType.isLandBombardmentLethal)
-			.OrderBy(u => u.unitType.bombard).ThenBy(u => u.unitType.shieldCost).FirstOrDefault();
+			.Where(u => CanRetire(u, game, desperate ? veteran : null) && !u.unitType.isLandBombardmentLethal)
+			.OrderBy(u => u.experienceLevel == veteran).ThenBy(u => u.unitType.bombard).ThenBy(u => u.unitType.shieldCost).FirstOrDefault();
 	}
 
 	// Prefer an idle scout to a random loss only if this turn's bill
@@ -600,7 +627,7 @@ internal static class DomesticAI {
 		if (!PayrollAtRisk(player, game, turns: 1)) return null;
 		return player.units.FirstOrDefault(u => !assigned.Contains(u) && !u.IsLoaded() && u.IsLandUnit()
 			&& u.location.IsLand() && !u.IsCombatUnit() && u.unitType.bombard == 0 && u.canExplore()
-			&& !ScenarioAI.ScoresForHolding(u.location) && !u.location.HasFortress && CanRetireRegular(u, game));
+			&& !ScenarioAI.ScoresForHolding(u.location) && !u.location.HasFortress && CanRetire(u, game));
 	}
 
 	private static bool PayrollAtRisk(Player player, GameData game, long turns = 5) {
@@ -611,7 +638,7 @@ internal static class DomesticAI {
 		return budget.unitSupport > 0 && player.gold + turns * budget.Netflows() < 0;
 	}
 
-	private static bool CanRetireRegular(MapUnit unit, GameData game) {
+	private static bool CanRetire(MapUnit unit, GameData game, ExperienceLevel extraRank = null) {
 		var type = unit.unitType;
 		return unit.currentAI == null && !unit.hasAttackedThisTurn && !(unit.path?.PathLength() > 0)
 			&& unit.settlementTarget == null && unit.WorkerJob == null && unit.flagOrigin == null
@@ -619,7 +646,7 @@ internal static class DomesticAI {
 			&& !unit.IsArmy() && !type.isLeader && !type.isKing && !type.isFlag && !type.isWorker && !type.isSettler
 			&& type.capacity == 0 && !unit.IsMissile() && !type.immobile
 			&& (!type.startsGoldenAge || unit.owner.HasHadGA)
-			&& unit.experienceLevel.baseHitPoints <= game.defaultExperienceLevel.baseHitPoints;
+			&& (unit.experienceLevel.baseHitPoints <= game.defaultExperienceLevel.baseHitPoints || unit.experienceLevel == extraRank);
 	}
 
 	// After losing a beachhead, reinforcements can be marooned without
@@ -639,7 +666,7 @@ internal static class DomesticAI {
 						&& (t.HasCity() || t.unitsOnTile.Any(u => u.owner != player && u.IsVisibleTo(player)))))
 				continue;
 			foreach (var unit in stack) {
-				if (assigned.Contains(unit) || !CanRetireRegular(unit, game))
+				if (assigned.Contains(unit) || !CanRetire(unit, game))
 					continue;
 				if (best == null || unit.unitType.shieldCost < best.unitType.shieldCost)
 					best = unit;
