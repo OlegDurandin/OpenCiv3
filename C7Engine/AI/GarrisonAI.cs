@@ -38,9 +38,13 @@ internal static class GarrisonAI {
 					&& u.CanAttack() && !u.unitType.immobile && !city.location.IsImpassableTo(u.unitType));
 			if (invader == null) continue;
 			if (city.itemBeingProduced is not UnitPrototype type || !Defender(type)) {
-				if (city.shieldsStored > 0 && city.itemBeingProduced is Building b && !b.IsGreatWonder()
-						&& !b.isSmallWonder && b.spaceshipPart == null && city.TurnsUntilProductionFinished() > 1
-						&& (city.IsCapital() || player.cities.Count <= 3)) {
+				// A worker or settler may have enough shields but too few
+				// residents to leave town. Growth is resolved before production.
+				bool blocked = city.itemBeingProduced is UnitPrototype { populationCost: > 0 } unit
+					&& city.residents.Count <= unit.populationCost && city.TurnsUntilGrowth() != 1;
+				bool slowBuilding = city.itemBeingProduced is Building b && !b.IsGreatWonder()
+					&& !b.isSmallWonder && b.spaceshipPart == null && city.TurnsUntilProductionFinished() > 1;
+				if ((blocked || slowBuilding) && city.shieldsStored > 0 && (city.IsCapital() || player.cities.Count <= 3)) {
 					var immediate = city.ListProductionOptions(game).OfType<UnitPrototype>()
 						.Where(u => Defender(u) && city.TurnsToProduce(u) == 1).MaxBy(u => u.defense);
 					if (immediate != null) city.SetItemBeingProduced(immediate);

@@ -99,6 +99,33 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		Assert.Equal(shields, city.shieldsStored);
 	}
 
+	[Theory]
+	[InlineData(false, false, true)]
+	[InlineData(true, false, false)]
+	[InlineData(false, true, false)]
+	public void BesiegedTownCanRedirectAStalledWorkerUnlessGrowthOrAnOrderIsPending(bool growing, bool queued, bool switchOrder) {
+		War();
+		var city = CityInteractions.BuildCity(target, ai, "Capital");
+		Spawn(enemy, "Warrior", front);
+		ai.tileKnowledge.activeTiles.Add(front);
+		var worker = game.unitPrototypes.First(p => p.name == "Worker");
+		var warrior = game.unitPrototypes.First(p => p.name == "Warrior");
+		city.SetItemBeingProduced(worker);
+		int shields = ai.ShieldCost(warrior);
+		city.SetStoredShields(shields);
+		if (queued) Assert.True(city.QueueProduction(game, warrior));
+		if (growing) city.foodStored = city.FoodNeededToGrow();
+		Assert.Equal(growing, city.TurnsUntilGrowth() == 1);
+
+		GarrisonAI.ExpediteDefense(ai, game);
+
+		Assert.Equal(switchOrder, city.itemBeingProduced is UnitPrototype { defense: > 0, populationCost: 0 });
+		if (!switchOrder) Assert.Same(worker, city.itemBeingProduced);
+		if (queued) Assert.Same(warrior, Assert.Single(city.ProductionQueue));
+		Assert.Equal(shields, city.shieldsStored);
+		Assert.Single(city.residents);
+	}
+
 	[Fact]
 	public void SiegeRushUsesSurplusGoldAndNeverSacrificesCitizens() {
 		War();

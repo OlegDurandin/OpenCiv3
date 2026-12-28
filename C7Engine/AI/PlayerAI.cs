@@ -86,7 +86,10 @@ namespace C7Engine {
 			// will be usable (like if a luxury got hooked up).
 			int reserve = DomesticAI.ConsiderRevolution(player, gameData);
 			AdjustSliders(player, reserve);
-			if (retiredGun == null && (DomesticAI.SurplusWorker(player) ?? DomesticAI.SurplusGarrison(player, gameData)
+			// If the last city still cannot pay, check once more for an idle
+			// unit after movement and the final budget adjustments.
+			if ((retiredGun == null || (player.cities.Count == 1 && player.gold + player.CalculateGoldPerTurn() < 0))
+					&& (DomesticAI.SurplusWorker(player) ?? DomesticAI.SurplusGarrison(player, gameData)
 					?? DomesticAI.IdleScout(player, gameData, assigned)
 					?? DomesticAI.SurplusDetachment(player, gameData, assigned)) is MapUnit surplus) {
 				await gameData.DisbandUnit(surplus);

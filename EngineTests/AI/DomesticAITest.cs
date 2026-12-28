@@ -1100,6 +1100,28 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.Null(DomesticAI.SurplusSiegeGun(ai, game));
 	}
 
+	[Fact]
+	public void LastTownOnlyReleasesAnIsolatedVeteranGunForAnImmediateShortfall() {
+		var field = PayrollCrisis();
+		var gun = game.unitPrototypes.Single(u => u.name == "Catapult");
+		var veteran = game.GetExperienceLevelAfter(game.defaultExperienceLevel);
+		var elite = game.GetExperienceLevelAfter(veteran);
+		Assert.NotNull(elite);
+		for (int i = 0; i < 2; i++)
+			game.SpawnUnit(ai, gun, field).experienceLevel = elite;
+		var spare = game.SpawnUnit(ai, gun, field);
+		spare.experienceLevel = veteran;
+		ai.gold = -ai.CalculateGoldPerTurn();
+		Assert.Null(DomesticAI.SurplusSiegeGun(ai, game));
+		ai.gold = 0;
+		Assert.Same(spare, DomesticAI.SurplusSiegeGun(ai, game));
+		spare.experienceLevel = elite;
+		Assert.Null(DomesticAI.SurplusSiegeGun(ai, game));
+		spare.experienceLevel = veteran;
+		var regular = game.SpawnUnit(ai, gun, field);
+		Assert.Same(regular, DomesticAI.SurplusSiegeGun(ai, game));
+	}
+
 	private (Tile island, MapUnit regular) StrandedForce() {
 		var island = PayrollCrisis();
 		var guard = game.unitPrototypes.Single(u => u.name == "Spearman");

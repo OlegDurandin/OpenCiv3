@@ -56,7 +56,7 @@ public class CityTileAssignmentAITest : MapBase {
 	[InlineData(2, 3, true)]
 	[InlineData(3, 3, false)]
 	public void RevolutionChecksHowLongStoresCanCoverTheTilePenalty(int food, int duration, bool wait) {
-		var (_, city, tiles) = MakeCity();
+		var (game, city, tiles) = MakeCity();
 		var original = city.owner.government;
 		var transition = new Government { transitionType = true, hasTilePenalty = true };
 		city.foodStored = food;
@@ -66,14 +66,45 @@ public class CityTileAssignmentAITest : MapBase {
 		foreach (var tile in tiles.Take(4))
 			AddWorker(city, tile);
 		Assert.Equal(1, city.FoodGrowthPerTurn());
-		Assert.Equal(wait, DomesticAI.NeedsFoodBeforeRevolution(city, transition, duration));
+		Assert.Equal(wait, DomesticAI.NeedsFoodBeforeRevolution(city, transition, duration, game));
 		Assert.Same(original, city.owner.government);
 		Assert.Equal(food, city.foodStored);
 		city.foodStored = city.FoodNeededToGrow() - 1;
-		Assert.False(DomesticAI.NeedsFoodBeforeRevolution(city, transition, duration));
+		Assert.False(DomesticAI.NeedsFoodBeforeRevolution(city, transition, duration, game));
 		tiles[2].overlayTerrainType.baseFoodProduction = 0;
 		city.foodStored = 0;
-		Assert.False(DomesticAI.NeedsFoodBeforeRevolution(city, transition, duration));
+		Assert.False(DomesticAI.NeedsFoodBeforeRevolution(city, transition, duration, game));
+	}
+
+	[Theory]
+	[InlineData(1, 0, true)]
+	[InlineData(1, 3, false)]
+	[InlineData(3, 0, false)]
+	public void RevolutionAllowsForLostLuxuryIncomeWithoutChangingTheCity(int content, int stored, bool wait) {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = content;
+		var player = city.owner;
+		player.isHuman = false;
+		player.luxuryRate = 2;
+		player.scienceRate = 5;
+		player.taxRate = 3;
+		var original = player.government;
+		var transition = new Government { transitionType = true, scienceRateCap = 0, hasTilePenalty = true };
+		city.foodStored = stored;
+		for (int i = 0; i < 3; i++) {
+			tiles[i].overlayTerrainType.baseFoodProduction = i == 0 ? 3 : 1;
+			tiles[i].overlayTerrainType.baseCommerceProduction = 4;
+			AddWorker(city, tiles[i]);
+		}
+		Assert.Equal(City.Mood.Happy, city.RecalculateCitizenMoods(game));
+		city.residents[0].hasImportedMood = true;
+		var before = city.residents.Select(r => (r.mood, r.hasImportedMood, r.tileWorked)).ToList();
+
+		Assert.Equal(wait, DomesticAI.NeedsFoodBeforeRevolution(city, transition, 3, game));
+		Assert.Same(original, player.government);
+		Assert.Equal((2, 5, 3), (player.luxuryRate, player.scienceRate, player.taxRate));
+		Assert.Equal(before, city.residents.Select(r => (r.mood, r.hasImportedMood, r.tileWorked)));
+		Assert.Equal(stored, city.foodStored);
 	}
 
 	[Fact]

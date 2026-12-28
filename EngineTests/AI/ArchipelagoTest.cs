@@ -87,6 +87,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		// Cities change hands more than once. Never charge the next ruler
 		// for the previous garrison's last round of quelling.
 		var quelled = new Dictionary<City, int>();
+		int smallEmpireLosses = 0;
 		int conquests = 0, recentLosses = 0, firstHarvest = 0, resisting = 0, onReturn = 0, afterReturn = 0;
 		game.cityEconomyTrace = (city, action) => {
 			switch (action) {
@@ -98,6 +99,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 					quelled[city] = game.turn;
 					break;
 				case CityEvent.Starvation:
+					if (city.owner.cities.Count <= 3) smallEmpireLosses++;
 					int age = city.lastConquestTurn is int taken ? game.turn - taken : -1;
 					int sinceReturn = quelled.TryGetValue(city, out int turnQuelled) ? game.turn - turnQuelled : -1;
 					if (age is >= 1 and <= 10) recentLosses++;
@@ -505,6 +507,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		output.WriteLine($"Conquest: {conquests} captures, {recentLosses} starvation losses in first ten harvests, "
 			+ $"{firstHarvest} in the first harvest, {resisting} with resisters, {onReturn} on quelling, "
 			+ $"{afterReturn} one to three harvests later (overlapping groups)");
+		output.WriteLine($"Vulnerable empires: {smallEmpireLosses} starvation losses with up to three cities");
 		output.WriteLine($"Harvest: {anarchyLosses} losses during anarchy, {rescued} deficits covered just before settlement, "
 			+ $"{paired} by paired assignments, {sharedRescues} on released fields (overlapping groups)");
 		output.WriteLine($"Metropolises: {metroTurns} city turns, {metroHunger} food deficits, {metroRisk} without reserves");
