@@ -83,7 +83,7 @@ namespace C7Engine {
 			// will be usable (like if a luxury got hooked up).
 			int reserve = DomesticAI.ConsiderRevolution(player, gameData);
 			AdjustSliders(player, reserve);
-			if (DomesticAI.SurplusGarrison(player, gameData) is MapUnit surplus) {
+			if ((DomesticAI.SurplusWorker(player) ?? DomesticAI.SurplusGarrison(player, gameData)) is MapUnit surplus) {
 				await gameData.DisbandUnit(surplus);
 				DomesticAI.SetResearchBudget(player, gameData, reserve);
 			}

@@ -448,6 +448,30 @@ internal static class DomesticAI {
 			RebalanceExpenses(player, game, player.GetKnownSpecialists(game), emergency: true, useStores: true);
 	}
 
+	// A conquered empire can have more paid workers than it has fields.
+	// Retire at most one redundant civilian before upkeep takes a random
+	// unit. Keep at least two workers per city and one on each landmass.
+	internal static MapUnit SurplusWorker(Player player) {
+		if (player.isHuman || player.isBarbarians || player.cities.Count == 0
+				|| player.government.transitionType || player.scienceRate > 0)
+			return null;
+		var budget = player.AggregateFlows();
+		if (budget.unitSupport <= 0 || player.gold + 5L * budget.Netflows() >= 0)
+			return null;
+
+		var workers = player.units.Where(u => u.unitType.isWorker && !u.unitType.isSettler
+			&& u.RequiresSupport() && !u.IsLoaded() && u.unitType.actions.Contains(UnitAction.Disband)
+			&& !u.unitType.isKing && !u.unitType.isLeader && u.flagOrigin == null && !u.unitType.isFlag
+			&& u.unitType.capacity == 0 && u.unitType.attack == 0 && u.unitType.defense == 0).ToList();
+		if (workers.Count <= 2 * player.cities.Count) return null;
+		return workers.Where(u => u.WorkerJob == null && !(u.path?.PathLength() > 0)
+				&& u.currentAI is null or WorkerAI { HasNoPlan: true }
+				&& u.settlementTarget == null && u.location.IsLand()
+				&& workers.Any(other => other != u && other.location.continent == u.location.continent))
+			.OrderByDescending(u => u.location.cityAtTile?.owner == player)
+			.ThenBy(u => u.unitType.shieldCost).FirstOrDefault();
+	}
+
 	// Retire one outclassed regular at home when the peacetime economy
 	// cannot sustain its payroll. Keep two defenders and all military police.
 	internal static MapUnit SurplusGarrison(Player player, GameData game) {
@@ -498,8 +522,11 @@ internal static class DomesticAI {
 			// A slider step can cost more than one collector. Only spend a
 			// recurring surplus after protecting payroll and the revolution fund.
 			int spare = flows.Netflows() - Math.Max(0, minIncome);
-			if (spare > 0)
-				TryAssignScientist(player, game, scientist, spare);
+			if (spare > 0 && TryAssignScientist(player, game, scientist, spare)) return;
+			// A whole slider step may be unaffordable in a small empire.
+			// Spend only a recurring surplus, never the payroll reserve.
+			if (spare >= 0)
+				TryAssignScientist(player, game, scientist, spare, allowField: true);
 		}
 	}
 
@@ -624,20 +651,22 @@ internal static class DomesticAI {
 		}
 	}
 
-	private static bool TryAssignScientist(Player player, GameData game, CitizenType specialist, int spare) {
+	private static bool TryAssignScientist(Player player, GameData game, CitizenType specialist, int spare, bool allowField = false) {
 		var plan = new SpecialistPlan(game);
 		foreach (var city in player.cities.OrderByDescending(c => c.corruption)) {
 			int surplus = city.FoodGrowthPerTurn();
 			if (surplus < 0 || city.isInCivilDisorder)
 				continue;
 			if (city.CanGrowPopulationBy(1, game))
-				surplus = 0; // Only spend surplus food to prevent an immediate loss.
+				surplus = allowField ? Math.Max(0, surplus - 1) : 0; // Keep the city growing.
 			int taxes = city.CurrentCommerceYieldRaw().taxes;
 			int shields = city.CurrentProductionYield().useful;
 			foreach (var resident in city.residents) {
 				var tile = resident.tileWorked;
 				if (resident.isResisting) continue;
-				if (spare > 0) {
+				if (allowField) {
+					if (tile == Tile.NONE || tile.FoodYield(city).yield > surplus) continue;
+				} else if (spare > 0) {
 					if (tile != Tile.NONE || resident.citizenType.Taxes <= 0) continue;
 				} else if (tile == Tile.NONE ? resident.citizenType.Luxuries <= 0 : tile.FoodYield(city).yield > surplus)
 					continue;

@@ -952,6 +952,36 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void WartimePayrollOnlyReleasesRedundantPaidWorkers() {
+		StartWar();
+		ai.gold = ai.scienceRate = ai.luxuryRate = 0;
+		ai.taxRate = 10;
+		ai.government.allUnitsFree = false;
+		ai.government.freeUnitsPerTown = 0;
+		ai.government.freeUnits = 0;
+		ai.government.unitCost = 8;
+		game.gameDifficulty.UnitSupportBonusForEachSettlement = 0;
+		game.gameDifficulty.AdditionalFreeUnitSupport = 0;
+		var worker = game.unitPrototypes.Single(u => u.name == "Worker");
+		foreach (var initial in ai.units.Where(u => u.unitType.isWorker).ToList())
+			game.RemoveUnit(initial);
+		var first = game.SpawnUnit(ai, worker, capital.location);
+		var second = game.SpawnUnit(ai, worker, capital.location);
+		Assert.Null(DomesticAI.SurplusWorker(ai));
+		var third = game.SpawnUnit(ai, worker, capital.location);
+		first.WorkerJob = second.WorkerJob = game.Terraforms.First();
+		Assert.Same(third, DomesticAI.SurplusWorker(ai));
+		third.WorkerJob = first.WorkerJob;
+		Assert.Null(DomesticAI.SurplusWorker(ai));
+		third.WorkerJob = null;
+		ai.gold = -5 * ai.CalculateGoldPerTurn();
+		Assert.Null(DomesticAI.SurplusWorker(ai));
+		ai.gold = 0;
+		ai.isHuman = true;
+		Assert.Null(DomesticAI.SurplusWorker(ai));
+	}
+
+	[Fact]
 	public void PeaceDividendProtectsPoliceVeteransAndTheLastTwoDefenders() {
 		ai.gold = 0;
 		ai.scienceRate = ai.luxuryRate = 0;
