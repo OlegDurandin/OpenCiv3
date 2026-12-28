@@ -126,7 +126,8 @@ internal static class DomesticAI {
 	// Use actual slider steps and city rounding to find sustainable science.
 	internal readonly record struct GovernmentBudget(int Support, int ReinforcementCost, int Balance, int Science);
 
-	internal static GovernmentBudget Forecast(Player player, GameData game, Government government) {
+	internal static GovernmentBudget Forecast(Player player, GameData game, Government government, int? luxuryOverride = null) {
+		int luxury = luxuryOverride ?? player.luxuryRate;
 		int recruits = player.cities.Count(c => c.itemBeingProduced is UnitPrototype { requiresSupport: true });
 		int support = player.TotalUnitsAllowedUnitsAndSupportCostRaw(government, recruits).Item3;
 		int mobilized = player.TotalUnitsAllowedUnitsAndSupportCostRaw(government, recruits + player.cities.Count).Item3;
@@ -140,10 +141,10 @@ internal static class DomesticAI {
 		// Exclude one-off wealth production, interest on reserves and
 		// incoming deals which can expire during the revolution.
 		int balance = 0, research = 0;
-		for (int rate = 0; rate <= Math.Min(government.scienceRateCap, 10 - player.luxuryRate); ++rate) {
+		for (int rate = 0; rate <= Math.Min(government.scienceRateCap, 10 - luxury); ++rate) {
 			int taxes = 0, beakers = 0;
 			foreach (var city in cities) {
-				var output = city.Allocate(rate, player.luxuryRate);
+				var output = city.Allocate(rate, luxury);
 				taxes += output.taxes;
 				beakers += output.beakers;
 			}
@@ -186,7 +187,7 @@ internal static class DomesticAI {
 		return value + (output + police - risk) / Math.Max(1, player.cities.Count);
 	}
 
-	private static Government BestGovernment(Player player, GameData game, bool war, out double gain) {
+	private static Government BestGovernment(Player player, GameData game, bool war, out double gain, int? luxuryOverride = null) {
 		var choices = player.GetAvailableGovernments(game);
 		gain = 0;
 		if (choices.Count == 0 || (choices.Count == 1 && choices[0] == player.government))
@@ -196,7 +197,7 @@ internal static class DomesticAI {
 		bool bestSolvent = false, currentSolvent = false;
 		double bestValue = double.NegativeInfinity, currentValue = double.NegativeInfinity;
 		foreach (var government in choices) {
-			var forecast = Forecast(player, game, government);
+			var forecast = Forecast(player, game, government, luxuryOverride);
 			double value = GovernmentValue(player, game, government, war, forecast);
 			bool solvent = forecast.Balance >= 0;
 			if (government == player.government) {
@@ -272,6 +273,21 @@ internal static class DomesticAI {
 		return (int)Math.Max(0, player.gold - reserve);
 	}
 
+	// Only wait when one more normal harvest can build up a useful reserve.
+	// A full granary about to turn into population will not provide that buffer.
+	internal static bool NeedsFoodBeforeRevolution(City city, Government transition, int turns) {
+		if (city.residents.Count <= 1 || city.isInCivilDisorder) return false;
+		int growth = city.FoodGrowthPerTurn();
+		if (growth <= 0 || city.foodStored + growth >= city.FoodNeededToGrow()) return false;
+
+		int food = city.location.FoodUnderGovernment(city, transition);
+		foreach (var resident in city.residents)
+			if (resident.tileWorked != Tile.NONE)
+				food += resident.tileWorked.FoodUnderGovernment(city, transition);
+		int shortage = city.FoodConsumedPerTurn() - food;
+		return shortage > 0 && city.foodStored < (long)turns * shortage;
+	}
+
 	// Return the treasury target if we need to save up for a revolution.
 	internal static int ConsiderRevolution(Player player, GameData game) {
 		if (player.cities.Count == 0 || player.government.transitionType || player.IsInGA
@@ -288,6 +304,17 @@ internal static class DomesticAI {
 		if (gain < (player.IsReligious() ? 1 : 1.5))
 			return 0;
 
+		int turns = player.GetTurnsOfAnarchyForTransition(game, longest: true);
+		// During anarchy luxury spending falls to zero. A government
+		// preferred only under today's high rate may lose its advantage
+		// before adoption. Don't postpone a rescue from insolvency.
+		if (double.IsFinite(gain)) {
+			if (player.luxuryRate > 0 && BestGovernment(player, game, war, out _, 0) == player.government)
+				return 0;
+			if (player.cities.Any(c => NeedsFoodBeforeRevolution(c, anarchy, turns)))
+				return 0;
+		}
+
 		// Complete an imminent discovery before shutting down trade.
 		var tech = game.GetTech(player.currentlyResearchedTech);
 		if (tech != null && player.EstimateTurnsToResearch(game, tech) <= 1)
@@ -295,7 +322,7 @@ internal static class DomesticAI {
 
 		// Ordinary commerce vanishes during anarchy. Cover ongoing obligations
 		// even if the transition lasts the maximum allowed by the difficulty.
-		int reserve = AnarchyExpenses(player, anarchy) * player.GetTurnsOfAnarchyForTransition(game, longest: true);
+		int reserve = AnarchyExpenses(player, anarchy) * turns;
 		if (player.gold < reserve)
 			return reserve;
 

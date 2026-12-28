@@ -51,6 +51,31 @@ public class CityTileAssignmentAITest : MapBase {
 		return resident;
 	}
 
+	[Theory]
+	[InlineData(0, 1, true)]
+	[InlineData(2, 3, true)]
+	[InlineData(3, 3, false)]
+	public void RevolutionChecksHowLongStoresCanCoverTheTilePenalty(int food, int duration, bool wait) {
+		var (_, city, tiles) = MakeCity();
+		var original = city.owner.government;
+		var transition = new Government { transitionType = true, hasTilePenalty = true };
+		city.foodStored = food;
+		tiles[0].overlayTerrainType.baseFoodProduction = 3;
+		tiles[1].overlayTerrainType.baseFoodProduction = 3;
+		tiles[2].overlayTerrainType.baseFoodProduction = 1;
+		foreach (var tile in tiles.Take(4))
+			AddWorker(city, tile);
+		Assert.Equal(1, city.FoodGrowthPerTurn());
+		Assert.Equal(wait, DomesticAI.NeedsFoodBeforeRevolution(city, transition, duration));
+		Assert.Same(original, city.owner.government);
+		Assert.Equal(food, city.foodStored);
+		city.foodStored = city.FoodNeededToGrow() - 1;
+		Assert.False(DomesticAI.NeedsFoodBeforeRevolution(city, transition, duration));
+		tiles[2].overlayTerrainType.baseFoodProduction = 0;
+		city.foodStored = 0;
+		Assert.False(DomesticAI.NeedsFoodBeforeRevolution(city, transition, duration));
+	}
+
 	[Fact]
 	public void PopulationLimitedOrderFavorsGrowthOnlyForAI() {
 		var (game, city, tiles) = MakeCity();

@@ -90,6 +90,9 @@ public partial class Tile {
 	internal int FoodWithBuilding(City city, Building additional) =>
 		Yield.CalculateForCity(this, BaseFoodYield(city.owner), YieldType.Food, city, additional: additional).yield;
 
+	internal int FoodUnderGovernment(City city, Government government) =>
+		Yield.CalculateForCity(this, BaseFoodYield(city.owner), YieldType.Food, city, government).yield;
+
 	public Yield FoodYield(City city) {
 		int yield = BaseFoodYield(city.owner);
 		return Yield.CalculateForCity(this, yield, YieldType.Food, city);
