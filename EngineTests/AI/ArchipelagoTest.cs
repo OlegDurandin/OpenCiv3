@@ -84,8 +84,14 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int cityTurns = 0, hunger = 0, disorder = 0, wealth = 0;
 		int overseas = 0, overseasHunger = 0, overseasPorts = 0, starvation = 0;
 		int scienceTurns = 0, noScience = 0;
-		game.scenarioTrace = (_, entry) => {
-			if (entry == "starvation") starvation++;
+		int anarchyLosses = 0, rescued = 0;
+		game.scenarioTrace = (owner, entry) => {
+			if (entry == "starvation") {
+				starvation++;
+				if (owner.government.transitionType) anarchyLosses++;
+			} else if (entry == "harvest-rescue") {
+				rescued++;
+			}
 		};
 		int factories = 0, powered = 0, dirtyTurns = 0, cleaned = 0;
 		var pollution = game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.POLLUTION);
@@ -419,6 +425,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		output.WriteLine($"Overseas: {overseas} city turns, {overseasHunger} food deficits, {overseasPorts} with water trade");
 		output.WriteLine($"Continuity: {starvation} citizens lost to starvation across all cities, "
 			+ $"{noScience}/{scienceTurns} research turns without beakers outside anarchy");
+		output.WriteLine($"Harvest: {anarchyLosses} losses during anarchy, {rescued} deficits covered just before settlement");
 		output.WriteLine($"Metropolises: {metroTurns} city turns, {metroHunger} food deficits, {metroRisk} without reserves");
 		output.WriteLine($"Shortages: {atRisk} without reserves, {insufficientTiles} without enough farmland, "
 			+ $"{withEntertainers} with entertainers (overlapping groups)");
