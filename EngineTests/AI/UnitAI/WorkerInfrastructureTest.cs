@@ -368,6 +368,72 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 		Assert.Null(plan?.irrigationChain);
 	}
 
+	private Tile AddResourceSpur(Resource good) {
+		var spur = strip[0].neighbors[TileDirection.WEST];
+		spur.baseTerrainType = spur.overlayTerrainType = strip[1].baseTerrainType;
+		spur.Resource = good;
+		spur.owningCity = town;
+		player.tileKnowledge.knownTiles.Add(spur);
+		game.InvalidateCachedTradeNetwork();
+		return spur;
+	}
+
+	[Theory]
+	[InlineData(0, true, false, false, true)]
+	[InlineData(10, true, false, false, true)]
+	[InlineData(11, true, false, false, false)]
+	[InlineData(1, false, false, false, false)]
+	[InlineData(1, true, true, false, false)]
+	[InlineData(1, true, false, true, false)]
+	[InlineData(1, true, false, false, false, 0)]
+	public async Task RestoreLuxuryLinkAcrossAnInteriorGapBeforeStartingAnExport(
+			int age, bool luxury, bool reserved, bool firstSource, bool repair, int start = 1) {
+		player.isHuman = false;
+		var other = CityInteractions.BuildCity(strip[4], player, "Terminus");
+		game.turn = 30;
+		other.lastConquestTurn = game.turn - age;
+		Resistance.StartResisting(other.residents.Single());
+		road.OnComplete(player, strip[1]);
+		road.OnComplete(player, strip[3]);
+		var good = game.Resources.First(r => r.Category == ResourceCategory.LUXURY && r.Prerequisite == null);
+		if (luxury) strip[0].Resource = good;
+		if (reserved)
+			Worker(strip[1]).currentAI = new WorkerAI(new WorkerAIData { destination = strip[2], workerMove = road });
+		var worker = Worker(strip[start]);
+		var spur = AddResourceSpur(firstSource ? game.Resources.First(r => r.Category == ResourceCategory.LUXURY
+			&& r.Prerequisite == null && r != good) : good);
+		Assert.DoesNotContain(good, other.GetAccessibleResources(game));
+		var plan = WorkerAI.MakeAiData(worker, player);
+		Assert.True(plan.connectingRoad);
+		Assert.Same(repair ? strip[2] : spur, plan.destination);
+		if (repair) {
+			await CompleteJob(worker, plan);
+			Assert.Contains(good, other.GetAccessibleResources(game));
+		}
+	}
+
+	[Fact]
+	public async Task AbandonSupplyRepairWhenAnotherRoadSectionIsLost() {
+		player.isHuman = false;
+		var other = CityInteractions.BuildCity(strip[4], player, "Terminus");
+		other.lastConquestTurn = game.turn;
+		Resistance.StartResisting(other.residents.Single());
+		road.OnComplete(player, strip[1]);
+		road.OnComplete(player, strip[3]);
+		strip[0].Resource = game.Resources.First(r => r.Category == ResourceCategory.LUXURY && r.Prerequisite == null);
+		var worker = Worker(strip[1]);
+		AddResourceSpur(strip[0].Resource);
+		var plan = WorkerAI.MakeAiData(worker, player);
+		Assert.Same(strip[2], plan.destination);
+		Assert.NotNull(plan.supplyLink);
+		strip[3].overlays.Clear();
+		game.InvalidateCachedTradeNetwork();
+		C7GameData.UnitAI ai = new WorkerAI(plan);
+		Assert.Equal(C7GameData.UnitAI.Result.Done, await ai.PlayTurn(player, worker));
+		Assert.Same(strip[1], worker.location);
+		Assert.Null(worker.WorkerJob);
+	}
+
 	[Fact]
 	public void FinishTownLinkRequiresOneAccessibleUnreservedGap() {
 		var other = CityInteractions.BuildCity(strip[4], player, "Terminus");

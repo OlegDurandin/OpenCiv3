@@ -130,9 +130,14 @@ namespace C7GameData {
 		// The last turn a building was sold: one a turn (see BuildingSales).
 		public int? lastSaleTurn;
 
+		public int? lastConquestTurn;
+
+		// Workers can start on the capture turn, before the first harvest.
+		internal bool RecentlyConquered(GameData game) =>
+			lastConquestTurn is int taken && game.turn - taken is >= 0 and <= 10;
+
 		// The last turns a unit was airlifted out of and into the city: one
 		// each way a turn (manual p.208). -1 for never.
-		public int? lastConquestTurn;
 		public int lastAirliftOutTurn = -1;
 		public int lastAirliftInTurn = -1;
 

@@ -58,11 +58,15 @@ namespace C7Engine {
 			// improve.
 			List<Tile> highPriorityTiles = new();
 			List<Tile> foodShortages = new();
+			List<City> recovering = null;
 			List<Tile> slowGrowth = new();
 			foreach (City city in player.cities) {
 				if (city.location.continent != unit.location.continent)
 					continue;
 				int food = city.FoodGrowthPerTurn();
+				if (!player.isHuman && !recruitment && city.residents.Count > 1 && food < 0 && city.foodStored + food < 0
+						&& city.RecentlyConquered(EngineStorage.gameData) && city.location.DistanceTo(unit.location) <= 6)
+					(recovering ??= []).Add(city);
 				// Imported city centers can be polluted too. They have no
 				// assigned resident, even when losing their food causes hunger.
 				if (!player.isHuman && food < 0 && city.location.HasPollution()
@@ -82,9 +86,12 @@ namespace C7Engine {
 					}
 				}
 			}
+			// Help already worked fields first. A newly captured town may
+			// have every worked field reserved and still need a spare farm.
 			var urgent = GetPlanToImproveNearestUnimproved(unit, player, foodShortages, relieveShortage: true)
-				?? Irrigate(unit, foodShortages, reserved)
-				?? (foodShortages.Count > 0 && !player.isHuman ? IrrigateSpareField(unit, reserved) : null);
+				?? Irrigate(unit, foodShortages, reserved);
+			if (urgent == null && !player.isHuman && (foodShortages.Count > 0 || recovering != null))
+				urgent = IrrigateSpareField(unit, reserved, foodShortages.Count > 0 ? null : recovering);
 			if (urgent != null)
 				return urgent;
 
@@ -178,6 +185,10 @@ namespace C7Engine {
 			if (cleaning && unit.WorkerJob == null && (data.destination.OwningPlayer() != player || !data.destination.HasPollution()))
 				return UnitAI.Result.Done;
 
+			if (unit.WorkerJob == null && data.supplyLink is { } link
+					&& !StillNeedsLink(unit, data.destination, link.Hub, link.Town))
+				return UnitAI.Result.Done;
+
 			// A colony needs a road to carry its resource home.
 			if (!cleaning && !data.pollutionOnly && !data.IsRoute && unit.location.IsRoaded() && IsWorthAColony(unit, player, unit.location)
 				&& Colonies.BuildColony(unit)) {
@@ -205,7 +216,14 @@ namespace C7Engine {
 					return UnitAI.Result.Done;
 				if (data.connectingRoad && unit.location.OwningPlayer() is Player owner && owner != player)
 					return UnitAI.Result.Done;
-				return PerformWorkerMove(unit, data.workerMove);
+				bool starting = unit.WorkerJob == null;
+				var result = PerformWorkerMove(unit, data.workerMove);
+				if (starting && result == UnitAI.Result.InProgress) {
+					if (data.supplyLink != null) EngineStorage.gameData.scenarioTrace?.Invoke(player, "supply-repair");
+					if (data.farmFor?.RecentlyConquered(EngineStorage.gameData) == true)
+						EngineStorage.gameData.scenarioTrace?.Invoke(player, "recovery-farm");
+				}
+				return result;
 			}
 
 			// Borders and unit positions can change during the journey.

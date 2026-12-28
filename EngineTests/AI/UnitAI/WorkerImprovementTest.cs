@@ -221,6 +221,29 @@ public class WorkerImprovementTest : IClassFixture<SaveGameFixture> {
 		Assert.Null(field.personWorkingTile);
 	}
 
+	[Theory]
+	[InlineData(0, true)]
+	[InlineData(1, false)]
+	public void CapturedTownCanPrepareASpareFarmWhileAllWorkedFieldsAreReserved(int stored, bool urgent) {
+		player.isHuman = false;
+		CreateShortage();
+		city.lastConquestTurn = game.turn;
+		city.foodStored = stored;
+		var forest = city.location.neighbors.Values.First(t => t != field && t != mountain);
+		SetTerrain(forest, "forest");
+		Work(city.residents.First(), forest);
+		foreach (var resident in city.residents)
+			Worker(city.location).currentAI = new WorkerAI(new C7GameData.AIData.WorkerAIData { destination = resident.tileWorked });
+		var worker = Worker(field);
+		var plan = WorkerAI.MakeAiData(worker, player);
+		Assert.Equal(urgent, plan?.farmFor == city);
+		if (urgent) {
+			Assert.Same(field, plan.destination);
+			Assert.Same(irrigation, plan.workerMove);
+			Assert.True(plan.relieveShortage);
+		}
+	}
+
 	[Fact]
 	public async Task MovesToHungryFieldBeforeMiningTheCurrentMountain() {
 		CreateShortage();
