@@ -73,7 +73,10 @@ namespace C7Engine {
 			VictoryPlan.Evaluate(player, gameData).ScheduleLaunch(player, gameData);
 			NavalWarAI.ExpediteCarrier(player, gameData);
 			MaybeUpgradeUnits(player, gameData);
-			await DoUnitActions(player);
+			var retiredGun = DomesticAI.SurplusSiegeGun(player, gameData);
+			if (retiredGun != null)
+				await gameData.DisbandUnit(retiredGun);
+			var assigned = await DoUnitActions(player);
 			SettlementAI.ReviewOrders(player);
 			ScenarioAI.ReviewTreasureOrders(player, gameData);
 			PillageEnemySquares(player);
@@ -83,7 +86,8 @@ namespace C7Engine {
 			// will be usable (like if a luxury got hooked up).
 			int reserve = DomesticAI.ConsiderRevolution(player, gameData);
 			AdjustSliders(player, reserve);
-			if ((DomesticAI.SurplusWorker(player) ?? DomesticAI.SurplusGarrison(player, gameData)) is MapUnit surplus) {
+			if (retiredGun == null && (DomesticAI.SurplusWorker(player) ?? DomesticAI.SurplusGarrison(player, gameData)
+					?? DomesticAI.SurplusDetachment(player, gameData, assigned)) is MapUnit surplus) {
 				await gameData.DisbandUnit(surplus);
 				DomesticAI.SetResearchBudget(player, gameData, reserve);
 			}
@@ -647,7 +651,7 @@ namespace C7Engine {
 			unit.currentAI = null;
 		}
 
-		internal static async Task DoUnitActions(Player player) {
+		internal static async Task<HashSet<MapUnit>> DoUnitActions(Player player) {
 			bool useAiPlanning = !player.isHuman;
 			using var sight = useAiPlanning ? player.tileKnowledge.BatchAiMoves() : null;
 			// Reorder the list so that settlers are second to last, giving our escorts a
@@ -775,6 +779,7 @@ namespace C7Engine {
 
 				player.tileKnowledge.AddTileToKnown(unit.location, recomputeActiveTiles: true);
 			}
+			return assigned;
 		}
 
 		public static UnitAI GetAIForUnit(MapUnit unit, Player player) => GetAIForUnit(unit, player, null);

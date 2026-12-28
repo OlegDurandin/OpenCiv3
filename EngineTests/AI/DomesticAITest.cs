@@ -993,6 +993,101 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.Null(DomesticAI.SurplusWorker(ai));
 	}
 
+	private Tile PayrollCrisis() {
+		StartWar();
+		game.gameDifficulty = game.difficulties[2];
+		ai.gold = ai.scienceRate = ai.luxuryRate = 0;
+		ai.taxRate = 10;
+		ai.government.allUnitsFree = false;
+		ai.government.freeUnits = ai.government.freeUnitsPerTown = 0;
+		ai.government.unitCost = 8;
+		game.gameDifficulty.UnitSupportBonusForEachSettlement = game.gameDifficulty.AdditionalFreeUnitSupport = 0;
+
+		var island = game.map.tiles.First(t => t.IsLand() && t.RankDistanceTo(capital.location) > 4
+			&& !t.HasCity() && !t.unitsOnTile.Any() && t.GetTilesWithinRankDistance(3)
+				.All(n => !Tile.IsTileValid(n) || (!n.HasCity() && !n.unitsOnTile.Any())));
+		island.continent = capital.location.continent + 1;
+		return island;
+	}
+
+	[Fact]
+	public void TrimOnlyUnescortedGunsAndKeepTwoInTheField() {
+		var field = PayrollCrisis();
+		var gun = game.unitPrototypes.Single(u => u.name == "Catapult");
+		var first = game.SpawnUnit(ai, gun, field);
+		var second = game.SpawnUnit(ai, gun, field);
+		Assert.Null(DomesticAI.SurplusSiegeGun(ai, game));
+		first.experienceLevel = new ExperienceLevel("Vet", "Veteran", 6, 0, 0);
+		second.hasAttackedThisTurn = true;
+		var spare = game.SpawnUnit(ai, gun, field);
+		ai.luxuryRate = 1;
+		Assert.Null(DomesticAI.SurplusSiegeGun(ai, game));
+		ai.luxuryRate = 0;
+		Assert.Same(spare, DomesticAI.SurplusSiegeGun(ai, game));
+		gun.isLandBombardmentLethal = true;
+		Assert.Null(DomesticAI.SurplusSiegeGun(ai, game));
+		gun.isLandBombardmentLethal = false;
+		game.SpawnUnit(ai, game.unitPrototypes.Single(u => u.name == "Spearman"), field);
+		Assert.Null(DomesticAI.SurplusSiegeGun(ai, game));
+	}
+
+	private (Tile island, MapUnit regular) StrandedForce() {
+		var island = PayrollCrisis();
+		var guard = game.unitPrototypes.Single(u => u.name == "Spearman");
+		game.SpawnUnit(ai, guard, island);
+		game.SpawnUnit(ai, guard, island);
+		var regular = game.SpawnUnit(ai, game.unitPrototypes.Single(u => u.name == "Warrior"), island);
+		ai.tileKnowledge.AddTileToKnown(island, recomputeActiveTiles: true);
+		return (island, regular);
+	}
+
+	[Fact]
+	public async System.Threading.Tasks.Task StrandedRegularSavesUpkeepWithoutTouchingTheLastTwoGuards() {
+		var (island, regular) = StrandedForce();
+		int before = ai.CalculateGoldPerTurn();
+		Assert.Same(regular, DomesticAI.SurplusDetachment(ai, game, []));
+		game.observerMode = true;
+		await game.DisbandUnit(regular);
+		Assert.Equal(before + ai.government.unitCost, ai.CalculateGoldPerTurn());
+		Assert.Equal(2, island.unitsOnTile.Count);
+		Assert.Null(DomesticAI.SurplusDetachment(ai, game, []));
+	}
+
+	[Fact]
+	public void KeepOverseasForceWhileSolventOrAbleToEvacuate() {
+		var (island, regular) = StrandedForce();
+		ai.gold = -5 * ai.CalculateGoldPerTurn();
+		Assert.Null(DomesticAI.SurplusDetachment(ai, game, []));
+		ai.gold = 0;
+		ai.isHuman = true;
+		Assert.Null(DomesticAI.SurplusDetachment(ai, game, []));
+		ai.isHuman = false;
+		game.gameDifficulty = game.difficulties[1];
+		Assert.Null(DomesticAI.SurplusDetachment(ai, game, []));
+		game.gameDifficulty = game.difficulties[2];
+		Assert.Same(regular, DomesticAI.SurplusDetachment(ai, game, []));
+		island.continent = capital.location.continent;
+		Assert.Null(DomesticAI.SurplusDetachment(ai, game, []));
+		island.continent++;
+		capital.itemBeingProduced = game.unitPrototypes.First(NavalWarAI.Transport);
+		Assert.Null(DomesticAI.SurplusDetachment(ai, game, []));
+	}
+
+	[Fact]
+	public void KeepVeteransAssignedUnitsAndTroopsInContact() {
+		var (island, regular) = StrandedForce();
+		foreach (var guard in island.unitsOnTile.Where(u => u != regular))
+			guard.experienceLevel = new ExperienceLevel("Vet", "Veteran", 6, 0, 0);
+		Assert.Same(regular, DomesticAI.SurplusDetachment(ai, game, []));
+		Assert.Null(DomesticAI.SurplusDetachment(ai, game, [regular]));
+		regular.hasAttackedThisTurn = true;
+		Assert.Null(DomesticAI.SurplusDetachment(ai, game, []));
+		regular.hasAttackedThisTurn = false;
+		var neighbor = island.neighbors.Values.First(t => Tile.IsTileValid(t) && ai.tileKnowledge.isActiveTile(t));
+		game.SpawnUnit(game.players.Single(p => p.isHuman), regular.unitType, neighbor);
+		Assert.Null(DomesticAI.SurplusDetachment(ai, game, []));
+	}
+
 	[Fact]
 	public void PeaceDividendProtectsPoliceVeteransAndTheLastTwoDefenders() {
 		ai.gold = 0;
