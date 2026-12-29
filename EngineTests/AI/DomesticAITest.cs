@@ -477,6 +477,33 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void BesiegedEmpireKeepsOneArmyPaymentAfterTheLargerTownFalls() {
+		var site = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any()
+			&& t.DistanceTo(capital.location) >= 5);
+		var island = CityInteractions.BuildCity(site, ai, "Island");
+		site.continent = capital.location.continent + 1;
+		capital.AddDefaultCitizen(game);
+		capital.AddDefaultCitizen(game);
+		var enemy = game.players.Single(p => p.isHuman);
+		ai.EnsureRelationshipExists(enemy);
+		PlayerRelationship.DeclareWar(ai, enemy, false, game.turn, 0);
+		var field = capital.GetWorkableTiles().First();
+		game.SpawnUnit(enemy, game.unitPrototypes.Single(u => u.name == "Warrior"), field);
+		ai.tileKnowledge.activeTiles.Add(field);
+		Assert.Equal(5, DomesticAI.ArmyReserve(ai, game, 5));
+		game.turn += Trade.DealDuration(game);
+		long reserve = DomesticAI.ArmyReserve(ai, game, 5);
+		Assert.Equal(20, reserve);
+		ai.gold = (int)reserve;
+		Assert.Equal(5, ai.gold - capital.goldOnDestruction);
+		ai.tileKnowledge.activeTiles.Remove(field);
+		Assert.Equal(10, DomesticAI.ArmyReserve(ai, game, 5));
+		ai.tileKnowledge.activeTiles.Add(field);
+		island.AddDefaultCitizen(game);
+		Assert.Equal(10, DomesticAI.ArmyReserve(ai, game, 5));
+	}
+
+	[Fact]
 	public void GovernorCountsTheOtherCitiesWhenScoringASecondPalace() {
 		var palace = game.Buildings.Single(b => b.name == "Forbidden Palace");
 		ai.civilization.noSmallWonders = false;

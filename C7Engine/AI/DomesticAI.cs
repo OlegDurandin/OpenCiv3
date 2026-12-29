@@ -254,8 +254,21 @@ internal static class DomesticAI {
 			&& player.playerRelationships.TryGetValue(other.id, out var relation) && relation.AtWar()
 			&& game.turn - relation.warStartTurn >= Trade.DealDuration(game));
 
-	private static long ArmyReserve(Player player, GameData game, int payroll) =>
-		payroll > 0 && ProlongedWar(player, game) ? 2L * payroll : payroll;
+	// Losing the larger of the last two cities also loses its share of
+	// the treasury. Protect one army payment in the surviving town.
+	internal static long ArmyReserve(Player player, GameData game, int payroll) {
+		if (payroll <= 0) return 0;
+		if (!ProlongedWar(player, game)) return payroll;
+		long reserve = 2L * payroll;
+		if (player.isHuman || player.cities.Count != 2)
+			return reserve;
+		var major = player.cities.MaxBy(c => c.residents.Count);
+		int remaining = player.cities.First(c => c != major).residents.Count;
+		if (remaining <= 0 || major.residents.Count <= 2 * remaining || !CityTileAssignmentAI.FieldsOccupied(major))
+			return reserve;
+		long total = remaining + major.residents.Count;
+		return Math.Max(reserve, (payroll * total + remaining - 1) / remaining);
+	}
 
 	// Protect the transition fund on both sides of AI trades. The government
 	// changes at the start of our turn, before the next round of upkeep.
@@ -522,8 +535,12 @@ internal static class DomesticAI {
 		AssignEmergencySpecialists(player, game, player.currentlyResearchedTech != null);
 		// Only at settlement, after all ordinary options failed, allow a
 		// well-stocked city to cover a single harvest from its stores.
-		if (player.gold + player.CalculateGoldPerTurn() < 0)
-			RebalanceExpenses(player, game, player.GetKnownSpecialists(game), emergency: true, useStores: true);
+		if (player.gold + player.CalculateGoldPerTurn() < 0
+				&& !RebalanceExpenses(player, game, player.GetKnownSpecialists(game), emergency: true, useStores: true)
+				&& game.DifficultyIndex >= 2) {
+			foreach (var city in player.cities)
+				if (CityTileAssignmentAI.CoverPayroll(city, game)) break;
+		}
 	}
 
 	// A conquered empire can have more paid workers than it has fields.
@@ -799,12 +816,18 @@ internal static class DomesticAI {
 				// losing another meal. Never deepen an existing shortage.
 				int foodFloor = FoodFloor(city);
 				int shields = city.CurrentProductionYield().useful;
+				// On the last attempt, one shield is cheaper than a forced
+				// loss. Only allow it to close the entire outstanding gap.
+				bool spareShield = useStores && game.DifficultyIndex >= 2 && shields > 1
+					&& city.itemBeingProduced is UnitPrototype && city.TurnsUntilProductionFinished() > 1;
 				foreach (var resident in city.residents.Where(r => !r.isResisting && r.citizenType != collector)
 						.OrderBy(r => r.tileWorked == Tile.NONE ? 0 : r.tileWorked.CommerceYield(city).yield)) {
 					int taxes = city.CurrentCommerceYield().taxes;
 					Assign(resident, collector);
 					int gain = city.CurrentCommerceYield().taxes - taxes;
-					if (gain <= 0 || city.FoodGrowthPerTurn() < foodFloor || city.CurrentProductionYield().useful < shields
+					int cost = shields - city.CurrentProductionYield().useful;
+					if (gain <= 0 || city.FoodGrowthPerTurn() < foodFloor
+							|| (cost > 0 && !(cost == 1 && spareShield && gain >= needed && city.FoodGrowthPerTurn() >= 0))
 							|| city.RecalculateCitizenMoods(game) == City.Mood.Unhappy) {
 						Undo();
 						continue;

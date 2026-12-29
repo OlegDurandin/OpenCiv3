@@ -87,7 +87,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		// Cities change hands more than once. Never charge the next ruler
 		// for the previous garrison's last round of quelling.
 		var quelled = new Dictionary<City, int>();
-		int smallEmpireLosses = 0;
+		int smallEmpireLosses = 0, evacuations = 0, returned = 0, fieldRelief = 0;
+		var returning = new HashSet<string>();
 		int conquests = 0, recentLosses = 0, firstHarvest = 0, resisting = 0, onReturn = 0, afterReturn = 0;
 		game.cityEconomyTrace = (city, action) => {
 			switch (action) {
@@ -125,6 +126,13 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				}
 			} else if (entry == "harvest-rescue") {
 				rescued++;
+			} else if (entry.StartsWith("evacuation-board/")) {
+				returning.Add(entry["evacuation-board/".Length..]);
+				evacuations++;
+			} else if (entry.StartsWith("return-port/") && returning.Remove(entry["return-port/".Length..])) {
+				returned++;
+			} else if (entry == "siege-supply") {
+				fieldRelief++;
 			} else if (entry == "harvest-pair") {
 				paired++;
 			} else if (entry == "harvest-shared") {
@@ -507,6 +515,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		output.WriteLine($"Conquest: {conquests} captures, {recentLosses} starvation losses in first ten harvests, "
 			+ $"{firstHarvest} in the first harvest, {resisting} with resisters, {onReturn} on quelling, "
 			+ $"{afterReturn} one to three harvests later (overlapping groups)");
+		output.WriteLine($"Relief: {fieldRelief} field transfers under siege, {evacuations} stranded troops embarked, {returned} returned to port");
 		output.WriteLine($"Vulnerable empires: {smallEmpireLosses} starvation losses with up to three cities");
 		output.WriteLine($"Harvest: {anarchyLosses} losses during anarchy, {rescued} deficits covered just before settlement, "
 			+ $"{paired} by paired assignments, {sharedRescues} on released fields (overlapping groups)");

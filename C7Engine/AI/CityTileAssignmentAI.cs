@@ -177,6 +177,12 @@ public static class CityTileAssignmentAI {
 		}
 	}
 
+	// Check the city's own fields, including those no longer available
+	// for assignment. Do not plan around an unseen enemy.
+	internal static bool FieldsOccupied(City city) =>
+		city.GetWorkableTiles(includeOccupied: true).Any(t => city.owner.tileKnowledge.isActiveTile(t)
+			&& MapUnit.HasHostileUnits(t, city.owner));
+
 	// Recheck specialist jobs after other players have moved. Only commit
 	// the change if this harvest actually prevents a population loss.
 	internal static bool RescueHarvest(City city, GameData game) {
@@ -192,7 +198,7 @@ public static class CityTileAssignmentAI {
 		return TryImproveHarvest(city, game, HarvestPolicy.Rescue)
 			|| TryReturnSpecialists(city, game, missing)
 			|| TryImproveHarvest(city, game, HarvestPolicy.Borrow)
-			|| (city.RecentlyConquered(game) && TryFreeSharedField(city, game, missing));
+			|| ((city.RecentlyConquered(game) || FieldsOccupied(city)) && TryFreeSharedField(city, game, missing));
 	}
 
 	// A specialist has no field to exchange. A neighbour can still move
@@ -217,6 +223,8 @@ public static class CityTileAssignmentAI {
 				if (donor.UsefulTileCommerce() >= commerce && donor.RecalculateCitizenMoods(game) != City.Mood.Unhappy
 						&& TryReturnSpecialists(city, game, missing)) {
 					game.scenarioTrace?.Invoke(city.owner, "harvest-shared");
+					if (game.scenarioTrace != null && FieldsOccupied(city))
+						game.scenarioTrace(city.owner, "siege-supply");
 					return true;
 				}
 				replacement.Tile.personWorkingTile = null;
@@ -315,13 +323,17 @@ public static class CityTileAssignmentAI {
 					break;
 				if (TryImproveHarvest(city, game))
 					continue;
-				// With less than three harvests in reserve, let a province
-				// or metropolis cover its whole deficit at a small cost to output. A donor
-				// may pause growth, but must still feed all its residents.
-				if ((city.rankIndex >= 10 || city.SizeLevel() == 3) && !player.government.transitionType
-						&& city.foodStored >= deficit && city.foodStored < 3 * deficit
-						&& TryImproveHarvest(city, game, HarvestPolicy.Preventive))
+				// A donor may pause growth but must still feed all residents.
+				// Extend the provincial allowance to a besieged town
+				// only when a single harvest remains in reserve.
+				bool province = city.rankIndex >= 10 || city.SizeLevel() == 3;
+				if (!player.government.transitionType && city.foodStored >= deficit && city.foodStored < 3 * deficit
+						&& (province || (city.residents.Count > 1 && city.foodStored < 2 * deficit && FieldsOccupied(city)))
+						&& TryImproveHarvest(city, game, HarvestPolicy.Preventive)) {
+					if (game.scenarioTrace != null && FieldsOccupied(city))
+						game.scenarioTrace(player, "siege-supply");
 					continue;
+				}
 				// A neighbouring city can live on its stockpile while a
 				// starving town borrows a field for this harvest.
 				if (city.residents.Count > 1 && city.foodStored < deficit)
@@ -428,6 +440,34 @@ public static class CityTileAssignmentAI {
 		Work(choice.Farmer, original);
 		other?.city.RecalculateCitizenMoods(game);
 		city.RecalculateCitizenMoods(game);
+		return false;
+	}
+
+	// A road, river or resource can earn more than a tax collector. Test
+	// the actual net budget after corruption and the conversion of shields.
+	internal static bool CoverPayroll(City city, GameData game) {
+		if (city.Governor != GovernorFocus.Manual || city.isInCivilDisorder || city.ResisterCount() > 0)
+			return false;
+		int surplus = city.FoodGrowthPerTurn();
+		int floor = surplus < 0 ? surplus : -(city.foodStored / 3);
+		int shields = city.CurrentProductionYield().useful;
+		var fields = AvailableTiles(city).OrderByDescending(t => t.Commerce).ThenByDescending(t => t.Food).ToList();
+		foreach (var farmer in city.residents.Where(r => r.IsLaborer && r.tileWorked != Tile.NONE)) {
+			var original = Evaluate(farmer.tileWorked, city);
+			foreach (var field in fields) {
+				if (field.Commerce <= original.Commerce || surplus + field.Food - original.Food < floor)
+					continue;
+				original.Tile.personWorkingTile = null;
+				Work(farmer, field.Tile);
+				if (city.CurrentProductionYield().useful >= shields && city.FoodGrowthPerTurn() >= floor
+						&& city.owner.gold + city.owner.CalculateGoldPerTurn() >= 0
+						&& city.RecalculateCitizenMoods(game) != City.Mood.Unhappy)
+					return true;
+				field.Tile.personWorkingTile = null;
+				Work(farmer, original.Tile);
+				city.RecalculateCitizenMoods(game);
+			}
+		}
 		return false;
 	}
 

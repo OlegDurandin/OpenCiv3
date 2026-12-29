@@ -88,6 +88,68 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public async Task AfterPeaceASpareGalleyBringsTheLandingForceBackInSeveralTurns() {
+		OpenIsland();
+		var ship = Spawn(ai, "Galley", port);
+		var guard = Spawn(ai, "Spearman", beach);
+		var gun = Spawn(ai, "Catapult", beach);
+		var extra = Spawn(ai, "Warrior", beach);
+		await Orders();
+		Assert.NotSame(port, ship.location);
+		Assert.Same(beach, guard.location);
+		await Orders();
+		Assert.True(guard.IsLoadedIn(ship));
+		Assert.Equal(0, ship.FreeCapacity());
+		for (int turn = 0; turn < 8 && ai.units.Any(u => u.location == beach || u.IsLoadedIn(ship)); turn++)
+			await Orders();
+		foreach (var u in new[] { guard, gun, extra }) {
+			Assert.Same(port, u.location);
+			Assert.False(u.IsLoaded());
+		}
+	}
+
+	[Fact]
+	public async Task AHomeFrontWarAllowsPickupOnlyOutOfContact() {
+		OpenIsland();
+		ai.DeclareWarOn(enemy, game.turn);
+		var ship = Spawn(ai, "Galley", port);
+		var guard = Spawn(ai, "Spearman", beach);
+		var hostile = Spawn(enemy, "Galley", target);
+		ai.tileKnowledge.activeTiles.Add(target);
+		// An armed galley can intercept the enemy without reserving troops.
+		var assigned = new System.Collections.Generic.HashSet<MapUnit>();
+		await NavalWarAI.Execute(ai, assigned);
+		Assert.DoesNotContain(guard, assigned);
+		Assert.Same(beach, guard.location);
+		game.RemoveUnit(hostile);
+		for (int turn = 0; turn < 5 && guard.location != port; turn++) {
+			ship.OnBeginTurn();
+			guard.OnBeginTurn();
+			await NavalWarAI.Execute(ai, []);
+		}
+		Assert.Same(port, guard.location);
+		Assert.False(guard.IsLoaded());
+	}
+
+	[Theory]
+	[InlineData("escort")]
+	[InlineData("assigned")]
+	[InlineData("blocked")]
+	[InlineData("local")]
+	public async Task EvacuationHonorsOtherOrdersAndRequiresAnOpenRoute(string reason) {
+		OpenIsland();
+		var ship = Spawn(ai, "Galley", port);
+		var unit = Spawn(ai, "Warrior", beach);
+		if (reason == "escort") Spawn(ai, "Settler", beach);
+		if (reason == "local") CityInteractions.BuildCity(beach, ai, "Colony");
+		if (reason == "blocked") ai.tileKnowledge.knownTiles.RemoveWhere(t => t.IsWater() && t.XCoordinate == channel.XCoordinate);
+		await NavalWarAI.Execute(ai, reason == "assigned" ? [unit] : []);
+		Assert.Same(port, ship.location);
+		Assert.Same(beach, unit.location);
+		Assert.False(unit.IsLoaded());
+	}
+
+	[Fact]
 	public void APassengerDoesNotScoreUntilItDisembarks() {
 		port.overlays.Add(game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.VICTORY_LOCATION));
 		var ship = Spawn(ai, "Galley", port);
