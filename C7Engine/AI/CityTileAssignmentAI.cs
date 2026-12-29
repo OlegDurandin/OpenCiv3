@@ -125,12 +125,16 @@ public static class CityTileAssignmentAI {
 	// would immediately put the town in deficit. Fill the granary first,
 	// then try to hold at break-even until a new field becomes available.
 	private static void AvoidUnsustainableGrowth(GameData game, City city, List<Output> tiles) {
-		if (city.owner.isHuman || city.Governor != GovernorFocus.Manual || city.owner.government.transitionType
+		if (city.owner.isHuman || city.Governor != GovernorFocus.Manual || city.owner.isBarbarians
 				|| city.itemBeingProduced?.populationCost > 0 || city.ResisterCount() > 0
 				|| city.foodStored != city.FoodNeededToGrow() - 1 || !city.CanGrowPopulationBy(1, game)
 				|| city.FoodGrowthPerTurn() != 1 || tiles.Any(t => t.Tile.personWorkingTile == null && t.Food > 0))
 			return;
 
+		// Do not empty the food box on a growth tick just to lose the new
+		// resident next turn. On the final harvest normal yields resume soon.
+		if (city.owner.government.transitionType && (city.HasGranary() || city.owner.inAnarchyUntilTurn - game.turn <= 1))
+			return;
 		var field = tiles.Where(t => t.Food == 1 && t.Tile.personWorkingTile != null)
 			.OrderBy(t => t.Score(0, city.Governor)).FirstOrDefault().Tile;
 		if (field == null)
@@ -147,7 +151,8 @@ public static class CityTileAssignmentAI {
 			worker.citizenType = original;
 			Work(worker, field);
 			city.RecalculateCitizenMoods(game);
-		}
+		} else if (city.owner.government.transitionType)
+			game.scenarioTrace?.Invoke(city.owner, "transition-growth");
 	}
 
 	// Recheck each entertainer against the whole population. Keep those
@@ -198,7 +203,8 @@ public static class CityTileAssignmentAI {
 		return TryImproveHarvest(city, game, HarvestPolicy.Rescue)
 			|| TryReturnSpecialists(city, game, missing)
 			|| TryImproveHarvest(city, game, HarvestPolicy.Borrow)
-			|| ((city.RecentlyConquered(game) || FieldsOccupied(city)) && TryFreeSharedField(city, game, missing))
+			|| ((player.government.transitionType || city.RecentlyConquered(game) || FieldsOccupied(city))
+				&& TryFreeSharedField(city, game, missing))
 			|| (city.RecentlyConquered(game) && TryFundHarvest(city, game, missing));
 	}
 
@@ -342,6 +348,11 @@ public static class CityTileAssignmentAI {
 					break;
 				if (TryImproveHarvest(city, game))
 					continue;
+				if (player.government.transitionType && city.residents.Count > 1
+						&& TryImproveHarvest(city, game, HarvestPolicy.Anarchy)) {
+					game.scenarioTrace?.Invoke(player, "transition-share");
+					continue;
+				}
 				// A donor may pause growth but must still feed all residents.
 				// Extend the provincial allowance to a besieged or captured town
 				// only when a single harvest remains in reserve.
@@ -364,17 +375,24 @@ public static class CityTileAssignmentAI {
 	}
 
 	private readonly record struct Exchange(CityResident Farmer, Tile Field, Tile Replacement, int Gain, double Score);
-	private enum HarvestPolicy { Normal, Preventive, Borrow, Rescue }
+	private enum HarvestPolicy { Normal, Preventive, Borrow, Rescue, Stockpile, Anarchy }
+
+	internal static bool Stockpile(City city, GameData game) =>
+		!city.owner.isHuman && !city.owner.isBarbarians && !city.owner.government.transitionType
+		&& city.Governor == GovernorFocus.Manual && !city.isInCivilDisorder && city.ResisterCount() == 0
+		&& city.FoodGrowthPerTurn() == 0 && TryImproveHarvest(city, game, HarvestPolicy.Stockpile);
 
 	private static bool TryImproveHarvest(City city, GameData game, HarvestPolicy policy = HarvestPolicy.Normal) {
 		bool borrow = policy == HarvestPolicy.Borrow;
-		bool preventive = policy == HarvestPolicy.Preventive;
+		bool stocking = policy == HarvestPolicy.Stockpile;
+		bool preventive = policy == HarvestPolicy.Preventive || stocking;
+		int remaining = city.owner.government.transitionType ? Math.Max(1, city.owner.inAnarchyUntilTurn - game.turn) : 0;
 		var farmers = city.residents.Where(r => r.IsLaborer && r.tileWorked != Tile.NONE)
 			.Select(r => Evaluate(r.tileWorked, city)).ToList();
 		if (farmers.Count == 0)
 			return false;
-		int deficit = -city.FoodGrowthPerTurn();
-		bool urgent = city.foodStored < deficit;
+		int deficit = stocking ? 1 : -city.FoodGrowthPerTurn();
+		bool urgent = !stocking && city.foodStored < deficit;
 		var choices = new List<Exchange>();
 		foreach (var field in city.GetWorkableTiles()) {
 			var other = field.personWorkingTile;
@@ -388,11 +406,13 @@ public static class CityTileAssignmentAI {
 				continue;
 			var alternatives = neighbor?.GetWorkableTiles();
 			int spare = neighbor?.FoodGrowthPerTurn() ?? 0;
-			if (spare < 0)
+			if (spare < 0 && policy != HarvestPolicy.Anarchy)
 				continue;
 			var given = neighbor == null ? default : Evaluate(field, neighbor);
 			foreach (var current in farmers) {
 				var farmer = current.Tile.personWorkingTile;
+				if (stocking && city.foodStored + harvest.Food - current.Food >= city.FoodNeededToGrow())
+					continue;
 				int gain = Math.Min(deficit, harvest.Food - current.Food);
 				if (gain <= 0)
 					continue;
@@ -414,7 +434,13 @@ public static class CityTileAssignmentAI {
 					var received = Evaluate(tile, neighbor);
 					// Keep the other town growing while this one has reserves.
 					int balance = spare + received.Food - given.Food;
-					if (borrow ? balance >= 0 || neighbor.foodStored < -3 * balance
+					if (policy == HarvestPolicy.Anarchy) {
+						// Share the cost across granaries only if both towns
+						// can eat through the last harvest of anarchy.
+						if (neighbor.isInCivilDisorder || neighbor.foodStored + (long)remaining * balance < 0
+								|| city.foodStored < (long)remaining * (deficit - gain))
+							continue;
+					} else if (borrow ? balance >= 0 || neighbor.foodStored < -(long)Math.Max(3, remaining) * balance
 							: balance < 0 || (!urgent && !preventive && spare > 0 && balance == 0 && neighbor.CanGrowPopulationBy(1, game)))
 						continue;
 					choices.Add(new(farmer, field, tile, gain,
@@ -424,12 +450,12 @@ public static class CityTileAssignmentAI {
 		}
 
 		return choices.OrderByDescending(c => c.Gain).ThenByDescending(c => c.Score)
-			.Any(choice => TryExchange(choice, urgent, game, preventive));
+			.Any(choice => TryExchange(choice, urgent, game, policy));
 	}
 
 	// Compare useful output after corruption and waste. For preventive
 	// relief accept at most one lost shield OR commerce, never both.
-	private static bool TryExchange(Exchange choice, bool urgent, GameData game, bool preventive) {
+	private static bool TryExchange(Exchange choice, bool urgent, GameData game, HarvestPolicy policy) {
 		var city = choice.Farmer.city;
 		var original = choice.Farmer.tileWorked;
 		var other = choice.Field.personWorkingTile;
@@ -437,6 +463,10 @@ public static class CityTileAssignmentAI {
 		int Shields() => city.CurrentProductionYield().useful + (other?.city.CurrentProductionYield().useful ?? 0);
 		int trade = urgent ? 0 : Trade();
 		int shields = urgent ? 0 : Shields();
+		// A point of tile commerce can be rounded away or multiplied.
+		// Check the actual science and treasury impact before stockpiling.
+		bool stocking = policy == HarvestPolicy.Stockpile;
+		var budget = stocking ? city.owner.AggregateFlows() : default;
 
 		original.personWorkingTile = null;
 		Work(choice.Farmer, choice.Field);
@@ -444,9 +474,13 @@ public static class CityTileAssignmentAI {
 			Work(other, choice.Replacement);
 
 		// Moving a worker can cost luxury income in either city.
-		bool affordable = urgent || (preventive
+		bool affordable = urgent || (stocking || policy == HarvestPolicy.Preventive
 			? Math.Max(0, trade - Trade()) + Math.Max(0, shields - Shields()) <= 1
 			: Trade() >= trade && Shields() >= shields);
+		if (stocking && affordable) {
+			var trial = city.owner.AggregateFlows();
+			affordable = trial.beakers >= budget.beakers && trial.Netflows() >= Math.Min(0, budget.Netflows());
+		}
 		if (affordable
 				&& city.RecalculateCitizenMoods(game) != City.Mood.Unhappy
 				&& other?.city.RecalculateCitizenMoods(game) != City.Mood.Unhappy)
