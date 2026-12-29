@@ -112,6 +112,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			}
 		};
 		int scienceTurns = 0, noScience = 0;
+		int adoptionCuts = 0, emergencyCuts = 0;
 		int anarchyLosses = 0, rescued = 0, paired = 0, sharedRescues = 0;
 		int repairs = 0, recoveryFarms = 0;
 		int transitions = 0, restored = 0, restoredLosses = 0;
@@ -124,6 +125,10 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 					anarchyLosses++;
 					transitionLosses[owner] = transitionLosses.GetValueOrDefault(owner) + 1;
 				}
+			} else if (entry == "reserve-adoption") {
+				adoptionCuts++;
+			} else if (entry == "reserve-emergency") {
+				emergencyCuts++;
 			} else if (entry == "harvest-rescue") {
 				rescued++;
 			} else if (entry.StartsWith("evacuation-board/")) {
@@ -198,6 +203,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		var capitalLoss = new Dictionary<Player, int>();
 		int lostCapitals = 0, exposedTurns = 0, exposedDeficits = 0, exposedDebt = 0;
 		int transitionBills = 0, transitionDeficits = 0;
+		var adoption = new Dictionary<Player, int>();
+		int restartBills = 0, restartDeficits = 0, restartDebt = 0, restartResearch = 0, restartStalls = 0;
 		for (int turn = 1; turn <= limit; ++turn) {
 			TurnHandling.OnEndTurn(observer);
 			observer.hasPlayedThisTurn = true;
@@ -337,12 +344,23 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				} else {
 					if (transitionLosses.Remove(p, out int lost) && lastGovernment.TryGetValue(p, out var previous)) {
 						transitions++;
+					adoption[p] = turn;
 						if (previous == payment.Government) {
 							restored++;
 							restoredLosses += lost;
 						}
 					}
 					lastGovernment[p] = payment.Government;
+					// Include the first normal bill and the next nine turns.
+					if (adoption.TryGetValue(p, out int start) && turn - start < 10) {
+						restartBills++;
+						if (payment.Shortfall > 0) restartDeficits++;
+						restartDebt += payment.Shortfall;
+						if (payment.Researching) {
+							restartResearch++;
+							if (payment.Beakers == 0) restartStalls++;
+						}
+					}
 				}
 				if (payment.Researching && !payment.Government.transitionType) {
 					scienceTurns++;
@@ -521,6 +539,9 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		output.WriteLine($"Recovery: {peaceDeficits}/{peaceTurns} deficits in first ten peace turns, "
 			+ $"{peaceSupport} support, {peaceStalls}/{peaceResearch} stalled research turns, {peaceBeakers} beakers");
 		output.WriteLine($"Capitals: {lostCapitals} lost, {exposedDeficits}/{exposedTurns} deficits over the first ten settlements, {exposedDebt} unpaid gold");
+		output.WriteLine($"Reserves: {adoptionCuts} duplicate guards retired after anarchy, {emergencyCuts} before an unpaid bill");
+		output.WriteLine($"Adoption: {restartDeficits}/{restartBills} deficits, {restartDebt} unpaid gold, "
+			+ $"{restartStalls}/{restartResearch} stalled research turns in first ten turns after anarchy");
 		output.WriteLine($"Anarchy: {transitionDeficits}/{transitionBills} deficits");
 		output.WriteLine($"Payments: {deficits}/{payments} deficits, {shortfall} unpaid gold, "
 			+ $"{luxuryRates} luxury slider steps, {paidSupport} support (all turns with cities)");

@@ -383,10 +383,17 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	[InlineData(9, 0, true)]
 	[InlineData(10, 0, false)]
 	[InlineData(0, 1, false)]
-	public void PostwarScienceBuysOnlyOneAffordableTurn(int elapsed, int reserve, bool funded) {
+	[InlineData(0, 0, true, true)]
+	[InlineData(9, 0, true, true)]
+	[InlineData(10, 0, false, true)]
+	[InlineData(0, 1, false, true)]
+	public void RecoveryScienceBuysOnlyOneAffordableTurn(int elapsed, int reserve, bool funded, bool revolution = false) {
 		var enemy = game.players.Single(p => p.isHuman);
 		StartWar();
-		PlayerRelationship.SignPeaceAfterWar(ai, enemy, game);
+		if (revolution)
+			ai.inAnarchyUntilTurn = game.turn = 50;
+		else
+			PlayerRelationship.SignPeaceAfterWar(ai, enemy, game);
 		game.turn += elapsed;
 		ai.government.allUnitsFree = true;
 		ai.SetCurrentlyResearchedTech(game.techs.First().id);
@@ -1168,6 +1175,39 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void PostAnarchyCutsProtectFrontLinesPoliceAndAssignedUnits() {
+		PayrollCrisis();
+		game.turn = 50;
+		var warrior = game.unitPrototypes.Single(u => u.name == "Warrior");
+		var guards = Enumerable.Range(0, 4).Select(_ => game.SpawnUnit(ai, warrior, capital.location)).ToList();
+		ai.government.militaryPoliceLimit = 3;
+		ai.gold = -ai.CalculateGoldPerTurn();
+		Assert.Null(DomesticAI.SurplusReserve(ai, game, []));
+		ai.inAnarchyUntilTurn = game.turn;
+		Assert.Contains(DomesticAI.SurplusReserve(ai, game, []), guards);
+		Assert.Null(DomesticAI.SurplusReserve(ai, game, [guards[0]]));
+		ai.government.militaryPoliceLimit = 4;
+		Assert.Null(DomesticAI.SurplusReserve(ai, game, []));
+		ai.government.militaryPoliceLimit = 3;
+		ai.gold = -10 * ai.CalculateGoldPerTurn();
+		Assert.Null(DomesticAI.SurplusReserve(ai, game, []));
+		ai.gold = 0;
+		var enemy = game.players.Single(p => p.isHuman);
+		var field = capital.GetWorkableTiles().First();
+		game.SpawnUnit(enemy, warrior, field);
+		ai.tileKnowledge.activeTiles.Add(field);
+		Assert.Null(DomesticAI.SurplusReserve(ai, game, []));
+		ai.tileKnowledge.activeTiles.Remove(field);
+		game.turn += 10;
+		ai.gold = -ai.CalculateGoldPerTurn();
+		Assert.Null(DomesticAI.SurplusReserve(ai, game, []));
+		ai.gold--;
+		Assert.Contains(DomesticAI.SurplusReserve(ai, game, []), guards);
+		ai.isHuman = true;
+		Assert.Null(DomesticAI.SurplusReserve(ai, game, []));
+	}
+
+	[Fact]
 	public void PayrollCanReleaseOnlyADuplicateIdleFerryInTheSamePort() {
 		PayrollCrisis();
 		var galley = game.unitPrototypes.Single(u => u.name == "Galley");
@@ -1359,16 +1399,19 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(100, DomesticAI.SpendableGold(ai, game));
 	}
 
-	[Fact]
-	public void AnExpensiveArmyCanOutweighTradeBonuses() {
+	[Theory]
+	[InlineData(500, "Monarchy")]
+	[InlineData(0, "Despotism")]
+	public void AnExpensiveArmyCanOutweighTradeBonuses(int gold, string expected) {
 		UnlockGovernments();
 		game.gameDifficulty = game.difficulties[2];
 		var warrior = game.unitPrototypes.Single(u => u.name == "Warrior");
 		for (int i = 0; i < 10; ++i)
 			capital.AddUnit(warrior, game);
 		ai.government = game.governments.Single(g => g.transitionType);
+		ai.gold = gold;
 		DomesticAI.FinishRevolution(ai, game);
-		Assert.Equal("Monarchy", ai.government.name);
+		Assert.Equal(expected, ai.government.name);
 	}
 
 	[Fact]

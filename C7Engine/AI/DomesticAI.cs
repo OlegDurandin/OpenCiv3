@@ -194,8 +194,9 @@ internal static class DomesticAI {
 			return choices.FirstOrDefault();
 
 		Government best = null;
-		bool bestSolvent = false, currentSolvent = false;
-		double bestValue = double.NegativeInfinity, currentValue = double.NegativeInfinity;
+		(bool solvent, long balance, double value) bestRank = default;
+		bool currentSolvent = false;
+		double currentValue = double.NegativeInfinity;
 		foreach (var government in choices) {
 			var forecast = Forecast(player, game, government, luxuryOverride);
 			double value = GovernmentValue(player, game, government, war, forecast);
@@ -204,15 +205,19 @@ internal static class DomesticAI {
 				currentValue = value;
 				currentSolvent = solvent;
 			}
-			if (solvent != bestSolvent ? solvent : value > bestValue) {
-				bestValue = value;
+			// If every option runs a deficit, protect the army until
+			// the next voluntary revolution. A well-funded treasury can
+			// absorb a temporary loss without giving up a better government.
+			long gap = Math.Min(0L, player.gold + (long)TurnsBetweenRevolutions * forecast.Balance);
+			var rank = (solvent, gap, value);
+			if (best == null || rank.CompareTo(bestRank) > 0) {
+				bestRank = rank;
 				best = government;
-				bestSolvent = solvent;
 			}
 		}
 		// Restoring solvency takes priority over preferences and the
 		// normal minimum improvement needed to justify a revolution.
-		gain = bestSolvent && !currentSolvent ? double.PositiveInfinity : bestValue - currentValue;
+		gain = bestRank.solvent && !currentSolvent ? double.PositiveInfinity : bestRank.value - currentValue;
 		return best;
 	}
 
@@ -510,20 +515,23 @@ internal static class DomesticAI {
 		if (bestRate == 0 && !player.government.transitionType && !player.isHuman) {
 			AssignEmergencySpecialists(player, game, tech != null, minIncome);
 			if (tech != null && !player.isBarbarians && player.cities.Count > 0)
-				RestartResearchAfterPeace(player, game, reserve);
+				RestartResearch(player, game, reserve);
 		}
 		if (player.luxuryRate > 0)
 			foreach (var city in player.cities)
 				city.RecalculateCitizenMoods(game);
 	}
 
-	// During the first ten turns of peace, a full slider step for ten
-	// turns may be too expensive even though a single turn is safe.
-	// Pay for just the cheapest useful step and recheck next turn.
-	private static void RestartResearchAfterPeace(Player player, GameData game, int reserve) {
-		if (!player.playerRelationships.Values.Any(r => r.multiTurnDeals.Any(d =>
-				d.dealSubType == DealSubType.Peace && d.dealDuration > 0 && game.turn - d.turnStartDeal is >= 0 and < 10))
-				|| PlayerRelationship.IsInAnyWar(player, game.players))
+	private static bool AfterAnarchy(Player player, GameData game) =>
+		player.inAnarchyUntilTurn > 0 && !player.government.transitionType
+		&& game.turn - player.inAnarchyUntilTurn is >= 0 and < 10;
+
+	// During recovery a full slider step for ten turns may be too
+	// expensive even though a single turn is safe. Recheck next turn.
+	private static void RestartResearch(Player player, GameData game, int reserve) {
+		bool recentPeace = player.playerRelationships.Values.Any(r => r.multiTurnDeals.Any(d =>
+			d.dealSubType == DealSubType.Peace && d.dealDuration > 0 && game.turn - d.turnStartDeal is >= 0 and < 10));
+		if (!AfterAnarchy(player, game) && (!recentPeace || PlayerRelationship.IsInAnyWar(player, game.players)))
 			return;
 		var baseline = player.AggregateFlows();
 		if (baseline.beakers > 0) return;
@@ -691,6 +699,32 @@ internal static class DomesticAI {
 			&& (type.capacity == 0 || (emptyTransport && unit.IsEmpty())) && !unit.IsMissile() && !type.immobile
 			&& (!type.startsGoldenAge || unit.owner.HasHadGA)
 			&& (unit.experienceLevel.baseHitPoints <= game.defaultExperienceLevel.baseHitPoints || unit.experienceLevel == extraRank);
+	}
+
+	// After a change in support allowances, a large rear garrison can
+	// drain the treasury before the next technology. Release at most
+	// one idle regular per turn and preserve the city's police strength.
+	internal static MapUnit SurplusReserve(Player player, GameData game, HashSet<MapUnit> assigned) {
+		// Outside recovery only intervene if this very bill would force
+		// a loss. Never dismantle a garrison for a speculative saving.
+		bool recovering = AfterAnarchy(player, game);
+		if (!PayrollAtRisk(player, game, turns: recovering ? 10 : 1)) return null;
+		foreach (var city in player.cities) {
+			var units = city.location.unitsOnTile;
+			if (units.Count < 4 || city.id == player.campaign?.Muster || GarrisonAI.AtRisk(city)
+					|| ScenarioAI.ScoresForHolding(city.location) || city.RecentlyConquered(game)
+					|| units.Any(u => u.owner == player && (u.unitType.isSettler || u.flagOrigin != null))) continue;
+			var guards = units.Where(u => GarrisonAI.Guard(u, player) && GarrisonAI.Regular(u.unitType)
+				&& u.unitType.attack > 0 && !assigned.Contains(u)).ToList();
+			if (guards.Count < 4 || Resistance.QuellingUnits(city) <= player.government.militaryPoliceLimit) continue;
+			var spare = guards.Where(u => CanRetire(u, game) && guards.Any(v => v != u && v.unitType == u.unitType))
+				.OrderBy(u => u.unitType.shieldCost).FirstOrDefault();
+			if (spare != null) {
+				game.scenarioTrace?.Invoke(player, recovering ? "reserve-adoption" : "reserve-emergency");
+				return spare;
+			}
+		}
+		return null;
 	}
 
 	// Two idle ferries in the same port are interchangeable only if
