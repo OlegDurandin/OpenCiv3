@@ -92,7 +92,8 @@ namespace C7Engine {
 					&& (DomesticAI.SurplusWorker(player) ?? DomesticAI.SurplusGarrison(player, gameData)
 					?? DomesticAI.IdleScout(player, gameData, assigned)
 					?? DomesticAI.SurplusDetachment(player, gameData, assigned)
-					?? DomesticAI.SurplusTransport(player, gameData, assigned)) is MapUnit surplus) {
+					?? DomesticAI.SurplusTransport(player, gameData, assigned)
+					?? DomesticAI.SurplusReserve(player, gameData, assigned)) is MapUnit surplus) {
 				await gameData.DisbandUnit(surplus);
 				DomesticAI.SetResearchBudget(player, gameData, reserve);
 			}
