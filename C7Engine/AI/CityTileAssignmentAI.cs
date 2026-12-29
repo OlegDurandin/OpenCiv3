@@ -198,7 +198,26 @@ public static class CityTileAssignmentAI {
 		return TryImproveHarvest(city, game, HarvestPolicy.Rescue)
 			|| TryReturnSpecialists(city, game, missing)
 			|| TryImproveHarvest(city, game, HarvestPolicy.Borrow)
-			|| ((city.RecentlyConquered(game) || FieldsOccupied(city)) && TryFreeSharedField(city, game, missing));
+			|| ((city.RecentlyConquered(game) || FieldsOccupied(city)) && TryFreeSharedField(city, game, missing))
+			|| (city.RecentlyConquered(game) && TryFundHarvest(city, game, missing));
+	}
+
+	// Quelling happens after the sliders were set. Use one tax step for
+	// luxuries only if it actually frees enough farmers to save a life.
+	private static bool TryFundHarvest(City city, GameData game, int missing) {
+		var player = city.owner;
+		if (player.government.transitionType || player.luxuryRate >= 5 || player.taxRate <= 0
+				|| !city.residents.Any(r => !r.isResisting && r.citizenType.Luxuries > 0))
+			return false;
+		int before = city.CurrentCommerceYield().happiness;
+		player.taxRate--;
+		player.luxuryRate++;
+		if (city.CurrentCommerceYield().happiness > before && player.CalculateGoldPerTurn() >= 0
+				&& TryReturnSpecialists(city, game, missing)) return true;
+		player.luxuryRate--;
+		player.taxRate++;
+		city.RecalculateCitizenMoods(game);
+		return false;
 	}
 
 	// A specialist has no field to exchange. A neighbour can still move
@@ -324,11 +343,12 @@ public static class CityTileAssignmentAI {
 				if (TryImproveHarvest(city, game))
 					continue;
 				// A donor may pause growth but must still feed all residents.
-				// Extend the provincial allowance to a besieged town
+				// Extend the provincial allowance to a besieged or captured town
 				// only when a single harvest remains in reserve.
 				bool province = city.rankIndex >= 10 || city.SizeLevel() == 3;
 				if (!player.government.transitionType && city.foodStored >= deficit && city.foodStored < 3 * deficit
-						&& (province || (city.residents.Count > 1 && city.foodStored < 2 * deficit && FieldsOccupied(city)))
+						&& (province || (city.residents.Count > 1 && city.foodStored < 2 * deficit
+							&& (city.RecentlyConquered(game) || FieldsOccupied(city))))
 						&& TryImproveHarvest(city, game, HarvestPolicy.Preventive)) {
 					if (game.scenarioTrace != null && FieldsOccupied(city))
 						game.scenarioTrace(player, "siege-supply");

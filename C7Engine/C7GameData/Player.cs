@@ -1256,7 +1256,7 @@ namespace C7GameData {
 		public (int, int, int) TotalUnitsAllowedUnitsAndSupportCostRaw() => TotalUnitsAllowedUnitsAndSupportCostRaw(government);
 
 		// Compare governments without changing the player's actual government.
-		internal (int, int, int) TotalUnitsAllowedUnitsAndSupportCostRaw(Government government, int additionalUnits = 0) {
+		internal (int, int, int) TotalUnitsAllowedUnitsAndSupportCostRaw(Government government, int additionalUnits = 0, City lostCity = null) {
 			int freeUnits = government.freeUnits;
 
 			Difficulty difficulty = EngineStorage.gameData.gameDifficulty;
@@ -1265,6 +1265,7 @@ namespace C7GameData {
 			}
 
 			foreach (City city in cities) {
+				if (city == lostCity) continue;
 				if (!isHuman) {
 					freeUnits += difficulty.UnitSupportBonusForEachSettlement;
 				}

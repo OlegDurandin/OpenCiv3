@@ -60,7 +60,11 @@ internal static class GarrisonAI {
 			int cost = city.GetHurryProductionDetails().goldCost;
 			int nextRecruits = recruits + (type.requiresSupport ? 1 : 0);
 			int payroll = player.TotalUnitsAllowedUnitsAndSupportCostRaw(player.government, nextRecruits).Item3;
-			long surplus = player.gold - payroll + 10L * Math.Min(0, player.CalculateGoldPerTurn());
+			// Do not spend the last army payment on a second guard. A
+			// vacant town still gets priority over the contingency fund.
+			long reserve = player.cities.Count == 2 && city.location.unitsOnTile.Any(u => Guard(u, player))
+				? DomesticAI.ArmyReserve(player, game, payroll, nextRecruits) : payroll;
+			long surplus = player.gold - reserve + 10L * Math.Min(0, player.CalculateGoldPerTurn());
 			if (cost <= 0 || cost > surplus) continue;
 			city.HurryProduction();
 			recruits = nextRecruits;

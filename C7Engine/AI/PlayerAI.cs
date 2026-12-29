@@ -91,7 +91,8 @@ namespace C7Engine {
 			if ((retiredGun == null || (player.cities.Count == 1 && player.gold + player.CalculateGoldPerTurn() < 0))
 					&& (DomesticAI.SurplusWorker(player) ?? DomesticAI.SurplusGarrison(player, gameData)
 					?? DomesticAI.IdleScout(player, gameData, assigned)
-					?? DomesticAI.SurplusDetachment(player, gameData, assigned)) is MapUnit surplus) {
+					?? DomesticAI.SurplusDetachment(player, gameData, assigned)
+					?? DomesticAI.SurplusTransport(player, gameData, assigned)) is MapUnit surplus) {
 				await gameData.DisbandUnit(surplus);
 				DomesticAI.SetResearchBudget(player, gameData, reserve);
 			}
