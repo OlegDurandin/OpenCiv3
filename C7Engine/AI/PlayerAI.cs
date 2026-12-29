@@ -84,8 +84,8 @@ namespace C7Engine {
 			// Before ending the turn, adjust our sliders. We do this after unit
 			// moves so that any worker moves that finished during the unit moves
 			// will be usable (like if a luxury got hooked up).
-			int reserve = DomesticAI.ConsiderRevolution(player, gameData);
-			AdjustSliders(player, reserve);
+			int reserve = DomesticAI.ConsiderRevolution(player, gameData, out var stocking);
+			AdjustSliders(player, reserve, stocking);
 			// If the last city still cannot pay, check once more for an idle
 			// unit after movement and the final budget adjustments.
 			if ((retiredGun == null || (player.cities.Count == 1 && player.gold + player.CalculateGoldPerTurn() < 0))
@@ -948,7 +948,7 @@ namespace C7Engine {
 			}
 		}
 
-		private static void AdjustSliders(Player player, int reserve) {
+		private static void AdjustSliders(Player player, int reserve, City stocking) {
 			const int MAX_AI_LUXURY_SLIDER = 5;
 
 			// Start with all commerce allocated to taxes.
@@ -966,7 +966,7 @@ namespace C7Engine {
 			}
 
 			// Fix up any remaining unhappy cities.
-			FixRemainingUnhappyCities(player);
+			FixRemainingUnhappyCities(player, stocking);
 			CityTileAssignmentAI.ShareFoodTiles(player, EngineStorage.gameData);
 			RelieveFoodShortages(player, EngineStorage.gameData, MAX_AI_LUXURY_SLIDER);
 
@@ -1033,8 +1033,12 @@ namespace C7Engine {
 
 		// In each city, reassign citizens, managing moods, to ensure that we
 		// don't have any cities that will riot.
-		private static void FixRemainingUnhappyCities(Player player) {
+		private static void FixRemainingUnhappyCities(Player player, City stocking) {
 			foreach (City city in player.cities) {
+				// Preserve this harvest's extra field unless the new luxury
+				// rate requires a different assignment to keep order.
+				if (city == stocking && city.RecalculateCitizenMoods(EngineStorage.gameData) != City.Mood.Unhappy)
+					continue;
 				city.ReassignCitizens(EngineStorage.gameData, manageMoods: true);
 			}
 		}

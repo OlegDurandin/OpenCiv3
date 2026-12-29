@@ -90,11 +90,16 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int smallEmpireLosses = 0, evacuations = 0, returned = 0, fieldRelief = 0;
 		var returning = new HashSet<string>();
 		int conquests = 0, recentLosses = 0, firstHarvest = 0, resisting = 0, onReturn = 0, afterReturn = 0;
+		var planned = new List<(City city, Player owner, int turn, int food)>();
+		int stockpiles = 0, delivered = 0;
 		game.cityEconomyTrace = (city, action) => {
 			switch (action) {
 				case CityEvent.OwnerChanged:
 					if (city.lastConquestTurn != null) conquests++;
 					quelled.Remove(city);
+					break;
+				case CityEvent.Stockpile:
+					planned.Add((city, city.owner, game.turn, city.foodStored));
 					break;
 				case CityEvent.Quelled:
 					quelled[city] = game.turn;
@@ -113,6 +118,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		};
 		int scienceTurns = 0, noScience = 0;
 		int adoptionCuts = 0, emergencyCuts = 0;
+		int sharedHarvests = 0, heldGrowth = 0;
 		int anarchyLosses = 0, rescued = 0, paired = 0, sharedRescues = 0;
 		int repairs = 0, recoveryFarms = 0;
 		int transitions = 0, restored = 0, restoredLosses = 0;
@@ -125,6 +131,10 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 					anarchyLosses++;
 					transitionLosses[owner] = transitionLosses.GetValueOrDefault(owner) + 1;
 				}
+			} else if (entry == "transition-share") {
+				sharedHarvests++;
+			} else if (entry == "transition-growth") {
+				heldGrowth++;
 			} else if (entry == "reserve-adoption") {
 				adoptionCuts++;
 			} else if (entry == "reserve-emergency") {
@@ -213,6 +223,14 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				output.WriteLine($"Victory on turn {game.turn}: {win.winner.civilization.name} ({win.victory.Header()})");
 			EngineStorage.messagesToUI.Clear();
 			Assert.Equal(turn, game.turn);
+			// A plan is not a harvest. Check stores after growth and exclude
+			// cities lost to another government before settlement.
+			foreach (var plan in planned) {
+				if (plan.turn >= turn || !plan.owner.cities.Contains(plan.city)) continue;
+				stockpiles++;
+				if (plan.city.foodStored > plan.food) delivered++;
+			}
+			planned.RemoveAll(plan => plan.turn < turn);
 			foreach (var p in players.Where(p => p.cities.Count > 0 && p.EraIndex() >= 3)) {
 				foreach (var project in new[] { manhattan, apollo }) {
 					if (p.OwnsBuilding(project)) Milestone(p, project.name + " complete");
@@ -539,6 +557,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		output.WriteLine($"Recovery: {peaceDeficits}/{peaceTurns} deficits in first ten peace turns, "
 			+ $"{peaceSupport} support, {peaceStalls}/{peaceResearch} stalled research turns, {peaceBeakers} beakers");
 		output.WriteLine($"Capitals: {lostCapitals} lost, {exposedDeficits}/{exposedTurns} deficits over the first ten settlements, {exposedDebt} unpaid gold");
+		output.WriteLine($"Granaries: {delivered}/{stockpiles} planned harvests increased food stores, {sharedHarvests} shared fields, {heldGrowth} growth holds in anarchy");
 		output.WriteLine($"Reserves: {adoptionCuts} duplicate guards retired after anarchy, {emergencyCuts} before an unpaid bill");
 		output.WriteLine($"Adoption: {restartDeficits}/{restartBills} deficits, {restartDebt} unpaid gold, "
 			+ $"{restartStalls}/{restartResearch} stalled research turns in first ten turns after anarchy");

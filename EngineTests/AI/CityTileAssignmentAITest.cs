@@ -603,6 +603,67 @@ public class CityTileAssignmentAITest : MapBase {
 	}
 
 	[Theory]
+	[InlineData(false, 0, 1, true)]
+	[InlineData(false, 0, 1, false, 1)]
+	[InlineData(false, 0, 0, false)]
+	[InlineData(false, 1, 1, false)]
+	[InlineData(true, 0, 1, false)]
+	public void StockpileRequiresASpareMealWithoutTriggeringGrowth(bool human, int space, int spare, bool move, int trade = 0) {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 5;
+		city.owner.isHuman = human;
+		city.foodStored = space == 0 ? 0 : city.FoodNeededToGrow() - space;
+		int before = city.foodStored;
+		tiles[0].overlayTerrainType.baseFoodProduction = 2;
+		city.owner.scienceRate = 10;
+		city.owner.taxRate = city.owner.luxuryRate = 0;
+		tiles[1].overlayTerrainType.baseCommerceProduction = trade;
+		tiles[2].overlayTerrainType.baseFoodProduction = spare;
+		AddWorker(city, tiles[0]);
+		var farmer = AddWorker(city, tiles[1]);
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+		Assert.Equal(move, CityTileAssignmentAI.Stockpile(city, game));
+		Assert.Equal(before, city.foodStored);
+		Assert.Same(move ? tiles[2] : tiles[1], farmer.tileWorked);
+		Assert.Same(farmer, farmer.tileWorked.personWorkingTile);
+		city.HandleCityGrowth(game);
+		Assert.Equal(before + (move ? 1 : 0), city.foodStored);
+		Assert.Equal(2, city.residents.Count);
+	}
+
+	[Theory]
+	[InlineData(2, 4, true)]
+	[InlineData(2, 3, false)]
+	[InlineData(4, 6, false)]
+	[InlineData(4, 8, true)]
+	public void SharingInAnarchyProtectsTheDonorThroughTheLastHarvest(int turns, int stored, bool share) {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 5;
+		var player = city.owner;
+		player.isHuman = false;
+		player.government.transitionType = true;
+		player.inAnarchyUntilTurn = game.turn + turns;
+		var neighbor = new City(tiles[1], player, "Neighbor", ID.FromString("city-2"));
+		neighbor.location.cityAtTile = neighbor;
+		player.cities.Add(neighbor);
+		var common = city.GetWorkableTiles().Intersect(neighbor.GetWorkableTiles()).ToList();
+		common[0].overlayTerrainType.baseFoodProduction = 2;
+		var donor = AddWorker(neighbor, common[0]);
+		AddWorker(neighbor, common[1]);
+		neighbor.foodStored = stored;
+		var farmer = AddWorker(city, common[2]);
+		AddWorker(city, city.GetWorkableTiles().Except(common).First());
+		Assert.Equal(-2, city.FoodGrowthPerTurn());
+		Assert.Equal(0, neighbor.FoodGrowthPerTurn());
+		CityTileAssignmentAI.ShareFoodTiles(player, game);
+		Assert.Same(share ? farmer : donor, common[0].personWorkingTile);
+		Assert.Same(donor, donor.tileWorked.personWorkingTile);
+		Assert.Equal(share ? 0 : -2, city.FoodGrowthPerTurn());
+		Assert.Equal(share ? -2 : 0, neighbor.FoodGrowthPerTurn());
+		Assert.True(neighbor.foodStored + turns * neighbor.FoodGrowthPerTurn() >= 0);
+	}
+
+	[Theory]
 	[InlineData(2, false)]
 	[InlineData(1, true)]
 	public void AnarchyUsesStoredFoodOnlyIfItWillLastUntilTheNewGovernment(int stored, bool move) {
@@ -678,10 +739,15 @@ public class CityTileAssignmentAITest : MapBase {
 	[InlineData(false, false)]
 	[InlineData(false, true)]
 	[InlineData(true, false)]
-	public void OnlyAiPausesImminentGrowthWhenNoFarmCanFeedTheNextCitizen(bool human, bool extraFarm) {
+	[InlineData(false, false, 2)]
+	[InlineData(false, false, 1)]
+	[InlineData(false, true, 2)]
+	public void OnlyAiPausesImminentGrowthWhenNoFarmCanFeedTheNextCitizen(bool human, bool extraFarm, int anarchy = 0) {
 		var (game, city, tiles) = MakeCity();
 		game.gameDifficulty.NumberOfCitizensBornContent = 5;
 		city.owner.isHuman = human;
+		city.owner.government.transitionType = anarchy > 0;
+		city.owner.inAnarchyUntilTurn = game.turn + anarchy;
 		city.foodStored = city.FoodNeededToGrow() - 1;
 		tiles[0].overlayTerrainType.baseFoodProduction = 2;
 		tiles[1].overlayTerrainType.baseFoodProduction = 1;
@@ -691,10 +757,11 @@ public class CityTileAssignmentAITest : MapBase {
 		AddWorker(city);
 
 		city.ReassignCitizens(game, true);
-		Assert.Equal(human || extraFarm ? 1 : 0, city.FoodGrowthPerTurn());
+		bool grow = human || extraFarm || anarchy == 1;
+		Assert.Equal(grow ? 1 : 0, city.FoodGrowthPerTurn());
 		city.HandleCityGrowth(game);
-		Assert.Equal(human || extraFarm ? 3 : 2, city.residents.Count);
-		if (!human && !extraFarm) {
+		Assert.Equal(grow ? 3 : 2, city.residents.Count);
+		if (!grow) {
 			Assert.Null(tiles[1].personWorkingTile);
 			tiles[2].overlayTerrainType.baseFoodProduction = 1;
 			city.ReassignCitizens(game, true);

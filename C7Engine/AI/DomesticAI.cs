@@ -349,7 +349,11 @@ internal static class DomesticAI {
 	}
 
 	// Return the treasury target if we need to save up for a revolution.
-	internal static int ConsiderRevolution(Player player, GameData game) {
+	internal static int ConsiderRevolution(Player player, GameData game) =>
+		ConsiderRevolution(player, game, out _);
+
+	internal static int ConsiderRevolution(Player player, GameData game, out City stocking) {
+		stocking = null;
 		if (player.cities.Count == 0 || player.government.transitionType || player.IsInGA
 				|| (player.inAnarchyUntilTurn > 0 && game.turn - player.inAnarchyUntilTurn < TurnsBetweenRevolutions))
 			return 0;
@@ -392,6 +396,20 @@ internal static class DomesticAI {
 		int reserve = AnarchyExpenses(player, anarchy) * turns;
 		if (player.gold < reserve)
 			return reserve;
+
+		// A town with no surplus cannot fill its granary by waiting.
+		// Delay only if an actual field exchange buys another meal.
+		if (double.IsFinite(gain)) {
+			foreach (var city in player.cities) {
+				if (city.residents.Count <= 1 || city.FoodGrowthPerTurn() != 0
+						|| city.foodStored + 1 >= city.FoodNeededToGrow()) continue;
+				int deficit = city.FoodConsumedPerTurn() - FoodDuringTransition(city, anarchy, game);
+				if (city.foodStored >= (long)turns * deficit || !CityTileAssignmentAI.Stockpile(city, game)) continue;
+				stocking = city;
+				game.cityEconomyTrace?.Invoke(city, GameData.CityEvent.Stockpile);
+				return 0;
+			}
+		}
 
 		if (!player.BeginRevolution(game))
 			return 0;
