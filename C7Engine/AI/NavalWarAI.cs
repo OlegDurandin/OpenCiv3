@@ -111,6 +111,10 @@ internal sealed partial class NavalWarAI {
 		if (!war && player.campaign == null) {
 			await plan.DispatchSettlers(ships);
 		}
+		// When all known fronts are on the home coast, a spare ferry
+		// can also return troops during a defensive war.
+		if (player.campaign == null && (!war || plan.targets.All(t => plan.ports.All(p => p.continent == t.continent))))
+			await plan.EvacuateTroops(ships);
 		// Empty ships at sea can cover a convoy before returning for more troops.
 		foreach (var ship in ships.Where(s => Transport(s.unitType) && !assigned.Contains(s)
 				&& (!s.IsEmpty() || (war && s.location.cityAtTile?.owner == player)))
@@ -383,6 +387,64 @@ internal sealed partial class NavalWarAI {
 		return waiting;
 	}
 
+	// After peace the landing force may have no friendly base on its
+	// continent. Rebuild the rendezvous from the map on each turn, so it
+	// also survives a reload. Settlers and scenario cargo have first call.
+	private async Task EvacuateTroops(List<MapUnit> ships) {
+		if (ports.Count == 0) return;
+		var ferries = ships.Where(s => !assigned.Contains(s) && Transport(s.unitType)
+			&& s.IsEmpty() && s.movementPoints.canMove).ToList();
+		if (ferries.Count == 0) return;
+
+		var home = player.cities.Select(c => c.location.continent).ToHashSet();
+		var waiting = player.units.Where(u => !assigned.Contains(u) && u.IsLandUnit() && !u.IsLoaded() && u.location.IsLand()
+				&& !home.Contains(u.location.continent) && u.location.NeighborsOcean()
+				&& u.movementPoints.canMove && u.IsLoadable() && !u.unitType.immobile && !u.IsArmy()
+				&& u.currentAI is not ExplorerAI && !(u.path?.PathLength() > 0) && !u.hasAttackedThisTurn
+				&& !u.unitType.isFlag && u.settlementTarget == null && LandWarAI.CanMobilize(u)
+				&& (u.CanDefendOnLand() || LandWarAI.IsArtillery(u.unitType)))
+			.GroupBy(u => u.location)
+			.Where(g => !g.Key.HasCity() && !g.Key.HasFortress && !ScenarioAI.ScoresForHolding(g.Key)
+				&& !g.Key.unitsOnTile.Any(u => u.owner == player && (u.unitType.isSettler || u.flagOrigin != null))
+				&& !g.Key.GetTilesWithinRankDistance(2).Any(t => Tile.IsTileValid(t)
+					&& player.tileKnowledge.isActiveTile(t) && MapUnit.HasHostileUnits(t, player)))
+			.ToList();
+		if (waiting.Count == 0) return;
+		var docks = ports.ToHashSet();
+		foreach (var ship in ferries) {
+			var stops = new Dictionary<Tile, IGrouping<Tile, MapUnit>>();
+			foreach (var group in waiting.OrderByDescending(g => g.Count())) {
+				if (!group.Any(u => !assigned.Contains(u) && u.GetTransportsToBoard(ship.location).Contains(ship))) continue;
+				foreach (var sea in group.Key.neighbors.Values)
+					if (Tile.IsTileValid(sea) && sea.IsWater() && player.tileKnowledge.isTileKnown(sea)
+							&& !ship.RisksSinkingAt(sea) && MayEnter(sea))
+						stops.TryAdd(sea, group);
+			}
+			if (Route(ship, stops.Keys.ToHashSet()) is not TilePath pickup || Route(ship, docks) == null) continue;
+			var party = stops[pickup.destination];
+			await Sail(ship, pickup);
+			foreach (var unit in party.OrderByDescending(u => u.unitType.defense)) {
+				if (assigned.Contains(unit)) continue;
+				var options = unit.GetTransportsToBoard(ship.location);
+				if (!options.Contains(ship)) continue;
+				// Reserve the soldiers while the ship approaches. Board via
+				// normal movement so the chosen ship, capacity and cost agree.
+				if (ship.location != pickup.destination) {
+					Assign(unit);
+					continue;
+				}
+				if (options[0] != ship
+						|| !unit.CanEnterPeacefully(ship.location)) continue;
+				await unit.Move(party.Key.DirectionTo(ship.location));
+				if (unit.IsLoadedIn(ship)) {
+					Assign(unit);
+					EngineStorage.gameData.scenarioTrace?.Invoke(player, $"evacuation-board/{unit.id}");
+				}
+			}
+			if (!ship.IsEmpty()) await TransportTroops(ship);
+		}
+	}
+
 	private async Task TransportTroops(MapUnit ship) {
 		var cargo = ship.location.unitsOnTile.Where(u => u.IsLoadedIn(ship)).ToList();
 		if (cargo.FirstOrDefault(u => u.unitType.isSettler && u.settlementTarget != null) is MapUnit settler) {
@@ -430,6 +492,7 @@ internal sealed partial class NavalWarAI {
 			if (ship.location.cityAtTile?.owner == player) {
 				foreach (var passenger in cargo) {
 					passenger.UnboardTransport(ship);
+					EngineStorage.gameData.scenarioTrace?.Invoke(player, $"return-port/{passenger.id}");
 				}
 			}
 			return;
