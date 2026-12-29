@@ -256,8 +256,8 @@ internal static class DomesticAI {
 
 	// Losing the larger of the last two cities also loses its share of
 	// the treasury. Protect one army payment in the surviving town.
-	internal static long ArmyReserve(Player player, GameData game, int payroll) {
-		if (payroll <= 0) return 0;
+	internal static long ArmyReserve(Player player, GameData game, int payroll, int recruits = 0, Government pending = null) {
+		if (payroll == 0 && player.cities.Count != 2) return 0;
 		if (!ProlongedWar(player, game)) return payroll;
 		long reserve = 2L * payroll;
 		if (player.isHuman || player.cities.Count != 2)
@@ -267,7 +267,10 @@ internal static class DomesticAI {
 		if (remaining <= 0 || major.residents.Count <= 2 * remaining || !CityTileAssignmentAI.FieldsOccupied(major))
 			return reserve;
 		long total = remaining + major.residents.Count;
-		return Math.Max(reserve, (payroll * total + remaining - 1) / remaining);
+		// Losing a large city also removes its free support slots, even
+		// when today's entire army still fits within the allowance.
+		int after = player.TotalUnitsAllowedUnitsAndSupportCostRaw(pending ?? player.government, recruits, major).Item3;
+		return Math.Max(reserve, (Math.Max(payroll, after) * total + remaining - 1) / remaining);
 	}
 
 	// Protect the transition fund on both sides of AI trades. The government
@@ -279,27 +282,41 @@ internal static class DomesticAI {
 			int payroll = player.TotalUnitsAllowedUnitsAndSupportCost().Item3;
 			return (int)Math.Max(0, player.gold - ArmyReserve(player, game, payroll));
 		}
-		if (player.inAnarchyUntilTurn <= game.turn)
-			return player.gold;
-		long remaining = player.inAnarchyUntilTurn - game.turn;
+		long remaining = Math.Max(0, player.inAnarchyUntilTurn - game.turn);
 		long reserve = remaining * Math.Max(0, AnarchyExpenses(player, player.government));
+		// Free support during anarchy expires on adoption. Protect the
+		// first normal bill when an invasion threatens local income.
+		if (reserve < player.gold && PlayerRelationship.IsInAnyWar(player, game.players)
+				&& player.cities.Any(CityTileAssignmentAI.FieldsOccupied)
+				&& BestGovernment(player, game, true, out _) is Government next) {
+			int support = player.TotalUnitsAllowedUnitsAndSupportCostRaw(next).Item3;
+			reserve += ArmyReserve(player, game, support, pending: next);
+		}
 		return (int)Math.Max(0, player.gold - reserve);
 	}
 
-	private static bool NeedsEntertainer(City city, Government transition, GameData game) {
-		// The government setter can cap research and return the excess to taxes.
+	// Preview the same jobs the governor would use to keep order without
+	// luxury spending or the outgoing government's military police.
+	private static int FoodDuringTransition(City city, Government transition, GameData game) {
 		var player = city.owner;
 		var original = (player.government, player.scienceRate, player.taxRate);
-		var moods = city.residents.Select(r => (r, r.mood, r.hasImportedMood)).ToList();
+		var residents = city.residents.Select(r => (r, r.mood, r.hasImportedMood, r.citizenType, r.tileWorked)).ToList();
 		try {
 			player.government = transition;
-			return city.RecalculateCitizenMoods(game) == City.Mood.Unhappy;
+			var entertainer = player.GetKnownSpecialists(game).MaxBy(t => t.Luxuries);
+			if (entertainer != null) {
+				foreach (var farmer in city.residents.Where(r => r.IsLaborer && r.tileWorked != Tile.NONE)
+						.OrderBy(r => r.tileWorked.FoodYield(city).yield)) {
+					if (city.RecalculateCitizenMoods(game) != City.Mood.Unhappy) break;
+					farmer.citizenType = entertainer;
+					farmer.tileWorked = Tile.NONE;
+				}
+			}
+			return city.CurrentFoodYield();
 		} finally {
 			(player.government, player.scienceRate, player.taxRate) = original;
-			foreach (var (resident, mood, imported) in moods) {
-				resident.mood = mood;
-				resident.hasImportedMood = imported;
-			}
+			foreach (var (r, mood, imported, job, tile) in residents)
+				(r.mood, r.hasImportedMood, r.citizenType, r.tileWorked) = (mood, imported, job, tile);
 		}
 	}
 
@@ -310,17 +327,20 @@ internal static class DomesticAI {
 		int growth = city.FoodGrowthPerTurn();
 		if (growth <= 0 || city.foodStored + growth >= city.FoodNeededToGrow()) return false;
 
-		int food = city.location.FoodUnderGovernment(city, transition);
-		foreach (var resident in city.residents)
-			if (resident.tileWorked != Tile.NONE)
-				food += resident.tileWorked.FoodUnderGovernment(city, transition);
-		// Anarchy also removes commerce-funded happiness. If order relies
-		// on it, budget for at least one farmer becoming an entertainer.
-		if (city.owner.luxuryRate > 0 && NeedsEntertainer(city, transition, game))
-			food -= city.residents.Where(r => r.IsLaborer && r.tileWorked != Tile.NONE)
-				.Select(r => r.tileWorked.FoodUnderGovernment(city, transition)).DefaultIfEmpty().Min();
-		int shortage = city.FoodConsumedPerTurn() - food;
+		int shortage = city.FoodConsumedPerTurn() - FoodDuringTransition(city, transition, game);
 		return shortage > 0 && city.foodStored < (long)turns * shortage;
+	}
+
+	// Compare the expected benefit over one government cooldown with
+	// the output forgone during the transition. Specialist income and
+	// transfers do not disappear with ordinary tile commerce.
+	internal static bool RecoversTransitionCost(Player player, double gain, int turns) {
+		if (player.government.hasTilePenalty || !double.IsFinite(gain)) return true;
+		long output = player.cities.Where(c => !c.isInCivilDisorder)
+			.Sum(c => (long)c.UsefulTileCommerce() + c.CurrentProductionYield().useful);
+		// Assess cash solvency separately. Temporary upkeep relief cannot
+		// finish a building or replace the research turns lost in anarchy.
+		return gain * player.cities.Count * TurnsBetweenRevolutions >= output * turns;
 	}
 
 	// Return the treasury target if we need to save up for a revolution.
@@ -344,9 +364,16 @@ internal static class DomesticAI {
 		// preferred only under today's high rate may lose its advantage
 		// before adoption. Don't postpone a rescue from insolvency.
 		if (double.IsFinite(gain)) {
+			// A lone citizen cannot starve. Larger empires should not
+			// expose their population to an unprofitable transition.
+			if ((player.cities.Count > 1 || player.cities[0].residents.Count > 1)
+					&& !RecoversTransitionCost(player, gain, turns)) return 0;
 			if (player.luxuryRate > 0 && BestGovernment(player, game, war, out _, 0) == player.government)
 				return 0;
-			if (player.cities.Any(c => NeedsFoodBeforeRevolution(c, anarchy, turns, game)))
+			// A newly pacified resident will eat again at the next harvest.
+			// Avoid combining an avoidable revolution with active resistance.
+			if (player.cities.Any(c => (c.RecentlyConquered(game) && c.ResisterCount() > 0)
+					|| NeedsFoodBeforeRevolution(c, anarchy, turns, game)))
 				return 0;
 		}
 
@@ -409,7 +436,7 @@ internal static class DomesticAI {
 		}
 		int current = player.TotalUnitsAllowedUnitsAndSupportCostRaw().Item3;
 		int payroll = recruits == 0 ? current : player.TotalUnitsAllowedUnitsAndSupportCostRaw(player.government, recruits).Item3;
-		long buffer = Math.Min(player.gold, ArmyReserve(player, game, payroll));
+		long buffer = Math.Min(player.gold, ArmyReserve(player, game, payroll, recruits));
 		// The current balance includes both sides of GPT deals. Each expiry
 		// changes recurring costs starting with the following settlement.
 		Span<long> changes = stackalloc long[horizon];
@@ -655,15 +682,34 @@ internal static class DomesticAI {
 		return budget.unitSupport > 0 && player.gold + turns * budget.Netflows() < 0;
 	}
 
-	private static bool CanRetire(MapUnit unit, GameData game, ExperienceLevel extraRank = null) {
+	private static bool CanRetire(MapUnit unit, GameData game, ExperienceLevel extraRank = null, bool emptyTransport = false) {
 		var type = unit.unitType;
 		return unit.currentAI == null && !unit.hasAttackedThisTurn && !(unit.path?.PathLength() > 0)
 			&& unit.settlementTarget == null && unit.WorkerJob == null && unit.flagOrigin == null
 			&& unit.RequiresSupport() && type.actions.Contains(UnitAction.Disband)
 			&& !unit.IsArmy() && !type.isLeader && !type.isKing && !type.isFlag && !type.isWorker && !type.isSettler
-			&& type.capacity == 0 && !unit.IsMissile() && !type.immobile
+			&& (type.capacity == 0 || (emptyTransport && unit.IsEmpty())) && !unit.IsMissile() && !type.immobile
 			&& (!type.startsGoldenAge || unit.owner.HasHadGA)
 			&& (unit.experienceLevel.baseHitPoints <= game.defaultExperienceLevel.baseHitPoints || unit.experienceLevel == extraRank);
+	}
+
+	// Two idle ferries in the same port are interchangeable only if
+	// the remaining one can carry as much and reach the same waters.
+	internal static MapUnit SurplusTransport(Player player, GameData game, HashSet<MapUnit> assigned) {
+		if (player.campaign != null || !PayrollAtRisk(player, game) || player.cities.Count > 2) return null;
+		foreach (var city in player.cities) {
+			var idle = city.location.unitsOnTile.Where(u => u.owner == player && !assigned.Contains(u)
+				&& NavalWarAI.Transport(u.unitType) && u.IsEmpty() && u.currentAI == null
+				&& !u.hasAttackedThisTurn && !(u.path?.PathLength() > 0)).ToList();
+			if (idle.Count < 2 || city.location.unitsOnTile.Any(u => u.owner == player
+					&& (u.unitType.isSettler || u.flagOrigin != null))) continue;
+			foreach (var ship in idle) {
+				if (idle.Any(u => u != ship && u.unitType == ship.unitType)
+						&& CanRetire(ship, game, emptyTransport: true))
+					return ship;
+			}
+		}
+		return null;
 	}
 
 	// After losing a beachhead, reinforcements can be marooned without
@@ -779,9 +825,18 @@ internal static class DomesticAI {
 		}
 
 		public void RollBack() {
+			orderCostShield.Clear();
 			while (changes.Count > 0)
 				Undo();
 		}
+
+		private readonly HashSet<City> orderCostShield = new();
+
+		private bool CanSpareShield(City city, int shields) =>
+			useStores && game.DifficultyIndex >= 2 && shields > 1 && !orderCostShield.Contains(city)
+			&& (city.itemBeingProduced is UnitPrototype || city.itemBeingProduced is Building b
+				&& !b.IsGreatWonder() && !b.isSmallWonder && b.spaceshipPart == null)
+			&& city.TurnsUntilProductionFinished() > 1;
 
 		public bool KeepOrder(City city, CitizenType entertainer, bool emergency) {
 			if (city.RecalculateCitizenMoods(game) != City.Mood.Unhappy)
@@ -790,15 +845,20 @@ internal static class DomesticAI {
 				return false;
 			int shields = city.CurrentProductionYield().useful;
 			int food = emergency ? FoodFloor(city) : city.FoodGrowthPerTurn();
+			bool spareShield = CanSpareShield(city, shields);
 			foreach (var resident in city.residents.Where(r => !r.isResisting && r.citizenType.Luxuries < entertainer.Luxuries)
 					.OrderBy(r => r.tileWorked == Tile.NONE ? r.citizenType.Taxes : r.tileWorked.CommerceYield(city).yield)) {
 				Assign(resident, entertainer);
-				if (city.FoodGrowthPerTurn() < food || city.CurrentProductionYield().useful < shields) {
+				int cost = shields - city.CurrentProductionYield().useful;
+				if (city.FoodGrowthPerTurn() < food
+						|| (cost > 0 && !(cost == 1 && spareShield && city.FoodGrowthPerTurn() >= 0))) {
 					Undo();
 					continue;
 				}
-				if (city.RecalculateCitizenMoods(game) != City.Mood.Unhappy)
+				if (city.RecalculateCitizenMoods(game) != City.Mood.Unhappy) {
+					if (cost > 0) orderCostShield.Add(city);
 					return true;
+				}
 			}
 			return false;
 		}
@@ -818,8 +878,7 @@ internal static class DomesticAI {
 				int shields = city.CurrentProductionYield().useful;
 				// On the last attempt, one shield is cheaper than a forced
 				// loss. Only allow it to close the entire outstanding gap.
-				bool spareShield = useStores && game.DifficultyIndex >= 2 && shields > 1
-					&& city.itemBeingProduced is UnitPrototype && city.TurnsUntilProductionFinished() > 1;
+				bool spareShield = CanSpareShield(city, shields);
 				foreach (var resident in city.residents.Where(r => !r.isResisting && r.citizenType != collector)
 						.OrderBy(r => r.tileWorked == Tile.NONE ? 0 : r.tileWorked.CommerceYield(city).yield)) {
 					int taxes = city.CurrentCommerceYield().taxes;

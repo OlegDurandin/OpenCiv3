@@ -477,6 +477,32 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void LosingTheCapitalCanTurnAFreeArmyIntoAPaidOne() {
+		var other = CityInteractions.BuildCity(PayrollCrisis(), ai, "Last town");
+		game.turn += Trade.DealDuration(game);
+		capital.AddDefaultCitizen(game);
+		capital.AddDefaultCitizen(game);
+		var field = capital.GetWorkableTiles().First();
+		var enemy = game.players.Single(p => p.isHuman);
+		game.SpawnUnit(enemy, game.unitPrototypes.Single(u => u.name == "Warrior"), field);
+		ai.tileKnowledge.activeTiles.Add(field);
+		game.SpawnUnit(ai, game.unitPrototypes.Single(u => u.name == "Spearman"), other.location);
+		game.SpawnUnit(ai, game.unitPrototypes.Single(u => u.name == "Spearman"), other.location);
+		game.gameDifficulty.UnitSupportBonusForEachSettlement = 1;
+		ai.government.freeUnits = ai.units.Count(u => u.RequiresSupport()) - 2;
+		Assert.Equal(0, ai.TotalUnitsAllowedUnitsAndSupportCostRaw().Item3);
+		int after = ai.TotalUnitsAllowedUnitsAndSupportCostRaw(ai.government, lostCity: capital).Item3;
+		Assert.Equal(8, after);
+		ai.gold = 32;
+		Assert.Equal(0, DomesticAI.SpendableGold(ai, game));
+		Assert.Equal(after, ai.gold - capital.goldOnDestruction);
+		Assert.Equal(64, DomesticAI.ArmyReserve(ai, game, after, recruits: 1));
+		Assert.Equal(2, ai.cities.Count);
+		ai.government.allUnitsFree = true;
+		Assert.Equal(32, DomesticAI.SpendableGold(ai, game));
+	}
+
+	[Fact]
 	public void BesiegedEmpireKeepsOneArmyPaymentAfterTheLargerTownFalls() {
 		var site = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any()
 			&& t.DistanceTo(capital.location) >= 5);
@@ -903,6 +929,20 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		ai.gold = 500;
 	}
 
+	[Fact]
+	public void VoluntaryRevolutionWaitsForNewlyCapturedResidents() {
+		UnlockGovernments();
+		game.gameDifficulty.AdditionalFreeUnitSupport = 2;
+		capital.lastConquestTurn = game.turn;
+		var resident = capital.residents.Single();
+		resident.isResisting = true;
+		DomesticAI.ConsiderRevolution(ai, game);
+		Assert.False(ai.government.transitionType);
+		resident.isResisting = false;
+		DomesticAI.ConsiderRevolution(ai, game);
+		Assert.True(ai.government.transitionType);
+	}
+
 	[Theory]
 	[InlineData(false, "Republic")]
 	[InlineData(true, "Monarchy")]
@@ -1128,6 +1168,26 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void PayrollCanReleaseOnlyADuplicateIdleFerryInTheSamePort() {
+		PayrollCrisis();
+		var galley = game.unitPrototypes.Single(u => u.name == "Galley");
+		var spare = game.SpawnUnit(ai, galley, capital.location);
+		Assert.Null(DomesticAI.SurplusTransport(ai, game, []));
+		var veteran = game.SpawnUnit(ai, galley, capital.location);
+		veteran.experienceLevel = game.GetExperienceLevelAfter(game.defaultExperienceLevel);
+		Assert.Same(spare, DomesticAI.SurplusTransport(ai, game, []));
+		Assert.Null(DomesticAI.SurplusTransport(ai, game, [spare]));
+		Assert.Null(DomesticAI.SurplusTransport(ai, game, [veteran]));
+		ai.gold = -5 * ai.CalculateGoldPerTurn();
+		Assert.Null(DomesticAI.SurplusTransport(ai, game, []));
+		ai.gold = 0;
+		var settler = game.SpawnUnit(ai, game.unitPrototypes.Single(u => u.name == "Settler"), capital.location);
+		Assert.Null(DomesticAI.SurplusTransport(ai, game, []));
+		settler.BoardTransport(veteran);
+		Assert.Null(DomesticAI.SurplusTransport(ai, game, []));
+	}
+
+	[Fact]
 	public void LastTownOnlyReleasesAnIsolatedVeteranGunForAnImmediateShortfall() {
 		var field = PayrollCrisis();
 		var gun = game.unitPrototypes.Single(u => u.name == "Catapult");
@@ -1250,6 +1310,33 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(0, DomesticAI.SpendableGold(ai, game));
 		ai.isHuman = true;
 		Assert.Equal(1, DomesticAI.SpendableGold(ai, game));
+	}
+
+	[Fact]
+	public void WartimeAnarchyProtectsTheFirstPaidArmyAfterAdoption() {
+		PayrollCrisis();
+		var next = ai.government;
+		var transition = game.governments.Single(g => g.transitionType);
+		game.governments.RemoveAll(g => g != next && g != transition);
+		capital.AddUnit(game.unitPrototypes.Single(u => u.name == "Warrior"), game);
+		int bill = ai.TotalUnitsAllowedUnitsAndSupportCostRaw().Item3;
+		Assert.True(bill > 0);
+		ai.government = transition;
+		ai.gold = bill * 3;
+		ai.inAnarchyUntilTurn = game.turn + 1;
+		var enemy = game.players.Single(p => p.isHuman);
+		PlayerRelationship.DeclareWar(ai, enemy, false, game.turn, 0);
+		Assert.Equal(ai.gold, DomesticAI.SpendableGold(ai, game));
+		var field = capital.GetWorkableTiles().First();
+		game.SpawnUnit(enemy, game.unitPrototypes.Single(u => u.name == "Warrior"), field);
+		ai.tileKnowledge.activeTiles.Add(field);
+		Assert.Equal(bill * 2, DomesticAI.SpendableGold(ai, game));
+		game.turn += Trade.DealDuration(game);
+		ai.inAnarchyUntilTurn = game.turn;
+		Assert.Equal(bill, DomesticAI.SpendableGold(ai, game));
+		Assert.Same(transition, ai.government);
+		next.allUnitsFree = true;
+		Assert.Equal(ai.gold, DomesticAI.SpendableGold(ai, game));
 	}
 
 	[Fact]

@@ -194,6 +194,10 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		// stops at the actual victory and records the winning condition.
 		bool full = Environment.GetEnvironmentVariable("OC3_FULL_GAME") == "1";
 		int limit = full ? game.timeOptions.turnLimit : 500;
+		var capitals = new Dictionary<Player, City>();
+		var capitalLoss = new Dictionary<Player, int>();
+		int lostCapitals = 0, exposedTurns = 0, exposedDeficits = 0, exposedDebt = 0;
+		int transitionBills = 0, transitionDeficits = 0;
 		for (int turn = 1; turn <= limit; ++turn) {
 			TurnHandling.OnEndTurn(observer);
 			observer.hasPlayedThisTurn = true;
@@ -295,6 +299,23 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			foreach (var p in players) {
 				if (p.LastSettlement is not { } payment) continue;
 				payments++;
+				// A palace relocation is not a loss. A second fall restarts the
+				// window without counting any settlement twice.
+				if (capitals.TryGetValue(p, out var previousCapital) && !p.cities.Contains(previousCapital)) {
+					lostCapitals++;
+					capitalLoss[p] = turn;
+				}
+				capitals.Remove(p);
+				if (p.cities.Find(c => c.IsCapital()) is City currentCapital) capitals[p] = currentCapital;
+				if (capitalLoss.TryGetValue(p, out int fell) && turn - fell < 10) {
+					exposedTurns++;
+					if (payment.Shortfall > 0) exposedDeficits++;
+					exposedDebt += payment.Shortfall;
+				}
+				if (payment.Government.transitionType) {
+					transitionBills++;
+					if (payment.Shortfall > 0) transitionDeficits++;
+				}
 				// Count the first ten settlements after a treaty ends the last
 				// active war. A new war or elimination cannot extend a window.
 				if (peaceStarts.TryGetValue(p, out int signed)) {
@@ -499,6 +520,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			+ $"{dirtyTurns} polluted tile turns, {cleaned} observed removals");
 		output.WriteLine($"Recovery: {peaceDeficits}/{peaceTurns} deficits in first ten peace turns, "
 			+ $"{peaceSupport} support, {peaceStalls}/{peaceResearch} stalled research turns, {peaceBeakers} beakers");
+		output.WriteLine($"Capitals: {lostCapitals} lost, {exposedDeficits}/{exposedTurns} deficits over the first ten settlements, {exposedDebt} unpaid gold");
+		output.WriteLine($"Anarchy: {transitionDeficits}/{transitionBills} deficits");
 		output.WriteLine($"Payments: {deficits}/{payments} deficits, {shortfall} unpaid gold, "
 			+ $"{luxuryRates} luxury slider steps, {paidSupport} support (all turns with cities)");
 		foreach (var (government, totals) in governments)
