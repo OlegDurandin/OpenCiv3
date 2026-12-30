@@ -198,6 +198,87 @@ public class CityTileAssignmentAITest : MapBase {
 	}
 
 	[Theory]
+	[InlineData(4, 1, true)]
+	[InlineData(6, 1, false)]
+	[InlineData(3, 0, false)]
+	public void ReserveCoversExistingDeficitAsWellAsReturningCitizen(int stores, int law, bool prepare) {
+		var (game, city, tiles) = MakeCity();
+		city.owner.isHuman = false;
+		city.lastConquestTurn = game.turn;
+		game.gameDifficulty.NumberOfCitizensBornContent = 4;
+		game.gameDifficulty.MilitaryLaw = law;
+		var guard = MakeLandUnit();
+		guard.owner = city.owner;
+		guard.unitType.attack = 1;
+		city.location.unitsOnTile.Add(guard);
+		AddWorker(city, tiles[0]);
+		AddWorker(city, tiles[1]);
+		var returning = AddWorker(city);
+		Resistance.StartResisting(returning);
+		tiles[2].overlayTerrainType.baseFoodProduction = 1;
+		city.foodStored = stores;
+		Assert.Equal(-2, city.FoodGrowthPerTurn());
+		Assert.Equal(prepare, CityTileAssignmentAI.PrepareForReturningResidents(city, game));
+		Assert.Equal(stores, city.foodStored);
+		Assert.Equal(prepare ? -1 : -2, city.FoodGrowthPerTurn());
+		if (!prepare) return;
+		city.HandleCityGrowth(game);
+		Assert.Equal(3, city.foodStored);
+		game.turn++;
+		Resistance.QuellResisters(city, game);
+		Assert.False(returning.isResisting);
+		Assert.Equal(-3, city.FoodGrowthPerTurn());
+		city.HandleCityGrowth(game);
+		Assert.Equal(0, city.foodStored);
+		Assert.Equal(3, city.residents.Count);
+	}
+
+	[Theory]
+	[InlineData(2, true)]
+	[InlineData(1, false)]
+	public void ReserveNeedsTwoTradeFieldsToKeepOrder(int trade, bool prepare) {
+		var (game, city, tiles) = MakeCity();
+		var player = city.owner;
+		player.isHuman = false;
+		player.taxRate = 9;
+		player.scienceRate = 0;
+		player.luxuryRate = 1;
+		player.government.militaryPoliceLimit = 0;
+		game.gameDifficulty.NumberOfCitizensBornContent = 2;
+		game.gameDifficulty.MilitaryLaw = 1;
+		city.lastConquestTurn = game.turn;
+		var guard = MakeLandUnit();
+		guard.owner = player;
+		guard.unitType.attack = 1;
+		city.location.unitsOnTile.Add(guard);
+		foreach (var tile in tiles.Take(3)) tile.overlayTerrainType.baseFoodProduction = 2;
+		tiles[3].overlayTerrainType.baseFoodProduction = 1;
+		foreach (var tile in tiles.Skip(2).Take(2)) tile.overlayTerrainType.baseCommerceProduction = trade;
+		AddWorker(city, tiles[0]);
+		AddWorker(city, tiles[1]);
+		AddWorker(city).citizenType = entertainer;
+		var returning = AddWorker(city);
+		Resistance.StartResisting(returning);
+		var original = city.residents.Select(r => (r.tileWorked, r.citizenType)).ToList();
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+		Assert.Equal(prepare, CityTileAssignmentAI.PrepareForReturningResidents(city, game));
+		Assert.Equal(prepare ? 1 : 0, city.FoodGrowthPerTurn());
+		Assert.True(returning.isResisting);
+		Assert.Equal(0, city.foodStored);
+		Assert.Equal((9, 0, 1), (player.taxRate, player.scienceRate, player.luxuryRate));
+		Assert.NotEqual(City.Mood.Unhappy, city.RecalculateCitizenMoods(game));
+		if (!prepare) {
+			Assert.Equal(original, city.residents.Select(r => (r.tileWorked, r.citizenType)));
+			Assert.Null(tiles[2].personWorkingTile);
+			Assert.Null(tiles[3].personWorkingTile);
+			return;
+		}
+		Assert.All(tiles.Skip(2).Take(2), t => Assert.Same(t, t.personWorkingTile.tileWorked));
+		city.HandleCityGrowth(game);
+		Assert.Equal(1, city.foodStored);
+	}
+
+	[Theory]
 	[InlineData(2, 0, 4, false, true)]
 	[InlineData(1, 1, 4, false, true)]
 	[InlineData(1, 0, 4, false, false)]
@@ -1002,6 +1083,56 @@ public class CityTileAssignmentAITest : MapBase {
 		Assert.Equal(stores, neighbor.foodStored);
 		Assert.Equal(saved ? 0 : -1, city.FoodGrowthPerTurn());
 		Assert.Equal(donorSize + (saved ? 2 : 1), tiles.Count(t => t.personWorkingTile != null));
+	}
+
+	[Theory]
+	[InlineData(6, true)]
+	[InlineData(5, false)]
+	[InlineData(6, false, true)]
+	[InlineData(6, false, false, true)]
+	[InlineData(6, false, false, false, true)]
+	public void CapturedTownCombinesTwoFieldsWhileNeighborUsesStores(int stores, bool saved,
+			bool recovering = false, bool finishing = false, bool besieged = false) {
+		var (game, city, tiles) = MakeCity();
+		var player = city.owner;
+		player.isHuman = false;
+		game.gameDifficulty.NumberOfCitizensBornContent = 4;
+		game.turn = 20;
+		city.lastConquestTurn = game.turn - 1;
+		var neighbor = new City(tiles[1], player, "Neighbor", ID.FromString("city-2"));
+		neighbor.location.cityAtTile = neighbor;
+		player.cities.Add(neighbor);
+		var common = city.GetWorkableTiles().Intersect(neighbor.GetWorkableTiles()).ToList();
+		var local = city.GetWorkableTiles().Except(common).ToList();
+		common[0].overlayTerrainType.baseFoodProduction = 1;
+		local[0].overlayTerrainType.baseFoodProduction = 1;
+		var farmer = AddWorker(neighbor, common[0]);
+		AddWorker(neighbor, common[1]);
+		neighbor.foodStored = stores;
+		if (recovering) neighbor.lastConquestTurn = game.turn - 1;
+		if (besieged) OccupyField(neighbor, common.Last(), true);
+		if (finishing) {
+			game.gameDifficulty.AiCostFactor = game.gameDifficulty.HumanCostFactor;
+			common[0].overlayTerrainType.baseShieldProduction = 3;
+			neighbor.SetItemBeingProduced(new UnitPrototype { shieldCost = 3 });
+			Assert.Equal(1, neighbor.TurnsUntilProductionFinished());
+		}
+		foreach (var tile in local.Skip(1).Take(2)) AddWorker(city, tile);
+		Assert.Equal(-2, city.FoodGrowthPerTurn());
+		Assert.Equal(-1, neighbor.FoodGrowthPerTurn());
+		Assert.Equal(saved, CityTileAssignmentAI.RescueHarvest(city, game));
+		Assert.Same(saved ? city : neighbor, common[0].personWorkingTile.city);
+		Assert.Same(saved ? city : null, local[0].personWorkingTile?.city);
+		Assert.Same(farmer, farmer.tileWorked.personWorkingTile);
+		Assert.Equal(stores, neighbor.foodStored);
+		Assert.Equal(saved ? -2 : -1, neighbor.FoodGrowthPerTurn());
+		Assert.Equal(saved ? 0 : -2, city.FoodGrowthPerTurn());
+		if (!saved) return;
+		city.HandleCityGrowth(game);
+		neighbor.HandleCityGrowth(game);
+		Assert.Equal(2, city.residents.Count);
+		Assert.Equal(2, neighbor.residents.Count);
+		Assert.Equal(stores - 2, neighbor.foodStored);
 	}
 
 	[Theory]
