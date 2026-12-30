@@ -45,7 +45,7 @@ namespace C7Engine {
 				}
 			}
 			await MaybeOfferRenewals(player, gameData);
-			if (GameData.rng.Next(100) < 10) {
+			if (GameData.rng.Next(8) == 0) {
 				await MaybeDemandTribute(player, gameData);
 			}
 			if (GameData.rng.Next(100) < 10) {
@@ -370,34 +370,27 @@ namespace C7Engine {
 			}
 		}
 
-		// Demands tribute from someone weak we don't like, at most one a turn
-		// (see Tribute).
+		// At most one demand in this turn's diplomatic phase.
 		public static async Task MaybeDemandTribute(Player us, GameData gameData) {
-			foreach (Player victim in gameData.players.ToList()) {
-				TradeOffer demand = Tribute.DemandFor(us, victim, gameData);
-				if (demand == null) {
-					continue;
-				}
-				us.playerRelationships[victim.id].lastTributeDemandTurn = gameData.turn;
-				log.Information($"{us} demands tribute from {victim}: {demand}");
+			var (victim, demand) = Tribute.ChooseDemand(gameData, us);
+			if (victim == null) return;
+			var relation = us.playerRelationships[victim.id];
+			relation.lastTributeDemandTurn = gameData.turn;
+			relation.initiativeDelay = 32;
+			log.Information($"{us} demands tribute from {victim}: {demand}");
 
-				bool pays;
-				if (victim.isHuman) {
-					new MsgTributeDemand(us, victim, demand).send();
-					MsgTributeAnswer answer = await EngineStorage.WaitForMessageToEngine<MsgTributeAnswer>();
-					pays = answer.pay;
-				} else {
-					victim.playerRelationships[us.id].attitudeMemory += Tribute.DemandResentment;
-					pays = Tribute.GivesIn(victim, us, gameData);
-				}
-
-				if (pays) {
+			if (victim.isHuman) {
+				victim.playerRelationships[us.id].attitudeMemory += Tribute.DemandResentment;
+				new MsgTributeDemand(us, victim, demand).send();
+				MsgTributeAnswer answer = await EngineStorage.WaitForMessageToEngine<MsgTributeAnswer>();
+				if (answer.pay) {
 					Tribute.Pay(gameData, us, victim, demand);
-				} else {
-					Tribute.Refused(gameData, us, victim);
+					return;
 				}
+			} else if (Tribute.TryConcede(gameData, us, victim, demand)) {
 				return;
 			}
+			Tribute.Refused(gameData, us, victim);
 		}
 
 		// Sets up the cheapest embassy we can easily afford, one a turn.

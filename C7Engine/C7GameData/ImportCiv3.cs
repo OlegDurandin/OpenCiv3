@@ -1090,6 +1090,7 @@ namespace C7GameData {
 					if (contacts[j] > 0 && savPlayers[j] != null) {
 						QueryCiv3.Sav.LEAD_LEAD relationship = savData.ReputationRelationship[i][j];
 						var relations = leader.RelationsWith(j);
+						var tribute = leader.TributeWith(j);
 						// LEAD[i][j] records what j did to i. Breaking an
 						// alliance can also cancel the deal. Count the same
 						// report only once, even if both fields are set.
@@ -1109,6 +1110,8 @@ namespace C7GameData {
 							warWearinessPoints = relations.warWeariness,
 							warDeclarationCount = relationship.WarDeclarationCount,
 							attitudeMemory = ImportedAttitude(relationship),
+							tributeCredit = Math.Max(0, tribute.credit),
+							initiativeDelay = Math.Max(0, tribute.delay),
 							warDamage = Math.Max(0, relationship.WarDamage),
 							warGrievance = Math.Max(0, relationship.WarGrievance),
 							wasSneakAttacked = relationship.WasSneakAttacked > 0,

@@ -95,6 +95,8 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 		ai.gold = 100;
 		ai.playerRelationships[human.id].attitudeMemory = 40;
 		ai.playerRelationships[human.id].giftGold = 30;
+		ai.playerRelationships[human.id].tributeCredit = 37;
+		human.playerRelationships[ai.id].initiativeDelay = 9;
 		var guard = start.unitPrototypes.First(p => p.name == "Swordsman");
 		for (int i = 0; i < 5; i++) start.SpawnUnit(ai, guard, ai.units.First().location);
 		var save = SaveGame.FromGameData(start);
@@ -118,6 +120,8 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			EngineStorage.InitializeGameDataForTests(game);
 			var leader = game.GetPlayer(ai.id);
 			var player = game.GetPlayer(human.id);
+			Assert.Equal(37, leader.playerRelationships[player.id].tributeCredit);
+			Assert.Equal(9, player.playerRelationships[leader.id].initiativeDelay);
 			int points = Attitude.Points(leader, player, game);
 			var demand = Tribute.DemandFor(leader, player, game);
 			Assert.NotNull(demand);

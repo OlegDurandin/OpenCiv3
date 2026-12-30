@@ -158,6 +158,54 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void AContactTakesPrecedenceOverResourcesAndGoldForTribute() {
+		GiveSources(sellerCapital, wine, 2);
+		KnowTech(seller, t => t.EnablesCommunicationTrading);
+		KnowTech(buyer, t => t.EnablesCommunicationTrading);
+		seller.gold = 300;
+		var demand = Tribute.BuildDemand(gameData, buyer, seller);
+		Assert.Equal(stranger, Assert.Single(demand.contacts));
+		Assert.Empty(demand.resources);
+		Assert.Null(demand.gold);
+		Tribute.Pay(gameData, buyer, seller, demand);
+		Assert.True(buyer.playerRelationships.ContainsKey(stranger.id));
+		Assert.Equal(300, seller.gold);
+	}
+
+	[Fact]
+	public void TributeCanSecureASurplusLuxuryWithoutMakingItAGift() {
+		GiveSources(sellerCapital, wine, 2);
+		Assert.False(Has(buyerCapital, wine));
+		var demand = Tribute.BuildDemand(gameData, buyer, seller);
+		Assert.Equal(wine, Assert.Single(demand.resources));
+		Assert.Empty(demand.techs);
+		Assert.Null(demand.gold);
+		Tribute.Pay(gameData, buyer, seller, demand);
+		Assert.True(Has(buyerCapital, wine));
+		Assert.Equal(0, buyer.playerRelationships[seller.id].giftGold);
+		Assert.False(Tribute.CanDemand(gameData, buyer, seller));
+	}
+
+	[Fact]
+	public void AMapAndGoldDemandMustRemainPayableAsAWhole() {
+		KnowTech(seller, t => t.EnablesMapTrading);
+		buyer.knownTechs.UnionWith(seller.knownTechs);
+		gameData.UpdateTileOwners();
+		seller.tileKnowledge.AddTileToKnown(sellerCapital.location, true);
+		seller.gold = 100;
+		var demand = Tribute.BuildDemand(gameData, buyer, seller);
+		Assert.True(demand.territoryMap);
+		Assert.False(demand.worldMap);
+		int price = Trade.MapValue(gameData, seller, buyer, true);
+		int gap = 20 - price;
+		Assert.Equal(gap + (100 - gap) / 20, demand.gold);
+		// The information has already reached the buyer through another deal.
+		buyer.ExecuteDeal(gameData, seller, new() { territoryMap = true }, new());
+		Tribute.Pay(gameData, buyer, seller, demand);
+		Assert.Equal(100, seller.gold);
+	}
+
+	[Fact]
 	public void ASurplusLuxuryIsForSale() {
 		GiveSources(sellerCapital, wine, 2);
 

@@ -117,7 +117,7 @@ namespace QueryCiv3.Sav {
 
 		// Length gap: there are 32 LEAD_LEAD structs here in Sav files
 
-		private fixed byte UnknownBuffer7[128];
+		private fixed int InitiativeDelay[32];
 
 		public fixed int RefuseContactForTurns[32];
 
@@ -129,7 +129,12 @@ namespace QueryCiv3.Sav {
 			return result;
 		}
 
-		private fixed byte UnknownBuffer8[128];
+		private fixed int TributeCredit[32];
+
+		public (int credit, int delay) TributeWith(int other) {
+			if ((uint)other >= 32) throw new ArgumentOutOfRangeException(nameof(other));
+			return (TributeCredit[other], InitiativeDelay[other]);
+		}
 		private fixed int WarWearinessPoints[32];
 
 		private fixed bool WarStatus[32];

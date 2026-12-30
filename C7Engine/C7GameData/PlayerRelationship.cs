@@ -99,6 +99,11 @@ public class PlayerRelationship {
 	// Whether p1 has an embassy in p2's capital (see Treaties).
 	public bool hasEmbassy = false;
 
+	// LEAD +0xc30 and +0xb30, indexed by the other leader. The credit is
+	// what p1 is prepared to concede to p2. A zero is a real refusal.
+	public int tributeCredit;
+	public int initiativeDelay;
+
 	// The last turn p1 demanded tribute from p2, or -1 (see Tribute).
 	public int lastTributeDemandTurn = -1;
 

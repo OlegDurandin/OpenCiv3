@@ -46,6 +46,9 @@ public partial class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixt
 				var record = raw.ReputationRelationship[i][j];
 				Assert.Equal(record.WarDamage, relation.warDamage);
 				Assert.Equal(record.WarGrievance, relation.warGrievance);
+				var tribute = raw.Lead[i].TributeWith(j);
+				Assert.Equal(tribute.credit, relation.tributeCredit);
+				Assert.Equal(tribute.delay, relation.initiativeDelay);
 				Assert.Equal(record.PassageAbuse, relation.passageAbuseCount);
 				Assert.Equal(record.BrokenAlliance, relation.brokenAllianceCount);
 				Assert.Equal(record.Gift, relation.giftGold);

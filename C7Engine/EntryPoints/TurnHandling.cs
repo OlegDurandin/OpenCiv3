@@ -121,6 +121,7 @@ namespace C7Engine {
 				foreach (Player player in gameData.players)
 					player.UpdateHistory(gameData, powers);
 
+				Tribute.UpdateCredits(gameData);
 				CultureFlip.CheckAllCities(gameData);
 				Airfields.DoTurn(gameData);
 				Colonies.DoTurn(gameData);

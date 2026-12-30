@@ -791,11 +791,9 @@ public partial class Game {
 	}
 
 	private void EmitTributeDemand(MsgTributeDemand msg) {
-		List<string> items = new();
-		if (msg.demand.gold.HasValue) {
-			items.Add(TrFormat("{0} gold", msg.demand.gold.Value));
-		}
-		items.AddRange(msg.demand.techs.Select(t => TrName(t.Name)));
+		var items = LeaderLines.Items(msg.demand);
+		if (msg.demand.resources.Count > 0)
+			items.Add(TrPlural("{0} turn", "{0} turns", Trade.DealDuration(EngineStorage.gameData)));
 
 		GameData gameData = EngineStorage.gameData;
 		Player human = gameData.players.Find(p => p.id == controller.id);

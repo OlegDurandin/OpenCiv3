@@ -68,14 +68,19 @@ public class TributeTest {
 		Assert.NotNull(Tribute.DemandFor(bully, victim, gameData));
 	}
 
-	[Fact]
-	public void WithoutATechToTakeTheyAskForGold() {
-		victim.gold = 300;
-
-		Assert.Equal(100, Tribute.DemandFor(bully, victim, gameData).gold);
-
-		victim.gold = 30;
-		Assert.Null(Tribute.DemandFor(bully, victim, gameData));
+	[Theory]
+	[InlineData(0, null)]
+	[InlineData(1, 1)]
+	[InlineData(19, 19)]
+	[InlineData(20, 20)]
+	[InlineData(39, 20)]
+	[InlineData(40, 21)]
+	[InlineData(300, 34)]
+	[InlineData(1620, 100)]
+	[InlineData(int.MaxValue, 100)]
+	public void GoldFillsTheGapAndAddsOneTwentiethOfTheRest(int treasury, int? expected) {
+		victim.gold = treasury;
+		Assert.Equal(expected, Tribute.DemandFor(bully, victim, gameData)?.gold);
 	}
 
 	[Fact]
@@ -110,6 +115,9 @@ public class TributeTest {
 
 		Tribute.Pay(gameData, bully, victim, new TradeOffer() { gold = 150, techs = { bronze } });
 
+		Assert.DoesNotContain(bronze.id, bully.knownTechs);
+		Assert.Equal(100, victim.gold);
+		Tribute.Pay(gameData, bully, victim, new TradeOffer() { gold = 100, techs = { bronze } });
 		Assert.Contains(bronze.id, bully.knownTechs);
 		Assert.Equal(100, bully.gold);
 		Assert.Equal(0, victim.gold);
@@ -163,9 +171,11 @@ public class TributeTest {
 	}
 
 	[Fact]
-	public void AnAIGivesInOnlyToTheMuchStronger() {
+	public void AnAIOnlyGivesInBelowItsRemainingCredit() {
 		bully.gold = 100;
 		bully.government.warWeariness = 2;
+		bully.playerRelationships[victim.id].tributeCredit = 50;
+		victim.playerRelationships[bully.id].tributeCredit = 51;
 		TradeOffer demand = new() { gold = 50 };
 
 		Assert.False(Tribute.DemandFromAI(gameData, victim, bully, demand));
@@ -176,6 +186,8 @@ public class TributeTest {
 		Assert.True(Tribute.DemandFromAI(gameData, bully, victim, new TradeOffer() { gold = 50 }));
 		Assert.Equal(50, victim.gold);
 		Assert.Equal(150, bully.gold);
+		Assert.Equal(1, victim.playerRelationships[bully.id].tributeCredit);
+		Assert.Equal(50, bully.playerRelationships[victim.id].tributeCredit);
 	}
 
 	[Fact]
@@ -183,9 +195,11 @@ public class TributeTest {
 		victim.gold = 300;
 		TradeOffer demand = new() { gold = 100 };
 		var target = victim.playerRelationships[bully.id];
+		target.tributeCredit = 130;
 		Assert.True(Tribute.DemandFromAI(gameData, bully, victim, demand));
 		Assert.Equal(0, bully.playerRelationships[victim.id].giftGold);
-		Assert.Equal(5, bully.playerRelationships[victim.id].attitudeMemory);
+		Assert.Equal(4, bully.playerRelationships[victim.id].attitudeMemory);
+		Assert.Equal(30, target.tributeCredit);
 		Assert.False(Tribute.DemandFromAI(gameData, bully, victim, demand));
 		Assert.Equal(200, victim.gold);
 		Assert.Equal(Tribute.DemandResentment, target.attitudeMemory);
@@ -244,11 +258,111 @@ public class TributeTest {
 	public async Task AnAIPicksOnAWeakerAI() {
 		victim.gold = 300;
 
+		victim.playerRelationships[bully.id].tributeCredit = 35;
 		await PlayerAI.MaybeDemandTribute(bully, gameData);
 
 		Assert.Equal(gameData.turn, bully.playerRelationships[victim.id].lastTributeDemandTurn);
-		// The victim is much weaker and doesn't hate the bully: it pays.
-		Assert.Equal(200, victim.gold);
-		Assert.Equal(100, bully.gold);
+		Assert.Equal(266, victim.gold);
+		Assert.Equal(34, bully.gold);
+		Assert.Equal(1, victim.playerRelationships[bully.id].tributeCredit);
+		Assert.Equal(32, bully.playerRelationships[victim.id].initiativeDelay);
+	}
+
+	[Fact]
+	public void TechnologyCostsCreditAndRefusingDoesNotSpendIt() {
+		victim.knownTechs.Add(bronze.id);
+		var report = victim.playerRelationships[bully.id];
+		var demand = new TradeOffer { techs = { bronze } };
+		int price = demand.GoldEquivalentFor(gameData, bully, victim);
+		report.tributeCredit = price;
+		Assert.False(Tribute.TryConcede(gameData, bully, victim, demand));
+		Assert.Equal(price, report.tributeCredit);
+		Assert.DoesNotContain(bronze.id, bully.knownTechs);
+		report.tributeCredit++;
+		Assert.True(Tribute.TryConcede(gameData, bully, victim, demand));
+		Assert.Contains(bronze.id, bully.knownTechs);
+		Assert.Equal(1, report.tributeCredit);
+	}
+
+	[Fact]
+	public void CreditAccumulatesOnSharedLandAndHalvesAfterLossOfContactByLand() {
+		gameData.history = new() {
+			[bully.id.ToString()] = [new() { Power = 40 }],
+			[victim.id.ToString()] = [new() { Power = 10 }]
+		};
+		bully.cities.Add(new City(new Tile(ID.None("tile")) { continent = 1 }, bully, "A", ID.None("city")));
+		victim.cities.Add(new City(new Tile(ID.None("tile")) { continent = 1 }, victim, "B", ID.None("city")));
+		var report = victim.playerRelationships[bully.id];
+		report.initiativeDelay = 32;
+		report.tributeCredit = 9;
+		Tribute.UpdateCredits(gameData);
+		Assert.Equal(10, report.tributeCredit);
+		Assert.Equal(31, report.initiativeDelay);
+		Tribute.UpdateCredits(gameData);
+		Assert.Equal(10, report.tributeCredit);
+		bully.playerRelationships[victim.id].warDamage = 1;
+		Tribute.UpdateCredits(gameData);
+		Assert.Equal(5, report.tributeCredit);
+		report.warDamage = 1;
+		victim.cities[0].location.continent = 2;
+		Tribute.UpdateCredits(gameData);
+		Assert.Equal(2, report.tributeCredit);
+	}
+
+	[Fact]
+	public void DeclinesToThreatenAfterHigherLossesOrWhileWaiting() {
+		victim.gold = 50;
+		var from = bully.playerRelationships[victim.id];
+		from.initiativeDelay = 1;
+		Assert.Null(Tribute.DemandFor(bully, victim, gameData));
+		from.initiativeDelay = 0;
+		from.warDamage = 1;
+		Assert.Null(Tribute.DemandFor(bully, victim, gameData));
+		victim.playerRelationships[bully.id].warDamage = 1;
+		Assert.NotNull(Tribute.DemandFor(bully, victim, gameData));
+	}
+
+	[Fact]
+	public void AHumanGetsASeparateChanceAfterAnEarlierAiSlot() {
+		var human = MakePlayer("human", 3);
+		human.isHuman = true;
+		gameData.players.Add(human);
+		bully.EnsureRelationshipExists(human);
+		bully.civilization.aggression = 2;
+		human.gold = victim.gold = 40;
+		Assert.NotNull(Tribute.DemandFor(bully, victim, gameData));
+		var chosen = Tribute.ChooseDemand(gameData, bully);
+		Assert.Same(human, chosen.victim);
+		Assert.Equal(21, chosen.demand.gold);
+		Assert.Equal(-1, bully.playerRelationships[human.id].lastTributeDemandTurn);
+		bully.playerRelationships[human.id].initiativeDelay = 1;
+		Assert.Same(victim, Tribute.ChooseDemand(gameData, bully).victim);
+	}
+
+	[Fact]
+	public void TargetRankIsComparedWithTwiceTheOpponentsRank() {
+		var third = MakePlayer("third", 3);
+		gameData.players.Add(third);
+		victim.isHuman = true;
+		victim.gold = 75;
+		gameData.history = new() {
+			[bully.id.ToString()] = [new() { Power = 1 }],
+			[victim.id.ToString()] = [new() { Power = 50 }],
+			[third.id.ToString()] = [new() { Power = 10 }]
+		};
+		Assert.Null(Tribute.DemandFor(bully, victim, gameData));
+		third.defeated = true;
+		Assert.NotNull(Tribute.DemandFor(bully, victim, gameData));
+	}
+
+	[Fact]
+	public void AnEnragedLeaderRefusesEvenWhenCreditRemains() {
+		var report = victim.playerRelationships[bully.id];
+		report.attitudeMemory = 10;
+		report.tributeCredit = 100;
+		victim.gold = 5;
+		Assert.False(Tribute.TryConcede(gameData, bully, victim, new() { gold = 1 }));
+		Assert.Equal(100, report.tributeCredit);
+		Assert.Equal(5, victim.gold);
 	}
 }
