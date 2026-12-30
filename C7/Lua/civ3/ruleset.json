@@ -1115,6 +1115,7 @@
         "Terraform-1",
         "Terraform-2",
         "Terraform-8",
+        "Terraform-6",
         "Terraform-7",
         "Terraform-9",
         "Terraform-13",
@@ -13324,7 +13325,7 @@
     "cityConquestVictoryPoints": 100,
     "victoryLocationPoints": 25,
     "eruptionPeriod": 5000,
-    "meltdownChancePercent": 50,
+    "meltdownChancePercent": 10,
     "upgradeCost": 3,
     "culturalOpinions": [
       {
@@ -14754,6 +14755,12 @@
       "civilopediaEntry": "TFRM_Plant_Forest",
       "turnsToComplete": 18,
       "requiredTech": "tech-24",
+      "validators": [
+        "terraforms.validators.plant_forest"
+      ],
+      "effects": [
+        "terraforms.effects.plant_forest"
+      ],
       "aiScore": "terraforms.ai_score.default",
       "animation": "plant",
       "uiAction": "unit_plant_forest",

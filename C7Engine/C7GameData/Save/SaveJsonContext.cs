@@ -86,6 +86,7 @@ internal partial class SaveJsonContext : JsonSerializerContext {
 		Add<MapUnit.Intent>();
 		Add<MapUnit.SentryMode>();
 		Add<Player.MilitaryStrength>();
+		Add<Negotiation.Response>();
 		Add<ResourceCategory>();
 		Add<ProducibleType>();
 		Add<SaveBuilding.Flag>();

@@ -38,6 +38,9 @@ xcodebuild -project "$out/OpenCiv3.xcodeproj" -scheme OpenCiv3 -configuration De
     CODE_SIGNING_ALLOWED=NO build
 app="$base/build/Build/Products/Debug-iphoneos/OpenCiv3.app"
 test -f "$app/Lua/civ3/ruleset.json"
+# Compare the packaged rules and behaviors with this checkout. A reused
+# Xcode build directory can otherwise conceal a stale resource.
+diff -qr -x '.*' -x '*.import' -x '*.uid' C7/Lua "$app/Lua"
 test -d "$app/Assets/Art"
 test -f "$app/Frameworks/C7.framework/C7"
 # A validly signed app can still be rejected by UIKit before Godot starts.

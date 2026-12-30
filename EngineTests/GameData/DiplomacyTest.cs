@@ -33,7 +33,7 @@ public class DiplomacyTest {
 		return new Player() {
 			id = ID.FromString($"Player-{number}"),
 			civilization = new Civilization(name),
-			government = new Government() { name = name },
+			government = new Government() { name = "Despotism" },
 		};
 	}
 
@@ -99,7 +99,7 @@ public class DiplomacyTest {
 	public void TheLeadersFavoriteGovernmentWinsItsFriendship() {
 		us.government.name = "Republic";
 		them.government.name = "Republic";
-		Assert.Equal(-1, Points(us, them));
+		Assert.Equal(0, Points(us, them));
 
 		us.civilization.favoriteGovernment = "Republic";
 		Assert.Equal(-5, Points(us, them));
@@ -108,9 +108,10 @@ public class DiplomacyTest {
 	[Fact]
 	public void TheLeadersShunnedGovernmentIsResented() {
 		them.government.name = "Communism";
+		Assert.Equal(1, Points(us, them));
 		us.civilization.shunnedGovernment = "Communism";
 
-		Assert.Equal(4, Points(us, them));
+		Assert.Equal(5, Points(us, them));
 	}
 
 	[Fact]
@@ -122,16 +123,16 @@ public class DiplomacyTest {
 	}
 
 	[Fact]
-	public void BeingDeclaredWarOnIsRememberedAndRepeatsCostMore() {
+	public void EachDeclarationCostsFourInAdditionToTheCurrentWar() {
 		them.DeclareWarOn(us, gameData.turn);
-		Assert.Equal(4, Points(us, them));
+		Assert.Equal(4 + 5, Points(us, them));
 		Assert.Equal(1, Points(bystander, them));
 
 		PlayerRelationship.SignPeaceAfterWar(us, them, gameData);
 		gameData.turn = 50;
 		them.DeclareWarOn(us, gameData.turn);
 
-		Assert.Equal(4 + 8, Points(us, them));
+		Assert.Equal(4 + 4 + 5, Points(us, them));
 		Assert.Equal(2, Points(bystander, them));
 	}
 
@@ -144,7 +145,7 @@ public class DiplomacyTest {
 
 		them.DeclareWarOn(us, gameData.turn);
 
-		Assert.Equal(4 + 8 + 4, Points(us, them));
+		Assert.Equal(4 + 4 + 5 + 4, Points(us, them));
 		// Two war declarations, and one broken treaty.
 		Assert.Equal(2 + 1, Points(bystander, them));
 	}
@@ -221,18 +222,46 @@ public class DiplomacyTest {
 
 		Assert.Equal(2, Relationship(us, them).unitsLostThisWar);
 		Assert.Equal(1, Relationship(us, them).citiesLostThisWar);
-		Assert.Equal(2 + 3, Points(us, them));
-
-		// Nothing is forgotten while the war goes on.
+		Assert.Equal(5 + 2 + 2, Points(us, them));
 		Attitude.DoTurn(us);
-		Assert.Equal(5, Points(us, them));
+		Assert.Equal(9, Points(us, them));
 
 		PlayerRelationship.SignPeaceAfterWar(us, them, gameData);
+		Assert.Equal(1 + 2, Points(us, them));
 		Attitude.DoTurn(us);
-		Assert.Equal(4, Points(us, them));
-		for (int turn = 0; turn < 4; ++turn) {
-			Attitude.DoTurn(us);
-		}
+		Assert.Equal(2, Points(us, them));
+		Attitude.DoTurn(us);
+		Assert.Equal(1, Points(us, them));
+	}
+
+	[Theory]
+	[InlineData(60, 60, 6)]
+	[InlineData(140, 140, 14)]
+	[InlineData(100, 62, 8)]
+	public void OuterBandsScaleWithTheMap(int width, int height, int limit) {
+		gameData.map = new() { numTilesWide = width, numTilesTall = height };
+		var report = Relationship(us, them);
+		report.attitudeMemory = limit;
+		Assert.Equal(Attitude.Band.Annoyed, Attitude.Of(us, them, gameData));
+		report.attitudeMemory++;
+		Assert.Equal(Attitude.Band.Furious, Attitude.Of(us, them, gameData));
+		report.attitudeMemory = -limit;
+		Assert.Equal(Attitude.Band.Polite, Attitude.Of(us, them, gameData));
+		report.attitudeMemory--;
+		Assert.Equal(Attitude.Band.Gracious, Attitude.Of(us, them, gameData));
+		report.attitudeMemory = 1000;
+		Assert.Equal((width + height) / 2, Points(us, them));
+	}
+
+	[Fact]
+	public void AStrongerRivalGetsHalfTheGoodwillAndAnEnemyGetsNone() {
+		gameData.history = new() {
+			[us.id.ToString()] = [new() { Power = 10 }],
+			[them.id.ToString()] = [new() { Power = 11 }]
+		};
+		Relationship(us, them).attitudeMemory = -17;
+		Assert.Equal(-8, Points(us, them));
+		DeclareWar(them, us);
 		Assert.Equal(0, Points(us, them));
 	}
 
@@ -369,11 +398,50 @@ public class DiplomacyTest {
 
 	[Fact]
 	public void RefusalWindowStartsOnTheActualTurnOfTheDeclaration() {
-		PlayerRelationship.DeclareWar(them, us, false, 100, 110);
-		Assert.False(them.WillAcceptCommunicationFrom(us, 104));
-		Assert.True(them.WillAcceptCommunicationFrom(us, 105));
-		Assert.False(us.WillAcceptCommunicationFrom(them, 109));
-		Assert.True(us.WillAcceptCommunicationFrom(them, 110));
+		them.DeclareWarOn(us, 100);
+		Assert.False(them.WillAcceptCommunicationFrom(us, 107));
+		Assert.True(them.WillAcceptCommunicationFrom(us, 108));
+		Assert.False(us.WillAcceptCommunicationFrom(them, 107));
+		Assert.True(us.WillAcceptCommunicationFrom(them, 108));
+	}
+
+	[Fact]
+	public void DeclarationsInEitherDirectionExtendTheTimerInPairsWithoutRolling() {
+		var before = gameData.RandomState;
+		foreach (var (a, b, turns) in new[] { (us, them, 8), (them, us, 8), (them, us, 16), (us, them, 16) }) {
+			a.DeclareWarOn(b, gameData.turn);
+			Assert.Equal(gameData.turn + turns, Relationship(a, b).refuseContactUntilTurn);
+			Assert.Equal(gameData.turn + turns, Relationship(b, a).refuseContactUntilTurn);
+			Assert.Equal(before, gameData.RandomState);
+			gameData.turn += 20;
+			PlayerRelationship.SignPeaceAfterWar(a, b, gameData);
+			Assert.True(a.WillAcceptCommunicationFrom(b, gameData.turn));
+			Assert.Equal(gameData.turn + 8, Relationship(a, b).refuseContactUntilTurn);
+			gameData.turn += 20;
+		}
+	}
+
+	[Fact]
+	public void LosingLeadersCanReceiveAnEnvoyBeforeTheyCanSendOne() {
+		us.isHuman = true;
+		us.DeclareWarOn(them, gameData.turn);
+		Assert.True(us.WillAcceptCommunicationFrom(them, gameData.turn));
+		Relationship(them, us).warDamage = 9;
+		Relationship(us, them).warDamage = 5;
+		Assert.False(them.WillAcceptCommunicationFrom(us, 3));
+		Assert.True(them.WillAcceptCommunicationFrom(us, 4));
+		gameData.turn = 4;
+		Assert.False(PeaceTalks.MayPropose(them, us, gameData));
+		Attitude.OnUnitKilled(us, them);
+		Assert.False(them.WillAcceptCommunicationFrom(us, 4));
+		Assert.True(them.WillAcceptCommunicationFrom(us, 5));
+		var peace = new TradeOffer { partOfPeaceTreaty = true };
+		Assert.Null(Negotiation.RequiredMargin(gameData, them, us, peace, peace));
+		gameData.turn = 8;
+		Assert.True(PeaceTalks.MayPropose(them, us, gameData));
+		PlayerRelationship.SignPeaceAfterWar(us, them, gameData);
+		Assert.Equal(4, Relationship(them, us).warDamage);
+		Assert.Equal(3, Relationship(us, them).warDamage);
 	}
 
 	[Fact]

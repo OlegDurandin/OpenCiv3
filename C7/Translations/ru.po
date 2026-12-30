@@ -2235,6 +2235,9 @@ msgstr "По очкам"
 msgid "Time Limits"
 msgstr "Лимит времени"
 
+msgid "Retirement"
+msgstr "Отставка"
+
 msgid "Eliminate all rivals"
 msgstr "Уничтожить всех соперников"
 
@@ -3082,11 +3085,14 @@ msgid "Our {0} shot down an enemy {1}."
 msgstr "Наш юнит «{0}» сбил вражеский «{1}»."
 
 #. Missiles and nuclear weapons, C7Engine/C7GameData/NuclearStrike.cs
-msgid "Our {0} was shot down by the missile defense of {1}."
-msgstr "Наш юнит «{0}» сбит противоракетной обороной города {1}."
+msgid "The {0} intercepted our {1}."
+msgstr "{0} перехватили нашу ракету «{1}»."
 
-msgid "Our missile defense shot down an enemy {0} over {1}."
-msgstr "Наша противоракетная оборона сбила вражеский «{0}» над городом {1}."
+msgid "Our missile defense intercepted an enemy {0}."
+msgstr "Наша ПРО перехватила вражескую ракету «{0}»."
+
+msgid "The {0} intercepted a nuclear missile headed our way."
+msgstr "{0} перехватили ядерную ракету, летевшую в нашу сторону."
 
 msgid "Our nuclear strike has hit its target."
 msgstr "Наш ядерный удар достиг цели."
@@ -5217,3 +5223,109 @@ msgstr "Стоп автомату рядом с другом"
 
 msgid "Stop automation near enemies"
 msgstr "Стоп автомату рядом с врагом"
+
+# iPad save, load and scenario picker
+msgid "Scenarios"
+msgstr "Сценарии"
+
+msgid "Campaigns"
+msgstr "Кампании"
+
+msgid "Intro scenarios"
+msgstr "Вводные"
+
+msgid "Other scenarios"
+msgstr "Другие сценарии"
+
+msgid "Manual saves"
+msgstr "Мои сохранения"
+
+msgid "Autosaves"
+msgstr "Автосохранения"
+
+msgid "Suspended game"
+msgstr "Прерванная партия"
+
+msgid "Set up scenario"
+msgstr "Настроить сценарий"
+
+msgid "Load save"
+msgstr "Загрузить"
+
+msgid "Save name"
+msgstr "Название сохранения"
+
+msgid "Suggest name"
+msgstr "Предложить имя"
+
+msgid "Save"
+msgstr "Сохранить"
+
+msgid "Clear"
+msgstr "Очистить"
+
+msgid "No matches in this tab."
+msgstr "На этой вкладке ничего не найдено."
+
+msgid "No scenarios here. Add BIQ files to Civ3/Conquests/Scenarios."
+msgstr "Здесь пока нет сценариев. Добавьте файлы BIQ в Civ3/Conquests/Scenarios."
+
+msgid "Your first save will appear here."
+msgstr "Здесь появится ваше первое сохранение."
+
+msgid "No saves in this tab."
+msgstr "На этой вкладке пока нет сохранений."
+
+msgid "Enter a valid save name without folder separators."
+msgstr "Введите допустимое название без пути к папке."
+
+msgid "Use this name or tap a save below to replace it."
+msgstr "Можно изменить название или выбрать сохранение из списка для замены."
+
+msgid "You will be asked before replacing this save."
+msgstr "Для замены этого сохранения потребуется подтверждение."
+
+msgid "Replace this save?"
+msgstr "Заменить это сохранение?"
+
+msgid "Replace save"
+msgstr "Заменить"
+
+msgid "Could not read the folder."
+msgstr "Не удалось прочитать папку."
+
+msgid "Could not save the game. Check the name and available space."
+msgstr "Не удалось сохранить игру. Проверьте название и наличие свободного места."
+
+msgid "Mesopotamia"
+msgstr "Месопотамия"
+
+msgid "Rise of Rome"
+msgstr "Возвышение Рима"
+
+msgid "Fall of Rome"
+msgstr "Падение Рима"
+
+msgid "Mesoamerica"
+msgstr "Мезоамерика"
+
+msgid "Age of Discovery"
+msgstr "Эпоха великих географических открытий"
+
+msgid "Sengoku - Sword of the Shogun"
+msgstr "Сэнгоку — Меч сёгуна"
+
+msgid "Napoleonic Europe"
+msgstr "Наполеоновская Европа"
+
+msgid "WWII in the Pacific"
+msgstr "Вторая мировая война на Тихом океане"
+
+msgid "Ancient Treasures"
+msgstr "Древние сокровища"
+
+msgid "The Three Sisters"
+msgstr "Три сестры"
+
+msgid "New Alliances"
+msgstr "Новые союзы"

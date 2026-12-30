@@ -159,12 +159,12 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		game.gameDifficulty.UnitSupportBonusForEachSettlement = 2;
 		game.rules.AiCorruptionDifficulty = null;
 		ai.corruptionDifficultyIndex = null;
-		Assert.Equal(20f, ai.GetAdjustedOptimalCityNumber(game));
+		Assert.Equal(21, ai.GetAdjustedOptimalCityNumber(game));
 		var support = ai.TotalUnitsAllowedUnitsAndSupportCostRaw();
 		int index = game.difficulties.Count;
 		game.difficulties.Add(new Difficulty { PercentageOfOptimalCities = 90, CorruptionPercentage = 50 });
 		game.rules.AiCorruptionDifficulty = index;
-		Assert.Equal(18f, ai.GetAdjustedOptimalCityNumber(game));
+		Assert.Equal(18, ai.GetAdjustedOptimalCityNumber(game));
 		Assert.Same(game.gameDifficulty, game.players.First(p => p.isHuman).PersonalDifficulty(game));
 
 		ai.corruptionDifficultyIndex = index;
@@ -172,13 +172,14 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(game.luaBehaviorEngine);
 		EngineStorage.InitializeGameDataForTests(loaded);
 		Player rival = loaded.GetPlayer(ai.id);
-		Assert.Equal(18f, rival.GetAdjustedOptimalCityNumber(loaded));
+		Assert.Equal(18, rival.GetAdjustedOptimalCityNumber(loaded));
 		rival.DoCorruptionCalculations(loaded);
 		City city = rival.cities.Single();
 		city.rankIndex = 9;
 		city.capital = false; // a capital loses nothing
 		city.CalculateCorruption(loaded);
-		Assert.Equal(.125f, city.corruption, 5);
+		float maximum = (loaded.map.numTilesWide + loaded.map.numTilesTall) / 4;
+		Assert.Equal(.125f + 1 / maximum, city.corruption, 5);
 		Assert.Equal(support, rival.TotalUnitsAllowedUnitsAndSupportCostRaw());
 		rival.corruptionDifficultyIndex = -1;
 		Assert.Same(loaded.gameDifficulty, rival.PersonalDifficulty(loaded));
@@ -387,7 +388,9 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	[InlineData(9, 0, true, true)]
 	[InlineData(10, 0, false, true)]
 	[InlineData(0, 1, false, true)]
-	public void RecoveryScienceBuysOnlyOneAffordableTurn(int elapsed, int reserve, bool funded, bool revolution = false) {
+	[InlineData(10, 0, true, false, 2)]
+	[InlineData(10, 1, false, false, 2)]
+	public void ResearchCanBuyOneTurnWhileProtectingReserves(int elapsed, int reserve, bool funded, bool revolution = false, int treasury = 1) {
 		var enemy = game.players.Single(p => p.isHuman);
 		StartWar();
 		if (revolution)
@@ -397,7 +400,7 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		game.turn += elapsed;
 		ai.government.allUnitsFree = true;
 		ai.SetCurrentlyResearchedTech(game.techs.First().id);
-		ai.gold = 1;
+		ai.gold = treasury;
 		ai.taxRate = 10;
 		ai.scienceRate = ai.luxuryRate = 0;
 		int payment = ai.CalculateGoldPerTurn();
@@ -407,9 +410,9 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		DomesticAI.SetResearchBudget(ai, game, reserve);
 		Assert.Equal(funded, ai.AggregateFlows().beakers > 0);
 		Assert.Equal(10, ai.taxRate + ai.scienceRate + ai.luxuryRate);
-		Assert.Equal(1, ai.gold);
+		Assert.Equal(treasury, ai.gold);
 		Player.SettleAllBudgets(game);
-		Assert.Equal(funded ? 0 : 1, ai.gold);
+		Assert.Equal(treasury - (funded ? 1 : 0), ai.gold);
 		Assert.Equal(0, ai.LastSettlement.Value.Shortfall);
 		DomesticAI.SetResearchBudget(ai, game, reserve);
 		Assert.Equal(0, ai.scienceRate);
@@ -583,6 +586,33 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.True(ChooseProducible.Score(capital, ai, library) < ChooseProducible.Score(capital, ai, market));
 		Assert.Equal((0, 0, capital.CurrentProductionYield().useful), capital.ExtraOutput(factory));
 		Assert.Equal(buildings, capital.constructed_buildings.Count);
+	}
+
+	[Theory]
+	[InlineData(100, true)]
+	[InlineData(1, false)]
+	public void EmergencyCollectorMustImproveNetRevenueAfterWealthConversion(int ratio, bool paid) {
+		ai.government.allUnitsFree = true;
+		ai.taxRate = 10;
+		ai.gold = ai.luxuryRate = ai.scienceRate = 0;
+		game.rules.ShieldCostPerGold = ratio;
+		capital.SetItemBeingProduced(game.Inflows.First());
+		var worker = capital.residents.Single();
+		var field = worker.tileWorked;
+		Assert.NotSame(Tile.NONE, field);
+		field.overlayTerrainType.baseShieldProduction = 2;
+		capital.AddBuilding(new Building(new SaveBuilding { name = "Factory", productionBonus = 5 }, game));
+		var collector = new CitizenType { Taxes = 6 };
+		game.citizenTypes.Add(collector);
+		capital.AddBuilding(new Building(new SaveBuilding {
+			name = "Upkeep", maintenanceCost = ai.CalculateGoldPerTurn() + 1
+		}, game));
+		Assert.Equal(-1, ai.CalculateGoldPerTurn());
+
+		DomesticAI.SetResearchBudget(ai, game, 0);
+		Assert.Equal(paid, ai.CalculateGoldPerTurn() >= 0);
+		Assert.Same(paid ? Tile.NONE : field, worker.tileWorked);
+		Assert.Same(paid ? null : worker, field.personWorkingTile);
 	}
 
 	[Fact]
@@ -1037,8 +1067,8 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(280, ai.gold);
 		Assert.DoesNotContain(tech.id, ai.knownTechs);
 
-		// The trading pass can value the same advance differently for each side.
-		ai.gold += System.Math.Max(game.TechCostFor(tech, ai), game.TechCostFor(tech, seller)) + 1;
+		// The reserve remains untouched once the actual asking price is available.
+		ai.gold += Trade.TechnologyValue(game, tech, ai);
 		await PlayerAI.AttemptTrading(initiator);
 		Assert.Contains(tech.id, ai.knownTechs);
 		Assert.True(ai.gold >= 280);
@@ -1112,6 +1142,34 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 				.All(n => !Tile.IsTileValid(n) || (!n.HasCity() && !n.unitsOnTile.Any())));
 		island.continent = capital.location.continent + 1;
 		return island;
+	}
+
+	[Theory]
+	[InlineData(1, 1, true)]
+	[InlineData(1, 2, false)]
+	[InlineData(3, 3, false)]
+	public void PreemptiveTaxesMustCloseTheRecurringGapWithoutLosingFood(int loss, int treasury, bool switched) {
+		PayrollCrisis();
+		ai.gold = treasury;
+		ai.government.unitCost = 1;
+		capital.AddUnit(game.unitPrototypes.First(p => p.name == "Warrior"), game);
+		Assert.True(ai.AggregateFlows().unitSupport > 0);
+		var entertainer = new CitizenType { Luxuries = 2 };
+		var extra = new CityResident { city = capital, citizenType = entertainer, nationality = ai.civilization };
+		capital.AddCitizen(extra);
+		game.citizenTypes.Add(new CitizenType { Taxes = 2 });
+		int food = capital.FoodGrowthPerTurn();
+		capital.AddBuilding(new Building(new SaveBuilding {
+			name = "Upkeep", maintenanceCost = ai.CalculateGoldPerTurn() + loss
+		}, game));
+		Assert.Equal(-loss, ai.CalculateGoldPerTurn());
+
+		DomesticAI.SetResearchBudget(ai, game, 0);
+
+		Assert.Equal(switched ? 2 : 0, extra.citizenType.Taxes);
+		Assert.Equal(switched ? 2 - loss : -loss, ai.CalculateGoldPerTurn());
+		Assert.Equal(food, capital.FoodGrowthPerTurn());
+		Assert.Equal(treasury, ai.gold);
 	}
 
 	[Fact]

@@ -159,20 +159,54 @@ public static class Demographics {
 			.ThenBy(c => c.name, StringComparer.Ordinal)
 			.Take(count).ToList();
 
-	// The power graph is "determined by cities, treasury, culture, advances,
-	// resources, military strength, nuclear weapons and wonders" (the game's
-	// own text), but its formula is unknown.
-	//
-	// Estimate for new history entries only. SAV samples suggest that the
-	// contribution of advances scales with the number of cities. Raw army
-	// strength grows much faster than recorded power in later eras. Use
-	// diminishing returns relative to a regular warrior (15 strength).
-	// This is an empirical fit, not the original formula.
-	public static int Power(Player player) =>
-		Power(player.cities.Count, player.knownTechs.Count, player.gold,
-			player.CalculateMilitaryStrength() - Player.MilitaryStrengthBase);
+	// The graph measures each type relative to the strongest units actually
+	// fielded in its domain. All leaders must use the same end-of-turn roster.
+	internal sealed class PowerTable {
+		private readonly GameData game;
+		private readonly int[] attack = [1, 1, 1];
+		private readonly int[] defense = [1, 1, 1];
+		private readonly int[] bombard = [1, 1, 1];
 
-	internal static int Power(int cities, int techs, int gold, float strength) =>
-		(int)Math.Min(int.MaxValue, 203d * cities + 10d * techs * Math.Max(1, cities)
-			+ Math.Max(0, gold) / 2 + 80 * Math.Pow(Math.Max(0, strength) / 15d, 0.75));
+		private static int Domain(UnitPrototype type) => type.IsLandUnit() ? 0 : type.IsSeaUnit() ? 1 : 2;
+
+		public PowerTable(GameData game) {
+			this.game = game;
+			foreach (var player in game.players) {
+				if (player.defeated || player.isBarbarians || !player.isIncludedInGame) continue;
+				foreach (var unit in player.units) {
+					var type = unit.unitType;
+					int domain = Domain(type);
+					attack[domain] = Math.Max(attack[domain], type.attack);
+					defense[domain] = Math.Max(defense[domain], type.defense);
+					bombard[domain] = Math.Max(bombard[domain], type.bombard);
+				}
+			}
+		}
+
+		internal int UnitValue(UnitPrototype type) {
+			int domain = Domain(type);
+			return 40 * type.attack / attack[domain] + 40 * type.defense / defense[domain]
+				+ 20 * type.bombard / bombard[domain] + (type.nuclearWeapon ? 100 : 0);
+		}
+
+		public int For(Player player) {
+			if (player.defeated || player.isBarbarians || !player.isIncludedInGame) return 0;
+			int cities = player.cities.Count;
+			long power = 1 + cities * (200L + 10L * player.knownTechs.Count) + player.gold / (cities + 1);
+			foreach (var city in player.cities) {
+				power += city.GetCulturePerTurn();
+				// Count each kind once per connected city, regardless of stock.
+				foreach (var resource in game.GetTradeNetwork().GetResourcesAvailableToCity(player, city).Keys)
+					power += resource.Category switch {
+						ResourceCategory.STRATEGIC => 20,
+						ResourceCategory.LUXURY => 10,
+						_ => 0
+					};
+			}
+			foreach (var unit in player.units) power += UnitValue(unit.unitType);
+			return (int)Math.Clamp(power, 0, int.MaxValue);
+		}
+	}
+
+	public static int Power(Player player) => new PowerTable(EngineStorage.gameData).For(player);
 }

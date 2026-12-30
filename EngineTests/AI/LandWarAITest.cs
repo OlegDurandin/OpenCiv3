@@ -977,7 +977,7 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		var spare = Spawn(ai, "Bomber", bomber.location);
 		var fighter = Spawn(ai, "Fighter", bomber.location);
 		Assert.True(LandWarAI.Attack(soldier) < LandWarAI.Resistance(ai, target, soldier));
-		C7GameData.GameData.rng = new FixedRandom(0);
+		C7GameData.GameData.rng = new GarrisonHitRandom();
 
 		var assigned = await LandWarAI.Execute(ai);
 		Assert.Contains(bomber, assigned);

@@ -92,6 +92,7 @@ namespace C7GameData {
 		public int bombardRange { get; set; }
 		public int rateOfFire { get; set; }
 		public int movement { get; set; }
+		public float workerStrength { get; set; } = 1f;
 		public int capacity { get; set; }
 		public int hpBonus { get; set; }
 		// How far an air unit flies from its base on a mission.
@@ -365,6 +366,7 @@ namespace C7GameData {
 				= (proto.name, proto.art, proto.shieldCost, proto.populationCost);
 
 			civilopediaEntry = proto.civilopediaEntry;
+			workerStrength = proto.workerStrength;
 
 			(attack, defense, bombard, bombardRange, rateOfFire)
 				= (proto.attack, proto.defense, proto.bombard, proto.bombardRange, proto.rateOfFire);

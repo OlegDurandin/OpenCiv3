@@ -42,7 +42,7 @@ public class UnitAbilitiesTest : IClassFixture<SaveGameFixture> {
 	// A free water square next to a free land square.
 	private (Tile sea, Tile shore) FindShore() {
 		foreach (Tile sea in gameData.map.tiles.Where(t => t.IsWater() && IsFree(t))) {
-			Tile shore = sea.neighbors.Values.FirstOrDefault(t => t.IsLand() && IsFree(t));
+			Tile shore = sea.neighbors.Values.FirstOrDefault(t => Tile.IsTileValid(t) && t.IsLand() && IsFree(t));
 			if (shore != null) {
 				return (sea, shore);
 			}
@@ -77,6 +77,35 @@ public class UnitAbilitiesTest : IClassFixture<SaveGameFixture> {
 		(MapUnit marine, Tile marineShore) = PassengerNextToEnemy("Marine");
 		Assert.True(marine.CanEnter(marineShore, out MapUnit.Intent intent));
 		Assert.Equal(MapUnit.Intent.Fight, intent);
+	}
+
+	[Fact]
+	public async Task ARouteThroughFogCannotStartANonAmphibiousAssault() {
+		var human = gameData.players.First(p => p.isHuman);
+		var (sea, shore) = FindShore();
+		var ship = Spawn(human, "Galleon", sea);
+		var passenger = Spawn(human, "Swordsman", sea);
+		passenger.loadedOnUnitId = ship.id;
+		var guard = Spawn(barbarians, "Warrior", shore);
+		human.tileKnowledge.activeTiles.Remove(shore);
+		float moves = passenger.movementPoints.remaining;
+		Assert.False(await passenger.Move(sea.DirectionTo(shore)));
+		Assert.True(passenger.IsLoadedIn(ship));
+		Assert.Same(sea, passenger.location);
+		Assert.False(passenger.hasAttackedThisTurn);
+		Assert.Equal(moves, passenger.movementPoints.remaining);
+		Assert.Equal(guard.maxHitPoints, guard.hitPointsRemaining);
+	}
+
+	[Fact]
+	public void MarinesGainAnExtraQuarterOfBaseAttackOnlyWhenLanding() {
+		var (marine, shore) = PassengerNextToEnemy("Marine");
+		var target = shore.unitsOnTile.Single();
+		var inland = Spawn(ai, "Marine", gameData.map.tiles.First(t => t.IsLand() && IsFree(t)));
+		var direction = marine.location.DirectionTo(shore);
+		double normal = inland.StrengthVersus(target, CombatRole.Attack, direction);
+		Assert.Equal(normal + marine.BaseCombatStrength(CombatRole.Attack) * 0.25,
+			marine.StrengthVersus(target, CombatRole.Attack, direction), 8);
 	}
 
 	[Fact]

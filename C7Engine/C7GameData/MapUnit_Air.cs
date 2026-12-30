@@ -13,8 +13,7 @@ namespace C7GameData;
 // (see Airfields) are bases too, and a plane in a port can go aboard a
 // carrier there, or leave it, by re-basing to its own square.
 public partial class MapUnit {
-	// A fighter on air superiority stays on it, like a fortified unit, until
-	// it is given other orders, and intercepts enemy planes bombing nearby.
+	// A patrol lasts until it engages an aircraft or receives another order.
 	public bool onAirSuperiority { get; set; }
 
 	// It intercepts at most once between two of its turns (Civ3 FAQ, quoted
@@ -73,7 +72,8 @@ public partial class MapUnit {
 
 	// The defensive range: "half of its operational range" (manual).
 	public int InterceptRange() {
-		return unitType.operationalRange / 2;
+		int range = unitType.operationalRange;
+		return range > 0 ? System.Math.Max(1, range / 2) : 0;
 	}
 
 	// A plane can be based in one of its owner's cities, or on one of its

@@ -59,7 +59,7 @@ public class DisastersTest : IClassFixture<SaveGameFixture> {
 	[Fact]
 	public void TheRulesComeFromTheEditor() {
 		Assert.Equal(5000, gameData.rules.EruptionPeriod);
-		Assert.Equal(50, gameData.rules.MeltdownChancePercent);
+		Assert.Equal(10, gameData.rules.MeltdownChancePercent);
 		Assert.True(BuildingNamed("Nuclear Plant").canMeltdown);
 		Assert.False(BuildingNamed("Coal Plant").canMeltdown);
 	}
@@ -69,17 +69,44 @@ public class DisastersTest : IClassFixture<SaveGameFixture> {
 		City city = CityOfSize(human, OpenLand(), 10);
 		city.AddBuilding(BuildingNamed("Nuclear Plant"));
 
-		city.turnsInCivilDisorder = 1;
 		Assert.False(NuclearMeltdown.CanMeltDown(city));
 		NuclearMeltdown.DoTurn(gameData, new FixedRandom(0));
 		Assert.Equal(10, city.residents.Count);
 
-		city.turnsInCivilDisorder = 2;
-		NuclearMeltdown.DoTurn(gameData, new FixedRandom(99));
+		// The flag is read before this turn's mood update.
+		city.isInCivilDisorder = true;
+		city.turnsInCivilDisorder = 1;
+		Assert.True(NuclearMeltdown.CanMeltDown(city));
+		NuclearMeltdown.DoTurn(gameData, new FixedRandom(10));
 		Assert.Equal(10, city.residents.Count);
 
-		NuclearMeltdown.DoTurn(gameData, new FixedRandom(0));
+		NuclearMeltdown.DoTurn(gameData, new FixedRandom(9));
 		Assert.Equal(5, city.residents.Count);
+	}
+
+	private sealed class PlantRolls(params int[] rolls) : Random {
+		public int Checks { get; private set; }
+		public override int Next(int maxValue) => maxValue == 100 ? rolls[Checks++] : 0;
+	}
+
+	[Theory]
+	[InlineData(9, 1)]
+	[InlineData(10, 2)]
+	public void EachPlantGetsACheckUntilOneFails(int first, int checks) {
+		City city = CityOfSize(human, OpenLand(), 7);
+		city.isInCivilDisorder = true;
+		city.AddBuilding(BuildingNamed("Nuclear Plant"));
+		Building second = BuildingNamed("Barracks");
+		second.canMeltdown = true;
+		city.AddBuilding(second);
+		var random = new PlantRolls(first, 0);
+		int before = gameData.nuclearFallout;
+
+		NuclearMeltdown.DoTurn(gameData, random);
+
+		Assert.Equal(checks, random.Checks);
+		Assert.Equal(4, city.residents.Count);
+		Assert.Equal(before + 1, gameData.nuclearFallout);
 	}
 
 	[Fact]
@@ -202,5 +229,18 @@ public class DisastersTest : IClassFixture<SaveGameFixture> {
 		Volcanoes.ActiveVolcano active = Assert.Single(loaded.activeVolcanoes);
 		Assert.Equal((volcano.XCoordinate, volcano.YCoordinate, 42), (active.x, active.y, active.eruptsOnTurn));
 		Assert.Equal(2, loaded.cities.First(c => c.name == city.name && c.location.XCoordinate == city.location.XCoordinate).turnsInCivilDisorder);
+	}
+
+	[Fact]
+	public void LoadingDisorderPreservesTheRiskBeforeTheNextMoodUpdate() {
+		City city = CityOfSize(human, OpenLand(), 4);
+		city.AddBuilding(BuildingNamed("Nuclear Plant"));
+		city.isInCivilDisorder = true;
+		city.turnsInCivilDisorder = 1;
+
+		var loaded = SaveGame.FromGameData(gameData).ToGameData(fixture.behaviors);
+		City restored = loaded.cities.Single(c => c.id == city.id);
+		Assert.True(NuclearMeltdown.CanMeltDown(restored));
+		Assert.Equal(10, loaded.rules.MeltdownChancePercent);
 	}
 }

@@ -80,11 +80,12 @@ internal static class KnowledgeTradeAI {
 	private static (TradeOffer want, TradeOffer give)? Priced(Player us, Player them, TradeOffer want, TradeOffer give, GameData game) {
 		int? margin = Negotiation.RequiredMargin(game, us, them, want, give);
 		if (margin == null) return null;
-		int due = give.GoldEquivalentFor(game, us) - want.GoldEquivalentFor(game, us) + margin.Value;
+		int balance = give.GoldEquivalentFor(game, them, us) - want.GoldEquivalentFor(game, us, them);
+		int due = balance + margin.Value;
 		if (!them.isHuman) {
 			int? reverse = Negotiation.RequiredMargin(game, them, us, give, want);
 			if (reverse == null) return null;
-			int limit = give.GoldEquivalentFor(game, them) - want.GoldEquivalentFor(game, them) - reverse.Value;
+			int limit = balance - reverse.Value;
 			if (due > limit) return null;
 			due = Math.Clamp(0, due, limit);
 		}

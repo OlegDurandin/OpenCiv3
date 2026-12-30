@@ -104,6 +104,32 @@ public class LeadersAndArmiesTest : IClassFixture<SaveGameFixture>, IDisposable 
 	}
 
 	[Fact]
+	public void ImportedArmyUsesItsSlowestMemberAfterPassengersLoad() {
+		var army = ArmyWith(Found(us, "Base"), "Horseman", "Warrior");
+		var save = SaveGame.FromGameData(gameData);
+		var saved = save.Units.Single(u => u.id == army.id);
+		var ids = new Dictionary<int, ID> { [0] = saved.id };
+		foreach (var passenger in save.Units.Where(u => u.loadedOnUnitId == saved.id)) {
+			passenger.loadedOnUnitId = null;
+			ImportCiv3.RestoreCarrier(passenger, 0, ids);
+		}
+		saved.civ3MovementSpent = 1.25f;
+		var loaded = save.Clone().ToGameData(fixture.behaviors).mapUnits.Single(u => u.id == army.id);
+		Assert.Equal(2, loaded.ArmyMembers().Count);
+		Assert.Equal(0.75f, loaded.movementPoints.remaining);
+	}
+
+	[Theory]
+	[InlineData(-1)]
+	[InlineData(0)]
+	[InlineData(7)]
+	public void MissingOrSelfCarrierDoesNotLoadAUnit(int carrierId) {
+		var unit = new SaveUnit { id = new ID("Army", 1) };
+		ImportCiv3.RestoreCarrier(unit, carrierId, new Dictionary<int, ID> { [0] = unit.id });
+		Assert.Null(unit.loadedOnUnitId);
+	}
+
+	[Fact]
 	public void LeadersAndArmiesAreImported() {
 		Assert.True(Unit("Leader").isLeader);
 		Assert.Contains(UnitAction.BuildArmy, Unit("Leader").actions);
@@ -501,6 +527,36 @@ public class LeadersAndArmiesTest : IClassFixture<SaveGameFixture>, IDisposable 
 		Assert.DoesNotContain(army, us.units);
 		Assert.All(members, m => Assert.DoesNotContain(m, us.units));
 		Assert.All(members, m => Assert.DoesNotContain(m, from.unitsOnTile));
+	}
+
+	[Fact]
+	public async Task SameBattleAfterConquestsCheckpointConsumesTheSameRolls() {
+		var (from, to, _) = Battlefield();
+		var attacker = Spawn(us, "Swordsman", from);
+		var defender = Spawn(them, "Spearman", to);
+		var support = Spawn(them, "Catapult", to);
+		var save = SaveGame.FromGameData(gameData);
+		save.UseCiv3Random = true;
+		save.VictoryConditions.PreserveRandomSeed = true;
+		save.RandomState = unchecked((uint)-2063954779);
+		var first = save.ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(first);
+		C7GameData.GameData.rng.Next(100);
+		var checkpoint = SaveGame.FromGameData(first).Clone();
+		async Task<(CombatResult result, int attackerHp, int defenderHp, int shots, ulong? state)> Battle(C7GameData.GameData game) {
+			var a = game.GetUnit(attacker.id);
+			var d = game.GetUnit(defender.id);
+			// A surviving attacker may capture or destroy the catapult.
+			var shooter = game.GetUnit(support.id);
+			var result = await a.Fight(d);
+			return (result, a.hitPointsRemaining, d.hitPointsRemaining, shooter.defensiveBombardsRemaining, game.RandomState);
+		}
+		var expected = await Battle(first);
+		Assert.Equal(0, expected.shots);
+		Assert.NotEqual(checkpoint.RandomState, expected.state);
+		var loaded = checkpoint.ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		Assert.Equal(expected, await Battle(loaded));
 	}
 
 	[Fact]

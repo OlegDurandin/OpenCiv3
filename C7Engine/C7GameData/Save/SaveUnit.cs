@@ -16,6 +16,9 @@ namespace C7GameData.Save {
 		public System.Guid? moveGroup;
 		public int hitPointsRemaining;
 		public float movePointsRemaining;
+		// Only for Civ3 imports awaiting the owner's wonders or army members.
+		// Native saves record the actual remaining movement instead.
+		public float? civ3MovementSpent;
 		public string action; // "fortified", "airSuperiority", "sentry" or "sentryEnemyOnly"
 		public TileDirection facingDirection = TileDirection.SOUTHEAST;
 		public string experience;
@@ -30,6 +33,7 @@ namespace C7GameData.Save {
 		public bool isAutomated;
 		// Which automation, to restart it after loading.
 		public MapUnit.AutomationMode automation;
+		public TileLocation? automationTarget;
 
 		// Civ3 allows one attack per turn for units without Blitz.
 		public bool hasAttackedThisTurn;
@@ -74,6 +78,8 @@ namespace C7GameData.Save {
 			hasUsedDefensiveBombard = unit.defensiveBombardsRemaining <= 0;
 			isAutomated = unit.isAutomated;
 			automation = unit.automation;
+			if (unit.isAutomated && unit.automationTarget != null)
+				automationTarget = new TileLocation(unit.automationTarget);
 			hasAttackedThisTurn = unit.hasAttackedThisTurn;
 			wonWithoutPromotion = unit.wonWithoutPromotion;
 			hasProducedLeader = unit.hasProducedLeader;
@@ -118,6 +124,16 @@ namespace C7GameData.Save {
 			};
 			unit.location.unitsOnTile.Add(unit);
 			unit.movementPoints.reset(movePointsRemaining);
+			// tileAt wraps coordinates, but a stored destination must be an
+			// actual map square. Resolve it without moving or planning on load.
+			if (isAutomated && !unit.isFortified && !unit.IsOnSentry && !unit.IsLoaded()
+					&& (unit.WorkerJob == null || unit.BuildingRoute) && automationTarget is TileLocation goal
+					&& (uint)goal.X < map.numTilesWide && (uint)goal.Y < map.numTilesTall && map.isTileAt(goal.X, goal.Y))
+				unit.automationTarget = map.tileAt(goal.X, goal.Y);
+			if (unit.automationTarget == null && (unit.BuildingRoute || automation == MapUnit.AutomationMode.GoTo)) {
+				unit.automation = MapUnit.AutomationMode.None;
+				unit.isAutomated = false;
+			}
 			// Restore only continuous player routes on the new map. A stale
 			// coordinate must never produce an unrelated directional order.
 			if (unit.owner.isHuman && path?.Count > 0 && !unit.IsBusy() && !unit.IsOnSentry) {

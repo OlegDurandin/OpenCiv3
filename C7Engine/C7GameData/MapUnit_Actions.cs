@@ -110,6 +110,7 @@ public partial class MapUnit {
 	}
 
 	public void Fortify() {
+		automationTarget = null;
 		ResetFacingDirection();
 		sentry = SentryMode.None;
 		isFortified = true;
@@ -133,6 +134,7 @@ public partial class MapUnit {
 
 	// A worker drops the job it was given too, as the player didn't choose it.
 	internal void StopAutomation() {
+		automationTarget = null;
 		isAutomated = false;
 		automation = AutomationMode.None;
 		currentAI = null;
@@ -148,11 +150,16 @@ public partial class MapUnit {
 		Worker,
 		PollutionCleanup,
 		Explore,
+		GoTo,
+		RoadTo,
+		RailroadTo,
 	}
 
 	public AutomationMode automation = AutomationMode.None;
+	internal bool BuildingRoute => automation is AutomationMode.RoadTo or AutomationMode.RailroadTo;
 
 	public void Automate() {
+		automationTarget = null;
 		Wake();
 		isAutomated = true;
 		automation = AutomationMode.Worker;
@@ -164,7 +171,7 @@ public partial class MapUnit {
 			return;
 		}
 		currentAI = new WorkerAI(maybeAiData);
-		PlayAutomatedTurn();
+		_ = PlayAutomatedTurn();
 	}
 
 	// Civ3's "Automate Worker (Pollution Only)": goes from one polluted
@@ -176,6 +183,7 @@ public partial class MapUnit {
 		Wake();
 		isAutomated = true;
 		automation = AutomationMode.PollutionCleanup;
+		automationTarget = null;
 		WorkerAIData? maybeAiData = WorkerAI.MakeAiData(this, owner, pollutionOnly: true);
 		if (maybeAiData == null) {
 			log.Information($"No pollution for {this} owned by {owner} to clean up");
@@ -184,10 +192,11 @@ public partial class MapUnit {
 			return;
 		}
 		currentAI = new WorkerAI(maybeAiData);
-		PlayAutomatedTurn();
+		_ = PlayAutomatedTurn();
 	}
 
 	public void Explore() {
+		automationTarget = null;
 		Wake();
 		isAutomated = true;
 		automation = AutomationMode.Explore;
@@ -198,7 +207,7 @@ public partial class MapUnit {
 			return;
 		}
 		currentAI = new ExplorerAI(maybeAiData);
-		PlayAutomatedTurn();
+		_ = PlayAutomatedTurn();
 	}
 
 	public void SkipTurn() {
@@ -235,11 +244,123 @@ public partial class MapUnit {
 	}
 
 	public async Task SetUnitPath(TilePath path) {
+		automationTarget = null;
 		this.path = path;
 		await MoveAlongPath();
 	}
 
-	public async void PlayAutomatedTurn() {
+	// Build the missing link before moving on. A railroad also needs a road.
+	private bool WorkOnRoute() {
+		if (location.HasCity() || (automation == AutomationMode.RailroadTo ? location.HasRailroad() : location.HasRoad()))
+			return false;
+		string key = location.HasRoad() ? Tile.TileOverlays.RAILROAD : Tile.TileOverlays.ROAD;
+		var job = unitType.terraformActions.FirstOrDefault(t => t.Improvement?.key == key);
+		if (job == null || !CanPerformTerraformAction(job))
+			StopAutomation();
+		else
+			PerformTerraformAction(job);
+		return true;
+	}
+
+	// Continue an imported trip before asking the ordinary automation to
+	// pick another destination. True means this unit is done for the turn.
+	internal async Task<bool> ContinueAutomationTarget() {
+		var target = automationTarget;
+		if (!isAutomated || target == null || currentAI != null) return false;
+		if (WorkerJob != null) return true;
+		bool directed = BuildingRoute || automation == AutomationMode.GoTo;
+		bool done = await FollowTarget(target, directed);
+		if (directed && automationTarget == null) {
+			StopAutomation();
+			return owner.isHuman || !movementPoints.canMove;
+		}
+		return done;
+	}
+
+	private async Task<bool> FollowTarget(Tile target, bool directed) {
+		// No route search or change of orders between the last step and
+		// the next turn, even if the player saves again here.
+		if (!movementPoints.canMove) return true;
+		automationTarget = null;
+		if (WorkerJob != null || isFortified || IsOnSentry || IsLoaded()) return true;
+		bool worker = unitType.isWorker && automation != AutomationMode.Explore;
+		if (automation == AutomationMode.PollutionCleanup || (!worker && !directed && !canExplore())) return false;
+
+		bool SafeStep(Tile tile) {
+			bool known = owner.tileKnowledge.isTileKnown(tile);
+			if (worker && !known) return false;
+			if (known && tile.OwningPlayer() is Player host && host != owner) {
+				if (PlayerRelationship.AtWar(owner, host)) return false;
+				// A civilian scout can explore across a peaceful border.
+				// Workers and armed units require a passage agreement.
+				if ((worker || IsCombatUnit()) && !PlayerRelationship.HaveActiveRightOfPassage(owner, host))
+					return false;
+			}
+			if (!CanEnterPeacefully(tile, out var intent) || RisksSinkingAt(tile)) return false;
+			// A ship at our port offers Load, but entering the city on foot
+			// leaves the unit ashore. Do not discard a road order to the port.
+			return intent == Intent.MoveFreely || (intent == Intent.Load && tile.cityAtTile?.owner == owner);
+		}
+
+		bool destinationOnly = directed || (owner.isHuman && automation == AutomationMode.None);
+		if (BuildingRoute) {
+			if (!worker || !owner.tileKnowledge.isTileKnown(target) || !target.IsLand()
+					|| target.continent != location.continent || !SafeStep(target)) return false;
+			automationTarget = target;
+			if (WorkOnRoute()) return true;
+			automationTarget = null;
+		} else if (worker && !directed) {
+			if (unitType.workerStrength <= 0 || !owner.tileKnowledge.isTileKnown(target) || target.OwningPlayer() != owner
+					|| !target.IsLand() || target.continent != location.continent) return false;
+		} else if (target == location || (!destinationOnly && owner.tileKnowledge.isTileKnown(target)
+				&& (target.HasCity() || target.neighbors.Values.All(t => owner.tileKnowledge.isTileKnown(t))))) {
+			return false;
+		}
+
+		if (target != location) {
+			if (!SafeStep(target)) return false;
+			var finder = new AStarAlgorithm(new UnitWalker(this), (a, b) => a.DistanceTo(b) / 100.0,
+				(step, _) => SafeStep(step));
+			var route = finder.PathFrom(location, target, this);
+			if (route.PathLength() <= 0) return false;
+			automationTarget = target;
+			while (movementPoints.canMove && route.PathLength() > 0) {
+				var next = route.Next();
+				// The previous step can reveal water or a blocking unit.
+				if (!location.neighbors.ContainsValue(next) || !SafeStep(next)
+						|| (IsLandUnit() && !next.IsLand()) || next.unitsOnTile.Any(u => u.owner != owner)) {
+					automationTarget = null;
+					return false;
+				}
+				if (!await Move(location.DirectionTo(next)) || automationTarget != target || location != next) {
+					automationTarget = null;
+					return true;
+				}
+				if (BuildingRoute && (!movementPoints.canMove || WorkOnRoute())) return true;
+			}
+			if (location != target) return true;
+			automationTarget = null;
+		}
+
+		if (destinationOnly) {
+			if (!directed) StopAutomation();
+			return true;
+		}
+		if (!worker) return !movementPoints.canMove;
+		// Arriving can cost the last move. Retain the square until work
+		// can begin, including across another checkpoint.
+		if (!movementPoints.canMove) {
+			automationTarget = target;
+			return true;
+		}
+		var job = WorkerAI.BestAiImprovement(target, this, relieveShortage: false);
+		if (job == null) return false;
+		PerformTerraformAction(job);
+		return true;
+	}
+
+	public async Task PlayAutomatedTurn() {
+		if (automationTarget != null && await ContinueAutomationTarget()) return;
 		if (currentAI == null) {
 			// A unit automated in a loaded game: start its automation again.
 			ResumeAutomation();
@@ -291,7 +412,7 @@ public partial class MapUnit {
 			if (this.unitType.isWorker && WorkerJob != null) {
 				return;
 			}
-			PlayAutomatedTurn();
+			await PlayAutomatedTurn();
 			return;
 		}
 	}
@@ -303,7 +424,7 @@ public partial class MapUnit {
 			movementPoints.onConsumeAll();
 
 			// See if this worker finished the job.
-			if ((int)SumWorkerProgress(location, WorkerJob) >= GetWorkerJobCost(location, WorkerJob)) {
+			if (SumWorkerProgress(location, WorkerJob) >= GetWorkerJobCost(location, WorkerJob)) {
 				location.FinishWorkerJob(WorkerJob);
 			}
 		}
@@ -326,6 +447,12 @@ public partial class MapUnit {
 
 		var canMove = (newLoc != Tile.NONE) && this.CanEnter(newLoc) && (movementPoints.canMove);
 		if (!canMove) return false;
+
+		// A path through fog may have been planned before the landing
+		// square was visible. Recheck passengers before combat or capture.
+		if (IsLandUnit() && IsLoaded() && location.IsWater() && newLoc.IsLand()
+				&& !unitType.amphibious && (HasForeignCity(newLoc, owner) || HasForeignUnits(newLoc, owner)))
+			return false;
 
 		facingDirection = dir;
 		Wake();
@@ -504,7 +631,7 @@ public partial class MapUnit {
 					log.Information($"\t\t+{100.0 * bonus.amount}%\t{bonus.description}");
 			}
 
-			return attackerStrength / (attackerStrength + defenderStrength);
+			return RoundWinChance(attackerStrength, defenderStrength);
 		}
 
 		CombatResult result = CombatResult.Impossible;
@@ -533,28 +660,12 @@ public partial class MapUnit {
 			await shot.Shooter.animateAsync(MapUnit.AnimatedAction.ATTACK1);
 			shot.Shooter.facingDirection = facing;
 			shot.Shooter.defensiveBombardsRemaining--;
-			if (GameData.rng.NextDouble() < shot.HitChance)
+			if (RollHit(shot.HitChance))
 				shot.Target.hitPointsRemaining--;
 		}
 
-		// Only another defender of the same nation can cover its civilians.
-		// Passengers travel with their carrier and cannot defend independently.
-		bool wouldLeaveNonCombatUnitsUnprotected =
-			battlefield.unitsOnTile.Any(u => u.owner == defender.owner && !u.IsLoaded() && !u.IsCombatUnit()) &&
-			!battlefield.unitsOnTile.Any(u => u != defender && u.owner == defender.owner &&
-				!u.IsLoaded() && u.IsCombatUnit() && u.CanDefendAgainst(attacker));
-
-		// Armies don't retreat, nor units that start the battle with one hit
-		// point (players' tests, confirmed by Flintlock), nor a defender in a
-		// city or on water (C3X's notes on the base game).
-		bool defenderEligibleToRetreat =
-			defender.IsCombatUnit() &&
-			!defender.IsArmy() &&
-			defender.hitPointsRemaining > 1 &&
-			!defender.location.HasCity() &&
-			!defender.location.IsWater() &&
-			!wouldLeaveNonCombatUnitsUnprotected;
-		bool attackerEligibleToRetreat = !attacker.IsArmy() && attacker.hitPointsRemaining > 1;
+		double defenderRetreat = defender.DefenderRetreatChance(attacker, battlefield.unitsOnTile);
+		double attackerRetreat = attacker.RetreatChance(defender, true);
 
 		// Defensive fire can replace the initial fighter before the first round.
 		// Only members who fight a round get a promotion roll, once per battle.
@@ -573,13 +684,16 @@ public partial class MapUnit {
 
 			defender.animate(MapUnit.AnimatedAction.DEFEND);
 			await attacker.animateAsync(MapUnit.AnimatedAction.ATTACK1);
-			if (GameData.rng.NextDouble() < attackerOdds) {
-				// Nobody gets away from an opponent that is down to its last
-				// hit point (players' tests).
-				if (defenderEligibleToRetreat &&
+			if (RollHit(attackerOdds)) {
+				defenderFighter.hitPointsRemaining--;
+				if (defender.CombatHitPoints() <= 0) {
+					result = CombatResult.DefenderKilled;
+					break;
+				}
+				if (defenderRetreat > 0 &&
 					defender.hitPointsRemaining == 1 &&
-					attackerFighter.hitPointsRemaining > 1 &&
-					GameData.rng.NextDouble() < defender.RetreatChance(attacker, false)) {
+					attacker.CombatHitPoints() > 1 &&
+					GameData.rng.NextDouble() < defenderRetreat) {
 					TileDirection? away = defender.RetreatDirection(attackerAttackDirection);
 					if (away is TileDirection direction) {
 						// A forced move invalidates routes and jobs on the old square.
@@ -591,22 +705,17 @@ public partial class MapUnit {
 						break;
 					}
 				}
-				defenderFighter.hitPointsRemaining -= 1;
-				if (defender.CombatHitPoints() <= 0) {
-					result = CombatResult.DefenderKilled;
-					break;
-				}
 			} else {
-				if (attackerEligibleToRetreat &&
-					attacker.hitPointsRemaining == 1 &&
-					defenderFighter.hitPointsRemaining > 1 &&
-					GameData.rng.NextDouble() < attacker.RetreatChance(defender, true)) {
-					result = CombatResult.AttackerRetreated;
-					break;
-				}
-				attackerFighter.hitPointsRemaining -= 1;
+				attackerFighter.hitPointsRemaining--;
 				if (attacker.CombatHitPoints() <= 0) {
 					result = CombatResult.AttackerKilled;
+					break;
+				}
+				if (attackerRetreat > 0 &&
+					attacker.hitPointsRemaining == 1 &&
+					defender.CombatHitPoints() > 1 &&
+					GameData.rng.NextDouble() < attackerRetreat) {
+					result = CombatResult.AttackerRetreated;
 					break;
 				}
 			}
@@ -656,6 +765,21 @@ public partial class MapUnit {
 		return result;
 	}
 
+	private double DefenderRetreatChance(MapUnit attacker, IEnumerable<MapUnit> stack) {
+		double chance = RetreatChance(attacker, false);
+		if (chance == 0 || !IsCombatUnit() || location.HasCity() || location.IsWater()) return 0;
+		// Only another defender of the same nation can cover its civilians.
+		bool leavesCivilians = stack.Any(u => u.owner == owner && !u.IsLoaded() && !u.IsCombatUnit())
+			&& !stack.Any(u => u != this && u.owner == owner && !u.IsLoaded() && u.IsCombatUnit() && u.CanDefendAgainst(attacker));
+		return leavesCivilians ? 0 : chance;
+	}
+
+	private static TileDirection[] RetreatDirections(TileDirection attackDirection) => [
+		attackDirection,
+		attackDirection.RotatedClockwise45Degrees(),
+		attackDirection.RotatedCounterClockwise45Degrees(),
+	];
+
 	// Where a defender that gets away from a battle goes: the square right
 	// behind it or one of the two beside that one, the attacker coming from
 	// the other side (Flintlock, C7 issue #274). It must be able to go there
@@ -663,12 +787,7 @@ public partial class MapUnit {
 	// the square straight back first, then the side square with fewer
 	// enemies around it, so as not to retreat into another enemy's reach.
 	internal TileDirection? RetreatDirection(TileDirection attackDirection) {
-		TileDirection[] directions = [
-			attackDirection,
-			attackDirection.RotatedClockwise45Degrees(),
-			attackDirection.RotatedCounterClockwise45Degrees(),
-		];
-		return directions
+		return RetreatDirections(attackDirection)
 			.Select((d, i) => (direction: d, order: i, tile: location.neighbors[d]))
 			.Where(c => Tile.IsTileValid(c.tile) && !c.tile.IsWater() && CanEnterPeacefully(c.tile)
 				// Checked here too, as a human may move freely into squares
@@ -772,6 +891,7 @@ public partial class MapUnit {
 			return;
 		}
 		WorkerJob = terraform;
+		if (!BuildingRoute) automationTarget = null;
 
 		if (terraform.Animation is AnimatedAction animation)
 			animate(animation, AnimationEnding.Repeat);
@@ -783,7 +903,7 @@ public partial class MapUnit {
 		var turnProgress = this.location.GetCurrentUnaccountedJobProgress(terraform);
 		var totalCost = (float)GetWorkerJobCost(this.location, this.WorkerJob);
 
-		if (terraformProgress + turnProgress == totalCost) {
+		if (terraformProgress + turnProgress >= totalCost) {
 			location.FinishWorkerJob(WorkerJob);
 		}
 
@@ -792,6 +912,7 @@ public partial class MapUnit {
 	}
 
 	public void BoardTransport(MapUnit t) {
+		automationTarget = null;
 		if (t == null) {
 			// TODO: throw new System.Exception("Failed to find a transport to move to");
 			log.Warning("Failed to find a transport to board");

@@ -71,10 +71,20 @@ public class MissilesTest : IClassFixture<SaveGameFixture> {
 
 	private Building BuildingNamed(string name) => gameData.Buildings.Find(b => b.name == name);
 
-	// Always rolls the given percentile.
-	private class FixedRandom(int roll) : Random {
-		public override int Next(int maxValue) => roll;
-		public override int Next(int minValue, int maxValue) => roll;
+	private sealed class FixedRandom(int roll) : Random {
+		public override int Next(int maxValue) => Math.Min(roll, maxValue - 1);
+	}
+
+	private sealed class Rolls(params (int bound, int result)[] draws) : Random {
+		private int index;
+		public override int Next(int maxValue) {
+			Assert.True(index < draws.Length, $"Unexpected Next({maxValue})");
+			var (bound, result) = draws[index++];
+			Assert.Equal(bound, maxValue);
+			Assert.InRange(result, 0, bound - 1);
+			return result;
+		}
+		public void Verify() => Assert.Equal(draws.Length, index);
 	}
 
 	[Fact]
@@ -104,9 +114,13 @@ public class MissilesTest : IClassFixture<SaveGameFixture> {
 	public void FalloutSkipsAnAdjacentCity() {
 		Tile target = LandAt(5);
 		Tile next = NuclearStrike.BlastArea(target).First(t => t != target);
-		EnemyCity(next, 3);
+		City adjacent = EnemyCity(next, 3);
+		adjacent.AddBuilding(BuildingNamed("Barracks"));
 		NuclearStrike.Detonate(gameData, human, target, new FixedRandom(99));
 		Assert.False(next.HasPollution());
+		Assert.Equal(2, adjacent.residents.Count);
+		Assert.Contains(adjacent.GetBuildings(), b => b.building.name == "Barracks");
+		Assert.True(target.HasPollution());
 		Assert.Contains(NuclearStrike.BlastArea(target), t => t.HasPollution());
 	}
 
@@ -184,8 +198,13 @@ public class MissilesTest : IClassFixture<SaveGameFixture> {
 		Tile next = target.GetTilesWithinRankDistance(1).First(t => t != target);
 		MapUnit guard = Spawn(enemy, "Infantry", target);
 
-		// Every roll fails: nothing that may be lost survives.
-		NuclearStrike.Detonate(gameData, human, target, new FixedRandom(99));
+		city.AddBuilding(BuildingNamed("Aqueduct"));
+		city.AddBuilding(BuildingNamed("Hospital"));
+		Rolls rolls = new((2, 0), (8, 7), (7, 6), (6, 5), (5, 4), (3, 1));
+		NuclearStrike.Detonate(gameData, human, target, rolls);
+		rolls.Verify();
+		Assert.Contains(city.GetBuildings(), b => b.building.name == "Aqueduct");
+		Assert.Contains(city.GetBuildings(), b => b.building.name == "Hospital");
 
 		Assert.Equal(4, city.residents.Count);
 		Assert.DoesNotContain(city.GetBuildings(), b => b.building.name == "Barracks");
@@ -220,12 +239,19 @@ public class MissilesTest : IClassFixture<SaveGameFixture> {
 
 		NuclearStrike.Detonate(gameData, human, target, new FixedRandom(0));
 
+		// The victim remembers the strike and takes eight damage in
+		// each of the two war counters. Witnesses take no damage.
+		var report = enemy.playerRelationships[human.id];
+		Assert.Equal(8, report.warDamage);
+		Assert.Equal(8, report.warGrievance);
+		Assert.Equal(enemyBefore + 32 + 8 + 8, Attitude.Points(enemy, human, gameData));
+		report.warDamage = report.warGrievance = 0;
 		Assert.Equal(enemyBefore + 32, Attitude.Points(enemy, human, gameData));
 		Assert.Equal(bystanderBefore + 16, Attitude.Points(bystander, human, gameData));
 	}
 
 	[Fact]
-	public void MissileDefenseGuardsTheCities() {
+	public void MissileDefenseCoversTheWholeBlastArea() {
 		Tile target = LandAt(5);
 		City city = EnemyCity(target, 4);
 		Assert.False(NuclearStrike.IsDefended(human, target));
@@ -233,23 +259,139 @@ public class MissilesTest : IClassFixture<SaveGameFixture> {
 		city.AddBuilding(BuildingNamed("Strategic Missile Defense"));
 
 		Assert.True(NuclearStrike.IsDefended(human, target));
-		Assert.False(NuclearStrike.IsDefended(human, target.GetTilesWithinRankDistance(1).First(t => t != target)));
+		Assert.True(NuclearStrike.IsDefended(human, target.GetTilesWithinRankDistance(1).First(t => t != target)));
 	}
 
 	[Fact]
-	public async Task AMissileShotDownDoesNoHarm() {
+	public async Task InterceptionPreventsDamageButDoesNotEraseTheLaunch() {
 		Tile target = LandAt(5);
 		City city = EnemyCity(target, 6);
 		city.AddBuilding(BuildingNamed("Strategic Missile Defense"));
 		MapUnit nuke = Spawn(human, "Tactical Nuke", Home());
 
-		await NuclearStrike.Launch(gameData, nuke, target, new FixedRandom(0));
+		int fallout = gameData.nuclearFallout;
+		Rolls rolls = new((4, 1));
+		await NuclearStrike.Launch(gameData, nuke, target, rolls);
+		rolls.Verify();
+		Assert.Equal(fallout, gameData.nuclearFallout);
+		Assert.Equal(0, enemy.playerRelationships[human.id].warDamage);
+		Assert.True(enemy.playerRelationships[human.id].nukedUs);
 
 		Assert.DoesNotContain(nuke, gameData.mapUnits);
 		Assert.Equal(6, city.residents.Count);
-		Assert.False(human.usedNuclearWeapons);
+		Assert.True(human.usedNuclearWeapons);
 		Assert.True(MissileAI.MayEscalate(enemy, human));
 		Assert.False(MissileAI.MayEscalate(human, enemy));
+	}
+
+	[Theory]
+	[InlineData(0, 1)]
+	[InlineData(1, 0)]
+	[InlineData(2, 0)]
+	public void OnlyOneOfThreeRollsSavesAWoundedDefender(int draw, int hp) {
+		Tile target = LandAt(5);
+		MapUnit guard = Spawn(enemy, "Infantry", target);
+		guard.hitPointsRemaining = 3;
+		MapUnit wounded = Spawn(enemy, "Infantry", target);
+		wounded.hitPointsRemaining = 1;
+		MapUnit reserve = Spawn(enemy, "ICBM", target);
+		Rolls rolls = new((3, draw));
+
+		NuclearStrike.Detonate(gameData, human, target, rolls);
+
+		rolls.Verify();
+		Assert.Equal(hp, guard.hitPointsRemaining);
+		Assert.Equal(hp > 0, gameData.mapUnits.Contains(guard));
+		Assert.DoesNotContain(wounded, gameData.mapUnits);
+		Assert.Contains(reserve, gameData.mapUnits);
+	}
+
+	[Fact]
+	public void AnArmyMakesOneRollAndLosesHalfItsCombinedStrength() {
+		Tile target = LandAt(5);
+		MapUnit army = Spawn(enemy, "Army", target);
+		foreach (int hp in new[] { 3, 2 }) {
+			MapUnit member = Spawn(enemy, "Infantry", target);
+			member.loadedOnUnitId = army.id;
+			member.hitPointsRemaining = hp;
+		}
+		Rolls rolls = new((3, 0));
+		NuclearStrike.Detonate(gameData, human, target, rolls);
+		rolls.Verify();
+		Assert.Equal(2, army.ArmyMembers().Count);
+		Assert.Equal(2, army.CombatHitPoints());
+	}
+
+	[Fact]
+	public void DestroyedAirfieldsLoseTheirAircraftBeforeSurvivalRolls() {
+		Tile target = LandAt(5);
+		target.overlays.Add(gameData.terrainImprovements.Single(i => i.key == Tile.TileOverlays.AIRFIELD));
+		target.airfieldOwner = enemy.id;
+		MapUnit plane = Spawn(enemy, "Fighter", target);
+		NuclearStrike.Detonate(gameData, human, target, new Rolls());
+		Assert.DoesNotContain(plane, gameData.mapUnits);
+		Assert.False(target.HasAirfield);
+	}
+
+	[Fact]
+	public async Task AProtectedNeighborCanInterceptAwayFromCities() {
+		Tile target = LandAt(5);
+		EnemyCity(LandAt(12), 3).AddBuilding(BuildingNamed("Strategic Missile Defense"));
+		Assert.False(NuclearStrike.IsDefended(human, target));
+		MapUnit guard = Spawn(enemy, "Infantry", NuclearStrike.BlastArea(target).Last());
+		Assert.True(NuclearStrike.IsDefended(human, target));
+		MapUnit missile = Spawn(human, "ICBM", Home());
+		Rolls rolls = new((4, 3));
+		await NuclearStrike.Launch(gameData, missile, target, rolls);
+		await NuclearStrike.Launch(gameData, missile, target, rolls);
+		rolls.Verify();
+		Assert.False(target.HasPollution());
+		Assert.Equal(guard.maxHitPoints, guard.hitPointsRemaining);
+		Assert.DoesNotContain(missile, gameData.mapUnits);
+	}
+
+	[Fact]
+	public async Task TwoDefensesShareOneRollAndZeroGetsThrough() {
+		Tile target = LandAt(5);
+		City city = EnemyCity(target, 1);
+		city.AddBuilding(BuildingNamed("Strategic Missile Defense"));
+		CityInteractions.BuildCity(LandAt(12), bystander, "Shield").AddBuilding(BuildingNamed("Strategic Missile Defense"));
+		MapUnit other = Spawn(bystander, "Infantry", NuclearStrike.BlastArea(target).Last());
+		MapUnit missile = Spawn(human, "ICBM", Home());
+		Rolls rolls = new((4, 0), (3, 2));
+		await NuclearStrike.Launch(gameData, missile, target, rolls);
+		rolls.Verify();
+		Assert.Single(city.residents);
+		Assert.DoesNotContain(other, gameData.mapUnits);
+		Assert.True(bystander.playerRelationships[human.id].nukedUs);
+		Assert.Equal(8, enemy.playerRelationships[human.id].warDamage);
+		Assert.Equal(8, bystander.playerRelationships[human.id].warDamage);
+	}
+
+	[Fact]
+	public async Task AnUndefendedLaunchStillDrawsBeforeCheckingTheGarrison() {
+		Tile target = LandAt(5);
+		EnemyCity(target, 1);
+		MapUnit plane = Spawn(enemy, "Fighter", target);
+		plane.onAirSuperiority = true;
+		plane.hitPointsRemaining = 1;
+		MapUnit missile = Spawn(human, "ICBM", Home());
+		Rolls rolls = new((4, 2), (3, 0));
+		await NuclearStrike.Launch(gameData, missile, target, rolls);
+		rolls.Verify();
+		Assert.True(plane.onAirSuperiority);
+		Assert.Equal(1, plane.hitPointsRemaining);
+		Assert.Contains(plane, gameData.mapUnits);
+	}
+
+	[Fact]
+	public async Task AnInvalidLaunchDoesNotSpendTheMissileOrRollForDefense() {
+		Tile target = LandAt(12);
+		MapUnit missile = Spawn(human, "Tactical Nuke", Home());
+		await NuclearStrike.Launch(gameData, missile, target, new Rolls());
+		Assert.Contains(missile, gameData.mapUnits);
+		Assert.False(human.usedNuclearWeapons);
+		Assert.False(missile.hasAttackedThisTurn);
 	}
 
 	[Fact]

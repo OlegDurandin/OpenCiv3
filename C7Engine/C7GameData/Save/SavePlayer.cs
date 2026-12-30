@@ -51,6 +51,8 @@ namespace C7GameData.Save {
 
 		public CampaignPlan campaign;
 		public ID initialTradeCenter;
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public List<TileLocation> openingTradeWaters;
 		public int turnsUntilPriorityReevaluation = 0;
 
 		// The values of the science/happiness/tax sliders (tax is implicit)
@@ -126,6 +128,7 @@ namespace C7GameData.Save {
 				gold = gold,
 				campaign = campaign,
 				initialTradeCenter = initialTradeCenter,
+				openingTradeWaters = openingTradeWaters?.Select(loc => map.tileAt(loc.X, loc.Y)).ToHashSet(),
 				turnsUntilPriorityReevaluation = turnsUntilPriorityReevaluation,
 				inAnarchyUntilTurn = inAnarchyUntilTurn,
 				goldenAgeEnds = goldenAgeEnds,
@@ -206,6 +209,7 @@ namespace C7GameData.Save {
 			tileKnowledge = player.tileKnowledge.AllKnownTiles().ConvertAll(tile => new TileLocation(tile));
 			campaign = player.campaign;
 			initialTradeCenter = player.initialTradeCenter;
+			openingTradeWaters = player.openingTradeWaters?.Select(t => new TileLocation(t)).ToList();
 			turnsUntilPriorityReevaluation = player.turnsUntilPriorityReevaluation;
 			knownTechs = player.knownTechs;
 			currentlyResearchedTech = player.currentlyResearchedTech;

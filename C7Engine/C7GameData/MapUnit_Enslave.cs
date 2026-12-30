@@ -6,8 +6,8 @@ namespace C7GameData;
 // Civ3's "Enslave" ability: the Privateer, the Man-O-War and the Javelin
 // Thrower.
 //
-// - A unit with it that wins a battle has one chance in three to turn the
-//   loser into a unit of its own (Civilopedia, GCON_Enslavement). It works on
+// - After victory Conquests accepts rolls 0 through 32 out of 100 to turn
+//   the loser into a unit of its own (Civ3Conquests 0x5bf715). It works on
 //   attack and on defense, and the chance is not in the editor (players,
 //   CivFanatics threads 107253 and 318752).
 // - Units of barbarians can be enslaved, but can't enslave (CivFanatics
@@ -21,7 +21,7 @@ namespace C7GameData;
 // Ours, as we found no source: the new unit can't move until the next turn,
 // is healthy, has the default experience, and armies never enslave.
 public partial class MapUnit {
-	internal const double EnslaveChance = 1.0 / 3;
+	internal const double EnslaveChance = 0.33;
 
 	private UnitPrototype EnslavedPrototype(GameData gameData) {
 		if (unitType.enslaveResult == null && unitType.IsSeaUnit()) return unitType;

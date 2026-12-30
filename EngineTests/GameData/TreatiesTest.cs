@@ -39,7 +39,7 @@ public class TreatiesTest {
 		return new Player() {
 			id = ID.FromString($"Player-{number}"),
 			civilization = new Civilization(name),
-			government = new Government() { name = name },
+			government = new Government() { name = "Despotism" },
 		};
 	}
 
@@ -532,7 +532,7 @@ public class TreatiesTest {
 			us.units.Single().location = new Tile(ID.FromString("tile-1")) { owningCity = new City { owner = them } };
 		}
 		us.DeclareWarOn(them, gameData.turn);
-		Assert.Equal(4 + victim, Points(them, us));
+		Assert.Equal(5 + 4 + victim, Points(them, us));
 		Assert.Equal(1 + witness, Points(bystander, us));
 		gameData.turn += Reputation.MarkFadesAfterTurns;
 		Reputation.DoTurn(gameData);
@@ -566,7 +566,7 @@ public class TreatiesTest {
 
 		Assert.Empty(them.playerRelationships[us.id].multiTurnDeals);
 		// 4 for the war, 4 for each of the two agreements.
-		Assert.Equal(4 + 8, Points(them, us));
+		Assert.Equal(5 + 4 + 8, Points(them, us));
 		// 1 for the war, 1 for each agreement.
 		Assert.Equal(1 + 2, Points(bystander, us));
 	}
@@ -579,7 +579,7 @@ public class TreatiesTest {
 		gameData.turn = turn;
 		us.DeclareWarOn(them, turn);
 		Assert.Equal(marks, us.dealsBroken);
-		Assert.Equal(4 + 4 * marks, Points(them, us));
+		Assert.Equal(5 + 4 + 4 * marks, Points(them, us));
 		Assert.Equal(1 + marks, Points(bystander, us));
 		Assert.False(Treaties.Embargoed(us, enemy));
 		Assert.False(Treaties.Embargoed(them, enemy));

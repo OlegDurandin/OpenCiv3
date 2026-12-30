@@ -246,8 +246,7 @@ public partial class Game : Node {
 		Global = GetNode<GlobalSingleton>("/root/GlobalSingleton");
 
 		FileDialog = GetNode<Civ3FileDialog>("%LoadDialog");
-		FileDialog.Canceled += OnResolved;
-		FileDialog.FileSelected += path => OnResolved();
+		FileDialog.Resolved += OnResolved;
 
 		advisor.VisibilityChanged += OnAdvisorVisibilityChanged;
 		advisor.CityRequested += VisitAdvisorCity;
@@ -987,19 +986,11 @@ public partial class Game : Node {
 	}
 
 	public void OnSaveGame() {
-		SavePaths.EnsureSaveFolderExists();
-		FileDialog.SetDirectoryForSaving(SavePaths.SaveFolder);
-		FileDialog.PrefillFileName(SaveNameGenerator.GenerateSaveFileName(EngineStorage.gameData, controller));
-
-		// TODO: sound -- see MainMenu.PlayButtonPressedSound();
-		FileDialog.Popup();
+		FileDialog.ShowPicker(true, SaveNameGenerator.GenerateSaveFileName(EngineStorage.gameData, controller));
 	}
 
 	public void OnLoadGame() {
-		FileDialog.PrefillLoadWithLatestSave();
-
-		// TODO: sound -- see MainMenu.PlayButtonPressedSound();
-		FileDialog.Popup();
+		FileDialog.ShowPicker();
 	}
 
 	public void OnOpenPreferences() {
@@ -1726,7 +1717,7 @@ public partial class Game : Node {
 		if (advisor.Visible || gameViews.Visible || preferences.Visible)
 			return true;
 
-		if (FileDialog != null && FileDialog.Visible)
+		if (FileDialog != null && FileDialog.IsOpen)
 			return true;
 
 		if (interactablePopUpController != null && interactablePopUpController.Visible)
@@ -1736,6 +1727,7 @@ public partial class Game : Node {
 	}
 
 	private bool IsModalSwitchEvent(InputEvent @event) {
+		if (FileDialog?.IsOpen == true) return false;
 		if (@event is InputEventKey eventKeyDown && eventKeyDown.Pressed) {
 			return eventKeyDown.Keycode is >= Key.F1 and <= Key.F11;
 		}

@@ -42,19 +42,13 @@ namespace C7GameData {
 			corrupt = value - useful;
 		}
 
-		// In Conquests the rounded quantity is the loss. The difficulty's
-		// Corruption Modifier then takes its share of the whole units lost,
-		// dropping the fraction: at 95% a loss of one becomes none and a loss
-		// of five becomes four. In two saves of the Napoleonic Europe scenario
-		// scaling the rate itself is wrong for most cities.
-		internal static int Loss(int value, float rate, int percent = 100) =>
-			(int)MathF.Round(value * rate, MidpointRounding.AwayFromZero) * percent / 100;
+		internal static int Loss(int value, float rate) =>
+			(int)MathF.Round(value * rate, MidpointRounding.AwayFromZero);
 
-		// Policemen restore what is lost before the maximum applies, so they
-		// don't help a city far beyond it. The maximum limits the whole units
-		// lost and drops the fraction: 90% of 13 is a loss of 11.
-		internal static CorruptableValue After(int value, float rate, int percent, int police, int capTenths) =>
-			new(value, Math.Min(Math.Max(0, Loss(value, rate, percent) - police), value * capTenths / 10));
+		// Policemen recover whole units before difficulty scales the remainder.
+		// The local cap applies last and drops the fraction (90% of 13 is 11).
+		internal static CorruptableValue After(int value, int lost, int percent, int police, int capTenths) =>
+			new(value, (int)Math.Min(Math.Max(0L, (long)lost - police) * percent / 100, (long)value * capTenths / 10));
 
 		public int useful;
 		public int corrupt;
@@ -91,9 +85,9 @@ namespace C7GameData {
 		public int rankIndex = -1;
 
 		// Keep the full rates so that police can reduce losses before the city cap.
-		private CorruptionRates cachedLosses = new(0, 0, 10, 100);
+		private CorruptionRates cachedLosses = new(default, default, 10, 100);
 		private int? tradeRevision;
-		private float cachedEmpireOptimalCities;
+		private int cachedEmpireOptimalCities;
 		private bool cachedCelebration;
 
 		// A road, harbor or airport can change the distance penalty mid-turn.
@@ -109,11 +103,11 @@ namespace C7GameData {
 		}
 		public float corruption {
 			get => CurrentLosses.CappedCommerce;
-			set => cachedLosses = cachedLosses with { Commerce = value };
+			set => cachedLosses = cachedLosses with { Commerce = new CorruptionFactor(value) };
 		}
 		public float waste {
 			get => CurrentLosses.CappedWaste;
-			set => cachedLosses = cachedLosses with { Waste = value };
+			set => cachedLosses = cachedLosses with { Waste = new CorruptionFactor(value) };
 		}
 
 		// Whether the city is celebrating "We Love the King Day".
@@ -737,8 +731,8 @@ namespace C7GameData {
 			return residents.Sum(r => r.citizenType?.Corruption ?? 0);
 		}
 
-		private CorruptableValue ApplyCorruption(int value, float rate, CorruptionRates losses) =>
-			CorruptableValue.After(value, rate, losses.Percent, PoliceReduction(), losses.CapTenths);
+		private CorruptableValue ApplyCorruption(int value, CorruptionFactor rate, CorruptionRates losses) =>
+			CorruptableValue.After(value, rate.Loss(value), losses.Percent, PoliceReduction(), losses.CapTenths);
 
 		// The game's current year, by its calendar.
 		public static int CurrentYear() {
@@ -761,7 +755,7 @@ namespace C7GameData {
 				var game = EngineStorage.gameData;
 				var centers = owner.CorruptionCenters(owner.government).ToList();
 				if (newCenter) centers.Add(this);
-				float optimal = owner.GetAdjustedOptimalCityNumber(game, owner.government, newCenter);
+				int optimal = owner.GetAdjustedOptimalCityNumber(game, owner.government, newCenter);
 				projected = LocalCorruption(game, optimal, additional: building, centers: centers);
 			}
 			if (projected != null || building.commerceBonus > 0 || building.researchBonus > 0 || building.replacesOtherBuildings) {
@@ -789,7 +783,7 @@ namespace C7GameData {
 			var centers = owner.CorruptionCenters(owner.government).ToList();
 			bool newCenter = building.IsActiveCorruptionWonder(owner);
 			if (newCenter) centers.Add(this);
-			float optimal = owner.GetAdjustedOptimalCityNumber(game, owner.government, extraWonder: newCenter);
+			int optimal = owner.GetAdjustedOptimalCityNumber(game, owner.government, extraWonder: newCenter);
 			int taxes = 0, science = 0, shields = 0;
 			foreach (var city in owner.cities) {
 				if (city == this || city.isInCivilDisorder) continue;
@@ -831,7 +825,7 @@ namespace C7GameData {
 
 		// Project the same worked squares and specialists under a different
 		// government without changing the owner, city caches or slider settings.
-		internal CommerceBudget ProjectCommerce(GameData game, Government government, float optimalCities, List<City> centers) {
+		internal CommerceBudget ProjectCommerce(GameData game, Government government, int optimalCities, List<City> centers) {
 			var rates = LocalCorruption(game, optimalCities, government: government, centers: centers);
 			return CommerceAtRates(government, true, null, rates);
 		}
@@ -1029,11 +1023,11 @@ namespace C7GameData {
 			RemoveCitizenAt(residents.Count - 1);
 		}
 
-		public void RemoveRandomCitizen() {
+		public void RemoveRandomCitizen(Random random = null) {
 			if (residents.Count == 1)
 				return; // TODO: Handle extreme case
 
-			var idx = GameData.rng.Next(residents.Count);
+			var idx = (random ?? GameData.rng).Next(residents.Count);
 			RemoveCitizenAt(idx);
 		}
 
@@ -1256,47 +1250,34 @@ namespace C7GameData {
 			return result;
 		}
 
-		// See https://forums.civfanatics.com/threads/everything-about-corruption-c3c-edition.76619/
-		private float CalculateDistanceCorruption(int numAntiCorruptionBuildings, Government government, List<City> centers) {
-			float maxD = (location.map.numTilesWide + location.map.numTilesTall) / 4f;
-
-			float distanceToPalace = centers.Min(x => location.RankDistanceTo(x.location));
-			if (government.corruptionType == Government.CorruptionType.Communal) {
-				distanceToPalace = MathF.Floor(maxD / 4);
-			}
-
-			bool connectedTocapital = EngineStorage.gameData?.GetTradeNetwork().ConnectedToCapital(owner, this) ?? false;
-			float tradeFactor = connectedTocapital ? 1.0f : 5.0f/4.0f;
-
-			float govtFactor = government.corruptionType switch {
-				Government.CorruptionType.Minimal => 3.0f/4.0f,
-				Government.CorruptionType.Nuisance => 1f,
-				Government.CorruptionType.Problematic => 1f,
-				Government.CorruptionType.Rampant => 3.0f/2.0f,
-				Government.CorruptionType.Catastrophic => 1f, // anarchy, special cased
-				Government.CorruptionType.Communal => 1f,
-				Government.CorruptionType.Off => 0f
+		private int CorruptionDistance(GameData game, Government government, List<City> centers, int maximum) {
+			int distance = centers.Min(x => location.RankDistanceTo(x.location));
+			distance = government.corruptionType switch {
+				Government.CorruptionType.Minimal => 3 * distance / 4,
+				Government.CorruptionType.Rampant => 3 * distance / 2,
+				Government.CorruptionType.Communal => maximum / 4,
+				_ => distance
 			};
-
-
-			// The game drops the fraction after each factor: at a distance of 5 a
-			// Democracy counts 3, connected or not. With this all 210 losses of
-			// Democracies in four Conquests saves match, against 189 without.
-			float distance = MathF.Floor(tradeFactor * MathF.Floor(govtFactor * distanceToPalace));
-			float adjustedDistance = (float)Math.Pow(0.5f, numAntiCorruptionBuildings) * Math.Min(distance, maxD);
-			return adjustedDistance / maxD;
+			if (!game.GetTradeNetwork().ConnectedForCorruption(owner, this))
+				distance = 5 * distance / 4;
+			return Math.Clamp(distance, 2, maximum);
 		}
 
-		// See https://forums.civfanatics.com/threads/everything-about-corruption-c3c-edition.76619/
-		internal static float CalculateRankCorruption(int rank, float optimalCities) {
-			// In Conquests saves a Republic with 20 OCN on Regent behaves
-			// like 19 cities for rank losses (20 * 0.9 * 1.1 = 19.8).
-			// Keep fractions until local buildings and celebrations are included.
-			float nOpt = Math.Max(1, MathF.Floor(optimalCities));
-			if (rank < nOpt) {
-				return rank / (2 * nOpt);
-			} else {
-				return (2 * rank - nOpt) / (2 * nOpt);
+		// A displayed percentage cannot represent the rounding of an odd
+		// rank times an odd yield. Cache the inputs for each actual yield.
+		internal readonly record struct CorruptionFactor(int Distance, int Maximum, int Rank, int Optimal) {
+			private readonly float fixedRate;
+			public CorruptionFactor(float rate) : this(0, 0, 0, 0) => fixedRate = rate;
+
+			private int AdjustedRank => Rank < Optimal ? Rank : 2 * Rank - Optimal;
+			public float Rate => Maximum == 0 ? fixedRate : (float)Distance / Maximum + AdjustedRank / (2f * Optimal);
+
+			public int Loss(int value) {
+				if (Maximum == 0) return CorruptableValue.Loss(value, fixedRate);
+				long rankPart = ((long)AdjustedRank * value + 1) / 2;
+				long denominator = (long)Maximum * Optimal;
+				long numerator = (long)Distance * value * Optimal + rankPart * Maximum;
+				return (int)((numerator + denominator / 2) / denominator);
 			}
 		}
 
@@ -1304,19 +1285,19 @@ namespace C7GameData {
 			CalculateCorruption(gameData, owner.GetAdjustedOptimalCityNumber(gameData));
 		}
 
-		internal void CalculateCorruption(GameData gameData, float empireOptimalCities) {
+		internal void CalculateCorruption(GameData gameData, int empireOptimalCities) {
 			cachedLosses = LocalCorruption(gameData, empireOptimalCities);
 			cachedEmpireOptimalCities = empireOptimalCities;
 			cachedCelebration = celebratingWeLoveTheKingDay;
 			tradeRevision = gameData.TradeNetworkRevision;
 		}
 
-		private readonly record struct CorruptionRates(float Commerce, float Waste, int CapTenths, int Percent) {
-			public float CappedCommerce => Math.Min(Commerce * Percent / 100, CapTenths / 10f);
-			public float CappedWaste => Math.Min(Waste * Percent / 100, CapTenths / 10f);
+		private readonly record struct CorruptionRates(CorruptionFactor Commerce, CorruptionFactor Waste, int CapTenths, int Percent) {
+			public float CappedCommerce => Math.Min(Commerce.Rate * Percent / 100, CapTenths / 10f);
+			public float CappedWaste => Math.Min(Waste.Rate * Percent / 100, CapTenths / 10f);
 		}
 
-		private CorruptionRates LocalCorruption(GameData gameData, float empireOptimalCities, Building additional = null,
+		private CorruptionRates LocalCorruption(GameData gameData, int empireOptimalCities, Building additional = null,
 				Government government = null, List<City> centers = null, (City source, Building wonder)? preview = null) {
 			government ??= owner.government;
 			// "In [...] capital cities [...] corruption is automatically set and
@@ -1326,28 +1307,29 @@ namespace C7GameData {
 			// itself is always 0, and this applies even in Communism" (T-hawk
 			// in the thread cited above).
 			if (government.corruptionType == Government.CorruptionType.Off || IsCapital())
-				return new(0, 0, 10, 100);
+				return new(default, default, 10, 100);
 
 			List<CityBuilding> buildings = GetBuildings(government, additional, preview);
 			int improvements = buildings.Count(cb => cb.building.reducesCorruption && IsBuildingActive(cb.building, government));
 			int wonders = buildings.Count(cb => cb.building.IsActiveCorruptionWonder(owner, government));
-			float quarterOCN = gameData.map.optimalNumberOfCities / 4f;
-			float optimalCities = Math.Max(1, empireOptimalCities + quarterOCN * improvements);
+			int mapCities = gameData.map.optimalNumberOfCities;
+			int optimalCities = empireOptimalCities + mapCities * improvements / 4;
 			int rank = government.corruptionType == Government.CorruptionType.Communal
 				? owner.cities.Count / 2 : Math.Max(0, rankIndex);
 
-			float distance = CalculateDistanceCorruption(improvements, government, centers ?? owner.citiesWithCorruptionWonders);
-			float commerce = distance + CalculateRankCorruption(rank, optimalCities);
+			int maximum = Math.Max(2, (location.map.numTilesWide + location.map.numTilesTall) / 4);
+			int distance = CorruptionDistance(gameData, government, centers ?? owner.citiesWithCorruptionWonders, maximum);
+			int reductions = improvements + 7 * wonders;
+			for (int i = 0; i < reductions && distance > 1; i++)
+				distance = (distance + 1) / 2;
 
-			// We Love the King Day halves distance waste and adds a quarter
-			// of the map's optimal city count for rank waste only.
-			float waste = celebratingWeLoveTheKingDay
-				? distance / 2 + CalculateRankCorruption(rank, optimalCities + quarterOCN)
+			var commerce = new CorruptionFactor(distance, maximum, rank, optimalCities);
+			// Celebration adds a separate quarter of the map OCN and one
+			// more rounded halving for waste only. It leaves the cap intact.
+			var waste = celebratingWeLoveTheKingDay
+				? new CorruptionFactor((distance + 1) / 2, maximum, rank, optimalCities + mapCities / 4)
 				: commerce;
-
-			int cap = Math.Max(0, 9 - improvements - 7 * wonders);
-			// The difficulty's modifier applies to the whole units lost, see
-			// CorruptableValue.
+			int cap = Math.Max(0, 9 - reductions);
 			return new(commerce, waste, cap, Math.Max(0, owner.PersonalDifficulty(gameData).CorruptionPercentage));
 		}
 

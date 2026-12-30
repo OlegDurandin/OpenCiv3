@@ -17,9 +17,10 @@ namespace C7GameData {
 	// Store IDs only. Units, routes and diplomatic constraints are re-evaluated each turn.
 	public sealed record CampaignPlan(ID Enemy, ID Objective, ID Muster, int Started, bool Overseas, bool Launched = false,
 		ID Beachhead = null, int? ObjectiveTurn = null, int? LastRelicConvoyMove = null, int? FirstLandingTurn = null, int? ConsolidatingSince = null,
-		List<SeaObstruction> Blockades = null);
+		List<SeaObstruction> Blockades = null, ID WaitingTransport = null, ReliefColumn Relief = null);
 
 	public sealed record SeaObstruction(ID Tile, int Turn);
+	public sealed record ReliefColumn(int LandingTurn, int Distance, List<ID> Troops, ID Battery = null, int? LastAdvance = null);
 
 	public struct PlayerCommerceBreakdown {
 		public int corrupted;           // Amount of commerce lost directly to corruption
@@ -143,6 +144,7 @@ namespace C7GameData {
 		// A turn-zero Conquests save can still credit the city-center trade
 		// minimum to the first preplaced town. The palace governs rank as usual.
 		internal ID initialTradeCenter;
+		internal HashSet<Tile> openingTradeWaters;
 
 		internal bool HasCapitalTrade(City city) {
 			if (initialTradeCenter != null && EngineStorage.gameData.turn == 0 && cities.Any(c => c.id == initialTradeCenter))
@@ -294,7 +296,7 @@ namespace C7GameData {
 		// completing a wonder (like Theory of Evolution).
 		public int freeTechsRemaining = 0;
 
-		// Whether this civ has ever set off a nuclear weapon, which every
+		// Whether this civ has ever launched a nuclear weapon, which every
 		// civ holds against it for good (see Attitude).
 		public bool usedNuclearWeapons = false;
 
@@ -427,18 +429,12 @@ namespace C7GameData {
 			bool isSneakAttack = !honoringTreaty && IsASneakAttackOn(other);
 			abusedRightOfPassage |= isSneakAttack;
 
-			// Refuse contact from the aggressor civ until enough turns have
-			// elapsed. The exact civ3 mechanism here is unknown, so we just
-			// pick some reasonable random number. To penalize sneak attacks we
-			// use a higher upper bound.
-			int refuseContactUntilTurn = currentTurn + GameData.rng.Next(5, isSneakAttack ? 16 : 12);
-
 			var breaches = Treaties.BreachesOnWar(this, other, currentTurn, isSneakAttack);
 			if (Reputation.WarBreaksDeals(this, other, breaches.Count, currentTurn)) {
 				Reputation.OnWordBroken(this, $"war on {other}", other);
 			}
 
-			DeclareWar(this, other, isSneakAttack, currentTurn, refuseContactUntilTurn, provoked);
+			DeclareWar(this, other, isSneakAttack, currentTurn, provoked: provoked);
 			Attitude.OnWarDeclared(this, other, breaches, honoringTreaty, EngineStorage.gameData?.players ?? new List<Player>());
 
 			// War ends the deals, resources included.
@@ -453,15 +449,15 @@ namespace C7GameData {
 			units.Any(unit => unit.location?.owningCity?.owner == other && unit.IsCombatUnit());
 
 		public bool WillAcceptCommunicationFrom(Player other, int currentTurn) {
-			EnsureRelationshipExists(other);
+			if (EngineStorage.gameData.AreInLockedWar(this, other)
+					|| !TryGetRelationship(this, other, out var ours)) return false;
+			if (!ours.AtWar() || isHuman) return true;
 
-			if (EngineStorage.gameData.AreInLockedWar(this, other)) return false;
-
-			PlayerRelationship pr = playerRelationships[other.id];
-			if (AtPeace(this, other)) {
-				return true;
-			}
-			return currentTurn >= pr.refuseContactUntilTurn;
+			// A leader may receive an envoy before it would send one.
+			int remaining = ours.refuseContactUntilTurn - currentTurn;
+			if (remaining <= 0) return true;
+			if (remaining > 4 || !TryGetRelationship(other, this, out var theirs)) return false;
+			return ((long)ours.warDamage - theirs.warDamage) / Math.Max(1, cities.Count) >= remaining;
 		}
 
 		public bool SitsOutFirstTurn() {
@@ -606,9 +602,7 @@ namespace C7GameData {
 		}
 
 		public bool WouldAcceptDealFrom(GameData gameData, Player other, TradeOffer theirOffer, TradeOffer ourOffer) {
-			if (!Trade.CanSettleGold(this, ourOffer, other, theirOffer)) return false;
-			int? margin = Negotiation.RequiredMargin(gameData, this, other, theirOffer, ourOffer);
-			return margin.HasValue && theirOffer.GoldEquivalentFor(gameData, this) - ourOffer.GoldEquivalentFor(gameData, this) >= margin.Value;
+			return Negotiation.Evaluate(gameData, this, other, theirOffer, ourOffer) == Negotiation.Response.Accept;
 		}
 
 		public void ExecuteDeal(GameData gameData, Player other, TradeOffer theirOffer, TradeOffer ourOffer, bool tribute = false) {
@@ -616,8 +610,8 @@ namespace C7GameData {
 					|| !Trade.ValidDraft(gameData, this, ourOffer, other, theirOffer))
 				return;
 			log.Information($"Executing trade between {this} and {other}");
-			log.Information($"  {this} gives {ourOffer.ToString()}, worth {ourOffer.GoldEquivalentFor(gameData, other)} gold");
-			log.Information($"  {other} gives {theirOffer.ToString()}, worth {theirOffer.GoldEquivalentFor(gameData, this)} gold)");
+			log.Information($"  {this} gives {ourOffer.ToString()}, worth {ourOffer.GoldEquivalentFor(gameData, other, this)} gold");
+			log.Information($"  {other} gives {theirOffer.ToString()}, worth {theirOffer.GoldEquivalentFor(gameData, this, other)} gold)");
 			if (theirOffer.partOfPeaceTreaty) {
 				SignPeaceAfterWar(this, other, gameData);
 			}
@@ -883,38 +877,35 @@ namespace C7GameData {
 		//
 		// This is the empire-wide information factored out of the rank corruption
 		// calculations so it can be reused for anarchy calculations.
-		public float GetAdjustedOptimalCityNumber(GameData gameData) => GetAdjustedOptimalCityNumber(gameData, government);
+		public int GetAdjustedOptimalCityNumber(GameData gameData) => GetAdjustedOptimalCityNumber(gameData, government);
 
-		internal float GetAdjustedOptimalCityNumber(GameData gameData, Government government, bool extraWonder = false) {
-			int mapOptimalCityNumber = gameData.map.optimalNumberOfCities;
-			int percentOptimalCitiesForDifficultyLevel = PersonalDifficulty(gameData).PercentageOfOptimalCities;
+		internal int GetAdjustedOptimalCityNumber(GameData gameData, Government government, bool extraWonder = false) {
+			int mapCities = gameData.map.optimalNumberOfCities;
+			int wonders = cities.Sum(c => c.constructed_buildings.Count(cb => cb.building.IsActiveCorruptionWonder(this, government)));
+			if (extraWonder) wonders++;
 
-			// Commercial civilizations have lower corruption: their optimal
-			// number of cities is 25% higher.
-			float commercialCivFactor = IsCommercial() ? .25f : 0;
-
-			int activeWonders = cities.Sum(c => c.constructed_buildings.Count(cb => cb.building.IsActiveCorruptionWonder(this, government)));
-
-			if (extraWonder) activeWonders++;
-
-			float govtFactor = government.corruptionType switch {
-				Government.CorruptionType.Minimal => .1f,
-				Government.CorruptionType.Nuisance => .1f,
-				Government.CorruptionType.Problematic => 0,
-				Government.CorruptionType.Rampant => 0,
-				Government.CorruptionType.Catastrophic => 0, // anarchy, special cased
-				Government.CorruptionType.Communal => 2,
-				Government.CorruptionType.Off => 0
+			// Each empire bonus is a whole number of cities based on the map OCN.
+			// Only the completed sum is scaled by the leader's personal difficulty.
+			int optimal = mapCities;
+			optimal += 3 * mapCities * wonders / (government.corruptionType == Government.CorruptionType.Communal ? 1 : 8);
+			if (IsCommercial()) optimal += mapCities / 4;
+			optimal += government.corruptionType switch {
+				Government.CorruptionType.Minimal or Government.CorruptionType.Nuisance => mapCities / 8,
+				Government.CorruptionType.Problematic => mapCities / 16,
+				Government.CorruptionType.Communal => 2 * mapCities,
+				_ => 0
 			};
-
-			float communalCorruptionFactor =
-				government.corruptionType == Government.CorruptionType.Communal ? 3.0f : 3.0f/8.0f;
-
-			// Take the difficulty-adjusted base in whole cities before applying
-			// empire bonuses. At 90% on a 32-city map the commercial base is
-			// 28 * 1.25 = 35. Keep subsequent fractions for local improvements.
-			int baseCities = mapOptimalCityNumber * percentOptimalCitiesForDifficultyLevel / 100;
-			return baseCities * (1 + commercialCivFactor + govtFactor + communalCorruptionFactor * activeWonders);
+			// This bonus depends on the selected game level, even when the AI
+			// uses a different difficulty for its own corruption percentages.
+			if (!isHuman) {
+				optimal += gameData.DifficultyIndex switch {
+					>= 5 => mapCities / 2,
+					4 => mapCities / 4,
+					3 => mapCities / 8,
+					_ => 0
+				};
+			}
+			return Math.Max(1, optimal * PersonalDifficulty(gameData).PercentageOfOptimalCities / 100);
 		}
 
 		// Notes:
@@ -942,7 +933,7 @@ namespace C7GameData {
 			// 0 and 3. This means that sprawling empires will have longer
 			// anarchy, but this will scale with map size.
 			float numCities = cities.Count;
-			int cityPortion = (int)Math.Min(3f, 3f * numCities / Math.Max(1, (int)GetAdjustedOptimalCityNumber(gameData)));
+			int cityPortion = (int)Math.Min(3f, 3f * numCities / GetAdjustedOptimalCityNumber(gameData));
 
 			// The result is the sume of the random portion and the city portion,
 			// with the AI cap applied if relevant for this difficulty.
@@ -988,7 +979,10 @@ namespace C7GameData {
 					var budget = player.AggregateFlows();
 					budgets[player] = budget;
 					if (budget.toOtherCivs > 0 && player.gold + budget.Netflows() < 0) {
-						Trade.CancelGoldPerTurnDealsOf(player, gameData);
+						// Recipients budgeted for this income. Let them adjust
+						// before a missed installment cascades into another default.
+						foreach (var recipient in Trade.CancelGoldPerTurnDealsOf(player, gameData))
+							C7Engine.AI.DomesticAI.CoverUnexpectedLoss(recipient, gameData);
 						cancelled = true;
 					}
 				}
@@ -1376,7 +1370,7 @@ namespace C7GameData {
 			if (capital == null) {
 				capital = cities[0];
 			}
-			float empireOptimalCities = GetAdjustedOptimalCityNumber(gameData);
+			int empireOptimalCities = GetAdjustedOptimalCityNumber(gameData);
 			List<City> citiesInRankOrdering = cities.OrderBy(x => x.location.RankDistanceTo(capital.location))
 				.ThenBy(x => x.foundedTurn ?? int.MinValue)
 				.ThenBy(x => x.id.GetN)
@@ -1591,7 +1585,9 @@ namespace C7GameData {
 			return location.unitsOnTile.Count > 0 && location.unitsOnTile.Any(u => u.owner == this);
 		}
 
-		public void UpdateHistory(GameData gameData) {
+		public void UpdateHistory(GameData gameData) => UpdateHistory(gameData, new Demographics.PowerTable(gameData));
+
+		internal void UpdateHistory(GameData gameData, Demographics.PowerTable powers) {
 			if (!gameData.history.ContainsKey(id.ToString()))
 				return;
 
@@ -1602,7 +1598,7 @@ namespace C7GameData {
 			HistTurnRecord lastTurn = gameData.history[id.ToString()].LastOrDefault();
 
 			// TODO: Make formulas moddable
-			int power = Demographics.Power(this);
+			int power = powers.For(this);
 
 			// Older saves and imported games have only the displayed average.
 			// Keep the full sum going forward so rounding never compounds.

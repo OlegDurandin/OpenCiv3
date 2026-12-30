@@ -20,6 +20,9 @@ terraforms.validators = {
   clear_forest = function(context)
     return context.tile.overlayTerrainType.allowedFoliageAction == Civ3FoliageAction.ClearForest
   end,
+  plant_forest = function(context)
+    return context.tile.overlayTerrainType.allowedFoliageAction == Civ3FoliageAction.PlantForest
+  end,
   clear_damage = function(context)
     return context.tile:HasPollution()
   end,
@@ -32,6 +35,9 @@ terraforms.effects = {
   clear_forest = function(context)
     context.tile:MaybeAwardForestClearingShields()
     context.tile:ClearTerrainOverlay()
+  end,
+  plant_forest = function(context)
+    context.tile:PlantForest()
   end,
   clear_damage = function(context)
     context.tile:CleanPollution()

@@ -20,6 +20,20 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	private readonly Resource wine;
 	private readonly Resource silk;
 
+	[Theory]
+	[InlineData(40, Negotiation.Response.StrongRejection)]
+	[InlineData(41, Negotiation.Response.NeutralRejection)]
+	[InlineData(70, Negotiation.Response.NeutralRejection)]
+	[InlineData(71, Negotiation.Response.WeakRejection)]
+	[InlineData(80, Negotiation.Response.Accept)]
+	public void ReplyAndAcceptanceUseTheSameStrictThresholds(int bid, Negotiation.Response expected) {
+		seller.gold = buyer.gold = 100;
+		var give = new TradeOffer { gold = bid };
+		var ask = new TradeOffer { gold = 80 };
+		Assert.Equal(expected, Negotiation.Evaluate(gameData, seller, buyer, give, ask));
+		Assert.Equal(expected == Negotiation.Response.Accept, seller.WouldAcceptDealFrom(gameData, buyer, give, ask));
+	}
+
 	[Fact]
 	public void ScenarioRestrictionPreventsAnOtherwiseLegalTechnologyTrade() {
 		var tech = gameData.techs.First(t => !t.Prerequisites.Any() && t.EraCivilopediaName == "ERAS_Ancient_Times");
@@ -159,7 +173,7 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		var proposal = PlayerAI.ProposalFor(seller, buyer, gameData).Value;
 
 		Assert.Equal(new[] { wine }, proposal.aiGives.resources);
-		Assert.Equal(proposal.aiGives.GoldEquivalentFor(gameData, seller), proposal.aiWants.gold);
+		Assert.Equal(proposal.aiGives.GoldEquivalentFor(gameData, buyer, seller), proposal.aiWants.gold);
 		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, proposal.aiWants, proposal.aiGives));
 	}
 
@@ -195,9 +209,39 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		TradeOffer counter = Negotiation.WhatWillYouGive(gameData, seller, buyer, humanGives);
 
 		Assert.Contains(wine, counter.resources);
-		Assert.True(counter.GoldEquivalentFor(gameData, seller) <= 300);
-		Assert.True(counter.GoldEquivalentFor(gameData, seller) >= 290);
+		Assert.True(counter.GoldEquivalentFor(gameData, buyer, seller) <= 300);
+		Assert.True(counter.GoldEquivalentFor(gameData, buyer, seller) >= 290);
 		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, humanGives, counter));
+	}
+
+	[Fact]
+	public void MixedQuoteCombinesTheChartAdvanceAndShipmentWithoutChangingTheDraft() {
+		GiveSources(sellerCapital, wine, 2);
+		KnowTech(seller, t => t.EnablesMapTrading);
+		KnowTech(buyer, t => t.EnablesMapTrading);
+		var tech = gameData.techs.First(t => !t.Prerequisites.Any() && !t.CannotBeTraded
+			&& t.EraCivilopediaName == "ERAS_Ancient_Times" && !t.EnablesMapTrading
+			&& !EconomicAI.WithholdTech(seller, buyer, t, gameData));
+		seller.knownTechs.Add(tech.id);
+		buyer.knownTechs.Remove(tech.id);
+		buyer.taxRate = 10;
+		buyer.scienceRate = buyer.luxuryRate = 0;
+		buyer.gold = 2000;
+		var goods = new TradeOffer { techs = { tech }, resources = { wine }, worldMap = true };
+		var payment = new TradeOffer { gold = 1, goldPerTurn = 1 };
+		int map = Trade.MapValue(gameData, seller, buyer, false);
+		Assert.True(map > 0);
+		int price = Trade.TechnologyValue(gameData, tech, buyer) + Trade.ResourceValue(gameData, wine, buyer) + map;
+		var quote = Negotiation.CounterOffer(gameData, seller, buyer, payment, goods).Value;
+		Assert.Equal(price - 18, quote.otherGives.gold);
+		Assert.Equal(1, quote.otherGives.goldPerTurn);
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, quote.otherGives, quote.aiGives));
+		quote.otherGives.gold--;
+		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, quote.otherGives, quote.aiGives));
+		Assert.Equal(1, payment.gold);
+		Assert.False(buyer.HasTech(tech.id));
+		Assert.False(Has(buyerCapital, wine));
+		Assert.Equal(map, Trade.MapValue(gameData, seller, buyer, false));
 	}
 
 	[Fact]
@@ -209,7 +253,7 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 
 		var quote = Negotiation.CounterOffer(gameData, seller, buyer, bid, ask).Value;
 
-		Assert.Equal(ask.GoldEquivalentFor(gameData, seller) - 10, quote.otherGives.gold);
+		Assert.Equal(ask.GoldEquivalentFor(gameData, buyer, seller) - 10, quote.otherGives.gold);
 		Assert.Null(quote.aiGives.gold);
 		Assert.Contains(wine, quote.aiGives.resources);
 		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, quote.otherGives, quote.aiGives));
@@ -243,14 +287,14 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		buyer.taxRate = 10;
 		buyer.scienceRate = buyer.luxuryRate = 0;
 		var goods = new TradeOffer { resources = { wine } };
-		int value = goods.GoldEquivalentFor(gameData, seller);
+		int value = goods.GoldEquivalentFor(gameData, buyer, seller);
 		buyer.gold = value - 1;
 		var ask = Negotiation.WhatDoYouWant(gameData, seller, buyer, goods);
 		var quote = Negotiation.CounterOffer(gameData, seller, buyer, new(), goods).Value;
 		Assert.Equal(1, ask.goldPerTurn);
-		Assert.Equal(value - Trade.DealDuration(gameData), ask.gold);
+		Assert.Equal(value - 18, ask.gold);
 		Assert.Equal(quote.otherGives.gold, ask.gold);
-		Assert.Equal(value, ask.GoldEquivalentFor(gameData, seller));
+		Assert.Equal(value, ask.GoldEquivalentFor(gameData, seller, buyer));
 		Assert.Equal(value - 1, buyer.gold);
 	}
 
@@ -552,20 +596,64 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		Assert.False(Has(buyerCapital, wine));
 	}
 
+	[Fact]
+	public void OnlyTheSelectedObjectiveReceivesTheSiegeMultiplier() {
+		SetUpReparations();
+		Tile approach = sellerCapital.location.neighbors.Values.First(t => t.IsLand() && t.unitsOnTile.Count == 0);
+		gameData.SpawnUnit(buyer, gameData.unitPrototypes.First(p => p.name == "Swordsman"), approach);
+		seller.tileKnowledge.activeTiles.Add(approach);
+		Assert.Equal(60, PeaceTalks.PeaceValue(seller, buyer, gameData, 1));
+		buyer.playerRelationships[seller.id].importedWarTargets = [sellerCapital.id];
+		Assert.Equal(200, PeaceTalks.PeaceValue(seller, buyer, gameData, 1));
+		gameData.SpawnUnit(seller, gameData.unitPrototypes.First(p => p.name == "Spearman"), sellerCapital.location);
+		Assert.Equal(100, PeaceTalks.PeaceValue(seller, buyer, gameData, 1));
+		Attitude.DoTurn(buyer);
+		Assert.Equal(60, PeaceTalks.PeaceValue(seller, buyer, gameData, 1));
+	}
+
+	[Fact]
+	public void AllianceAndProtectionEachHalveBeforeConvertingToGold() {
+		SetUpReparations();
+		seller.EnsureRelationshipExists(stranger);
+		stranger.EnsureRelationshipExists(buyer);
+		Assert.Equal(100, PeaceTalks.PeaceValue(seller, buyer, gameData, 3));
+		Treaties.Sign(gameData, seller, stranger, new TradeOffer { allianceAgainst = buyer });
+		Assert.Equal(40, PeaceTalks.PeaceValue(seller, buyer, gameData, 3));
+		Treaties.Sign(gameData, seller, stranger, new TradeOffer { mutualProtection = true });
+		Assert.Equal(20, PeaceTalks.PeaceValue(seller, buyer, gameData, 3));
+	}
+
+	[Fact]
+	public void PeaceUsesBothRankingsAndTheExactDamageThreshold() {
+		SetUpReparations();
+		seller.gold = 200;
+		TradeOffer peace = new() { partOfPeaceTreaty = true };
+		Assert.Equal(60, PeaceTalks.PeaceValue(buyer, seller, gameData, 1));
+		Attitude.OnUnitKilled(seller, buyer);
+		// One point of damage across two cities adds 8 / 2 * 20.
+		Assert.Equal(120, PeaceTalks.Price(buyer, seller, gameData));
+		Assert.Equal(-120, PeaceTalks.Price(seller, buyer, gameData));
+		var quote = Negotiation.CounterOffer(gameData, buyer, seller, peace, peace).Value;
+		Assert.Equal(120, quote.otherGives.gold);
+		Assert.True(buyer.WouldAcceptDealFrom(gameData, seller, quote.otherGives, peace));
+		quote.otherGives.gold--;
+		Assert.False(buyer.WouldAcceptDealFrom(gameData, seller, quote.otherGives, peace));
+	}
+
 	private void SetUpReparations() {
 		seller.taxRate = 10;
 		seller.scienceRate = 0;
-		seller.gold = 15;
+		seller.gold = 25;
 		buyer.gold = 0;
 		PlayerRelationship.DeclareWar(buyer, seller, false, gameData.turn, gameData.turn);
 		gameData.turn += 30;
-		seller.playerRelationships[buyer.id].citiesLostThisWar = 1;
-		// Isolate payment terms from leader personality and initial forces.
-		foreach (var (a, b) in new[] { (buyer, seller), (seller, buyer) }) {
-			a.playerRelationships[b.id].attitudeMemory -= Attitude.Points(a, b, gameData);
-		}
-		Assert.Equal(30, PeaceTalks.Price(buyer, seller, gameData));
-		Assert.Equal(-30, PeaceTalks.Price(seller, buyer, gameData));
+		// The two capitals share a continent. Two places of separation
+		// in the previous power ranking make peace worth 40 gold more
+		// to the seller, requiring both cash and installments.
+		foreach (var p in gameData.players)
+			gameData.history[p.id.ToString()] = [new HistTurnRecord { Power = p == buyer ? 4 : p == stranger ? 3 : p == seller ? 2 : 1 }];
+		Assert.Equal(40, PeaceTalks.Price(buyer, seller, gameData));
+		Assert.Equal(-40, PeaceTalks.Price(seller, buyer, gameData));
 		Assert.True(Trade.MaxGoldPerTurn(seller) >= 2);
 	}
 
@@ -576,8 +664,8 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		SetUpReparations();
 		PlayerAI.MaybeMakePeaceWithOtherAIs(payerInitiates ? seller : buyer, gameData);
 		Assert.True(PlayerRelationship.AtPeace(seller, buyer));
-		Assert.Equal(5, seller.gold);
-		Assert.Equal(10, buyer.gold);
+		Assert.Equal(3, seller.gold);
+		Assert.Equal(22, buyer.gold);
 		Assert.Equal(1, seller.AggregateFlows().toOtherCivs);
 		Assert.Equal(1, buyer.AggregateFlows().fromOtherCivs);
 		gameData.turn += Trade.DealDuration(gameData);
@@ -588,22 +676,27 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
-	public void PeaceCreditNeedsTrustAndCannotRoundUpOrExhaustIncome() {
+	public void AutomaticFinancingNeedsTrustButAnAffordablePeaceOfferCanStillPass() {
 		SetUpReparations();
-		Assert.Null(PeaceTalks.Payment(seller, buyer, 18, gameData));
+		seller.gold = 15;
+		Assert.Null(PeaceTalks.Payment(seller, buyer, 17, gameData));
+		seller.gold = 25;
 		int allIncome = Trade.MaxGoldPerTurn(seller) * Trade.DealDuration(gameData);
 		Assert.Null(PeaceTalks.Payment(seller, buyer, allIncome, gameData));
 		seller.dealsBroken = 1;
 		PlayerAI.MaybeMakePeaceWithOtherAIs(seller, gameData);
 		Assert.True(PlayerRelationship.AtWar(seller, buyer));
-		Assert.Equal(15, seller.gold);
+		Assert.Equal(25, seller.gold);
 		Assert.False(buyer.WouldAcceptDealFrom(gameData, seller,
-			new TradeOffer { partOfPeaceTreaty = true, gold = 10, goldPerTurn = 1 },
+			new TradeOffer { partOfPeaceTreaty = true, gold = 20, goldPerTurn = Trade.MaxGoldPerTurn(seller) + 1 },
 			new TradeOffer { partOfPeaceTreaty = true }));
-		seller.gold = 30;
+		Assert.True(buyer.WouldAcceptDealFrom(gameData, seller,
+			new TradeOffer { partOfPeaceTreaty = true, gold = 22, goldPerTurn = 1 },
+			new TradeOffer { partOfPeaceTreaty = true }));
+		seller.gold = 40;
 		PlayerAI.MaybeMakePeaceWithOtherAIs(seller, gameData);
 		Assert.True(PlayerRelationship.AtPeace(seller, buyer));
-		Assert.Equal(30, buyer.gold);
+		Assert.Equal(40, buyer.gold);
 	}
 
 	[Fact]
@@ -611,7 +704,7 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		SetUpReparations();
 		seller.isHuman = true;
 		var offer = PlayerAI.PeaceOfferFor(buyer, seller, gameData).Value;
-		Assert.Equal(10, offer.aiWants.gold);
+		Assert.Equal(22, offer.aiWants.gold);
 		Assert.Equal(1, offer.aiWants.goldPerTurn);
 		Assert.True(buyer.WouldAcceptDealFrom(gameData, seller, offer.aiWants, offer.aiGives));
 		TradeOffer peace = new() { partOfPeaceTreaty = true };
@@ -622,7 +715,7 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		PlayerAI.MaybeMakePeaceWithOtherAIs(buyer, gameData);
 		PlayerAI.MaybeMakePeaceWithOtherAIs(seller, gameData);
 		Assert.True(PlayerRelationship.AtWar(seller, buyer));
-		Assert.Equal(15, seller.gold);
+		Assert.Equal(25, seller.gold);
 	}
 
 	[Fact]
@@ -663,6 +756,33 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(1, buyer.dealsBroken);
 	}
 
+	[Theory]
+	[InlineData(false, false)]
+	[InlineData(true, false)]
+	[InlineData(false, true)]
+	[InlineData(true, true)]
+	public void LosingAnInstallmentAllowsOneLastBudgetCorrection(bool sellerFirst, bool human) {
+		seller.isHuman = human;
+		seller.government.allUnitsFree = true;
+		seller.gold = buyer.gold = 0;
+		seller.scienceRate = 10;
+		seller.taxRate = seller.luxuryRate = 0;
+		sellerCapital.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = 1 }, gameData));
+		Assert.Equal(-1, seller.CalculateGoldPerTurn());
+		buyer.ExecuteDeal(gameData, seller, new TradeOffer(), new TradeOffer { goldPerTurn = 500 });
+		Assert.True(seller.CalculateGoldPerTurn() > 0);
+		gameData.players.Remove(seller);
+		gameData.players.Insert(sellerFirst ? 0 : gameData.players.Count, seller);
+
+		Player.SettleAllBudgets(gameData);
+
+		Assert.Equal(0, seller.AggregateFlows().fromOtherCivs);
+		Assert.Equal(human ? 1 : 0, seller.LastSettlement.Value.Shortfall);
+		Assert.Equal(human, seller.scienceRate == 10);
+		Assert.Equal(10, seller.scienceRate + seller.taxRate);
+		Assert.Equal(1, buyer.dealsBroken);
+	}
+
 	[Fact]
 	public void ACivThatCantPayStopsPaying() {
 		TradeOffer payment = new() { goldPerTurn = 500 };
@@ -697,7 +817,7 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		seller.tileKnowledge.AddTileToKnown(sellerCapital.location, true);
 		buyer.gold = 10;
 		var maps = new TradeOffer { worldMap = true, territoryMap = true };
-		var payment = new TradeOffer { gold = 5 };
+		var payment = new TradeOffer { gold = 1 };
 		Assert.True(Trade.CanGiveTerritoryMap(seller, buyer));
 		Assert.False(buyer.WouldAcceptDealFrom(gameData, seller, maps, payment));
 		maps.territoryMap = false;
@@ -705,7 +825,7 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		buyer.ExecuteDeal(gameData, seller, maps, payment);
 		Assert.False(buyer.WouldAcceptDealFrom(gameData, seller, maps, payment));
 		buyer.ExecuteDeal(gameData, seller, maps, payment);
-		Assert.Equal(5, buyer.gold);
+		Assert.Equal(9, buyer.gold);
 	}
 
 	[Fact]
@@ -776,9 +896,9 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		TradeOffer offer = new() { goldPerTurn = 3, worldMap = true };
 		offer.resources.Add(wine);
 
-		int value = offer.GoldEquivalentFor(gameData, buyer);
+		int value = offer.GoldEquivalentFor(gameData, buyer, seller);
 
-		Assert.Equal(3 * 20 + Trade.ResourceValue(gameData, wine, buyer) + Trade.WorldMapValue(buyer), value);
+		Assert.Equal(3 * 18 + Trade.ResourceValue(gameData, wine, buyer) + Trade.MapValue(gameData, seller, buyer, false), value);
 		Assert.False(offer.IsEmpty());
 	}
 
@@ -793,7 +913,7 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
-	public void RailSupplyOnlyCommandsAPremiumWithTechnologyAndTheOtherInput() {
+	public void RailSupplyOnlyGetsPriorityWithTechnologyAndTheOtherInput() {
 		var rail = gameData.Terraforms.Single(t => t.Improvement?.key == Tile.TileOverlays.RAILROAD);
 		var fuel = new Resource { Key = "TEST_FUEL", Category = ResourceCategory.STRATEGIC };
 		var ore = new Resource { Key = "TEST_ORE", Category = ResourceCategory.STRATEGIC };
@@ -801,12 +921,12 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		rail.RequiredResources = [fuel, ore];
 		GiveSources(sellerCapital, fuel, 2);
 		buyer.knownTechs.Add(rail.RequiredTech);
-		Assert.Equal(0, EconomicAI.ScarcityPremium(seller, buyer, fuel, gameData));
+		Assert.False(EconomicAI.UnlocksProduction(buyer, fuel, gameData));
 		buyer.knownTechs.Remove(rail.RequiredTech);
 		GiveSources(buyerCapital, ore, 1);
-		Assert.Equal(0, EconomicAI.ScarcityPremium(seller, buyer, fuel, gameData));
+		Assert.False(EconomicAI.UnlocksProduction(buyer, fuel, gameData));
 		buyer.knownTechs.Add(rail.RequiredTech);
-		Assert.Equal(Trade.DealDuration(gameData), EconomicAI.ScarcityPremium(seller, buyer, fuel, gameData));
+		Assert.True(EconomicAI.UnlocksProduction(buyer, fuel, gameData));
 	}
 
 	[Fact]
@@ -840,34 +960,61 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
-	public void ExclusiveSupplierChargesMoreOnlyForAUsableResource() {
-		var metal = StrategicSupply(buyer, sellerCapital);
-		int price = Trade.ResourceValue(gameData, metal, seller);
-		TradeOffer supply = new() { resources = { metal } };
-		TradeOffer cash = new() { gold = price };
-		buyer.gold = 500;
-		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, cash, supply));
-		var quote = Negotiation.CounterOffer(gameData, seller, buyer, cash, supply).Value;
-		Assert.Equal(price + Trade.DealDuration(gameData), quote.otherGives.gold);
-		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, quote.otherGives, quote.aiGives));
-		gameData.unitPrototypes.Last().requiredResources.Add(new Resource { Key = "TEST_FUEL" });
-		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, cash, supply));
+	public void FifthLuxuryIsWorthThreeFacesInACityWithAMarket() {
+		var imports = gameData.Resources.Where(r => r.Category == ResourceCategory.LUXURY && r != wine).Take(4).ToList();
+		var tiles = buyerCapital.location.neighbors.Values.Where(t => t != Tile.NONE && t.IsLand()).Take(4).ToList();
+		Assert.Equal(4, tiles.Count);
+		var road = gameData.terrainImprovements.First(i => i.key == Tile.TileOverlays.ROAD);
+		foreach (var (tile, resource) in tiles.Zip(imports)) {
+			tile.owningCity = buyerCapital;
+			tile.Resource = resource;
+			tile.overlays.Add(road);
+		}
+		gameData.InvalidateCachedTradeNetwork();
+		Assert.All(imports, r => Assert.True(Has(buyerCapital, r)));
+		int price = Trade.ResourceValue(gameData, wine, buyer);
+		Assert.True(price > 0);
+		buyerCapital.AddBuilding(gameData.Buildings.First(b => b.increasesLuxuryTrade));
+		Assert.Equal(price + Trade.DealDuration(gameData), Trade.ResourceValue(gameData, wine, buyer));
 	}
 
 	[Fact]
-	public void AnAlternativeSupplierMustBeConnectedAndTrustedByTheBuyer() {
+	public void StrategicPriceUsesBuyerUsesAndGlobalDeposits() {
 		var metal = StrategicSupply(buyer, sellerCapital);
+		int living = gameData.players.Count(p => p.isIncludedInGame && !p.defeated && !p.isBarbarians);
+		int price = (1 + 2 * System.Math.Max(0, living - 3)) * Trade.DealDuration(gameData);
+		Assert.Equal(price, Trade.ResourceValue(gameData, metal, buyer));
+		Assert.Equal(0, Trade.ResourceValue(gameData, metal, seller));
+		TradeOffer supply = new() { resources = { metal } };
+		TradeOffer cash = new() { gold = price - 1 };
+		buyer.gold = 500;
+		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, cash, supply));
+		var quote = Negotiation.CounterOffer(gameData, seller, buyer, cash, supply).Value;
+		Assert.Equal(price, quote.otherGives.gold);
+		Assert.True(seller.WouldAcceptDealFrom(gameData, buyer, quote.otherGives, quote.aiGives));
+		gameData.unitPrototypes.Last().requiredResources.Add(new Resource { Key = "TEST_FUEL" });
+		Assert.False(EconomicAI.UnlocksProduction(buyer, metal, gameData));
+		gameData.unitPrototypes.Last().requiredTech = new Tech { id = ID.FromString("tech-501") };
+		Assert.Equal(0, Trade.ResourceValue(gameData, metal, buyer));
+	}
+
+	[Fact]
+	public void WorldSupplyAndCreditAreIndependent() {
+		var metal = StrategicSupply(buyer, sellerCapital);
+		int before = Trade.ResourceValue(gameData, metal, buyer);
 		stranger.EnsureRelationshipExists(buyer);
 		var site = buyerCapital.location.neighbors.Values.First(t => t != Tile.NONE && IsFreeLand(t));
 		var rival = CityInteractions.BuildCity(site, stranger, "Other supplier");
 		GiveSources(rival, metal, 2);
 		Assert.Contains(metal, Trade.ResourcesFor(gameData, stranger, buyer));
-		Assert.Equal(0, EconomicAI.ScarcityPremium(seller, buyer, metal, gameData));
+		int after = Trade.ResourceValue(gameData, metal, buyer);
+		Assert.Equal(System.Math.Max(Trade.DealDuration(gameData), before - 4 * Trade.DealDuration(gameData)), after);
 		Reputation.OnWordBroken(stranger, "missed payments", buyer);
-		Assert.Equal(Trade.DealDuration(gameData), EconomicAI.ScarcityPremium(seller, buyer, metal, gameData));
+		Assert.False(Reputation.TrustedWithCredit(stranger, buyer));
+		Assert.Equal(after, Trade.ResourceValue(gameData, metal, buyer));
 		gameData.turn += Reputation.MarkFadesAfterTurns;
 		Reputation.DoTurn(gameData);
-		Assert.Equal(0, EconomicAI.ScarcityPremium(seller, buyer, metal, gameData));
+		Assert.True(Reputation.TrustedWithCredit(stranger, buyer));
 	}
 
 	[Fact]
@@ -875,7 +1022,7 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		var metal = StrategicSupply(buyer, sellerCapital);
 		seller.knownTechs.Clear();
 		buyer.knownTechs.Clear();
-		int price = Trade.ResourceValue(gameData, metal, buyer) + Trade.DealDuration(gameData);
+		int price = Trade.ResourceValue(gameData, metal, buyer);
 		buyer.gold = price;
 		seller.gold = 0;
 		TradeOffer supply = new() { resources = { metal } };
@@ -918,7 +1065,7 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	[Fact]
 	public void DirectOffersCheckBothSidesInstallmentBudgets() {
 		TradeOffer over = new() { goldPerTurn = Trade.MaxGoldPerTurn(buyer) + 1 };
-		TradeOffer cash = new() { gold = over.GoldEquivalentFor(gameData, seller) };
+		TradeOffer cash = new() { gold = over.GoldEquivalentFor(gameData, seller, buyer) };
 		seller.gold = cash.gold.Value;
 		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, over, cash));
 		Assert.False(buyer.WouldAcceptDealFrom(gameData, seller, cash, over));
@@ -931,11 +1078,13 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		GiveSources(sellerCapital, wine, 2);
 		seller.gold = 500;
 		buyer.gold = 0;
+		int balance = Trade.ResourceValue(gameData, metal, seller) - Trade.ResourceValue(gameData, wine, buyer);
+		Assert.True(balance > 0);
 		PlayerAI.AttemptResourceTrades(buyer, gameData);
 		Assert.True(Has(sellerCapital, metal));
 		Assert.True(Has(buyerCapital, wine));
-		Assert.Equal(40, buyer.gold);
-		Assert.Equal(460, seller.gold);
+		Assert.Equal(balance, buyer.gold);
+		Assert.Equal(500 - balance, seller.gold);
 	}
 
 	[Fact]
@@ -943,8 +1092,8 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		var metal = StrategicSupply(seller, buyerCapital);
 		GiveSources(sellerCapital, wine, 2);
 		seller.gold = buyer.gold = 0;
-		seller.taxRate = 0;
-		seller.scienceRate = 10;
+		seller.taxRate = buyer.taxRate = 0;
+		seller.scienceRate = buyer.scienceRate = 10;
 		PlayerAI.AttemptResourceTrades(buyer, gameData);
 		Assert.False(Has(sellerCapital, metal));
 		Assert.False(Has(buyerCapital, wine));
@@ -969,7 +1118,7 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		GiveSources(sellerCapital, wine, 2);
 		buyer.scienceRate = 0;
 		buyer.taxRate = 10;
-		buyer.gold = 20;
+		buyer.gold = 2;
 		Assert.True(Trade.MaxGoldPerTurn(buyer) >= 2);
 		buyer.dealsBroken = 1;
 		PlayerAI.AttemptResourceTrades(buyer, gameData);

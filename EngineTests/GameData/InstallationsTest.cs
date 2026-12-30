@@ -75,6 +75,20 @@ public class InstallationsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
+	public void ForeignRadarCannotExtendOurSightInASharedStack() {
+		var site = FreeLand();
+		Spawn(human, "Warrior", site);
+		var ordinary = human.tileKnowledge.GetTilesVisibleToUnit(site);
+		var distant = site.GetTilesWithinTileSquare(gameData.rules.RadarTileVisibility)
+			.First(t => Tile.IsTileValid(t) && !ordinary.Contains(t));
+		Spawn(rival, "Spearman", site).unitType.hasRadar = true;
+		Assert.DoesNotContain(distant, human.tileKnowledge.GetTilesVisibleToUnit(site));
+		Assert.Contains(distant, rival.tileKnowledge.GetTilesVisibleToUnit(site));
+		Spawn(human, "Spearman", site);
+		Assert.Contains(distant, human.tileKnowledge.GetTilesVisibleToUnit(site));
+	}
+
+	[Fact]
 	public void IpadOverlappingBordersKeepDiscoveryOrderAndRadarSight() {
 		var reference = new TileKnowledge(human);
 		var batched = new TileKnowledge(human);
@@ -258,6 +272,11 @@ public class InstallationsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.Contains(Installations.RadarTowerBonus, ours.ListStrengthBonusesVersus(theirs, CombatRole.Defense, null));
 		Assert.DoesNotContain(Installations.RadarTowerBonus, outside.ListStrengthBonusesVersus(theirs, CombatRole.Attack, null));
 		Assert.DoesNotContain(Installations.RadarTowerBonus, theirs.ListStrengthBonusesVersus(ours, CombatRole.Attack, null));
+
+		// An actual attack uses the target's radar coverage.
+		MapUnit distantEnemy = Spawn(rival, "Warrior", far);
+		Assert.Contains(Installations.RadarTowerBonus, outside.ListStrengthBonusesVersus(theirs, CombatRole.Attack, far.DirectionTo(near)));
+		Assert.DoesNotContain(Installations.RadarTowerBonus, ours.ListStrengthBonusesVersus(distantEnemy, CombatRole.Attack, near.DirectionTo(far)));
 
 		// A second tower adds nothing.
 		Tile second = near.neighbors.Values.First(t => Tile.IsTileValid(t) && t.IsLand() && t.OwningPlayer() == null

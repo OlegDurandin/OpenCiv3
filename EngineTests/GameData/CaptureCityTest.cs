@@ -305,7 +305,9 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 		Assert.Single(other.residents);
 		Tile location = other.location;
 
+		attacker.DeclareWarOn(victim, gameData.turn);
 		CityInteractions.CaptureCity(attacker, other);
+		Assert.Equal(17, victim.playerRelationships[attacker.id].warDamage);
 
 		Assert.Contains(other, gameData.cities);
 		Assert.Contains(other, attacker.cities);
@@ -350,7 +352,9 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 		Assert.InRange(expected, 1, 100);
 		Tile location = other.location;
 
+		attacker.DeclareWarOn(victim, gameData.turn);
 		CityInteractions.RazeCity(attacker, other);
+		Assert.Equal(16, victim.playerRelationships[attacker.id].warDamage);
 
 		Assert.DoesNotContain(other, gameData.cities);
 		Assert.DoesNotContain(other, victim.cities);

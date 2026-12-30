@@ -10,7 +10,8 @@ namespace QueryCiv3.Sav {
 		public int WarDeclarationCount;
 
 		public int CancelledDeal;
-		private long UnknownBuffer2;
+		public int BrokenAlliance;
+		public int PassageAbuse;
 		public int CaughtSpy;
 
 		// This is 1 for ReputationRelationship[i][j] if player j declared war
@@ -19,12 +20,20 @@ namespace QueryCiv3.Sav {
 		public int WasSneakAttacked;
 
 		public int Tribute;
-		private long UnknownBuffer4;
+		public int Concessions;
+		public int Refusals;
 		public int Gift;
-		private int UnknownBuffer5;
+		public int AttitudeBonus28;
 		public int ICBM;
 		public int ICBMOther;
-		private fixed byte UnknownBuffer6[24];
+		public int WarDamage; // +0x34, halved when peace is signed
+		public int WarGrievance;
+		// Offsets in the 76-byte record. The weights are known but the
+		// events behind these counters are still being investigated.
+		public int AttitudeBonus3C;
+		public int AttitudePenalty40;
+		public int AttitudePenalty44;
+		public int AttitudePenalty48;
 	}
 
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
@@ -64,7 +73,7 @@ namespace QueryCiv3.Sav {
 		public int Length;
 		public int PlayerID;
 		public int RaceID;
-		private int UnknownBuffer;
+		public int PowerRank; // 31 for the strongest active civilization
 		public int Power;
 		public int CapitalCity;
 		public int Difficulty;
@@ -101,7 +110,7 @@ namespace QueryCiv3.Sav {
 		public int NumberOfCities;
 		public int NumberOfColonies;
 		public int NumberOfContinents;
-		private int UnknownBuffer6;
+		public int AdvanceCount;
 		public int LuxuryRate;
 		public int ScienceRate;
 		public int TaxRate;

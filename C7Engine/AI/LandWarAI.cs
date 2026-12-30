@@ -50,6 +50,7 @@ internal sealed partial class LandWarAI {
 		await plan.DefendCities(war);
 		if (!war) return plan.assigned;
 		await plan.SecureLocations();
+		await plan.AdvanceBattery();
 		await plan.WithdrawIsolatedTroops();
 		plan.Intercept();
 		await plan.Consolidate();
@@ -416,7 +417,7 @@ internal sealed partial class LandWarAI {
 	}
 
 	private async Task FireArtillery() {
-		foreach (var gun in guns.Where(g => g.movementPoints.canMove && g.CanAttackThisTurn())) {
+		foreach (var gun in guns.Where(g => !assigned.Contains(g) && g.movementPoints.canMove && g.CanAttackThisTurn())) {
 			Tile target = assaults.Select(a => a.target).FirstOrDefault(t => CanFire(gun, t))
 				?? player.tileKnowledge.activeTiles.Where(t => t.unitsOnTile.Count > 0 && CanFire(gun, t))
 					.OrderByDescending(t => t.OwningPlayer() == player).ThenBy(t => gun.location.DistanceTo(t)).FirstOrDefault();

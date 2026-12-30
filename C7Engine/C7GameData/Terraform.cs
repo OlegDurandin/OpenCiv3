@@ -114,8 +114,10 @@ public class Terraform {
 						cityTile.overlays.Add(Improvement);
 				}
 			}
+		}
 
-			// update all the players' knowledge that can actively see this tile
+		if (Improvement != null || UIAction == C7Action.UnitPlantForest) {
+			// Planting can remove a mine or irrigation from a visible tile.
 			EngineStorage.ReadGameData(data => {
 				foreach (Player dataPlayer in data.players.Where(dataPlayer => dataPlayer.tileKnowledge.activeTiles.Contains(tile))) {
 					dataPlayer.tileKnowledge.TileSeen(tile);
@@ -135,6 +137,9 @@ public class Terraform {
 		Tile preview = tile.PreviewImprovement(Improvement);
 		foreach (string effect in dataSource.Effects) {
 			switch (effect) {
+				case "terraforms.effects.plant_forest":
+					preview.PlantForest();
+					break;
 				case "terraforms.effects.clear_forest":
 				case "terraforms.effects.clear_wetlands":
 					preview.ClearTerrainOverlay();

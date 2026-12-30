@@ -48,7 +48,7 @@ internal sealed partial class NavalWarAI {
 		var loaded = crossings.Where(c => c.ship.location == ship.location && c.objective == objective
 			&& c.path.destination == path.destination && c.ship.movementPoints.canMove).Select(c => c.ship).ToHashSet();
 		if (loaded.Count == 0 || (objective == objectiveCity && loaded.Count < 2)) return false;
-		var troops = ship.location.unitsOnTile.Where(u => loaded.Any(u.IsLoadedIn)).ToList();
+		var troops = ship.location.unitsOnTile.Where(u => u.flagOrigin == null && LandingTroop(u) && loaded.Any(u.IsLoadedIn)).ToList();
 		return troops.Count >= 2 && LandWarAI.CanPressAttack(player, objective, null,
 			troops.Count, troops.Sum(LandWarAI.Attack));
 	}
@@ -65,7 +65,7 @@ internal sealed partial class NavalWarAI {
 						&& objective != null && ScenarioAI.RelicObjective(player, objective)
 						&& player.campaign is { } plan && plan.LastRelicConvoyMove != EngineStorage.gameData.turn) {
 					var game = EngineStorage.gameData;
-					player.campaign = plan with { LastRelicConvoyMove = game.turn };
+					player.campaign = plan with { LastRelicConvoyMove = game.turn, WaitingTransport = null };
 					game.scenarioTrace?.Invoke(player, $"convoy/{objective.cityAtTile?.name}/{ship.location.DistanceTo(objective)}");
 				}
 				if (ship.location == beachhead && beach == beachhead && beach.cityAtTile?.owner == player) {

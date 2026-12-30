@@ -25,7 +25,7 @@ public static class SaveUpgrade {
 	// Saves written from this revision on already have everything the
 	// ruleset has. Increase it when the ruleset gains something older saves
 	// should pick up.
-	public const int CurrentRevision = 21;
+	public const int CurrentRevision = 22;
 
 	// The revisions that brought the space race, the cultural victory and
 	// the wonder victory. New games could not allow them before, so older
@@ -64,9 +64,9 @@ public static class SaveUpgrade {
 
 	public static bool IsOutdated(SaveGame save) {
 		// Only generated games should inherit standard Conquests rules.
-		if (save.RulesetRevision >= 12 && (save.GameModeConfig?.baseModeDir != "civ3"
+		if (save.GameModeConfig?.baseModeDir != "civ3"
 				|| save.GameModeConfig.addonPaths.Any(a => a != "standalone")
-				|| save.ScenarioSearchPath != null)) return false;
+				|| save.ScenarioSearchPath != null) return false;
 		return save.RulesetRevision < CurrentRevision;
 	}
 
@@ -79,10 +79,18 @@ public static class SaveUpgrade {
 
 		// Leave unrelated definitions alone. Standalone revision 12 still
 		// needs the full merge below to restore missing upgrade chains.
+		if (save.RulesetRevision == TitlesRevision) {
+			var current = save.Clone();
+			RestorePlantForest(current, ruleset);
+			current.Codex = save.Codex;
+			current.pediaIcons = save.pediaIcons;
+			current.RulesetRevision = CurrentRevision;
+			return current;
+		}
 		if (save.RulesetRevision is 13 or 14 or 15 || (save.RulesetRevision == 12
 				&& !save.GameModeConfig.addonPaths.Contains("standalone"))) {
 			SaveGame copy = save.Clone();
-			bool changed = false;
+			bool changed = RestorePlantForest(copy, ruleset);
 			foreach (var tech in copy.Techs) {
 				var source = ruleset.Techs.Find(t => t.CivilopediaEntry == tech.CivilopediaEntry && t.id == tech.id);
 				if (source == null) continue;
@@ -158,6 +166,22 @@ public static class SaveUpgrade {
 		log.Information("Upgraded a save from ruleset revision {From} to {To}: {Changes} rule fields updated",
 			save.RulesetRevision, CurrentRevision, changes);
 		return upgraded;
+	}
+
+	// Standard saves already had the job and its technology, but no worker
+	// could perform it and the job had no validation or effect.
+	private static bool RestorePlantForest(SaveGame save, SaveGame ruleset) {
+		var job = save.TerraForms.Find(t => t.CivilopediaEntry == "TFRM_Plant_Forest");
+		var worker = save.UnitPrototypes.Find(u => u.civilopediaEntry == "PRTO_Worker");
+		if (job == null || worker == null || job.Validators.Count != 0 || job.Effects.Count != 0) return false;
+		var source = ruleset.TerraForms.Find(t => t.Id == job.Id && t.CivilopediaEntry == job.CivilopediaEntry);
+		if (source == null || source.Effects.Count == 0 || !ruleset.UnitPrototypes.Any(u =>
+				u.civilopediaEntry == worker.civilopediaEntry && u.name == worker.name && u.terraformActions.Contains(source.Id)))
+			return false;
+		job.Validators.AddRange(source.Validators);
+		job.Effects.AddRange(source.Effects);
+		worker.terraformActions.Add(job.Id);
+		return true;
 	}
 
 	// These are plain numbers and switches: an older save reads back as having

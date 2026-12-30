@@ -2,6 +2,18 @@ using System;
 using System.Runtime.InteropServices;
 
 namespace QueryCiv3.Sav {
+	// UnitStateType in Conquests. Values are mutually exclusive orders.
+	public enum UnitOrder {
+		Idle = 0,
+		Fortify = 1,
+		Intercept = 15,
+		GoTo = 16,
+		RoadTo = 17,
+		RailroadTo = 18,
+		CleanPollution = 24,
+		Explore = 26,
+	}
+
 	[StructLayout(LayoutKind.Sequential, Pack = 1)]
 	public unsafe struct UNIT {
 		private fixed byte HeaderText[4];
@@ -19,11 +31,15 @@ namespace QueryCiv3.Sav {
 
 		// TODO: Fully populate all flags
 		private fixed byte Flags[4];
+		public bool WonWithoutPromotion { get => Util.GetFlag(Flags[0], 1); }
 		public bool AttackedThisTurn { get => Util.GetFlag(Flags[0], 2); }
 		public bool GeneratedLeader { get => Util.GetFlag(Flags[0], 5); }
+		public bool UsedDefensiveBombard { get => Util.GetFlag(Flags[0], 6); }
+		public bool Sentry { get => Util.GetFlag(Flags[0], 7); }
+		public bool SentryEnemyOnly { get => Util.GetFlag(Flags[1], 0); }
 
 		public int Damage;
-		public int MovementUsed; // In thirds of a point
+		public int MovementUsed; // In road steps (three per point under the standard rules)
 
 		// The amount of progress the worker has made towards its job.
 		//
@@ -34,12 +50,10 @@ namespace QueryCiv3.Sav {
 		private int UnknownBuffer2;
 		public int LoadedOnUnitId;
 
-		private fixed byte Flags2[12];
-		public bool Fortified { get => Util.GetFlag(Flags2[0], 0); }
-
-		// Appears to be true for multiple types of automation, including
-		// exploring.
-		public bool IsAutomated { get => Util.GetFlag(Flags2[0], 4); }
+		public UnitOrder Order;
+		private fixed byte Flags2[8];
+		public bool Fortified => Order == UnitOrder.Fortify;
+		public bool IsAutomated { get => Flags2[0] != 0; }
 
 		// A utility for trying to understand the values of the various flags.
 		public string DumpFlags() {
@@ -47,7 +61,9 @@ namespace QueryCiv3.Sav {
 			for (int i = 0; i < 4; ++i) {
 				result += Flags[i] + " : ";
 			}
-			for (int i = 0; i < 12; ++i) {
+			foreach (byte value in BitConverter.GetBytes((int)Order))
+				result += value + " : ";
+			for (int i = 0; i < 8; ++i) {
 				result += Flags2[i] + " : ";
 			}
 			for (int i = 0; i < 4; ++i) {

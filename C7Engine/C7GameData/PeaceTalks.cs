@@ -1,24 +1,21 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace C7GameData;
 
-// What an AI at war asks for peace.
-//
-// Civ3's own formula is unknown: the AI is known to want more the better the
-// war goes for it, to hold out longer when it is aggressive and hates the
-// enemy, and to refuse talks for some turns after a war starts. This is our
-// own model of that:
-//
-//   s = log2(our strength / their strength) + (their losses - our losses) / 5
-//
-// where losses are units killed plus 4 for each city lost in this war, clamped
-// to [-3, 3]. A furious AI counts itself one better off, a polite one half
-// worse. With k = 100 gold per era (100 in the ancient times, 400 in the
-// modern era) the AI asks (s - 0.5) * k when s > 0.5, offers (-s - 0.5) * k
-// when s < -0.5, and takes a plain peace in between. An AI that started the
-// war and isn't losing it won't stop before 5 + 3 * (aggression + 2) turns.
+// Peace quotes are the difference between two leaders' valuations.
+// Keep contact timers separate from the terms of a proposed treaty.
 public static class PeaceTalks {
+	// An AI-initiated peace check waits for both leaders' full timers.
+	// Receiving a human envoy has a separate early-contact exception.
+	internal static bool MayPropose(Player ai, Player rival, GameData game) =>
+		!game.AreInLockedWar(ai, rival)
+		&& PlayerRelationship.TryGetRelationship(ai, rival, out var ours) && ours.AtWar()
+		&& game.turn >= ours.refuseContactUntilTurn
+		&& (rival.isHuman || (PlayerRelationship.TryGetRelationship(rival, ai, out var theirs)
+			&& game.turn >= theirs.refuseContactUntilTurn));
+
 	// The price of peace in gold for the AI: positive when it wants paying,
 	// negative when it would pay, and null when it won't make peace yet.
 	public static int? Price(Player ai, Player enemy, GameData gameData) {
@@ -28,6 +25,10 @@ public static class PeaceTalks {
 		if (!PlayerRelationship.TryGetRelationship(ai, enemy, out PlayerRelationship ours) || !ours.AtWar()) {
 			return 0;
 		}
+
+		if (ai.cities.Count > 0 && enemy.cities.Count > 0
+				&& !(ai.campaign is { Launched: true } campaign && campaign.Enemy == enemy.id))
+			return TreatyMargin(ai, enemy, gameData);
 
 		double s = Standing(ai, enemy);
 		Attitude.Band band = Attitude.Of(ai, enemy, gameData);
@@ -63,6 +64,11 @@ public static class PeaceTalks {
 				&& turnsAtWar < 2 * term && ActiveExpedition(ai, enemy, gameData.turn, ours.warStartTurn))
 			return null;
 
+		if (ai.cities.Count > 0 && enemy.cities.Count > 0)
+			return TreatyMargin(ai, enemy, gameData);
+
+		// OpenCiv3 can keep landless sides in play. The original formula
+		// assumes cities and can divide by zero, so retain our fallback.
 		if (ours.startedCurrentWar && s >= 0 && turnsAtWar < MinimumWarTurns(ai)) {
 			return null;
 		}
@@ -83,6 +89,72 @@ public static class PeaceTalks {
 		return (int)Math.Round(price / 10) * 10;
 	}
 
+	private static int? TreatyMargin(Player ai, Player enemy, GameData game) {
+		var ranks = PowerRanks(game);
+		if (!ranks.TryGetValue(ai, out int ours) || !ranks.TryGetValue(enemy, out int theirs)
+			|| !PlayerRelationship.TryGetRelationship(enemy, ai, out var opposite) || !opposite.AtWar()) return null;
+		return PeaceValue(enemy, ai, game, theirs) - PeaceValue(ai, enemy, game, ours);
+	}
+
+	// Rank 1 is the strongest (32 minus the LEAD rank). Use the most
+	// recent turn snapshot, so changing the cash offer cannot change rank.
+	internal static Dictionary<Player, int> PowerRanks(GameData game) {
+		Demographics.PowerTable current = null;
+		int Power(Player player) {
+			if (game.history != null && game.history.TryGetValue(player.id.ToString(), out var history)
+					&& history.Count > 0) return history[^1].Power;
+			return (current ??= new Demographics.PowerTable(game)).For(player);
+		}
+		return game.players.Where(p => p.isIncludedInGame && !p.isBarbarians && !p.defeated)
+			.OrderByDescending(Power).Select((p, i) => (p, rank: i + 1))
+			.ToDictionary(entry => entry.p, entry => entry.rank);
+	}
+
+	// Conquests 0x439120. Keep each integer division in the original
+	// order, including the two independent treaty discounts.
+	internal static int PeaceValue(Player player, Player enemy, GameData game, int rank) {
+		int cities = player.cities.Count;
+		int rivals = enemy.cities.Count;
+		var war = player.playerRelationships[enemy.id];
+		int value = rank + (int)(8L * war.warDamage / Math.Max(1, cities + rivals))
+			+ Math.Min(4, rivals / Math.Max(1, cities))
+			+ game.players.Count(p => !p.isBarbarians && !p.defeated && p.isIncludedInGame
+				&& PlayerRelationship.AtWar(player, p));
+		if (player.government?.warWeariness is 1 or 2)
+			value += player.government.warWeariness;
+
+		int exposed = 0;
+		// Only the attacker's selected objective on each continent is
+		// evaluated, even when it is not the defender's capital.
+		var targets = enemy.playerRelationships[player.id].importedWarTargets;
+		foreach (City center in player.cities.Where(c => targets?.Contains(c.id)
+				?? (enemy.campaign is { } plan && plan.Objective == c.id && plan.Enemy == player.id))) {
+			int threat = 0;
+			for (int i = 1; i <= 24; ++i) {
+				Tile tile = center.location.GetTileAtNeighborIndex(i);
+				if (!Tile.IsTileValid(tile) || tile.continent != center.location.continent
+					|| !player.tileKnowledge.isActiveTile(tile)) continue;
+				if (tile.UnitsVisibleTo(player).Any(u => u.owner == enemy && !u.unitType.hiddenNationality && u.IsCombatUnit())) {
+					threat = i <= 8 ? 2 : 1;
+					break;
+				}
+			}
+			if (threat > 0) {
+				value += threat;
+				if (!center.location.unitsOnTile.Any(u => u.owner == player && !u.IsLoaded() && u.CanDefendOnLand()))
+					exposed = Math.Max(exposed, threat);
+			} else if (enemy.cities.Any(c => c.IsOnSameContinentAs(center))) {
+				value++;
+			}
+		}
+		if (exposed == 2) value *= 2;
+		else if (exposed == 1) value = value * 3 / 2;
+		if (Treaties.HasAllianceAgainst(player, enemy)) value /= 2;
+		if (player.playerRelationships.Values.Any(r => r.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MutualProtectionPact)))
+			value /= 2;
+		return value * 20;
+	}
+
 	// Do not buy peace in the middle of a live assault on a delivery site.
 	// A remote plan, the relic carrier and survivors of a broken siege
 	// cannot veto negotiations. Anchors cannot predate this war.
@@ -93,8 +165,9 @@ public static class PeaceTalks {
 		if (plan.Overseas && plan.LastRelicConvoyMove is int move && move >= start && turn - move is 0 or 1)
 			return true;
 		int? arrival = plan.Overseas ? plan.FirstLandingTurn : plan.ObjectiveTurn ?? start;
-		if (arrival is not int begun || begun < start || turn - begun < 0
-				|| turn - begun >= (plan.Overseas ? 10 : 2 * C7Engine.AI.LandWarAI.OffensiveRadius)) return false;
+		if (arrival is not int begun || begun < start || turn - begun < 0) return false;
+		if (turn - begun >= (plan.Overseas ? 10 : 2 * C7Engine.AI.LandWarAI.OffensiveRadius))
+			return C7Engine.AI.StrategicAI.CampaignAI.SupportingSiege(ai, plan, goal.location, turn);
 		return ai.units.Count(u => u.IsLandUnit() && !u.IsLoaded() && u.CanAttack() && !u.unitType.immobile
 			&& u.flagOrigin == null && u.location.continent == goal.location.continent
 			&& u.location.DistanceTo(goal.location) <= 2) >= 2;
@@ -148,7 +221,7 @@ public static class PeaceTalks {
 		if (due <= 0) return terms;
 		int cash = Math.Max(0, payer.gold);
 		if (due > cash) {
-			int duration = Trade.DealDuration(game);
+			int duration = Trade.InstallmentValue(game);
 			int installment = (due - cash - 1) / duration + 1;
 			if (installment > due / duration || !CanPromisePayments(payer, receiver, game)
 				|| installment > Trade.MaxGoldPerTurn(payer) / 2) {
@@ -184,6 +257,7 @@ public static class PeaceTalks {
 	// Whether the AI would sign a peace where it gets the given gold value
 	// and gives the other.
 	public static bool Accepts(Player ai, Player enemy, GameData gameData, int valueReceived, int valueGiven) {
+		if (!ai.WillAcceptCommunicationFrom(enemy, gameData.turn)) return false;
 		int? price = Price(ai, enemy, gameData);
 		return price.HasValue && valueReceived - valueGiven >= price.Value;
 	}

@@ -42,18 +42,40 @@ public class KnowledgeTradeAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
-	public void MapsAreSwappedForNothingOnceBothKnowHow() {
+	public void MapPriceCountsNewSquaresAndExclusiveLandOnlyForHumanBuyers() {
+		foreach (var p in game.players) p.tileKnowledge.knownTiles.Clear();
+		var water = game.map.tiles.Where(t => t.IsWater()).Take(32).ToArray();
+		var land = game.map.tiles.Where(t => t.IsLand()).Take(8).ToArray();
+		us.tileKnowledge.knownTiles.UnionWith(water);
+		int Price() => Trade.MapValue(game, us, them, false);
+		Assert.Equal(2, Price());
+		them.tileKnowledge.knownTiles.Add(water[0]);
+		Assert.Equal(1, Price());
+		them.tileKnowledge.knownTiles.UnionWith(water);
+		Assert.Equal(0, Price());
+		us.tileKnowledge.knownTiles.UnionWith(land);
+		Assert.Equal(2, Price());
+		MakeHuman(them);
+		Assert.Equal(6, Price());
+		stranger.tileKnowledge.knownTiles.UnionWith(land);
+		Assert.Equal(2, Price());
+		Assert.Equal(0, Trade.MapValue(game, us, them, true));
+	}
+
+	[Fact]
+	public void MapExchangeBalancesTheTwoChartsOnceBothKnowHow() {
 		Explore(us, 0);
 		Explore(them, share * 5);
 		Assert.Null(KnowledgeTradeAI.Exchange(us, them, game));
 		Learn(t => t.EnablesMapTrading, us, them);
+		int difference = Trade.MapValue(game, us, them, false) - Trade.MapValue(game, them, us, false);
 		(int ours, int theirs) = (us.gold, them.gold);
 
 		KnowledgeTradeAI.TradeWithAIs(us, game);
 
 		Assert.True(us.tileKnowledge.isTileKnown(game.map.tiles[share * 5]));
 		Assert.True(them.tileKnowledge.isTileKnown(game.map.tiles[0]));
-		Assert.Equal((ours, theirs), (us.gold, them.gold));
+		Assert.Equal((ours + difference, theirs - difference), (us.gold, them.gold));
 		// Nothing new is left to show.
 		Assert.Null(KnowledgeTradeAI.Exchange(us, them, game));
 	}

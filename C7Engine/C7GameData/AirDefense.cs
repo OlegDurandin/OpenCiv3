@@ -5,26 +5,9 @@ using C7Engine;
 
 namespace C7GameData;
 
-// What meets a plane on a bombing mission, in Civ3's order as the players
-// worked it out (Apolyton "How do Intercept and Air Supremacy really work?",
-// "Flak Units"; CivFanatics "Air units bombing mechanics in the open"):
-//
-// 1. A fighter on air superiority whose defensive radius (half its
-//    operational range) covers the target may intercept: the rules'
-//    interception chance (50%, 5% against stealth planes), rolled once for
-//    the mission. The two fight it out, attack against defense, until one
-//    falls; "If an aircraft is intercepted it will always fail to bomb the
-//    target even if it wins the air battle" (Civ3 FAQ).
-// 2. A SAM battery (a building with air power) in the target city fires
-//    with the same chance; if it does, it shoots the plane down with
-//    A/(A+D), A its air power and D the plane's defense, and a plane that
-//    survives the shot still turns back (alexman, quoted on Apolyton).
-// 3. Up to four units on the square with air defense each take a shot,
-//    with a tenth of their air defense as A in the same formula (alexman);
-//    a hit downs the plane outright.
-//
-// Then the plane bombs. The fighters' duel to the last hit point is ours;
-// the sources only say that one of the two is destroyed.
+// Conquests checks city batteries, up to four guns and finally individual
+// interceptors, in that order (0x5c65b0). An engaged battery or fighter
+// stops the mission even if the attacker survives.
 public static class AirDefense {
 	public enum Outcome {
 		Through,
@@ -38,27 +21,12 @@ public static class AirDefense {
 		Player attacker = plane.owner;
 		int chance = plane.unitType.stealth ? gameData.rules.StealthInterceptChance : gameData.rules.InterceptChance;
 
-		MapUnit interceptor = Interceptor(gameData, plane, target);
-		if (interceptor != null && random.Next(100) < chance) {
-			interceptor.hasInterceptedThisTurn = true;
-			MapUnit loser = Dogfight(interceptor, plane, random);
-			Tell(interceptor.owner, TrFormat("Our {0} intercepted an enemy {1}.", interceptor.GetDisplayName(), plane.GetDisplayName()), target);
-			if (loser == plane) {
-				Tell(attacker, TrFormat("Our {0} was shot down by an enemy {1}.", plane.GetDisplayName(), interceptor.GetDisplayName()), target);
-				gameData.RemoveUnit(plane);
-				return Outcome.ShotDown;
-			}
-			Tell(attacker, TrFormat("Our {0} was intercepted by an enemy {1} and shot it down.", plane.GetDisplayName(), interceptor.GetDisplayName()), target);
-			gameData.RemoveUnit(interceptor);
-			return Outcome.TurnedBack;
-		}
-
-		int defense = Math.Max(plane.unitType.defense, 1);
+		int defense = Math.Max(plane.unitType.defense, 0);
 		City city = target.cityAtTile;
 		if (city != null && Hostile(city.owner, attacker)) {
-			int airPower = city.ActiveBuildings().Select(b => b.airPower).DefaultIfEmpty(0).Max();
+			int airPower = city.ActiveBuildings().Sum(b => b.airPower);
 			if (airPower > 0 && random.Next(100) < chance) {
-				if (random.NextDouble() < (double)airPower / (airPower + defense)) {
+				if (random.Next(airPower + defense) >= defense) {
 					Tell(attacker, TrFormat("Our {0} was shot down over {1}.", plane.GetDisplayName(), city.name), target);
 					Tell(city.owner, TrFormat("Our air defenses in {0} shot down an enemy {1}.", city.name, plane.GetDisplayName()), target);
 					gameData.RemoveUnit(plane);
@@ -69,37 +37,66 @@ public static class AirDefense {
 			}
 		}
 
+		// The plane's experience index, not its remaining HP, scales
+		// resistance. A regular plane uses ten times its defense.
+		int rank = gameData.experienceLevels.IndexOf(plane.experienceLevel);
+		int resistance = 5 * (rank < 0 ? 2 : rank + 1) * defense;
 		foreach (MapUnit gun in AntiAircraft(target, attacker)) {
-			double a = gun.unitType.airDefense / 10.0;
-			if (random.NextDouble() < a / (a + defense)) {
+			if (random.Next(gun.unitType.airDefense + resistance) >= resistance) {
 				Tell(attacker, TrFormat("Our {0} was shot down by an enemy {1}.", plane.GetDisplayName(), gun.GetDisplayName()), target);
 				Tell(gun.owner, TrFormat("Our {0} shot down an enemy {1}.", gun.GetDisplayName(), plane.GetDisplayName()), target);
 				gameData.RemoveUnit(plane);
 				return Outcome.ShotDown;
 			}
 		}
+
+		// A failed roll leaves that patrol available for a later mission.
+		foreach (var interceptor in Interceptors(gameData, plane, target)) {
+			if (random.Next(100) >= chance) continue;
+			interceptor.hasInterceptedThisTurn = true;
+			interceptor.movementPoints.onConsumeAll();
+			interceptor.Wake();
+			MapUnit loser = Dogfight(interceptor, plane, random);
+			MapUnit winner = loser == plane ? interceptor : plane;
+			winner.RollToPromote(loser, random);
+			Tell(interceptor.owner, TrFormat("Our {0} intercepted an enemy {1}.", interceptor.GetDisplayName(), plane.GetDisplayName()), target);
+			if (loser == plane) {
+				Tell(attacker, TrFormat("Our {0} was shot down by an enemy {1}.", plane.GetDisplayName(), interceptor.GetDisplayName()), target);
+				gameData.RemoveUnit(plane);
+				return Outcome.ShotDown;
+			}
+			Tell(attacker, TrFormat("Our {0} was intercepted by an enemy {1} and shot it down.", plane.GetDisplayName(), interceptor.GetDisplayName()), target);
+			gameData.RemoveUnit(interceptor);
+			return Outcome.TurnedBack;
+		}
 		return Outcome.Through;
 	}
 
-	// The strongest enemy fighter on air superiority whose radius covers
-	// the target and that hasn't intercepted since its last turn.
-	public static MapUnit Interceptor(GameData gameData, MapUnit plane, Tile target) {
-		return gameData.mapUnits
-			.Where(u => u.onAirSuperiority && !u.hasInterceptedThisTurn && u.hitPointsRemaining > 0
-				&& u.HasAirMission(UnitAction.AirSuperiority) && Hostile(u.owner, plane.owner)
-				&& Tile.IsTileValid(u.location) && u.location.DistanceTo(target) <= u.InterceptRange())
-			.OrderByDescending(u => u.unitType.attack)
-			.ThenByDescending(u => u.hitPointsRemaining)
-			.FirstOrDefault();
-	}
+	public static MapUnit Interceptor(GameData gameData, MapUnit plane, Tile target) =>
+		Interceptors(gameData, plane, target).FirstOrDefault();
 
-	// The enemy units on the square that shoot at planes, best first.
-	public static List<MapUnit> AntiAircraft(Tile target, Player attacker) {
-		return target.unitsOnTile
-			.Where(u => u.unitType.airDefense > 0 && !u.IsLoaded() && Hostile(u.owner, attacker) && u.hitPointsRemaining > 0)
-			.OrderByDescending(u => u.unitType.airDefense)
-			.Take(MaxAntiAircraftShots)
-			.ToList();
+	private static IEnumerable<MapUnit> Interceptors(GameData gameData, MapUnit plane, Tile target) =>
+		gameData.mapUnits.Where(u => u.onAirSuperiority && !u.hasInterceptedThisTurn && u.hitPointsRemaining > 0
+			&& u.HasAirMission(UnitAction.AirSuperiority) && Hostile(u.owner, plane.owner)
+			&& Tile.IsTileValid(u.location) && u.location.DistanceTo(target) <= u.InterceptRange());
+
+	// Preserve slot order. Once full, Conquests replaces the first weaker
+	// gun, even if another slot holds a still weaker gun (0x5c6990).
+	public static List<MapUnit> AntiAircraft(Tile target, Player attacker, bool visibleOnly = false) {
+		var guns = new List<MapUnit>(MaxAntiAircraftShots);
+		foreach (var unit in target.unitsOnTile) {
+			// The flak scan includes cargo on the tile. The AI cannot see
+			// inside hostile transports when estimating risk before a raid.
+			if (unit.unitType.airDefense <= 0 || !Hostile(unit.owner, attacker)
+					|| unit.hitPointsRemaining <= 0 || (visibleOnly && (unit.IsLoaded() || !unit.IsVisibleTo(attacker)))) continue;
+			if (guns.Count < MaxAntiAircraftShots) {
+				guns.Add(unit);
+			} else {
+				int index = guns.FindIndex(g => g.unitType.airDefense < unit.unitType.airDefense);
+				if (index >= 0) guns[index] = unit;
+			}
+		}
+		return guns;
 	}
 
 	// Rounds of the fighter's attack against the plane's defense until one
@@ -110,8 +107,9 @@ public static class AirDefense {
 		if (a + d <= 0) {
 			return plane;
 		}
+		double odds = MapUnit.RoundWinChance(a, d);
 		while (interceptor.hitPointsRemaining > 0 && plane.hitPointsRemaining > 0) {
-			if (random.NextDouble() < a / (a + d)) {
+			if (MapUnit.RollHit(odds, random)) {
 				--plane.hitPointsRemaining;
 			} else {
 				--interceptor.hitPointsRemaining;

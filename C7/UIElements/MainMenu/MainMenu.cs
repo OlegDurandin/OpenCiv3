@@ -118,7 +118,7 @@ public partial class MainMenu : Node {
 		Global.ResetLoadGameFields();
 
 		if (!OS.HasFeature("ios"))
-			LoadScenarioDialog.SetDirectoryForLoading(Path.Combine(Util.Civ3Root, "Conquests", "Scenarios"));
+			LoadScenarioDialog.CurrentDir = Path.Combine(Util.Civ3Root, "Conquests", "Scenarios");
 		LoadScenarioDialog.GoToScenarioSetupAfterLoading = true;
 
 		if (!C7Settings.UseStandaloneMode() && !ClassicGraphicsAvailable()) {
@@ -220,25 +220,13 @@ public partial class MainMenu : Node {
 	public void LoadGame() {
 		log.Information("load game button pressed");
 		PlayButtonPressedSound();
-		LoadDialog.PrefillLoadWithLatestSave();
-		LoadDialog.Popup();
+		LoadDialog.ShowPicker();
 	}
 
 	public void LoadScenario() {
 		log.Information("load scenario button pressed");
 		PlayButtonPressedSound();
-		if (OS.HasFeature("ios")) {
-			string root = Path.Combine(Util.Civ3Root, "Conquests");
-			string campaigns = Path.Combine(root, "Conquests");
-			string custom = Path.Combine(root, "Scenarios");
-			Directory.CreateDirectory(custom);
-			LoadScenarioDialog.RootSubfolder = root;
-			LoadScenarioDialog.Filters = ["*.biq,*.BIQ ; Civilization III"];
-			LoadScenarioDialog.SetDirectoryForLoading(Directory.Exists(campaigns) ? campaigns : custom);
-			LoadScenarioDialog.PopupCenteredRatio(0.82f);
-			return;
-		}
-		LoadScenarioDialog.Popup();
+		LoadScenarioDialog.ShowPicker();
 	}
 
 	public void showCredits() {

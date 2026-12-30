@@ -50,6 +50,12 @@ The script stages about 1.6 GiB in a temporary directory on the Mac. It copies A
 
 Restart OpenCiv3 after the transfer. The first launch with imported media selects it automatically. Use the main menu to switch back to OpenCiv3 graphics. The app remembers your choice. If the initial transfer is interrupted, rerun the same command.
 
+## Save and load
+
+Choose **Save Game** to edit the suggested name or tap a previous save to reuse its name. **Suggest name** restores the name for the current turn. Tap **Save** above the keyboard. Replacing an existing file requires a second tap on **Replace save**. **Back** keeps the original and returns to the name field.
+
+In **Load Game**, switch between **Manual saves**, **Autosaves** and **Civilization III**. Copy your own compatible `.sav` files into the app’s `Saves` folder in Files. The newest files appear first. Search the current tab by name or folder, tap a row, then tap **Load save**. Only manual saves in the top level of `Saves` are offered for replacement.
+
 ## Continue a game
 
 Choose **Return to the main menu** in the game menu, then **Save and return to menu**. The app stays open. **Continue game** resumes the saved turn. If the checkpoint cannot be written, the game asks before discarding progress. Choose to keep playing to retry after an animation or AI turn.
@@ -62,7 +68,7 @@ If the latest checkpoint is missing or its JSON is unreadable, **Continue game**
 
 ## Scenarios
 
-With Civilization III media enabled, choose **Load Scenario** to open a BIQ with a map. The Files app exposes the OpenCiv3 Documents directory under On My iPad. Copy a custom BIQ and its accompanying media directory to `Civ3/Conquests/Scenarios`. The built-in campaigns live in the adjacent `Conquests` folder. Go up one level in the picker to switch folders.
+With Civilization III media enabled, choose **Load Scenario** to open a BIQ with a map. The Files app exposes the OpenCiv3 Documents directory under On My iPad. Copy a custom BIQ and its accompanying media directory to `Civ3/Conquests/Scenarios`. The built-in campaigns live in the adjacent `Conquests` folder. Use **Campaigns**, **Intro scenarios** or **Other scenarios** to switch lists. Search by the displayed title or the original filename. Tap a row, then **Set up scenario**.
 
 To copy both scenario folders from your own Complete installation after the base media transfer, run
 

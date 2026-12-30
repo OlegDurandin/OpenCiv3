@@ -103,7 +103,9 @@ buildings.unit_production_effects = {
 
 buildings.tile_modifiers = {
   increases_food_in_water = function(yield)
-    if yield.type == YieldType.Food and yield.tile:IsWater() and yield.baseYield > 0 then
+    -- Lakes already get the extra food in Tile.BaseFoodYield. Fish still
+    -- contribute their resource bonus on both lakes and salt water.
+    if yield.type == YieldType.Food and yield.tile:IsWater() and not yield.tile.isFreshWater and yield.baseYield > 0 then
       yield.bonus = yield.bonus + 1
     end
   end,

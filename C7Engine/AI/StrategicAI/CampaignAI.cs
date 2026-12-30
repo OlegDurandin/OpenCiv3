@@ -69,7 +69,8 @@ internal static class CampaignAI {
 				}
 				// Give a late landing time for a return trip. Additional
 				// landings must not keep renewing the campaign indefinitely.
-				bool reinforcing = plan.FirstLandingTurn is int landed && game.turn - landed < ObjectiveLimit;
+				bool reinforcing = plan.FirstLandingTurn is int landed && (game.turn - landed < ObjectiveLimit
+					|| SupportingSiege(us, plan, target.location, game.turn));
 				if (!TryGetRelationship(us, enemy, out var war) || !war.AtWar()
 					|| (!reinforcing && game.turn - (plan.ObjectiveTurn ?? war.warStartTurn) >= deadline)) {
 					game.scenarioTrace?.Invoke(us, $"campaign-end/{target.name}/{(war?.AtWar() == true ? "deadline" : "peace")}");
@@ -381,7 +382,7 @@ internal static class CampaignAI {
 		var port = us.cities.Find(c => c.id == plan.Beachhead)
 			?? (start.NeighborsOcean() ? captured : null);
 		return plan with { Objective = next.id, ObjectiveTurn = turn, Beachhead = port?.id, LastRelicConvoyMove = null,
-			FirstLandingTurn = null, Blockades = null };
+			FirstLandingTurn = null, Blockades = null, WaitingTransport = null, Relief = null };
 	}
 
 	private static bool CanCampaign(Player us, GameData game) =>
@@ -389,10 +390,7 @@ internal static class CampaignAI {
 		&& us.gold + 3L * us.CalculateGoldPerTurn() >= 0;
 
 	private static bool CanTarget(Player us, Player enemy, GameData game) =>
-		enemy.isIncludedInGame && !enemy.isBarbarians && TryGetRelationship(us, enemy, out var relation)
-		&& !relation.AtWar() && !game.AreInLockedPeace(us, enemy)
-		&& Treaties.BreachesOnWar(us, enemy, game.turn, false).Count == 0
-		&& !relation.multiTurnDeals.Any(d => d.TurnsRemaining(game.turn) > 0)
+		enemy.isIncludedInGame && Treaties.CanThreatenWar(game, us, enemy)
 		&& Attitude.Of(us, enemy, game) != Attitude.Band.Gracious;
 
 	// Use the military advisor's aggregate assessment, including known partners
@@ -662,6 +660,47 @@ internal static class CampaignAI {
 			}
 		}
 		return false;
+	}
+
+	// A return trip can exceed the normal siege window. Give a moving
+	// reinforcement convoy or its deployed battery one bounded extension,
+	// anchored to the original landing even if additional waves arrive.
+	internal static bool SupportingSiege(Player us, CampaignPlan plan, Tile goal, int turn) {
+		if (!plan.Overseas || plan.FirstLandingTurn is not int landed || turn - landed < 0
+				|| turn - landed >= 2 * ObjectiveLimit || !ScenarioAI.RelicObjective(us, goal)) return false;
+		// The first land order comes on the turn after unloading. Require
+		// at least two of the landed soldiers to close one tile per turn.
+		if (plan.Relief is { } column && column.LandingTurn > landed) {
+			int elapsed = turn - column.LandingTurn;
+			// A legal detour can temporarily increase straight-line distance.
+			// Credit only the previous order and a still-guarded battery.
+			if (column.LastAdvance == turn - 1 && elapsed > 0 && elapsed <= LandWarAI.OffensiveRadius
+					&& us.units.Find(u => u.id == column.Battery && !u.IsLoaded() && LandWarAI.IsArtillery(u.unitType)) is MapUnit gun
+					&& us.units.Count(u => column.Troops.Contains(u.id) && u.location == gun.location
+						&& !u.IsLoaded() && u.flagOrigin == null && NavalWarAI.LandingTroop(u)) >= 2) return true;
+			if (elapsed >= 0 && elapsed <= column.Distance) {
+				int limit = column.Distance - Math.Max(0, elapsed - 1);
+				if (us.units.Count(u => column.Troops.Contains(u.id) && !u.IsLoaded() && u.flagOrigin == null
+						&& NavalWarAI.LandingTroop(u) && u.location.continent == goal.continent
+						&& u.location.DistanceTo(goal) <= limit) >= 2) return true;
+			}
+		}
+		bool besieging = us.units.Count(u => !u.IsLoaded() && u.IsLandUnit() && u.CanAttack()
+			&& !u.unitType.immobile && u.flagOrigin == null && u.location.continent == goal.continent
+			&& u.location.DistanceTo(goal) <= 2) >= 2;
+		if (besieging && us.units.Any(u => !u.IsLoaded() && LandWarAI.IsArtillery(u.unitType)
+				&& u.location.DistanceTo(goal) <= u.unitType.bombardRange)) return true;
+		if (plan.LastRelicConvoyMove is not int move || move < landed || turn - move is < 0 or > 2) return false;
+		// Only the ship that actually waited can justify one retry.
+		// A sighting alone or a replacement hull must not extend the siege.
+		if (turn - move == 2) {
+			return plan.WaitingTransport != null && us.units.Count(u => u.loadedOnUnitId == plan.WaitingTransport
+				&& u.location.IsWater() && u.flagOrigin == null && NavalWarAI.LandingTroop(u)) >= 3;
+		}
+		// A complete second wave can establish its own beach even if
+		// the last members of the first wave fell during the crossing.
+		return us.units.Where(u => u.IsLoaded() && u.location.IsWater() && u.flagOrigin == null)
+			.GroupBy(u => u.loadedOnUnitId).Any(hold => hold.Count(NavalWarAI.LandingTroop) >= (besieging ? 1 : 3));
 	}
 
 	private static bool HasMoreTargets(Player us, City target) => target.owner.cities.Any(c => c != target

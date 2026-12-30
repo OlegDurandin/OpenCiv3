@@ -68,6 +68,7 @@ namespace QueryCiv3 {
 		public short[][] LeadSpaceshipParts;
 		public LEAD_GOOD_LEAD[,][] LeadGoodLead;
 		public bool[][] LeadGoodAvailable;
+		public int[][] LeadContTargetCity;
 		public int[][] LeadContCityCount;
 		public int[][] LeadTechQueue;
 
@@ -197,6 +198,7 @@ namespace QueryCiv3 {
 						LeadSpaceshipParts = new short[LEAD_COUNT][];
 						LeadGoodLead = new LEAD_GOOD_LEAD[LEAD_COUNT, Bic.Good.Length][];
 						LeadGoodAvailable = new bool[LEAD_COUNT][];
+						LeadContTargetCity = new int[LEAD_COUNT][];
 						LeadContCityCount = new int[LEAD_COUNT][];
 						LeadTechQueue = new int[LEAD_COUNT][];
 
@@ -224,7 +226,11 @@ namespace QueryCiv3 {
 									CopyArray(ref LeadGoodLead[i, j], LEAD_COUNT);
 								}
 								CopyArray(ref LeadGoodAvailable[i], Bic.Good.Length);
-								Read(checked(Wrld.ContinentCount * 16)); // 16 bytes of unknown data per continent
+								// Four parallel arrays precede the city counts.
+								// The third holds a CITY.ID per continent (-1 if none).
+								Read(checked(Wrld.ContinentCount * 8));
+								CopyArray(ref LeadContTargetCity[i], Wrld.ContinentCount);
+								Read(checked(Wrld.ContinentCount * 4));
 								CopyArray(ref LeadContCityCount[i], Wrld.ContinentCount);
 							}
 

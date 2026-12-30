@@ -52,21 +52,6 @@ internal static class EconomicAI {
 		return usable ? 1 : 0;
 	}
 
-	// Quote one extra gold per turn for a critical input with no competing
-	// supplier known to both parties and connected to the buyer.
-	internal static int ScarcityPremium(Player seller, Player buyer, Resource resource, GameData game) {
-		if (!UnlocksProduction(buyer, resource, game)) return 0;
-		var network = game.GetTradeNetwork();
-		bool alternative = game.GetKnownRivals(buyer).Any(p => p != seller && p.isIncludedInGame
-			&& seller.playerRelationships.ContainsKey(p.id) && p.KnowsAboutResource(resource)
-			&& !PlayerRelationship.AtWar(p, buyer) && !Treaties.Embargoed(p, buyer)
-			&& network.SurplusOf(p, resource) > 0 && network.CapitalsConnected(p, buyer)
-			// A buyer refusing this supplier's promises cannot use it to
-			// negotiate a lower price. Don't inspect private campaign plans.
-			&& (buyer.isHuman || Reputation.TrustedWithCredit(p, buyer)));
-		return alternative ? 0 : Trade.DealDuration(game);
-	}
-
 	internal static IEnumerable<Resource> Imports(Player buyer, Player seller, GameData game, HashSet<Resource> priorities) =>
 		Trade.ResourcesFor(game, seller, buyer).OrderByDescending(r => priorities.Contains(r))
 			.ThenByDescending(r => InputPriority(buyer, r, game))
@@ -78,6 +63,8 @@ internal static class EconomicAI {
 			Resource resource, GameData game, bool proposal = false) {
 		if (!Reputation.TrustedWithCredit(seller, buyer) || seller.campaign?.Enemy == buyer.id
 			|| (!proposal && buyer.campaign?.Enemy == seller.id)) return null;
+		int priceToBuyer = Trade.ResourceValue(game, resource, buyer);
+		if (priceToBuyer <= 0) return null;
 		var priorities = VictoryPlan.Evaluate(seller, game).PriorityResources(seller, game);
 		var swaps = Imports(seller, buyer, game, priorities);
 		foreach (var swap in swaps.Append(null)) {
@@ -86,11 +73,14 @@ internal static class EconomicAI {
 			if (swap != null) payment.resources.Add(swap);
 			int? margin = Negotiation.RequiredMargin(game, seller, buyer, payment, goods);
 			if (margin == null) continue;
-			int due = goods.GoldEquivalentFor(game, seller) - payment.GoldEquivalentFor(game, seller) + margin.Value;
+			int priceToSeller = payment.GoldEquivalentFor(game, seller, buyer);
+			if (swap != null && priceToSeller <= 0) continue;
+			int balance = priceToBuyer - priceToSeller;
+			int due = balance + margin.Value;
 			if (!proposal) {
 				int? reverse = Negotiation.RequiredMargin(game, buyer, seller, goods, payment);
 				if (reverse == null) continue;
-				int limit = goods.GoldEquivalentFor(game, buyer) - payment.GoldEquivalentFor(game, buyer) - reverse.Value;
+				int limit = balance - reverse.Value;
 				if (due > limit) continue;
 				due = Math.Clamp(0, due, limit);
 			}
@@ -100,7 +90,7 @@ internal static class EconomicAI {
 			if (price > 0) {
 				int cash = Math.Max(0, DomesticAI.SpendableGold(payer, game));
 				if (cash < price) {
-					int term = Trade.DealDuration(game);
+					int term = Trade.InstallmentValue(game);
 					int perTurn = (price - cash + term - 1) / term;
 					if (perTurn > Trade.MaxGoldPerTurn(payer) / 2 || perTurn * term > price) continue;
 					side.goldPerTurn = perTurn;
@@ -176,12 +166,9 @@ internal static class EconomicAI {
 	private static List<Advance> Purchases(Player buyer, Player seller, GameData game) {
 		var options = game.techs.Where(t => Trade.CanTransferTech(seller, buyer, t)
 			&& !WithholdTech(seller, buyer, t, game));
-		// A human sees the AI's asking price. Between AIs, use the same
-		// number of remaining beakers for both sides of the ledger.
-		var choices = options.Select(t => new Advance(t, game.TechCostFor(t, buyer.isHuman ? seller : buyer)))
-			.Where(a => a.Price > 0 && (buyer.isHuman || buyer.currentlyResearchedTech != a.Tech.id
-				// TechCostFor already deducted accumulated beakers.
-				|| (a.Price > 1 && buyer.EstimateTurnsToResearch(game, a.Tech) > 1))).ToList();
+		var choices = options.Where(t => buyer.isHuman || buyer.currentlyResearchedTech != t.id
+				|| (game.TechCostFor(t, buyer) > 1 && buyer.EstimateTurnsToResearch(game, t) > 1))
+			.Select(t => new Advance(t, Trade.TechnologyValue(game, t, buyer))).ToList();
 		if (choices.Count <= 1) return choices;
 		if (buyer.isHuman) return choices.OrderByDescending(a => a.Price).ToList();
 		var priority = DomesticAI.ResearchPriority(buyer, game);

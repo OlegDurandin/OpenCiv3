@@ -75,6 +75,39 @@ public class TerrainRulesTest : IClassFixture<SaveGameFixture>, IDisposable {
 	}
 
 	[Theory]
+	[InlineData(2)]
+	[InlineData(3)]
+	[InlineData(4)]
+	public void RoadTravelUsesTheSameFractionAsImportedMovement(int rate) {
+		var save = fixture.saveGame.Clone();
+		save.TerrainImprovements = SaveTerrainImprovement.Civ3Improvements(rate).ToList();
+		var worker = save.Units.First(u => u.owner == us.id);
+		worker.prototype = "Warrior";
+		ImportCiv3.ImportMovement(worker, new PRTO { Movement = 1 }, rate - 1, rate);
+		var loaded = save.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var unit = loaded.mapUnits.Single(u => u.id == worker.id);
+		var from = unit.location;
+		var (dir, to) = from.neighbors.First(n => n.Value.IsLand() && !from.HasRiverCrossing(n.Key));
+		var road = loaded.terrainImprovements.Single(i => i.key == Tile.TileOverlays.ROAD);
+		from.overlays.Add(road);
+		to.overlays.Add(road);
+		float cost = TilePath.GetMovementCost(unit, from, dir, to);
+		Assert.Equal(1f / rate, cost);
+		Assert.Equal(cost, unit.movementPoints.remaining, 5);
+		unit.movementPoints.onUnitMove(cost);
+		Assert.False(unit.movementPoints.canMove);
+	}
+
+	[Fact]
+	public void ExpensiveFinalStepCannotLeaveNegativeMovement() {
+		var unit = new SaveUnit();
+		ImportCiv3.ImportMovement(unit, new PRTO { Movement = 1 }, 9, 3);
+		Assert.Equal(0, unit.movePointsRemaining);
+		Assert.Null(unit.civ3MovementSpent);
+	}
+
+	[Theory]
 	[InlineData("flood plain", true)]
 	[InlineData("jungle", false)]
 	[InlineData("marsh", false)]

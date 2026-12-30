@@ -7,6 +7,68 @@ using C7Engine.Pathing;
 namespace C7Engine.AI;
 
 internal sealed partial class LandWarAI {
+	// Work backwards so the fleet and the landing party agree on a route.
+	// Only observed units can obstruct a distant step. Check the actual
+	// movement intent again before committing anyone to the next tile.
+	internal static IEnumerable<(Tile tile, Tile next, int steps)> ReliefApproaches(Player us, Tile city,
+			List<MapUnit> group, int radius) {
+		var seen = new HashSet<Tile> { city };
+		var queue = new Queue<(Tile tile, int steps)>();
+		queue.Enqueue((city, 0));
+		while (queue.TryDequeue(out var entry) && entry.steps < radius) {
+			foreach (var tile in entry.tile.neighbors.Values) {
+				if (!Tile.IsTileValid(tile) || !seen.Add(tile) || !us.tileKnowledge.isTileKnown(tile)
+						|| !tile.IsLand() || tile.continent != city.continent || tile.HasCity() || tile.HasGoodyHut()
+						|| tile.HasBarbarianCamp() || (tile.OwningPlayer() is Player owner && Trespass.WouldTrespass(us, owner))
+						|| (us.tileKnowledge.isActiveTile(tile) && tile.UnitsVisibleTo(us).Any(u => u.owner != us))
+						|| group.Any(u => tile.IsImpassableTo(u.unitType))) continue;
+				yield return (tile, entry.tile, entry.steps + 1);
+				queue.Enqueue((tile, entry.steps + 1));
+			}
+		}
+	}
+
+	// Reserve the landed battery and its own escort before local raids or
+	// other fronts split them up. At the siege line normal bombardment,
+	// cover and assault orders take over.
+	private async Task AdvanceBattery() {
+		var game = EngineStorage.gameData;
+		if (player.campaign is not { Launched: true, Overseas: true, Relief: { Battery: not null } column } plan
+				|| game.GetPlayer(plan.Enemy)?.cities.Find(c => c.id == plan.Objective) is not City target
+				|| !Enemy(player, target.owner) || !ScenarioAI.RelicObjective(player, target.location)
+				|| guns.Find(g => g.id == column.Battery && Available(g)) is not MapUnit gun) return;
+		var from = gun.location;
+		if (from.DistanceTo(target.location) <= gun.unitType.bombardRange) return;
+		var guards = troops.Where(u => column.Troops.Contains(u.id) && u.location == from
+				&& Available(u) && !Wounded(u) && NavalWarAI.LandingTroop(u))
+			.OrderByDescending(u => u.DefensiveValue(null)).ToList();
+		if (guards.Count < 2) return;
+		var group = guards.Append(gun).ToList();
+		var route = new Dictionary<Tile, (Tile next, int steps)>();
+		foreach (var (tile, next, steps) in ReliefApproaches(player, target.location, group, OffensiveRadius)) {
+			route[tile] = (next, steps);
+			if (tile == from) break;
+		}
+		// Keep moving on roads while even the slowest escort can keep up.
+		// The reverse search gives a strictly shorter route at every step.
+		while (route.TryGetValue(gun.location, out var leg) && gun.location.DistanceTo(target.location) > gun.unitType.bombardRange
+				&& leg.next != target.location && player.tileKnowledge.isActiveTile(leg.next)
+				&& group.All(u => u.movementPoints.canMove && MayOccupy(u, leg.next))) {
+			var direction = gun.location.DirectionTo(leg.next);
+			foreach (var unit in group) {
+				if (!MayOccupy(unit, leg.next) || !await unit.Move(direction)
+						|| unit.location != leg.next || unit.CombatHitPoints() <= 0) return;
+				Assign(unit);
+			}
+			player.campaign = plan with { Relief = column with { LastAdvance = game.turn } };
+			game.scenarioTrace?.Invoke(player, $"battery-march/{target.name}/{leg.next.XCoordinate},{leg.next.YCoordinate}/{leg.steps - 1}/{guards.Count}");
+		}
+		if (gun.location == from) return;
+		foreach (var guard in guards) Fortify(guard);
+		if (gun.movementPoints.canMove && gun.CanAttackThisTurn() && CanFire(gun, target.location))
+			await gun.Bombard(target.location);
+	}
+
 	// Consider only surveyed, visible positions touching both the unit
 	// and the city. Don't step into a second enemy stack's attack range.
 	private static IEnumerable<Tile> Approaches(Player player, Tile city, Tile from) =>

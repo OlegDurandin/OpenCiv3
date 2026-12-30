@@ -7,7 +7,7 @@ namespace C7GameData.Save;
 public class SaveTerrainImprovement {
 	// The following method is used to generate terrain improvement
 	// data when loading a CIV3 SAV or BIQ file
-	public static IEnumerable<SaveTerrainImprovement> Civ3Improvements() {
+	public static IEnumerable<SaveTerrainImprovement> Civ3Improvements(int movementAlongRoads = 3) {
 		yield return new(
 			IRRIGATION,
 			Layer.ResourceDevelopment,
@@ -21,7 +21,7 @@ public class SaveTerrainImprovement {
 		yield return new(
 			ROAD,
 			Layer.Roads,
-			movementCost: 1.0f / 3,
+			movementCost: 1.0f / movementAlongRoads,
 			zIndex: 1);
 
 		yield return new(

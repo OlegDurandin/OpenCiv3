@@ -36,7 +36,7 @@ public class TributeTest {
 		return new Player() {
 			id = ID.FromString($"Player-{number}"),
 			civilization = new Civilization(name),
-			government = new Government() { name = name },
+			government = new Government() { name = "Despotism" },
 		};
 	}
 
@@ -117,29 +117,55 @@ public class TributeTest {
 
 	[Fact]
 	public void ARefusalEndsInWarOrACalledBluff() {
-		Tribute.Refused(gameData, bully, victim, attack: false);
+		bully.government.warWeariness = 2;
+		Tribute.Refused(gameData, bully, victim);
 		Assert.True(PlayerRelationship.AtPeace(bully, victim));
 		Assert.Equal(6, bully.playerRelationships[victim.id].attitudeMemory);
 
-		Tribute.Refused(gameData, bully, victim, attack: true);
+		bully.government.warWeariness = 0;
+		Tribute.Refused(gameData, bully, victim);
 		Assert.True(PlayerRelationship.AtWar(bully, victim));
+		Assert.Equal(7, bully.playerRelationships[victim.id].attitudeMemory);
+	}
+
+	private class RankRoll(int roll, int expectedRank) : System.Random {
+		public override int Next(int maxValue) {
+			Assert.Equal(expectedRank, maxValue);
+			return roll;
+		}
+	}
+
+	[Theory]
+	[InlineData(0, 0, 0, 0, true)]
+	[InlineData(0, 1, 0, 0, false)]
+	[InlineData(1, 1, 0, 0, true)]
+	[InlineData(1, 1, 2, 1, false)]
+	[InlineData(1, 1, 2, 2, true)]
+	[InlineData(1, 2, 0, 5, false)]
+	public void EscalationUsesRankGovernmentAndNetDamage(int roll, int weariness, int lost, int inflicted, bool war) {
+		bully.government.warWeariness = weariness;
+		bully.playerRelationships[victim.id].warDamage = lost;
+		victim.playerRelationships[bully.id].warDamage = inflicted;
+		var rng = C7GameData.GameData.rng;
+		try {
+			C7GameData.GameData.rng = new RankRoll(roll, 2);
+			Assert.Equal(war, Tribute.Escalates(gameData, bully, victim));
+		} finally {
+			C7GameData.GameData.rng = rng;
+		}
 	}
 
 	[Fact]
-	public void AggressiveAndFuriousLeadersMakeGoodOnTheirThreats() {
-		Assert.False(Tribute.AttacksWhenRefused(bully, victim, gameData, roll: 40));
-		Assert.True(Tribute.AttacksWhenRefused(bully, victim, gameData, roll: 39));
-
-		bully.civilization.aggression = -2;
-		Assert.False(Tribute.AttacksWhenRefused(bully, victim, gameData, roll: 0));
-
-		bully.playerRelationships[victim.id].attitudeMemory = 20;
-		Assert.True(Tribute.AttacksWhenRefused(bully, victim, gameData, roll: 99));
+	public void ARefusalChangesTheBandBeforeTheDecision() {
+		bully.playerRelationships[victim.id].attitudeMemory = 0;
+		Tribute.Refused(gameData, bully, victim);
+		Assert.True(PlayerRelationship.AtWar(bully, victim));
 	}
 
 	[Fact]
 	public void AnAIGivesInOnlyToTheMuchStronger() {
 		bully.gold = 100;
+		bully.government.warWeariness = 2;
 		TradeOffer demand = new() { gold = 50 };
 
 		Assert.False(Tribute.DemandFromAI(gameData, victim, bully, demand));
@@ -179,7 +205,7 @@ public class TributeTest {
 		void CheckPeace() {
 			Assert.Null(Tribute.DemandFor(bully, victim, gameData));
 			Assert.False(Tribute.DemandFromAI(gameData, victim, bully, new() { gold = 20 }));
-			Tribute.Refused(gameData, bully, victim, attack: true);
+			Tribute.Refused(gameData, bully, victim);
 			Assert.True(PlayerRelationship.AtPeace(bully, victim));
 		}
 		CheckPeace();
@@ -194,6 +220,9 @@ public class TributeTest {
 		victim.gold = 100;
 		Assert.False(Tribute.DemandFromAI(gameData, bully, victim, new() { goldPerTurn = 5 }));
 		Assert.False(Tribute.DemandFromAI(gameData, bully, victim, new() { techs = { bronze } }));
+		Assert.False(Tribute.DemandFromAI(gameData, bully, victim, new() { gold = 101 }));
+		Assert.Equal(-1, bully.playerRelationships[victim.id].lastTributeDemandTurn);
+		Assert.Equal(0, victim.playerRelationships[bully.id].attitudeMemory);
 		Assert.DoesNotContain(bronze.id, bully.knownTechs);
 		victim.gold = 0;
 		Tribute.Pay(gameData, bully, victim, new() { gold = 30 });
@@ -203,6 +232,7 @@ public class TributeTest {
 
 	[Fact]
 	public void AFuriousAIAnswersADemandWithWar() {
+		bully.gold = 100;
 		bully.playerRelationships[victim.id].attitudeMemory = 20;
 
 		Assert.False(Tribute.DemandFromAI(gameData, victim, bully, new TradeOffer() { gold = 10 }));

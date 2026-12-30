@@ -115,6 +115,17 @@ public class ReplayTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Replay.RecordBorders(loaded);
 		AssertBordersMatchTheMap(loaded);
 		Assert.Contains(loaded.replay, e => e.Kind == ReplayKind.Borders && e.Player == Replay.Nobody);
+		// A border receding writes the special nobody-none ID. Both
+		// readers must accept it on the next load.
+		var checkpoint = SaveGame.FromGameData(loaded);
+		foreach (bool ios in new[] { false, true }) {
+			checkpoint.Save(file, streamForIos: ios);
+			var save = ios ? IosSaveJson.Read(file) : SaveGame.LoadFromJSON(File.ReadAllText(file));
+			var resumed = save.ToGameData(fixture.behaviors);
+			EngineStorage.InitializeGameDataForTests(resumed);
+			Assert.Contains(resumed.replay, e => e.Kind == ReplayKind.Borders && e.Player == Replay.Nobody);
+			AssertBordersMatchTheMap(resumed);
+		}
 	}
 
 	internal static void AssertBordersMatchTheMap(C7GameData.GameData game) {

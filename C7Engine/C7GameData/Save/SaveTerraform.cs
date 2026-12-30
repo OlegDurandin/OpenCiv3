@@ -93,6 +93,7 @@ public class SaveTerraform {
 			TerraformKey.Irrigate => "irrigate",
 			TerraformKey.ClearWetlands => "clear_wetlands",
 			TerraformKey.ClearForest => "clear_forest",
+			TerraformKey.PlantForest => "plant_forest",
 			TerraformKey.ClearDamage => "clear_damage",
 			_ => null,
 		};
@@ -104,6 +105,7 @@ public class SaveTerraform {
 		switch (tfKey) {
 			case TerraformKey.ClearWetlands:
 			case TerraformKey.ClearForest:
+			case TerraformKey.PlantForest:
 			case TerraformKey.ClearDamage:
 				Effects.Add($"terraforms.effects.{actionPath}");
 				break;

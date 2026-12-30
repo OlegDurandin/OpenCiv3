@@ -98,7 +98,7 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
-	public void OutbreakCanKillOneLandUnitButLeavesTheKingAndLastResident() {
+	public void OutbreakChecksEachLandUnitButLeavesTheKingAndLastResident() {
 		var city = Found(us, "Port");
 		city.AddDefaultCitizen(gameData);
 		var king = gameData.SpawnUnit(us, Unit("Spearman"), city.location);
@@ -120,7 +120,9 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 			C7GameData.GameData.rng = random;
 		}
 		Assert.Contains(king, us.units);
-		Assert.Single(new[] { first, second }, u => us.units.Contains(u));
+		Assert.DoesNotContain(first, us.units);
+		Assert.DoesNotContain(second, us.units);
+		Assert.Equal(3, plague.LossCounters[city.id.ToString()]);
 		Assert.Single(city.residents);
 	}
 
@@ -143,35 +145,22 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
-	public void ExposureDependsOnStrengthAndAnUnbrokenTradeRoute() {
-		var start = gameData.map.tiles.First(t => t.IsLand() && t.IsAllowCities()
-			&& t.XCoordinate + 12 < gameData.map.numTilesWide && Enumerable.Range(0, 7).All(i => {
-				var tile = gameData.map.tileAt(t.XCoordinate + 2 * i, t.YCoordinate);
-				return !tile.HasCity() && tile.unitsOnTile.Count == 0;
-			}));
-		var path = Enumerable.Range(0, 7).Select(i => gameData.map.tileAt(start.XCoordinate + 2 * i, start.YCoordinate)).ToList();
-		foreach (var tile in path) {
-			tile.baseTerrainType = tile.overlayTerrainType = start.baseTerrainType;
-			tile.continent = start.continent;
-		}
-		var port = CityInteractions.BuildCity(path[0], us, "Port");
-		var town = CityInteractions.BuildCity(path[^1], us, "Town");
+	public void CapitalLinkAddsFivePerResidentEvenInADistantTown() {
+		var capital = Found(us, "Capital");
+		var town = Found(us, "Town");
+		us.knownTechs.Remove(gameData.techs[8].id);
 		var plague = new ScenarioPlague { Strength = 50 };
-		int Risk() => plague.ExposureRisk(gameData, town, [port]);
-		Assert.Equal(0, Risk());
-		plague.Strength = 80;
-		Assert.True(Risk() > 0);
-		town.location.continent++;
-		Assert.Equal(0, Risk());
-		town.location.continent--;
-		plague.Strength = 50;
-		var road = gameData.terrainImprovements.Single(t => t.key == Tile.TileOverlays.ROAD);
-		foreach (var tile in path) tile.overlays.Add(road);
-		gameData.InvalidateCachedTradeNetwork();
-		Assert.True(Risk() > 0);
-		path[3].overlays.Remove(road);
-		gameData.InvalidateCachedTradeNetwork();
-		Assert.Equal(0, Risk());
+		Assert.True(capital.IsCapital());
+		Assert.False(gameData.GetTradeNetwork().ConnectedToCapital(us, town));
+		int Weight(City c, int perResident) => perResident * c.residents.Count + 5 * c.TileCommerce(us.government);
+		int Expected(int weight) => 2 * (weight / 2);
+		Assert.Equal(Expected(Weight(capital, 10)), plague.Risk(gameData, capital));
+		Assert.Equal(Expected(Weight(town, 5)), plague.Risk(gameData, town));
+		var walls = gameData.Buildings.First(b => b.providesWalls);
+		town.AddBuilding(walls);
+		Assert.Equal(Expected(Weight(town, 9)), plague.Risk(gameData, town));
+		for (int i = 1; i < 13; i++) town.AddDefaultCitizen(gameData);
+		Assert.Equal(Expected(60 + 5 * town.TileCommerce(us.government)), plague.Risk(gameData, town));
 	}
 
 	[Fact]
@@ -191,7 +180,7 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
-	public void PlagueProtectsKingsAndSanitationReducesRisk() {
+	public void PlagueProtectsKingsAndUsesTheNinthBiqTech() {
 		var city = Found(us, "Port");
 		city.AddDefaultCitizen(gameData);
 		var troop = gameData.SpawnUnit(us, Unit("Warrior"), city.location);
@@ -199,32 +188,80 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		troop.unitType.isKing = true;
 		Assert.False(ScenarioPlague.Susceptible(troop));
 		var plague = new ScenarioPlague { Strength = 60 };
-		var sanitation = gameData.techs.First(t => t.DisablesDiseases);
-		us.knownTechs.Remove(sanitation.id);
+		var protection = gameData.techs[8];
+		us.knownTechs.Remove(protection.id);
 		int risk = plague.Risk(gameData, city);
-		us.knownTechs.Add(sanitation.id);
-		Assert.True(risk > plague.Risk(gameData, city));
+		us.knownTechs.Add(protection.id);
+		Assert.Equal(risk / 8, plague.Risk(gameData, city));
+	}
+
+	private sealed class PlagueRolls : System.Random {
+		public int calendarRoll;
+		public int cityRoll;
+		public int lossRoll = 1000;
+		public override int Next(int maxValue) => maxValue switch {
+			100 => calendarRoll,
+			1024 => cityRoll,
+			2048 or 1768 => lossRoll,
+			_ => 0
+		};
 	}
 
 	[Fact]
-	public void ResistedExposurePersistsThroughSaveAndClearsAfterOutbreak() {
+	public void ScenarioVarianceCentersTheDateOnTheBiqYear() {
+		gameData.timeOptions = new TimeOptions { startYear = 1000 };
+		var previous = C7GameData.GameData.rng;
+		try {
+			foreach (var (roll, year) in new[] { (0, 1175), (50, 1200), (99, 1224) }) {
+				var plague = new ScenarioPlague {
+					EarliestStart = 1200, GracePeriod = 100, Variance = 50, Duration = 50, Strength = 100, MaxOccurrences = 1
+				};
+				C7GameData.GameData.rng = new PlagueRolls { calendarRoll = roll };
+				plague.DoTurn(gameData);
+				Assert.Equal((long)year, plague.NextStart);
+			}
+		} finally {
+			C7GameData.GameData.rng = previous;
+		}
+	}
+
+	[Fact]
+	public void CityRetriesAfterAMissAndKeepsTheLossCounterAcrossSaves() {
 		var city = Found(us, "Port");
+		city.AddDefaultCitizen(gameData);
 		city.AddDefaultCitizen(gameData);
 		gameData.timeOptions = new TimeOptions { startYear = 1000 };
 		gameData.plague = new ScenarioPlague {
-			Strength = 100, Duration = 100, MaxOccurrences = 1, Occurrences = 1, ActiveUntil = 1100,
-			Resisted = [city.id]
+			Strength = 100, Duration = 200, MaxOccurrences = 1, EarliestStart = 1000
 		};
-		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
-		EngineStorage.InitializeGameDataForTests(loaded);
-		loaded.turn = 1;
-		loaded.plague.DoTurn(loaded);
-		Assert.Contains(city.id, loaded.plague.Resisted);
-		Assert.Empty(loaded.plague.Affected);
-		loaded.turn = 3;
-		loaded.plague.DoTurn(loaded);
-		Assert.Empty(loaded.plague.Resisted);
-		Assert.Contains(city.id, gameData.plague.Resisted);
+		var rolls = new PlagueRolls { cityRoll = gameData.plague.Risk(gameData, city) };
+		var previous = C7GameData.GameData.rng;
+		try {
+			C7GameData.GameData.rng = rolls;
+			gameData.turn = 0;
+			gameData.plague.DoTurn(gameData);
+			Assert.Empty(gameData.plague.Affected);
+			rolls.cityRoll--;
+			rolls.lossRoll = 105;
+			gameData.turn++;
+			gameData.plague.DoTurn(gameData);
+			Assert.Equal(2, city.residents.Count);
+			var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
+			EngineStorage.InitializeGameDataForTests(loaded);
+			C7GameData.GameData.rng = rolls;
+			rolls.cityRoll = 1023;
+			rolls.lossRoll = 104;
+			loaded.turn = 2;
+			loaded.plague.DoTurn(loaded);
+			Assert.Single(loaded.cities.Single(c => c.id == city.id).residents);
+			loaded.turn = 4;
+			loaded.plague.DoTurn(loaded);
+			Assert.Empty(loaded.plague.Affected);
+			Assert.Empty(loaded.plague.LossCounters);
+			Assert.Equal(1, gameData.plague.LossCounters[city.id.ToString()]);
+		} finally {
+			C7GameData.GameData.rng = previous;
+		}
 	}
 
 	[Fact]
@@ -244,6 +281,39 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.Equal(rival.id, restored.winner.id);
 		Assert.Equal(3, SaveGame.FromGameData(restored).Civ3VictoryType);
 		Assert.Equal([150, 210], restored.history[us.id.ToString()].TakeLast(2).Select(h => h.VP));
+	}
+
+	[Fact]
+	public void OngoingGameIgnoresStaleScoreLeader() {
+		var save = SaveGame.FromGameData(gameData);
+		ImportCiv3.ImportGameResult(save, new QueryCiv3.Sav.GAME { Winner = 1, VictoryType = -1 }, []);
+		Assert.False(save.GameOver);
+		Assert.Null(save.Winner);
+		Assert.Null(save.Civ3VictoryType);
+	}
+
+	[Theory]
+	[InlineData(0, "Domination")]
+	[InlineData(1, "Conquest")]
+	[InlineData(2, "Cultural")]
+	[InlineData(3, "Diplomatic")]
+	[InlineData(4, "Space Race")]
+	[InlineData(5, "Time Limits")]
+	[InlineData(6, "Retirement")]
+	[InlineData(7, "Wonder")]
+	[InlineData(8, "Victory Points")]
+	[InlineData(99, null)]
+	public void ConquestsResultCodesAreIndependentOfEnabledVictoryConditions(int code, string title) {
+		var save = SaveGame.FromGameData(gameData);
+		var leaders = save.Players.Select((p, i) => new QueryCiv3.Sav.LEAD { PlayerID = i, RaceID = i }).ToArray();
+		int slot = save.Players.FindIndex(p => p.id == us.id);
+		ImportCiv3.ImportGameResult(save, new QueryCiv3.Sav.GAME { Winner = slot, VictoryType = code }, leaders);
+		var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(save, IosSaveJson.Options);
+		var loaded = System.Text.Json.JsonSerializer.Deserialize<SaveGame>(json, IosSaveJson.Options).ToGameData(fixture.behaviors);
+		Assert.Equal(code, loaded.civ3VictoryType);
+		Assert.Equal(title, loaded.Civ3ResultTitle);
+		Assert.Equal(us.id, loaded.winner.id);
+		Assert.Equal(code != 6, loaded.Winners().Contains(loaded.winner));
 	}
 
 	[Fact]
@@ -268,7 +338,7 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		us.campaign = new CampaignPlan(rival.id, spared.id, city.id, 4, true, true, LastRelicConvoyMove: 12, FirstLandingTurn: 13);
 		gameData.rules.FoodPerCitizen = 4;
 		gameData.plague = new ScenarioPlague {
-			Name = "Plague", Affected = [city.id], Resisted = [spared.id], ActiveUntil = 1200, Occurrences = 1
+			Name = "Plague", Affected = [city.id], LossCounters = { [city.id.ToString()] = 3 }, ActiveUntil = 1200, Occurrences = 1
 		};
 		var carrier = gameData.SpawnUnit(us, Unit("Warrior"), city.location);
 		carrier.flagOrigin = new FlagOrigin("Relic", rival.id, new TileLocation(6, 8));
@@ -277,13 +347,23 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.Equal(us.campaign, loaded.GetPlayer(us.id).campaign);
 		Assert.Equal(4, loaded.cities.Single(c => c.id == city.id).FoodConsumedPerTurn());
 		Assert.Contains(city.id, loaded.plague.Affected);
-		Assert.Contains(spared.id, loaded.plague.Resisted);
+		Assert.Equal(3, loaded.plague.LossCounters[city.id.ToString()]);
 		Assert.Equal(1200L, loaded.plague.ActiveUntil);
 		Assert.Equal(carrier.flagOrigin, loaded.GetUnit(carrier.id).flagOrigin);
 	}
 
 	[Fact]
 	public void PlagueUsesCalendarYearsAndKeepsItsHistoryAcrossReload() {
+		var previous = C7GameData.GameData.rng;
+		try {
+			C7GameData.GameData.rng = new PlagueRolls();
+			CheckPlagueCalendar();
+		} finally {
+			C7GameData.GameData.rng = previous;
+		}
+	}
+
+	private void CheckPlagueCalendar() {
 		var city = Found(us, "Port");
 		city.AddDefaultCitizen(gameData);
 		city.AddDefaultCitizen(gameData);
@@ -299,6 +379,7 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.Equal(2, city.residents.Count);
 		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
 		EngineStorage.InitializeGameDataForTests(loaded);
+		C7GameData.GameData.rng = new PlagueRolls();
 		var port = loaded.cities.Single(c => c.id == city.id);
 		foreach (int turn in new[] { 1, 2, 3 }) {
 			loaded.turn = turn;
@@ -307,7 +388,7 @@ public class VictoryPointsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		}
 		loaded.turn = 4;
 		loaded.plague.DoTurn(loaded);
-		Assert.Equal(1, port.residents.Count);
+		Assert.Single(port.residents);
 		port.AddDefaultCitizen(loaded);
 		loaded.turn = 8;
 		loaded.plague.DoTurn(loaded);

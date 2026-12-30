@@ -35,18 +35,34 @@ public static class Reputation {
 	// until they fade. A known victim's current enemies discount its report.
 	public static int KnownBreaches(Player p, Player observer) {
 		if (observer == null || observer == p || p.dealsBroken == 0) return p.dealsBroken;
-		int known = p.dealsBroken - p.brokenDealPartners.Count;
-		foreach (var victim in p.brokenDealPartners) {
-			// Surviving leaders lose the active relationship on elimination.
-			// The defeated side still records whom it met, including in saves.
-			bool heardReport = observer.playerRelationships.TryGetValue(victim, out var relation)
-				? !relation.AtWar()
-				: EngineStorage.gameData?.GetPlayer(victim) is { defeated: true } former
-					&& former.playerRelationships.ContainsKey(observer.id);
-			if (observer.id == victim || heardReport)
-				known++;
+		return p.dealsBroken - p.brokenDealPartners.Count
+			+ p.brokenDealPartners.Count(id => HearsReport(observer, id));
+	}
+
+	private static bool HearsReport(Player observer, ID victim) {
+		if (observer.id == victim) return true;
+		if (observer.playerRelationships.TryGetValue(victim, out var relation)) return !relation.AtWar();
+		// Eliminated leaders retain their own contact lists.
+		return EngineStorage.gameData?.GetPlayer(victim) is { defeated: true } former
+			&& former.playerRelationships.ContainsKey(observer.id);
+	}
+
+	internal static bool KnowsPassageAbuse(Player observer, Player other, GameData game) =>
+		other.abusedRightOfPassage && KnowsViolation(observer, other, game, r => r.passageAbuseCount, true);
+
+	internal static bool KnowsBrokenAlliance(Player observer, Player other, GameData game) =>
+		KnowsViolation(observer, other, game, r => r.brokenAllianceCount, false);
+
+	private static bool KnowsViolation(Player observer, Player other, GameData game,
+			Func<PlayerRelationship, int> count, bool legacyFlag) {
+		bool attributed = false;
+		foreach (var victim in game.players) {
+			if (!victim.playerRelationships.TryGetValue(other.id, out var report) || count(report) <= 0)
+				continue;
+			attributed = true;
+			if (HearsReport(observer, victim.id)) return true;
 		}
-		return known;
+		return legacyFlag && !attributed; // Old saves have only the global passage flag.
 	}
 
 	public static bool TrustedWithCredit(Player p, Player observer = null) => KnownBreaches(p, observer) == 0;
@@ -77,7 +93,7 @@ public static class Reputation {
 	// https://civfanatics.com/civ3/strategy/game-mechanics/trading-reputation/
 	public static bool RefusesCredit(Player ai, Player other, TradeOffer otherGives, TradeOffer aiGives) {
 		if (TrustedWithCredit(other, ai)) return false;
-		if (otherGives.partOfPeaceTreaty || aiGives.partOfPeaceTreaty) return IsCredit(otherGives);
+		if (otherGives.partOfPeaceTreaty || aiGives.partOfPeaceTreaty) return false;
 		return otherGives.resources.Count > 0
 			|| (otherGives.goldPerTurn > 0 && aiGives.HasUpfrontGoods());
 	}

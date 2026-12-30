@@ -2,17 +2,32 @@ using System;
 
 namespace C7GameData;
 
-// SplitMix64 keeps the entire gameplay stream in one word. Loading a late
-// game takes constant time, without replaying draws or saving runtime internals.
+// Native saves use SplitMix64. Imported Conquests saves have their own
+// 32-bit gameplay stream, independent of the world generator.
 internal sealed class GameRandom : Random {
 	public ulong State { get; private set; }
+	public bool IsConquests { get; }
 
-	public GameRandom(ulong state) : base(0) {
-		State = state;
+	public GameRandom(ulong state, bool conquests = false) : base(0) {
+		IsConquests = conquests;
+		State = conquests ? unchecked((uint)state) : state;
+	}
+
+	private uint ConquestsRoll() {
+		uint next = unchecked((uint)State * 1103515245u + 12345u);
+		State = next;
+		return (next >> 16) & 0x7fff;
 	}
 
 	private ulong Draw() {
 		unchecked {
+			// Wider .NET requests have no single-roll equivalent in Civ3.
+			if (IsConquests) {
+				ulong bits = ConquestsRoll();
+				for (int i = 0; i < 4; i++)
+					bits = (bits << 15) | ConquestsRoll();
+				return bits;
+			}
 			ulong z = State += 0x9E3779B97F4A7C15UL;
 			z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
 			z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
@@ -20,11 +35,14 @@ internal sealed class GameRandom : Random {
 		}
 	}
 
-	// Reject the incomplete interval so each possible result is equally likely.
+	// Conquests scales one 15-bit roll for a 16-bit bound. Native draws
+	// reject the incomplete interval to avoid modulo bias.
 	private ulong Below(ulong bound) {
 		if (bound == 0) {
 			return 0;
 		}
+		if (IsConquests && bound <= ushort.MaxValue)
+			return (ConquestsRoll() * bound) >> 15;
 		ulong threshold = unchecked(0UL - bound) % bound;
 		ulong value;
 		do {
@@ -55,9 +73,9 @@ internal sealed class GameRandom : Random {
 		return unchecked(minValue + (long)Below((ulong)(maxValue - minValue)));
 	}
 
-	protected override double Sample() => (Draw() >> 11) * (1.0 / (1UL << 53));
+	protected override double Sample() => IsConquests ? ConquestsRoll() / 32768.0 : (Draw() >> 11) * (1.0 / (1UL << 53));
 	public override double NextDouble() => Sample();
-	public override float NextSingle() => (Draw() >> 40) * (1f / (1 << 24));
+	public override float NextSingle() => IsConquests ? (float)Sample() : (Draw() >> 40) * (1f / (1 << 24));
 
 	public override void NextBytes(byte[] buffer) {
 		ArgumentNullException.ThrowIfNull(buffer);

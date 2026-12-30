@@ -6,7 +6,7 @@ using static Localization;
 
 public partial class DomesticAdvisor {
 	private Button scienceDown, scienceUp, luxuryDown, luxuryUp, government, alerts, towns, accounts;
-	private readonly Label taxShare = new();
+	private Label taxShare;
 	private readonly List<Button> headings = new();
 	private readonly List<CityReport> reports = new();
 	private bool accountView, alertsOnly, descending;
@@ -67,6 +67,7 @@ public partial class DomesticAdvisor {
 		Place(budget, expenseSummary, 226, 5, 216, 25, 16);
 		Place(budget, expenseDetails, 226, 30, 216, 134, 14);
 		Place(budget, sumSummary, 14, 128, 209, 30, 16);
+		taxShare = new Label();
 		Place(budget, taxShare, 453, 3, 309, 25);
 		Place(budget, scienceSliderLabel, 505, 31, 205, 46, 16);
 		Place(budget, luxurySliderLabel, 505, 82, 205, 46, 16);

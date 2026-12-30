@@ -45,6 +45,18 @@ public class MultiTurnDealTest : RemoteSaveLoader {
 
 		Assert.Equal(600, game.Players[1].victoryPoints);
 		Assert.Equal(960, game.Players[2].victoryPoints);
+		// Both the Hittites and Sumerians have two different players.
+		// Matching by civilization used to give one all 96 records and
+		// leave the other with no score or replay of its own.
+		foreach (var (first, second) in new[] { (5, 13), (10, 16) }) {
+			var a = game.Players[first];
+			var b = game.Players[second];
+			Assert.Equal(a.civilization, b.civilization);
+			Assert.Equal(48, game.History[a.id.ToString()].Count);
+			Assert.Equal(48, game.History[b.id.ToString()].Count);
+			Assert.Contains(game.Replay, e => e.Kind == ReplayKind.CityFounded && e.Player == a.id);
+			Assert.Contains(game.Replay, e => e.Kind == ReplayKind.CityFounded && e.Player == b.id);
+		}
 		Assert.Equal(16, game.Map.tiles.FindAll(t => t.overlays.Contains(Tile.TileOverlays.VICTORY_LOCATION)).Count);
 		Assert.True(game.Players[1].playerRelationships["player-3"].hasEmbassy);
 		Assert.True(game.Players[2].playerRelationships["player-2"].hasEmbassy);
