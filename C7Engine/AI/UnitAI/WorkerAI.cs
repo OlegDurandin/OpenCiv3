@@ -62,14 +62,19 @@ namespace C7Engine {
 			List<Tile> highPriorityTiles = new();
 			List<Tile> foodShortages = new();
 			List<City> recovering = null;
+			List<City> returning = null;
 			List<Tile> slowGrowth = new();
 			foreach (City city in player.cities) {
 				if (city.location.continent != unit.location.continent)
 					continue;
 				int food = city.FoodGrowthPerTurn();
-				if (!player.isHuman && !recruitment && city.residents.Count > 1 && food < 0 && city.foodStored + food < 0
-						&& city.RecentlyConquered(EngineStorage.gameData) && city.location.DistanceTo(unit.location) <= 6)
-					(recovering ??= []).Add(city);
+				if (!player.isHuman && !recruitment && city.residents.Count > 1
+						&& city.RecentlyConquered(EngineStorage.gameData) && city.location.DistanceTo(unit.location) <= 6) {
+					if (food < 0 && city.foodStored + food < 0)
+						(recovering ??= []).Add(city);
+					else if (food >= 0 && city.ResisterCount() > 0)
+						(returning ??= []).Add(city);
+				}
 				// Imported city centers can be polluted too. They have no
 				// assigned resident, even when losing their food causes hunger.
 				if (!player.isHuman && food < 0 && city.location.HasPollution()
@@ -134,6 +139,8 @@ namespace C7Engine {
 				return route;
 			if (useAiPlanning && !recruitment && PrepareFarm(unit, highPriorityTiles) is { } farm)
 				return farm;
+			if (returning != null && IrrigateSpareField(unit, reserved, returning) is { } spare)
+				return spare;
 			// A recruit is never trained just to build a fortress.
 			if (useAiPlanning && !recruitment && FortificationAI.Plan(unit, player, reserved, EngineStorage.gameData) is { } works)
 				return works;
@@ -234,6 +241,8 @@ namespace C7Engine {
 				if (starting && result == UnitAI.Result.InProgress) {
 					if (data.harvestHelper)
 						EngineStorage.gameData.scenarioTrace?.Invoke(player, "harvest-helper");
+					if (EngineStorage.gameData.scenarioTrace != null && data.farmFor?.FoodGrowthPerTurn() >= 0)
+						EngineStorage.gameData.scenarioTrace?.Invoke(player, "return-farm");
 					if (data.growthFarmFor != null)
 						EngineStorage.gameData.scenarioTrace?.Invoke(player, "preventive-irrigation");
 					if (data.supplyLink != null) EngineStorage.gameData.scenarioTrace?.Invoke(player, "supply-repair");

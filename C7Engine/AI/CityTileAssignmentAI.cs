@@ -190,18 +190,33 @@ public static class CityTileAssignmentAI {
 		city.GetWorkableTiles(includeOccupied: true).Any(t => city.owner.tileKnowledge.isActiveTile(t)
 			&& MapUnit.HasHostileUnits(t, city.owner));
 
+	// One quelling round is an upper bound, not another resistance roll.
+	internal static int PotentialReturns(City city, GameData game) {
+		int resisting = city.ResisterCount();
+		return resisting == 0 ? 0 : Math.Min(resisting, Resistance.QuellingUnits(city) * Resistance.ResidentsPerUnit(game));
+	}
+
+	// Ignore moods to detect shortages even perfect assignments cannot
+	// solve. An extra field must beat the weakest one it would displace.
+	internal static (int deficit, int displaced) HarvestLimit(City city, int workers) {
+		var best = city.GetWorkableTiles().Where(t => t.personWorkingTile == null || t.personWorkingTile.city == city)
+			.Select(t => t.FoodYield(city).yield).OrderDescending().Take(workers).ToList();
+		int need = workers * city.FoodPerCitizen - city.location.FoodYield(city).yield;
+		return (need - best.Sum(), workers > 0 && best.Count == workers ? best[^1] : 0);
+	}
+
 	// Plan after this turn's quelling roll. The next group to resume
 	// eating may have no usable fields. Bank a real surplus before then.
 	internal static bool PrepareForReturningResidents(City city, GameData game) {
 		if (city.owner.isHuman || city.owner.isBarbarians || !city.RecentlyConquered(game)
-				|| city.Governor != GovernorFocus.Manual || city.isInCivilDisorder
-				|| city.ResisterCount() == 0) return false;
-		int returning = Math.Min(city.ResisterCount(), Resistance.QuellingUnits(city) * Resistance.ResidentsPerUnit(game));
+				|| city.Governor != GovernorFocus.Manual || city.isInCivilDisorder) return false;
+		int returning = PotentialReturns(city, game);
+		if (returning == 0) return false;
 		int balance = city.FoodGrowthPerTurn();
 		int stored = city.foodStored + balance;
 		// This harvest's closing stock must also cover the existing
 		// shortfall when the returning residents eat next turn.
-		if (returning == 0 || stored < 0 || stored + Math.Min(0, balance) >= returning * city.FoodPerCitizen) return false;
+		if (stored < 0 || stored + Math.Min(0, balance) >= returning * city.FoodPerCitizen) return false;
 		if (TryImproveHarvest(city, game, HarvestPolicy.Stockpile)) return true;
 
 		// A field may be vacant even when no farmer can improve their
