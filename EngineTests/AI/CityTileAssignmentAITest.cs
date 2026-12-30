@@ -812,6 +812,57 @@ public class CityTileAssignmentAITest : MapBase {
 		Assert.Contains(city.residents, r => r.citizenType == entertainer);
 	}
 
+	[Theory]
+	[InlineData(1, 2, 0, true)]
+	[InlineData(10, 2, 0, true)]
+	[InlineData(11, 2, 0, false)]
+	[InlineData(1, 1, 0, false)]
+	[InlineData(1, 2, 5, false)]
+	// Giving up a rich tile costs four commerce including the luxury step.
+	[InlineData(1, 2, 0, false, 2)]
+	[InlineData(1, 2, 0, true, 3)]
+	public void OccupiedTownCanFundAndReassignSeveralFarmersTogether(int age, int trade, int upkeep, bool saved,
+			int value = 0) {
+		var (game, city, tiles) = MakeCity();
+		game.rules.CitizenValueInShields = value;
+		game.gameDifficulty.NumberOfCitizensBornContent = 2;
+		var owner = city.owner;
+		owner.isHuman = false;
+		owner.luxuryRate = owner.scienceRate = owner.gold = 0;
+		owner.taxRate = 10;
+		game.turn = 20;
+		city.lastConquestTurn = game.turn - age;
+		city.AddBuilding(new Building(new SaveBuilding { name = "Maintenance", maintenanceCost = upkeep }, game));
+		tiles[0].overlayTerrainType.baseFoodProduction = 1;
+		tiles[0].overlayTerrainType.baseCommerceProduction = 2;
+		tiles[1].overlayTerrainType.baseCommerceProduction = value > 0 ? 5 : 0;
+		tiles[2].overlayTerrainType.baseFoodProduction = 1;
+		tiles[2].overlayTerrainType.baseCommerceProduction = trade;
+		tiles[3].overlayTerrainType.baseFoodProduction = 2;
+		var first = AddWorker(city, tiles[0]);
+		var second = AddWorker(city, tiles[1]);
+		var artist = AddWorker(city);
+		artist.citizenType = entertainer;
+		Assert.Equal(-3, city.FoodGrowthPerTurn());
+		Assert.Equal(saved, CityTileAssignmentAI.RescueHarvest(city, game));
+		Assert.Equal(saved ? (9, 1, 0) : (10, 0, 0), (owner.taxRate, owner.luxuryRate, owner.scienceRate));
+		if (!saved) {
+			Assert.Same(first, tiles[0].personWorkingTile);
+			Assert.Same(second, tiles[1].personWorkingTile);
+			Assert.Same(Tile.NONE, artist.tileWorked);
+			Assert.Same(entertainer, artist.citizenType);
+			Assert.Null(tiles[2].personWorkingTile);
+			Assert.Null(tiles[3].personWorkingTile);
+			return;
+		}
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+		Assert.Null(tiles[1].personWorkingTile);
+		Assert.All(city.residents, r => Assert.Same(r, r.tileWorked.personWorkingTile));
+		Assert.Equal(City.Mood.Happy, city.RecalculateCitizenMoods(game));
+		city.HandleCityGrowth(game);
+		Assert.Equal(3, city.residents.Count);
+	}
+
 	private static void OccupyField(City city, Tile field, bool visible) {
 		field.unitsOnTile.Add(new MapUnit { owner = new Player { civilization = new Civilization { isBarbarian = true } },
 			unitType = new UnitPrototype(), location = field });
