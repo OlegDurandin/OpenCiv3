@@ -179,6 +179,26 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 							.Sum(r => r.tileWorked.FoodYield(city).yield);
 						int ceiling = balance + fields.Take(active).Sum();
 						int current = balance + fields.Take(workers).Sum();
+						if (trace && recent && sinceReturn == 0 && ceiling < 0) {
+							// Independent upper bounds. Keep the same stores, center
+							// and labor force, ignoring mood and time to build.
+							var available = city.GetWorkableTiles();
+							bool Local(Tile t) => t.personWorkingTile == null || t.personWorkingTile.city == city;
+							var own = available.Where(Local).ToList();
+							var open = city.GetWorkableTiles(includeOccupied: true).Where(Local);
+							int Food(Tile t) => t.FoodYield(city).yield;
+							int Best(IEnumerable<int> yields) => balance + yields.OrderDescending().Take(active).Sum();
+							var water = game.Terraforms.Find(j => j.Improvement?.key == Tile.TileOverlays.IRRIGATION);
+							int Irrigated(Tile t) => water != null && water.MeetsRequirements(city.owner, t)
+								&& t.overlays.GetReplacementTarget(water) == null ? t.PreviewImprovement(water.Improvement).FoodYield(city).yield : Food(t);
+							var forecasts = own.Select(t => (tile: t, food: Irrigated(t))).ToList();
+							var farms = forecasts.Where(f => f.food > Food(f.tile)).Select(f => f.tile).ToList();
+							var nearby = city.owner.units.Where(u => u.unitType.isWorker && !u.IsLoaded()
+								&& farms.Any(t => t.continent == u.location.continent && t.DistanceTo(u.location) <= 4 && u.CanPerformTerraformAction(water, t)));
+							output.WriteLine($"Land {game.turn} {city.name} missing={-ceiling} shared={Best(available.Select(Food))} "
+								+ $"unblocked={Best(open.Select(Food))} irrigated={Best(forecasts.Select(f => f.food))} farms={farms.Count} "
+								+ $"nearby={nearby.Count()} water={own.Count(t => !t.IsLand())} open={own.Count} active={active}");
+						}
 						if (recent) {
 							recentLosses++;
 							if (ceiling < 0) shortOfLand++;
@@ -257,6 +277,10 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				output.WriteLine($"Funded plan {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-replan" && traceHunger) {
 				output.WriteLine($"Replanned harvest {game.turn} {owner.civilization.name}");
+			} else if (entry == "field-relief" && traceHunger) {
+				output.WriteLine($"Field relief {game.turn} {owner.civilization.name}");
+			} else if (entry == "return-farm" && traceHunger) {
+				output.WriteLine($"Return farm {game.turn} {owner.civilization.name}");
 			} else if (entry == "preventive-irrigation" && traceHunger) {
 				output.WriteLine($"Early farm {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-helper") {

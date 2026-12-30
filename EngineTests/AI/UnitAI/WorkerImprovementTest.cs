@@ -268,6 +268,107 @@ public class WorkerImprovementTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public async Task VacantFieldCanFeedTheFirstResidentReturningToWork() {
+		var returning = PrepareOccupiedTown();
+		var worker = Worker(field);
+		var plan = WorkerAI.MakeAiData(worker, player);
+		Assert.Same(city, plan?.farmFor);
+		Assert.Same(field, plan.destination);
+		Assert.Same(irrigation, plan.workerMove);
+		Assert.True(plan.relieveShortage);
+		Assert.Null(field.personWorkingTile);
+		Assert.True(returning.isResisting);
+		// A fast crew completes the job before resistance is resolved.
+		irrigation.TurnsToComplete = 2;
+		C7GameData.UnitAI ai = new WorkerAI(plan);
+		await ai.PlayTurn(player, worker);
+		await worker.PerformEndOfTurnAction();
+		Assert.True(field.HasIrrigation());
+		Assert.Null(field.personWorkingTile);
+		Resistance.QuellResisters(city, game);
+		Assert.False(returning.isResisting);
+		Assert.Same(returning, field.personWorkingTile);
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+		city.HandleCityGrowth(game);
+		Assert.Equal(2, city.residents.Count);
+	}
+
+	[Theory]
+	[InlineData(4, true)]
+	[InlineData(6, false)]
+	public async Task HelpOnVacantFieldMustFinishBeforeQuelling(int cost, bool help) {
+		var returning = PrepareOccupiedTown();
+		irrigation.TurnsToComplete = cost;
+		var lead = Worker(field);
+		lead.currentAI = new WorkerAI(WorkerAI.MakeAiData(lead, player));
+		await lead.currentAI.PlayTurn(player, lead);
+		Assert.Same(irrigation, lead.WorkerJob);
+		var second = Worker(field);
+		var plan = WorkerAI.MakeAiData(second, player);
+		Assert.Equal(help, plan?.harvestHelper == true);
+		if (!help) return;
+		Assert.Same(field, plan.destination);
+		Assert.Same(irrigation, plan.workerMove);
+		second.currentAI = new WorkerAI(plan);
+		await second.currentAI.PlayTurn(player, second);
+		Assert.True(field.HasIrrigation());
+		Assert.Null(lead.WorkerJob);
+		Assert.Null(second.WorkerJob);
+		Resistance.QuellResisters(city, game);
+		Assert.Same(returning, field.personWorkingTile);
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+	}
+
+	[Fact]
+	public async Task VacantFarmOrderExpiresWhenTheGarrisonLeaves() {
+		PrepareOccupiedTown();
+		var worker = Worker(field);
+		var plan = WorkerAI.MakeAiData(worker, player);
+		Assert.Same(city, plan?.farmFor);
+		city.location.unitsOnTile.Single(u => u.unitType.name == "Warrior").RemoveFromPlay();
+		C7GameData.UnitAI ai = new WorkerAI(plan);
+		Assert.Equal(C7GameData.UnitAI.Result.Done, await ai.PlayTurn(player, worker));
+		Assert.Null(worker.WorkerJob);
+		Assert.False(field.HasIrrigation());
+	}
+
+	private CityResident PrepareOccupiedTown() {
+		player.isHuman = false;
+		game.gameDifficulty.MilitaryLaw = 1;
+		city.lastConquestTurn = game.turn;
+		foreach (var tile in city.GetWorkableTiles()) SetTerrain(tile, "mountains");
+		SetTerrain(field, "plains");
+		CreateShortage();
+		var returning = city.residents.First();
+		Resistance.StartResisting(returning);
+		game.SpawnUnit(player, game.unitPrototypes.First(t => t.name == "Warrior"), city.location);
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+		Assert.Equal(0, city.foodStored);
+		return returning;
+	}
+
+	[Theory]
+	[InlineData("no garrison")]
+	[InlineData("enough food")]
+	[InlineData("reserved")]
+	[InlineData("mine")]
+	[InlineData("recruit")]
+	[InlineData("human")]
+	[InlineData("expired")]
+	public void ReserveFarmIsLimitedToAnUnmetNeedInANewlyOccupiedAiTown(string reason) {
+		PrepareOccupiedTown();
+		if (reason == "no garrison") game.gameDifficulty.MilitaryLaw = 0;
+		if (reason == "enough food") SetTerrain(mountain, "grassland");
+		if (reason == "reserved") Worker(city.location).currentAI = new WorkerAI(new C7GameData.AIData.WorkerAIData { destination = field });
+		if (reason == "mine") field.overlays.Add(mine.Improvement);
+		if (reason == "human") player.isHuman = true;
+		if (reason == "expired") city.lastConquestTurn = game.turn - 11;
+		var plan = WorkerAI.MakeAiData(Worker(field), player, idle: null, recruitment: reason == "recruit");
+		Assert.Null(plan?.farmFor);
+		Assert.Null(field.personWorkingTile);
+	}
+
+	[Fact]
 	public async Task GarrisonTriggersIrrigationBeforeResidentsStartEatingAgain() {
 		player.isHuman = false;
 		game.gameDifficulty.MilitaryLaw = 1;

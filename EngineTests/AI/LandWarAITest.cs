@@ -655,6 +655,52 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	}
 
 	[Fact]
+	public async Task ReserveCanFreeTheOnlyFieldThatFeedsReturningCitizens() {
+		War();
+		var city = CityInteractions.BuildCity(target, ai, "Border");
+		city.lastConquestTurn = game.turn;
+		game.gameDifficulty.MilitaryLaw = 1;
+		foreach (var tile in city.GetWorkableTiles()) {
+			tile.Resource = Resource.NONE;
+			tile.overlays.Clear();
+			tile.baseTerrainType = tile.overlayTerrainType = game.terrainTypes.First(t => t.Key == "desert");
+		}
+		var raids = target.neighbors.Values.Intersect(front.neighbors.Values)
+			.OrderBy(t => t.XCoordinate).ThenBy(t => t.YCoordinate).ToList();
+		var field = raids.Last();
+		field.baseTerrainType = field.overlayTerrainType = game.terrainTypes.First(t => t.Key == "grassland");
+		var returning = new CityResident { nationality = ai.civilization, city = city,
+			citizenType = game.citizenTypes.First(t => t.IsDefaultCitizen) };
+		city.AddCitizen(returning);
+		foreach (var resident in city.residents) Resistance.StartResisting(resident);
+		Spawn(enemy, "Warrior", raids.First()).hitPointsRemaining = 1;
+		Spawn(enemy, "Warrior", field).hitPointsRemaining = 1;
+		var reserve = Spawn(ai, "Swordsman", front);
+		for (int i = 0; i < 3; i++) Spawn(ai, "Spearman", target);
+		ai.tileKnowledge.AddTilesToKnown(raids, true);
+		Assert.False(LandWarAI.FreesFood(ai, raids.First()));
+		Assert.True(LandWarAI.FreesFood(ai, field));
+		game.gameDifficulty.MilitaryLaw = 0;
+		Assert.False(LandWarAI.FreesFood(ai, field));
+		game.gameDifficulty.MilitaryLaw = 1;
+		city.lastConquestTurn = game.turn - 11;
+		Assert.False(LandWarAI.FreesFood(ai, field));
+		city.lastConquestTurn = game.turn;
+		city.foodStored = 2;
+		Assert.False(LandWarAI.FreesFood(ai, field));
+		city.foodStored = 0;
+		C7GameData.GameData.rng = new FixedRandom(0);
+		await LandWarAI.Execute(ai);
+		Assert.Same(field, reserve.location);
+		Assert.True(MapUnit.HasHostileUnits(raids.First(), ai));
+		Resistance.QuellResisters(city, game);
+		Assert.Equal(0, city.ResisterCount());
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+		city.HandleCityGrowth(game);
+		Assert.Equal(2, city.residents.Count);
+	}
+
+	[Fact]
 	public async Task InterceptsVisibleRaidBeforeAdvancingOnAnEmptyTown() {
 		War();
 		var town = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities());

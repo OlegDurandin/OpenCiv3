@@ -101,18 +101,27 @@ public partial class WorkerAI {
 	}
 
 	private static Terraform HarvestJob(MapUnit worker, Tile tile) {
-		// Count only food that will be gathered without changing jobs.
-		var city = tile.personWorkingTile?.city ?? tile.cityAtTile;
-		if (city == null || city.owner != worker.owner || city.residents.Count < 2) return null;
 		var lead = tile.unitsOnTile.FirstOrDefault(u => u.owner == worker.owner && u.WorkerJob != null);
+		var assigned = tile.personWorkingTile?.city ?? tile.cityAtTile;
+		var city = assigned ?? (lead?.currentAI as WorkerAI)?.data?.farmFor;
+		if (city == null || city.owner != worker.owner || city.residents.Count < 2) return null;
 		if (lead?.WorkerJob is not Terraform job || (!job.CleansPollution() && job.Improvement == null)
 				|| tile.OwningPlayer() != worker.owner || !Accessible(worker, tile)
 				|| !worker.CanPerformTerraformAction(job, tile)) return null;
 		// Worker jobs finish before the harvest. Only interrupt other plans
 		// if this worker can bring completion forward to the current turn.
 		int missing = -city.foodStored - city.FoodGrowthPerTurn();
-		if (missing <= 0 || lead.TurnsToCompleteTerraform(job) <= 1
+		if (lead.TurnsToCompleteTerraform(job) <= 1
 				|| lead.TurnsToCompleteTerraform(job, worker.workerSpeed()) != 1) return null;
+		if (missing <= 0) {
+			// Quelling runs after worker actions. A final shift now can
+			// make the new field available to the returning citizen.
+			if (job.Improvement?.key != Tile.TileOverlays.IRRIGATION || !city.RecentlyConquered(EngineStorage.gameData)
+					|| !city.GetWorkableTiles().Contains(tile)) return null;
+			int food = tile.PreviewImprovement(job.Improvement).FoodYield(city).yield;
+			return NeedsFarmAfterGrowth(city, tile, food) ? job : null;
+		}
+		if (assigned == null) return null;
 		var preview = tile.PreviewImprovement(job.Improvement);
 		if (job.CleansPollution())
 			preview.overlays.terrainImprovementByLayer.Remove(TerrainImprovement.Layer.Pollution);
@@ -128,20 +137,17 @@ public partial class WorkerAI {
 
 	// Project the next harvest after a population increase. A citizen
 	// returning from resistance can work a field as well as consume food.
-	private static bool NeedsFarmAfterGrowth(City city) {
+	private static bool NeedsFarmAfterGrowth(City city, Tile field = null, int improvedFood = 0) {
 		if (city.Governor != GovernorFocus.Manual || city.isInCivilDisorder
 				|| city.owner.government.transitionType || city.FoodGrowthPerTurn() < 0) return false;
-		int resisting = city.ResisterCount();
-		int joining = resisting == 0 ? 0 :
-			Math.Min(resisting, Resistance.QuellingUnits(city) * Resistance.ResidentsPerUnit(EngineStorage.gameData));
+		int joining = CityTileAssignmentAI.PotentialReturns(city, EngineStorage.gameData);
 		// Look ahead four harvests for a birth, or one quelling round
 		// when a garrison can put citizens back to work.
+		if (field != null && (joining == 0 || !city.RecentlyConquered(EngineStorage.gameData))) return false;
 		if (joining == 0 && city.TurnsUntilGrowth() > 4) return false;
-		int workers = city.residents.Count - resisting + Math.Max(1, joining);
-		int best = city.location.FoodYield(city).yield + city.GetWorkableTiles()
-			.Where(t => t.personWorkingTile == null || t.personWorkingTile.city == city)
-			.Select(t => t.FoodYield(city).yield).OrderDescending().Take(workers).Sum();
-		return best < workers * city.FoodPerCitizen;
+		int workers = city.residents.Count - city.ResisterCount() + Math.Max(1, joining);
+		var limit = CityTileAssignmentAI.HarvestLimit(city, workers);
+		return limit.deficit > 0 && (field == null || improvedFood > Math.Max(field.FoodYield(city).yield, limit.displaced));
 	}
 
 	// The worked-tile pass has already excluded other crews' orders.
@@ -163,13 +169,14 @@ public partial class WorkerAI {
 		return null;
 	}
 
-	// A town surrounded by mines or mountains may need a new farm.
-	// Only irrigate a spare square if it will beat a current assignment.
+	// Before quelling, compare the spare field with the next workforce's
+	// alternatives. During a shortage it must beat a current assignment.
 	private static bool WouldImproveHarvest(City city, Tile field, Terraform job) {
-		if (city.FoodGrowthPerTurn() >= 0 || city.Governor != GovernorFocus.Manual
+		if (city.Governor != GovernorFocus.Manual
 				|| field.personWorkingTile != null || field.overlays.GetReplacementTarget(job) != null)
 			return false;
 		int food = field.PreviewImprovement(job.Improvement).FoodYield(city).yield;
+		if (city.FoodGrowthPerTurn() >= 0) return NeedsFarmAfterGrowth(city, field, food);
 		return food > field.FoodYield(city).yield && city.residents.Any(r =>
 			r.IsLaborer && r.tileWorked != Tile.NONE && r.tileWorked.FoodYield(city).yield < food);
 	}
@@ -178,8 +185,9 @@ public partial class WorkerAI {
 		var job = worker.unitType.terraformActions.FirstOrDefault(t => t.Improvement?.key == Tile.TileOverlays.IRRIGATION);
 		if (job == null)
 			return null;
-		foreach (var city in (candidates ?? worker.owner.cities).Where(c => c.location.continent == worker.location.continent
-				&& c.FoodGrowthPerTurn() < 0).OrderBy(c => c.foodStored)) {
+		candidates ??= worker.owner.cities.Where(c => c.location.continent == worker.location.continent
+			&& c.FoodGrowthPerTurn() < 0);
+		foreach (var city in candidates.OrderBy(c => c.foodStored)) {
 			foreach (var tile in city.GetWorkableTiles().OrderBy(t => t.DistanceTo(worker.location))) {
 				if (reserved.Contains(tile) || tile.DistanceTo(worker.location) > 4 || !Accessible(worker, tile)
 						|| !worker.CanPerformTerraformAction(job, tile) || !WouldImproveHarvest(city, tile, job)

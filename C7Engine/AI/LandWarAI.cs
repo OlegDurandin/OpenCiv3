@@ -289,6 +289,24 @@ internal sealed partial class LandWarAI {
 		}
 	}
 
+	// Compare the next harvest with and without one visible raider.
+	// A field matters only if it can close a gap the city cannot cover.
+	internal static bool FreesFood(Player player, Tile target) {
+		if (target.OwningPlayer() != player || !player.tileKnowledge.isActiveTile(target)
+				|| target.personWorkingTile != null) return false;
+		var game = EngineStorage.gameData;
+		foreach (var city in player.cities) {
+			if (!city.RecentlyConquered(game) || city.residents.Count <= 1 || city.isInCivilDisorder
+					|| !city.GetWorkableTiles(includeOccupied: true).Contains(target)) continue;
+			int workers = city.residents.Count - city.ResisterCount() + CityTileAssignmentAI.PotentialReturns(city, game);
+			if (workers == 0) continue;
+			var limit = CityTileAssignmentAI.HarvestLimit(city, workers);
+			int gap = limit.deficit - city.foodStored;
+			if (gap > 0 && target.FoodYield(city).yield - limit.displaced >= gap) return true;
+		}
+		return false;
+	}
+
 	// Give reserves first refusal on visible raiders before distant cities
 	// claim them. Use the same bombardment and strength checks as for a siege.
 	private void Intercept() {
@@ -304,10 +322,12 @@ internal sealed partial class LandWarAI {
 				&& JointObjective(player, goal))
 			siege = goal.location;
 		var raids = threats.Where(u => !u.location.HasCity()).GroupBy(u => u.location)
-			.OrderByDescending(g => g.Key.neighbors.Values.Any(t => t.cityAtTile?.owner == player))
-			.ThenByDescending(g => g.Key.OwningPlayer() == player).ThenByDescending(g => g.Sum(Attack))
-			.ThenBy(g => g.Key.XCoordinate).ThenBy(g => g.Key.YCoordinate);
-		foreach (var raid in raids) {
+			.Select(g => (group: g, relief: FreesFood(player, g.Key)))
+			.OrderByDescending(r => r.group.Key.neighbors.Values.Any(t => t.cityAtTile?.owner == player))
+			.ThenByDescending(r => r.group.Key.OwningPlayer() == player)
+			.ThenByDescending(r => r.relief).ThenByDescending(r => r.group.Sum(Attack))
+			.ThenBy(r => r.group.Key.XCoordinate).ThenBy(r => r.group.Key.YCoordinate);
+		foreach (var (raid, relief) in raids) {
 			Tile target = raid.Key;
 			if (assaults.Any(a => a.target == target)) continue;
 			if (target.OwningPlayer() is Player owner && Trespass.WouldTrespass(player, owner)) {
@@ -349,6 +369,7 @@ internal sealed partial class LandWarAI {
 				}
 			}
 			if (group.Count > 0) {
+				if (relief) EngineStorage.gameData.scenarioTrace?.Invoke(player, "field-relief");
 				assaults.Add((target, group));
 			}
 		}
