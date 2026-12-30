@@ -229,6 +229,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				}
 			} else if (entry == "occupation-stockpile") {
 				occupationReserves++;
+			} else if (entry == "occupation-reserve-plan" && traceHunger) {
+				output.WriteLine($"Planned reserve {game.turn} {owner.civilization.name}");
 			} else if (entry == "occupation-specialist" && traceHunger) {
 				output.WriteLine($"Reserve farmer {game.turn} {owner.civilization.name}");
 			} else if (entry == "transition-share") {
@@ -247,6 +249,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				output.WriteLine($"Farm loan {game.turn} {owner.civilization.name}");
 			} else if (entry == "fishing-harbor" && traceHunger) {
 				output.WriteLine($"Fishing harbor {game.turn} {owner.civilization.name}");
+			} else if (entry == "harvest-loan-plan" && traceHunger) {
+				output.WriteLine($"Shared reserve {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-combined" && traceHunger) {
 				output.WriteLine($"Combined harvest {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-funded-plan" && traceHunger) {

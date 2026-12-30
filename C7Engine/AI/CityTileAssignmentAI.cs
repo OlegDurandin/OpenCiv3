@@ -199,7 +199,9 @@ public static class CityTileAssignmentAI {
 		int returning = Math.Min(city.ResisterCount(), Resistance.QuellingUnits(city) * Resistance.ResidentsPerUnit(game));
 		int balance = city.FoodGrowthPerTurn();
 		int stored = city.foodStored + balance;
-		if (stored < 0 || stored >= returning * city.FoodPerCitizen) return false;
+		// This harvest's closing stock must also cover the existing
+		// shortfall when the returning residents eat next turn.
+		if (returning == 0 || stored < 0 || stored + Math.Min(0, balance) >= returning * city.FoodPerCitizen) return false;
 		if (TryImproveHarvest(city, game, HarvestPolicy.Stockpile)) return true;
 
 		// A field may be vacant even when no farmer can improve their
@@ -213,7 +215,13 @@ public static class CityTileAssignmentAI {
 			var trial = city.owner.AggregateFlows();
 			return trial.beakers >= before.beakers && trial.Netflows() >= Math.Min(0, before.Netflows());
 		}
-		if (!TryReturnSpecialists(city, game, 1, CanSpareSpecialist)) return false;
+		if (!TryReturnSpecialists(city, game, 1, CanSpareSpecialist)) {
+			// A specialist may need a different farmer on the trade tile
+			// to keep order. Only bank food that survives the growth check.
+			if (!TryReplanHarvest(city, game, 1, before, CanSpareSpecialist)) return false;
+			game.scenarioTrace?.Invoke(city.owner, "occupation-reserve-plan");
+			return true;
+		}
 		game.scenarioTrace?.Invoke(city.owner, "occupation-specialist");
 		return true;
 	}
@@ -473,8 +481,13 @@ public static class CityTileAssignmentAI {
 					|| donor.Governor != GovernorFocus.Manual || donor.isInCivilDisorder || field.FoodYield(city).yield <= 0)
 				continue;
 			int surplus = donor.FoodGrowthPerTurn();
-			if (surplus < 0) continue;
-			int needed = field.FoodYield(donor).yield - surplus;
+			// Even a town drawing on its stores can move to an idle
+			// square. Protect three harvests and any build due this turn.
+			bool loan = surplus < 0;
+			if (loan && (!replan || donor.RecentlyConquered(game) || donor.ResisterCount() != 0
+					|| donor.owner.government.transitionType || FieldsOccupied(donor))) continue;
+			int given = field.FoodYield(donor).yield;
+			int needed = given - surplus;
 			// A newly occupied town may have no spare field to offer in
 			// exchange. Apply the same reserve floor as a farmer-to-farmer
 			// loan, without using stores earmarked for another occupation.
@@ -482,12 +495,17 @@ public static class CityTileAssignmentAI {
 					&& donor.ResisterCount() == 0 && !donor.owner.government.transitionType)
 				needed -= donor.foodStored / 3;
 			int commerce = donor.UsefulTileCommerce();
+			bool finishing = loan && donor.itemBeingProduced is Building or UnitPrototype
+				&& donor.TurnsUntilProductionFinished() == 1;
 			foreach (var replacement in AvailableTiles(donor).Where(t => t.Food >= needed)
 					.OrderByDescending(t => t.Score(0, donor.Governor))) {
+				if (loan && given - replacement.Food > missing) continue;
 				field.personWorkingTile = null;
 				Work(farmer, replacement.Tile);
-				if (donor.UsefulTileCommerce() >= commerce && donor.RecalculateCitizenMoods(game) != City.Mood.Unhappy
+				if ((!finishing || donor.TurnsUntilProductionFinished() == 1)
+						&& donor.UsefulTileCommerce() >= commerce && donor.RecalculateCitizenMoods(game) != City.Mood.Unhappy
 						&& (replan ? TryReplanHarvest(city, game, missing) : TryReturnSpecialists(city, game, missing))) {
+					if (loan) game.scenarioTrace?.Invoke(city.owner, "harvest-loan-plan");
 					if (replan) game.scenarioTrace?.Invoke(city.owner, "harvest-combined");
 					game.scenarioTrace?.Invoke(city.owner, "harvest-shared");
 					if (game.scenarioTrace != null && FieldsOccupied(city))
