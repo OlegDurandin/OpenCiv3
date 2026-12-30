@@ -240,7 +240,8 @@ public static class CityTileAssignmentAI {
 			|| TryReplanHarvest(city, game, missing)
 			|| (city.RecentlyConquered(game) && TryFreeSharedField(city, game, missing, replan: true))
 			|| TryYieldLastField(city, game, missing)
-			|| TryImproveHarvest(city, game, HarvestPolicy.Reserves);
+			|| TryImproveHarvest(city, game, HarvestPolicy.Reserves)
+			|| (city.RecentlyConquered(game) && TryFundHarvest(city, game, missing, replan: true));
 	}
 
 	// A crowded neighbour may have no vacant field for its farmer.
@@ -286,7 +287,8 @@ public static class CityTileAssignmentAI {
 	// A single move may either leave a food deficit or cost the commerce
 	// that keeps order. For each workforce size and useful food total, keep
 	// the most trade, breaking ties on shields. Only use this town's fields.
-	private static bool TryReplanHarvest(City city, GameData game, int missing, PlayerCommerceBreakdown? originalBudget = null) {
+	private static bool TryReplanHarvest(City city, GameData game, int missing,
+			PlayerCommerceBreakdown? originalBudget = null, Func<bool> affordable = null) {
 		var player = city.owner;
 		var residents = city.residents.Where(r => !r.isResisting)
 			.OrderBy(r => Resistance.AtWarWithHome(r, player, game)).ToList();
@@ -335,8 +337,12 @@ public static class CityTileAssignmentAI {
 				}
 				if (city.foodStored + city.FoodGrowthPerTurn() < 0 || city.RecalculateCitizenMoods(game) == City.Mood.Unhappy) continue;
 				if (n < residents.Count) AssignSpecialists(game, city, residents, DomesticAI.RoleFor(city));
-				var trial = player.AggregateFlows();
-				if (trial.Netflows() < Math.Min(0, before.Netflows()) || trial.beakers < scienceFloor) continue;
+				if (affordable != null) {
+					if (!affordable()) continue;
+				} else {
+					var trial = player.AggregateFlows();
+					if (trial.Netflows() < Math.Min(0, before.Netflows()) || trial.beakers < scienceFloor) continue;
+				}
 				accepted = true;
 				game.scenarioTrace?.Invoke(player, "harvest-replan");
 				return true;
@@ -401,7 +407,7 @@ public static class CityTileAssignmentAI {
 
 	// Quelling happens after the sliders were set. Even a scientist or
 	// collector can be keeping order by not counting as an unhappy laborer.
-	private static bool TryFundHarvest(City city, GameData game, int missing) {
+	private static bool TryFundHarvest(City city, GameData game, int missing, bool replan = false) {
 		var player = city.owner;
 		if (player.government.transitionType || player.luxuryRate >= 5
 				|| (player.taxRate <= 0 && player.scienceRate <= 1)
@@ -423,11 +429,13 @@ public static class CityTileAssignmentAI {
 			// The new field can itself supply the missing commerce.
 			bool Affordable() {
 				var trial = player.AggregateFlows();
-				if (trial.Netflows() < floor || (science > 0 && budget.beakers > 0 && trial.beakers == 0))
+				// A full reassignment may put the last scientist on a farm
+				// even when all the extra luxuries come from taxes.
+				if (trial.Netflows() < floor || ((science > 0 || replan) && budget.beakers > 0 && trial.beakers == 0))
 					return false;
 				// Keep the ordinary single tax step when current income
 				// covers it. Price the extra measures against one resident.
-				if (step == 1 && science == 0 && trial.Netflows() >= 0) return true;
+				if (step == 1 && science == 0 && trial.Netflows() >= 0 && !replan) return true;
 				// A national slider can spend hundreds of coins on one town.
 				// Value a resident using the scenario's shield equivalent and
 				// the same weights as a field assignment.
@@ -436,7 +444,10 @@ public static class CityTileAssignmentAI {
 				int value = game.rules.CitizenValueInShields;
 				return value <= 0 || cost * CommerceWeight <= (long)value * ShieldWeight;
 			}
-			if (!TryReturnSpecialists(city, game, missing, Affordable)) return false;
+			if (replan) {
+				if (!TryReplanHarvest(city, game, missing, budget, Affordable)) return false;
+				game.scenarioTrace?.Invoke(player, "harvest-funded-plan");
+			} else if (!TryReturnSpecialists(city, game, missing, Affordable)) return false;
 			game.scenarioTrace?.Invoke(player, science == 0 ? "harvest-taxes" : "harvest-science");
 			return true;
 		}
