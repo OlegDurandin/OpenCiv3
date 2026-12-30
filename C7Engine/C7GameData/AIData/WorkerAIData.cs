@@ -10,6 +10,7 @@ namespace C7GameData.AIData {
 		public bool relieveShortage;
 		internal bool harvestHelper;
 		public City farmFor;
+		internal City growthFarmFor;
 		// Only the next job is issued. Replan the rest when it finishes.
 		public bool connectingRoad;
 		internal (City Hub, City Town)? supplyLink;

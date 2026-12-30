@@ -132,6 +132,8 @@ namespace C7Engine {
 				?? Irrigate(unit, slowGrowth, reserved);
 			if (useAiPlanning && Infrastructure() is { } route)
 				return route;
+			if (useAiPlanning && !recruitment && PrepareFarm(unit, highPriorityTiles) is { } farm)
+				return farm;
 			// A recruit is never trained just to build a fortress.
 			if (useAiPlanning && !recruitment && FortificationAI.Plan(unit, player, reserved, EngineStorage.gameData) is { } works)
 				return works;
@@ -205,6 +207,11 @@ namespace C7Engine {
 			if (unit.location == data.destination) {
 				// Recheck before breaking ground. The city may have lost the
 				// square or recovered while this worker was travelling.
+				if (unit.WorkerJob == null && data.growthFarmFor is City town
+						&& (town.owner != player || !player.cities.Contains(town) || unit.location.personWorkingTile?.city != town
+							|| unit.location.overlays.GetReplacementTarget(data.workerMove) != null
+							|| (town.FoodGrowthPerTurn() >= 0 && !NeedsFarmAfterGrowth(town))))
+					return UnitAI.Result.Done;
 				if (unit.WorkerJob == null && data.farmFor != null
 						&& (data.farmFor.owner != player || !player.cities.Contains(data.farmFor)
 							|| !data.farmFor.GetWorkableTiles().Contains(unit.location)
@@ -227,6 +234,8 @@ namespace C7Engine {
 				if (starting && result == UnitAI.Result.InProgress) {
 					if (data.harvestHelper)
 						EngineStorage.gameData.scenarioTrace?.Invoke(player, "harvest-helper");
+					if (data.growthFarmFor != null)
+						EngineStorage.gameData.scenarioTrace?.Invoke(player, "preventive-irrigation");
 					if (data.supplyLink != null) EngineStorage.gameData.scenarioTrace?.Invoke(player, "supply-repair");
 					if (data.farmFor?.RecentlyConquered(EngineStorage.gameData) == true)
 						EngineStorage.gameData.scenarioTrace?.Invoke(player, "recovery-farm");

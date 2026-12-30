@@ -253,6 +253,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				output.WriteLine($"Funded plan {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-replan" && traceHunger) {
 				output.WriteLine($"Replanned harvest {game.turn} {owner.civilization.name}");
+			} else if (entry == "preventive-irrigation" && traceHunger) {
+				output.WriteLine($"Early farm {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-helper") {
 				harvestHelpers++;
 			} else if (entry == "harvest-jobs") {
