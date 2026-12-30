@@ -7,6 +7,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${CIV3_HOME:?Set CIV3_HOME to the Civilization III installation directory}"
 godot=${GODOT:-godot}
+mac_mono="$HOME/Applications/Godot_mono_4.4.1.app/Contents/MacOS/Godot"
+if [[ -z ${GODOT:-} && -x "$mac_mono" ]]; then
+    godot="$mac_mono"
+fi
+if ! version=$("$godot" --version) || [[ "$version" != *mono* ]]; then
+    echo "Set GODOT to the Godot .NET executable. This project uses C#." >&2
+    exit 1
+fi
 root=$(cd "$CIV3_HOME" && pwd)
 if [[ ! -d "$root/Conquests/Conquests" || ! -f C7/.godot/mono/temp/bin/Debug/C7.dll ]]; then
     echo "Requires Conquests and a Debug build of C7." >&2
