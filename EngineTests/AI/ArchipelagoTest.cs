@@ -239,6 +239,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				emergencyCuts++;
 			} else if (entry == "harvest-rescue") {
 				rescued++;
+			} else if (entry == "harvest-replan" && traceHunger) {
+				output.WriteLine($"Replanned harvest {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-helper") {
 				harvestHelpers++;
 			} else if (entry == "harvest-jobs") {
