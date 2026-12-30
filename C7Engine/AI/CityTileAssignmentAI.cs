@@ -198,8 +198,24 @@ public static class CityTileAssignmentAI {
 				|| city.ResisterCount() == 0) return false;
 		int returning = Math.Min(city.ResisterCount(), Resistance.QuellingUnits(city) * Resistance.ResidentsPerUnit(game));
 		int balance = city.FoodGrowthPerTurn();
-		return balance >= 0 && city.foodStored + balance < returning * city.FoodPerCitizen
-			&& TryImproveHarvest(city, game, HarvestPolicy.Stockpile);
+		int stored = city.foodStored + balance;
+		if (stored < 0 || stored >= returning * city.FoodPerCitizen) return false;
+		if (TryImproveHarvest(city, game, HarvestPolicy.Stockpile)) return true;
+
+		// A field may be vacant even when no farmer can improve their
+		// yield. Check if a specialist can work it until resistance ends.
+		if (!city.residents.Any(r => !r.isResisting && r.tileWorked == Tile.NONE)) return false;
+		var before = city.owner.AggregateFlows();
+		int shields = city.CurrentProductionYield().useful;
+		bool CanSpareSpecialist() {
+			if (city.foodStored + city.FoodGrowthPerTurn() >= city.FoodNeededToGrow()
+					|| city.CurrentProductionYield().useful < shields) return false;
+			var trial = city.owner.AggregateFlows();
+			return trial.beakers >= before.beakers && trial.Netflows() >= Math.Min(0, before.Netflows());
+		}
+		if (!TryReturnSpecialists(city, game, 1, CanSpareSpecialist)) return false;
+		game.scenarioTrace?.Invoke(city.owner, "occupation-specialist");
+		return true;
 	}
 
 	// Recheck specialist jobs after other players have moved. Only commit
@@ -221,7 +237,8 @@ public static class CityTileAssignmentAI {
 				&& TryFreeSharedField(city, game, missing))
 			|| TryShareSurplus(city, game, missing)
 			|| (city.RecentlyConquered(game) && TryFundHarvest(city, game, missing))
-			|| TryReplanHarvest(city, game, missing);
+			|| TryReplanHarvest(city, game, missing)
+			|| (city.RecentlyConquered(game) && TryFreeSharedField(city, game, missing, replan: true));
 	}
 
 	// A single move may either leave a food deficit or cost the commerce
@@ -391,10 +408,10 @@ public static class CityTileAssignmentAI {
 		return false;
 	}
 
-	// A specialist has no field to exchange. A neighbour can still move
-	// its farmer to a vacant tile and open a shared plot for this harvest.
-	private static bool TryFreeSharedField(City city, GameData game, int missing) {
-		if (!city.residents.Any(r => !r.isResisting && r.tileWorked == Tile.NONE))
+	// A neighbour can move a farmer to a vacant tile. First try returning
+	// a specialist. As a last resort, combine the plot with local moves.
+	private static bool TryFreeSharedField(City city, GameData game, int missing, bool replan = false) {
+		if (!replan && !city.residents.Any(r => !r.isResisting && r.tileWorked == Tile.NONE))
 			return false;
 		foreach (var field in city.GetWorkableTiles()) {
 			var farmer = field.personWorkingTile;
@@ -417,7 +434,8 @@ public static class CityTileAssignmentAI {
 				field.personWorkingTile = null;
 				Work(farmer, replacement.Tile);
 				if (donor.UsefulTileCommerce() >= commerce && donor.RecalculateCitizenMoods(game) != City.Mood.Unhappy
-						&& TryReturnSpecialists(city, game, missing)) {
+						&& (replan ? TryReplanHarvest(city, game, missing) : TryReturnSpecialists(city, game, missing))) {
+					if (replan) game.scenarioTrace?.Invoke(city.owner, "harvest-combined");
 					game.scenarioTrace?.Invoke(city.owner, "harvest-shared");
 					if (game.scenarioTrace != null && FieldsOccupied(city))
 						game.scenarioTrace(city.owner, "siege-supply");

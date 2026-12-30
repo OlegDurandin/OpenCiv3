@@ -229,6 +229,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				}
 			} else if (entry == "occupation-stockpile") {
 				occupationReserves++;
+			} else if (entry == "occupation-specialist" && traceHunger) {
+				output.WriteLine($"Reserve farmer {game.turn} {owner.civilization.name}");
 			} else if (entry == "transition-share") {
 				sharedHarvests++;
 			} else if (entry == "transition-growth") {
@@ -239,6 +241,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				emergencyCuts++;
 			} else if (entry == "harvest-rescue") {
 				rescued++;
+			} else if (entry == "harvest-combined" && traceHunger) {
+				output.WriteLine($"Combined harvest {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-replan" && traceHunger) {
 				output.WriteLine($"Replanned harvest {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-helper") {
