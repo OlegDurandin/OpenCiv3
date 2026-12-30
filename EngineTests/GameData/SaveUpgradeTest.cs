@@ -68,6 +68,66 @@ public class SaveUpgradeTest : IClassFixture<SaveGameFixture> {
 		var target = new SaveTech();
 		ImportCiv3.ImportPrerequisites(tech, target, fixture.ruleset.Techs);
 		Assert.Equal(fixture.ruleset.Techs.Take(4).Where((_, i) => i != 2 || third >= 0).Select(t => t.id), target.Prerequisites);
+		var save = fixture.saveGame.Clone();
+		var goal = save.Techs[4];
+		goal.Prerequisites = target.Prerequisites;
+		var game = save.Clone().ToGameData(fixture.behaviors);
+		var advance = game.techs.Single(t => t.id == goal.id);
+		foreach (var player in game.players.Where(p => !p.isBarbarians)) {
+			player.eraCivilopediaName = advance.EraCivilopediaName;
+			player.knownTechs.Clear();
+			player.knownTechs.UnionWith(target.Prerequisites.SkipLast(1));
+			Assert.DoesNotContain(advance, player.GetAvailableTechsToResearch(game.techs));
+			player.knownTechs.Add(save.Techs[3].id);
+			Assert.Contains(advance, player.GetAvailableTechsToResearch(game.techs));
+		}
+	}
+
+	[Theory]
+	[InlineData(0, false)]
+	[InlineData(13, false)]
+	[InlineData(21, false)]
+	[InlineData(13, true)]
+	[InlineData(21, true)]
+	public void EmptyScenarioPathStillProtectsCustomRulesAfterJson(int revision, bool ios) {
+		var save = fixture.saveGame.Clone();
+		save.ScenarioSearchPath = "";
+		save.RulesetRevision = revision;
+		Unit(save, "Modern Armor").requiredResources.Remove("Aluminum");
+		Tech(save, "Electricity").flags.Clear();
+		string path = Path.GetTempFileName();
+		try {
+			save.Save(path, streamForIos: ios);
+			var loaded = ios ? IosSaveJson.Read(path) : SaveGame.LoadFromJSON(File.ReadAllText(path));
+			Assert.Equal("", loaded.ScenarioSearchPath);
+			Assert.Same(loaded, SaveUpgrade.FromRuleset(loaded, fixture.ruleset));
+			Assert.DoesNotContain("Aluminum", Unit(loaded, "Modern Armor").requiredResources);
+			Assert.Empty(Tech(loaded, "Electricity").flags);
+		} finally {
+			File.Delete(path);
+		}
+	}
+
+	[Theory]
+	[InlineData(12)]
+	[InlineData(13)]
+	[InlineData(20)]
+	[InlineData(21)]
+	public void StandardJsonRestoresPlantingWithoutChangingTheOriginal(int revision) {
+		var old = fixture.saveGame.Clone();
+		old.RulesetRevision = revision;
+		var job = old.TerraForms.Single(t => t.UIAction == C7Action.UnitPlantForest);
+		job.Effects.Clear();
+		job.Validators.Clear();
+		Assert.True(Unit(old, "Worker").terraformActions.Remove(job.Id));
+		var upgraded = SaveUpgrade.FromRuleset(old, fixture.ruleset);
+		var game = upgraded.ToGameData(fixture.behaviors);
+		var plant = game.unitPrototypes.Single(u => u.name == "Worker").terraformActions.Single(t => t.Id == job.Id);
+		Assert.Equal(Tech(old, "Engineering").id, plant.RequiredTech);
+		Assert.Single(plant.ToSaveTerraform().Validators);
+		Assert.Single(plant.ToSaveTerraform().Effects);
+		Assert.DoesNotContain(job.Id, Unit(old, "Worker").terraformActions);
+		Assert.Same(upgraded, SaveUpgrade.FromRuleset(upgraded, fixture.ruleset));
 	}
 
 	[Fact]
@@ -90,12 +150,16 @@ public class SaveUpgradeTest : IClassFixture<SaveGameFixture> {
 		old.RulesetRevision = revision;
 		Unit(old, "Modern Armor").requiredResources.Remove("Aluminum");
 		Tech(old, "Satellites").flags.Clear();
+		Tech(old, "Electricity").flags.Clear();
+		Tech(old, "Replaceable Parts").flags.Clear();
 		old.ScenarioSearchPath = "Custom";
 		Assert.Same(old, SaveUpgrade.FromRuleset(old, fixture.ruleset));
 		old.ScenarioSearchPath = null;
 		var upgraded = SaveUpgrade.FromRuleset(old, fixture.ruleset);
 		Assert.Contains("Aluminum", Unit(upgraded, "Modern Armor").requiredResources);
 		Assert.Contains(SaveTech.Flag.RevealsWorldMap, Tech(upgraded, "Satellites").flags);
+		Assert.Contains(SaveTech.Flag.EnablesIrrigationEverywhere, Tech(upgraded, "Electricity").flags);
+		Assert.Contains(SaveTech.Flag.DoublesWorkerRate, Tech(upgraded, "Replaceable Parts").flags);
 		Assert.DoesNotContain("Aluminum", Unit(old, "Modern Armor").requiredResources);
 		Assert.Same(upgraded, SaveUpgrade.FromRuleset(upgraded, fixture.ruleset));
 	}

@@ -4,6 +4,7 @@ using C7Engine;
 using C7Engine.Pathing;
 using C7GameData;
 using C7GameData.AIData;
+using C7GameData.Save;
 using EngineTests.Utils;
 using Xunit;
 
@@ -15,6 +16,7 @@ namespace EngineTests.GameData;
 // civilizations sink less often, and ship wonders add movement.
 public class ShipSinkingTest : IClassFixture<SaveGameFixture>, IDisposable {
 	private readonly C7GameData.GameData gameData;
+	private readonly SaveGameFixture fixture;
 	private readonly Player us;
 	private readonly Random originalRng = C7GameData.GameData.rng;
 
@@ -23,6 +25,7 @@ public class ShipSinkingTest : IClassFixture<SaveGameFixture>, IDisposable {
 	}
 
 	public ShipSinkingTest(SaveGameFixture fixture) {
+		this.fixture = fixture;
 		EngineStorage.animationsEnabled = false;
 		// Engine message queue is static; parallelization is disabled repo-wide (XunitSettings.cs)
 		EngineStorage.messagesToUI.Clear();
@@ -183,6 +186,33 @@ public class ShipSinkingTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 		MapUnit warrior = Spawn(us, "Warrior", port.location);
 		Assert.Equal(Unit("Warrior").movement, warrior.MaxMovementPoints());
+	}
+
+	[Theory]
+	[InlineData(0, 5)]
+	[InlineData(12, 1)]
+	[InlineData(15, 0)]
+	[InlineData(18, 0)]
+	public void ImportedShipSpendsMovesAfterTraitAndWonderBonuses(int used, int left) {
+		us.civilization.traits.Add(Civilization.Trait.Seafaring);
+		Found(us).AddBuilding(Wonder("The Great Lighthouse"));
+		var galley = Spawn(us, "Galley", Coast());
+		var save = SaveGame.FromGameData(gameData);
+		var saved = save.Units.Single(u => u.id == galley.id);
+		saved.hasAttackedThisTurn = true;
+		var prototype = new QueryCiv3.Biq.PRTO { Movement = 3, Type = QueryCiv3.Biq.PRTO.TYPE_SEA };
+		ImportCiv3.ImportMovement(saved, prototype, used, 3);
+
+		var loaded = save.Clone().ToGameData(fixture.behaviors);
+		var ship = loaded.mapUnits.Single(u => u.id == galley.id);
+		Assert.True(ship.hasAttackedThisTurn);
+		Assert.Equal(left, ship.movementPoints.remaining);
+
+		ship.movementPoints.onUnitMove(1);
+		var native = SaveGame.FromGameData(loaded).Clone();
+		Assert.Null(native.Units.Single(u => u.id == galley.id).civ3MovementSpent);
+		var resumed = native.ToGameData(fixture.behaviors).mapUnits.Single(u => u.id == galley.id);
+		Assert.Equal(Math.Max(0, left - 1), resumed.movementPoints.remaining);
 	}
 
 	// A path to a coast square some way off: the Galley's route never stops

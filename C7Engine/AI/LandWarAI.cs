@@ -50,6 +50,7 @@ internal sealed partial class LandWarAI {
 		await plan.DefendCities(war);
 		if (!war) return plan.assigned;
 		await plan.SecureLocations();
+		await plan.AdvanceBattery();
 		await plan.WithdrawIsolatedTroops();
 		plan.Intercept();
 		await plan.Consolidate();
@@ -88,7 +89,13 @@ internal sealed partial class LandWarAI {
 		&& !u.IsLoaded() && u.CanAttack() && u.IsVisibleTo(player);
 
 	internal static double Attack(MapUnit unit) =>
-		unit.Combatant(null, CombatRole.Attack).unitType.attack * unit.CombatHitPoints();
+		unit.Combatant(null, CombatRole.Attack).BaseCombatStrength(CombatRole.Attack) * unit.CombatHitPoints();
+
+	// Let a healthy regular garrison release a field army for the offensive.
+	// When threatened, keep the best available defender regardless of role.
+	internal static IOrderedEnumerable<MapUnit> GuardOrder(IEnumerable<MapUnit> guards, bool threatened) =>
+		guards.OrderBy(u => !threatened && (u.IsArmy() || Wounded(u)))
+			.ThenByDescending(u => u.DefensiveValue(null)).ThenBy(Attack);
 
 	private static bool Wounded(MapUnit unit) => unit.CombatHitPoints() * 2 <= unit.CombatMaxHitPoints();
 
@@ -233,11 +240,17 @@ internal sealed partial class LandWarAI {
 			if (home.cityAtTile != city || city.owner != player) continue;
 			var nearby = threats.Where(u => u.location.continent == home.continent
 				&& u.location.DistanceTo(home) <= Math.Clamp(u.MaxMovementPoints(), 2, 4)).ToList();
-			var guards = home.unitsOnTile.Where(troops.Contains)
-				.OrderByDescending(u => u.DefensiveValue(null)).ThenBy(Attack).ToList();
+			var guards = GuardOrder(home.unitsOnTile.Where(troops.Contains),
+				nearby.Count > 0 || city.ResisterCount() > 0 || city.isInCivilDisorder).ToList();
 			double defense = guards.FirstOrDefault()?.DefensiveValue(null) ?? 0;
 			int desired = 1 + Math.Min(4, nearby.Count + (nearby.Sum(Attack) > 2 * defense ? 1 : 0));
 			int occupation = OccupationDemand(city);
+			// Even after the last resister returns, losing police can force
+			// farmers to become entertainers before the next harvest.
+			var game = EngineStorage.gameData;
+			if (war && city.RecentlyConquered(game) && city.residents.Count > 1
+					&& city.foodStored + city.FoodGrowthPerTurn() < city.FoodPerCitizen)
+				occupation = Math.Max(occupation, city.PoliceNeededForOrder(game));
 			// Count units already committed to other jobs in the city, then
 			// reserve the strongest defenders before drawing on other towns.
 			if (occupation > 0) occupation -= ResistanceRules.QuellingUnits(city)
@@ -416,7 +429,7 @@ internal sealed partial class LandWarAI {
 	}
 
 	private async Task FireArtillery() {
-		foreach (var gun in guns.Where(g => g.movementPoints.canMove && g.CanAttackThisTurn())) {
+		foreach (var gun in guns.Where(g => !assigned.Contains(g) && g.movementPoints.canMove && g.CanAttackThisTurn())) {
 			Tile target = assaults.Select(a => a.target).FirstOrDefault(t => CanFire(gun, t))
 				?? player.tileKnowledge.activeTiles.Where(t => t.unitsOnTile.Count > 0 && CanFire(gun, t))
 					.OrderByDescending(t => t.OwningPlayer() == player).ThenBy(t => gun.location.DistanceTo(t)).FirstOrDefault();
@@ -538,13 +551,14 @@ internal sealed partial class LandWarAI {
 		unit.CombatHitPoints() > 0 && !Wounded(unit) && unit.movementPoints.canMove
 		&& unit.CanAttackThisTurn() && unit.location.DistanceTo(target) == 1 && unit.CanEnter(target);
 
-	private static int AttackOrders(MapUnit unit) {
+	private static int AttackOrders(MapUnit unit) => AttackOrders(unit, unit.movementPoints);
+
+	private static int AttackOrders(MapUnit unit, MovementPoints moves) {
 		if (!unit.unitType.blitz) {
 			return 1;
 		}
 		// Each fight against a stacked defender costs one movement point.
 		// A fractional point left after an approach by road still allows combat.
-		var moves = unit.movementPoints;
 		int orders = 0;
 		while (moves.canMove && orders < MaxGroupSize) {
 			++orders;
@@ -570,9 +584,13 @@ internal sealed partial class LandWarAI {
 			// after every fight. Extra attacks do not multiply a tank's HP.
 			int orders = ready.Sum(AttackOrders);
 			double strength = ready.Sum(Attack);
-			// The strongest unit might be facing a river. Try the other
-			// approaches before deciding the whole column must wait.
-			var unit = ready.FirstOrDefault(u => CanPressAttack(player, target, u, orders, strength));
+			// Keep the column check, then compare the actual matchups.
+			// A river, defensive fire or a changed defender can change the
+			// best opening even when raw attack values have not changed.
+			var eligible = ready.Where(u => CanPressAttack(player, target, u, orders, strength));
+			var unit = siege && ready.Count > 1
+				? eligible.MaxBy(u => u.PreviewAttack(target)?.WinChance ?? 0)
+				: eligible.FirstOrDefault();
 			if (unit == null && siege && !attacked && JointObjective(player, target.cityAtTile)) {
 				unit = SupportAssault(player, target, ready);
 				if (unit != null)

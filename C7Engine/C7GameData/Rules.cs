@@ -212,7 +212,7 @@ namespace C7GameData {
 		public int StealthInterceptChance = 5;
 
 		// The chance a civ with Strategic Missile Defense shoots down a
-		// nuclear missile aimed at one of its cities: the Civilopedia's 75%.
+		// nuclear missile whose blast would affect it.
 		public int MissileInterceptChance = 75;
 
 		// Indexed by BLDG.SpaceshipPart. Legacy saves and the default
@@ -223,10 +223,8 @@ namespace C7GameData {
 		// Disasters page; 5000 in Conquests).
 		public int EruptionPeriod = 5000;
 
-		// The chance a turn that a nuclear plant melts down in a city kept in
-		// civil disorder through a whole turn (the manual's 50%, per the
-		// CivFanatics power plant article).
-		public int MeltdownChancePercent = 50;
+		// One check per active plant during sustained disorder.
+		public int MeltdownChancePercent = 10;
 
 		// The chance a turn that people riot in a city left in civil disorder
 		// (the editor's "Chance of Rioting"); see Riots.

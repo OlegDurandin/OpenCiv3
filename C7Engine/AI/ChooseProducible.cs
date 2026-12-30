@@ -291,10 +291,19 @@ namespace C7Engine {
 			// land units up to eight, including orders in other cities.
 			if (LandWarAI.IsArtillery(unit)) {
 				int troops = player.units.Count(u => u.CanDefendOnLand() && !u.IsLoaded() && !u.unitType.isKing);
-				if (!atWar || !cityGuarded || CountOwnedOrInProduction(player, city, LandWarAI.IsArtillery) >= Math.Min(8, troops / 4)) {
+				int guns = CountOwnedOrInProduction(player, city, LandWarAI.IsArtillery);
+				if (!cityGuarded || guns >= Math.Min(8, troops / 4)) {
 					return int.MinValue;
 				}
-				score += 24 + Math.Min(6, unit.bombard);
+				// Build the first battery at the embarkation port while the
+				// army gathers. Waiting for war can miss the only crossing.
+				bool siege = guns == 0 && !player.isHuman && plan is { Overseas: true }
+					&& plan.Muster == city.id && (preparing || atWar)
+					&& EngineStorage.gameData.GetPlayer(plan.Enemy)?.cities.Find(c => c.id == plan.Objective) is City goal
+					&& ScenarioAI.RelicObjective(player, goal.location)
+					&& player.units.Any(s => s.Capacity() >= 4 && NavalWarAI.CanCarry(s.unitType, unit));
+				if (!atWar && !siege) return int.MinValue;
+				score += (siege ? 58 : 24) + Math.Min(6, unit.bombard);
 			}
 
 			// Penalize more expensive units.

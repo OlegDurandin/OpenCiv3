@@ -3,7 +3,9 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using C7Engine;
+using C7Engine.AI;
 using C7GameData;
+using C7GameData.Save;
 using EngineTests.Utils;
 using QueryCiv3;
 using Xunit;
@@ -42,6 +44,93 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		var game = Load(number, out _, out _);
 		EngineStorage.InitializeGameDataForTests(game);
 		return game;
+	}
+
+	[SkippableTheory]
+	[InlineData("1", 3)]
+	[InlineData("2", 4)]
+	[InlineData("3", 3)]
+	[InlineData("4", 3)]
+	[InlineData("5", 3)]
+	[InlineData("6", 3)]
+	[InlineData("7", 3)]
+	[InlineData("8", 3)]
+	[InlineData("9", 3)]
+	[InlineData("Intro1", 3)]
+	[InlineData("Intro2", 2)]
+	[InlineData("Intro3", 3)]
+	public void ScenarioRoadRateAndStartingMovement(string number, int rate) {
+		var game = Scenario(number);
+		var road = game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.ROAD);
+		Assert.Equal(1f / rate, road.movementCost);
+		Assert.Equal(0, game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.RAILROAD).movementCost);
+		Assert.NotEmpty(game.mapUnits);
+		Assert.All(game.mapUnits, u => Assert.Equal(u.MaxMovementPoints(), u.movementPoints.remaining));
+	}
+
+	private static byte[] Save(C7GameData.GameData game) =>
+		System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(SaveGame.FromGameData(game), IosSaveJson.Options);
+
+	private C7GameData.GameData Reload(byte[] bytes) {
+		var game = System.Text.Json.JsonSerializer.Deserialize<SaveGame>(bytes, IosSaveJson.Options).ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(game);
+		return game;
+	}
+
+	// Start one turn before the actual BIQ limit. Exercise the tie between
+	// the calendar and a scenario victory on the same scoring pass.
+	[SkippableTheory]
+	[InlineData("1", typeof(WonderVictory))]
+	[InlineData("2", typeof(TimeLimitVictory))]
+	[InlineData("3", typeof(VictoryPointsVictory))]
+	[InlineData("4", typeof(TimeLimitVictory))]
+	[InlineData("5", typeof(TimeLimitVictory))]
+	[InlineData("5", typeof(CulturalVictory))]
+	[InlineData("6", typeof(TimeLimitVictory))]
+	[InlineData("7", typeof(DiplomaticVictory))]
+	[InlineData("8", typeof(TimeLimitVictory))]
+	[InlineData("9", typeof(TimeLimitVictory))]
+	public void CampaignFinalScoringSurvivesReload(string number, Type expected) {
+		var game = Scenario(number);
+		game.turn = game.timeOptions.turnLimit - 1;
+		var leader = game.players.Last(p => !p.isBarbarians && !p.defeated);
+		game.history[leader.id.ToString()] = [new HistTurnRecord { Score = 1000 }];
+		leader.victoryPoints = expected == typeof(VictoryPointsVictory) ? game.rules.VictoryPointLimit - 1 : 1;
+		if (expected == typeof(CulturalVictory) && leader.cities.Count == 0) {
+			var site = leader.units.First(u => u.unitType.isSettler).location;
+			CityInteractions.BuildCity(site, leader, "Capital");
+		}
+		var side = Coalition.Members(game, leader).Select(p => p.id).ToHashSet();
+		var checkpoint = Save(game);
+		CheckResult(game);
+		CheckResult(Reload(checkpoint));
+
+		void CheckResult(C7GameData.GameData position) {
+			EngineStorage.messagesToUI.Clear();
+			TurnHandling.CheckVictory(position);
+			Assert.False(position.gameOver);
+			Assert.Empty(EngineStorage.messagesToUI.OfType<MsgVictory>());
+			position.turn++;
+			if (expected == typeof(WonderVictory))
+				position.GreatWondersBuilt.UnionWith(WonderVictory.GreatWonders(position).Select(w => w.name));
+			if (expected == typeof(VictoryPointsVictory)) position.GetPlayer(leader.id).victoryPoints++;
+			if (expected == typeof(CulturalVictory)) {
+				var builder = position.GetPlayer(leader.id);
+				builder.cities.First().perPlayerCulture[builder] = position.rules.OneCityCultureWin;
+			}
+			if (expected == typeof(DiplomaticVictory)) position.unitedNations.secretaryGeneral = leader.id;
+			TurnHandling.CheckVictory(position);
+			TurnHandling.CheckVictory(position);
+			var message = Assert.Single(EngineStorage.messagesToUI.OfType<MsgVictory>());
+			Assert.IsType(expected, message.victory);
+			Assert.True(side.SetEquals(message.winners.Select(p => p.id)));
+			var finished = Reload(Save(position));
+			Assert.True(finished.gameOver);
+			Assert.True(side.SetEquals(finished.Winners().Select(p => p.id)));
+			EngineStorage.messagesToUI.Clear();
+			TurnHandling.CheckVictory(finished);
+			Assert.Empty(EngineStorage.messagesToUI.OfType<MsgVictory>());
+		}
 	}
 
 	// Controlled final leg using the real scenario's flag, goal, units
@@ -87,6 +176,83 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		Assert.Equal(before + game.rules.FlagPoints, us.victoryPoints);
 	}
 
+	[SkippableTheory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task MiddleAgesAiStormsTheGarrisonAndReturnsTheRelic(bool fromSea) {
+		var game = Scenario("4");
+		var goal = Assert.Single(VictoryPoints.Locations(game));
+		var enemy = goal.cityAtTile.owner;
+		Assert.Contains(goal.unitsOnTile, u => u.owner == enemy && u.CanDefendOnLand());
+		var flag = game.mapUnits.First(u => u.unitType.isFlag && !u.owner.isHuman && u.owner != enemy);
+		var us = flag.owner;
+		var cavalry = game.unitPrototypes.First(t => t.IsLandUnit() && t.attack == 5 && t.defense == 3 && t.movement == 2);
+		var battery = game.unitPrototypes.First(LandWarAI.IsArtillery);
+		var shore = goal.GetLandNeighbors().First(t => !t.HasCity() && !t.unitsOnTile.Any()
+			&& !t.IsImpassableTo(cavalry) && !t.IsImpassableTo(battery));
+		// Start at the siege or on the Mediterranean approach. Leave the original
+		// garrison, combat rolls and all orders (including delivery) to the game.
+		var carrier = game.SpawnUnit(us, cavalry, flag.location);
+		ScenarioFlags.Visit(game, carrier);
+		Assert.NotNull(carrier.flagOrigin);
+		carrier.location.unitsOnTile.Remove(carrier);
+		var start = fromSea ? game.map.tileAt(81, 107) : shore;
+		carrier.location = start;
+		start.unitsOnTile.Add(carrier);
+		var troops = Enumerable.Range(0, 7).Select(_ => game.SpawnUnit(us, cavalry, start)).ToList();
+		var gun = game.SpawnUnit(us, battery, start);
+		if (fromSea) {
+			Assert.True(start.IsCoast());
+			Assert.Equal(3, start.DistanceTo(goal));
+			var galley = game.unitPrototypes.First(t => NavalWarAI.Transport(t) && t.capacity == 4 && t.attack == 2);
+			var ships = Enumerable.Range(0, 3).Select(_ => game.SpawnUnit(us, galley, start)).ToList();
+			void Board(MapUnit unit, MapUnit ship) {
+				Assert.Contains(ship, unit.GetTransportsToBoard(start));
+				unit.BoardTransport(ship);
+			}
+			Board(carrier, ships[0]);
+			Board(gun, ships[1]);
+			for (int i = 0; i < troops.Count; i++) Board(troops[i], ships[i / 3]);
+			us.tileKnowledge.AddTilesToKnown(goal.GetTilesWithinTileSquare(3).Where(Tile.IsTileValid), true);
+		} else {
+			us.tileKnowledge.AddTilesToKnown([shore, goal], true);
+		}
+		us.EnsureRelationshipExists(enemy);
+		us.DeclareWarOn(enemy, game.turn);
+		us.campaign = new(enemy.id, goal.cityAtTile.id, us.cities.First().id, game.turn, true, true,
+			FirstLandingTurn: fromSea ? null : game.turn);
+		int deliveries = 0;
+		int landings = 0;
+		int before = us.victoryPoints;
+		bool animations = EngineStorage.animationsEnabled;
+		try {
+			EngineStorage.animationsEnabled = false;
+			game.scenarioTrace = (p, e) => {
+				if (p == us && e.StartsWith("delivered/")) deliveries++;
+				if (p == us && e.StartsWith("landed/")) landings++;
+			};
+			for (int i = 0; i < 6 && deliveries == 0; i++, game.turn++) {
+				foreach (var u in us.units) u.OnBeginTurn();
+				await PlayerAI.DoUnitActions(us);
+				if (fromSea && i == 0) {
+					Assert.Same(enemy, goal.cityAtTile?.owner);
+					Assert.True(carrier.IsLoaded());
+					Assert.False(gun.IsLoaded());
+					Assert.Equal(0, deliveries);
+				}
+			}
+			if (fromSea) Assert.Equal(7, landings);
+			Assert.Same(us, goal.cityAtTile?.owner);
+			Assert.Same(goal, carrier.location);
+			Assert.Null(carrier.flagOrigin);
+			Assert.Equal(1, deliveries);
+			Assert.True(us.victoryPoints >= before + game.rules.FlagPoints);
+		} finally {
+			game.scenarioTrace = null;
+			EngineStorage.animationsEnabled = animations;
+		}
+	}
+
 	[SkippableFact]
 	public void FallOfRomePlagueUsesTheCampaignCalendar() {
 		var game = Scenario("3");
@@ -102,6 +268,43 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		Assert.InRange(plague.Occurrences, 1, plague.MaxOccurrences);
 		Assert.True(game.cities.Sum(c => c.residents.Count) < count);
 		Assert.All(game.cities, c => Assert.NotEmpty(c.residents));
+	}
+
+	[SkippableTheory]
+	[InlineData("3")]
+	[InlineData("4")]
+	[InlineData("Intro3")]
+	public void CampaignPlagueResumesWithTheSameLossesAndRandomState(string number) {
+		var game = Scenario(number);
+		var plague = game.plague;
+		Assert.NotNull(plague);
+		while (game.turn < game.timeOptions.turnLimit && plague.Affected.Count == 0) {
+			game.turn++;
+			plague.DoTurn(game);
+		}
+		Assert.NotEmpty(plague.Affected);
+		var checkpoint = Save(game);
+		// No production or AI orders between checks. The same city and
+		// garrison order must consume the same draws after reloading.
+		static string[] Replay(C7GameData.GameData position) {
+			var trace = new System.Collections.Generic.List<string>();
+			var outbreak = position.plague;
+			var state = position.RandomState;
+			outbreak.DoTurn(position);
+			Assert.Equal(state, position.RandomState);
+			while (outbreak.ActiveUntil != null && position.turn < position.timeOptions.turnLimit) {
+				position.turn++;
+				outbreak.DoTurn(position);
+				trace.Add($"{position.turn}/{position.RandomState}/{outbreak.NextStart}/{outbreak.ActiveUntil}");
+				trace.AddRange(position.cities.Select(c => $"{c.id}/{c.residents.Count}"));
+				trace.AddRange(outbreak.LossCounters.OrderBy(c => c.Key).Select(c => $"{c.Key}/{c.Value}"));
+				trace.AddRange(position.mapUnits.Select(u => u.id.ToString()));
+			}
+			return trace.ToArray();
+		}
+		var expected = Replay(game);
+		Assert.NotEmpty(expected);
+		Assert.Equal(expected, Replay(Reload(checkpoint)));
 	}
 
 	[SkippableFact]
@@ -209,6 +412,44 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		Assert.Equal(score + points, player.victoryPoints);
 	}
 
+	[SkippableFact]
+	public void ThreeSistersDroppedFlagReturnsHomeAndWinsOnceAfterReload() {
+		var game = Scenario("Intro2");
+		var goal = VictoryPoints.Locations(game).First();
+		var flag = game.mapUnits.First(u => u.unitType.isFlag && u.location != goal && !u.owner.isBarbarians);
+		var home = flag.location;
+		var original = flag.owner;
+		var rival = game.players.First(p => p != original && !p.isBarbarians && !p.defeated);
+		var type = game.mapUnits.First(u => u.CanDefendOnLand() && !u.unitType.isKing && !u.unitType.isFlag).unitType;
+		ScenarioFlags.Surrender(flag, rival);
+		var escort = game.SpawnUnit(rival, type, home);
+		ScenarioFlags.Visit(game, escort);
+		Assert.Equal(original.id, escort.flagOrigin.Owner);
+		game.RemoveUnit(escort);
+		var replacement = game.SpawnUnit(rival, type, home);
+		ScenarioFlags.Visit(game, replacement);
+		Assert.Equal(original.id, replacement.flagOrigin.Owner);
+		Assert.True(game.rules.VictoryPointLimit >= game.rules.FlagPoints);
+		rival.victoryPoints = game.rules.VictoryPointLimit - game.rules.FlagPoints;
+		int money = rival.gold;
+		var loaded = Reload(Save(game));
+		var courier = loaded.GetUnit(replacement.id);
+		var destination = loaded.map.tileAt(goal.XCoordinate, goal.YCoordinate);
+		var start = courier.location;
+		int flags = loaded.mapUnits.Count(u => u.unitType.isFlag);
+		start.unitsOnTile.Remove(courier);
+		courier.location = destination;
+		destination.unitsOnTile.Add(courier);
+		EngineStorage.messagesToUI.Clear();
+		ScenarioFlags.Visit(loaded, courier);
+		ScenarioFlags.Visit(loaded, courier);
+		Assert.Equal(money + 75, courier.owner.gold);
+		Assert.Equal(loaded.rules.VictoryPointLimit, courier.owner.victoryPoints);
+		Assert.Equal(flags + 1, loaded.mapUnits.Count(u => u.unitType.isFlag));
+		Assert.Contains(start.unitsOnTile, u => u.unitType.isFlag && u.owner.id == original.id);
+		Assert.Equal(rival.id, Assert.Single(EngineStorage.messagesToUI.OfType<MsgVictory>()).winner.id);
+	}
+
 	private sealed class WinningRolls : Random {
 		public override double NextDouble() => 0;
 	}
@@ -299,13 +540,21 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 			var seen = new System.Collections.Generic.HashSet<(ID, string)>();
 			TurnHandling.OnBeginTurn();
 			TurnHandling.InitTurnData();
-			await TurnHandling.AdvanceTurn();
+			bool starting = true;
 			while (!game.gameOver) {
 				int before = game.turn;
 				Assert.True(before < game.timeOptions.turnLimit, $"No victory by turn {before}");
-				TurnHandling.OnEndTurn(controller);
-				controller.hasPlayedThisTurn = true;
+				if (!starting) {
+					TurnHandling.OnEndTurn(controller);
+					controller.hasPlayedThisTurn = true;
+				}
 				await TurnHandling.AdvanceTurn();
+				if (starting) {
+					starting = false;
+					// A controller sitting out the opening round (Pacific)
+					// receives its first prompt after turn one has finished.
+					if (game.turn == before) continue;
+				}
 				foreach (var building in producers) {
 					foreach (var p in game.players.Where(p => !p.isBarbarians && !p.defeated)) {
 						void First(string eventName) {
@@ -321,9 +570,23 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 				var result = EngineStorage.messagesToUI.OfType<MsgVictory>().SingleOrDefault();
 				EngineStorage.messagesToUI.Clear();
 				var holders = VictoryPoints.Locations(game).Select(t => VictoryPoints.Holder(t)?.civilization.name ?? "-");
-				var objectives = game.players.Where(p => !p.defeated && p.campaign != null)
+				var campaigns = game.players.Where(p => !p.defeated && p.campaign != null)
 					.Select(p => (player: p, city: game.GetPlayer(p.campaign.Enemy)?.cities.Find(c => c.id == p.campaign.Objective)))
-					.Where(o => o.city != null)
+					.Where(o => o.city != null).ToList();
+				foreach (var (player, city) in campaigns.Where(o => ScenarioAI.RelicObjective(o.player, o.city.location))) {
+					var port = player.cities.Find(c => c.id == player.campaign.Muster)?.location;
+					var guns = player.units.Where(u => LandWarAI.IsArtillery(u.unitType)).ToList();
+					int ready = guns.Count(u => !u.IsLoaded() && u.location == port);
+					int afloat = guns.Count(u => u.IsLoaded() && u.location.IsWater());
+					int inRange = guns.Count(u => !u.IsLoaded() && u.location.DistanceTo(city.location) <= u.unitType.bombardRange);
+					game.scenarioTrace(player, $"artillery/{city.name}/{guns.Count}/{ready}/{afloat}/{inRange}");
+					if (player.campaign.Relief is { } column) {
+						var distances = player.units.Where(u => column.Troops.Contains(u.id) && !u.IsLoaded())
+							.Select(u => u.location.DistanceTo(city.location)).Order();
+						game.scenarioTrace(player, $"relief-march/{city.name}/{column.Distance}/{string.Join(",", distances)}");
+					}
+				}
+				var objectives = campaigns
 					.Select(o => $"{o.player.civilization.name}/{o.city.name}/{(o.player.campaign.Overseas ? "sea" : "land")}/{(o.player.campaign.Launched ? "attack" : "prepare")}");
 				log.WriteLine(string.Join("\t", game.turn, game.cities.Count, game.mapUnits.Count,
 					game.plague?.Occurrences ?? 0, game.plague?.Affected.Count ?? 0,

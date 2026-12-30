@@ -7,33 +7,9 @@ using static C7Engine.Translation;
 
 namespace C7GameData;
 
-// A Tactical Nuke or an ICBM going off. What it does, after Civ3:
-//
-// - Nobody builds nuclear weapons until someone completes the Manhattan
-//   Project (Civilopedia).
-// - A civ with Strategic Missile Defense shoots down a nuclear missile aimed
-//   at one of its cities 75% of the time (Civilopedia). Players found it
-//   stops tactical nukes as well as ICBMs (MattPilot, Apolyton 2004) and only
-//   guards the cities themselves, so a strike next to a city gets through.
-// - Every unit on the target square and the eight around it, whoever owns
-//   it, survives a military unit 50% of the time; others are destroyed
-//   (manual pp.104 and 110).
-// - The city struck loses half its people (manual) and half its buildings
-//   (players on CivFanatics, 2004), but never a wonder; we spare the palace
-//   too, as bombardment does.
-// - The land squares around the impact square become polluted (manual p.104).
-// - Roads and other improvements on the squares hit are blown away
-//   (planetfall and tjs282, CivFanatics); a city's square keeps its own.
-// - Its fallout warms the world (Civilopedia), see GlobalWarming.
-// - The civs hit hold it against the attacker with 32 points, all others
-//   with 16, for good (Bamspeedy, PTW 1.01 debug mode).
-//
-// Ours: cities next to the impact square lose no one, a strike on a civ we
-// are at peace with declares war on it, and a missile shot down costs no
-// goodwill.
+// Conquests 1.22 launch and blast rules. See the compatibility audit for
+// the reference build and the order of the random draws.
 public static class NuclearStrike {
-	public const int UnitSurvivalPercent = 50;
-	public const int BuildingSurvivalPercent = 50;
 
 	public static bool NuclearWeaponsAllowed(GameData gameData) {
 		return gameData != null && gameData.cities.Any(c => c.GetBuildings()
@@ -42,7 +18,7 @@ public static class NuclearStrike {
 
 	// The squares a strike on the target hits.
 	public static List<Tile> BlastArea(Tile target) {
-		return target.GetTilesWithinRankDistance(1).Where(Tile.IsTileValid).Distinct().ToList();
+		return target.GetTilesWithinTileSquare(1).Where(Tile.IsTileValid).Distinct().ToList();
 	}
 
 	// Territory and installations can belong to different players. Include
@@ -61,15 +37,26 @@ public static class NuclearStrike {
 	public static List<Player> Victims(Player attacker, Tile target) =>
 		AffectedPlayers(target).Where(p => p != null && p != attacker).Distinct().ToList();
 
-	// Whether the target city's owner has Strategic Missile Defense.
-	public static bool IsDefended(Player attacker, Tile target) {
-		City city = target.cityAtTile;
-		return city != null && city.owner != attacker && city.owner.OwnsBuilding(b => b.HasWonderFlag(Save.SaveBuilding.WonderFlag.DecreasesMissileSuccess));
-	}
+	// One defense check covers the whole area. The first affected power
+	// with active missile defense gets credit for the interception.
+	private static Player Defender(GameData gameData, List<Player> victims) =>
+		gameData.players.FirstOrDefault(p => victims.Contains(p) && !p.isBarbarians
+			&& p.OwnsBuilding(b => b.HasWonderFlag(Save.SaveBuilding.WonderFlag.DecreasesMissileSuccess)));
+
+	public static bool IsDefended(Player attacker, Tile target) =>
+		Defender(EngineStorage.gameData, Victims(attacker, target)) != null;
 
 	public static async Task Launch(GameData gameData, MapUnit missile, Tile target, Random random) {
+		if (!missile.CanNukeTile(target) || !gameData.mapUnits.Contains(missile))
+			return;
+
 		Player attacker = missile.owner;
 		List<Player> victims = Victims(attacker, target);
+		Player defender = Defender(gameData, victims);
+		// Conquests draws even without a defense. Preserve the percentage
+		// override for custom OpenCiv3 rules.
+		int chance = gameData.rules.MissileInterceptChance;
+		bool stopped = chance == 75 ? random.Next(4) != 0 : random.Next(100) < chance;
 
 		// The launch is an act of war on everyone it would hit.
 		foreach (Player victim in victims.Where(v => attacker.IsAtPeaceWith(v))) {
@@ -78,8 +65,8 @@ public static class NuclearStrike {
 
 		Treaties.OnAttack(attacker, target.OwningPlayer(), target, gameData);
 
-		// Record the launch before interception. The permanent diplomatic
-		// penalty still applies only if the warhead actually detonates.
+		// Diplomatic consequences precede the interception branch.
+		RecordUse(attacker, victims);
 		foreach (Player victim in victims) {
 			if (PlayerRelationship.TryGetRelationship(attacker, victim, out var war) && war.AtWar())
 				war.launchedNukeThisWar = true;
@@ -87,16 +74,17 @@ public static class NuclearStrike {
 		missile.hasAttackedThisTurn = true;
 		gameData.RemoveUnit(missile);
 
-		if (IsDefended(attacker, target) && random.Next(100) < gameData.rules.MissileInterceptChance) {
+		if (defender != null && stopped) {
 			await target.AnimateAsync(AnimatedEffect.MissileDefense);
-			City city = target.cityAtTile;
-			Tell(attacker, TrFormat("Our {0} was shot down by the missile defense of {1}.", missile.GetDisplayName(), city.name), target);
-			Tell(city.owner, TrFormat("Our missile defense shot down an enemy {0} over {1}.", missile.GetDisplayName(), city.name), target);
+			Tell(attacker, TrFormat("The {0} intercepted our {1}.", Tr(defender.civilization.noun, NounContext), missile.GetDisplayName()), target);
+			Tell(defender, TrFormat("Our missile defense intercepted an enemy {0}.", missile.GetDisplayName()), target);
+			foreach (Player victim in victims.Where(p => p != defender))
+				Tell(victim, TrFormat("The {0} intercepted a nuclear missile headed our way.", Tr(defender.civilization.noun, NounContext)), target);
 			return;
 		}
 
 		await target.AnimateAsync(AnimatedEffect.Nuclear);
-		Detonate(gameData, attacker, target, random);
+		ApplyBlast(gameData, attacker, target, random, victims);
 
 		foreach (Player p in gameData.players.Where(p => p.isHuman)) {
 			if (p == attacker) {
@@ -109,46 +97,55 @@ public static class NuclearStrike {
 		}
 	}
 
-	// The blast itself, once the missile gets through.
+	// Direct resolution for a strike known to have got through.
 	public static void Detonate(GameData gameData, Player attacker, Tile target, Random random) {
 		List<Player> victims = Victims(attacker, target);
+		RecordUse(attacker, victims);
+		ApplyBlast(gameData, attacker, target, random, victims);
+	}
+
+	private static void ApplyBlast(GameData gameData, Player attacker, Tile target, Random random, List<Player> victims) {
+		gameData.nuclearFallout++;
 		List<Tile> area = BlastArea(target);
 
-		foreach (MapUnit unit in area.SelectMany(t => t.unitsOnTile).ToList()) {
-			// A transport's cargo goes down with it.
-			if (!gameData.mapUnits.Contains(unit)) {
-				continue;
-			}
-			if (unit.IsCombatUnit() && random.Next(100) < UnitSurvivalPercent) {
-				continue;
-			}
-			if (unit.owner != attacker) {
-				Attitude.OnUnitKilled(unit.owner, attacker);
-			}
-			gameData.RemoveUnit(unit);
-		}
-
-		if (target.cityAtTile is City city) {
-			int dead = city.residents.Count / 2;
-			for (int i = 0; i < dead; i++) {
-				city.RemoveRandomCitizen();
-			}
-			foreach (CityBuilding building in city.BombardableBuildings().ToList()) {
-				if (random.Next(100) >= BuildingSurvivalPercent) {
-					city.RemoveBuilding(building);
-				}
+		// Only buildings at ground zero are tested, in ruleset order.
+		if (target.cityAtTile is City center) {
+			foreach (CityBuilding building in center.BombardableBuildings()
+				.Where(b => !b.building.allowsCitySize2 && !b.building.allowsCitySize3)
+				.OrderBy(b => gameData.Buildings.IndexOf(b.building)).ToList()) {
+				if (random.Next(2) == 0)
+					center.RemoveBuilding(building);
 			}
 		}
 
-		// The blast sweeps away roads, irrigation, mines and the like, but a
-		// city's own square keeps its streets.
-		foreach (Tile tile in area.Where(t => !t.HasCity())) {
-			tile.DestroyAllImprovements();
+		foreach (Tile tile in area) {
+			if (tile.cityAtTile is City city) {
+				int losses = tile == target ? city.residents.Count / 2 : Math.Min(1, city.residents.Count - 1);
+				for (int i = 0; i < losses; i++)
+					city.RemoveRandomCitizen(random);
+			}
+
+			bool airfield = tile.HasAirfield;
+			if (!tile.HasCity())
+				tile.DestroyAllImprovements();
+			if (tile.CanReceivePollution())
+				tile.Pollute();
+
+			foreach (MapUnit unit in tile.unitsOnTile.OrderBy(u => u.id.GetN).ToList()) {
+				// A lost transport takes its cargo with it. Army members
+				// contribute to the formation's HP and never roll separately.
+				if (!gameData.mapUnits.Contains(unit) || unit.IsInArmy())
+					continue;
+				if (!(airfield && unit.IsAirUnit()) && Survives(unit, random))
+					continue;
+				if (unit.owner != attacker)
+					Attitude.OnUnitKilled(unit.owner, attacker, nuclear: true);
+				gameData.RemoveUnit(unit);
+			}
 		}
 
-		foreach (Tile tile in area.Where(t => t != target && t.CanReceivePollution())) {
-			tile.Pollute();
-		}
+		foreach (Player victim in victims)
+			Attitude.RecordWarDamage(victim, attacker, 8);
 
 		// The civs involved see what is left of the squares they know.
 		foreach (Player witness in victims.Append(attacker)) {
@@ -156,9 +153,40 @@ public static class NuclearStrike {
 				witness.tileKnowledge.TileSeen(tile);
 			}
 		}
+	}
 
+	private static bool Survives(MapUnit unit, Random random) {
+		if (unit.unitType.nuclearWeapon)
+			return true;
+
+		int defense = unit.unitType.defense;
+		if (unit.IsArmy()) {
+			List<MapUnit> members = unit.ArmyMembers();
+			if (members.Count == 0)
+				return false;
+			if (members.All(m => m.unitType == members[0].unitType) && members[0].unitType.nuclearWeapon)
+				return true;
+			defense = (members.Sum(m => m.unitType.defense) + members.Count / 2) / members.Count;
+		}
+
+		int hp = unit.CombatHitPoints();
+		if (defense <= 0 || (!unit.IsAirUnit() && hp <= 1) || random.Next(3) != 0)
+			return false;
+
+		if (!unit.isFortified && !unit.onAirSuperiority)
+			unit.CancelStandingOrders();
+		int remaining = Math.Max(1, hp / 2);
+		if (unit.IsArmy()) {
+			for (int i = hp; i > remaining; i--)
+				unit.TakeHit(null, CombatRole.Defense);
+		} else {
+			unit.hitPointsRemaining = remaining;
+		}
+		return true;
+	}
+
+	private static void RecordUse(Player attacker, List<Player> victims) {
 		attacker.usedNuclearWeapons = true;
-		gameData.nuclearFallout += 1;
 		foreach (Player victim in victims) {
 			victim.EnsureRelationshipExists(attacker);
 			victim.playerRelationships[attacker.id].nukedUs = true;

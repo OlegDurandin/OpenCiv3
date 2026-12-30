@@ -6,7 +6,7 @@ using C7GameData;
 namespace C7Engine.AI;
 
 internal sealed partial class NavalWarAI {
-	private static bool CanCarry(UnitPrototype ship, UnitPrototype passenger) =>
+	internal static bool CanCarry(UnitPrototype ship, UnitPrototype passenger) =>
 		Transport(ship) && !ship.immobile && ship.capacity >= 2 && passenger.IsLandUnit()
 		&& passenger.actions.Contains(UnitAction.Load) && !passenger.immobile
 		&& (!ship.canCarryFootUnitsOnly || passenger.footSoldier);

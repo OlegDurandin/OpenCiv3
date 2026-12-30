@@ -55,24 +55,35 @@ public class TradeProposalTest {
 	}
 
 	[Fact]
+	public void ScenarioFlavorsUseTheMeanUnlessOnePairIsAMaximumMatch() {
+		first.civilization.flavorPreferences = [[20, 40], [80, 60], [10, 100]];
+		writing.DataSource = new SaveTech { Flavors = 3 };
+		Assert.Equal(50, first.civilization.FlavorAffinity(3));
+		Assert.Equal(58, Trade.TechnologyValue(game, writing, first));
+		writing.DataSource = new SaveTech { Flavors = 7 };
+		Assert.Equal(100, first.civilization.FlavorAffinity(7));
+		Assert.Equal(288, Trade.TechnologyValue(game, writing, first));
+	}
+
+	[Fact]
 	public async Task WarPriorityWinsWhenOnlyOneAdvanceFitsTheBudget() {
 		Tech defenses = new() { id = ID.FromString("tech-2"), Cost = 8, EnablesConscription = true };
 		game.techs.Add(defenses);
 		human.knownTechs.Add(defenses.id);
 		first.EnsureRelationshipExists(second);
 		PlayerRelationship.DeclareWar(first, second, false, 0, 0);
-		first.gold = game.TechCostFor(writing, first);
+		first.gold = Trade.TechnologyValue(game, writing, first);
 		var offer = await Attempt(first);
 		Assert.Same(defenses, Assert.Single(offer.aiWant.techs));
-		Assert.Equal(game.TechCostFor(defenses, first), offer.aiGive.gold);
+		Assert.Equal(Trade.TechnologyValue(game, defenses, first), offer.aiGive.gold);
 		Assert.True(first.WouldAcceptDealFrom(game, human, offer.aiWant, offer.aiGive));
 	}
 
 	[Fact]
 	public async Task ExactBudgetCanBuyAnAdvanceButNearlyFinishedResearchIsNotBought() {
-		first.gold = game.TechCostFor(writing, first);
+		first.gold = Trade.TechnologyValue(game, writing, first);
 		first.SetCurrentlyResearchedTech(writing.id);
-		first.beakers = first.gold - 1;
+		first.beakers = game.FullTechCostFor(writing, first) - 1;
 		Assert.Null(await Attempt(first));
 		first.beakers = 0;
 		Assert.NotNull(await Attempt(first, accept: true));
@@ -85,8 +96,8 @@ public class TradeProposalTest {
 		Tech wheel = new() { id = ID.FromString("tech-2"), Cost = 5 };
 		game.techs.Add(wheel);
 		human.knownTechs.Add(wheel.id);
-		int price = game.TechCostFor(writing, first) - 1;
-		Assert.InRange(game.TechCostFor(wheel, first), 1, price - 1);
+		int price = Trade.TechnologyValue(game, writing, first) - 1;
+		Assert.InRange(Trade.TechnologyValue(game, wheel, first), 1, price - 1);
 		var goods = new TradeOffer { gold = price };
 		var ask = Negotiation.WhatDoYouWant(game, first, human, goods);
 		Assert.Same(writing, Assert.Single(ask.techs));
@@ -96,11 +107,32 @@ public class TradeProposalTest {
 	}
 
 	[Fact]
+	public void SellerPricesTheBuyersRemainingResearchAndKnownAlternatives() {
+		human.knownTechs.Clear();
+		first.knownTechs.Add(writing.id);
+		human.gold = 500;
+		var goods = new TradeOffer { techs = { writing } };
+		int Price() => Negotiation.CounterOffer(game, first, human, new(), goods).Value.otherGives.gold.Value;
+		Assert.Equal(80, game.TechCostFor(writing, human));
+		Assert.Equal(138, Price());
+		human.SetCurrentlyResearchedTech(writing.id);
+		human.beakers = 40;
+		Assert.Equal(69, Price());
+		Assert.Equal(69, EconomicAI.TechnologyExchange(first, human, game).Value.want.gold);
+		Assert.False(first.WouldAcceptDealFrom(game, human, new() { gold = 68 }, goods));
+		Assert.True(first.WouldAcceptDealFrom(game, human, new() { gold = 69 }, goods));
+		second.knownTechs.Add(writing.id);
+		Assert.Equal(18, Price());
+		human.beakers = 59;
+		Assert.Equal(10, Price());
+	}
+
+	[Fact]
 	public void PartialResearchIsDeductedOnceEvenPastTheHalfwayMark() {
 		int full = game.TechCostFor(writing, first);
 		first.SetCurrentlyResearchedTech(writing.id);
 		first.beakers = full * 3 / 4;
-		first.gold = full - first.beakers;
+		first.gold = Trade.TechnologyValue(game, writing, first);
 		var quote = EconomicAI.TechnologyExchange(first, human, game).Value;
 		Assert.Equal(first.gold, quote.give.gold);
 		Assert.Same(writing, Assert.Single(quote.want.techs));
@@ -155,11 +187,14 @@ public class TradeProposalTest {
 		Tech wheel = new() { id = ID.FromString("tech-2"), Cost = 5 };
 		game.techs.Add(wheel);
 		second.knownTechs.Add(wheel.id);
-		first.gold = 0;
-		second.gold = game.TechCostFor(writing, second) - game.TechCostFor(wheel, first);
+		// Writing is already available from two known leaders. The
+		// monopoly on the Wheel makes it the more valuable advance.
+		second.gold = 0;
+		first.gold = Trade.TechnologyValue(game, wheel, first) - Trade.TechnologyValue(game, writing, second);
+		Assert.True(first.gold > 0);
 		var (want, give) = EconomicAI.TechnologyExchange(first, second, game).Value;
-		Assert.Equal(second.gold, want.gold);
-		Assert.Null(give.gold);
+		Assert.Equal(first.gold, give.gold);
+		Assert.Null(want.gold);
 		Assert.Same(writing, Assert.Single(give.techs));
 		Assert.Same(wheel, Assert.Single(want.techs));
 	}

@@ -49,6 +49,45 @@ public class RegicideTest : IClassFixture<SaveGameFixture>, System.IDisposable {
 	}
 
 	[Fact]
+	public void SinkingTheLastKingAndHisEscortCountsOneTransportLoss() {
+		Start(new VictoryConditions { Regicide = true });
+		Found(rival, "Capital");
+		var sea = gameData.map.tiles.First(t => t.IsCoast() && !t.unitsOnTile.Any());
+		var king = King(rival, sea);
+		var troop = gameData.SpawnUnit(rival, gameData.unitPrototypes.First(p => p.name == "Warrior"), sea);
+		var ship = gameData.SpawnUnit(rival, gameData.unitPrototypes.First(p => p.name == "Galley"), sea);
+		king.BoardTransport(ship);
+		troop.BoardTransport(ship);
+		Assert.True(king.IsLoadedIn(ship) && troop.IsLoadedIn(ship));
+		int losses = 0;
+		gameData.scenarioTrace = (_, detail) => { if (detail.StartsWith("transport-lost/")) losses++; };
+		gameData.RemoveUnit(ship);
+		Assert.True(rival.defeated);
+		Assert.Empty(rival.cities);
+		Assert.Empty(rival.units);
+		Assert.Empty(sea.unitsOnTile);
+		Assert.Equal(1, losses);
+	}
+
+	[Fact]
+	public void AnotherKingSurvivesTheFallOfTheRoyalCity() {
+		Start(new VictoryConditions { MassRegicide = true });
+		var capital = Found(rival, "Capital");
+		var refuge = Found(rival, "Refuge");
+		King(rival, capital.location);
+		var survivor = King(rival, refuge.location);
+		CityInteractions.FlipCity(capital, human);
+		Assert.False(rival.defeated);
+		Assert.Same(human, capital.owner);
+		Assert.Same(refuge, Assert.Single(rival.cities));
+		Assert.Same(survivor, Assert.Single(rival.units, u => u.unitType.isKing));
+		gameData.RemoveUnit(survivor);
+		Assert.True(rival.defeated);
+		Assert.Null(refuge.location.cityAtTile);
+		Assert.Same(capital, capital.location.cityAtTile);
+	}
+
+	[Fact]
 	public void LosingTheLastKingRemovesOlderPassengersWithTheirTransport() {
 		Start(new VictoryConditions { Regicide = true });
 		var city = Found(rival, "Capital");

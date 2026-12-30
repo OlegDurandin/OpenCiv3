@@ -114,6 +114,18 @@ public class TransportSelectionTest : IDisposable {
 	}
 
 	[Fact]
+	public void OldBoardingOrderCannotLoadCapturedUnitsForTheirNewOwner() {
+		var soldier = AddUnit(Soldier());
+		var ship = AddUnit(Boat("Galley", 2));
+		var pending = new MsgLoadToTransport(soldier.id, ship.id);
+		soldier.owner = ship.owner = new Player { id = ID.FromString("player-3") };
+		pending.process();
+		Assert.False(soldier.IsLoaded());
+		new MsgLoadToTransport(soldier.id, ship.id).process();
+		Assert.True(soldier.IsLoadedIn(ship));
+	}
+
+	[Fact]
 	public void AStaleOrderCannotUnloadAtSeaOrReassignAPassenger() {
 		var first = AddUnit(Boat("Galley", 2));
 		var second = AddUnit(Boat("Galley", 2));

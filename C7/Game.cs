@@ -1712,8 +1712,8 @@ public partial class Game : Node {
 		if (currentAction == C7Action.UnitBuildCity && CurrentlySelectedUnit.canBuildCity()) {
 			EngineStorage.ReadGameData((GameData gameData) => {
 				MapUnit currentUnit = gameData.GetUnit(CurrentlySelectedUnit.id);
-				log.Debug(currentUnit.Describe());
-				new MsgNameCity(controller.id, controller.GetNextCityName()).send();
+				if (currentUnit?.owner == controller)
+					new MsgNameCity(currentUnit, controller.GetNextCityName()).send();
 			});
 		}
 
@@ -1783,10 +1783,10 @@ public partial class Game : Node {
 
 		TerrainImprovement replacementTarget = CurrentlySelectedUnit.location.overlays.GetReplacementTarget(terraform);
 		if (replacementTarget != null) {
-			new MsgReplaceTerrainImprovementConfirmation(replacementTarget, terraform).send();
+			new MsgReplaceTerrainImprovementConfirmation(CurrentlySelectedUnit, replacementTarget, terraform).send();
 			return;
 		}
-		new MsgStartWorkerJob(CurrentlySelectedUnit.id, terraform).send();
+		new MsgStartWorkerJob(CurrentlySelectedUnit, terraform).send();
 	}
 
 	private void SetGotoMode(bool isOn) {
@@ -1938,16 +1938,15 @@ public partial class Game : Node {
 	}
 
 	private void HandleAirMissionClick(BombardInfo info, Tile tile) {
-		ID unitId = info.bombardingUnit.id;
 		UnitAction mission = info.mission;
-		Action fly = () => { new MsgAirMission(unitId, tile, mission).send(); };
+		var order = new MsgAirMission(info.bombardingUnit, tile, mission);
 
 		// Precision bombing a city of a civ we are at peace with is an act of war.
 		if (mission == UnitAction.PrecisionBombing && tile.cityAtTile?.owner is Player target
 			&& info.bombardingUnit.owner.IsAtPeaceWith(target)) {
-			MaybeDeclareWar(target, fly);
+			MaybeDeclareWar(target, order.send);
 		} else {
-			fly();
+			order.send();
 		}
 	}
 
@@ -1957,11 +1956,6 @@ public partial class Game : Node {
 	private void OnQuitTheGame() {
 		log.Information("Goodbye!");
 		GetTree().Quit();
-	}
-
-	private void OnBuildCity(string name) {
-		if (CurrentlySelectedUnit != null)
-			new MsgBuildCity(CurrentlySelectedUnit, name).send();
 	}
 
 	public void ShowCityScreenForCity(GameData gameData, City city) {

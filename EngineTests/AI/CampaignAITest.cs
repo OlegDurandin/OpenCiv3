@@ -27,6 +27,8 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		other = game.players.First(p => p != us && !p.isHuman && !p.isBarbarians);
 		game.turn = 150;
 		us.gold = 500;
+		// Use Regent for the five-turn, neutral preparation baseline.
+		game.gameDifficulty = game.difficulties[2];
 		us.civilization.aggression = 0;
 		Tile center = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities()
 			&& t.GetTilesWithinTileSquare(3).All(n => Tile.IsTileValid(n) && n.IsLand()
@@ -590,6 +592,84 @@ public class CampaignAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		game.victoryConditions.AllowConquestVictory = true;
 		us.playerRelationships.Clear();
 		Assert.Equal(VictoryAim.Balanced, VictoryPlan.Evaluate(us, game).Aim);
+	}
+
+	private sealed class Rolls(params int[] values) : System.Random {
+		public readonly System.Collections.Generic.List<int> bounds = [];
+		public override int Next(int maxValue) {
+			bounds.Add(maxValue);
+			int roll = values[bounds.Count - 1];
+			Assert.InRange(roll, 0, maxValue - 1);
+			return roll;
+		}
+	}
+
+	[Theory]
+	[InlineData(-2, 16)]
+	[InlineData(0, 12)]
+	[InlineData(2, 8)]
+	public void WarInitiativeTestsRankBeforeAggression(int setting, int bound) {
+		game.aggressionOffset = setting;
+		var missesRank = new Rolls(1);
+		Assert.False(WarPlanning.ConsidersWar(us, game, 3, missesRank));
+		Assert.Equal(new[] { 3 }, missesRank.bounds);
+		var missesAggression = new Rolls(0, 1);
+		Assert.False(WarPlanning.ConsidersWar(us, game, 3, missesAggression));
+		Assert.Equal(new[] { 3, bound }, missesAggression.bounds);
+	}
+
+	[Fact]
+	public void ChieftainAndWarWearinessHaveSeparateWarInitiativeRolls() {
+		game.gameDifficulty = game.difficulties[0];
+		us.government.warWeariness = 1;
+		var rolls = new Rolls(0, 0, 0, 1);
+		Assert.False(WarPlanning.ConsidersWar(us, game, 1, rolls));
+		Assert.Equal(new[] { 1, 32, 14, 2 }, rolls.bounds);
+	}
+
+	[Theory]
+	[InlineData(-2, 7)]
+	[InlineData(0, 5)]
+	[InlineData(2, 3)]
+	public void AiAgainstAiLaunchWaitsForTheCurrentAggressionSetting(int setting, int preparation) {
+		enemy.isHuman = false;
+		game.aggressionOffset = setting;
+		Prepare();
+		game.turn += preparation - 1;
+		CampaignAI.OnTurn(us, game);
+		Assert.True(us.IsAtPeaceWith(enemy));
+		game.turn++;
+		CampaignAI.OnTurn(us, game);
+		Assert.True(PlayerRelationship.AtWar(us, enemy));
+		Assert.Single(EngineStorage.messagesToUI.OfType<MsgWarDeclarationNotification>());
+	}
+
+	[Fact]
+	public void WarTargetPriorityUsesRankAndNetLossesPerCityWithoutDrawingRandomNumbers() {
+		enemy.isHuman = false;
+		var ranks = PeaceTalks.PowerRanks(game);
+		ranks[enemy] = 1;
+		var before = game.RandomState;
+		int high = WarPlanning.TargetScore(game, us, enemy, ranks);
+		ranks[enemy] = 2;
+		int low = WarPlanning.TargetScore(game, us, enemy, ranks);
+		Assert.Equal(high - 2, low);
+		us.playerRelationships[enemy.id].warDamage = 5;
+		enemy.playerRelationships[us.id].warDamage = 1;
+		us.playerRelationships[enemy.id].attitudeMemory -= 5;
+		Assert.Equal(low / 3, WarPlanning.TargetScore(game, us, enemy, ranks));
+		Assert.Equal(before, game.RandomState);
+	}
+
+	[Fact]
+	public void AContactRefusalInterruptsAPreparedAiOffensive() {
+		enemy.isHuman = false;
+		Prepare();
+		game.turn += 5;
+		us.playerRelationships[enemy.id].refuseContactUntilTurn = game.turn + 1;
+		CampaignAI.OnTurn(us, game);
+		Assert.Null(us.campaign);
+		Assert.True(us.IsAtPeaceWith(enemy));
 	}
 
 	[Fact]

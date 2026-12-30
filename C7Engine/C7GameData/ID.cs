@@ -39,7 +39,9 @@ namespace C7GameData {
 			// To handle units like "Man-O-War" we need to only look at the final
 			// element of the .Split call to get the id.
 			string key = string.Join("-", split.GetRange(0, split.Count - 1));
-			int n = split[split.Count - 1] == "none" ? magicNoneIdNumber : int.Parse(split[split.Count - 1]);
+			// For example, a replay records land losing its owner as "nobody-none".
+			if (split[^1] == "none") return None(key);
+			int n = int.Parse(split[^1]);
 			if (n < 0) {
 				throw new Exception($"ID cannot have a negative number, got {n}");
 			}

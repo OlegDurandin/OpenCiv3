@@ -91,10 +91,15 @@ public class TrespassTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
-	public void AnAIAskedToLeaveWithdrawsUnlessFuriousAndNoWeaker() {
+	public void AnAIAskedToLeaveCanWithdrawOrEscalate() {
+		var report = guest.playerRelationships[host.id];
+		report.attitudeMemory = -30;
+		Assert.True(Trespass.AskAIToLeave(gameData, host, guest));
+		Assert.Equal(-30, report.attitudeMemory);
 		MapUnit spearman = Spawn(guest, "Spearman", HostLand());
 		Assert.True(Trespass.AskAIToLeave(gameData, host, guest));
 		Assert.NotEqual(host, spearman.location.OwningPlayer());
+		Assert.Equal(-29, report.attitudeMemory);
 
 		Spawn(guest, "Spearman", HostLand());
 		guest.playerRelationships[host.id].attitudeMemory = 30;

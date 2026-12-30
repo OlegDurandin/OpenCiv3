@@ -94,20 +94,25 @@ internal static class GarrisonAI {
 				if (guards.Count <= 2) continue;
 				var best = guards.MaxBy(u => u.DefensiveValue(null));
 				bool sparePolice = guards.Count(u => u.unitType.attack > 0) > player.government.militaryPoliceLimit;
-				var spare = guards.Where(u => u != best && Regular(u.unitType) && LandWarAI.CanMobilize(u)
+				var candidates = guards.Where(u => u != best && Regular(u.unitType) && LandWarAI.CanMobilize(u)
 						&& u.movementPoints.canMove && u.hitPointsRemaining == u.maxHitPoints
 						&& (u.unitType.attack == 0 || sparePolice))
-					.MinBy(u => u.unitType.shieldCost);
-				if (spare == null) continue;
-				var path = PathingAlgorithmChooser.GetAlgorithm(spare, rally: true)
-					.PathFrom(source.location, target.location, spare);
-				if (path.PathLength() <= 0) continue;
-				spare.Wake();
-				spare.currentAI = new DefenderAI(new() {
-					destination = target.location,
-					pathToDestination = new TilePath(target.location, path.path) { PeacefulOnly = true }
-				});
-				break;
+					.OrderBy(u => u.unitType.shieldCost).DistinctBy(u => u.unitType);
+				// A cheaper wheeled unit may have no legal route. Try the
+				// other types at this post before looking farther away.
+				foreach (var spare in candidates) {
+					var path = PathingAlgorithmChooser.GetAlgorithm(spare, rally: true)
+						.PathFrom(source.location, target.location, spare);
+					if (path.PathLength() <= 0) continue;
+					spare.Wake();
+					spare.currentAI = new DefenderAI(new() {
+						destination = target.location,
+						pathToDestination = new TilePath(target.location, path.path) { PeacefulOnly = true }
+					});
+					inbound.Add(target.location);
+					break;
+				}
+				if (inbound.Contains(target.location)) break;
 			}
 		}
 	}

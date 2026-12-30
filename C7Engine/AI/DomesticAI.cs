@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using C7GameData;
+using C7GameData.Save;
 using Serilog;
 
 namespace C7Engine.AI;
@@ -131,7 +132,7 @@ internal static class DomesticAI {
 		int recruits = player.cities.Count(c => c.itemBeingProduced is UnitPrototype { requiresSupport: true });
 		int support = player.TotalUnitsAllowedUnitsAndSupportCostRaw(government, recruits).Item3;
 		int mobilized = player.TotalUnitsAllowedUnitsAndSupportCostRaw(government, recruits + player.cities.Count).Item3;
-		float optimal = player.GetAdjustedOptimalCityNumber(game, government);
+		int optimal = player.GetAdjustedOptimalCityNumber(game, government);
 		var centers = player.CorruptionCenters(government).ToList();
 		var cities = player.cities.Select(c => c.ProjectCommerce(game, government, optimal, centers)).ToArray();
 		int payments = player.playerRelationships.Values.SelectMany(r => r.multiTurnDeals)
@@ -532,8 +533,14 @@ internal static class DomesticAI {
 		player.taxRate = available - bestRate;
 		if (bestRate == 0 && !player.government.transitionType && !player.isHuman) {
 			AssignEmergencySpecialists(player, game, tech != null, minIncome);
-			if (tech != null && !player.isBarbarians && player.cities.Count > 0)
+			if (tech != null && !player.isBarbarians && player.cities.Count > 0) {
 				RestartResearch(player, game, reserve);
+				// Use a temporary job only when no regular source of research
+				// survived the budget check. Never spend taxes on this fallback.
+				if (player.scienceRate == 0 && player.AggregateFlows().beakers == 0
+						&& player.GetKnownSpecialists(game).Where(t => t.Research > 0).MaxBy(t => t.Research) is CitizenType scientist)
+					TryAssignScientist(player, game, scientist, 0, ScientistSource.Temporary);
+			}
 		}
 		if (player.luxuryRate > 0)
 			foreach (var city in player.cities)
@@ -544,15 +551,16 @@ internal static class DomesticAI {
 		player.inAnarchyUntilTurn > 0 && !player.government.transitionType
 		&& game.turn - player.inAnarchyUntilTurn is >= 0 and < 10;
 
-	// During recovery a full slider step for ten turns may be too
-	// expensive even though a single turn is safe. Recheck next turn.
+	// A full slider step for ten turns may be too expensive even
+	// though a single turn is safe. Recheck after the next harvest.
 	private static void RestartResearch(Player player, GameData game, int reserve) {
 		bool recentPeace = player.playerRelationships.Values.Any(r => r.multiTurnDeals.Any(d =>
 			d.dealSubType == DealSubType.Peace && d.dealDuration > 0 && game.turn - d.turnStartDeal is >= 0 and < 10));
-		if (!AfterAnarchy(player, game) && (!recentPeace || PlayerRelationship.IsInAnyWar(player, game.players)))
-			return;
+		bool atWar = PlayerRelationship.IsInAnyWar(player, game.players);
+		bool recovery = AfterAnarchy(player, game) || (recentPeace && !atWar);
+		if (!recovery && atWar && player.cities.Any(CityTileAssignmentAI.FieldsOccupied)) return;
 		var baseline = player.AggregateFlows();
-		if (baseline.beakers > 0) return;
+		if (baseline.beakers > 0 || (!recovery && baseline.Netflows() < 0)) return;
 		int available = 10 - player.luxuryRate;
 		for (int rate = 1; rate <= Math.Min(player.maxScienceRate, available); ++rate) {
 			player.scienceRate = rate;
@@ -560,7 +568,10 @@ internal static class DomesticAI {
 			var trial = player.AggregateFlows();
 			if (trial.beakers == 0) continue;
 			int cost = baseline.Netflows() - trial.Netflows();
-			if (cost > 0 && baseline.Netflows() >= ResearchIncomeFloor(player, reserve, cost)
+			// Outside recovery keep another installment and one extra
+			// payroll in reserve, in addition to the normal ten-turn floor.
+			int upfront = recovery ? cost : 2 * cost + baseline.unitSupport;
+			if (cost > 0 && baseline.Netflows() >= ResearchIncomeFloor(player, reserve, upfront)
 					&& player.cities.All(c => c.RecalculateCitizenMoods(game) != City.Mood.Unhappy))
 				return;
 			break;
@@ -591,10 +602,47 @@ internal static class DomesticAI {
 		if (player.gold + player.CalculateGoldPerTurn() < 0
 				&& !RebalanceExpenses(player, game, player.GetKnownSpecialists(game), emergency: true, useStores: true)
 				&& game.DifficultyIndex >= 2) {
-			foreach (var city in player.cities)
-				if (CityTileAssignmentAI.CoverPayroll(city, game)) break;
+			var fieldsOnly = new SpecialistPlan(game, useStores: true);
+			CityTileAssignmentAI.CoverPayroll(player, game, fieldsOnly.FoodFloor);
 		}
+		if (FundLastGarrison(player, game))
+			game.scenarioTrace?.Invoke(player, "fund-last-garrison");
 	}
+
+	// A newly relocated palace can leave the last city paying for a
+	// courthouse that no longer saves any shields or trade. In a crisis,
+	// keeping the garrison takes precedence over its propaganda resistance.
+	internal static bool FundLastGarrison(Player player, GameData game) {
+		if (player.cities.Count != 1 || player.luxuryRate != 0 || !PayrollAtRisk(player, game, turns: 1))
+			return false;
+		var city = player.cities[0];
+		if (!city.IsCapital() || city.Governor != GovernorFocus.Manual || city.ResisterCount() > 0
+				|| city.isInCivilDisorder) return false;
+
+		long gap = -(long)player.gold - player.CalculateGoldPerTurn();
+		foreach (var cb in city.constructed_buildings) {
+			var b = cb.building;
+			if (!ExpendableCourthouse(b) || city.ProductionQueue.OfType<Building>().Any(next => next.requiredBuilding == b)
+					|| BuildingSales.WhyNot(game, player, city, b) != BuildingSales.Refusal.None)
+				continue;
+			int upkeep = city.MaintenanceOf(b);
+			int proceeds = BuildingSales.Price(game, b);
+			if (upkeep <= 0 || proceeds <= 0 || (long)proceeds + upkeep < gap) continue;
+			return BuildingSales.Sell(game, player, city, b);
+		}
+		return false;
+	}
+
+	// Match the effects, since custom rules can give a courthouse other
+	// services or use another name for a corruption-only improvement.
+	private static bool ExpendableCourthouse(Building b) =>
+		b.reducesCorruption && b.ToSaveBuilding().flags.All(f => f is SaveBuilding.Flag.ReducesCorruption or SaveBuilding.Flag.ResistantToPropaganda)
+		&& b.wonderFlags.Count == 0 && b.unitProduced == null && b.tileModifier == null && b.onFinishedUnitProduction == null
+		&& b.culturePerTurn == 0 && b.contentFacesInCity == 0 && b.contentFacesInAllCities == 0
+		&& b.unhappyFacesInCity == 0 && b.unhappyFacesInAllCities == 0 && b.pollution == 0
+		&& b.productionBonus == 0 && b.researchBonus == 0 && b.commerceBonus == 0 && b.luxuryBonus == 0
+		&& b.combatDefenseBonus == null && b.navalDefenseBonus == null && b.bombardDefense == 0
+		&& b.navalBombardDefense == 0 && b.navalPower == 0 && b.airPower == 0;
 
 	// A conquered empire can have more paid workers than it has fields.
 	// Retire at most one redundant civilian before upkeep takes a random
@@ -723,18 +771,23 @@ internal static class DomesticAI {
 	// drain the treasury before the next technology. Release at most
 	// one idle regular per turn and preserve the city's police strength.
 	internal static MapUnit SurplusReserve(Player player, GameData game, HashSet<MapUnit> assigned) {
-		// Outside recovery only intervene if this very bill would force
-		// a loss. Never dismantle a garrison for a speculative saving.
+		// A small empire with a large idle army needs time to shrink it one
+		// regular at a time. Keep small garrisons until the bill is due.
 		bool recovering = AfterAnarchy(player, game);
-		if (!PayrollAtRisk(player, game, turns: recovering ? 10 : 1)) return null;
+		bool smallEmpire = player.cities.Count <= 2;
+		if (!PayrollAtRisk(player, game, turns: recovering ? 10 : smallEmpire ? 5 : 1)) return null;
 		foreach (var city in player.cities) {
 			var units = city.location.unitsOnTile;
 			if (units.Count < 4 || city.id == player.campaign?.Muster || GarrisonAI.AtRisk(city)
 					|| ScenarioAI.ScoresForHolding(city.location) || city.RecentlyConquered(game)
-					|| units.Any(u => u.owner == player && (u.unitType.isSettler || u.flagOrigin != null))) continue;
+					|| units.Any(u => u.owner == player && u.flagOrigin != null)) continue;
+			int settlers = units.Count(u => u.owner == player && u.unitType.isSettler);
+			if (settlers > 0 && !smallEmpire) continue;
 			var guards = units.Where(u => GarrisonAI.Guard(u, player) && GarrisonAI.Regular(u.unitType)
 				&& u.unitType.attack > 0 && !assigned.Contains(u)).ToList();
-			if (guards.Count < 4 || Resistance.QuellingUnits(city) <= player.government.militaryPoliceLimit) continue;
+			int minimum = !recovering && player.gold + player.CalculateGoldPerTurn() >= 0 ? 6 : 3;
+			if (guards.Count <= minimum + settlers
+					|| Resistance.QuellingUnits(city) <= player.government.militaryPoliceLimit + settlers) continue;
 			var spare = guards.Where(u => CanRetire(u, game) && guards.Any(v => v != u && v.unitType == u.unitType))
 				.OrderBy(u => u.unitType.shieldCost).FirstOrDefault();
 			if (spare != null) {
@@ -798,17 +851,25 @@ internal static class DomesticAI {
 		var options = player.GetKnownSpecialists(game);
 		if (shortfall > 0 && RebalanceExpenses(player, game, options, emergency: true))
 			return;
+		// If the next two payrolls would exhaust the treasury, use
+		// spare jobs before the forced sale. Do not draw down food stores.
+		if (shortfall <= 0 && flows.unitSupport > 0 && flows.beakers == 0
+				&& player.gold + 2L * flows.Netflows() < 0 && !player.isBarbarians) {
+			var plan = new SpecialistPlan(game);
+			if (plan.CollectTaxes(player, options.Where(t => t.Taxes > 0).MaxBy(t => t.Taxes), recurring: true))
+				flows = player.AggregateFlows();
+			else
+				plan.RollBack();
+		}
 		if (researching && flows.beakers == 0) {
 			var scientist = options.Where(t => t.Research > 0).MaxBy(t => t.Research);
-			if (scientist == null || TryAssignScientist(player, game, scientist, 0)) return;
+			if (scientist == null || TryAssignScientist(player, game, scientist, 0, ScientistSource.Free)) return;
 			// A slider step can cost more than one collector. Only spend a
 			// recurring surplus after protecting payroll and the revolution fund.
 			int spare = flows.Netflows() - Math.Max(0, minIncome);
-			if (spare > 0 && TryAssignScientist(player, game, scientist, spare)) return;
-			// A whole slider step may be unaffordable in a small empire.
-			// Spend only a recurring surplus, never the payroll reserve.
+			if (spare > 0 && TryAssignScientist(player, game, scientist, spare, ScientistSource.Collector)) return;
 			if (spare >= 0)
-				TryAssignScientist(player, game, scientist, spare, allowField: true);
+				TryAssignScientist(player, game, scientist, spare, ScientistSource.Field);
 		}
 	}
 
@@ -827,6 +888,11 @@ internal static class DomesticAI {
 				if (emergency) {
 					if (plan.CollectTaxes(player, collector))
 						return true;
+					// Try extra commerce at this rate, sharing the original food
+					// reserve with specialists. Roll back both if it falls short.
+					if (useStores && game.DifficultyIndex >= 2 && (plan.HasChanges || rate != originalRate)
+							&& CityTileAssignmentAI.CoverPayroll(player, game, plan.FoodFloor))
+						return true;
 				} else {
 					var candidate = player.AggregateFlows();
 					if (candidate.Netflows() > baseline.Netflows() && candidate.beakers >= baseline.beakers)
@@ -842,13 +908,23 @@ internal static class DomesticAI {
 		return false;
 	}
 
+	// When production goes straight to the treasury, shield losses
+	// matter only through the gold the city actually converts.
+	internal static bool ProducingWealth(City city) => city.itemBeingProduced is Inflow inflow
+		&& inflow.localYield.Count == 1 && inflow.localYield[0].yieldType == InflowYield.commerce;
+
+	private static int Revenue(City city) {
+		var income = city.CurrentCommerceYield();
+		return income.taxes + income.wealth;
+	}
+
 	// Trial assignments touch both the resident and the field. Undo in
 	// reverse order since a new entertainer may also be tried as a taxman.
 	private sealed class SpecialistPlan(GameData game, bool useStores = false) {
 		// Keep two more turns in reserve and never deepen an existing
 		// shortage. Use the same floor for entertainers and collectors.
 		private readonly Dictionary<City, int> foodFloors = new();
-		private int FoodFloor(City city) {
+		public int FoodFloor(City city) {
 			if (!foodFloors.TryGetValue(city, out int floor)) {
 				int surplus = city.FoodGrowthPerTurn();
 				floor = surplus < 0 ? surplus : useStores ? -(city.foodStored / 3) : 0;
@@ -858,6 +934,8 @@ internal static class DomesticAI {
 		}
 
 		private readonly Stack<(CityResident resident, Tile tile, CitizenType job)> changes = new();
+
+		public bool HasChanges => changes.Count > 0;
 
 		public void Assign(CityResident resident, CitizenType job) {
 			changes.Push((resident, resident.tileWorked, resident.citizenType));
@@ -915,8 +993,9 @@ internal static class DomesticAI {
 			return false;
 		}
 
-		public bool CollectTaxes(Player player, CitizenType collector) {
-			int needed = -player.gold - player.CalculateGoldPerTurn();
+		public bool CollectTaxes(Player player, CitizenType collector, bool recurring = false) {
+			int available = recurring ? 0 : player.gold;
+			int needed = -available - player.CalculateGoldPerTurn();
 			if (needed <= 0)
 				return true;
 			if (collector == null)
@@ -926,54 +1005,66 @@ internal static class DomesticAI {
 					continue;
 				// A hungry town can change an existing specialist's job without
 				// losing another meal. Never deepen an existing shortage.
-				int foodFloor = FoodFloor(city);
+				int foodFloor = recurring ? city.FoodGrowthPerTurn() : FoodFloor(city);
 				int shields = city.CurrentProductionYield().useful;
 				// On the last attempt, one shield is cheaper than a forced
 				// loss. Only allow it to close the entire outstanding gap.
 				bool spareShield = CanSpareShield(city, shields);
 				foreach (var resident in city.residents.Where(r => !r.isResisting && r.citizenType != collector)
 						.OrderBy(r => r.tileWorked == Tile.NONE ? 0 : r.tileWorked.CommerceYield(city).yield)) {
-					int taxes = city.CurrentCommerceYield().taxes;
+					int taxes = Revenue(city);
 					Assign(resident, collector);
-					int gain = city.CurrentCommerceYield().taxes - taxes;
+					int gain = Revenue(city) - taxes;
 					int cost = shields - city.CurrentProductionYield().useful;
 					if (gain <= 0 || city.FoodGrowthPerTurn() < foodFloor
-							|| (cost > 0 && !(cost == 1 && spareShield && gain >= needed && city.FoodGrowthPerTurn() >= 0))
+							|| (cost > 0 && !ProducingWealth(city) && !(cost == 1 && spareShield && gain >= needed && city.FoodGrowthPerTurn() >= 0))
 							|| city.RecalculateCitizenMoods(game) == City.Mood.Unhappy) {
 						Undo();
 						continue;
 					}
 					needed -= gain;
 					if (needed <= 0)
-						return player.gold + player.CalculateGoldPerTurn() >= 0;
+						return available + player.CalculateGoldPerTurn() >= 0;
 				}
 			}
 			return false;
 		}
 	}
 
-	private static bool TryAssignScientist(Player player, GameData game, CitizenType specialist, int spare, bool allowField = false) {
+	private enum ScientistSource { Free, Collector, Field, Temporary }
+
+	private static bool TryAssignScientist(Player player, GameData game, CitizenType specialist, int spare, ScientistSource source) {
 		var plan = new SpecialistPlan(game);
 		foreach (var city in player.cities.OrderByDescending(c => c.corruption)) {
 			int surplus = city.FoodGrowthPerTurn();
-			if (surplus < 0 || city.isInCivilDisorder)
+			bool hungry = surplus < 0;
+			bool temporary = source == ScientistSource.Temporary;
+			if (city.isInCivilDisorder || (hungry && (!temporary || city.foodStored + surplus < 0)))
 				continue;
 			if (city.CanGrowPopulationBy(1, game))
-				surplus = allowField ? Math.Max(0, surplus - 1) : 0; // Keep the city growing.
-			int taxes = city.CurrentCommerceYieldRaw().taxes;
+				surplus = source == ScientistSource.Field || temporary ? Math.Max(0, surplus - 1) : 0;
+			int taxes = Revenue(city);
 			int shields = city.CurrentProductionYield().useful;
 			foreach (var resident in city.residents) {
 				var tile = resident.tileWorked;
 				if (resident.isResisting) continue;
-				if (allowField) {
+				if (hungry) {
+					// Change only an existing specialist. Keep every farm.
+					if (tile != Tile.NONE || (resident.citizenType.Luxuries <= 0 && resident.citizenType.Taxes <= 0)) continue;
+				} else if (source == ScientistSource.Field || temporary) {
 					if (tile == Tile.NONE || tile.FoodYield(city).yield > surplus) continue;
-				} else if (spare > 0) {
+				} else if (source == ScientistSource.Collector) {
 					if (tile != Tile.NONE || resident.citizenType.Taxes <= 0) continue;
 				} else if (tile == Tile.NONE ? resident.citizenType.Luxuries <= 0 : tile.FoodYield(city).yield > surplus)
 					continue;
 				plan.Assign(resident, specialist);
-				int gain = city.CurrentCommerceYieldRaw().taxes - taxes;
-				if (gain >= -spare && city.CurrentProductionYield().useful >= shields
+				int gain = Revenue(city) - taxes;
+				// Excess shields are discarded on completion. A scientist can
+				// use them only if this harvest still finishes the project.
+				int output = city.CurrentProductionYield().useful;
+				bool finishes = temporary && output > 0 && city.itemBeingProduced is Building or UnitPrototype
+					&& city.TurnsUntilProductionFinished() == 1;
+				if (gain >= -spare && (output >= shields || finishes || (temporary && ProducingWealth(city)))
 						&& city.RecalculateCitizenMoods(game) != City.Mood.Unhappy)
 					return true;
 

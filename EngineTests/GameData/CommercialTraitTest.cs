@@ -34,11 +34,28 @@ public class CommercialTraitTest : IClassFixture<SaveGameFixture> {
 	private int BaseOptimalCities() => gameData.map.optimalNumberOfCities * gameData.gameDifficulty.PercentageOfOptimalCities / 100;
 
 	[Fact]
-	public void FractionalTraitBonusSurvivesUntilLocalModifiers() {
+	public void WholeCommercialBonusPrecedesPersonalDifficulty() {
 		gameData.gameDifficulty.PercentageOfOptimalCities = 85;
 		gameData.map.optimalNumberOfCities = 14;
 		SetCommercial(true);
-		Assert.Equal(13.75f, player.GetAdjustedOptimalCityNumber(gameData), 4);
+		Assert.Equal(14, player.GetAdjustedOptimalCityNumber(gameData));
+	}
+
+	[Theory]
+	[InlineData(2, 32)]
+	[InlineData(3, 36)]
+	[InlineData(4, 40)]
+	[InlineData(5, 48)]
+	[InlineData(6, 48)]
+	public void OnlyAiReceivesTheMapBonusForTheSelectedLevel(int level, int expected) {
+		SetCommercial(false);
+		gameData.map.optimalNumberOfCities = 32;
+		gameData.gameDifficulty = gameData.difficulties[level];
+		gameData.gameDifficulty.PercentageOfOptimalCities = 100;
+		Assert.Equal(32, player.GetAdjustedOptimalCityNumber(gameData));
+		player.isHuman = false;
+		player.corruptionDifficultyIndex = level;
+		Assert.Equal(expected, player.GetAdjustedOptimalCityNumber(gameData));
 	}
 
 	[Theory]
@@ -48,15 +65,19 @@ public class CommercialTraitTest : IClassFixture<SaveGameFixture> {
 	[InlineData(true, 9, 11, 24, 5)]
 	[InlineData(true, 10, 13, 17, 4)]
 	[InlineData(false, 4, 5, 32, 3)]
-	public void DifficultyPrecedesTraitAndGovernmentBonuses(bool commercial, int rank, int distance, int gross, int lost) {
+	public void NapoleonicEuropeUsesBothGameAndLeaderDifficulty(bool commercial, int rank, int distance, int gross, int lost) {
 		SetCommercial(commercial);
 		var type = commercial ? Government.CorruptionType.Problematic : Government.CorruptionType.Nuisance;
 		player.government = gameData.governments.First(g => g.corruptionType == type);
 		gameData.map.optimalNumberOfCities = 32;
-		gameData.gameDifficulty.PercentageOfOptimalCities = 90;
-		float optimum = player.GetAdjustedOptimalCityNumber(gameData);
-		float rate = distance / (2 * 43.5f) + City.CalculateRankCorruption(rank, optimum + 8);
-		Assert.Equal(lost, CorruptableValue.After(gross, rate, 95, 0, 8).corrupt);
+		player.isHuman = false;
+		gameData.gameDifficulty = gameData.difficulties[3];
+		player.corruptionDifficultyIndex = 2;
+		gameData.difficulties[2].PercentageOfOptimalCities = 90;
+		int optimum = player.GetAdjustedOptimalCityNumber(gameData);
+		Assert.Equal(commercial ? 41 : 36, optimum);
+		var factor = new City.CorruptionFactor((distance + 1) / 2, 43, rank, optimum + 8);
+		Assert.Equal(lost, CorruptableValue.After(gross, factor.Loss(gross), 95, 0, 8).corrupt);
 	}
 
 	[Theory]
@@ -75,17 +96,17 @@ public class CommercialTraitTest : IClassFixture<SaveGameFixture> {
 		player.government = gameData.governments.First(g => g.corruptionType == Government.CorruptionType.Nuisance);
 		gameData.map.optimalNumberOfCities = 20;
 		gameData.gameDifficulty.PercentageOfOptimalCities = 90;
-		float optimum = player.GetAdjustedOptimalCityNumber(gameData);
-		Assert.Equal(19.8f, optimum, 4);
-		float rate = distance / 50f + City.CalculateRankCorruption(rank, optimum);
-		Assert.Equal(loss, new CorruptableValue(gross, rate).corrupt);
+		int optimum = player.GetAdjustedOptimalCityNumber(gameData);
+		Assert.Equal(19, optimum);
+		Assert.Equal(loss, new City.CorruptionFactor(distance, 50, rank, optimum).Loss(gross));
 	}
 
 	[Fact]
 	public void RankPenaltyDoublesAboveTheWholeCityLimit() {
-		Assert.Equal(0.5f, City.CalculateRankCorruption(19, 19.8f));
-		Assert.Equal(21f / 38, City.CalculateRankCorruption(20, 19.8f));
-		Assert.Equal(0f, City.CalculateRankCorruption(0, 0));
+		Assert.Equal(0.5f, new City.CorruptionFactor(0, 50, 19, 19).Rate);
+		Assert.Equal(21f / 38, new City.CorruptionFactor(0, 50, 20, 19).Rate);
+		gameData.map.optimalNumberOfCities = 0;
+		Assert.Equal(1, player.GetAdjustedOptimalCityNumber(gameData));
 	}
 
 	[Theory]
@@ -105,19 +126,20 @@ public class CommercialTraitTest : IClassFixture<SaveGameFixture> {
 		foreach (var building in gameData.Buildings.Where(b => b.reducesCorruption).Take(improvements)) {
 			capital.AddBuilding(building);
 		}
-		// Isolate the rank component with zero distance to the palace.
+		// The minimum distance of two applies before local reductions.
 		capital.rankIndex = 10;
 		capital.celebratingWeLoveTheKingDay = true;
 		capital.CalculateCorruption(gameData);
-		Assert.Equal(10f / (2 * optimal), capital.corruption, 5);
-		Assert.Equal(10f / (2 * (optimal + ocn / 4f)), capital.waste, 5);
+		float maximum = (gameData.map.numTilesWide + gameData.map.numTilesTall) / 4;
+		Assert.Equal((improvements == 0 ? 2 : 1) / maximum + 10f / (2 * optimal), capital.corruption, 5);
+		Assert.Equal(1 / maximum + 10f / (2 * (optimal + ocn / 4)), capital.waste, 5);
 	}
 
 	[Fact]
 	public void CommercialCivsHaveAQuarterMoreOptimalCities() {
 		SetCommercial(true);
 
-		Assert.Equal(BaseOptimalCities() * 1.25f, player.GetAdjustedOptimalCityNumber(gameData));
+		Assert.Equal(20 * gameData.gameDifficulty.PercentageOfOptimalCities / 100, player.GetAdjustedOptimalCityNumber(gameData));
 	}
 
 	[Fact]

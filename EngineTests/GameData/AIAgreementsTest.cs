@@ -75,7 +75,10 @@ public class AIAgreementsTest : IClassFixture<SaveGameFixture> {
 		if (reason == "unreliable") partner.dealsBroken = 1;
 		foreach (var (a, b) in new[] { (us, partner), (partner, us) }) {
 			var relation = a.playerRelationships[b.id];
-			relation.attitudeMemory += -3 - Attitude.Points(a, b, gameData);
+			// Remove the friendship fixture before measuring the baseline.
+			// A clamped score cannot be used to undo the full memory.
+			relation.attitudeMemory = 0;
+			relation.attitudeMemory = -3 - Attitude.Points(a, b, gameData);
 			Assert.Equal(Attitude.Band.Polite, Attitude.Of(a, b, gameData));
 			if (reason != "only one witness" || a == us)
 				a.playerRelationships[enemy.id].warDeclarationsWitnessed = 1;

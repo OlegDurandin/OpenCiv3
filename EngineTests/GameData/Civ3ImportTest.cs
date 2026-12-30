@@ -12,6 +12,63 @@ namespace EngineTests.GameData;
 
 public class Civ3ImportTest {
 	[Theory]
+	[InlineData(1, "fortified", MapUnit.AutomationMode.None)]
+	[InlineData(3, "", MapUnit.AutomationMode.None)]
+	[InlineData(5, "", MapUnit.AutomationMode.None)]
+	[InlineData(9, "", MapUnit.AutomationMode.None)]
+	[InlineData(15, "airSuperiority", MapUnit.AutomationMode.None)]
+	[InlineData(16, "", MapUnit.AutomationMode.GoTo)]
+	[InlineData(17, "", MapUnit.AutomationMode.RoadTo)]
+	[InlineData(18, "", MapUnit.AutomationMode.RailroadTo)]
+	[InlineData(24, "", MapUnit.AutomationMode.PollutionCleanup)]
+	[InlineData(26, "", MapUnit.AutomationMode.Explore)]
+	[InlineData(27, "", MapUnit.AutomationMode.None)]
+	public void OrdersAreValuesAndAutomationIsASeparateByte(byte order, string action, MapUnit.AutomationMode mode) {
+		var unit = new QueryCiv3.Sav.UNIT { WorkerJob = -1, LoadedOnUnitId = -1, GoToX = 6, GoToY = 4 };
+		var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref unit, 1));
+		bytes[76] = order;
+		Assert.False(unit.IsAutomated);
+		var save = new SaveUnit();
+		ImportCiv3.ImportUnitOrder(save, unit);
+		Assert.Equal(action, save.action);
+		Assert.Equal(mode, save.automation);
+		Assert.Equal(order is 16 or 17 or 18, save.automationTarget != null);
+	}
+
+	[Fact]
+	public void AnImportedPatrolOnlyInterceptsWithMovementLeft() {
+		var unit = new QueryCiv3.Sav.UNIT { Order = QueryCiv3.Sav.UnitOrder.Intercept };
+		var fighter = new PRTO { Movement = 1 };
+		var save = new SaveUnit();
+		foreach (int spent in new[] { 0, 3, 2 }) {
+			ImportCiv3.ImportMovement(save, fighter, spent, 3);
+			ImportCiv3.ImportUnitOrder(save, unit);
+			Assert.Equal("airSuperiority", save.action);
+			Assert.Equal(spent == 3, save.hasInterceptedThisTurn);
+		}
+	}
+
+	[Fact]
+	public void AutomationAndSentryUseSeparateFields() {
+		var unit = new QueryCiv3.Sav.UNIT { WorkerJob = -1, LoadedOnUnitId = -1 };
+		var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref unit, 1));
+		bytes[80] = 1;
+		Assert.True(unit.IsAutomated);
+		var automated = new SaveUnit();
+		ImportCiv3.ImportUnitOrder(automated, unit);
+		Assert.Equal(MapUnit.AutomationMode.Worker, automated.automation);
+		bytes[80] = 0;
+		bytes[48] = 0x80;
+		var sentry = new SaveUnit();
+		ImportCiv3.ImportUnitOrder(sentry, unit);
+		Assert.Equal("sentry", sentry.action);
+		bytes[49] = 1;
+		ImportCiv3.ImportUnitOrder(sentry, unit);
+		Assert.Equal("sentryEnemyOnly", sentry.action);
+		Assert.False(sentry.isAutomated);
+	}
+
+	[Theory]
 	[InlineData(0, 20, 0, 0, 0)]
 	[InlineData(20, 20, 0, 20, 13)]
 	[InlineData(5, 20, 0, 5, 0)]
@@ -168,23 +225,33 @@ public class IpadSavImportTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Theory]
-	[InlineData(0, false, false)]
-	[InlineData(4, true, false)]
-	[InlineData(32, false, true)]
-	[InlineData(36, true, true)]
-	public void UnitHistorySurvivesResumeAndOnlyAttackResetsNextTurn(byte flags, bool attacked, bool produced) {
+	[InlineData(0x00, false, false, 1)]
+		[InlineData(0x02, false, false, 1)]
+		[InlineData(0x66, true, true, 0)]
+	[InlineData(0x04, true, false, 1)]
+	[InlineData(0x20, false, true, 1)]
+	[InlineData(0x24, true, true, 1)]
+	[InlineData(0x40, false, false, 0)]
+	[InlineData(0x64, true, true, 0)]
+	[InlineData(0x80, false, false, 1)]
+	public void UnitCombatHistorySurvivesResumeAndOnlyTurnFlagsReset(byte flags, bool attacked, bool produced, int shots) {
 		var source = new QueryCiv3.Sav.UNIT();
 		MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref source, 1))[48] = flags;
 		var save = fixture.saveGame.Clone();
 		var target = save.Units.First(u => u.owner == save.Players.First(p => p.human).id);
 		ImportCiv3.ImportCombatHistory(target, source);
-		var data = save.Clone().ToGameData(fixture.behaviors);
+		var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(save, IosSaveJson.Options);
+		var data = System.Text.Json.JsonSerializer.Deserialize<SaveGame>(bytes, IosSaveJson.Options).ToGameData(fixture.behaviors);
 		var unit = data.players.Single(p => p.isHuman).units.Single(u => u.id == target.id);
 		Assert.Equal(attacked, unit.hasAttackedThisTurn);
+		Assert.Equal((flags & 2) != 0, unit.wonWithoutPromotion);
 		Assert.Equal(!attacked || unit.unitType.blitz, unit.CanAttackThisTurn());
+		Assert.Equal(shots, unit.defensiveBombardsRemaining);
 		Assert.Equal(produced, unit.hasProducedLeader);
 		unit.OnBeginTurn();
+		Assert.False(unit.wonWithoutPromotion);
 		Assert.True(unit.CanAttackThisTurn());
+		Assert.Equal(1, unit.defensiveBombardsRemaining);
 		Assert.Equal(produced, unit.hasProducedLeader);
 	}
 

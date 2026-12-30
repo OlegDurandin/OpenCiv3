@@ -127,13 +127,14 @@ public class PillageTest : IClassFixture<SaveGameFixture> {
 
 	[Fact]
 	public void LoadedSoldiersAreNeverSeparateBombardmentTargets() {
-		var ship = Spawn(enemy, "Galley", square);
-		var passenger = Spawn(enemy, "Infantry", square);
+		var sea = gameData.map.tiles.First(t => t.IsWater() && !t.unitsOnTile.Any());
+		var ship = Spawn(enemy, "Galley", sea);
+		var passenger = Spawn(enemy, "Infantry", sea);
 		passenger.loadedOnUnitId = ship.id;
 		var gun = Spawn(human, "Catapult", square.neighbors.Values.First());
-		Assert.Same(ship, square.FindTopDefenderForBombard(gun));
+		Assert.Same(ship, sea.FindTopDefenderForBombard(gun));
 		ship.hitPointsRemaining = 1;
-		Assert.Same(MapUnit.NONE, square.FindTopDefenderForBombard(gun));
+		Assert.Same(MapUnit.NONE, sea.FindTopDefenderForBombard(gun));
 	}
 
 	[Fact]

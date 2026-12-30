@@ -355,6 +355,40 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 	}
 
 	[Fact]
+	public void ConquestsCheckpointContinuesTheSavedGameplayStream() {
+		var save = fixture.saveGame.Clone();
+		save.Seed = 510823633;
+		save.UseCiv3Random = true;
+		save.RandomState = unchecked((uint)-2063954779);
+		var imported = save.ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(imported);
+		var random = C7GameData.GameData.rng;
+		Assert.Equal(8742 / 32768.0, random.NextDouble());
+		Assert.Equal(26, random.Next(100));
+		var checkpoint = SaveGame.FromGameData(imported);
+		Assert.Equal(564463659UL, checkpoint.RandomState);
+		var loaded = checkpoint.Clone().ToGameData(fixture.behaviors);
+		Assert.Equal(save.Seed, loaded.seed);
+		Assert.Equal(22531 / 32768.0, C7GameData.GameData.rng.NextDouble());
+		Assert.Equal(31, C7GameData.GameData.rng.Next(100));
+		Assert.Equal(8113 / 32768f, C7GameData.GameData.rng.NextSingle());
+	}
+
+	// Consecutive original autosaves, turns 26 through 30. These counts
+	// describe the original game's draws, not how many orders our AI issues.
+	[Theory]
+	[InlineData(-2063954779, 166, 658678119)]
+	[InlineData(658678119, 176, -643801161)]
+	[InlineData(-643801161, 209, 720949140)]
+	[InlineData(720949140, 189, -460087231)]
+	public void ConquestsRollsReachTheNextSavedState(int before, int draws, int after) {
+		var random = new GameRandom(unchecked((uint)before), conquests: true);
+		for (int i = 0; i < draws; i++)
+			random.NextDouble();
+		Assert.Equal((ulong)unchecked((uint)after), random.State);
+	}
+
+	[Fact]
 	public void OldSavesWithoutRandomStateStartFromTheMapSeed() {
 		SaveGame old = fixture.saveGame.Clone();
 		Assert.Null(old.RandomState);

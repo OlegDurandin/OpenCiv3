@@ -413,6 +413,24 @@ public class CodexTest {
 	}
 
 	[SkippableFact]
+	public void InstalledCivilopediaResolvesLocalizedEntriesAndLinks() {
+		Skip.If(Civ3TestData.ShouldSkipCiv3DependentTests(), "No Civ3 install found.");
+		var codex = new Codex(Path.Combine(Civ3Location.GetCiv3Path(), "Conquests", "Text", "Civilopedia.txt"));
+		Assert.True(codex.Entries.Count > 400, $"parsed {codex.Entries.Count} entries");
+		Assert.DoesNotContain(codex.Entries.Keys, key => key != key.Trim());
+		var concept = codex.GetEntry("GCON_Enslavement");
+		Assert.False(string.IsNullOrWhiteSpace(concept.DisplayName));
+		var tech = codex.GetEntry("TECH_Advanced_Flight");
+		Assert.Contains("](key:PRTO_Worker)", tech.Body);
+		Assert.DoesNotContain("$LINK", tech.Body);
+		Assert.NotNull(codex.GetEntry("PRTO_Worker"));
+		Assert.NotNull(codex.GetEntry("GCON_Hotkeys_Units"));
+		Assert.NotNull(codex.GetEntry("RACE_AMERICAN"));
+		if (concept.DisplayName == "Порабощение")
+			Assert.Contains("[работники](key:PRTO_Worker)", tech.Body);
+	}
+
+	[SkippableFact]
 	public void TestParseRealCivilopediaFile() {
 		Skip.If(Civ3TestData.ShouldSkipCiv3DependentTests(), "No Civ3 install found.");
 		Skip.If(!Civ3TestData.IsEnglishEdition(), "Checks the English Civilopedia.");

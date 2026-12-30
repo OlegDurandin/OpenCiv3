@@ -89,6 +89,24 @@ namespace C7GameData {
 		// to 2 (aggressive), as in the editor's "aggression level".
 		public int aggression = 0;
 
+		// FLAV rows for each possible item flavor, restricted to the
+		// columns selected by this civilization. Unflavored civs need none.
+		public int[][] flavorPreferences;
+
+		internal int FlavorAffinity(int flavors) {
+			if (flavors == 0 || flavorPreferences == null) return 50;
+			int sum = 0, pairs = 0;
+			for (int i = 0; i < flavorPreferences.Length; i++) {
+				if ((flavors & (1 << i)) == 0) continue;
+				foreach (int rating in flavorPreferences[i]) {
+					if (rating >= 100) return 100;
+					sum += rating;
+					pairs++;
+				}
+			}
+			return pairs > 0 ? sum / pairs : 50;
+		}
+
 		// The names of the governments the AI leading this civilization likes
 		// and dislikes, if any.
 		public string favoriteGovernment;

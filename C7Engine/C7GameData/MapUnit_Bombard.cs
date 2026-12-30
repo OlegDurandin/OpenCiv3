@@ -94,8 +94,6 @@ namespace C7GameData {
 
 		public async Task Bombard(Tile tile, bool precision = false) {
 			if (unitType.nuclearWeapon) {
-				if (!CanNukeTile(tile))
-					return;
 				await NuclearStrike.Launch(EngineStorage.gameData, this, tile, GameData.rng);
 				return;
 			}
@@ -126,14 +124,31 @@ namespace C7GameData {
 
 			facingDirection = location.DirectionTo(tile);
 
-			if (precision && hasForeignCity)
-				await BombardCity(tile, precision: true);
+			if (precision && hasForeignCity) {
+				await BombardCity(tile, targetBuilding: tile.cityAtTile.BombardableBuildings().Any());
+				// Precision bombing can make a second pass, without another
+				// interception, and re-evaluates the remaining targets.
+				if (GameData.rng.Next(32) == 0 && tile.HasCity())
+					await BombardCity(tile, targetBuilding: tile.cityAtTile.BombardableBuildings().Any(), secondPass: true);
+			}
 			else if (hasForeignCity && BombardFortification(tile.cityAtTile) is CityBuilding fort)
 				await BombardCity(tile, fortification: fort);
+			else if (hasForeignCity) {
+				// An ordinary air raid may hit residents (0) or buildings
+				// (1) before considering the garrison. Larger stacks add
+				// more unit outcomes. Without a defender, reroll between 0/1.
+				int choice = 2;
+				if (IsAirUnit()) {
+					int count = tile.BombardTargets(this).Count(u => u.IsAirUnit() || u.CombatHitPoints() > 1);
+					choice = GameData.rng.Next(count > 8 ? 6 : count > 4 ? 5 : 4);
+				}
+				if (choice >= 2 && hasTargetUnit)
+					await BombardUnits(tile, target);
+				else
+					await BombardCity(tile, targetBuilding: (choice >= 2 ? GameData.rng.Next(2) : choice) == 1);
+			}
 			else if (hasTargetUnit)
 				await BombardUnits(tile, target);
-			else if (hasForeignCity)
-				await BombardCity(tile);
 			else
 				await BombardTileImprovements(tile);
 
@@ -157,38 +172,41 @@ namespace C7GameData {
 				.MaxBy(cb => FortificationDefense(cb.building));
 		}
 
-		private async Task BombardUnits(Tile tile, MapUnit target) {
-			// TODO: Make configurable
+		internal bool CanKillByBombardment(MapUnit target) => target.IsAirUnit()
+			|| (target.IsWaterUnit() ? unitType.isSeaBombardmentLethal : unitType.isLandBombardmentLethal);
 
+		private async Task BombardUnits(Tile tile, MapUnit target) {
 			movementPoints.onUnitMove(1);
 			await animateAsync(AnimatedAction.ATTACK1);
 
 			double bombardStrength  = StrengthVersus(target, CombatRole.Bombard, facingDirection);
 			// An army is hit through the member that would fight for it.
 			double defenderStrength = target.Combatant(this, CombatRole.BombardDefense).StrengthVersus(this, CombatRole.BombardDefense, facingDirection);
-			double attackerOdds = bombardStrength / (bombardStrength + defenderStrength);
+			double attackerOdds = RoundWinChance(bombardStrength, defenderStrength, tile.HasCity() && target.IsWaterUnit());
 			if (Double.IsNaN(attackerOdds))
 				return;
 
-			bool lethal = tile.IsLand() ? unitType.isLandBombardmentLethal : unitType.isSeaBombardmentLethal;
+			bool lethal = CanKillByBombardment(target);
 			int damageLimit = target.CombatHitPoints() - (lethal ? 0 : 1);
 			int hitCount = 0;
 			for (int shot = 0; shot < unitType.rateOfFire && hitCount < damageLimit; ++shot) {
-				if (GameData.rng.NextDouble() < attackerOdds)
+				if (RollHit(attackerOdds))
 					hitCount++;
 			}
 
 			if (hitCount > 0) {
 				for (int i = 0; i < hitCount; ++i) {
 					target.TakeHit(this, CombatRole.BombardDefense);
-					await tile.AnimateAsync(this.hitList[GameData.rng.Next(0, hitList.Count)]);
+					await tile.AnimateAsync(hitList[Random.Shared.Next(hitList.Count)]);
 				}
 
 			} else
 				await tile.AnimateAsync(tile.IsWater() ? AnimatedEffect.WaterMiss : AnimatedEffect.Miss);
 
-			if (hitCount > 0 && target.CombatHitPoints() == 1)
+			if (hitCount > 0 && target.CombatHitPoints() == 1) {
 				WarWeariness.OnLoss(target.owner, owner);
+				Attitude.RecordWarDamage(target.owner, owner, 1);
+			}
 
 			if (target.CombatHitPoints() <= 0) {
 				RollToPromote(target);
@@ -200,26 +218,37 @@ namespace C7GameData {
 			TriggerPopUp(hitCount, tile, Translation.Tr(IsAirUnit() ? "Bombing run successful! Enemy units injured." : "Artillery bombardment successful! Enemy units injured."));
 		}
 
-		private async Task BombardCity(Tile tile, bool precision = false, CityBuilding fortification = null) {
-			City city = tile.cityAtTile;
-			Rules rules = EngineStorage.gameData.rules;
-			CityBuilding building = fortification;
-			bool canHitPopulation = !precision && city.residents.Count > 1;
-			// Retain the equal split when both kinds of target are available.
-			if (building == null && (!canHitPopulation || GameData.rng.NextDouble() < 0.5)) {
-				var candidates = city.BombardableBuildings().ToList();
-				if (candidates.Count > 0)
-					building = candidates[GameData.rng.Next(candidates.Count)];
-			}
+		// Static targets use raw bombard strength and integer defense
+		// after terrain and city modifiers, without river or radar.
+		internal double StaticBombardChance(Tile tile, int baseDefense) {
+			double modifier = tile.overlayTerrainType.defenseBonus.amount;
+			if (tile.HasCity())
+				modifier += tile.cityAtTile.GetDefenseBonuses().Sum(b => b.amount);
+			else
+				modifier += tile.overlays.GetDefenseBonuses().Sum(b => b.amount);
+			long percent = Math.Max(0, 100 + (long)Math.Round(modifier * 100));
+			return RoundWinChance(unitType.bombard, baseDefense * percent / 100);
+		}
 
+		private async Task BombardCity(Tile tile, bool targetBuilding = false, CityBuilding fortification = null,
+				bool secondPass = false) {
+			City city = tile.cityAtTile;
+			GameData game = EngineStorage.gameData;
 			int defense = fortification != null ? FortificationDefense(fortification.building)
-				: building != null ? rules.BuildingDefensiveBonus : rules.CitizenDefensiveBonus;
-			double strength = StrengthVersus(null, CombatRole.Bombard, facingDirection);
-			// A mission without a valid target still uses the attack.
-			double odds = strength > 0 && (building != null || canHitPopulation)
-				? strength / (strength + defense) : 0;
+				: targetBuilding ? game.rules.BuildingDefensiveBonus : game.rules.CitizenDefensiveBonus;
+			bool canHit = fortification != null || targetBuilding || city.residents.Count > 1;
+			double odds = canHit ? StaticBombardChance(tile, defense) : 0;
 			string message = null;
 			await RunAnimatedBombard(tile, odds, () => {
+				CityBuilding building = fortification;
+				if (targetBuilding) {
+					// Start at a random ruleset index and wrap to the first
+					// destructible building actually present in the city.
+					int start = GameData.rng.Next(game.Buildings.Count);
+					building = city.BombardableBuildings().MinBy(cb =>
+						(game.Buildings.IndexOf(cb.building) - start + game.Buildings.Count) % game.Buildings.Count);
+					if (building == null) return;
+				}
 				if (building != null) {
 					city.RemoveBuilding(building);
 					message = Translation.TrFormat("The {0} of {1} has been destroyed!", Translation.Tr(building.building.name), city.name);
@@ -227,29 +256,18 @@ namespace C7GameData {
 					city.RemoveRandomCitizen();
 					message = Translation.TrFormat("Some of {0}'s citizens have been killed!", city.name);
 				}
-			});
+				Attitude.RecordWarDamage(city.owner, owner, 1);
+			}, secondPass);
 			TriggerPopUp(message == null ? 0 : 1, tile, message);
 		}
 
 		private async Task BombardTileImprovements(Tile tile) {
-			// Anecdotal: "arty seems to wipe out improvement on 75% or more of the shots"
-			// ==> Artillery.bombard : 12 --> TileImprovement.Defense : 3
-			// TODO: Make configurable
-
-			const int tileImprovementDefence = 3;
-
 			var hitCount = 0;
-
 			var improvement = PillageTarget(tile);
 			if (improvement == null) return;
 
-			// Anecdotal, just by observing the game; I think rate of fire doesn't apply to improvements
-			double bombardStrength  = StrengthVersus(null, CombatRole.Bombard, facingDirection);
-			double defenderStrength = tileImprovementDefence;
-			double attackerOdds = bombardStrength / (bombardStrength + defenderStrength);
-			if (Double.IsNaN(attackerOdds))
-				return;
-
+			// Conquests 0x4a24f0 uses a fixed base defense for improvements.
+			double attackerOdds = StaticBombardChance(tile, 16);
 			await RunAnimatedBombard(tile, attackerOdds, () => {
 				hitCount += 1;
 				// Conquests strips rail first. The next hit takes out road
@@ -267,14 +285,16 @@ namespace C7GameData {
 			TriggerPopUp(hitCount, tile, Translation.TrFormat(IsAirUnit() ? "Bombing run successful! Destroyed {0}." : "Artillery bombardment successful! Destroyed {0}.", Translation.Tr(improvement?.key)));
 		}
 
-		private async Task RunAnimatedBombard(Tile tile, double attackerOdds, Action callback) {
+		private async Task RunAnimatedBombard(Tile tile, double attackerOdds, Action callback, bool secondPass = false) {
 			await animateAsync(AnimatedAction.ATTACK1);
-			movementPoints.onUnitMove(1);
-			if (GameData.rng.NextDouble() < attackerOdds) {
-				await tile.AnimateAsync(this.hitList[GameData.rng.Next(0, hitList.Count)]);
+			if (!secondPass) movementPoints.onUnitMove(1);
+			for (int shot = 0; shot < unitType.rateOfFire && attackerOdds > 0; shot++) {
+				if (!RollHit(attackerOdds)) continue;
+				await tile.AnimateAsync(hitList[Random.Shared.Next(hitList.Count)]);
 				callback();
-			} else
-				await tile.AnimateAsync(tile.IsWater() ? AnimatedEffect.WaterMiss : AnimatedEffect.Miss);
+				return;
+			}
+			await tile.AnimateAsync(tile.IsWater() ? AnimatedEffect.WaterMiss : AnimatedEffect.Miss);
 		}
 
 		private void TriggerPopUp(int hitCount, Tile tile, string successMessage) {

@@ -8,15 +8,8 @@ namespace C7GameData;
 // How an AI leader feels about another civilization, shown in the diplomacy
 // screen and weighed when it talks peace.
 //
-// Civ3 adds up points for and against the other civilization; the point
-// values here are the ones measured in PTW's debug mode (by Bamspeedy on
-// CivFanatics). More points make the AI colder:
-//
-//   -11 or less  Gracious
-//   -10 to -1    Polite
-//   0            Cautious
-//   1 to 10      Annoyed
-//   11 or more   Furious
+// Positive scores mean hostility. Conquests scales the outer bands
+// with the map dimensions.
 public static class Attitude {
 	public enum Band {
 		Gracious,
@@ -29,25 +22,26 @@ public static class Attitude {
 	// How long a trade keeps the AI warmer.
 	public const int RecentTradeTurns = 20;
 
-	// The aggression modifier by difficulty and aggression level (-2..2).
-	private static readonly int[] EasyAggression = [-1, -1, 0, 1, 2];     // Chieftain, Warlord
-	private static readonly int[] MediumAggression = [-1, 0, 1, 2, 3];    // Regent, Monarch
-	private static readonly int[] HardAggression = [0, 1, 2, 3, 3];       // Emperor and up
-
-	public static Band BandFor(int points) {
-		if (points <= -11) return Band.Gracious;
+	public static Band BandFor(int points, int limit = 10) {
+		if (points < -limit) return Band.Gracious;
 		if (points < 0) return Band.Polite;
 		if (points == 0) return Band.Cautious;
-		if (points <= 10) return Band.Annoyed;
+		if (points <= limit) return Band.Annoyed;
 		return Band.Furious;
 	}
 
 	public static Band Of(Player ai, Player other, GameData gameData) {
-		return BandFor(Points(ai, other, gameData));
+		return BandFor(Points(ai, other, gameData), MapScale(gameData) / 10);
+	}
+
+	private static int MapScale(GameData game) {
+		var map = game.map;
+		return map is { numTilesWide: > 0, numTilesTall: > 0 }
+			? (map.numTilesWide + map.numTilesTall) / 2 : 100;
 	}
 
 	public static int Points(Player ai, Player other, GameData gameData) {
-		int points = AggressionModifier(ai, gameData);
+		long points = AggressionModifier(ai, gameData);
 
 		CultureGroup ourGroup = ai.civilization?.cultureGroup;
 		CultureGroup theirGroup = other.civilization?.cultureGroup;
@@ -59,9 +53,9 @@ public static class Attitude {
 
 		int ourCulture = CultureFlip.TotalCulture(ai);
 		int theirCulture = CultureFlip.TotalCulture(other);
-		if (theirCulture > ourCulture) {
+		if (theirCulture > 2L * ourCulture) {
 			points -= 1;
-		} else if (ourCulture > theirCulture) {
+		} else if (theirCulture < ourCulture / 2) {
 			points += 1;
 		}
 
@@ -80,21 +74,22 @@ public static class Attitude {
 			if (relationship.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MutualProtectionPact)) {
 				points -= 10;
 			}
-			if (relationship.multiTurnDeals.Any(d => d.dealSubType == DealSubType.MilitaryAlliance)) {
-				points -= 2;
-			}
-			if (Treaties.HasEmbassy(other, ai)) {
-				points -= 2;
-			}
-			if (HaveCommonEnemy(ai, other, gameData)) {
-				points -= 3;
-			}
-			if (Treaties.HasEmbargoAgainst(other, ai)) {
-				points += 10;
+			points -= 2 * relationship.multiTurnDeals.Count(d => d.dealSubType == DealSubType.MilitaryAlliance);
+			bool war = relationship.AtWar();
+			if (war) points += 5;
+			if (Treaties.HasEmbassy(other, ai)) points += war ? 1 : -2;
+			if (Treaties.HasEmbargoAgainst(other, ai)) points += war ? 2 : 10;
+			foreach (Player enemy in gameData.players) {
+				if (enemy == ai || enemy == other || enemy.isBarbarians || enemy.defeated || !enemy.isIncludedInGame
+						|| !PlayerRelationship.TryGetRelationship(ai, enemy, out var ours) || !ours.AtWar()) continue;
+				if (PlayerRelationship.TryGetRelationship(other, enemy, out var theirs) && theirs.AtWar())
+					points -= 3;
+				else if (Treaties.HasEmbargoAgainst(other, enemy))
+					points -= 2;
 			}
 			points -= Math.Min(relationship.giftGold / 10, 10);
 			points += relationship.attitudeMemory;
-			points += relationship.warGrievance;
+			points += Math.Min(10, relationship.warDamage) + Math.Min(10, relationship.warGrievance);
 			points += Math.Min(relationship.warDeclarationsWitnessed, 2);
 		}
 
@@ -106,25 +101,31 @@ public static class Attitude {
 			points += 16;
 		}
 
-		return points;
+		if (points < 0) {
+			if (relationship?.AtWar() == true) return 0;
+			// Use the last completed turn, as in PeaceTalks. Before the
+			// first ranking there is no recorded advantage.
+			if (gameData.history != null && gameData.history.TryGetValue(ai.id.ToString(), out var own)
+					&& gameData.history.TryGetValue(other.id.ToString(), out var rival)
+					&& own.Count > 0 && rival.Count > 0 && rival[^1].Power > own[^1].Power)
+				points /= 2;
+		}
+		int bound = MapScale(gameData);
+		return (int)Math.Clamp(points, -bound, bound);
 	}
 
-	private static bool HaveCommonEnemy(Player a, Player b, GameData gameData) {
-		return gameData.players.Any(x => x != a && x != b && !x.isBarbarians && !x.defeated
-			&& PlayerRelationship.TryGetRelationship(a, x, out PlayerRelationship ax) && ax.AtWar()
-			&& PlayerRelationship.TryGetRelationship(b, x, out PlayerRelationship bx) && bx.AtWar());
-	}
-
-	private static int AggressionModifier(Player ai, GameData gameData) {
-		int level = Math.Clamp(ai.civilization?.aggression ?? 0, -2, 2) + 2;
-		int difficulty = gameData.difficulties.FindIndex(d => d.Name == gameData.gameDifficulty?.Name);
-		if (difficulty < 0 || difficulty <= 1) {
-			return EasyAggression[level];
-		}
-		if (difficulty <= 3) {
-			return MediumAggression[level];
-		}
-		return HardAggression[level];
+	// Conquests 0x53a130. Apply the scenario difficulty correction
+	// before clamping. The end stops override every personality.
+	internal static int AggressionModifier(Player ai, GameData game) {
+		int personality = ai.civilization?.aggression ?? 0;
+		int difficulty = game.DifficultyIndex;
+		int adjustment = difficulty < 0 ? 0 : difficulty / 2 - game.difficulties.Count / 6;
+		int setting = ai.isHuman ? 0 : game.aggressionOffset;
+		return setting switch {
+			<= -2 => -2,
+			>= 2 => 2,
+			_ => Math.Clamp(personality + adjustment + setting, -2, 2)
+		};
 	}
 
 	private static int GovernmentModifier(Player ai, Player other) {
@@ -134,24 +135,20 @@ public static class Attitude {
 			return 0;
 		}
 
-		int points = 0;
-		if (theirs == ours) {
-			points -= theirs == ai.civilization?.favoriteGovernment ? 5 : 1;
-		}
-		if (theirs == ai.civilization?.shunnedGovernment) {
-			points += 4;
-		}
-		return points;
+		if (theirs == ours)
+			return theirs == ai.civilization?.favoriteGovernment ? -5 : 0;
+		return theirs == ai.civilization?.shunnedGovernment ? 5 : 1;
 	}
 
-	// The aggressor's victim remembers each declaration, more for repeats;
+	// The victim remembers each declaration at the same cost, while
 	// everyone else who knows the aggressor holds the first two against it.
 	// Each agreement the war breaks costs more still, with everyone. A war
 	// forced by a defensive pact costs only the victim's memory.
 	internal static void OnWarDeclared(Player aggressor, Player defender, Treaties.WarBreaches breaches, bool honoringTreaty, IEnumerable<Player> players) {
 		if (PlayerRelationship.TryGetRelationship(defender, aggressor, out PlayerRelationship victim)) {
-			victim.attitudeMemory += 4 * Math.Min(victim.warDeclarationCount, 3);
+			victim.attitudeMemory += 4;
 			victim.attitudeMemory += breaches.VictimPenalty;
+			if (!honoringTreaty) victim.brokenAllianceCount += breaches.Alliances;
 		}
 		if (honoringTreaty) {
 			return;
@@ -171,6 +168,8 @@ public static class Attitude {
 	// A separate peace that breaks a military alliance, or an agreement
 	// cancelled before its term is up.
 	public static void OnAgreementBroken(Player traitor, Player ally, DealSubType type, IEnumerable<Player> players) {
+		if (type == DealSubType.MilitaryAlliance && PlayerRelationship.TryGetRelationship(ally, traitor, out var report))
+			report.brokenAllianceCount++;
 		var breach = new Treaties.WarBreaches(1, type == DealSubType.MilitaryAlliance ? 1 : 0, false);
 		foreach (Player witness in players) {
 			if (witness != traitor && PlayerRelationship.TryGetRelationship(witness, traitor, out PlayerRelationship seen)) {
@@ -179,17 +178,27 @@ public static class Attitude {
 		}
 	}
 
-	public static void OnUnitKilled(Player loser, Player winner) {
+	internal static void RecordWarDamage(Player loser, Player winner, int damage) {
+		if (PlayerRelationship.TryGetRelationship(loser, winner, out var relationship) && relationship.AtWar())
+			RecordWarDamage(relationship, damage);
+	}
+
+	private static void RecordWarDamage(PlayerRelationship relationship, int damage) {
+		relationship.warDamage += damage;
+		relationship.warGrievance += damage;
+	}
+
+	public static void OnUnitKilled(Player loser, Player winner, bool nuclear = false) {
 		if (PlayerRelationship.TryGetRelationship(loser, winner, out PlayerRelationship relationship) && relationship.AtWar()) {
+			// Nuclear strikes are counted once per affected civilization.
+			if (!nuclear) RecordWarDamage(relationship, 1);
 			relationship.unitsLostThisWar++;
-			relationship.warGrievance++;
 		}
 	}
 
 	public static void OnCityCaptured(Player loser, Player winner) {
 		if (PlayerRelationship.TryGetRelationship(loser, winner, out PlayerRelationship relationship)) {
 			relationship.citiesLostThisWar++;
-			relationship.warGrievance += 3;
 		}
 	}
 
@@ -235,7 +244,7 @@ public static class Attitude {
 	private static void OnGift(GameData gameData, Player receiver, Player giver, TradeOffer gift) {
 		if (PlayerRelationship.TryGetRelationship(receiver, giver, out PlayerRelationship relationship)) {
 			// Resource deliveries are already counted for the duration of the deal.
-			int value = gift.GoldAndTechValueFor(gameData, receiver);
+			int value = gift.GoldAndTechValueFor(gameData, receiver, Trade.DealDuration(gameData));
 			relationship.giftGold = (int)Math.Min(int.MaxValue, (long)relationship.giftGold + value);
 		}
 	}
@@ -244,6 +253,7 @@ public static class Attitude {
 	// turn once it is over.
 	public static void DoTurn(Player player) {
 		foreach (PlayerRelationship relationship in player.playerRelationships.Values) {
+			relationship.importedWarTargets = null;
 			relationship.giftGold = Math.Max(0, relationship.giftGold - 10);
 			if (!relationship.AtWar()) {
 				relationship.warGrievance = Math.Max(0, relationship.warGrievance - 1);

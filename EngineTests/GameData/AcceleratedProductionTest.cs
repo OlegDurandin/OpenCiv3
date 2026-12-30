@@ -69,7 +69,7 @@ public class AcceleratedProductionTest {
 		var tech = new Tech { id = ID.FromString("tech-1"), Cost = 4 };
 		player.SetCurrentlyResearchedTech(tech.id);
 		player.beakers = 8;
-		int cost = 48;
+		int cost = 60;
 		Assert.Equal(cost - 8, game.TechCostFor(tech, player));
 		Assert.Equal((cost - 8) / 4, player.EstimateTurnsToResearch(game, tech, 4));
 		Assert.Equal(4, player.EstimateTurnsToResearch(game, tech, 1000));
@@ -100,7 +100,33 @@ public class AcceleratedProductionTest {
 			if (i != 4) rival.knownTechs.Add(tech.id);
 		}
 		// Four living nations, one known source. Floor(40 * 6/7) = 34.
-		Assert.Equal(81, game.TechCostFor(tech, player));
+		Assert.Equal(102, game.TechCostFor(tech, player));
+	}
+
+	[Theory]
+	[InlineData(20, false, 96, 96)]
+	[InlineData(12, true, 48, 57)]
+	[InlineData(10, false, 96, 96)]
+	[InlineData(9, false, 106, 96)]
+	[InlineData(7, true, 68, 41)]
+	[InlineData(4, false, 240, 96)]
+	public void GameLevelAndAccelerationScaleResearchBeforeDiscounts(int difficulty, bool fast, int human, int ai) {
+		var (game, player) = Setup(fast);
+		game.gameDifficulty.AiCostFactor = difficulty;
+		var tech = new Tech { id = ID.FromString("tech-1"), Cost = 4 };
+		Assert.Equal(human, game.TechCostFor(tech, player));
+		player.isHuman = false;
+		Assert.Equal(ai, game.TechCostFor(tech, player));
+	}
+
+	[Fact]
+	public void FutureTechnologyDoesNotGetTheContactDiscount() {
+		var (game, player) = Setup(false);
+		var rival = new Player { id = ID.FromString("player-2"), civilization = new Civilization("Rival"), futureTechs = 4 };
+		game.players.Add(rival);
+		player.playerRelationships[rival.id] = new PlayerRelationship();
+		var future = new Tech { id = Rules.FutureTechId, Cost = 4 };
+		Assert.Equal(120, game.TechCostFor(future, player));
 	}
 
 	[Fact]
@@ -111,12 +137,12 @@ public class AcceleratedProductionTest {
 		game.techs.Add(current);
 		player.SetCurrentlyResearchedTech(current.id);
 		player.turnsResearched = 3;
-		player.beakers = 10;
+		player.beakers = 20;
 		Assert.Equal(1, player.EstimateTurnsToResearch(game, current, 100));
 		Assert.Equal(4, player.EstimateTurnsToResearch(game, next, 100));
 		Assert.Equal(50, player.EstimateTurnsToResearch(game, next, 1));
 		player.DoPerTurnScienceUpdates(game, 0);
 		Assert.Equal(3, player.turnsResearched);
-		Assert.Equal(10, player.beakers);
+		Assert.Equal(20, player.beakers);
 	}
 }

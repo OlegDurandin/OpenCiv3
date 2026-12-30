@@ -45,6 +45,20 @@ namespace C7Engine.Pathing {
 		private Dictionary<Player, Dictionary<Resource, int>> exports = new();
 
 		private readonly HashSet<Player> maritimeTraders = new();
+		private Dictionary<Resource, int> deposits;
+
+		// Reuse the count until the network is invalidated (including
+		// depletion or discovery of a resource on the map).
+		internal int Deposits(GameMap map, Resource resource) {
+			if (deposits == null) {
+				deposits = new();
+				foreach (var tile in map.tiles) {
+					if (tile.Resource is { Category: ResourceCategory.STRATEGIC or ResourceCategory.LUXURY } r)
+						deposits[r] = deposits.GetValueOrDefault(r) + 1;
+				}
+			}
+			return deposits.GetValueOrDefault(resource);
+		}
 
 		// Called after insertion or removal. Only the first hostile ship to
 		// arrive or the last to leave can change a trader's access to a tile.
@@ -62,9 +76,26 @@ namespace C7Engine.Pathing {
 
 		internal readonly List<(Player player, Player partner, MultiTurnDeal shipment)> Interrupted = new();
 
+		// In turn-zero Conquests snapshots, the first loss calculation
+		// agrees with water in unit sight. Actual supplies already use the
+		// explored map. Discard this distinction on the first route refresh.
+		private readonly HashSet<City> openingIsolation = new();
+		internal bool UsesOpeningWaters { get; private set; }
+
+		internal bool ConnectedForCorruption(Player player, City city) =>
+			!openingIsolation.Contains(city) && ConnectedToCapital(player, city);
+
 		public TradeNetwork(GameData gameData) {
 			foreach (Player p in gameData.players) {
-				ComputeTradeNetwork(p, gameData);
+				segments[p] = ComputeTradeNetwork(p, gameData);
+				if (gameData.turn == 0 && p.openingTradeWaters != null) {
+					UsesOpeningWaters = true;
+					if (maritimeTraders.Contains(p) && CapitalOf(p) is City capital) {
+						var opening = ComputeTradeNetwork(p, gameData, p.openingTradeWaters);
+						foreach (var city in p.cities)
+							if (opening[city] != opening[capital]) openingIsolation.Add(city);
+					}
+				}
 				imports[p] = new();
 				exports[p] = new();
 			}
@@ -180,7 +211,8 @@ namespace C7Engine.Pathing {
 			return segment != null && theirCapital != null && segment.tiles.Contains(theirCapital.location);
 		}
 
-		private void ComputeTradeNetwork(Player player, GameData gameData) {
+		private Dictionary<City, TradeNetworkSegment> ComputeTradeNetwork(Player player, GameData gameData,
+				HashSet<Tile> waters = null) {
 			HashSet<Tile> seen = new();
 			bool overSea = gameData.techs.Any(t => t.EnablesTradeOverSea && player.knownTechs.Contains(t.id));
 			bool overOcean = gameData.techs.Any(t => t.EnablesTradeOverOcean && player.knownTechs.Contains(t.id));
@@ -192,16 +224,16 @@ namespace C7Engine.Pathing {
 			// Charted water remains usable under fog. Unexplored water cannot
 			// connect a distant port before the sea lane has been discovered.
 			bool Sailable(Tile t) {
-				if (!t.IsWater() || !player.tileKnowledge.isTileKnown(t) || !Open(t) || t.unitsOnTile.Any(u => u.IsWaterUnit() && Hostile(u.owner))) {
+				if (!t.IsWater() || (waters != null && !waters.Contains(t)) || !player.tileKnowledge.isTileKnown(t) || !Open(t) || t.unitsOnTile.Any(u => u.IsWaterUnit() && Hostile(u.owner))) {
 					return false;
 				}
 				return t.IsCoast() || (t.IsSea() && overSea) || (t.IsOcean() && overOcean);
 			}
 			bool IsPort(Tile t) => t.cityAtTile != null && Open(t) && HasBuildingThat(t.cityAtTile, b => b.allowsWaterTrade);
 
-			segments[player] = new();
+			var routes = new Dictionary<City, TradeNetworkSegment>();
 			foreach (City c in player.cities) {
-				if (segments[player].ContainsKey(c)) {
+				if (routes.ContainsKey(c)) {
 					continue;
 				}
 
@@ -209,7 +241,7 @@ namespace C7Engine.Pathing {
 				// segment and do a flood fill for all the routes coming from
 				// the city.
 				TradeNetworkSegment segment = new();
-				segments[player][c] = segment;
+				routes[c] = segment;
 
 				Queue<Tile> toCheck = new();
 				toCheck.Enqueue(c.location);
@@ -220,7 +252,7 @@ namespace C7Engine.Pathing {
 					segment.AddTile(x, player);
 
 					if (x.cityAtTile != null) {
-						segments[player][x.cityAtTile] = segment;
+						routes[x.cityAtTile] = segment;
 					}
 
 					if (x.IsWater()) {
@@ -258,6 +290,7 @@ namespace C7Engine.Pathing {
 					}
 				}
 			}
+			return routes;
 		}
 
 		private static bool HasBuildingThat(City city, Func<Building, bool> predicate) {

@@ -114,9 +114,7 @@ namespace C7Engine.AI.UnitAI {
 		// Only visible defenses enter the estimate. Never ask the combat
 		// resolver for a hidden interceptor or inspect buildings under fog.
 		internal static int AirRisk(Player player, Tile target) {
-			int flak = target.unitsOnTile.Where(u => u.unitType.airDefense > 0 && u.IsVisibleTo(player)
-				&& PlayerRelationship.AtWar(player, u.owner)).OrderByDescending(u => u.unitType.airDefense)
-				.Take(AirDefense.MaxAntiAircraftShots).Sum(u => u.unitType.airDefense);
+			int flak = AirDefense.AntiAircraft(target, player, visibleOnly: true).Sum(u => u.unitType.airDefense);
 			if (target.cityAtTile is City city && city.ActiveBuildings().Any(b => b.airPower > 0))
 				flak += 10;
 			return flak;

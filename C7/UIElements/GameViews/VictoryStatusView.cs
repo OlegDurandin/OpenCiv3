@@ -79,6 +79,15 @@ public partial class VictoryStatusView : Control {
 
 		AddTitleRow(Tr("To Win"), us, Tr("Top Rival"));
 
+		if (gameData.gameOver && gameData.civ3VictoryType is int code) {
+			var winners = gameData.Winners();
+			AddHeaderRow(winners.Contains(player) ? Tr("You Win!") : Tr("Game Over"));
+			string result = gameData.Civ3ResultTitle ?? $"SAV #{code}";
+			string side = winners.Count > 1 ? gameData.winner.alliance.name
+				: winners.Count == 1 ? Localization.TrName(winners[0].civilization.name) : "";
+			AddDataRow(result, "", side);
+		}
+
 		foreach (IVictory vc in gameData.victories) {
 			ProcessVictoryCondition(vc, gameData, player, rivals);
 		}

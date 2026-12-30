@@ -18,7 +18,8 @@ namespace C7GameData {
 		public int turn { get; set; }
 		public static Random rng; // TODO: Is GameData really the place for this?
 		private readonly GameRandom gameRandom;
-		internal ulong? RandomState => gameRandom.State == unchecked((ulong)seed) ? null : gameRandom.State;
+		internal bool UseCiv3Random => gameRandom.IsConquests;
+		internal ulong? RandomState => !UseCiv3Random && gameRandom.State == unchecked((ulong)seed) ? null : gameRandom.State;
 		public ID.Factory ids = new();
 		public GameMap map { get; set; }
 		public List<Player> players = new List<Player>();
@@ -58,6 +59,8 @@ namespace C7GameData {
 		public List<WorldSize> worldSizes = new();
 		public List<Difficulty> difficulties = new();
 		public Difficulty gameDifficulty = new();
+		// Offset of the five-position aggression setting from Normal.
+		public int aggressionOffset;
 
 		// JSON restores the selected difficulty separately from the list.
 		public int DifficultyIndex => difficulties.FindIndex(d => d == gameDifficulty
@@ -84,12 +87,27 @@ namespace C7GameData {
 		public int? civ3VictoryType;
 		public Player winner;
 
+		// GAME.VictoryType values are not indexes into the enabled victories.
+		// Keep the numeric code, including unknown values, in the save.
+		public string Civ3ResultTitle => civ3VictoryType switch {
+			0 => "Domination",
+			1 => "Conquest",
+			2 => "Cultural",
+			3 => "Diplomatic",
+			4 => "Space Race",
+			5 => "Time Limits",
+			6 => "Retirement",
+			7 => "Wonder",
+			8 => "Victory Points",
+			_ => null
+		};
+
 		// Everyone who won: the winner and, in a coalition game, its locked
 		// alliance.
 		public List<Player> Winners() {
-			return winner == null ? [] : Coalition.Members(this, winner);
+			// Retirement records the score leader, without awarding a victory.
+			return winner == null || civ3VictoryType == 6 ? [] : Coalition.Members(this, winner);
 		}
-		// TODO: Victory type serialization
 
 		// Read-only access to the civilizations in the ruleset, for UI that
 		// needs to browse all of them (e.g. the Codex).
@@ -125,10 +143,10 @@ namespace C7GameData {
 		// An action called after initialization of EngineStorage
 		internal Action onGameCreation;
 
-		public GameData(int customSeed = -1, ulong? randomState = null) {
+		public GameData(int customSeed = -1, ulong? randomState = null, bool useCiv3Random = false) {
 			map = new GameMap();
-			seed = customSeed == -1 ? Random.Shared.Next() : customSeed;
-			gameRandom = new GameRandom(randomState ?? unchecked((ulong)seed));
+			seed = customSeed == -1 && !useCiv3Random ? Random.Shared.Next() : customSeed;
+			gameRandom = new GameRandom(randomState ?? unchecked((ulong)seed), useCiv3Random);
 			rng = gameRandom;
 			log.Information($"Seed is {seed}");
 		}
@@ -432,6 +450,20 @@ namespace C7GameData {
 		internal void RemoveUnit(MapUnit unit) => RemoveUnit(unit, pickedUp: false);
 
 		internal void RemoveUnit(MapUnit unit, bool pickedUp) {
+			// A king aboard a sinking ship can eliminate its entire owner.
+			// Finish removing the ship and all its passengers first, or the
+			// elimination sweep will remove that same transport a second time.
+			bool kingLost = RemoveUnitAndCargo(unit, pickedUp);
+			var owner = unit.owner;
+			if (owner.defeated) return;
+			if (kingLost && Regicide.LostLastKing(this, owner))
+				Regicide.Eliminate(this, owner);
+			else
+				CheckForCivDestructionAndNotifyUi(owner, unit.location);
+		}
+
+		private bool RemoveUnitAndCargo(MapUnit unit, bool pickedUp) {
+			bool kingLost = unit.unitType.isKing;
 			if (!pickedUp && unit.unitType.isFlag && ScenarioFlags.Enabled(this))
 				scenarioTrace?.Invoke(unit.owner, $"lost/{unit.unitType.name}/{(unit.owner.defeated ? "elimination" : "unescorted")}");
 			ScenarioFlags.Drop(this, unit);
@@ -440,7 +472,7 @@ namespace C7GameData {
 			// The units it carries go down with it.
 			if (Tile.IsTileValid(unit.location) && unit.unitType.capacity > 0) {
 				foreach (MapUnit cargo in unit.location.unitsOnTile.Where(u => u.IsLoadedIn(unit)).ToList()) {
-					RemoveUnit(cargo);
+					kingLost |= RemoveUnitAndCargo(cargo, pickedUp: false);
 				}
 			}
 
@@ -472,12 +504,7 @@ namespace C7GameData {
 			// If it ends up being a problem, we could certainly look into this more.
 			owner.tileKnowledge.RecomputeActiveTiles();
 
-			if (!owner.defeated && unit.unitType.isKing && Regicide.LostLastKing(this, owner)) {
-				Regicide.Eliminate(this, owner);
-				return;
-			}
-			if (!owner.defeated)
-				CheckForCivDestructionAndNotifyUi(unit.owner, unit.location);
+			return kingLost;
 		}
 
 		internal MapUnit SpawnUnit(Player player, UnitPrototype proto, Tile tile) {
@@ -504,38 +531,36 @@ namespace C7GameData {
 		}
 
 		public int TechCostFor(Tech tech, Player player) {
-			// Cost formula from https://forums.civfanatics.com/threads/research-cost-formula-v1-29f.29485/.
-			// Research Cost = [MM * [10*COST * (1 - N/[CL*1.75])]/(CF * 10)] - progress
-			//
-			// MM = map modifier (tiny=160, small=200, standard=240, large=320, huge=400)
-			// COST = tech cost
-			// CF = difficulty factor
-			// N = number of known civs that have discovered the tech
-			// CL = civs left in game
-			//
-			// We also have the min/max turns to research of 4 and 50 (defined
-			// in the rules)
-			// TODO: See this this whole equation can be configurable
-			int knownCivsThatKnowTheTech = 0;
-			int civsLeft = 0;
-			foreach (Player p in players) {
-				if (p.isBarbarians || p.defeated)
-					continue;
-				if (player.playerRelationships.ContainsKey(p.id) && p.HasResearched(tech, player.futureTechs)) {
-					++knownCivsThatKnowTheTech;
+			int progress = player.currentlyResearchedTech == tech.id ? player.beakers : 0;
+			return Math.Max(0, FullTechCostFor(tech, player) - progress);
+		}
+
+		internal int FullTechCostFor(Tech tech, Player player) {
+			// Conquests scales the base cost before the contact discount. Both
+			// the difficulty cap and accelerated production apply at this step.
+			int normal = gameDifficulty.HumanCostFactor > 0 ? gameDifficulty.HumanCostFactor : 10;
+			int ai = gameDifficulty.AiCostFactor > 0 ? gameDifficulty.AiCostFactor : normal;
+			int scale = player.isHuman ? normal : ai;
+			if (rules?.FastProduction == true) scale /= 2;
+			scale = Math.Clamp(scale, 1, normal);
+			long adjusted = (long)tech.Cost * scale;
+
+			// Future technologies have a fixed base cost even if other leaders
+			// have already completed more iterations.
+			if (!tech.IsFutureTech) {
+				int known = 0, living = 0;
+				foreach (Player other in players) {
+					if (other.isBarbarians || other.defeated || !other.isIncludedInGame) continue;
+					++living;
+					if (other != player && player.playerRelationships.ContainsKey(other.id) && other.HasTech(tech.id))
+						++known;
 				}
-				++civsLeft;
+				int divisor = Math.Max(1, living * 7 / 4);
+				adjusted = adjusted * (divisor - known) / divisor;
 			}
 
-			int difficultyFactor = player.isHuman ? gameDifficulty.HumanCostFactor : gameDifficulty.AiCostFactor;
-			// Each bracket in the formula truncates separately.
-			int divisor = Math.Max(1, civsLeft * 7 / 4);
-			long discounted = 10L * tech.Cost * (divisor - knownCivsThatKnowTheTech) / divisor;
-			int factor = difficultyFactor > 0 ? difficultyFactor : 10;
-			int cost = (int)(map.techRate * discounted / (10L * factor));
-			if (rules?.FastProduction == true && tech.Cost > 0)
-				cost = Math.Max(1, cost / 2);
-			return Math.Max(0, cost - (player.currentlyResearchedTech == tech.id ? player.beakers : 0));
+			long cost = Math.Max(1, map.techRate * adjusted / (10L * Math.Min(ai, normal)));
+			return (int)Math.Min(cost, int.MaxValue);
 		}
 
 		public TradeNetwork GetTradeNetwork() {
@@ -551,7 +576,11 @@ namespace C7GameData {
 		}
 
 		public void InvalidateCachedTradeNetwork() {
-			if (tradeNetwork != null) TradeNetworkRevision++;
+			if (tradeNetwork != null) {
+				TradeNetworkRevision++;
+				if (tradeNetwork.UsesOpeningWaters)
+					foreach (var player in players) player.openingTradeWaters = null;
+			}
 			tradeNetwork = null;
 		}
 

@@ -183,7 +183,7 @@ namespace C7GameData {
 			return [.. result];
 		}
 
-		private static void AddUnitSight(Tile unitLocation, HashSet<Tile> result) {
+		private void AddUnitSight(Tile unitLocation, HashSet<Tile> result) {
 			// TODO: Make visibility configurable in game rules
 			// Space for current tile, 8 inner ring tiles, 16 outer ring tiles
 			result.Add(unitLocation);
@@ -193,8 +193,7 @@ namespace C7GameData {
 
 			// Units with radar can see X (2 in OG game, configurable here) tiles away, regardless of terrain.
 			// They also don't need to be the "top" unit on the tile, if they exist on the tile, they boost visibility.
-			// TODO: currently this checks for any unit on the tile with radar, not if it's the player's
-			var anyRadarUnits = unitLocation.unitsOnTile.Any(u => u.unitType.hasRadar);
+			var anyRadarUnits = unitLocation.unitsOnTile.Any(u => u.unitType.hasRadar && u.owner == _player);
 			if (anyRadarUnits) {
 				result.UnionWith(unitLocation.GetTilesWithinTileSquare(rules.RadarTileVisibility).Where(Tile.IsTileValid));
 				return;

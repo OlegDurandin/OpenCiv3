@@ -38,6 +38,9 @@ namespace C7GameData.Save {
 			NoSupport,
 			StealthAttack,
 			Enslave,
+			AIOffense,
+			AIDefense,
+			AINavalTransport,
 		}
 
 		public string name { get; set; }
@@ -52,6 +55,8 @@ namespace C7GameData.Save {
 		public int bombardRange { get; set; }
 		public int rateOfFire { get; set; }
 		public int movement { get; set; }
+		// The BIQ stores the editor's 100% as 1. Older JSON omits this field.
+		public float workerStrength { get; set; } = 1f;
 		public int capacity { get; set; }
 		public int hpBonus { get; set; }
 		public int operationalRange { get; set; }
@@ -94,6 +99,7 @@ namespace C7GameData.Save {
 			 proto.capacity, proto.hpBonus);
 
 			civilopediaEntry = proto.civilopediaEntry;
+			workerStrength = proto.workerStrength;
 			(operationalRange, airDefense) = (proto.operationalRange, proto.airDefense);
 
 			if (proto.requiredTech != null)

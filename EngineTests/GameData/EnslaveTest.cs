@@ -11,8 +11,8 @@ using Xunit;
 
 namespace EngineTests.GameData;
 
-// A victorious Privateer, Man-O-War or Javelin Thrower has one chance in
-// three to turn the loser into a unit of its own.
+// A victorious Privateer, Man-O-War or Javelin Thrower can turn the loser
+// into a unit of its own.
 public class EnslaveTest : IClassFixture<SaveGameFixture>, IDisposable {
 	private readonly SaveGameFixture fixture;
 	private readonly C7GameData.GameData game;
@@ -104,9 +104,9 @@ public class EnslaveTest : IClassFixture<SaveGameFixture>, IDisposable {
 	}
 
 	[Theory]
-	[InlineData(.33, 1)]
-	[InlineData(.34, 0)]
-	public void TheChanceIsOneInThree(double roll, int slaves) {
+	[InlineData(.32999, 1)]
+	[InlineData(.33, 0)]
+	public void EnslavementUsesThirtyThreePercent(double roll, int slaves) {
 		var (from, to) = Battlefield(sea: false);
 		MapUnit winner = Spawn(us, "Javelin Thrower", from);
 		MapUnit loser = Spawn(them, "Warrior", to);
@@ -115,6 +115,22 @@ public class EnslaveTest : IClassFixture<SaveGameFixture>, IDisposable {
 		winner.RollToEnslave(loser);
 
 		Assert.Equal(slaves, from.unitsOnTile.Count - 1);
+	}
+
+	[Theory]
+	[InlineData(9184, 32, 1)]
+	[InlineData(10879, 33, 0)]
+	public void ConquestsEnslavementUsesOneRollAtTheCutoff(int seed, int roll, int slaves) {
+		var (from, to) = Battlefield(sea: false);
+		MapUnit winner = Spawn(us, "Javelin Thrower", from);
+		MapUnit loser = Spawn(them, "Warrior", to);
+		var reference = new GameRandom((ulong)seed, true);
+		Assert.Equal(roll, reference.Next(100));
+		var stream = new GameRandom((ulong)seed, true);
+		C7GameData.GameData.rng = stream;
+		winner.RollToEnslave(loser);
+		Assert.Equal(slaves, from.unitsOnTile.Count - 1);
+		Assert.Equal(reference.State, stream.State);
 	}
 
 	[Fact]

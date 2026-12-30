@@ -186,6 +186,44 @@ public class SentryAndAutomationTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public async Task ScoutRetainsWaypointThroughIosSaveAndCanCancelAfterMoving() {
+		var scout = Spawn(human, "Scout", post);
+		scout.isAutomated = true;
+		scout.automationTarget = far;
+		scout.movementPoints.reset(1);
+		var file = System.IO.Path.GetTempFileName();
+		try {
+			SaveGame.FromGameData(gameData).Save(file, streamForIos: true);
+			var game = IosSaveJson.Read(file).ToGameData(fixture.behaviors);
+			EngineStorage.InitializeGameDataForTests(game);
+			var loaded = game.GetUnit(scout.id);
+			Assert.Same(game.map.tileAt(far.XCoordinate, far.YCoordinate), loaded.automationTarget);
+			Assert.Same(game.map.tileAt(post.XCoordinate, post.YCoordinate), loaded.location);
+			await loaded.PerformBusyAction();
+			Assert.Equal(1, loaded.location.DistanceTo(loaded.automationTarget));
+			Assert.False(loaded.movementPoints.canMove);
+			loaded.CancelStandingOrders();
+			Assert.Null(loaded.automationTarget);
+			Assert.False(loaded.isAutomated);
+			Assert.Null(new SaveUnit(loaded).automationTarget);
+		} finally {
+			System.IO.File.Delete(file);
+		}
+	}
+
+	[Fact]
+	public void InvalidAutomationCoordinatesCannotWrapToAnotherSquare() {
+		var worker = Spawn(human, "Worker", post);
+		worker.isAutomated = true;
+		var save = SaveGame.FromGameData(gameData);
+		var record = save.Units.Single(u => u.id == worker.id);
+		record.automationTarget = new TileLocation(far.XCoordinate + gameData.map.numTilesWide, far.YCoordinate);
+		Assert.Null(save.Clone().ToGameData(fixture.behaviors).GetUnit(worker.id).automationTarget);
+		record.automationTarget = new TileLocation(far.XCoordinate + 1, far.YCoordinate);
+		Assert.Null(save.Clone().ToGameData(fixture.behaviors).GetUnit(worker.id).automationTarget);
+	}
+
+	[Fact]
 	public void TheSentryIsSaved() {
 		MapUnit sentry = Spawn(human, "Warrior", post);
 		sentry.Sentry(enemyOnly: true);
@@ -194,7 +232,7 @@ public class SentryAndAutomationTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
-	public void AWorkerCleaningPollutionGoesOnAfterLoading() {
+	public async Task AWorkerCleaningPollutionGoesOnAfterLoading() {
 		CityInteractions.BuildCity(post.neighbors[TileDirection.WEST], human, "Smogville");
 		post.Pollute();
 		MapUnit worker = Spawn(human, "Worker", post);
@@ -206,20 +244,20 @@ public class SentryAndAutomationTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(MapUnit.AutomationMode.PollutionCleanup, loaded.automation);
 		Assert.Null(loaded.currentAI);
 
-		loaded.PlayAutomatedTurn();
+		await loaded.PlayAutomatedTurn();
 
 		Assert.True(loaded.isAutomated);
 		Assert.True(loaded.currentAI is WorkerAI { PollutionOnly: true });
 	}
 
 	[Fact]
-	public void AnOlderSaveOnlySaysAutomatedSoAWorkerWorks() {
+	public async Task AnOlderSaveOnlySaysAutomatedSoAWorkerWorks() {
 		CityInteractions.BuildCity(post, human, "Oldtown");
 		MapUnit worker = Spawn(human, "Worker", post.neighbors[towards]);
 		worker.isAutomated = true;
 		Assert.Equal(MapUnit.AutomationMode.None, worker.automation);
 
-		worker.PlayAutomatedTurn();
+		await worker.PlayAutomatedTurn();
 
 		Assert.True(worker.isAutomated);
 		Assert.Equal(MapUnit.AutomationMode.Worker, worker.automation);
@@ -227,12 +265,12 @@ public class SentryAndAutomationTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
-	public void AnAutomatedUnitWithNothingToDoIsHandedBack() {
+	public async Task AnAutomatedUnitWithNothingToDoIsHandedBack() {
 		MapUnit warrior = Spawn(human, "Warrior", post);
 		warrior.isAutomated = true;
 		warrior.unitType = gameData.unitPrototypes.First(p => !p.isWorker && !p.actions.Contains(UnitAction.Explore));
 
-		warrior.PlayAutomatedTurn();
+		await warrior.PlayAutomatedTurn();
 
 		Assert.False(warrior.isAutomated);
 	}

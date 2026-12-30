@@ -56,16 +56,13 @@ namespace C7Engine {
 		// government war weariness. Model it as one point per foreign laborer.
 		// Recompute on demand so peace, assimilation and defeat take effect
 		// without a second timer or a saved copy of the diplomatic state.
-		internal static int HomeCountryUnhappiness(City city, GameData gameData) {
-			int points = 0;
-			foreach (CityResident resident in city.residents) {
-				if (!resident.IsLaborer || resident.nationality == null || resident.nationality == city.owner.civilization)
-					continue;
-				Player home = HomeOf(resident, gameData);
-				if (home != null && PlayerRelationship.AtWar(city.owner, home))
-					++points;
-			}
-			return points;
+		internal static int HomeCountryUnhappiness(City city, GameData gameData) =>
+			city.residents.Count(r => r.IsLaborer && AtWarWithHome(r, city.owner, gameData));
+
+		internal static bool AtWarWithHome(CityResident resident, Player ruler, GameData gameData) {
+			if (resident.nationality == null || resident.nationality == ruler.civilization) return false;
+			Player home = HomeOf(resident, gameData);
+			return home != null && PlayerRelationship.AtWar(ruler, home);
 		}
 
 		private static int GovernmentModifier(Player ruler, Player resisters) {

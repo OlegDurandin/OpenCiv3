@@ -285,20 +285,13 @@ public partial class DealScreen : TextureRect {
 			Tr("\"We will not accept this deal.\""));
 	}
 
-	// Civ3's leaders turn a deal down more or less firmly by how far it falls
-	// short: a little, about half, or by far; and flatly what they won't do
-	// at any price.
-	private string RejectionSection(GameData gD, Player opponentPlayer, Player humanPlayer) {
-		int offered = humanOffer.GoldEquivalentFor(gD, opponentPlayer);
-		int needed = opponentOffer.GoldEquivalentFor(gD, opponentPlayer);
-		int? margin = Negotiation.RequiredMargin(gD, opponentPlayer, humanPlayer, humanOffer, opponentOffer);
-		if (!margin.HasValue) {
-			return "AITOTALREJECT";
-		}
-		needed += margin.Value;
-		double share = needed <= 0 ? 1 : (double)offered / needed;
-		return share >= 0.75 ? "AIWEAKREJECT" : share >= 0.4 ? "AINEUTRALREJECT" : "AISTRONGREJECT";
-	}
+	private string RejectionSection(GameData game, Player opponent, Player human) =>
+		Negotiation.Evaluate(game, opponent, human, humanOffer, opponentOffer) switch {
+			Negotiation.Response.WeakRejection => "AIWEAKREJECT",
+			Negotiation.Response.NeutralRejection => "AINEUTRALREJECT",
+			Negotiation.Response.StrongRejection => "AISTRONGREJECT",
+			_ => "AITOTALREJECT"
+		};
 
 	private void UpdateText() {
 		EngineStorage.ReadGameData((GameData gD) => {

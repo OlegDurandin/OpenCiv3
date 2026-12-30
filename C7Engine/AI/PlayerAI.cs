@@ -45,7 +45,7 @@ namespace C7Engine {
 				}
 			}
 			await MaybeOfferRenewals(player, gameData);
-			if (GameData.rng.Next(100) < 10) {
+			if (GameData.rng.Next(8) == 0) {
 				await MaybeDemandTribute(player, gameData);
 			}
 			if (GameData.rng.Next(100) < 10) {
@@ -59,7 +59,7 @@ namespace C7Engine {
 			if (GameData.rng.Next(100) < 20) {
 				MaybeMakeAgreementWithAIs(player, gameData);
 			}
-			CampaignAI.Review(player, gameData);
+			CampaignAI.OnTurn(player, gameData);
 			MaybeDoPriorityReevaluation(player);
 			MaybePickTechToResearch(player, gameData.techs);
 
@@ -112,7 +112,7 @@ namespace C7Engine {
 				if (!us.playerRelationships.ContainsKey(them.id) || !AtWar(us, them)) {
 					continue;
 				}
-				if (!us.WillAcceptCommunicationFrom(them, gameData.turn) || !them.WillAcceptCommunicationFrom(us, gameData.turn)) {
+				if (!PeaceTalks.MayPropose(us, them, gameData)) {
 					continue;
 				}
 
@@ -144,7 +144,7 @@ namespace C7Engine {
 			if (!PlayerRelationship.TryGetRelationship(us, human, out PlayerRelationship relationship) || !relationship.AtWar()) {
 				return null;
 			}
-			if (gameData.AreInLockedWar(us, human) || !us.WillAcceptCommunicationFrom(human, gameData.turn)) {
+			if (!PeaceTalks.MayPropose(us, human, gameData)) {
 				return null;
 			}
 			if (relationship.lastPeaceProposalTurn >= 0
@@ -370,34 +370,27 @@ namespace C7Engine {
 			}
 		}
 
-		// Demands tribute from someone weak we don't like, at most one a turn
-		// (see Tribute).
+		// At most one demand in this turn's diplomatic phase.
 		public static async Task MaybeDemandTribute(Player us, GameData gameData) {
-			foreach (Player victim in gameData.players.ToList()) {
-				TradeOffer demand = Tribute.DemandFor(us, victim, gameData);
-				if (demand == null) {
-					continue;
-				}
-				us.playerRelationships[victim.id].lastTributeDemandTurn = gameData.turn;
-				log.Information($"{us} demands tribute from {victim}: {demand}");
+			var (victim, demand) = Tribute.ChooseDemand(gameData, us);
+			if (victim == null) return;
+			var relation = us.playerRelationships[victim.id];
+			relation.lastTributeDemandTurn = gameData.turn;
+			relation.initiativeDelay = 32;
+			log.Information($"{us} demands tribute from {victim}: {demand}");
 
-				bool pays;
-				if (victim.isHuman) {
-					new MsgTributeDemand(us, victim, demand).send();
-					MsgTributeAnswer answer = await EngineStorage.WaitForMessageToEngine<MsgTributeAnswer>();
-					pays = answer.pay;
-				} else {
-					victim.playerRelationships[us.id].attitudeMemory += Tribute.DemandResentment;
-					pays = Tribute.GivesIn(victim, us, gameData);
-				}
-
-				if (pays) {
+			if (victim.isHuman) {
+				victim.playerRelationships[us.id].attitudeMemory += Tribute.DemandResentment;
+				new MsgTributeDemand(us, victim, demand).send();
+				MsgTributeAnswer answer = await EngineStorage.WaitForMessageToEngine<MsgTributeAnswer>();
+				if (answer.pay) {
 					Tribute.Pay(gameData, us, victim, demand);
-				} else {
-					Tribute.Refused(gameData, us, victim, Tribute.AttacksWhenRefused(us, victim, gameData, GameData.rng.Next(100)));
+					return;
 				}
+			} else if (Tribute.TryConcede(gameData, us, victim, demand)) {
 				return;
 			}
+			Tribute.Refused(gameData, us, victim);
 		}
 
 		// Sets up the cheapest embassy we can easily afford, one a turn.
@@ -654,6 +647,7 @@ namespace C7Engine {
 				unit.owner.tileKnowledge.aiExplorationTargets.Remove(explorer.data.destination);
 			}
 			assigned.Add(unit);
+			unit.automationTarget = null;
 			unit.currentAI = null;
 		}
 
@@ -736,6 +730,12 @@ namespace C7Engine {
 					waiting = null;
 					idle = null;
 					continue;
+				}
+
+				if (unit.automationTarget != null) {
+					waiting = null;
+					idle = null;
+					if (await unit.ContinueAutomationTarget()) continue;
 				}
 
 				// For each unit, if there's already an AI task assigned, it will attempt to complete its goal.
@@ -948,7 +948,7 @@ namespace C7Engine {
 			}
 		}
 
-		private static void AdjustSliders(Player player, int reserve, City stocking) {
+		internal static void AdjustSliders(Player player, int reserve, City stocking) {
 			const int MAX_AI_LUXURY_SLIDER = 5;
 
 			// Start with all commerce allocated to taxes.
@@ -972,6 +972,13 @@ namespace C7Engine {
 
 			DomesticAI.TrimLuxuryBudget(player, EngineStorage.gameData);
 			DomesticAI.SetResearchBudget(player, EngineStorage.gameData, reserve);
+
+			// A lower luxury rate may have turned the farmer into an
+			// entertainer. Once the final rates are known, retry the field
+			// exchange if the city is back at subsistence. Stockpile checks
+			// order, research and solvency again at those rates.
+			if (stocking != null && stocking.FoodGrowthPerTurn() == 0)
+				CityTileAssignmentAI.Stockpile(stocking, EngineStorage.gameData);
 
 			log.Information($"{player} slider values: Science: {player.scienceRate}, Luxury: {player.luxuryRate}, Tax: {player.taxRate}");
 		}

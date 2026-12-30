@@ -473,11 +473,12 @@ public static class Treaties {
 
 		// Apply the same trust check to negotiated military commitments
 		// as to AI recruitment, including offers sweetened with cash.
-		if ((offer.mutualProtection || offer.allianceAgainst != null) && !Reputation.TrustedWithCredit(other, ai))
+		if ((offer.mutualProtection || offer.allianceAgainst != null)
+				&& (!Reputation.TrustedWithCredit(other, ai) || Reputation.KnowsBrokenAlliance(ai, other, gameData)))
 			return null;
 
 		if (offer.rightOfPassage) {
-			if (hostile || other.abusedRightOfPassage) {
+			if (hostile || Reputation.KnowsPassageAbuse(ai, other, gameData)) {
 				return null;
 			}
 			price += friendly ? 0 : k / 2;

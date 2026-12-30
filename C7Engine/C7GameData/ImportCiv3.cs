@@ -10,6 +10,7 @@ using System.Reflection;
 using C7Engine;
 using static C7GameData.Tile.TileOverlays;
 using Util = QueryCiv3.Util;
+using UnitOrder = QueryCiv3.Sav.UnitOrder;
 
 /*
   This will read a Civ3 sav into C7 native format for immediate use or saving to native JSON save
@@ -41,7 +42,10 @@ namespace C7GameData {
 		private SaveGame save;
 		private BiqData biq;
 		private BiqData defaultBiq;
+		private int roadRate;
 		private SavData savData;
+		// SAV references use LEAD slots. save.Players omits empty slots.
+		private SavePlayer[] savPlayers;
 		private PediaIcons pediaIcons;
 		private readonly ID.Factory ids;
 		private Dictionary<TerraformKey, ID> terraformIdByCiv3Key = [];
@@ -60,7 +64,9 @@ namespace C7GameData {
 		/// <param name="theBiq">Source BIQ</param>
 		/// <param name="c7Save">Destination C7 in-memory structure</param>
 		private void ImportSharedBiqData() {
-			save.TerrainImprovements = SaveTerrainImprovement.Civ3Improvements().ToList();
+			roadRate = (biq.Rule ?? defaultBiq.Rule)[0].MovementAlongRoads;
+			if (roadRate <= 0) roadRate = 3;
+			save.TerrainImprovements = SaveTerrainImprovement.Civ3Improvements(roadRate).ToList();
 
 			ImportTimeScale();
 			ImportRaces();
@@ -86,15 +92,29 @@ namespace C7GameData {
 			ImportRules();
 		}
 
-		public static SaveGame ImportSav(string savePath, string defaultBicPath, Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath) {
-			ImportCiv3 importer = new ImportCiv3();
-			return importer.importSav(savePath, defaultBicPath, getPediaIconsPath, getCivilopediaTextPath);
+		// Conquests 0x440180. Fold the historical part of a directed
+		// report into memory once. Damage, gifts and nuclear flags are
+		// evaluated separately by Attitude.Points.
+		private static int ImportedAttitude(QueryCiv3.Sav.LEAD_LEAD r) {
+			long score = 4L * r.WarDeclarationCount + 4L * Math.Min(2, r.CancelledDeal)
+				+ 8L * Math.Min(2, r.BrokenAlliance) + 2L * Math.Min(2, r.PassageAbuse)
+				+ 4L * r.CaughtSpy + Math.Min(10, r.WasSneakAttacked)
+				+ 2L * r.Tribute - r.Concessions + r.Refusals - Math.Min(1, r.AttitudeBonus28)
+				- Math.Min(10, r.AttitudeBonus3C) + 16L * r.AttitudePenalty40
+				+ r.AttitudePenalty44 + r.AttitudePenalty48;
+			return (int)Math.Clamp(score, int.MinValue, int.MaxValue);
 		}
 
-		private SaveGame importSav(string savePath, string defaultBicPath, Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath) {
-			// Get save data reader
-			byte[] defaultBicBytes = Util.ReadFile(defaultBicPath);
-			savData = new SavData(Util.ReadFile(savePath), defaultBicBytes);
+		public static SaveGame ImportSav(string savePath, string defaultBicPath, Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath) {
+			var data = new SavData(Util.ReadFile(savePath), Util.ReadFile(defaultBicPath));
+			return ImportSav(data, getPediaIconsPath, getCivilopediaTextPath);
+		}
+
+		internal static SaveGame ImportSav(SavData data, Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath) {
+			return new ImportCiv3 { savData = data }.importSav(getPediaIconsPath, getCivilopediaTextPath);
+		}
+
+		private SaveGame importSav(Func<string, string> getPediaIconsPath, Func<string, string> getCivilopediaTextPath) {
 			biq = savData.Bic;
 			pediaIcons = new(getPediaIconsPath(biq.Game[0].ScenarioSearchFolders));
 			save.pediaIcons = pediaIcons;
@@ -102,12 +122,19 @@ namespace C7GameData {
 			UseEditionEncoding();
 			save.TurnNumber = savData.Game.TurnNumber;
 			save.Seed = savData.Wrld.WorldSeed;
+			save.UseCiv3Random = true;
+			if (savData.Game.PreserveRandomSeed)
+				save.RandomState = unchecked((uint)savData.Game.RandomSeed);
 
 			ImportSharedBiqData();
 			ImportSavLeaders();
 			ScenarioDiplomacy.Restore(save, biq, savData.Lead.Where(l => l.RaceID >= 0).Select(l => l.RaceID));
 			ImportSavUnits();
 			ImportSavCities();
+			if (save.TurnNumber == 0) {
+				foreach (var owner in save.Players.Where(p => p.initialTradeCenter != null))
+					owner.openingTradeWaters = [];
+			}
 			save.GameDifficulty = save.Difficulties[savData.Game.DifficultyID];
 			// The game setup option. The BIQ has a flag of the same name, a
 			// scenario property that is off in conquests.biq even though
@@ -152,7 +179,7 @@ namespace C7GameData {
 					baseTerrain = save.TerrainTypes[civ3Tile.BaseTerrain].Key,
 					overlayTerrain = save.TerrainTypes[civ3Tile.OverlayTerrain].Key,
 				};
-				string holding = AddHolding(tile, holdings, civ3Tile.Fortress, civ3Tile.Barricade, save.Players);
+				string holding = AddHolding(tile, holdings, civ3Tile.Fortress, civ3Tile.Barricade, savPlayers);
 				bool victoryLocation = locations.Contains((X, Y));
 				if (victoryLocation) tile.overlays.Add(VICTORY_LOCATION);
 				if (civ3Tile.BarbarianCamp) {
@@ -222,10 +249,12 @@ namespace C7GameData {
 					tile.resource = save.Resources[civ3Tile.ResourceID].Key;
 				}
 				save.Map.tiles.Add(tile);
-				for (int playerIndex = 0; playerIndex < save.Players.Count; playerIndex++) {
-					if (civ3Tile.ExploredBy[playerIndex]) {
-						SavePlayer player = save.Players[playerIndex];
+				for (int playerIndex = 0; playerIndex < savPlayers.Length; playerIndex++) {
+					if (savPlayers[playerIndex] is SavePlayer player && civ3Tile.ExploredBy[playerIndex]) {
 						player.tileKnowledge.Add(new TileLocation(X, Y));
+						if (player.openingTradeWaters != null && civ3Tile.VisibleTo[playerIndex]
+								&& save.TerrainTypes[civ3Tile.BaseTerrain].isWater())
+							player.openingTradeWaters.Add(new TileLocation(X, Y));
 
 						var knownImprovements = new List<string>();
 						if (civ3Tile.OverlayKnowledge[playerIndex, 0]) knownImprovements.Add(ROAD);
@@ -253,26 +282,20 @@ namespace C7GameData {
 		}
 
 		private void ImportSavHistory() {
-			Dictionary<int, ID> civPlayerMap = BuildCivIdPlayerMap();
-
-			foreach (ID player in civPlayerMap.Values) {
-				save.History[player.ToString()] = new List<HistTurnRecord>();
-			}
-
-			foreach (var turn in savData.HistTurn) {
-				var civs = savData.TurnCiv[turn.TurnNumber];
-				var powers = savData.TurnPower[turn.TurnNumber];
-				var scores = savData.TurnScore[turn.TurnNumber];
-				var cultures = savData.TurnCulture[turn.TurnNumber];
-				var vps = savData.TurnVP[turn.TurnNumber];
-				foreach ((int civ, int idx) in civs.Select((civ, idx) => (civ, idx))) {
-					var player = civPlayerMap[civ];
-					save.History[player.ToString()].Add(new HistTurnRecord {
-						Date = turn.Date,
-						Power = powers[idx],
-						Score = scores[idx],
-						Culture = cultures[idx],
-						VP = vps == null ? 0 : vps[idx]
+			// QueryCiv3 stores parallel arrays in record order. A turn number
+			// need not be a zero-based index into those arrays.
+			for (int i = 0; i < savData.HistTurn.Length; i++) {
+				var civs = savData.TurnCiv[i];
+				for (int idx = 0; idx < civs.Length; idx++) {
+					string key = SavPlayer(civs[idx], "HIST").id.ToString();
+					if (!save.History.TryGetValue(key, out var records))
+						save.History[key] = records = [];
+					records.Add(new HistTurnRecord {
+						Date = savData.HistTurn[i].Date,
+						Power = savData.TurnPower[i][idx],
+						Score = savData.TurnScore[i][idx],
+						Culture = savData.TurnCulture[i][idx],
+						VP = savData.TurnVP[i]?[idx] ?? 0
 					});
 				}
 			}
@@ -281,13 +304,12 @@ namespace C7GameData {
 		// Civ3 keeps the replay of a game in its save.
 		private void ImportSavReplay() {
 			if (savData.Rplt == null) return;
-			Dictionary<int, ID> civPlayerMap = BuildCivIdPlayerMap();
 			for (int i = 0; i < savData.Rplt.Length; i++) {
 				int turn = savData.Rplt[i].TurnNumber;
 				Dictionary<ID, List<(int, int)>> borders = [];
 				for (int j = 0; j < savData.RpltRple[i].Length; j++) {
 					var entry = savData.RpltRple[i][j];
-					ID player = civPlayerMap.GetValueOrDefault(entry.Player);
+					ID player = entry.Player > 0 && entry.Player < savPlayers.Length ? savPlayers[entry.Player]?.id : null;
 					ReplayKind? kind = entry.EventType switch {
 						1 => ReplayKind.CityFounded, 4 => ReplayKind.CityTaken, 5 => ReplayKind.WonderBuilt,
 						6 => ReplayKind.Borders, 14 => ReplayKind.GoldenAge, _ => null
@@ -310,16 +332,10 @@ namespace C7GameData {
 			}
 		}
 
-		private Dictionary<int, ID> BuildCivIdPlayerMap() {
-			var civ3CivIdToPlayerId = new Dictionary<int, ID>();
-			var civs = savData.TurnCiv[0];
-			foreach (int civ in civs) {
-				var raceId = savData.Lead[civ].RaceID;
-				var race = savData.Bic.Race[raceId];
-				var player = save.Players.First(p => p.civilization == race.Name);
-				civ3CivIdToPlayerId[civ] = player.id;
-			}
-			return civ3CivIdToPlayerId;
+		private SavePlayer SavPlayer(int slot, string section) {
+			if ((uint)slot >= savPlayers.Length || savPlayers[slot] == null)
+				throw new System.IO.InvalidDataException($"Section {section}: unknown LEAD slot {slot}.");
+			return savPlayers[slot];
 		}
 
 		/**
@@ -587,11 +603,11 @@ namespace C7GameData {
 		}
 
 		internal static string AddHolding(SaveTile tile, Dictionary<(int, int), (string key, int owner)> holdings,
-				bool fortress, bool barricade, List<SavePlayer> players) {
+				bool fortress, bool barricade, IReadOnlyList<SavePlayer> players) {
 			string key = barricade ? BARRICADE : fortress ? FORTRESS : null;
 			if (holdings.TryGetValue((tile.X, tile.Y), out var item)) {
 				key = item.key;
-				ID owner = item.owner >= 0 && item.owner < players.Count && players[item.owner].isIncludedInGame
+				ID owner = item.owner >= 0 && item.owner < players.Count && players[item.owner]?.isIncludedInGame == true
 					? players[item.owner].id : null;
 				switch (key) {
 					case COLONY: tile.colonyOwner = owner; break;
@@ -698,10 +714,11 @@ namespace C7GameData {
 		}
 
 		internal static void ImportGameResult(SaveGame target, QueryCiv3.Sav.GAME game, QueryCiv3.Sav.LEAD[] leaders) {
-			if (game.Winner < 0 && game.VictoryType < 0) return;
+			// Returning to play after retirement can leave a score leader in
+			// Winner while the result is reset to -1.
+			if (game.VictoryType < 0) return;
 			target.GameOver = true;
-			// Preserve the original code without assuming the order of OpenCiv3's victory classes.
-			if (game.VictoryType >= 0) target.Civ3VictoryType = game.VictoryType;
+			target.Civ3VictoryType = game.VictoryType;
 			if (game.Winner < 0) return;
 			// ImportSavLeaders skips empty slots. The winner is a LEAD id, not a race or a compact index.
 			int index = 0;
@@ -803,12 +820,20 @@ namespace C7GameData {
 			return result;
 		}
 
+		private int[][] FlavorPreferences(int flavors) {
+			var rows = biq.Flav ?? defaultBiq?.Flav;
+			if (flavors == 0 || rows == null) return null;
+			var columns = Enumerable.Range(0, Math.Min(7, rows.Length)).Where(i => (flavors & (1 << i)) != 0).ToArray();
+			return rows.Select(row => columns.Select(i => row.FlavorRelationship[i]).ToArray()).ToArray();
+		}
+
 		private void ImportRaces() {
 			BiqData theBiq = biq.Race is null ? defaultBiq : biq;
 			int i = 0;
 			foreach (RACE race in theBiq.Race) {
 				Civilization civ = new Civilization{
 					name = race.Name,
+					flavorPreferences = FlavorPreferences(race.Flavors),
 					civilopediaEntry = race.CivilopediaEntry,
 					noun = race.Noun,
 					adjective = race.Adjective,
@@ -987,6 +1012,11 @@ namespace C7GameData {
 
 		private void ImportSavLeaders() {
 			BiqData theBiq = biq.Eras is null ? defaultBiq : biq;
+			savPlayers = new SavePlayer[savData.Lead.Length];
+			// The single-player client controls the first occupied human slot.
+			// Some multiplayer saves mark more than one participant as human.
+			var occupied = Enumerable.Range(1, savData.Lead.Length - 1).Where(i => savData.Lead[i].RaceID >= 0);
+			int humanSlot = occupied.FirstOrDefault(i => savData.Game.HumanPlayers[i], occupied.FirstOrDefault());
 			// Per-leader arrays use the original slot, even after an empty LEAD.
 			for (int slot = 0; slot < savData.Lead.Length; slot++) {
 				var leader = savData.Lead[slot];
@@ -995,7 +1025,7 @@ namespace C7GameData {
 				}
 				Civilization civ = save.Civilizations[leader.RaceID];
 				SavePlayer player = MakeSavePlayerFromCiv(civ,
-										  isHuman: slot == 1,
+										  isHuman: slot == humanSlot,
 										  era: theBiq.Eras[leader.Era].CivilopediaEntry,
                                           // by default if the player is in the .sav file, well, it's included in the game
                                           // in contrast to a .biq file where it can have a player/civ that is not included in the final gameplay
@@ -1039,39 +1069,62 @@ namespace C7GameData {
 				player.goldenAgeEnds = leader.GoldenAgeEndTurn;
 				player.primaryColorIndex = leader.Color;
 
-				player.defeated = IsDefeated(player, leader);
+				// Regicide and elimination can end a player's game even with
+				// surviving units. RemainingPlayers is indexed by the LEAD slot.
+				player.defeated = !player.isBarbarian && !savData.Game.RemainingPlayers[slot];
 
 				player.mobilized = leader.Mobilization == 1;
 				RestoreSpaceshipParts(save, player, savData.LeadSpaceshipParts[slot]);
+				savPlayers[slot] = player;
 				save.Players.Add(player);
 			}
 
 			// Now that we know all the players, fill in details about their
 			// relationship to each other.
-			int i = 0;
-			foreach (QueryCiv3.Sav.LEAD leader in savData.Lead) {
+			for (int i = 0; i < savPlayers.Length; i++) {
+				if (savPlayers[i] == null) continue;
+				var leader = savData.Lead[i];
 				List<int> contacts = leader.GetContact();
 				List<int> refuseContactForTurns = leader.GetRefuseContactForTurns();
 				for (int j = 0; j < contacts.Count; ++j) {
-					if (contacts[j] > 0) {
+					if (contacts[j] > 0 && savPlayers[j] != null) {
 						QueryCiv3.Sav.LEAD_LEAD relationship = savData.ReputationRelationship[i][j];
 						var relations = leader.RelationsWith(j);
-						save.Players[i].playerRelationships.Add(save.Players[j].id.ToString(), new PlayerRelationship() {
+						var tribute = leader.TributeWith(j);
+						// LEAD[i][j] records what j did to i. Breaking an
+						// alliance can also cancel the deal. Count the same
+						// report only once, even if both fields are set.
+						var offender = savPlayers[j];
+						if (relationship.CancelledDeal > 0) {
+							offender.dealsBroken++;
+							offender.brokenDealPartners.Add(savPlayers[i].id);
+							offender.lastWordBrokenTurn = save.TurnNumber;
+						}
+						if (relationship.PassageAbuse > 0)
+							offender.abusedRightOfPassage = true;
+						if (relationship.ICBM > 0 || relationship.ICBMOther > 0)
+							offender.usedNuclearWeapons = true;
+						savPlayers[i].playerRelationships.Add(savPlayers[j].id.ToString(), new PlayerRelationship() {
 							hasEmbassy = relations.embassy,
 							hasSpy = relations.spy,
 							warWearinessPoints = relations.warWeariness,
 							warDeclarationCount = relationship.WarDeclarationCount,
-							// I don't think there is a way to figure this out for .sav or .biq files
-							// so by default we set this to 0 for these games
-							warDeclarationWithRoPActiveCount = 0,
-							wasSneakAttacked = relationship.WasSneakAttacked == 1,
+							attitudeMemory = ImportedAttitude(relationship),
+							tributeCredit = Math.Max(0, tribute.credit),
+							initiativeDelay = Math.Max(0, tribute.delay),
+							warDamage = Math.Max(0, relationship.WarDamage),
+							warGrievance = Math.Max(0, relationship.WarGrievance),
+							wasSneakAttacked = relationship.WasSneakAttacked > 0,
+							nukedUs = relationship.ICBM > 0,
+							giftGold = Math.Max(0, relationship.Gift),
+							passageAbuseCount = Math.Max(0, relationship.PassageAbuse),
+							brokenAllianceCount = Math.Max(0, relationship.BrokenAlliance),
 							refuseContactUntilTurn =
 								refuseContactForTurns[j] > 0 ?
-									save.TurnNumber + refuseContactForTurns[j] : -1,
+									(int)Math.Min(int.MaxValue, (long)save.TurnNumber + refuseContactForTurns[j]) : -1,
 						});
 					}
 				}
-				++i;
 			}
 
 			// Multi-Turn deals
@@ -1203,18 +1256,13 @@ namespace C7GameData {
 			// they only know that they are receiving something up to turn 40
 			#endregion
 
-			i = 0;
-			foreach (QueryCiv3.Sav.LEAD leader in savData.Lead) {
+			for (int i = 1; i < savPlayers.Length; i++) {
+				if (savPlayers[i] == null) continue;
+				var leader = savData.Lead[i];
 				int defaultDealDuration = save.Rules.DefaultDealDuration;
 				List<int> contacts = leader.GetContact();
-				for (int j = 0; j < contacts.Count; ++j) {
-					if (contacts[j] > 0) {
-						// skip barbarians, they can't have any diplomatic relationships, they are at war against everyone, at all times
-						if (i <= 0 || j <= 0) continue;
-
-						// skip indexes of players that are not active
-						if (j >= save.Players.Count || i >= save.Players.Count) continue;
-
+				for (int j = 1; j < contacts.Count; ++j) {
+					if (contacts[j] > 0 && savPlayers[j] != null) {
 						QueryCiv3.Sav.LEAD_LEAD_Diplomacy[] diplomacy = savData.LeadLeadDiplomacy[i, j];
 						// a civ doesn't have any diplomatic relationships with itself, or with another civ they are at war with
 						if (i == j || diplomacy.Length == 0) continue;
@@ -1257,11 +1305,11 @@ namespace C7GameData {
 									dealDetails = DealDetails.Exchange;
 								} else if (deadType == DealType.Alliance) {
 									dealSubType = DealSubType.MilitaryAlliance;
-									againstPlayer = save.Players[diplomacy[d + 1].Data1].id;
+									againstPlayer = SavPlayer(diplomacy[d + 1].Data1, "LEAD").id;
 									dealDetails = DealDetails.Exchange;
 								} else if (deadType == DealType.Embargo) {
 									dealSubType = DealSubType.TradeEmbargo;
-									againstPlayer = save.Players[diplomacy[d + 1].Data1].id;
+									againstPlayer = SavPlayer(diplomacy[d + 1].Data1, "LEAD").id;
 									dealDetails = DealDetails.Exchange;
 								}
 								  // These types of deals are only present in full on the civ that gives the gold/resources/luxuries
@@ -1286,7 +1334,7 @@ namespace C7GameData {
 								var (dealStart, duration) = SavDealTerm(diplomacy[header].Data2, defaultDealDuration);
 
 								if (dealSubType != DealSubType.None
-									&& save.Players[i].playerRelationships.TryGetValue(save.Players[j].id.ToString(), out PlayerRelationship pr)) {
+									&& savPlayers[i].playerRelationships.TryGetValue(savPlayers[j].id.ToString(), out PlayerRelationship pr)) {
 									MultiTurnDeal mtd = new MultiTurnDeal(deadType, dealSubType, dealDetails, goldPerTurn, resourcePerTurn, duration, dealStart, againstPlayer);
 									pr.multiTurnDeals.Add(mtd);
 								}
@@ -1294,7 +1342,7 @@ namespace C7GameData {
 								// Add inbound info to other player because that info is not exactly present in the binary
 								if (dealDetails == DealDetails.Outbound
 									&& dealSubType != DealSubType.None
-									&& save.Players[j].playerRelationships.TryGetValue(save.Players[i].id.ToString(), out PlayerRelationship prOther)) {
+									&& savPlayers[j].playerRelationships.TryGetValue(savPlayers[i].id.ToString(), out PlayerRelationship prOther)) {
 									MultiTurnDeal mtd = new MultiTurnDeal(deadType, dealSubType, DealDetails.Inbound, goldPerTurn, resourcePerTurn, duration, dealStart, againstPlayer);
 									prOther.multiTurnDeals.Add(mtd);
 								}
@@ -1302,7 +1350,6 @@ namespace C7GameData {
 						}
 					}
 				}
-				++i;
 			}
 
 			foreach (SavePlayer savePlayer in save.Players) {
@@ -1324,14 +1371,6 @@ namespace C7GameData {
 					}
 				}
 			}
-		}
-
-		// TODO: Confirm IsDefeated logic
-		private static bool IsDefeated(SavePlayer player, QueryCiv3.Sav.LEAD leader) {
-			if (player.isBarbarian)
-				return false;
-
-			return leader.CapitalCity < 0 && leader.NumberOfUnits < 1;
 		}
 
 		private SavePlayer MakeSavePlayerFromCiv(Civilization civ, bool isHuman, string era, bool isIncludedInGame = true) {
@@ -1390,19 +1429,66 @@ namespace C7GameData {
 			rules.AllowScientificLeaders = game.AllowScientificLeaders;
 
 		internal static void ImportCombatHistory(SaveUnit target, in QueryCiv3.Sav.UNIT unit) {
+			target.wonWithoutPromotion = unit.WonWithoutPromotion;
 			target.hasAttackedThisTurn = unit.AttackedThisTurn;
 			target.hasProducedLeader = unit.GeneratedLeader;
+			target.hasUsedDefensiveBombard = unit.UsedDefensiveBombard;
+		}
+
+		internal static void ImportMovement(SaveUnit target, in PRTO prototype, int used, int roadRate) {
+			// A final step into expensive terrain can cost more than the
+			// remaining allowance. Keep the full cost for variable-speed units.
+			float spent = Math.Max(0, used) / (float)roadRate;
+			target.movePointsRemaining = Math.Max(0, prototype.Movement - spent);
+			if (prototype.Type == PRTO.TYPE_SEA || prototype.Army)
+				target.civ3MovementSpent = spent;
+		}
+
+		// Civ3 unit IDs start at zero. Resolve a transport only after all
+		// imported units have IDs, since passengers may precede their carrier.
+		internal static void RestoreCarrier(SaveUnit passenger, int carrierId, Dictionary<int, ID> ids) {
+			if (carrierId >= 0 && ids.TryGetValue(carrierId, out var carrier) && carrier != passenger.id)
+				passenger.loadedOnUnitId = carrier;
+		}
+
+		internal static void ImportUnitOrder(SaveUnit target, in QueryCiv3.Sav.UNIT unit) {
+			target.action = unit.Sentry ? (unit.SentryEnemyOnly ? "sentryEnemyOnly" : "sentry")
+				: unit.Fortified ? "fortified" : unit.Order == UnitOrder.Intercept ? "airSuperiority" : "";
+			// Conquests exhausts a successful interceptor's movement.
+			target.hasInterceptedThisTurn = target.action == "airSuperiority" && target.movePointsRemaining <= 0;
+			if (target.action != "" || unit.LoadedOnUnitId >= 0) return;
+
+			// A route can have an active construction job even at its endpoint.
+			// Ordinary Go To ends on arrival, regardless of the unit's abilities.
+			bool route = unit.Order is UnitOrder.RoadTo or UnitOrder.RailroadTo;
+			if (route || unit.Order == UnitOrder.GoTo) {
+				if (unit.GoToX < 0 || unit.GoToY < 0 || (!route && (unit.WorkerJob >= 0
+						|| (unit.GoToX, unit.GoToY) == (unit.X, unit.Y)))) return;
+				target.automationTarget = new TileLocation(unit.GoToX, unit.GoToY);
+			}
+			target.automation = unit.Order switch {
+				UnitOrder.GoTo => MapUnit.AutomationMode.GoTo,
+				UnitOrder.RoadTo => MapUnit.AutomationMode.RoadTo,
+				UnitOrder.RailroadTo => MapUnit.AutomationMode.RailroadTo,
+				UnitOrder.Explore => MapUnit.AutomationMode.Explore,
+				UnitOrder.CleanPollution => MapUnit.AutomationMode.PollutionCleanup,
+				_ when unit.IsAutomated => MapUnit.AutomationMode.Worker,
+				_ => MapUnit.AutomationMode.None
+			};
+			target.isAutomated = target.automation != MapUnit.AutomationMode.None;
 		}
 
 		private void ImportSavUnits() {
 			var shadowIdMap = new Dictionary<int, ID>();
-			var loadMap = new Dictionary<ID, int>();
+			var passengers = new List<(SaveUnit unit, int carrierId)>();
 
 			foreach (QueryCiv3.Sav.UNIT unit in savData.Unit) {
-				if (unit.OwnerID < 0 || unit.OwnerID >= save.Players.Count) {
-					continue;
-				}
-				SavePlayer player = save.Players[unit.OwnerID];
+				SavePlayer player = SavPlayer(unit.OwnerID, "UNIT");
+				if ((uint)unit.UnitType >= savData.Bic.Prto.Length || (uint)unit.ExperienceLevel >= save.ExperienceLevels.Count
+						|| (uint)unit.Nationality >= save.Civilizations.Count)
+					throw new System.IO.InvalidDataException($"UNIT {unit.ID}: invalid PRTO {unit.UnitType}, EXPR {unit.ExperienceLevel} or RACE {unit.Nationality}.");
+				if (unit.WorkerJob != -1 && (uint)unit.WorkerJob >= save.TerraForms.Count)
+					throw new System.IO.InvalidDataException($"UNIT {unit.ID}: invalid TFRM job {unit.WorkerJob}.");
 				PRTO prototype = savData.Bic.Prto[unit.UnitType];
 				ExperienceLevel experience = save.ExperienceLevels[unit.ExperienceLevel];
 				SaveUnit saveUnit = new SaveUnit{
@@ -1415,35 +1501,23 @@ namespace C7GameData {
 					previousLocation = new TileLocation(unit.PreviousX, unit.PreviousY),
 					experience = experience.key,
 					hitPointsRemaining = experience.baseHitPoints,
-					movePointsRemaining = prototype.Movement,
 					WorkerProgressTowardsJob = unit.WorkerProgressTowardsJob,
 					WorkerJob = (unit.WorkerJob==-1) ? null: save.TerraForms[unit.WorkerJob].Id,
-					isAutomated = unit.IsAutomated,
 				};
-				// since this is a .sav unit, we need to adjust things like the hp, remaining moves, etc
-				// TODO: there are surely more things to add here, e.x. has this unit used its defensive bombardment this round?
 				ImportCombatHistory(saveUnit, unit);
 				saveUnit.hitPointsRemaining += prototype.HPBonus - unit.Damage;
-				saveUnit.movePointsRemaining -= (unit.MovementUsed / 3f);
-				if (unit.Fortified) {
-					saveUnit.action = "fortified";
-				}
+				ImportMovement(saveUnit, prototype, unit.MovementUsed, roadRate);
+				ImportUnitOrder(saveUnit, unit);
 
 				shadowIdMap[unit.ID] = saveUnit.id;
-				if (unit.LoadedOnUnitId > 0)
-					loadMap[saveUnit.id] = unit.LoadedOnUnitId;
+				if (unit.LoadedOnUnitId >= 0)
+					passengers.Add((saveUnit, unit.LoadedOnUnitId));
 
 				save.Units.Add(saveUnit);
 			}
 
-			// Civ3 saves have their own ID scheme.
-			// Here we translate one "loaded on" reference to another using information
-			// gathered above. Note that we can't be sure to be able to resolve identifiers
-			// until we have scanned all units. Hence a second pass for these mappings.
-			foreach (var saveUnit in save.Units) {
-				if (loadMap.TryGetValue(saveUnit.id, out var loadedOnUnitId))
-					saveUnit.loadedOnUnitId = shadowIdMap[loadedOnUnitId];
-			}
+			foreach (var (unit, carrierId) in passengers)
+				RestoreCarrier(unit, carrierId, shadowIdMap);
 		}
 
 		private void ImportBicUnits() {
@@ -1464,8 +1538,8 @@ namespace C7GameData {
 					previousLocation = new TileLocation(x, y),
 					experience = experienceLevel,
 					hitPointsRemaining = hitPoints + prototype.HPBonus,
-					movePointsRemaining = (float)prototype.Movement,
 				};
+				ImportMovement(saveUnit, prototype, 0, roadRate);
 				return saveUnit;
 			};
 
@@ -1593,9 +1667,10 @@ namespace C7GameData {
 		}
 
 		private void ImportSavCities() {
+			Dictionary<int, SaveCity> citiesBySlot = [];
 			for (int i = 0; i < savData.City.Length; ++i) {
 				QueryCiv3.Sav.CITY city = savData.City[i];
-				SavePlayer owner = save.Players[city.Owner];
+				SavePlayer owner = SavPlayer(city.Owner, "CITY");
 
 				SaveCity saveCity = new SaveCity{
 					id = ids.CreateID("city"),
@@ -1621,7 +1696,7 @@ namespace C7GameData {
 				List<int> culturePerLeader = city.GetCulturePerLeader();
 				for (int j = 0; j < 32; ++j) {
 					if (culturePerLeader[j] > 0 || j == city.Owner) {
-						saveCity.perPlayerCulture.Add(save.Players[j].id.ToString(), culturePerLeader[j]);
+						saveCity.perPlayerCulture.Add(SavPlayer(j, "CITY").id.ToString(), culturePerLeader[j]);
 					}
 				}
 
@@ -1642,6 +1717,19 @@ namespace C7GameData {
 					});
 				}
 				save.Cities.Add(saveCity);
+				citiesBySlot[city.ID] = saveCity;
+			}
+
+			// CITY.ID can have gaps. Resolve objectives after every city
+			// has an OpenCiv3 id and ignore stale targets of eliminated rivals.
+			for (int i = 1; i < savPlayers.Length; i++) {
+				if (savPlayers[i] is not { defeated: false } player
+					|| savData.LeadContTargetCity[i] is not { } objectives) continue;
+				foreach (int slot in objectives) {
+					if (slot < 0 || !citiesBySlot.TryGetValue(slot, out var city)
+						|| !player.playerRelationships.TryGetValue(city.owner.ToString(), out var war) || !war.AtWar()) continue;
+					(war.importedWarTargets ??= []).Add(city.id);
+				}
 			}
 		}
 
@@ -1659,7 +1747,7 @@ namespace C7GameData {
 				if (building.BuiltByPlayer != -1 && city.Bitm.IsBuildingUsable(buildingIndex)) {
 					res.Add(new SaveCityBuilding {
 						building = theBiq.Bldg[buildingIndex].Name,
-						builtByPlayer = save.Players[building.BuiltByPlayer].id,
+						builtByPlayer = SavPlayer(building.BuiltByPlayer, "CITY").id,
 						year = building.Year,
 						totalCulture = building.Culture,
 					});
@@ -1799,6 +1887,7 @@ namespace C7GameData {
 			if (prto.Irrigate) yield return TerraformKey.Irrigate;
 			if (prto.ClearJungle) yield return TerraformKey.ClearWetlands;
 			if (prto.ClearForest) yield return TerraformKey.ClearForest;
+			if (prto.PlantForest) yield return TerraformKey.PlantForest;
 			if (prto.ClearPollution) yield return TerraformKey.ClearDamage;
 			if (prto.BuildBarricade) yield return TerraformKey.BuildBarricade;
 			if (prto.BuildFortress) yield return TerraformKey.BuildFortress;
@@ -1862,6 +1951,8 @@ namespace C7GameData {
 				prototype.attack = prto.Attack;
 				prototype.defense = prto.Defense;
 				prototype.movement = prto.Movement;
+				prototype.workerStrength = float.IsFinite(prto.WorkerStrength) && prto.WorkerStrength >= 0
+					? prto.WorkerStrength : 1f;
 				prototype.capacity = prto.Capacity;
 				prototype.hpBonus = prto.HPBonus;
 				prototype.shieldCost = prto.ShieldCost;
@@ -1883,6 +1974,9 @@ namespace C7GameData {
 				if (prto.Draft) prototype.flags.Add(SaveUnitPrototype.Flag.Draftable);
 				if (prto.AIFlag) prototype.flags.Add(SaveUnitPrototype.Flag.FlagUnit);
 				if (prto.RequireSupport == 0) prototype.flags.Add(SaveUnitPrototype.Flag.NoSupport);
+				if (prto.AIOffense) prototype.flags.Add(SaveUnitPrototype.Flag.AIOffense);
+				if (prto.AIDefense) prototype.flags.Add(SaveUnitPrototype.Flag.AIDefense);
+				if (prto.AINavalTransport) prototype.flags.Add(SaveUnitPrototype.Flag.AINavalTransport);
 				if (prto.King) prototype.flags.Add(SaveUnitPrototype.Flag.King);
 				if (prto.ICBM) prototype.flags.Add(SaveUnitPrototype.Flag.ICBM);
 				if (prto.Immobile) prototype.flags.Add(SaveUnitPrototype.Flag.Immobile);
@@ -2092,6 +2186,7 @@ namespace C7GameData {
 
 				SaveBuilding building = new() {
 					name=bldg.Name,
+					Flavors = bldg.Flavors,
 					civilopediaEntry=bldg.CivilopediaEntry,
 					shieldCost=bldg.Cost * 10, // In Civ3 files, building costs are stored at 1/10th of their actual value
 					populationCost=0, // In Civ3, a building cannot have a population cost
@@ -2418,6 +2513,7 @@ namespace C7GameData {
 					Name = t.Name,
 					CivilopediaEntry = t.CivilopediaEntry,
 					Cost = t.Cost,
+					Flavors = t.Flavors,
 					RequiredForEraAdvancement = !t.NotRequiredForEraAdvancement,
 					EraCivilopediaName = t.Era == -1 ? "Hidden" : theBiq.Eras[t.Era].CivilopediaEntry,
 					SmallIconPath = t.Era == -1 ? "" : pediaIcons.GetTechIconPath(t.CivilopediaEntry) ?? "",

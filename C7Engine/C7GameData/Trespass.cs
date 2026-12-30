@@ -14,8 +14,8 @@ namespace C7GameData;
 // keep out of such land (see PathingAlgorithmChooser).
 //
 // Our model: a human asked either withdraws or declares war; an AI asked
-// withdraws unless it is furious and no weaker, in which case it declares
-// war. Withdrawn units are moved at once to the nearest squares outside the
+// weighs the same escalation risk as after a refused demand.
+// Withdrawn units are moved at once to the nearest squares outside the
 // territory they can stand on. When a war ends in peace, both sides' troops
 // in the other's land are withdrawn the same way (our choice: the manual
 // doesn't say what becomes of them).
@@ -48,13 +48,11 @@ public static class Trespass {
 			.Where(u => host.tileKnowledge.isActiveTile(u.location) && u.IsVisibleTo(host)).ToList();
 	}
 
-	public static bool AIWithdraws(Player ai, Player host, GameData gameData) {
-		return !Treaties.CanThreatenWar(gameData, ai, host)
-			|| Attitude.Of(ai, host, gameData) != Attitude.Band.Furious || Tribute.StrengthRatio(ai, host) < 0;
-	}
-
 	public static bool AskAIToLeave(GameData gameData, Player host, Player ai) {
-		return Answer(gameData, host, ai, AIWithdraws(ai, host, gameData));
+		var units = VisibleTrespassers(host, ai);
+		if (units.Count == 0) return true;
+		ai.playerRelationships[host.id].attitudeMemory++;
+		return Resolve(gameData, host, ai, units, !Tribute.Escalates(gameData, ai, host));
 	}
 
 	// Recheck the border and the treaties when the reply arrives. Only a
@@ -64,6 +62,10 @@ public static class Trespass {
 		if (units.Count == 0) {
 			return true;
 		}
+		return Resolve(gameData, host, guest, units, withdraw);
+	}
+
+	private static bool Resolve(GameData gameData, Player host, Player guest, List<MapUnit> units, bool withdraw) {
 		if (withdraw || !Treaties.CanThreatenWar(gameData, guest, host)) {
 			MoveOut(gameData, host, units);
 			return true;

@@ -104,6 +104,23 @@ public class ReputationTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void AllianceReportsAreIndependentOfCreditAndPassage() {
+		var victim = gameData.players.First(p => p.isHuman);
+		other.EnsureRelationshipExists(victim);
+		Attitude.OnAgreementBroken(other, victim, DealSubType.MilitaryAlliance, gameData.players);
+		Assert.True(Reputation.KnowsBrokenAlliance(victim, other, gameData));
+		Assert.False(Reputation.KnowsBrokenAlliance(ai, other, gameData));
+		ai.EnsureRelationshipExists(victim);
+		Assert.True(Reputation.KnowsBrokenAlliance(ai, other, gameData));
+		Assert.False(Reputation.KnowsPassageAbuse(ai, other, gameData));
+		Assert.True(Reputation.TrustedWithCredit(other, ai));
+		ai.DeclareWarOn(victim, gameData.turn);
+		Assert.False(Reputation.KnowsBrokenAlliance(ai, other, gameData));
+		PlayerRelationship.SignPeaceAfterWar(ai, victim, gameData);
+		Assert.True(Reputation.KnowsBrokenAlliance(ai, other, gameData));
+	}
+
+	[Fact]
 	public void CreditDependsOnContactAndWarWithVictimEvenAfterReload() {
 		var victim = gameData.players.First(p => p.isHuman);
 		other.EnsureRelationshipExists(victim);

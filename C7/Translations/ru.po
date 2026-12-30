@@ -2173,6 +2173,9 @@ msgstr "По очкам"
 msgid "Time Limits"
 msgstr "Лимит времени"
 
+msgid "Retirement"
+msgstr "Отставка"
+
 msgid "Eliminate all rivals"
 msgstr "Уничтожить всех соперников"
 
@@ -3020,11 +3023,14 @@ msgid "Our {0} shot down an enemy {1}."
 msgstr "Наш юнит «{0}» сбил вражеский «{1}»."
 
 #. Missiles and nuclear weapons, C7Engine/C7GameData/NuclearStrike.cs
-msgid "Our {0} was shot down by the missile defense of {1}."
-msgstr "Наш юнит «{0}» сбит противоракетной обороной города {1}."
+msgid "The {0} intercepted our {1}."
+msgstr "{0} перехватили нашу ракету «{1}»."
 
-msgid "Our missile defense shot down an enemy {0} over {1}."
-msgstr "Наша противоракетная оборона сбила вражеский «{0}» над городом {1}."
+msgid "Our missile defense intercepted an enemy {0}."
+msgstr "Наша ПРО перехватила вражескую ракету «{0}»."
+
+msgid "The {0} intercepted a nuclear missile headed our way."
+msgstr "{0} перехватили ядерную ракету, летевшую в нашу сторону."
 
 msgid "Our nuclear strike has hit its target."
 msgstr "Наш ядерный удар достиг цели."

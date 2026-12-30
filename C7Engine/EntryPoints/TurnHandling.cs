@@ -68,6 +68,9 @@ namespace C7Engine {
 				gameData.InvalidateCachedTradeNetwork();
 				Trade.EndInterruptedSupplies(gameData);
 				gameData.plague?.DoTurn(gameData);
+				// Test the disorder carried over from last turn, before
+				// recalculating moods can start a riot or end one.
+				NuclearMeltdown.DoTurn(gameData, GameData.rng);
 				foreach (Player player in gameData.players) {
 					if (player.GAHasEnded) {
 						new MsgGoldenAgeEnded(player.id).send();
@@ -92,6 +95,8 @@ namespace C7Engine {
 							city.ReassignCitizens(gameData, manageMoods: true);
 						if (AI.CityTileAssignmentAI.RescueHarvest(city, gameData))
 							gameData.scenarioTrace?.Invoke(player, "harvest-rescue");
+						else if (AI.CityTileAssignmentAI.PrepareForReturningResidents(city, gameData))
+							gameData.scenarioTrace?.Invoke(player, "occupation-stockpile");
 					}
 					player.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
 					player.DoCorruptionCalculations(gameData);
@@ -112,10 +117,13 @@ namespace C7Engine {
 					// unhappiness of a new citizen during their turn.
 					log.Information($"\n*** City growth/production for turn {gameData.turn}, player {player} ***");
 					player.HandleCityUpdates(gameData);
-
-					player.UpdateHistory(gameData);
 				}
 
+				var powers = new Demographics.PowerTable(gameData);
+				foreach (Player player in gameData.players)
+					player.UpdateHistory(gameData, powers);
+
+				Tribute.UpdateCredits(gameData);
 				CultureFlip.CheckAllCities(gameData);
 				Airfields.DoTurn(gameData);
 				Colonies.DoTurn(gameData);
@@ -125,7 +133,6 @@ namespace C7Engine {
 				Reputation.DoTurn(gameData);
 				BarbarianInteractions.CheckForUprising(gameData);
 				Riots.DoTurn(gameData, GameData.rng);
-				NuclearMeltdown.DoTurn(gameData, GameData.rng);
 				Volcanoes.DoTurn(gameData, GameData.rng);
 				TropicalDisease.DoTurn(gameData, GameData.rng);
 				CityPollution.DoTurn(gameData, GameData.rng);

@@ -235,7 +235,9 @@ namespace C7GameData {
 				if (!unitType.flags.Contains(flag))
 					continue;
 
-				return !improvements.Any(HasImprovementWithKey);
+				// A road may lift one restriction while a second, independent
+				// restriction still bars this unit in a custom ruleset.
+				if (!improvements.Any(HasImprovementWithKey)) return true;
 			}
 
 			return false;
@@ -558,16 +560,23 @@ namespace C7GameData {
 			return FindTopDefenderForBombard(this, opponent);
 		}
 
+		internal IEnumerable<MapUnit> BombardTargets(MapUnit opponent) =>
+			unitsOnTile.Where(u => !u.IsLoaded() && (u.unitType.defense > 0 || u.IsArmy() && u.IsCombatUnit())
+				&& u.IsVisibleTo(opponent.owner)
+				&& (u.IsWaterUnit() ? IsWater() || HasCity() : IsLand() && (!u.IsAirUnit() || HasCity()))
+				&& (u.CombatHitPoints() > 1 || opponent.CanKillByBombardment(u)));
+
 		public MapUnit FindTopDefenderForBombard(Tile tile, MapUnit opponent) {
-			MapUnit target;
-			var combatUnits = tile.unitsOnTile.Where(u => !u.IsLoaded() && u.IsCombatUnit() && u.IsVisibleTo(opponent.owner)).ToList();
-
-			if ((tile.IsLand() && opponent.unitType.isLandBombardmentLethal) || (tile.IsWater() && opponent.unitType.isSeaBombardmentLethal))
-				target = FindTopCombatUnit(opponent, combatUnits);
-			else
-				target = FindTopCombatUnit(opponent, combatUnits.Where(u => u.CombatHitPoints() > 1).ToList());
-
-			return target;
+			// Conquests selects a domain first, then the strongest defender
+			// of that domain. A ship in port is still a naval target.
+			var candidates = tile.BombardTargets(opponent).ToList();
+			if (opponent.IsLandUnit() && !opponent.unitType.cruiseMissile)
+				return FindTopCombatUnit(opponent, candidates.Where(u => u.IsWaterUnit() == tile.IsWater() && !u.IsAirUnit()).ToList());
+			bool airFirst = opponent.IsAirUnit();
+			var preferred = candidates.Where(u => airFirst ? u.IsAirUnit() : u.IsWaterUnit()).ToList();
+			if (preferred.Count == 0)
+				preferred = candidates.Where(u => airFirst ? u.IsWaterUnit() : u.IsAirUnit()).ToList();
+			return FindTopCombatUnit(opponent, preferred.Count > 0 ? preferred : candidates);
 		}
 
 		// The units on this tile that the player can see; invisible units
@@ -636,8 +645,8 @@ namespace C7GameData {
 			Player player = null;
 			List<MapUnit> builders = [];
 			foreach (MapUnit unit in unitsOnTile) {
-				player = unit.owner;
 				if (currentWorkerJob == unit.WorkerJob) {
+					player ??= unit.owner;
 					unit.resetWorkerJob();
 					builders.Add(unit);
 				}
@@ -671,6 +680,13 @@ namespace C7GameData {
 
 		public void ClearTerrainOverlay() {
 			overlayTerrainType = baseTerrainType;
+		}
+
+		// Keep the underlying terrain, roads and the one-time chop history.
+		// The yield preview uses this on a private copy of the tile.
+		public void PlantForest() {
+			overlayTerrainType = EngineStorage.gameData.terrainTypes.First(t => t.isForest());
+			overlays.terrainImprovementByLayer.Remove(TerrainImprovement.Layer.ResourceDevelopment);
 		}
 
 		// A worker's Clear Damage order: the square yields again.

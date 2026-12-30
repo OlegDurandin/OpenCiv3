@@ -41,7 +41,20 @@ public class CorruptionTest : IClassFixture<SaveGameFixture> {
 	[InlineData(15, .2632f, 100, 4)]
 	[InlineData(15, .2632f, 0, 0)]
 	public void DifficultyScalesTheWholeUnitsLost(int gross, float rate, int percent, int loss) {
-		Assert.Equal(loss, CorruptableValue.After(gross, rate, percent, 0, 9).corrupt);
+		Assert.Equal(loss, CorruptableValue.After(gross, CorruptableValue.Loss(gross, rate), percent, 0, 9).corrupt);
+	}
+
+	[Fact]
+	public void PoliceRecoverUnitsBeforeTheDifficultyModifier() {
+		Assert.Equal(1, CorruptableValue.After(12, 3, 50, 1, 9).corrupt);
+		Assert.Equal(0, CorruptableValue.After(12, 3, 50, 4, 9).corrupt);
+	}
+
+	[Fact]
+	public void OddRankProductRoundsUpBeforeCombiningWithDistance() {
+		var factor = new City.CorruptionFactor(4, 47, 3, 20);
+		Assert.Equal(0, CorruptableValue.Loss(3, factor.Rate));
+		Assert.Equal(1, factor.Loss(3));
 	}
 
 	[Theory]
@@ -53,7 +66,7 @@ public class CorruptionTest : IClassFixture<SaveGameFixture> {
 	[InlineData(1, 100, 0, 9, 0)]
 	[InlineData(10, 100, 50, 9, 0)]
 	public void TheMaximumLimitsTheWholeUnitsLost(int gross, int percent, int police, int tenths, int loss) {
-		var result = CorruptableValue.After(gross, 1.2f, percent, police, tenths);
+		var result = CorruptableValue.After(gross, CorruptableValue.Loss(gross, 1.2f), percent, police, tenths);
 		Assert.Equal(loss, result.corrupt);
 		Assert.Equal(gross - loss, result.useful);
 	}
@@ -71,8 +84,8 @@ public class CorruptionTest : IClassFixture<SaveGameFixture> {
 			human.DoCorruptionCalculations(gameData);
 			int d = city.location.RankDistanceTo(capital.location);
 			double counted = Math.Floor(1.25 * Math.Floor(factor * d));
-			float max = (gameData.map.numTilesWide + gameData.map.numTilesTall) / 4f;
-			float rank = City.CalculateRankCorruption(city.rankIndex, human.GetAdjustedOptimalCityNumber(gameData));
+			float max = (gameData.map.numTilesWide + gameData.map.numTilesTall) / 4;
+			float rank = city.rankIndex / (2f * human.GetAdjustedOptimalCityNumber(gameData));
 			Assert.False(gameData.GetTradeNetwork().ConnectedToCapital(human, city));
 			Assert.Equal(Math.Min(.9f, (float)Math.Min(counted, max) / max + rank), city.corruption, 4);
 		}

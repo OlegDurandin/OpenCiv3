@@ -65,6 +65,24 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		return city;
 	}
 
+	[Theory]
+	[InlineData(false, 0, 1)]
+	[InlineData(true, 0, 2)]
+	[InlineData(false, 2, 3)]
+	[InlineData(true, 2, 4)]
+	public void HarborFoodDoesNotStackWithFreshWater(bool lake, int fish, int before) {
+		human.government = gameData.governments.Single(g => g.name == "Republic");
+		var city = Found(human, "Port");
+		var water = gameData.map.tiles.First(t => t.overlayTerrainType.Key == "coast" && !t.HasPollution());
+		water.isFreshWater = lake;
+		water.Resource = new Resource { FoodBonus = fish };
+		Assert.Equal(before, water.FoodYield(city).yield);
+		var harbor = Named("Harbor");
+		Assert.Equal(2 + fish, water.FoodWithBuilding(city, harbor));
+		city.AddBuilding(harbor);
+		Assert.Equal(2 + fish, water.FoodYield(city).yield);
+	}
+
 	[Fact]
 	public void TheRulesComeFromTheEditor() {
 		Assert.Equal(Named("Temple"), Named("The Oracle").greatWonderProperties.buildingWithDoubledHappiness);

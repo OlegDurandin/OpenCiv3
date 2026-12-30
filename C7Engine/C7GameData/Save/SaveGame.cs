@@ -16,7 +16,11 @@ namespace C7GameData.Save {
 	public static class TypeInfoResolver {
 		public static void IgnoreDefaultValues(JsonTypeInfo jsonTypeInfo) {
 			foreach (JsonPropertyInfo pi in jsonTypeInfo.Properties) {
-				if (pi.PropertyType == typeof(string)) {
+				// An empty scenario path still marks imported rules. Only a
+				// missing path lets SaveUpgrade merge the standard ruleset.
+				if (jsonTypeInfo.Type == typeof(SaveGame) && pi.Name == "scenarioSearchPath") {
+					pi.ShouldSerialize = (_, value) => value != null;
+				} else if (pi.PropertyType == typeof(string)) {
 					pi.ShouldSerialize = (_, value) => ((string)value)?.Length > 0;
 				} else if (typeof(ICollection).IsAssignableFrom(pi.PropertyType)) {
 					pi.ShouldSerialize = (_, value) => ((ICollection)value)?.Count > 0;
@@ -58,6 +62,7 @@ namespace C7GameData.Save {
 			SaveGame save = new SaveGame {
 				RulesetRevision = SaveUpgrade.CurrentRevision,
 				Seed = data.seed,
+				UseCiv3Random = data.UseCiv3Random,
 				RandomState = data.victoryConditions.PreserveRandomSeed ? data.RandomState : null,
 				WorldCharacteristics = data.worldCharacteristics,
 				TurnNumber = data.turn,
@@ -89,6 +94,7 @@ namespace C7GameData.Save {
 				WorldSizes = data.worldSizes,
 				Difficulties = data.difficulties,
 				GameDifficulty = data.gameDifficulty,
+				AggressionOffset = data.aggressionOffset,
 				Rules = data.rules,
 				TimeOptions = data.timeOptions,
 				Plague = data.plague?.Copy(),
@@ -153,6 +159,14 @@ namespace C7GameData.Save {
 			ConvertBuildings(data);
 			ConvertUnits(data);
 			ConvertCities(data);
+			// Ships need active wonders and armies need every passenger on
+			// the map. Do not start a new turn or reset combat history here.
+			foreach (var (saved, unit) in Units.Zip(data.mapUnits)) {
+				if (saved.civ3MovementSpent is float spent) {
+					unit.movementPoints.reset(unit.MaxMovementPoints());
+					unit.movementPoints.onUnitMove(spent);
+				}
+			}
 			ConvertBarbarianInfo(data);
 			ConvertCultureGroups(data);
 			ConvertAlliances(data);
@@ -266,7 +280,7 @@ namespace C7GameData.Save {
 			// copy data without references
 			// Reroll gameplay events without changing the map's seed.
 			ulong? state = VictoryConditions.PreserveRandomSeed ? RandomState : (ulong)Random.Shared.NextInt64();
-			var data = new GameData(Seed, state) {
+			var data = new GameData(Seed, state, UseCiv3Random) {
 				turn = TurnNumber,
 				worldCharacteristics = WorldCharacteristics,
 				terrainTypes = TerrainTypes,
@@ -280,6 +294,7 @@ namespace C7GameData.Save {
 				worldSizes = WorldSizes,
 				difficulties = Difficulties,
 				gameDifficulty = GameDifficulty,
+				aggressionOffset = AggressionOffset,
 				ids = new ID.Factory(this),
 				experienceLevels = ExperienceLevels,
 				rules = Rules,
@@ -553,6 +568,7 @@ namespace C7GameData.Save {
 		public int Seed = -1;
 		// New games and saves predating this field start from the map seed.
 		public ulong? RandomState;
+		public bool UseCiv3Random;
 		public WorldCharacteristics WorldCharacteristics;
 		public int TurnNumber = 0;
 		public SaveMap Map = new SaveMap();
@@ -610,6 +626,7 @@ namespace C7GameData.Save {
 
 		public List<Difficulty> Difficulties = new();
 		public Difficulty GameDifficulty = new();
+		public int AggressionOffset;
 
 		public GameMode.Config GameModeConfig = new("civ3");
 

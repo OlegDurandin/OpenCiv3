@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using C7Engine;
+using C7Engine.Lua;
 using C7GameData;
 using C7GameData.Save;
 using EngineTests.Utils;
@@ -80,6 +81,57 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(expected, IosSaveJson.Read(path).ToJson()));
 		} finally {
 			File.Delete(path);
+		}
+	}
+
+	[Fact]
+	public void IpadAndDesktopResolveTheSameUltimatumAfterReload() {
+		var start = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(start);
+		var human = start.GetFirstHumanPlayer();
+		var ai = start.players.First(p => !p.isHuman && !p.isBarbarians);
+		ai.EnsureRelationshipExists(human);
+		human.gold = 300;
+		ai.gold = 100;
+		ai.playerRelationships[human.id].attitudeMemory = 40;
+		ai.playerRelationships[human.id].giftGold = 30;
+		start.aggressionOffset = 2;
+		ai.playerRelationships[human.id].tributeCredit = 37;
+		human.playerRelationships[ai.id].initiativeDelay = 9;
+		var guard = start.unitPrototypes.First(p => p.name == "Swordsman");
+		for (int i = 0; i < 5; i++) start.SpawnUnit(ai, guard, ai.units.First().location);
+		var save = SaveGame.FromGameData(start);
+		string path = Path.GetTempFileName();
+		try {
+			var desktop = Resolve(false);
+			var ipad = Resolve(true);
+			Assert.Equal(desktop, ipad);
+			Assert.True(desktop.war);
+		} finally {
+			File.Delete(path);
+			EngineStorage.messagesToUI.Clear();
+		}
+
+		(int points, string demand, int price, bool paid, bool war, int contactTurn) Resolve(bool ipad) {
+			var mode = new GameModeLoader(PathUtils.GameModesDir, new GameMode.Config("civ3"), enableIO: !ipad).Load();
+			Assert.Equal(fixture.ruleset.Rules.MeltdownChancePercent, mode.Ruleset.Rules.MeltdownChancePercent);
+			save.Save(path, streamForIos: ipad);
+			var decoded = ipad ? IosSaveJson.Read(path) : SaveGame.LoadFromJSON(File.ReadAllText(path));
+			var game = decoded.ToGameData(mode.behaviors);
+			EngineStorage.InitializeGameDataForTests(game);
+			var leader = game.GetPlayer(ai.id);
+			var player = game.GetPlayer(human.id);
+			Assert.Equal(2, game.aggressionOffset);
+			Assert.Equal(2, Attitude.AggressionModifier(leader, game));
+			Assert.Equal(37, leader.playerRelationships[player.id].tributeCredit);
+			Assert.Equal(9, player.playerRelationships[leader.id].initiativeDelay);
+			int points = Attitude.Points(leader, player, game);
+			var demand = Tribute.DemandFor(leader, player, game);
+			Assert.NotNull(demand);
+			int price = demand.GoldEquivalentFor(game, leader, player);
+			bool paid = Tribute.DemandFromAI(game, player, leader, new TradeOffer { gold = 10 });
+			return (points, demand.ToString(), price, paid, PlayerRelationship.AtWar(leader, player),
+				leader.playerRelationships[player.id].refuseContactUntilTurn);
 		}
 	}
 
@@ -589,6 +641,47 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 	}
 
 	[SkippableFact]
+	public void SavOwnersAndHistoryKeepTheirOriginalLeaderSlots() {
+		Skip.If(Civ3TestData.ShouldSkipCiv3DependentTests(), "No Civ3 install found.");
+		string path = PathUtils.getDataPath("saves/12345.SAV");
+		Skip.IfNot(File.Exists(path), "Run LoadSampleSaves to obtain the sample.");
+		var raw = new SavData(QueryCiv3.Util.ReadFile(path), QueryCiv3.Util.ReadFile(PathUtils.defaultBicPath));
+		// Move the second civ beyond two unused slots, without modifying the file.
+		const int slot = 5;
+		Assert.Equal(-1, raw.Lead[slot].RaceID);
+		(raw.Lead[2], raw.Lead[slot]) = (raw.Lead[slot], raw.Lead[2]);
+		raw.Lead[slot].PlayerID = slot;
+		raw.Game.HumanPlayers = MemoryMarshal.Read<IntBitmap>(BitConverter.GetBytes(1 << slot));
+		raw.Game.RemainingPlayers = MemoryMarshal.Read<IntBitmap>(BitConverter.GetBytes(1 << slot));
+		foreach (ref var unit in raw.Unit.AsSpan())
+			if (unit.OwnerID == 2) unit.OwnerID = slot;
+		raw.HistTurn[0].TurnNumber = 10;
+		raw.TurnCiv[0][1] = slot;
+		raw.TurnScore[0][1] = 456;
+		raw.Tile[0].ExploredBy = MemoryMarshal.Read<IntBitmap>(BitConverter.GetBytes(1 << slot));
+		SaveGame Import() => ImportCiv3.ImportSav(raw, _ => PathUtils.defaultPediaIconsPath,
+			_ => PathUtils.defaultCivilopediaTextPath);
+		var save = Import().Clone();
+		var owner = save.Players[2];
+		Assert.Equal(3, save.Players.Count);
+		Assert.Same(owner, Assert.Single(save.Players, p => p.human));
+		Assert.False(owner.defeated);
+		Assert.True(save.Players[1].defeated);
+		Assert.Equal(raw.Unit.Length, save.Units.Count);
+		Assert.Equal(2, save.Units.Count(u => u.owner == owner.id));
+		Assert.Contains(save.Map.tiles[0].id.ToString(), owner.knownTerrainImprovements.Keys);
+		Assert.Equal(456, Assert.Single(save.History[owner.id.ToString()]).Score);
+
+		raw.Unit[0].WorkerJob = int.MaxValue;
+		Assert.Contains("TFRM", Assert.Throws<InvalidDataException>(Import).Message);
+		raw.Unit[0].WorkerJob = -1;
+		raw.Unit[0].OwnerID = 2;
+		var error = Assert.Throws<InvalidDataException>(Import);
+		Assert.Contains("UNIT", error.Message);
+		Assert.Contains("LEAD slot 2", error.Message);
+	}
+
+	[SkippableFact]
 	public void RulesWithoutAMapAreDetectedBeforeLookingForMedia() {
 		Skip.If(Civ3TestData.ShouldSkipCiv3DependentTests(), "No Civ3 install found.");
 		string path = PathUtils.defaultBicPath;
@@ -632,6 +725,7 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 		save.Seed = 123456;
 		setup.Populate(save);
 		var game = ToGameData(save.Clone());
+		TechEffectsTest.CheckConquestsRules(BiqData.LoadFile(path), game);
 		Assert.Equal(size.width * size.height / 2, game.map.tiles.Count);
 		Assert.Contains(Assert.Single(game.players.Where(p => p.isHuman)).units, u => u.unitType.isSettler);
 		Assert.Equal(size.numberOfCivs, game.players.Count(p => !p.isBarbarians));
@@ -682,7 +776,7 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 	public async Task IntroScenarioFirstTurn(string name) {
 		Skip.If(Civ3TestData.ShouldSkipCiv3DependentTests(), "No Civ3 install found.");
 		Skip.IfNot(File.Exists(Path.Combine(Civ3Location.GetCiv3Path(), "Conquests/Conquests", name)), name);
-		await CheckScenariosInCiv3Subfolder("Conquests/Conquests", [name], runOneTurn: true, "intro");
+		await CheckScenariosInCiv3Subfolder("Conquests/Conquests", [name], "intro");
 	}
 
 	[SkippableFact]
@@ -711,10 +805,9 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			"8 MP Napoleonic Europe.biq",
 			"9 MP WWII in the Pacific.biq",
 		};
-		// Only bother running one turn of the newer scenarios, just to keep the
-		// tests faster.
-		await CheckScenariosInCiv3Subfolder("Conquests/Conquests", singleplayerScenarios, runOneTurn: true, "singleplayer");
-		await CheckScenariosInCiv3Subfolder("Conquests/Scenarios", multiplayerScenarios, runOneTurn: false, "multiplayer");
+		// MP denotes the map variant. Both sets run a local turn.
+		await CheckScenariosInCiv3Subfolder("Conquests/Conquests", singleplayerScenarios, "singleplayer");
+		await CheckScenariosInCiv3Subfolder("Conquests/Scenarios", multiplayerScenarios, "multiplayer");
 	}
 
 	// "2 Rise of Rome.biq" is missing from the Conquests folder in some
@@ -731,10 +824,10 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 		string scenarioPath = Path.Combine(Civ3Location.GetCiv3Path(), "Conquests/Conquests", RiseOfRomeScenarioName);
 		Skip.If(!File.Exists(scenarioPath), $"{RiseOfRomeScenarioName} not present in this Civ3 installation.");
 
-		await CheckScenariosInCiv3Subfolder("Conquests/Conquests", new[] { RiseOfRomeScenarioName }, runOneTurn: true, "singleplayer");
+		await CheckScenariosInCiv3Subfolder("Conquests/Conquests", new[] { RiseOfRomeScenarioName }, "singleplayer");
 	}
 
-	private async Task CheckScenariosInCiv3Subfolder(string subfolder, string[] scenarioNamesToTest, bool runOneTurn, string basename) {
+	private async Task CheckScenariosInCiv3Subfolder(string subfolder, string[] scenarioNamesToTest, string basename) {
 		string conquests = Path.Join(Civ3Location.GetCiv3Path(), subfolder);
 		DirectoryInfo directoryInfo = new DirectoryInfo(conquests);
 		IEnumerable<FileInfo> saveFiles = directoryInfo.EnumerateFiles().Where(fi => scenarioNamesToTest.Contains(fi.Name));
@@ -772,12 +865,26 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			Assert.NotNull(game);
 			Assert.NotNull(gd);
 			Assert.NotEqual(-1, gd.seed);
+			TechEffectsTest.CheckConquestsRules(BiqData.LoadFile(saveFileInfo.FullName), gd);
 
 			if (name == "Intro1 Ancient Treasures.biq") Assert.Equal(25, gd.rules.StartingTreasury);
 			if (name == "2 Rise of Rome.biq")
 				Assert.Equal(new[] { 5, 6, 8 }, gd.governments.Select(g => g.scienceRateCap).Where(r => r < 10).Order());
 			if (name == "9 WWII in the Pacific.biq")
 				Assert.Single(gd.unitPrototypes.Where(u => !u.requiresSupport));
+			if (name == RiseOfRomeScenarioName) {
+				var rules = BiqData.LoadFile(saveFileInfo.FullName);
+				var restored = game.Clone();
+				Assert.Equal(rules.Tech.Select(t => t.Flavors), restored.Techs.Select(t => t.Flavors));
+				Assert.Equal(rules.Bldg.Where(b => b.CivilopediaEntry != "BLDG_Wealth").Select(b => b.Flavors), restored.Buildings.Select(b => b.Flavors));
+				for (int i = 0; i < rules.Race.Length; ++i) {
+					int mask = rules.Race[i].Flavors;
+					if (System.Numerics.BitOperations.PopCount((uint)mask) != 1) continue;
+					int column = System.Numerics.BitOperations.TrailingZeroCount((uint)mask);
+					for (int row = 0; row < rules.Flav.Length; ++row)
+						Assert.Equal(rules.Flav[row].FlavorRelationship[column], restored.Civilizations[i].FlavorAffinity(1 << row));
+				}
+			}
 			if (name == "5 Mesoamerica.biq")
 				Assert.Contains(gd.governments, g => !g.transitionType && g.requiresMaintenance == false);
 			if (name == "5 Mesoamerica.biq")
@@ -889,17 +996,13 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 
 			game.Save(Path.Combine(PathUtils.testDirectory, "data", "output", $"{basename}_{name[0]}.json"));
 
-			// Finally, ensure we can run the first turn of the scenario.
-			if (runOneTurn) {
-				Player human = await CreateHeadlessGame(saveFileInfo.FullName, PathUtils.defaultBicPath, getPediaIconsPath);
-
-				// Make all the players AI players while we run the game in headless mode.
-				human.isHuman = false;
-
-				WaitForStartTurnMessage();
-				new MsgEndTurn().send();
-				WaitForStartTurnMessage();
-			}
+			Player human = await CreateHeadlessGame(saveFileInfo.FullName, PathUtils.defaultBicPath, getPediaIconsPath);
+			human.isHuman = false;
+			WaitForStartTurnMessage();
+			int before = EngineStorage.gameData.turn;
+			new MsgEndTurn().send();
+			WaitForStartTurnMessage();
+			Assert.Equal(before + 1, EngineStorage.gameData.turn);
 		}
 	}
 

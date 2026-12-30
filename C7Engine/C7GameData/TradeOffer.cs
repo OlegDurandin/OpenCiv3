@@ -37,42 +37,36 @@ namespace C7GameData {
 		public Player allianceAgainst = null;
 		public Player embargoAgainst = null;
 
-		// Calculate how much this trade offer is worth for a given player. This
-		// has to be per-player because tech costs vary based on how many civs
-		// a player have already researched the tech.
-		public int GoldEquivalentFor(GameData gameData, Player p) {
-			int result = GoldAndTechValueFor(gameData, p);
-			foreach (Resource r in resources) {
-				result += Trade.ResourceValue(gameData, r, p);
-			}
-			if (worldMap) {
-				result += Trade.WorldMapValue(p);
-			}
-			if (territoryMap) {
-				result += Trade.TerritoryMapValue(p);
-			}
-			result += contacts.Count * Trade.ContactValue(p);
+		// Both sides of the bargain need the same transfer direction, even
+		// when the seller is the one evaluating a counteroffer.
+		public int GoldEquivalentFor(GameData gameData, Player receiver, Player giver) {
+			long result = GoldAndTechValueFor(gameData, receiver, Trade.InstallmentValue(gameData));
+			foreach (Resource r in resources)
+				result += Trade.ResourceValue(gameData, r, receiver);
+			if (worldMap || territoryMap)
+				result += Trade.MapValue(gameData, giver, receiver, territoryMap && !worldMap);
+			result += (long)contacts.Count * Trade.ContactValue(receiver);
 			foreach (City c in cities) {
-				result += Trade.CityValue(c, p);
+				result += Trade.CityValue(c, receiver);
 			}
 			foreach (MapUnit w in workers) {
 				result += Trade.WorkerValue(w);
 			}
-			return result;
+			return (int)System.Math.Clamp(result, 0, int.MaxValue);
 		}
 
-		internal int GoldAndTechValueFor(GameData gameData, Player p) {
-			int result = 0;
+		internal int GoldAndTechValueFor(GameData gameData, Player p, int installmentValue) {
+			long result = 0;
 			if (gold.HasValue) {
 				result += gold.Value;
 			}
 			foreach (Tech t in techs) {
-				result += gameData.TechCostFor(t, p);
+				result += Trade.TechnologyValue(gameData, t, p);
 			}
 			if (goldPerTurn.HasValue) {
-				result += goldPerTurn.Value * Trade.DealDuration(gameData);
+				result += (long)goldPerTurn.Value * installmentValue;
 			}
-			return result;
+			return (int)System.Math.Clamp(result, 0, int.MaxValue);
 		}
 
 		// These items change hands immediately and cannot be recalled.

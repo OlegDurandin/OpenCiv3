@@ -164,6 +164,8 @@ public partial class Tile {
 		// Returns null if there is no such improvement,
 		// or the new improvement upgrades from the existing one (upgrades don't count as replacements)
 		public TerrainImprovement GetReplacementTarget(Terraform terraform) {
+			if (terraform.UIAction == C7Action.UnitPlantForest)
+				return ImprovementAtLayer(Layer.ResourceDevelopment);
 			var newImp = terraform.Improvement;
 			if (newImp == null)
 				return null;

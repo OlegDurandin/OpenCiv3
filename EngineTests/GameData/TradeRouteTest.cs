@@ -136,6 +136,23 @@ public class TradeRouteTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void OpeningSailingRangeOnlyAffectsLossesUntilTheNetworkChanges() {
+		var (capital, port) = TwoPorts(domestic: true);
+		capital.AddBuilding(Harbor);
+		port.AddBuilding(Harbor);
+		gameData.turn = 0;
+		gameData.InvalidateCachedTradeNetwork();
+		us.openingTradeWaters = [];
+		var opening = gameData.GetTradeNetwork();
+		Assert.True(opening.ConnectedToCapital(us, port));
+		Assert.False(opening.ConnectedForCorruption(us, port));
+		Assert.True(opening.ConnectedForCorruption(us, capital));
+		gameData.InvalidateCachedTradeNetwork();
+		Assert.True(gameData.GetTradeNetwork().ConnectedForCorruption(us, port));
+		Assert.Null(us.openingTradeWaters);
+	}
+
+	[Fact]
 	public void TheSeaNeedsTheTechThatAllowsIt() {
 		(City ours, City theirs) = TwoPorts();
 		ours.AddBuilding(Harbor);

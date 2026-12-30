@@ -8,7 +8,8 @@ namespace C7Engine.Pathing {
 		public static PathingAlgorithm GetAlgorithm(MapUnit unit, bool rally = false) =>
 			Choose(unit, rally, useLandSearch: true);
 
-		internal static PathingAlgorithm Choose(MapUnit unit, bool rally, bool useLandSearch, bool knownOnly = false) {
+		internal static PathingAlgorithm Choose(MapUnit unit, bool rally, bool useLandSearch, bool knownOnly = false,
+				bool scoutAssault = false) {
 			// The AI keeps its troops out of the land of those it is at peace
 			// with, unless they have a right of passage (see Trespass); troops
 			// already in such land may still walk out of it.
@@ -32,6 +33,12 @@ namespace C7Engine.Pathing {
 				}
 				if (KeepsOut(neighbor)) {
 					return false;
+				}
+				// An offensive forecast may use surveyed ground but cannot
+				// query live stacks in the fog. March checks each actual step.
+				if (scoutAssault && !unit.owner.tileKnowledge.isActiveTile(neighbor)) {
+					return neighbor.IsLand() && !neighbor.IsImpassableTo(unit.unitType)
+						&& (neighbor == destination || !neighbor.HasCity() || neighbor.cityAtTile.owner == unit.owner);
 				}
 				if (neighbor == destination) {
 					return unit.CanEnterForcefully(neighbor);

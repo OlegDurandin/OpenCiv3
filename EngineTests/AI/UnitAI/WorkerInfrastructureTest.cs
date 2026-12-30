@@ -61,6 +61,125 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public async Task RoadToTownWithTransportDoesNotBoardTheShip() {
+		var worker = Worker(strip[1]);
+		game.SpawnUnit(player, game.unitPrototypes.First(u => u.name == "Galley"), town.location);
+		strip[1].overlays.Add(road.Improvement);
+		worker.isAutomated = true;
+		worker.automation = MapUnit.AutomationMode.RoadTo;
+		worker.automationTarget = town.location;
+		Assert.True(worker.CanEnterPeacefully(town.location, out var intent));
+		Assert.Equal(MapUnit.Intent.Load, intent);
+		await worker.PerformBusyAction();
+		Assert.Same(town.location, worker.location);
+		Assert.False(worker.IsLoaded());
+		Assert.False(worker.isAutomated);
+	}
+
+	[Fact]
+	public async Task ImportedRoadContinuesThroughTheJobAndStopsAtTheDestination() {
+		var worker = Worker(strip[2]);
+		var save = SaveGame.FromGameData(game);
+		var record = save.Units.Single(u => u.id == worker.id);
+		var target = strip[1];
+		ImportCiv3.ImportUnitOrder(record, new QueryCiv3.Sav.UNIT {
+			Order = QueryCiv3.Sav.UnitOrder.RoadTo, LoadedOnUnitId = -1, WorkerJob = -1,
+			GoToX = target.XCoordinate, GoToY = target.YCoordinate
+		});
+		var loaded = save.Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var builder = loaded.GetUnit(worker.id);
+		await builder.PerformBusyAction();
+		Assert.True(builder.WorkerJob?.ProvidesRoad());
+		Assert.False(builder.isFortified);
+		await builder.PerformEndOfTurnAction();
+		float progress = builder.WorkerProgressTowardsJob;
+		var resumed = SaveGame.FromGameData(loaded).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(resumed);
+		builder = resumed.GetUnit(worker.id);
+		Assert.Equal(progress, builder.WorkerProgressTowardsJob);
+		var destination = resumed.map.tileAt(target.XCoordinate, target.YCoordinate);
+		Assert.Same(destination, builder.automationTarget);
+		for (int turn = 0; turn < 20 && builder.isAutomated; turn++) {
+			builder.OnBeginTurn();
+			await builder.PerformBusyAction();
+			await builder.PerformEndOfTurnAction();
+		}
+		Assert.True(resumed.map.tileAt(strip[2].XCoordinate, strip[2].YCoordinate).HasRoad());
+		Assert.True(destination.HasRoad());
+		Assert.Same(destination, builder.location);
+		Assert.Null(builder.WorkerJob);
+		Assert.Null(builder.automationTarget);
+		Assert.False(builder.isAutomated);
+	}
+
+	[Fact]
+	public async Task AutomatedWorkerTravelsBeforeImprovingAndKeepsTheLastSquare() {
+		var worker = Worker(strip[3]);
+		worker.isAutomated = true;
+		worker.automation = MapUnit.AutomationMode.Worker;
+		worker.automationTarget = strip[1];
+		await worker.PerformBusyAction();
+		Assert.Same(strip[2], worker.location);
+		Assert.Same(strip[1], worker.automationTarget);
+		Assert.Null(worker.WorkerJob);
+		worker.OnBeginTurn();
+		await worker.PerformBusyAction();
+		Assert.Same(strip[1], worker.location);
+		Assert.False(worker.movementPoints.canMove);
+		Assert.Null(worker.WorkerJob);
+		var gameAfter = SaveGame.FromGameData(game).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(gameAfter);
+		var loaded = gameAfter.GetUnit(worker.id);
+		Assert.Same(loaded.location, loaded.automationTarget);
+		loaded.OnBeginTurn();
+		await loaded.PerformBusyAction();
+		Assert.Null(loaded.automationTarget);
+		Assert.NotNull(loaded.WorkerJob);
+		Assert.Same(gameAfter.map.tileAt(strip[1].XCoordinate, strip[1].YCoordinate), loaded.location);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task ImportedWorkerUsesOnlyPermittedTransit(bool passage) {
+		var worker = Worker(strip[1]);
+		player.isHuman = false;
+		var host = game.players.First(p => p != player && !p.isBarbarians);
+		player.EnsureRelationshipExists(host);
+		if (passage)
+			player.playerRelationships[host.id].multiTurnDeals.Add(
+				new MultiTurnDeal(DealType.DiplomaticAgreement, DealSubType.RightOfPassage, DealDetails.Exchange));
+		strip[2].owningCity = new City(strip[2], host, "Foreign", ID.None("city"));
+		strip[3].owningCity = town;
+		worker.isAutomated = true;
+		worker.automationTarget = strip[3];
+		Assert.Equal(passage, await worker.ContinueAutomationTarget());
+		Assert.Same(passage ? strip[2] : strip[1], worker.location);
+		Assert.Same(passage ? strip[3] : null, worker.automationTarget);
+		Assert.Null(worker.WorkerJob);
+	}
+
+	[Fact]
+	public async Task SavedWorkerDestinationCannotOverrideAJobOrChangedOwnership() {
+		var worker = Worker(strip[2]);
+		worker.isAutomated = true;
+		worker.automationTarget = strip[1];
+		strip[1].owningCity = null;
+		Assert.False(await worker.ContinueAutomationTarget());
+		Assert.Null(worker.automationTarget);
+		Assert.Same(strip[2], worker.location);
+		worker.automationTarget = strip[1];
+		worker.WorkerJob = road;
+		worker.WorkerProgressTowardsJob = 2;
+		var save = SaveGame.FromGameData(game).Clone().ToGameData(fixture.behaviors);
+		var loaded = save.GetUnit(worker.id);
+		Assert.Null(loaded.automationTarget);
+		Assert.True(loaded.WorkerJob.ProvidesRoad());
+		Assert.Equal(2, loaded.WorkerProgressTowardsJob);
+	}
+
+	[Fact]
 	public void AirTradeDoesNotReplaceTheRoadbedToAnIndustrialCity() {
 		player.isHuman = false;
 		var east = CityInteractions.BuildCity(strip[4], player, "Industry");
@@ -302,6 +421,198 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 		Assert.Same(armor, tank.GetProducibleUpgrade(town, resources));
 	}
 
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void LosingAndRestoringTheAluminumRoadChangesProductionAndUpgradeOrders(bool human) {
+		player.isHuman = human;
+		player.gold = 1000;
+		player.knownTechs.UnionWith(game.techs.Select(t => t.id));
+		town.AddBuilding(game.Buildings.Single(b => b.name == "Barracks"));
+		var armor = game.unitPrototypes.Single(u => u.civilopediaEntry == "PRTO_Modern_Armor");
+		var tank = game.unitPrototypes.Single(u => u.name == "Tank");
+		var unit = game.SpawnUnit(player, tank, town.location);
+		int cost = UnitUpgrade.Cost(player, tank, armor);
+		Assert.True(cost > 0);
+		string[] keys = ["Oil", "Rubber", "Aluminum"];
+		for (int i = 0; i < keys.Length; i++) {
+			strip[i].owningCity = town;
+			strip[i].Resource = game.Resources.Single(r => r.Key == keys[i]);
+			if (i > 0) road.OnComplete(player, strip[i]);
+		}
+		bool Upgrade() => human ? UnitUpgrade.Upgrade(game, unit) : PlayerAI.MaybeUpgradeUnits(player, game) > 0;
+		Assert.Contains(armor, town.ListProductionOptions(game));
+		Assert.Same(armor, UnitUpgrade.Target(game, unit));
+
+		strip[2].overlays.Remove(road.Improvement);
+		Assert.DoesNotContain(armor, town.ListProductionOptions(game));
+		Assert.Contains(tank, town.ListProductionOptions(game));
+		Assert.False(Upgrade());
+		Assert.Same(tank, unit.unitType);
+		Assert.Equal(1000, player.gold);
+
+		road.OnComplete(player, strip[2]);
+		Assert.Contains(armor, town.ListProductionOptions(game));
+		Assert.True(Upgrade());
+		Assert.Same(armor, unit.unitType);
+		Assert.Equal(1000 - cost, player.gold);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task MixedCrewKeepsEarnedProgressWhenReplaceablePartsArrive(bool captiveFirst) {
+		var first = Worker(strip[1]);
+		var second = Worker(strip[1]);
+		var captive = captiveFirst ? first : second;
+		captive.nationality = game.players.First(p => p != player && !p.isBarbarians).civilization;
+		var tech = game.techs.Single(t => t.DoublesWorkerRate);
+		Assert.Equal(6, road.TurnsToComplete);
+		first.PerformTerraformAction(road);
+		second.PerformTerraformAction(road);
+		Assert.Equal(2, first.TurnsToCompleteTerraform(road));
+		await first.PerformEndOfTurnAction();
+		await second.PerformEndOfTurnAction();
+		Assert.Equal(3f, first.WorkerProgressTowardsJob + second.WorkerProgressTowardsJob);
+		player.AcquireTechs(game, [tech]);
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var builder = loaded.mapUnits.Single(u => u.id == first.id);
+		var helper = loaded.mapUnits.Single(u => u.id == second.id);
+		Assert.Equal(3f, builder.WorkerProgressTowardsJob + helper.WorkerProgressTowardsJob);
+		Assert.Equal(6f, builder.workerSpeed() + helper.workerSpeed());
+		Assert.Equal(1, builder.TurnsToCompleteTerraform(builder.WorkerJob));
+		TurnHandling.OnEndTurn(builder.owner);
+		Assert.True(builder.location.IsRoaded());
+		Assert.Null(builder.WorkerJob);
+		Assert.Null(helper.WorkerJob);
+	}
+
+	[Theory]
+	[InlineData("grassland")]
+	[InlineData("tundra")]
+	[InlineData("plains")]
+	public async Task EngineeringAllowsPlantingAndOnlyOneChopReward(string terrain) {
+		var tile = strip[1];
+		tile.baseTerrainType = tile.overlayTerrainType = game.terrainTypes.Single(t => t.Key == terrain);
+		var worker = Worker(tile);
+		var plant = worker.unitType.terraformActions.Single(t => t.UIAction == C7Action.UnitPlantForest);
+		var clear = worker.unitType.terraformActions.Single(t => t.UIAction == C7Action.UnitClearForest);
+		Assert.False(worker.CanPerformTerraformAction(plant));
+		player.AcquireTechs(game, [game.techs.Single(t => t.CivilopediaEntry == "TECH_Engineering")]);
+		Assert.True(worker.CanPerformTerraformAction(plant));
+		Assert.False(worker.CanPerformTerraformAction(plant, town.location));
+		Assert.False(worker.CanPerformTerraformAction(plant, tile.neighbors.Values.First(t => t.overlayTerrainType.Key == "mountains")));
+		road.OnComplete(player, tile);
+		var mine = game.terrainImprovements.Single(i => i.key == Tile.TileOverlays.MINE);
+		tile.overlays.Add(mine);
+		Assert.Same(mine, tile.overlays.GetReplacementTarget(plant));
+		var preview = plant.PreviewYields(player, tile).Value;
+		Assert.True(preview.Terrain.isForest());
+		Assert.True(tile.overlays.HasImprovement(mine));
+		Assert.False(tile.HasForest());
+		Assert.Equal(9, worker.TurnsToCompleteTerraform(plant));
+		worker.PerformTerraformAction(plant);
+		for (int turn = 0; turn < 9; turn++) await worker.PerformEndOfTurnAction();
+		Assert.True(tile.HasForest());
+		Assert.True(tile.HasRoad());
+		Assert.False(tile.overlays.HasImprovement(mine));
+		Assert.False(worker.CanPerformTerraformAction(plant));
+		Assert.True(worker.CanPerformTerraformAction(clear));
+		Assert.Equal(preview.After, clear.PreviewYields(player, tile).Value.Before);
+		town.SetItemBeingProduced(game.unitPrototypes.Single(u => u.name == "Tank"));
+		clear.OnComplete(player, tile);
+		Assert.Equal(terrain, tile.overlayTerrainType.Key);
+		Assert.Equal(game.rules.ForestValueInShields, town.shieldsStored);
+		plant.OnComplete(player, tile);
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var grove = loaded.map.tileAt(tile.XCoordinate, tile.YCoordinate);
+		Assert.True(grove.HasForest());
+		Assert.True(grove.hasHadForestCleared);
+		loaded.Terraforms.Single(t => t.UIAction == C7Action.UnitClearForest).OnComplete(grove.OwningPlayer(), grove);
+		Assert.Equal(terrain, grove.overlayTerrainType.Key);
+		Assert.Equal(game.rules.ForestValueInShields, grove.OwningPlayer().cities.Single().shieldsStored);
+	}
+
+	[Theory]
+	[InlineData(0.5f, 6)]
+	[InlineData(1f, 3)]
+	[InlineData(2f, 2)]
+	public async Task CustomWorkerStrengthSurvivesJsonAndMatchesRoadEstimate(float strength, int turns) {
+		var worker = Worker(strip[1]);
+		worker.unitType.workerStrength = strength;
+		var loaded = SaveGame.FromGameData(game).Clone().ToGameData(fixture.behaviors);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var builder = loaded.mapUnits.Single(u => u.id == worker.id);
+		var job = loaded.Terraforms.Single(t => t.ProvidesRoad());
+		Assert.Equal(turns, builder.TurnsToCompleteTerraform(job));
+		builder.PerformTerraformAction(job);
+		for (int i = 0; i < turns; i++) {
+			Assert.False(builder.location.IsRoaded());
+			await builder.PerformEndOfTurnAction();
+		}
+		Assert.True(builder.location.IsRoaded());
+	}
+
+	[Fact]
+	public void QueuedJobCannotFollowAMovedWorkerOrReplaceAnUnconfirmedImprovement() {
+		var worker = Worker(strip[1]);
+		var order = new MsgStartWorkerJob(worker, road);
+		worker.location = strip[2];
+		order.process();
+		Assert.Null(worker.WorkerJob);
+		worker.location = strip[1];
+		var mine = game.Terraforms.First(t => t.Improvement?.key == Tile.TileOverlays.MINE);
+		var dig = new MsgStartWorkerJob(worker, mine);
+		strip[1].overlays.Add(irrigation.Improvement);
+		dig.process();
+		Assert.Null(worker.WorkerJob);
+		Assert.True(worker.movementPoints.canMove);
+		new MsgStartWorkerJob(worker, mine, irrigation.Improvement).process();
+		Assert.Same(mine, worker.WorkerJob);
+		order.process();
+		Assert.Same(mine, worker.WorkerJob);
+	}
+
+	[Fact]
+	public void FoundingRequiresTheOriginalSettlerOnTheChosenSite() {
+		var settler = game.SpawnUnit(player, game.unitPrototypes.First(u => u.isSettler), strip[3]);
+		settler.OnBeginTurn();
+		var source = new UnitOrderSource(settler);
+		Assert.True(settler.canBuildCity());
+		settler.location = strip[4];
+		new MsgBuildCity(source, "Wrong site").process();
+		Assert.False(strip[4].HasCity());
+		settler.location = strip[3];
+		game.mapUnits.Remove(settler);
+		new MsgBuildCity(source, "Missing settler").process();
+		Assert.False(strip[3].HasCity());
+	}
+
+	[Fact]
+	public void ZeroStrengthCannotStartAnEndlessJob() {
+		var builder = Worker(strip[1]);
+		builder.unitType.workerStrength = 0;
+		Assert.False(builder.CanPerformTerraformAction(road));
+		Assert.Equal(0, builder.TurnsToCompleteTerraform(road));
+		Assert.Null(WorkerAI.GetTileImprovement(strip[1], builder, false, false));
+	}
+
+	[Fact]
+	public void MixedCrewCanFinishImmediatelyWhenItExceedsTheRemainingWork() {
+		var helper = Worker(strip[1]);
+		var builder = Worker(strip[1]);
+		helper.nationality = game.players.First(p => p != player && !p.isBarbarians).civilization;
+		helper.WorkerJob = road;
+		helper.WorkerProgressTowardsJob = 4;
+		Assert.Equal(1, builder.TurnsToCompleteTerraform(road));
+		builder.PerformTerraformAction(road);
+		Assert.True(strip[1].IsRoaded());
+		Assert.Null(builder.WorkerJob);
+		Assert.Null(helper.WorkerJob);
+	}
+
 	private void DryFarm() {
 		var farmer = town.residents.Single();
 		if (farmer.tileWorked != Tile.NONE)
@@ -478,6 +789,8 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 		Assert.Same(road, first.WorkerJob);
 		Assert.False(WorkerAI.MakeAiData(second, player)?.connectingRoad ?? false);
 		new MsgDoStopWorkerAction(first).process();
+		Assert.Equal(MapUnit.AutomationMode.None, first.automation);
+		Assert.Null(first.automationTarget);
 		Assert.True(WorkerAI.MakeAiData(second, player).connectingRoad);
 	}
 

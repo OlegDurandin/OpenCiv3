@@ -139,7 +139,8 @@ public static class Espionage {
 	// Whether the actor can launch the mission against the target at all,
 	// leaving aside the city and the gold.
 	public static bool IsAvailable(GameData gameData, Player actor, Player target, Mission mission) {
-		if (actor == target || actor.isBarbarians || target.isBarbarians || target.defeated
+		if (actor == target || actor.isBarbarians || target.isBarbarians || actor.defeated || target.defeated
+			|| !actor.isIncludedInGame || !target.isIncludedInGame || !Enum.IsDefined(mission)
 			|| !actor.playerRelationships.ContainsKey(target.id) || target.cities.Count == 0 || actor.cities.Count == 0) {
 			return false;
 		}
@@ -173,20 +174,25 @@ public static class Espionage {
 
 	public static int? Cost(GameData gameData, Player actor, Player target, Mission mission, City city, Risk risk) {
 		City at = NeedsCity(mission) ? city : CapitalOf(target);
-		if (at == null || at.owner != target || actor.cities.Count == 0) {
+		if (at == null || at.owner != target || !target.cities.Contains(at) || at.location.cityAtTile != at
+				|| actor.cities.Count == 0 || !Enum.IsDefined(mission) || !Enum.IsDefined(risk)) {
 			return null;
 		}
 		int distance = actor.cities.Min(c => c.location.DistanceTo(at.location));
 		double factor = mission switch {
 			Mission.InvestigateCity => at.residents.Count,
-			Mission.StealTech => target.knownTechs.Count * TechRate(gameData) / 100.0,
+			Mission.StealTech => (double)target.knownTechs.Count * TechRate(gameData) / 100.0,
 			Mission.StealWorldMap => (gameData.map.numTilesWide + gameData.map.numTilesTall) / 2.0,
 			Mission.StealPlans => target.units.Count,
 			Mission.Propaganda => at.residents.Count * (1 + (double)CultureFlip.TotalCulture(target) / Math.Max(1, CultureFlip.TotalCulture(actor))),
 			Mission.Sabotage => at.shieldsStored,
 			_ => 1,
 		};
-		int cost = distance * at.SizeLevel() + (int)(BaseCost(mission) * factor);
+		// Keep the two integer rounding steps, even for large scenario values.
+		double basePrice = (double)distance * at.SizeLevel() + Math.Truncate(BaseCost(mission) * factor);
+		if (factor < 0 || basePrice is < 0 or > int.MaxValue)
+			return null;
+		long cost = (long)basePrice;
 		if (HasRisk(mission)) {
 			cost = risk switch {
 				Risk.Carefully => cost * 3 / 2,
@@ -194,7 +200,7 @@ public static class Espionage {
 				_ => cost,
 			};
 		}
-		return cost;
+		return cost <= int.MaxValue ? (int)cost : null;
 	}
 
 	private static int TechRate(GameData gameData) => gameData.map.techRate > 0 ? gameData.map.techRate : 100;
@@ -263,11 +269,12 @@ public static class Espionage {
 		if (!NeedsCity(mission)) {
 			city = CapitalOf(target);
 		}
-		if (!IsAvailable(gameData, actor, target, mission) || !CanAfford(gameData, actor, target, mission, city, risk)) {
+		if (!IsAvailable(gameData, actor, target, mission)
+				|| Cost(gameData, actor, target, mission, city, risk) is not int cost || actor.gold < cost) {
 			return null;
 		}
 
-		Result result = new() { mission = mission, city = city, cost = Cost(gameData, actor, target, mission, city, risk).Value };
+		Result result = new() { mission = mission, city = city, cost = cost };
 		actor.gold -= result.cost;
 		PlayerRelationship ours = actor.playerRelationships[target.id];
 

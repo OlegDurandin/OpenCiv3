@@ -174,6 +174,9 @@ public class TradeCitiesAndWorkersTest : IClassFixture<SaveGameFixture> {
 		human.DeclareWarOn(ai, gameData.turn);
 		ai.playerRelationships[human.id].refuseContactUntilTurn = gameData.turn;
 		human.gold = 0;
+		human.taxRate = 0;
+		human.scienceRate = 10;
+		Assert.Equal(0, Trade.MaxGoldPerTurn(human));
 		int? price = PeaceTalks.Price(ai, human, gameData);
 		Assert.True(price > 0);
 
@@ -181,6 +184,6 @@ public class TradeCitiesAndWorkersTest : IClassFixture<SaveGameFixture> {
 
 		Assert.NotNull(offer);
 		Assert.Equal(new[] { SecondCity(human) }, offer.Value.aiWants.cities);
-		Assert.True(offer.Value.aiWants.GoldEquivalentFor(gameData, ai) >= price);
+		Assert.True(offer.Value.aiWants.GoldEquivalentFor(gameData, ai, human) >= price);
 	}
 }

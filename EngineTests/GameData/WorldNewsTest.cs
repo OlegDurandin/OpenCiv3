@@ -101,6 +101,31 @@ public class WorldNewsTest : IClassFixture<SaveGameFixture>, IDisposable {
 	}
 
 	[Fact]
+	public void BonusTroopsRequireAnEligibleCombatUnit() {
+		int before = them.units.Count;
+		Player.SpawnBest(game, theirs, _ => 0, 2);
+		Assert.Equal(before, them.units.Count);
+		Player.SpawnBest(game, theirs, u => u.attack, 2);
+		Assert.Equal(before + 2, them.units.Count);
+		game.unitPrototypes.Clear();
+		game.gameDifficulty.ExtraStartUnit1 = 1;
+		game.gameDifficulty.NumberOfAIDefensiveStartingUnits = 1;
+		Player.SpawnBonusUnits(game, theirs);
+		Assert.Equal(before + 2, them.units.Count);
+	}
+
+	[Fact]
+	public void SeafaringPrefersSpareCoastsAndNeverTakesAnotherSailorsStart() {
+		var sites = Enumerable.Range(0, 5).Select(x => new SaveTile { X = x, Y = 0 }).ToList();
+		Civilization Sailor(string name) => new(name) { traits = [Civilization.Trait.Seafaring] };
+		var playing = new List<Civilization> { new("Human"), Sailor("A"), Sailor("B"), Sailor("C") };
+		GameSetup.PreferCoasts(sites, playing, [(0, 0), (2, 0), (4, 0)]);
+		Assert.Equal([3, 4, 2, 0, 1], sites.Select(t => t.X));
+		GameSetup.PreferCoasts(sites, playing, [(2, 0), (4, 0)]);
+		Assert.Equal([3, 4, 2, 0, 1], sites.Select(t => t.X));
+	}
+
+	[Fact]
 	public void CivilizationsOfOneCultureStartTogether() {
 		SaveGame save = new();
 		save.Map.tilesWide = 100;

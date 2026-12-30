@@ -36,10 +36,57 @@ public class CombatPreviewTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		return unit;
 	}
 
+	private static double ExpectedHit(double a, double d) {
+		int threshold = (int)(1024m * (decimal)d / ((decimal)a + (decimal)d));
+		return 1 - System.Math.Clamp(threshold, 1, 1023) / 1024.0;
+	}
+
 	private static double Round(MapUnit attacker, MapUnit defender) {
 		double a = attacker.StrengthVersus(defender, CombatRole.Attack, TileDirection.EAST);
 		double d = defender.StrengthVersus(attacker, CombatRole.Defense, TileDirection.EAST);
-		return a / (a + d);
+		return ExpectedHit(a, d);
+	}
+
+	[Theory]
+	[InlineData(2, 1, 683)]
+	[InlineData(1, 2, 342)]
+	[InlineData(1, 1.35, 436)]
+	[InlineData(1, 10000, 1)]
+	[InlineData(10000, 1, 1023)]
+	public void DefenderGetsTheLowRollsOnThe1024PointScale(double attack, double defense, int wins) {
+		Assert.Equal(wins / 1024.0, MapUnit.RoundWinChance(attack, defense));
+	}
+
+	[Theory]
+	[InlineData(24, 340, CombatResult.AttackerKilled)]
+	[InlineData(565, 341, CombatResult.DefenderKilled)]
+	public async System.Threading.Tasks.Task ConquestsRoundUsesTheExactThreshold(int seed, int roll, CombatResult result) {
+		game.gameDifficulty.AttackBonusAgainstBarbarians = 0;
+		to.overlayTerrainType.defenseBonus = default;
+		var attacker = Spawn(human, "Archer", from, 1);
+		var defender = Spawn(enemy, "Warrior", to, 1);
+		Assert.Equal(roll, new GameRandom((ulong)seed, true).Next(1024));
+		var previous = C7GameData.GameData.rng;
+		try {
+			var stream = new GameRandom((ulong)seed, true);
+			C7GameData.GameData.rng = stream;
+			Assert.Equal(683 / 1024.0, attacker.PreviewAttack(to).WinChance);
+			Assert.Equal((ulong)seed, stream.State);
+			Assert.Equal(result, await attacker.Fight(defender));
+		} finally {
+			C7GameData.GameData.rng = previous;
+		}
+	}
+
+	[Fact]
+	public void DefensiveShotIgnoresTheAttackersTerrainAndFortification() {
+		game.gameDifficulty.AttackBonusAgainstBarbarians = 0;
+		var attacker = Spawn(human, "Warrior", from);
+		var support = Spawn(enemy, "Catapult", to);
+		attacker.isFortified = true;
+		from.overlayTerrainType.defenseBonus = new StrengthBonus("Test terrain", 0.5);
+		Assert.Equal(1, attacker.StrengthVersus(support, CombatRole.DefensiveBombardDefense, TileDirection.WEST));
+		Assert.True(attacker.StrengthVersus(support, CombatRole.BombardDefense, TileDirection.WEST) > 1);
 	}
 
 	[Theory]
@@ -63,19 +110,22 @@ public class CombatPreviewTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		double normal = ours.StrengthVersus(theirs, CombatRole.Defense, null);
 		Assert.Equal(normal + bonus, ours.StrengthVersus(barbarian, CombatRole.Defense, null), 8);
 		double defense = barbarian.StrengthVersus(ours, CombatRole.Defense, TileDirection.EAST);
-		Assert.Equal((1 + bonus) / (1 + bonus + defense), ours.PreviewAttack(to).WinChance.Value, 8);
+		Assert.Equal(ExpectedHit(1 + bonus, defense), ours.PreviewAttack(to).WinChance.Value, 8);
 	}
 
 	// Exercise the actual battle loop. A forecast is for the first
 	// defender, including retreat, not for occupation of the square.
 	[Theory]
-	[InlineData("Warrior", false, false)]
-	[InlineData("Horseman", true, false)]
-	[InlineData("Swordsman", true, true)]
-	public async System.Threading.Tasks.Task ForecastMatchesSeededBattles(string type, bool river, bool fire) {
+	[InlineData("Warrior", false, false, false)]
+	[InlineData("Warrior", false, false, true)]
+	[InlineData("Horseman", true, false, false)]
+	[InlineData("Horseman", true, false, true)]
+	[InlineData("Swordsman", true, true, false)]
+	[InlineData("Swordsman", true, true, true)]
+	public async System.Threading.Tasks.Task ForecastMatchesSeededBattles(string type, bool river, bool fire, bool conquests) {
 		const int trials = 1024;
 		var previous = C7GameData.GameData.rng;
-		C7GameData.GameData.rng = new GameRandom(20261227);
+		C7GameData.GameData.rng = new GameRandom(20261227, conquests);
 		try {
 			game.gameDifficulty.AttackBonusAgainstBarbarians = 0;
 			to.riverWest = river;
@@ -145,7 +195,8 @@ public class CombatPreviewTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		attacker.hitPointsRemaining = 2;
 		double shot = support.StrengthVersus(attacker, CombatRole.DefensiveBombard, TileDirection.WEST);
 		double resistance = attacker.StrengthVersus(support, CombatRole.DefensiveBombardDefense, TileDirection.WEST);
-		Assert.Equal((shot * hurt + resistance * unhurt) / (shot + resistance), attacker.PreviewAttack(to).WinChance.Value, 10);
+		double chance = ExpectedHit(shot, resistance);
+		Assert.Equal(chance * hurt + (1 - chance) * unhurt, attacker.PreviewAttack(to).WinChance.Value, 10);
 		Assert.Equal(1, support.defensiveBombardsRemaining);
 		support.defensiveBombardsRemaining = 0;
 		Assert.Equal(unhurt, attacker.PreviewAttack(to).WinChance.Value);
@@ -169,7 +220,8 @@ public class CombatPreviewTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		double shot = support.StrengthVersus(guard, CombatRole.DefensiveBombard, TileDirection.WEST);
 		double resistance = guard.StrengthVersus(support, CombatRole.DefensiveBombardDefense, TileDirection.WEST);
 		Assert.True(full > wounded);
-		Assert.Equal((shot * wounded + resistance * full) / (shot + resistance), army.PreviewAttack(to).WinChance.Value, 10);
+		double chance = ExpectedHit(shot, resistance);
+		Assert.Equal(chance * wounded + (1 - chance) * full, army.PreviewAttack(to).WinChance.Value, 10);
 		Assert.Equal(1, support.defensiveBombardsRemaining);
 		Assert.Equal(4, army.CombatHitPoints());
 	}

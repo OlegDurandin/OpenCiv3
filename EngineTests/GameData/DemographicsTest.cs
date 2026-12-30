@@ -110,23 +110,30 @@ public class DemographicsTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.Single(TopCities(game, 1));
 	}
 
-	// Nations from original Conquests saves: cities, techs, gold, military
-	// strength and the power the game recorded for them.
-	[Theory]
-	[InlineData(1, 3, 10, 15, 318)]
-	[InlineData(1, 4, 31, 15, 338)]
-	[InlineData(1, 5, 10, 15, 348)]
-	[InlineData(2, 3, 35, 30, 634)]
-	[InlineData(4, 8, 10, 119, 1403)]
-	[InlineData(8, 21, 15, 408, 4259)]
-	[InlineData(9, 26, 380, 839, 5808)]
-	[InlineData(11, 21, 101, 311, 5476)]
-	[InlineData(15, 28, 24, 804, 8896)]
-	[InlineData(17, 29, 46, 628, 9774)]
-	[InlineData(16, 42, 201, 769, 12514)]
-	[InlineData(17, 43, 149, 3363, 15638)]
-	public void PowerIsCloseToTheOriginal(int cities, int techs, int gold, float strength, int original) {
-		Assert.InRange(Demographics.Power(cities, techs, gold, strength), original * 0.90, original * 1.10);
+	[Fact]
+	public void PowerUsesOnlyFieldedUnitsAndIndependentDomainMaxima() {
+		var infantry = new UnitPrototype { name = "infantry", categories = ["Land"], attack = 3, defense = 2, bombard = 1 };
+		var artillery = new UnitPrototype { name = "artillery", categories = ["Land"], attack = 7, defense = 1, bombard = 6 };
+		var ship = new UnitPrototype { name = "ship", categories = ["Sea"], attack = 30, defense = 20, bombard = 10 };
+		game.SpawnUnit(us, infantry, city.location);
+		game.SpawnUnit(them, ship, them.cities[0].location);
+		var before = new PowerTable(game);
+		Assert.Equal(100, before.UnitValue(infantry));
+		game.SpawnUnit(them, artillery, them.cities[0].location);
+		var after = new PowerTable(game);
+		Assert.Equal(17 + 40 + 3, after.UnitValue(infantry));
+		Assert.Equal(100, after.UnitValue(ship));
+		ship.nuclearWeapon = true;
+		Assert.Equal(200, after.UnitValue(ship));
+	}
+
+	[Fact]
+	public void PowerUsesTreasuryPerCityPlusOneAndCurrentCultureGain() {
+		us.gold = 0;
+		int before = Power(us);
+		us.gold = 11;
+		city.perPlayerCulture[us] = 600;
+		Assert.Equal(before + 5, Power(us));
 	}
 
 	[Fact]

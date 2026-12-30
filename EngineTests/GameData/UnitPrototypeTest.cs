@@ -19,8 +19,6 @@ public class UnitPrototypeConquestsTest : RemoteSaveLoader {
 		// This tests a Conquests game with Conquests rules from a .SAV file
 
 		Skip.If(Civ3TestData.ShouldSkipCiv3DependentTests(), "No Civ3 install found.");
-		// Its civs, techs and units are found by their English names.
-		Skip.If(!Civ3TestData.IsEnglishEdition(), "Needs the English Civ3 edition.");
 
 		string saveName = "Conquests 16 Players.SAV";
 		string uri = "https://www.dropbox.com/scl/fi/gmxbx1mtrammzfc6vly1g/Conquests-16-Players.SAV?rlkey=2z1es5aetqva4ymv59qduq1at&st=d0udmb3w&dl=1";
@@ -59,24 +57,29 @@ public class UnitPrototypeConquestsTest : RemoteSaveLoader {
 
 		List<UnitPrototype> protos = gd.unitPrototypes;
 
+		// Localized SAVs have stable Civilopedia keys. Older JSON predates
+		// these keys on units and civilizations and uses English names.
+		static bool Matches(string entry, string key, string name, string legacy) =>
+			string.IsNullOrEmpty(entry) ? name == legacy : string.Equals(entry, key, StringComparison.OrdinalIgnoreCase);
+
 		// setup civilizations and players
-		var netherlands = gd.civilizations.FirstOrDefault(c => c.name == "Netherlands");
+		var netherlands = gd.civilizations.Single(c => Matches(c.civilopediaEntry, "RACE_DUTCH", c.name, "Netherlands"));
 		var nether = new Player() { civilization = netherlands };
-		var americans = gd.civilizations.FirstOrDefault(c => c.name == "America");
+		var americans = gd.civilizations.Single(c => Matches(c.civilopediaEntry, "RACE_AMERICAN", c.name, "America"));
 		var amer = new Player() { civilization = americans };
-		var ottomans = gd.civilizations.FirstOrDefault(c => c.name == "Ottomans");
+		var ottomans = gd.civilizations.Single(c => Matches(c.civilopediaEntry, "RACE_Ottomans", c.name, "Ottomans"));
 		var otto = new Player() { civilization = ottomans };
-		var russians = gd.civilizations.FirstOrDefault(c => c.name == "Russia");
+		var russians = gd.civilizations.Single(c => Matches(c.civilopediaEntry, "RACE_RUSSIAN", c.name, "Russia"));
 		var rus = new Player() { civilization = russians };
-		var koreans = gd.civilizations.FirstOrDefault(c => c.name == "Korea");
+		var koreans = gd.civilizations.Single(c => Matches(c.civilopediaEntry, "RACE_Koreans", c.name, "Korea"));
 		var kor = new Player() { civilization = koreans };
-		var hittites = gd.civilizations.FirstOrDefault(c => c.name == "Hittites");
+		var hittites = gd.civilizations.Single(c => Matches(c.civilopediaEntry, "RACE_HATTI", c.name, "Hittites"));
 		var hit = new Player() { civilization = hittites };
-		var persians = gd.civilizations.FirstOrDefault(c => c.name == "Persia");
+		var persians = gd.civilizations.Single(c => Matches(c.civilopediaEntry, "RACE_PERSIAN", c.name, "Persia"));
 		var per = new Player() { civilization = persians };
-		var sumerians = gd.civilizations.FirstOrDefault(c => c.name == "Sumeria");
+		var sumerians = gd.civilizations.Single(c => Matches(c.civilopediaEntry, "RACE_SUMERIA", c.name, "Sumeria"));
 		var sum = new Player() { civilization = sumerians };
-		var spanish = gd.civilizations.FirstOrDefault(c => c.name == "Spain");
+		var spanish = gd.civilizations.Single(c => Matches(c.civilopediaEntry, "RACE_Spanish", c.name, "Spain"));
 		var span = new Player() { civilization = spanish };
 
 		// Units that start golden ages are not obsolete until their owner has had a golden age (see GoldenAgeTriggerTest),
@@ -96,61 +99,61 @@ public class UnitPrototypeConquestsTest : RemoteSaveLoader {
 
 		// setup resources
 		var noResources = new HashSet<Resource>(){};
-		var horses = gd.Resources.FirstOrDefault(r => r.Key == "Horses");
-		var iron = gd.Resources.FirstOrDefault(r => r.Key == "Iron");
-		var saltpeter = gd.Resources.FirstOrDefault(r => r.Key == "Saltpeter");
-		var rubber = gd.Resources.FirstOrDefault(r => r.Key == "Rubber");
-		var oil = gd.Resources.FirstOrDefault(r => r.Key == "Oil");
-		var aluminum = gd.Resources.FirstOrDefault(r => r.Key == "Aluminum");
-		var gunpowder = gd.techs.FirstOrDefault(t => t.Name == "Gunpowder");
+		var horses = gd.Resources.Single(r => Matches(r.CivilopediaEntry, "GOOD_Horses", r.Key, "Horses"));
+		var iron = gd.Resources.Single(r => Matches(r.CivilopediaEntry, "GOOD_Iron", r.Key, "Iron"));
+		var saltpeter = gd.Resources.Single(r => Matches(r.CivilopediaEntry, "GOOD_Saltpeter", r.Key, "Saltpeter"));
+		var rubber = gd.Resources.Single(r => Matches(r.CivilopediaEntry, "GOOD_Rubber", r.Key, "Rubber"));
+		var oil = gd.Resources.Single(r => Matches(r.CivilopediaEntry, "GOOD_Oil", r.Key, "Oil"));
+		var aluminum = gd.Resources.Single(r => Matches(r.CivilopediaEntry, "GOOD_Aluminum", r.Key, "Aluminum"));
+		var gunpowder = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_Gunpowder", t.Name, "Gunpowder"));
 
 		// setup techs
-		var wheel = gd.techs.FirstOrDefault(t => t.Name == "The Wheel");
-		var bronze = gd.techs.FirstOrDefault(t => t.Name == "Bronze Working");
-		var ironWorking = gd.techs.FirstOrDefault(t => t.Name == "Iron Working");
-		var horsebackRiding = gd.techs.FirstOrDefault(t => t.Name == "Horseback Riding");
-		var mathematics = gd.techs.FirstOrDefault(t => t.Name == "Mathematics");
-		var feudalism = gd.techs.FirstOrDefault(t => t.Name == "Feudalism");
-		var engineering = gd.techs.FirstOrDefault(t => t.Name == "Engineering");
-		var chivalry = gd.techs.FirstOrDefault(t => t.Name == "Chivalry");
-		var metallurgy = gd.techs.FirstOrDefault(t => t.Name == "Metallurgy");
-		var astronomy = gd.techs.FirstOrDefault(t => t.Name == "Astronomy");
-		var milTradition = gd.techs.FirstOrDefault(t => t.Name == "Military Tradition");
-		var nationalism = gd.techs.FirstOrDefault(t => t.Name == "Nationalism");
-		var flight = gd.techs.FirstOrDefault(t => t.Name == "Flight");
-		var replaceableParts = gd.techs.FirstOrDefault(t => t.Name == "Replaceable Parts");
-		var rocketry = gd.techs.FirstOrDefault(t => t.Name == "Rocketry");
+		var wheel = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_The_Wheel", t.Name, "The Wheel"));
+		var bronze = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_Bronze_Working", t.Name, "Bronze Working"));
+		var ironWorking = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_Iron_Working", t.Name, "Iron Working"));
+		var horsebackRiding = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_Horseback_Riding", t.Name, "Horseback Riding"));
+		var mathematics = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_Mathematics", t.Name, "Mathematics"));
+		var feudalism = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_Feudalism", t.Name, "Feudalism"));
+		var engineering = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_Engineering", t.Name, "Engineering"));
+		var chivalry = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_Chivalry", t.Name, "Chivalry"));
+		var metallurgy = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_Metallurgy", t.Name, "Metallurgy"));
+		var astronomy = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_Astronomy", t.Name, "Astronomy"));
+		var milTradition = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_Military_Tradition", t.Name, "Military Tradition"));
+		var nationalism = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_Nationalism", t.Name, "Nationalism"));
+		var flight = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_Flight", t.Name, "Flight"));
+		var replaceableParts = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_Replaceable_Parts", t.Name, "Replaceable Parts"));
+		var rocketry = gd.techs.Single(t => Matches(t.CivilopediaEntry, "TECH_Rocketry", t.Name, "Rocketry"));
 
 		// setup some unit prototypes
-		var warrior = protos.FirstOrDefault(p => p.name == "Warrior");
-		var spearman = protos.FirstOrDefault(p => p.name == "Spearman");
-		var enkidu = protos.FirstOrDefault(p => p.name == "Enkidu Warrior");
-		var swordsman = protos.FirstOrDefault(p => p.name == "Swordsman");
-		var immortals = protos.FirstOrDefault(p => p.name == "Immortals");
-		var pikeman = protos.FirstOrDefault(p => p.name == "Pikeman");
-		var medInfantry = protos.FirstOrDefault(p => p.name == "Medieval Infantry");
-		var swiss = protos.FirstOrDefault(p => p.name == "Swiss Mercenary");
-		var horseman = protos.FirstOrDefault(p => p.name == "Horseman");
-		var chariot = protos.FirstOrDefault(p => p.name == "Chariot");
-		var threeManChariot = protos.FirstOrDefault(p => p.name == "Three-Man Chariot");
-		var knight = protos.FirstOrDefault(p => p.name == "Knight");
-		var cavalry = protos.FirstOrDefault(p => p.name == "Cavalry");
-		var sipahi = protos.FirstOrDefault(p => p.name == "Sipahi");
-		var cossack = protos.FirstOrDefault(p => p.name == "Cossack");
-		var catapult = protos.FirstOrDefault(p => p.name == "Catapult");
-		var trebuchet = protos.FirstOrDefault(p => p.name == "Trebuchet");
-		var cannon = protos.FirstOrDefault(p => p.name == "Cannon");
-		var rifleman = protos.FirstOrDefault(p => p.name == "Rifleman");
-		var hwacha = protos.FirstOrDefault(p => p.name == "Hwach'a");
-		var scout = protos.FirstOrDefault(p => p.name == "Scout");
-		var conquistador = protos.FirstOrDefault(p => p.name == "Conquistador");
-		var explorer = protos.FirstOrDefault(p => p.name == "Explorer");
-		var artillery = protos.FirstOrDefault(p => p.name == "Artillery");
-		var fighter = protos.FirstOrDefault(p => p.name == "Fighter");
-		var jet = protos.FirstOrDefault(p => p.name == "Jet Fighter");
-		var f15 = protos.FirstOrDefault(p => p.name == "F-15");
-		var musketman = protos.FirstOrDefault(p => p.name == "Musketman");
-		var guerilla = protos.FirstOrDefault(p => p.name == "Guerilla");
+		var warrior = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Warrior", p.name, "Warrior"));
+		var spearman = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Spearman", p.name, "Spearman"));
+		var enkidu = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Enkidu_Warrior", p.name, "Enkidu Warrior"));
+		var swordsman = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Swordsman", p.name, "Swordsman"));
+		var immortals = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Immortals", p.name, "Immortals"));
+		var pikeman = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Pikeman", p.name, "Pikeman"));
+		var medInfantry = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Medieval_Infantry", p.name, "Medieval Infantry"));
+		var swiss = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Swiss_Mercenary", p.name, "Swiss Mercenary"));
+		var horseman = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Horseman", p.name, "Horseman"));
+		var chariot = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Chariot", p.name, "Chariot"));
+		var threeManChariot = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Three_Man_Chariot", p.name, "Three-Man Chariot"));
+		var knight = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Knight", p.name, "Knight"));
+		var cavalry = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Cavalry", p.name, "Cavalry"));
+		var sipahi = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Sipahi", p.name, "Sipahi"));
+		var cossack = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Cossack", p.name, "Cossack"));
+		var catapult = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Catapult", p.name, "Catapult"));
+		var trebuchet = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Trebuchet", p.name, "Trebuchet"));
+		var cannon = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Cannon", p.name, "Cannon"));
+		var rifleman = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Rifleman", p.name, "Rifleman"));
+		var hwacha = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Hwacha", p.name, "Hwach'a"));
+		var scout = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Scout", p.name, "Scout"));
+		var conquistador = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Conquistador", p.name, "Conquistador"));
+		var explorer = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Explorer", p.name, "Explorer"));
+		var artillery = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Artillery", p.name, "Artillery"));
+		var fighter = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Fighter", p.name, "Fighter"));
+		var jet = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Jet_Fighter", p.name, "Jet Fighter"));
+		var f15 = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_F-15", p.name, "F-15"));
+		var musketman = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Musketman", p.name, "Musketman"));
+		var guerilla = protos.Single(p => Matches(p.civilopediaEntry, "PRTO_Guerilla", p.name, "Guerilla"));
 		#endregion
 
 		#region Ottomans

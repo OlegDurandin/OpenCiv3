@@ -2,6 +2,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using C7Engine;
 using C7GameData;
+using C7GameData.Save;
 using EngineTests.Utils;
 using Xunit;
 
@@ -56,6 +57,101 @@ public class RetreatTest : IClassFixture<SaveGameFixture> {
 		MapUnit unit = Spawn(owner, name, tile);
 		unit.hitPointsRemaining = 1000;
 		return unit;
+	}
+
+	[Theory]
+	[InlineData(true, 0, CombatResult.AttackerRetreated)]
+	[InlineData(false, 1154, CombatResult.DefenderRetreated)]
+	public async Task FastUnitWithdrawsOnReachingOneHpBeforeAnotherRound(bool attacking, int seed, CombatResult result) {
+		var fast = CertainRetreater(attacking ? human : enemy, attacking ? from : target);
+		var slow = Spawn(attacking ? enemy : human, "Warrior", attacking ? target : from);
+		slow.experienceLevel = Level(1);
+		fast.hitPointsRemaining = slow.hitPointsRemaining = 2;
+		var attacker = attacking ? fast : slow;
+		var defender = attacking ? slow : fast;
+		human.tileKnowledge.AddTilesToKnown([from, target], false);
+		human.tileKnowledge.activeTiles.Add(target);
+		var previous = C7GameData.GameData.rng;
+		try {
+			var stream = new GameRandom((ulong)seed, true);
+			C7GameData.GameData.rng = stream;
+			var reference = new GameRandom((ulong)seed, true);
+			Assert.Equal(attacking ? 0 : 1023, reference.Next(1024));
+			reference.Next(100);
+
+			double p = MapUnit.RoundWinChance(attacker.StrengthVersus(defender, CombatRole.Attack, direction),
+				defender.StrengthVersus(attacker, CombatRole.Defense, direction));
+			// With two HP each, a first hit on the fast unit ends combat.
+			double win = attacking ? p * (p + (1 - p) * p) : p + (1 - p) * p * p;
+			Assert.Equal(win, attacker.PreviewAttack(target).WinChance.Value, 10);
+			Assert.Equal((ulong)seed, stream.State);
+			Assert.Equal(result, await attacker.Fight(defender));
+			Assert.Equal((1, 2), (fast.hitPointsRemaining, slow.hitPointsRemaining));
+			Assert.Equal(reference.State, stream.State);
+		} finally {
+			C7GameData.GameData.rng = previous;
+		}
+	}
+
+	[Fact]
+	public void ForecastOnlyRulesOutRetreatWhenTheBlockersAreVisible() {
+		var attacker = Spawn(human, "Warrior", from);
+		var defender = CertainRetreater(enemy, target);
+		Tile[] exits = [target.neighbors[direction], target.neighbors[direction.RotatedClockwise45Degrees()],
+			target.neighbors[direction.RotatedCounterClockwise45Degrees()]];
+		human.tileKnowledge.AddTilesToKnown([from, target, .. exits], false);
+		human.tileKnowledge.activeTiles.Add(target);
+		double open = attacker.PreviewAttack(target).WinChance.Value;
+		var third = gameData.players.First(p => p.isBarbarians);
+		foreach (var tile in exits) {
+			Spawn(third, "Warrior", tile);
+			human.tileKnowledge.activeTiles.Remove(tile);
+		}
+		Assert.Null(defender.RetreatDirection(direction));
+		Assert.Equal(open, attacker.PreviewAttack(target).WinChance.Value);
+		foreach (var tile in exits)
+			human.tileKnowledge.activeTiles.Add(tile);
+		Assert.True(attacker.PreviewAttack(target).WinChance.Value < open);
+	}
+
+	[Fact]
+	public void ForecastRespectsWheeledExitsOnlyWhenTheRoadIsVisible() {
+		var attacker = Spawn(human, "Warrior", from);
+		var defender = CertainRetreater(enemy, target);
+		defender.unitType.flags.Add(SaveUnitPrototype.Flag.Wheeled);
+		Tile[] exits = [target.neighbors[direction], target.neighbors[direction.RotatedClockwise45Degrees()],
+			target.neighbors[direction.RotatedCounterClockwise45Degrees()]];
+		human.tileKnowledge.AddTilesToKnown([from, target, .. exits], false);
+		human.tileKnowledge.activeTiles.Add(target);
+		var mountains = gameData.terrainTypes.First(t => t.Key == "mountains");
+		foreach (var tile in exits) {
+			tile.overlayTerrainType = mountains;
+			tile.overlays.Clear();
+			human.tileKnowledge.activeTiles.Add(tile);
+		}
+		Assert.Null(defender.RetreatDirection(direction));
+		double blocked = attacker.PreviewAttack(target).WinChance.Value;
+		human.tileKnowledge.activeTiles.Remove(exits[0]);
+		double unknown = attacker.PreviewAttack(target).WinChance.Value;
+		Assert.True(unknown > blocked);
+		exits[0].overlays.Add(gameData.Terraforms.First(t => t.ProvidesRoad()).Improvement);
+		Assert.Equal(direction, defender.RetreatDirection(direction));
+		Assert.Equal(unknown, attacker.PreviewAttack(target).WinChance.Value);
+		human.tileKnowledge.activeTiles.Add(exits[0]);
+		Assert.Equal(unknown, attacker.PreviewAttack(target).WinChance.Value);
+
+		// Opening the road doesn't waive another terrain restriction.
+		defender.unitType.flags.Add(SaveUnitPrototype.Flag.Enslave);
+		mountains.impassableTo[SaveUnitPrototype.Flag.Enslave] = [];
+		Assert.Null(defender.RetreatDirection(direction));
+		Assert.Equal(blocked, attacker.PreviewAttack(target).WinChance.Value);
+	}
+
+	[Fact]
+	public void BarbarianHorsemenCannotWithdraw() {
+		var barbarians = gameData.players.First(p => p.isBarbarians);
+		var horseman = CertainRetreater(barbarians, target);
+		Assert.Equal(0, horseman.RetreatChance(Spawn(human, "Warrior", from), false));
 	}
 
 	[Fact]

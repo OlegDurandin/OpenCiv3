@@ -72,6 +72,22 @@ public class ScientificLeadersTest : IClassFixture<SaveGameFixture>, IDisposable
 	}
 
 	[Fact]
+	public void ExcessResearchWaitsForTheMinimumAndDoesNotCarryToTheNextAdvance() {
+		var tech = NewTech();
+		player.isHuman = true;
+		player.SetCurrentlyResearchedTech(tech.id);
+		player.beakers = gameData.TechCostFor(tech, player) + 100;
+		player.turnsResearched = gameData.rules.MinimumResearchTime - 2;
+		player.DoPerTurnScienceUpdates(gameData, 1);
+		Assert.False(player.HasTech(tech.id));
+		Assert.Equal(1, player.EstimateTurnsToResearch(gameData, tech, 1));
+		player.DoPerTurnScienceUpdates(gameData, 1);
+		Assert.True(player.HasTech(tech.id));
+		Assert.Equal(0, player.beakers);
+		Assert.Equal(0, player.turnsResearched);
+	}
+
+	[Fact]
 	public void ScientificLeadersAreImported() {
 		Assert.True(gameData.rules.AllowScientificLeaders);
 		Assert.Equal(1.25f, gameData.rules.ScienceAgeMultiplier);

@@ -45,6 +45,7 @@ namespace C7GameData {
 		public bool isFortified { get; set; }
 
 		public bool isAutomated { get; set; }
+		internal Tile automationTarget;
 
 		//sentry, etc. will come later.  For now, let's just have a couple things so we can cycle through units that aren't fortified.
 		public int defensiveBombardsRemaining = 1;
@@ -146,6 +147,7 @@ namespace C7GameData {
 				currentAI = null;
 			}
 			settlementTarget = null;
+			automationTarget = null;
 			previousOwner.units.Remove(this);
 			owner = newOwner;
 			newOwner.AddUnit(this);
@@ -336,21 +338,28 @@ namespace C7GameData {
 			GameData gD = EngineStorage.gameData;
 
 			if (opponent?.owner?.civilization is { isBarbarian: true } && !owner.isBarbarians) {
-				// DIFF is a percentage added to regular combat strength. The
-				// Great Wall and terrain modifiers are separate, additive bonuses.
-				if (role is CombatRole.Attack or CombatRole.Defense) {
-					int percent = owner.PersonalDifficulty(gD).AttackBonusAgainstBarbarians;
-					if (percent != 0)
-						yield return new StrengthBonus("Difficulty vs barbarians", percent / 100.0);
-				}
+				int percent = owner.PersonalDifficulty(gD).AttackBonusAgainstBarbarians;
+				if (percent != 0)
+					yield return new StrengthBonus("Difficulty vs barbarians", percent / 100.0);
 				if (WonderEffects.DoublesCombatVersusBarbarians(owner))
 					yield return WonderEffects.VersusBarbariansBonus;
 			}
 
-			// Near one of our radar towers, once however many there are.
-			if (Installations.UnderRadar(owner, location)) {
+			// An actual attack checks radar coverage at the target. A unit
+			// inspection without a direction reports its current square.
+			Tile battlefield = role.Attacking() && attackDirection != null && opponent?.unitType != null
+				? opponent.location : location;
+			if (role is not (CombatRole.DefensiveBombardDefense or CombatRole.BombardDefense)
+					&& Installations.UnderRadar(owner, battlefield)) {
 				yield return Installations.RadarTowerBonus;
 			}
+
+			if (role == CombatRole.Attack && unitType.amphibious && IsLandUnit()
+					&& location.IsWater() && opponent?.location?.IsLand() == true)
+				yield return new StrengthBonus("Amphibious assault", 0.25);
+
+			// A supporting shot ignores the attacker's terrain and fortifications.
+			if (role == CombatRole.DefensiveBombardDefense) yield break;
 
 			if (role.Defending()) {
 				// Units in an army are fortified when the army is.
@@ -420,7 +429,9 @@ namespace C7GameData {
 		}
 
 
-		public void RollToPromote(MapUnit opponent) {
+		public void RollToPromote(MapUnit opponent) => RollToPromote(opponent, GameData.rng);
+
+		internal void RollToPromote(MapUnit opponent, Random random) {
 			// Barbarians can't promote.
 			if (owner.isBarbarians) {
 				return;
@@ -436,7 +447,7 @@ namespace C7GameData {
 
 			// Army members roll normally even after consecutive victories.
 			bool inArmy = IsInArmy();
-			if ((inArmy || !wonWithoutPromotion) && GameData.rng.NextDouble() >= promotionChance) {
+			if ((inArmy || !wonWithoutPromotion) && random.NextDouble() >= promotionChance) {
 				wonWithoutPromotion = !inArmy;
 				return;
 			}
@@ -462,15 +473,14 @@ namespace C7GameData {
 			return false;
 		}
 
-		// Civ3's retreat: a fast unit (more than one move) fighting a slow one
-		// gets away when it would lose its last hit point; fast against fast
-		// nobody does (the manual, "Retreat"). The chance is its experience
+		// A fast unit fighting a slow one can withdraw on reaching one HP.
+		// Fast against fast nobody does. The chance is its experience
 		// level's retreat bonus over 50 plus the opponent's (Flintlock, from
 		// the game's code: C7 issue #274 and the C3X thread on CivFanatics;
 		// it matches the players' measurements): 50% between two regulars,
 		// 79% for an elite against a conscript.
 		public double RetreatChance(MapUnit opponent, bool isAttacking) {
-			if (IsArmy() || MaxMovementPoints() <= 1 || opponent.MaxMovementPoints() > 1) {
+			if (owner.isBarbarians || IsArmy() || MaxMovementPoints() <= 1 || opponent.MaxMovementPoints() > 1) {
 				return 0.0;
 			}
 			double own = experienceLevel.retreatChance;
@@ -558,7 +568,7 @@ namespace C7GameData {
 			// volcano are impassable to wheeled units, unless the tile is
 			// roaded). A barbarian camp tile stays enterable either way, like a
 			// city, so the camp's garrison can move out and back in.
-			if (tile.IsImpassableTo(this.unitType) && !tile.HasBarbarianCamp())
+			if (TerrainBlocksEntry(tile))
 				return Intent.Disabled;
 
 			var unitOwner = this.owner;
@@ -682,6 +692,8 @@ namespace C7GameData {
 
 			return Intent.MoveFreely;
 		}
+
+		private bool TerrainBlocksEntry(Tile tile) => tile.IsImpassableTo(unitType) && !tile.HasBarbarianCamp();
 
 		public bool CanEnterPeacefully(Tile tile) {
 			return CanEnterPeacefully(tile, out _);
@@ -864,7 +876,7 @@ namespace C7GameData {
 			}
 
 			// Divide the two, rounding up.
-			return (int)Math.Ceiling(remainingTerraformCost / combinedWorkerSpeed);
+			return combinedWorkerSpeed > 0 ? (int)Math.Ceiling(remainingTerraformCost / combinedWorkerSpeed) : 0;
 		}
 
 		public bool canBuildCity() {
@@ -882,6 +894,7 @@ namespace C7GameData {
 		}
 
 		public bool CanPerformTerraformAction(Terraform terraform, Tile tile) {
+			if (unitType.workerStrength <= 0) return false;
 			var containsTerraform = unitType.terraformActions.Contains(terraform);
 			var meetsRequirements = terraform.MeetsRequirements(owner, tile);
 			// Pollution can fall on a city's own square; it's the only work
@@ -892,6 +905,7 @@ namespace C7GameData {
 
 		public float workerSpeed() {
 			float progressPerTurn = this.IsCaptive() ? JOB_PROGRESS_SLAVE : JOB_PROGRESS_WORKER;
+			progressPerTurn *= unitType?.workerStrength ?? 1f;
 			if (owner.IsIndustrious()) {
 				progressPerTurn *= 1.5f;
 			}

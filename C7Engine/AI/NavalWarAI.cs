@@ -146,7 +146,8 @@ internal sealed partial class NavalWarAI {
 	// A single breadth-first search finds the nearest reachable member of a set
 	// of ports, landing stations or enemy ships. A loaded ship's Unload intent
 	// on land must never be treated as permission to sail across the land.
-	private TilePath Route(MapUnit ship, HashSet<Tile> goals, bool attack = false, bool detour = false, HashSet<ID> avoid = null) {
+	private TilePath Route(MapUnit ship, HashSet<Tile> goals, bool attack = false, bool detour = false,
+			HashSet<ID> avoid = null, HashSet<ID> probeTraffic = null) {
 		if (goals.Count == 0) {
 			return null;
 		}
@@ -173,6 +174,7 @@ internal sealed partial class NavalWarAI {
 				// CanEnterPeacefully also sees hidden submarines. Only use
 				// observed obstacles for planning and check real collisions in Sail.
 				if (next.IsImpassableTo(ship.unitType) || (player.tileKnowledge.isActiveTile(next)
+					&& probeTraffic?.Contains(next.Id) != true
 					&& next.unitsOnTile.Any(u => u.owner != player && u.IsVisibleTo(player))
 					&& !(attack && goals.Contains(next) && EnemyShip(next)))) {
 					continue;
@@ -251,6 +253,32 @@ internal sealed partial class NavalWarAI {
 		&& tile.IsLand() && !tile.HasCity() && !tile.HasBarbarianCamp() && MayEnter(tile)
 		&& (!player.tileKnowledge.isActiveTile(tile) || !tile.UnitsVisibleTo(player).Any(u => u.owner != player));
 
+	// Trace back from the city through known ground traversable by the
+	// whole party. Try close beaches before committing to a longer march.
+	private (TilePath path, Tile beach) ReliefRoute(MapUnit ship, List<MapUnit> cargo, int radius) {
+		var stops = new Dictionary<Tile, Tile>();
+		foreach (var (beach, _, _) in LandWarAI.ReliefApproaches(player, objectiveCity, cargo, radius)) {
+			foreach (var water in beach.neighbors.Values.Where(t => Tile.IsTileValid(t) && t.IsWater()))
+				stops.TryAdd(water, beach);
+		}
+		var path = ConvoyRoute(ship, stops.Keys.ToHashSet());
+		return path == null ? (null, null) : (path, stops[path.destination]);
+	}
+
+	// This hypothetical route is never sailed. Check whether the lane
+	// would reopen if observed ships moved, keeping all other restrictions.
+	private bool BlockedByTraffic(MapUnit ship, HashSet<Tile> stops) {
+		var game = EngineStorage.gameData;
+		var traffic = player.campaign.Blockades?.Where(b => b.Turn == game.turn).Select(b => b.Tile).ToHashSet();
+		if (traffic == null || traffic.Count == 0 || Route(ship, stops, probeTraffic: traffic) is not TilePath route)
+			return false;
+		var blocked = route.path.Where(t => traffic.Contains(t.Id)).ToList();
+		if (blocked.Count == 0) return false;
+		game.scenarioTrace?.Invoke(player, $"sea-traffic/{objectiveCity.cityAtTile.name}/{ship.id}/"
+			+ string.Join(";", blocked.Select(t => $"{t.XCoordinate},{t.YCoordinate}")));
+		return true;
+	}
+
 	private (TilePath path, Tile beach, Tile objective) Landing(MapUnit ship, List<MapUnit> cargo) {
 		// Once a port is secured, ship replacements directly to its docks
 		// even if the army's next objective has no coast.
@@ -298,6 +326,27 @@ internal sealed partial class NavalWarAI {
 				if (Route(ship, assaults.Keys.ToHashSet()) is TilePath assault) {
 					return (assault, assaults[assault.destination], assaults[assault.destination]);
 				}
+				if (city == objectiveCity && ship.location.IsWater() && player.campaign.FirstLandingTurn != null
+						&& ScenarioAI.RelicObjective(player, city) && cargo.Any(LandingTroop)) {
+					var relief = ReliefRoute(ship, cargo, 4);
+					if (relief.path == null && cargo.Count(u => u.flagOrigin == null && LandingTroop(u)) >= 3
+							&& BlockedByTraffic(ship, stops)) {
+						var game = EngineStorage.gameData;
+						if (player.campaign.LastRelicConvoyMove == game.turn - 1 && !ship.RisksSinkingAt(ship.location)
+								&& !ship.location.neighbors.Values.Any(t => Tile.IsTileValid(t) && EnemyShip(t))) {
+							// One turn at anchor, without claiming a new movement.
+							return (null, null, city);
+						}
+						relief = ReliefRoute(ship, cargo, LandWarAI.OffensiveRadius);
+					}
+					if (relief.path != null) {
+						EngineStorage.gameData.scenarioTrace?.Invoke(player,
+							$"alternate-beach/{city.cityAtTile.name}/{relief.beach.XCoordinate},{relief.beach.YCoordinate}");
+						return (relief.path, relief.beach, city);
+					}
+					EngineStorage.gameData.scenarioTrace?.Invoke(player,
+						$"landing-unavailable/{city.cityAtTile.name}/{ship.id}/{(stops.Count == 0 ? "no-beach" : "no-sea-route")}");
+				}
 			}
 		}
 		TilePath path = Route(ship, stations.Keys.ToHashSet());
@@ -310,9 +359,12 @@ internal sealed partial class NavalWarAI {
 		return path == null ? (null, null, null) : (path, assaults[path.destination], assaults[path.destination]);
 	}
 
-	private static bool LandingTroop(MapUnit unit) => unit.CanAttack() && unit.CanDefendOnLand()
+	internal static bool LandingTroop(MapUnit unit) => unit.CanAttack() && unit.CanDefendOnLand()
 		&& !unit.IsArmy() && !unit.unitType.immobile && !unit.unitType.isKing && !unit.unitType.isLeader
 		&& !unit.unitType.isSettler && !unit.unitType.isWorker && !unit.IsMissile();
+
+	private bool SiegeLanding(Tile beach, Tile objective) => objective != null && objective == objectiveCity
+		&& beach != null && !beach.HasCity() && ScenarioAI.RelicObjective(player, objective);
 
 	// Wait for a reserved seat only while its recruit is making progress.
 	private async Task<bool> Embark(MapUnit ship, Tile port, Tile beach, List<MapUnit> cargo, TilePath course, Tile objective) {
@@ -346,8 +398,19 @@ internal sealed partial class NavalWarAI {
 		}
 		// Don't sacrifice a full second lift just to gain an escort.
 		if (cargo.Count == 0 && recruits.Count < places && KeepForCover(ship, course, objective)) return false;
+		// A distant shrine may have no friendly docks until after the siege.
+		// Reserve the last seat only once three soldiers are actually aboard.
+		bool siege = SiegeLanding(beach, objective);
+		var gun = port == muster && (beach == beachhead || siege)
+				&& !cargo.Any(u => LandWarAI.IsArtillery(u.unitType) || u.flagOrigin != null)
+			? port.unitsOnTile.Where(u => u.owner == player && !assigned.Contains(u)
+					&& LandWarAI.IsArtillery(u.unitType) && LandWarAI.CanMobilize(u) && !u.unitType.immobile
+					&& u.movementPoints.canMove && !beach.IsImpassableTo(u.unitType)
+					&& u.GetTransportsToBoard(port).Contains(ship))
+				.MaxBy(u => u.unitType.bombard)
+			: null;
 		foreach (MapUnit soldier in recruits) {
-			if (places == 0) {
+			if (places == 0 || (places == 1 && siege && gun != null && !waiting && cargo.Count(LandingTroop) >= 3)) {
 				break;
 			}
 			if (soldier.location != port) {
@@ -369,20 +432,11 @@ internal sealed partial class NavalWarAI {
 				waiting = true;
 			}
 		}
-		// Use a spare seat on a reinforcement run. Never replace infantry,
-		// delay departure or send an undefended battery in the first wave.
-		if (!waiting && places > 0 && beach == beachhead && port == muster
-				&& cargo.Any(LandingTroop) && !cargo.Any(u => LandWarAI.IsArtillery(u.unitType))) {
-			var gun = port.unitsOnTile.Where(u => u.owner == player && !assigned.Contains(u)
-					&& LandWarAI.IsArtillery(u.unitType) && LandWarAI.CanMobilize(u) && !u.unitType.immobile
-					&& u.movementPoints.canMove && !beach.IsImpassableTo(u.unitType)
-					&& u.GetTransportsToBoard(port).Contains(ship))
-				.MaxBy(u => u.unitType.bombard);
-			if (gun != null) {
-				gun.BoardTransport(ship);
-				Assign(gun);
-				cargo.Add(gun);
-			}
+		if (!waiting && places > 0 && gun != null && cargo.Count(LandingTroop) >= (siege ? 3 : 1)) {
+			gun.BoardTransport(ship);
+			Assign(gun);
+			cargo.Add(gun);
+			EngineStorage.gameData.scenarioTrace?.Invoke(player, $"battery-embarked/{objective?.cityAtTile?.name}");
 		}
 		return waiting;
 	}
@@ -468,12 +522,18 @@ internal sealed partial class NavalWarAI {
 			return;
 		}
 
-		// If the captured docks fall, take the battery home rather than
-		// treating it as an assault unit on an open beach.
+		// Recheck the destination and escort after each leg or reload.
 		bool battery = cargo.Any(u => LandWarAI.IsArtillery(u.unitType));
 		bool military = cargo.All(u => LandingTroop(u) || u.flagOrigin != null || LandWarAI.IsArtillery(u.unitType));
 		var (path, beach, objective) = military ? Landing(ship, cargo) : (null, null, null);
-		if (battery && (beach != beachhead || !cargo.Any(LandingTroop)))
+		if (path == null && objective != null) {
+			Assign(ship);
+			player.campaign = player.campaign with { WaitingTransport = ship.id };
+			EngineStorage.gameData.scenarioTrace?.Invoke(player, $"wait-channel/{objective.cityAtTile.name}/{ship.id}");
+			return;
+		}
+		if (battery && ((beach != beachhead && !SiegeLanding(beach, objective))
+				|| !cargo.Any(u => u.flagOrigin == null && LandingTroop(u))))
 			path = null;
 		if (EngineStorage.gameData.scenarioTrace != null && cargo.Count > 0 && objectiveCity != null
 				&& ScenarioAI.RelicObjective(player, objectiveCity)) {
@@ -514,12 +574,15 @@ internal sealed partial class NavalWarAI {
 		}
 		var troops = ships.Where(s => s.location.DistanceTo(beach) == 1)
 			.SelectMany(s => s.location.unitsOnTile.Where(u => u.IsLoadedIn(s) && u.flagOrigin == null && u.movementPoints.canMove))
-			.OrderByDescending(LandWarAI.Attack).ToList();
+			.OrderBy(u => LandWarAI.IsArtillery(u.unitType)).ThenByDescending(LandWarAI.Attack).ToList();
 		if (beach.HasCity()) {
 			troops.RemoveAll(u => !u.unitType.amphibious);
 			await LandWarAI.Assault(player, beach, troops);
 		} else if (OpenBeach(beach)) {
 			foreach (var soldier in troops) {
+				bool gun = LandWarAI.IsArtillery(soldier.unitType);
+				if (gun && !beach.unitsOnTile.Any(u => u.owner == player && !u.IsLoaded()
+						&& u.CanDefendOnLand() && u.CombatHitPoints() > 0)) continue;
 				if (soldier.CanEnterPeacefully(beach, out var intent) && intent == MapUnit.Intent.MoveFreely) {
 					if (await soldier.Move(soldier.location.DirectionTo(beach)) && soldier.location == beach
 							&& objective == objectiveCity && objective != null && player.campaign is { } plan
@@ -527,8 +590,20 @@ internal sealed partial class NavalWarAI {
 						var game = EngineStorage.gameData;
 						if (plan.FirstLandingTurn == null)
 							player.campaign = plan with { FirstLandingTurn = game.turn };
-						game.scenarioTrace?.Invoke(player, $"landed/{objective.cityAtTile?.name}");
+						string action = gun ? "battery-landed" : "landed";
+						game.scenarioTrace?.Invoke(player, $"{action}/{objective.cityAtTile?.name}");
 					}
+				}
+			}
+			// Hand the actual landing party to land command. A ship already
+			// alongside a fallback beach may have sailed zero tiles this turn.
+			var turn = EngineStorage.gameData.turn;
+			if (objective != null && objective == objectiveCity && player.campaign is { FirstLandingTurn: int first } active
+					&& first < turn && ScenarioAI.RelicObjective(player, objective)) {
+				var arrived = troops.Where(u => u.location == beach && !u.IsLoaded() && LandingTroop(u)).Select(u => u.id).ToList();
+				if (arrived.Count >= 2) {
+					var gun = troops.Find(u => u.location == beach && !u.IsLoaded() && LandWarAI.IsArtillery(u.unitType));
+					player.campaign = active with { WaitingTransport = null, Relief = new(turn, beach.DistanceTo(objective), arrived, gun?.id) };
 				}
 			}
 		}

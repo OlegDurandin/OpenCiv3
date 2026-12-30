@@ -11,6 +11,24 @@ namespace C7GameData;
 // Player.WouldAcceptDealFrom). Which items it picks is our own model: the
 // most valuable that still fit, then gold to make up the difference.
 public static class Negotiation {
+	public enum Response { Accept, WeakRejection, NeutralRejection, StrongRejection, Refuse }
+
+	// Conquests 0x440f60 compares integer thresholds strictly. In
+	// particular, exactly seven eighths still gets the neutral response.
+	internal static Response Compare(long offered, long needed) {
+		if (offered >= needed) return Response.Accept;
+		if (offered > needed * 7 / 8) return Response.WeakRejection;
+		if (offered > needed / 2) return Response.NeutralRejection;
+		return Response.StrongRejection;
+	}
+
+	public static Response Evaluate(GameData game, Player ai, Player other, TradeOffer otherGives, TradeOffer aiGives) {
+		if (!Trade.CanSettleGold(ai, aiGives, other, otherGives)) return Response.Refuse;
+		int? margin = RequiredMargin(game, ai, other, otherGives, aiGives);
+		if (!margin.HasValue) return Response.Refuse;
+		return Compare(otherGives.GoldEquivalentFor(game, ai, other), (long)aiGives.GoldEquivalentFor(game, other, ai) + margin.Value);
+	}
+
 	// Minimum net value the AI must receive. A losing side can pay for
 	// peace. A null price means no amount of gold would change its mind.
 	public static int? RequiredMargin(GameData game, Player ai, Player other, TradeOffer otherGives, TradeOffer aiGives) {
@@ -21,22 +39,13 @@ public static class Negotiation {
 		bool peace = otherGives.partOfPeaceTreaty;
 		if (otherGives.goldPerTurn > 0 && otherGives.goldPerTurn > Trade.MaxGoldPerTurn(other)) return null;
 		if (aiGives.goldPerTurn > 0 && aiGives.goldPerTurn > Trade.MaxGoldPerTurn(ai) / (peace ? 2 : 1)) return null;
-		// A peace treaty doesn't lift a third party's embargo.
 		bool resources = aiGives.resources.Count > 0 || otherGives.resources.Count > 0;
-		if (resources && Treaties.Embargoed(ai, other)) return null;
-		// A draft may outlive its road, surplus or the buyer's shortage.
-		// Wartime connectivity changes when the peace treaty takes effect.
-		if (resources && !peace) {
-			bool Available(Player from, Player to, TradeOffer offer) {
-				if (offer.resources.Count == 0) return true;
-				var available = Trade.ResourcesFor(game, from, to);
-				return offer.resources.All(r => available.Remove(r));
-			}
-			if (!Available(ai, other, aiGives) || !Available(other, ai, otherGives)) return null;
-		}
 		if (peace) {
-			if ((Reputation.IsCredit(otherGives) && !PeaceTalks.CanPromisePayments(other, ai, game))
-					|| (Reputation.IsCredit(aiGives) && !PeaceTalks.CanPromisePayments(ai, other, game))) {
+			if (!ai.WillAcceptCommunicationFrom(other, game.turn)) return null;
+			// Conquests skips the ordinary credit veto for a peace offer.
+			// Still reject promises invalidated by the separate peace itself.
+			if ((Reputation.IsCredit(otherGives) && Treaties.HasAllianceAgainst(other, ai, game.turn))
+					|| (Reputation.IsCredit(aiGives) && Treaties.HasAllianceAgainst(ai, other, game.turn))) {
 				return null;
 			}
 			return PeaceTalks.Price(ai, other, game);
@@ -50,9 +59,7 @@ public static class Negotiation {
 					|| aiGives.resources.Any(r => EconomicAI.WithholdResource(ai, other, r, game))) return null;
 		}
 		TradeOffer terms = otherGives.HasAgreements() ? otherGives : aiGives;
-		int? margin = terms.HasAgreements() ? Treaties.Price(ai, other, terms, game) : 0;
-		return margin + aiGives.resources.Sum(r => EconomicAI.ScarcityPremium(ai, other, r, game))
-			- otherGives.resources.Sum(r => EconomicAI.ScarcityPremium(other, ai, r, game));
+		return terms.HasAgreements() ? Treaties.Price(ai, other, terms, game) : 0;
 	}
 
 	// Quote a price for the exact items on the table. The caller can
@@ -69,7 +76,7 @@ public static class Negotiation {
 		payment.ReplaceWith(otherGives);
 		goods.ReplaceWith(aiGives);
 		payment.gold = goods.gold = null;
-		int due = goods.GoldEquivalentFor(game, ai) + margin.Value - payment.GoldEquivalentFor(game, ai);
+		int due = goods.GoldEquivalentFor(game, other, ai) + margin.Value - payment.GoldEquivalentFor(game, ai, other);
 		// Match unsolicited peace terms when neither side has already
 		// specified installments. Keep all non-cash items on the table.
 		if (payment.partOfPeaceTreaty && payment.goldPerTurn == null && goods.goldPerTurn == null) {
@@ -86,7 +93,7 @@ public static class Negotiation {
 			if (PlayerRelationship.AtWar(ai, other) || goods.goldPerTurn > 0) {
 				return null;
 			}
-			int duration = Trade.DealDuration(game);
+			int duration = Trade.InstallmentValue(game);
 			int extra = (due - Math.Max(0, other.gold) + duration - 1) / duration;
 			int perTurn = (payment.goldPerTurn ?? 0) + extra;
 			if (perTurn > Trade.MaxGoldPerTurn(other)) {
@@ -147,10 +154,6 @@ public static class Negotiation {
 		};
 	}
 
-	// The buyer determines scarcity, even when the AI is the seller.
-	private static int ItemValue(GameData game, TradeOffer item, Player seller, Player buyer, Player ai) =>
-		item.GoldEquivalentFor(game, ai) + item.resources.Sum(r => EconomicAI.ScarcityPremium(seller, buyer, r, game));
-
 	// What the AI would give for what the other offers, or null if nothing:
 	// as much as the offer is worth to it, less what it asks for the
 	// agreements on the table.
@@ -158,10 +161,10 @@ public static class Negotiation {
 		TradeOffer result = AgreementsOf(otherGives);
 		int? margin = RequiredMargin(gameData, ai, other, otherGives, result);
 		if (!margin.HasValue) return null;
-		int budget = otherGives.GoldEquivalentFor(gameData, ai) - margin.Value;
+		int budget = otherGives.GoldEquivalentFor(gameData, ai, other) - margin.Value;
 		var items = ItemsOf(gameData, ai, other)
 			.Where(i => !Reputation.RefusesCredit(ai, other, otherGives, i))
-			.Select(i => (item: i, value: ItemValue(gameData, i, ai, other, ai)));
+			.Select(i => (item: i, value: i.GoldEquivalentFor(gameData, other, ai)));
 		foreach (var (item, value) in items.OrderByDescending(i => i.value)) {
 			if (value > 0 && value <= budget) {
 				Add(result, item);
@@ -184,10 +187,10 @@ public static class Negotiation {
 		TradeOffer result = AgreementsOf(aiGives);
 		int? margin = RequiredMargin(gameData, ai, other, result, aiGives);
 		if (!margin.HasValue) return null;
-		int need = aiGives.GoldEquivalentFor(gameData, ai) + margin.Value;
+		int need = aiGives.GoldEquivalentFor(gameData, other, ai) + margin.Value;
 		var items = ItemsOf(gameData, other, ai)
 			.Where(i => !Reputation.RefusesCredit(ai, other, i, aiGives))
-			.Select(i => (item: i, value: ItemValue(gameData, i, other, ai, ai)))
+			.Select(i => (item: i, value: i.GoldEquivalentFor(gameData, ai, other)))
 			.OrderByDescending(i => i.value);
 		List<(TradeOffer item, int value)> selected = new();
 		TradeOffer cover = null;
@@ -205,12 +208,12 @@ public static class Negotiation {
 			need -= value;
 		}
 		if (need > 0) {
-			int duration = Trade.DealDuration(gameData);
+			int duration = Trade.InstallmentValue(gameData);
 			int shortfall = Math.Max(0, need - Math.Max(0, other.gold));
 			int perTurn = (shortfall + duration - 1) / duration;
 			if (perTurn > 0) result.goldPerTurn = perTurn;
 			// Subtract the entire installment stream before asking for cash.
-			// E.g. 39 in the treasury and a price of 40 means 20 now + 1/turn.
+			// E.g. 39 in the treasury and a price of 40 means 22 now + 1/turn.
 			int cash = need - perTurn * duration;
 			if (cash > 0) result.gold = cash;
 			if (perTurn > 0 && (perTurn > Trade.MaxGoldPerTurn(other)

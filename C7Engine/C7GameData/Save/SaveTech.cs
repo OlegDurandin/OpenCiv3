@@ -37,6 +37,7 @@ namespace C7GameData.Save {
 		public string Name { get; set; }
 		public string CivilopediaEntry { get; set; }
 		public int Cost;
+		public int Flavors;
 		public bool RequiredForEraAdvancement;
 
 		// The civilopedia name of the era this tech is part of

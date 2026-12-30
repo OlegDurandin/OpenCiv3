@@ -22,14 +22,19 @@ namespace C7GameData;
 //   that enables communication trading (Printing Press).
 //
 // Civ3 shows a territory map as bare outlines; we reveal the squares inside
-// the borders. The gold values of these items are ours.
-public static class Trade {
+// the borders. Base prices are in TradeValuation.cs.
+public static partial class Trade {
 	private static ILogger log = Log.ForContext(typeof(Trade));
 
 	public static int DealDuration(GameData gameData) {
 		int duration = gameData.rules?.DefaultDealDuration ?? 0;
 		return duration > 0 ? duration : 20;
 	}
+
+	// Conquests 0x440f60 values 1 gold per turn at 18 gold for a
+	// 20-turn contract. Scale that discount for custom OpenCiv3 terms.
+	// The actual transfers still run for the entire contract.
+	internal static int InstallmentValue(GameData game) => Math.Max(1, (int)(DealDuration(game) * 9L / 10));
 
 	// Evaluate against knowledge before the deal. A bundle cannot supply
 	// its own prerequisites or skip the recipient into a later era.
@@ -49,7 +54,9 @@ public static class Trade {
 	// Recheck pending proposals against the current game before valuing or
 	// transferring them. Each item can only be handed over once.
 	internal static bool ValidDraft(GameData game, Player a, TradeOffer fromA, Player b, TradeOffer fromB) {
-		if (a == b || a.defeated || b.defeated || fromA.partOfPeaceTreaty != fromB.partOfPeaceTreaty
+		if (a == b || a.defeated || b.defeated || a.isBarbarians || b.isBarbarians
+				|| !a.isIncludedInGame || !b.isIncludedInGame || fromA.partOfPeaceTreaty != fromB.partOfPeaceTreaty
+				|| !PlayerRelationship.TryGetRelationship(a, b, out _) || !PlayerRelationship.TryGetRelationship(b, a, out _)
 				|| fromA.partOfPeaceTreaty != PlayerRelationship.AtWar(a, b)
 				|| (fromA.partOfPeaceTreaty && game.AreInLockedWar(a, b))) return false;
 		if (!Treaties.ValidTerms(game, a, b, fromA, fromB)) return false;
@@ -58,6 +65,14 @@ public static class Trade {
 
 	private static bool ValidItems(GameData game, Player giver, Player receiver, TradeOffer offer) {
 		if (offer.gold < 0 || offer.goldPerTurn < 0) return false;
+		if (offer.resources.Count > 0 && (offer.resources.Any(r => string.IsNullOrEmpty(r?.Key))
+				|| offer.resources.Select(r => r.Key).Distinct().Count() != offer.resources.Count
+				|| Treaties.Embargoed(giver, receiver))) return false;
+		// A quote can outlive the road, the seller's surplus or the buyer's
+		// shortage. Recheck at execution too, before taking any payment.
+		// Wartime routes can reopen as part of signing a peace treaty.
+		if (offer.resources.Count > 0 && !offer.partOfPeaceTreaty
+				&& !offer.resources.All(ResourcesFor(game, giver, receiver).Remove)) return false;
 		if (offer.techs.Count > 0 && (!offer.techs.All(t => t != null && game.GetTech(t.id) == t
 				&& CanTransferTech(giver, receiver, t))
 				|| offer.techs.Select(t => t.id).Distinct().Count() != offer.techs.Count)) return false;
@@ -205,20 +220,6 @@ public static class Trade {
 	private static void ShareMap(Player giver, Player receiver, List<Tile> tiles) {
 		receiver.tileKnowledge.LearnTilesFrom(giver.tileKnowledge, tiles);
 	}
-
-	// Our values: per turn, a luxury is worth a gold for every two cities and
-	// a strategic resource a little more, both for the length of a deal; maps
-	// and contacts grow with the era.
-	public static int ResourceValue(GameData gameData, Resource r, Player p) {
-		int perTurn = r.Category == ResourceCategory.LUXURY
-			? Math.Max(2, p.cities.Count / 2)
-			: Math.Max(3, p.cities.Count / 2 + 1);
-		return perTurn * DealDuration(gameData);
-	}
-
-	public static int WorldMapValue(Player p) => 30 * EraFactor(p);
-
-	public static int TerritoryMapValue(Player p) => 10 * EraFactor(p);
 
 	public static int ContactValue(Player p) => 40 * EraFactor(p);
 
@@ -379,11 +380,13 @@ public static class Trade {
 	}
 
 	// A civ that can't pay what it promised stops paying.
-	public static void CancelGoldPerTurnDealsOf(Player payer, GameData gameData) {
+	public static HashSet<Player> CancelGoldPerTurnDealsOf(Player payer, GameData gameData) {
+		var recipients = new HashSet<Player>();
 		foreach ((ID otherId, PlayerRelationship relationship) in payer.playerRelationships) {
 			Player other = gameData.players.Find(p => p.id == otherId);
 			foreach (MultiTurnDeal deal in relationship.multiTurnDeals
 				.Where(d => d.dealSubType == DealSubType.GoldPerTurn && d.dealDetails == DealDetails.Outbound).ToList()) {
+				if (other != null) recipients.Add(other);
 				if (other != null && deal.paysForResources && deal.supplyId != 0) {
 					EndSupply(payer, other, deal);
 					gameData.InvalidateCachedTradeNetwork();
@@ -398,5 +401,6 @@ public static class Trade {
 				Reputation.OnWordBroken(payer, $"stopped paying {other}", other);
 			}
 		}
+		return recipients;
 	}
 }

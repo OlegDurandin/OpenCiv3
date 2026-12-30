@@ -64,23 +64,30 @@ namespace C7Engine.AI.UnitAI {
 
 		public void UpdateOnDeath() { }
 
-		// Loads the units in the army's city into it, best attackers first,
-		// leaving the city at least one defender of its own.
+		// Stock armies cannot unload. Don't permanently slow an existing
+		// formation, detach an escort, or take the last independent guard.
 		public static void FillArmy(MapUnit army, Player player) {
-			if (!army.IsArmy() || army.IsFull() || army.location.cityAtTile?.owner != player) {
+			if (player.isHuman || army.owner != player || !army.IsArmy() || army.IsLoaded()
+					|| army.IsFull() || army.location.cityAtTile?.owner != player) {
 				return;
 			}
-			var units = army.location.unitsOnTile
-				.Where(u => u.owner == player && u != army && !u.IsLoaded() && u.CanJoinArmy() && u.unitType.attack > 0)
+			var free = army.location.unitsOnTile.Where(u => u.owner == player && !u.IsArmy()
+				&& LandWarAI.CanMobilize(u) && u.hitPointsRemaining * 2 > u.maxHitPoints).ToList();
+			var guard = free.Where(u => u.CanDefendOnLand())
+				.OrderByDescending(u => u.unitType.defense > u.unitType.attack)
+				.ThenByDescending(u => u.DefensiveValue(null)).ThenBy(LandWarAI.Attack).FirstOrDefault();
+			if (guard == null) return;
+			var units = free.Where(u => u != guard && u.IsLoadable() && u.CanJoinArmy()
+					&& !u.unitType.immobile && u.unitType.attack > 0 && u.unitType.attack >= u.unitType.defense)
 				.OrderByDescending(u => u.unitType.attack)
+				.ThenByDescending(u => u.MaxMovementPoints()).ThenByDescending(u => u.hitPointsRemaining)
 				.ToList();
 			bool loadedAny = false;
 			foreach (MapUnit unit in units) {
 				if (army.IsFull()) {
 					break;
 				}
-				int otherDefenders = army.location.unitsOnTile.Count(u => u != unit && u.owner == player && !u.IsLoaded() && !u.IsArmy() && u.CanDefendOnLand());
-				if (otherDefenders < 1) {
+				if (army.ArmyMembers().Count > 0 && unit.MaxMovementPoints() + 1 < army.MaxMovementPoints()) {
 					continue;
 				}
 				unit.currentAI?.UpdateOnDeath();

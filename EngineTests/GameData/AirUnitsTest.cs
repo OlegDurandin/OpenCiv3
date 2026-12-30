@@ -53,14 +53,15 @@ public class AirUnitsTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
-	public void TransportedGunsCannotFireUntilUnloaded() {
+	public void TransportedGunsAreIncludedInFlakButHiddenFromEnemyPlanning() {
 		Tile port = HumanCityTile();
 		MapUnit ship = Spawn(human, "Transport", port);
 		MapUnit gun = Spawn(human, "Mobile SAM", port);
 		gun.loadedOnUnitId = ship.id;
-		Assert.DoesNotContain(gun, AirDefense.AntiAircraft(port, enemy));
-		gun.loadedOnUnitId = null;
 		Assert.Contains(gun, AirDefense.AntiAircraft(port, enemy));
+		Assert.DoesNotContain(gun, AirDefense.AntiAircraft(port, enemy, visibleOnly: true));
+		gun.loadedOnUnitId = null;
+		Assert.Contains(gun, AirDefense.AntiAircraft(port, enemy, visibleOnly: true));
 	}
 
 	[Fact]
@@ -159,6 +160,137 @@ public class AirUnitsTest : IClassFixture<SaveGameFixture> {
 
 		Assert.NotEqual(AirDefense.Outcome.Through, outcome);
 		Assert.True(fighter.hasInterceptedThisTurn || !gameData.mapUnits.Contains(fighter));
+	}
+
+	[Fact]
+	public void CityBatteriesCombineAndResolveBeforeGunsAndFighters() {
+		Tile target = HumanCityTile();
+		var city = target.cityAtTile;
+		var barracks = gameData.Buildings.Single(b => b.name == "Barracks");
+		var temple = gameData.Buildings.Single(b => b.name == "Temple");
+		barracks.airPower = 4;
+		temple.airPower = 3;
+		city.AddBuilding(barracks);
+		city.AddBuilding(temple);
+		var fighter = Spawn(human, "Fighter", target);
+		fighter.StartAirSuperiority();
+		Spawn(human, "Mobile SAM", target);
+		var bomber = Spawn(enemy, "Bomber", LandAt(4));
+		bomber.unitType.defense = 2;
+		var random = new Rolls((100, 49), (9, 1));
+		Assert.Equal(AirDefense.Outcome.TurnedBack, AirDefense.Defend(gameData, bomber, target, random));
+		Assert.False(fighter.hasInterceptedThisTurn);
+		Assert.Contains(bomber, gameData.mapUnits);
+		random.AssertSpent();
+	}
+
+	private sealed class Rolls(params (int bound, int value)[] values) : Random {
+		private int index;
+		public override int Next(int maxValue) {
+			Assert.True(index < values.Length, $"Unexpected draw with bound {maxValue}");
+			var (bound, value) = values[index++];
+			Assert.Equal(bound, maxValue);
+			Assert.InRange(value, 0, bound - 1);
+			return value;
+		}
+		public override double NextDouble() => throw new InvalidOperationException("Unexpected fractional draw");
+		public void AssertSpent() => Assert.Equal(values.Length, index);
+	}
+
+	[Theory]
+	[InlineData(0, 10)]
+	[InlineData(1, 20)]
+	[InlineData(2, 30)]
+	[InlineData(3, 40)]
+	public void GunsUseThePlanesRankAndFireBeforeFighters(int rank, int resistance) {
+		Tile target = HumanCityTile();
+		Spawn(human, "Mobile SAM", target);
+		Spawn(human, "Mobile SAM", target);
+		var fighter = Spawn(human, "Fighter", target);
+		fighter.StartAirSuperiority();
+		var bomber = Spawn(enemy, "Bomber", LandAt(4));
+		bomber.unitType.defense = 2;
+		bomber.experienceLevel = gameData.experienceLevels[rank];
+		bomber.hitPointsRemaining = 1;
+		var random = new Rolls((resistance + 4, resistance - 1), (resistance + 4, resistance));
+		Assert.Equal(AirDefense.Outcome.ShotDown, AirDefense.Defend(gameData, bomber, target, random));
+		Assert.False(fighter.hasInterceptedThisTurn);
+		Assert.DoesNotContain(bomber, gameData.mapUnits);
+		random.AssertSpent();
+	}
+
+	[Fact]
+	public void FifthGunReplacesTheFirstWeakerSlot() {
+		Tile target = LandAt(3);
+		var guns = new[] { "Warrior", "Spearman", "Infantry", "Archer", "Mobile SAM" }
+			.Select(name => Spawn(enemy, name, target)).ToArray();
+		int[] powers = [3, 1, 5, 6, 4];
+		for (int i = 0; i < guns.Length; i++)
+			guns[i].unitType.airDefense = powers[i];
+		Assert.Equal([guns[4], guns[1], guns[2], guns[3]], AirDefense.AntiAircraft(target, human));
+	}
+
+	[Fact]
+	public void PatrolsRollSeparatelyAndOnlyTheEngagedFighterIsSpent() {
+		Tile target = HumanCityTile();
+		var first = Spawn(human, "Fighter", target);
+		var second = Spawn(human, "Jet Fighter", target);
+		foreach (var unit in new[] { first, second }) {
+			unit.StartAirSuperiority();
+			unit.OnBeginTurn();
+		}
+		second.wonWithoutPromotion = true;
+		second.experienceLevel = gameData.experienceLevels[1];
+		var bomber = Spawn(enemy, "Stealth Bomber", LandAt(4));
+		bomber.hitPointsRemaining = 1;
+		var random = new PatrolRolls();
+		Assert.Equal(AirDefense.Outcome.ShotDown, AirDefense.Defend(gameData, bomber, target, random));
+		Assert.False(first.hasInterceptedThisTurn);
+		Assert.True(first.onAirSuperiority);
+		Assert.True(first.movementPoints.canMove);
+		Assert.True(second.hasInterceptedThisTurn);
+		Assert.False(second.onAirSuperiority);
+		Assert.False(second.movementPoints.canMove);
+		Assert.Same(gameData.experienceLevels[2], second.experienceLevel);
+		Assert.Equal(2, random.attempts);
+		Assert.Equal(1, random.rounds);
+	}
+
+	private sealed class PatrolRolls : Random {
+		public int attempts, rounds;
+		public override int Next(int maxValue) {
+			Assert.Equal(100, maxValue);
+			return ++attempts == 1 ? 5 : 4;
+		}
+		public override double NextDouble() {
+			rounds++;
+			return 0;
+		}
+	}
+
+	[Theory]
+	[InlineData(24, 340, false)]
+	[InlineData(565, 341, true)]
+	public void AirDuelUsesConquestsRoundThreshold(int seed, int draw, bool intercepted) {
+		var fighter = Spawn(human, "Fighter", HumanCityTile());
+		var bomber = Spawn(enemy, "Bomber", LandAt(4));
+		fighter.unitType.attack = 2;
+		bomber.unitType.defense = 1;
+		fighter.hitPointsRemaining = bomber.hitPointsRemaining = 1;
+		var reference = new GameRandom((ulong)seed, true);
+		Assert.Equal(draw, reference.Next(1024));
+		var random = new GameRandom((ulong)seed, true);
+		Assert.Same(intercepted ? bomber : fighter, AirDefense.Dogfight(fighter, bomber, random));
+		Assert.Equal(reference.State, random.State);
+	}
+
+	[Fact]
+	public void AShortRangePatrolCoversTheAdjacentTile() {
+		var fighter = Spawn(human, "Fighter", HumanCityTile());
+		fighter.unitType.operationalRange = 1;
+		Assert.Equal(1, fighter.InterceptRange());
+		fighter.unitType.operationalRange = 0;
+		Assert.Equal(0, fighter.InterceptRange());
 	}
 
 	[Fact]
@@ -310,6 +442,167 @@ public class AirUnitsTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void ImprovementsUseWholeDefenseAfterTerrainBonuses() {
+		Tile tile = LandAt(2);
+		tile.overlays.Clear();
+		tile.overlayTerrainType.defenseBonus = new StrengthBonus("Terrain", 0.1);
+		var gun = Spawn(human, "Artillery", HumanCityTile());
+		gun.unitType.bombard = 12;
+		// 16 * 110 / 100 = 17. The defense wins floor(1024 * 17 / 29) rolls.
+		Assert.Equal(424 / 1024.0, gun.StaticBombardChance(tile, 16));
+	}
+
+	private sealed class Raid(int expectedBound, int target) : Random {
+		public int choices;
+		public override int Next(int maxValue) {
+			if (choices++ > 0) return 0;
+			Assert.Equal(expectedBound, maxValue);
+			return target;
+		}
+		public override double NextDouble() => 0;
+	}
+
+	[Theory]
+	[InlineData(4, 4, 0)]
+	[InlineData(5, 5, 1)]
+	[InlineData(8, 5, 2)]
+	[InlineData(9, 6, 5)]
+	public async Task OrdinaryRaidChoosesOneTargetBeforeTheSalvo(int stackSize, int bound, int choice) {
+		var city = CityInteractions.BuildCity(LandAt(2), enemy, "Target");
+		city.residents.Add(new CityResident { city = city, tileWorked = Tile.NONE });
+		var barracks = gameData.Buildings.Single(b => b.name == "Barracks");
+		city.AddBuilding(barracks);
+		var troops = Enumerable.Range(0, stackSize).Select(_ => Spawn(enemy, "Warrior", city.location)).ToList();
+		var bomber = Spawn(human, "Bomber", HumanCityTile());
+		bomber.unitType.rateOfFire = 1;
+		int before = troops.Sum(t => t.hitPointsRemaining);
+		var previous = C7GameData.GameData.rng;
+		try {
+			var random = new Raid(bound, choice);
+			C7GameData.GameData.rng = random;
+			await bomber.Bombard(city.location);
+			Assert.True(random.choices > 0);
+			Assert.Equal(choice == 0 ? 1 : 2, city.residents.Count);
+			Assert.Equal(choice != 1, city.GetBuildings().Any(b => b.building == barracks));
+			Assert.Equal(choice >= 2 ? 1 : 0, before - troops.Sum(t => t.hitPointsRemaining));
+			Assert.False(bomber.movementPoints.canMove);
+		} finally {
+			C7GameData.GameData.rng = previous;
+		}
+	}
+
+	[Fact]
+	public void PortTargetsDependOnTheAttackersDomainAndTheVictimsLethalFlag() {
+		Tile port = CityInteractions.BuildCity(LandAt(4), enemy, "Harbor").location;
+		var guard = Spawn(enemy, "Infantry", port);
+		var ship = Spawn(enemy, "Galley", port);
+		var aircraft = Spawn(enemy, "Fighter", port);
+		var gun = Spawn(human, "Artillery", HumanCityTile());
+		var bomber = Spawn(human, "Bomber", HumanCityTile());
+		var frigate = Spawn(human, "Frigate", HumanCityTile());
+		Assert.Same(guard, port.FindTopDefenderForBombard(gun));
+		Assert.Same(aircraft, port.FindTopDefenderForBombard(bomber));
+		Assert.Same(ship, port.FindTopDefenderForBombard(frigate));
+		ship.hitPointsRemaining = aircraft.hitPointsRemaining = 1;
+		frigate.unitType.isSeaBombardmentLethal = false;
+		frigate.unitType.isLandBombardmentLethal = true;
+		Assert.Same(aircraft, port.FindTopDefenderForBombard(frigate));
+		frigate.unitType.isSeaBombardmentLethal = true;
+		frigate.unitType.isLandBombardmentLethal = false;
+		Assert.Same(ship, port.FindTopDefenderForBombard(frigate));
+		Assert.Equal(853 / 1024.0, MapUnit.RoundWinChance(2, 1, shipInPort: true));
+	}
+
+	[Fact]
+	public async Task LethalNavalFireSinksAShipAndItsCargoInPort() {
+		var city = CityInteractions.BuildCity(LandAt(2), enemy, "Port");
+		var guard = Spawn(enemy, "Infantry", city.location);
+		var ship = Spawn(enemy, "Galley", city.location);
+		ship.hitPointsRemaining = 1;
+		var passenger = Spawn(enemy, "Warrior", city.location);
+		passenger.loadedOnUnitId = ship.id;
+		var gun = Spawn(human, "Frigate", HumanCityTile());
+		gun.unitType.bombardRange = 2;
+		gun.unitType.isLandBombardmentLethal = false;
+		gun.unitType.isSeaBombardmentLethal = true;
+		var previous = C7GameData.GameData.rng;
+		try {
+			C7GameData.GameData.rng = new GameRandom(1154, true);
+			await gun.Bombard(city.location);
+			Assert.DoesNotContain(ship, gameData.mapUnits);
+			Assert.DoesNotContain(passenger, gameData.mapUnits);
+			Assert.Equal(guard.maxHitPoints, guard.hitPointsRemaining);
+		} finally {
+			C7GameData.GameData.rng = previous;
+		}
+	}
+
+	[Theory]
+	[InlineData(0, 1)]
+	[InlineData(1, 2)]
+	public async Task PrecisionSecondPassRechecksTheCityAfterTheLastBuildingFalls(int roll, int residents) {
+		var city = CityInteractions.BuildCity(LandAt(2), enemy, "Target");
+		city.residents.Add(new CityResident { city = city, tileWorked = Tile.NONE });
+		var barracks = gameData.Buildings.Single(b => b.name == "Barracks");
+		city.AddBuilding(barracks);
+		var bomber = Spawn(human, "F-15", HumanCityTile());
+		human.knownTechs.Add(gameData.techs.First(t => t.CivilopediaEntry == "TECH_Smart_Weapons").id);
+		var previous = C7GameData.GameData.rng;
+		try {
+			var random = new PrecisionRolls(roll);
+			C7GameData.GameData.rng = random;
+			await bomber.Bombard(city.location, precision: true);
+			Assert.Equal(1, random.repeatChecks);
+			Assert.DoesNotContain(city.GetBuildings(), b => b.building == barracks);
+			Assert.Equal(residents, city.residents.Count);
+			Assert.False(bomber.movementPoints.canMove);
+		} finally {
+			C7GameData.GameData.rng = previous;
+		}
+	}
+
+	private sealed class PrecisionRolls(int roll) : Random {
+		public int repeatChecks;
+		public override double NextDouble() => 0;
+		public override int Next(int maxValue) {
+			if (maxValue != 32) return 0;
+			repeatChecks++;
+			return roll;
+		}
+	}
+
+	[Fact]
+	public async Task NavalSalvoRetriesAgainstFortificationsUntilFirstHit() {
+		var city = CityInteractions.BuildCity(LandAt(2), enemy, "Harbor");
+		var fort = gameData.Buildings.Single(b => b.civilopediaEntry == "BLDG_Coastal_Fortress");
+		city.AddBuilding(fort);
+		var guard = Spawn(enemy, "Spearman", city.location);
+		var ship = Spawn(human, "Frigate", HumanCityTile());
+		ship.unitType.bombardRange = 2;
+		ship.unitType.rateOfFire = 3;
+		ship.unitType.bombard = 8;
+		float moves = ship.movementPoints.remaining;
+		var previous = C7GameData.GameData.rng;
+		try {
+			var random = new Salvo();
+			C7GameData.GameData.rng = random;
+			await ship.Bombard(city.location);
+			Assert.Equal(2, random.shots);
+			Assert.Equal(moves - 1, ship.movementPoints.remaining);
+			Assert.True(ship.hasAttackedThisTurn);
+			Assert.Null(ship.BombardFortification(city));
+			Assert.Equal(guard.maxHitPoints, guard.hitPointsRemaining);
+		} finally {
+			C7GameData.GameData.rng = previous;
+		}
+	}
+
+	private sealed class Salvo : Random {
+		public int shots;
+		public override double NextDouble() => ++shots == 1 ? .99999 : 0;
+	}
+
+	[Fact]
 	public void LandAndNavalBombardmentTargetTheirOwnFortifications() {
 		City city = CityInteractions.BuildCity(LandAt(5), enemy, "Target");
 		var walls = gameData.Buildings.Single(b => b.civilopediaEntry == "BLDG_Walls");
@@ -330,7 +623,7 @@ public class AirUnitsTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
-	public async Task PrecisionStrikeWithoutDestructibleBuildingsSpendsTheMissionAndSparesResidents() {
+	public async Task PrecisionStrikeWithoutDestructibleBuildingsTargetsResidentsButSparesTheLastOne() {
 		City city = CityInteractions.BuildCity(LandAt(5), enemy, "Target");
 		city.residents.Add(new CityResident { city = city, tileWorked = Tile.NONE });
 		city.AddBuilding(gameData.Buildings.First(b => b.greatWonderProperties != null));
@@ -343,16 +636,39 @@ public class AirUnitsTest : IClassFixture<SaveGameFixture> {
 		await bomber.Bombard(city.location, precision: true);
 		Assert.False(bomber.hasAttackedThisTurn);
 		human.knownTechs.Add(gameData.techs.First(t => t.CivilopediaEntry == "TECH_Smart_Weapons").id);
-		await bomber.Bombard(city.location, precision: true);
+		var previous = C7GameData.GameData.rng;
+		try {
+			C7GameData.GameData.rng = new GameRandom(1154, true);
+			await bomber.Bombard(city.location, precision: true);
+		} finally {
+			C7GameData.GameData.rng = previous;
+		}
 		Assert.True(bomber.hasAttackedThisTurn);
-		Assert.Equal(2, city.residents.Count);
+		Assert.Single(city.residents);
 		Assert.Equal(buildings, city.constructed_buildings.Count);
 		var distant = Spawn(human, "Catapult", HumanCityTile());
 		await distant.Bombard(city.location);
 		Assert.False(distant.hasAttackedThisTurn);
-		Assert.Equal(2, city.residents.Count);
+		Assert.Single(city.residents);
 		await Spawn(human, "Catapult", city.location.neighbors.Values.First(t => t.IsLand())).Bombard(city.location);
 		Assert.Single(city.residents);
+	}
+
+	[Fact]
+	public void PrecisionOrderDoesNotFollowAChangedCityOwnerEvenAtWar() {
+		var tile = LandAt(5);
+		var city = CityInteractions.BuildCity(tile, enemy, "Target");
+		var plane = Spawn(human, "F-15", HumanCityTile());
+		human.knownTechs.Add(gameData.techs.First(t => t.EnablesPrecisionBombing).id);
+		var order = new MsgAirMission(plane, tile, UnitAction.PrecisionBombing);
+		var third = gameData.players.First(p => !p.isHuman && !p.isBarbarians && p != enemy);
+		human.EnsureRelationshipExists(third);
+		third.EnsureRelationshipExists(human);
+		human.DeclareWarOn(third, gameData.turn);
+		city.owner = third;
+		Assert.True(plane.CanPrecisionBombTile(tile));
+		order.process();
+		Assert.True(plane.CanFlyMission());
 	}
 
 	[Fact]

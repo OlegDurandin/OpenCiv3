@@ -34,8 +34,12 @@ public class PlayerRelationship {
 	// borders.
 	public bool wasSneakAttacked = false;
 
-	// If at war, refuse contact with the relevant player until this turn
-	// has been reached.
+	// Persistent reports by this victim, distinct from the latest war.
+	public int passageAbuseCount;
+	public int brokenAllianceCount;
+
+	// Earliest turn for an unsolicited offer. A losing AI can receive
+	// envoys up to four turns earlier (Player.WillAcceptCommunicationFrom).
 	public int refuseContactUntilTurn = -1;
 
 	public List<MultiTurnDeal> multiTurnDeals = new List<MultiTurnDeal>();
@@ -55,15 +59,23 @@ public class PlayerRelationship {
 	// Points that are never forgotten, like being declared war on.
 	public int attitudeMemory = 0;
 
-	// Whether p2 has set off a nuclear weapon on p1's cities, units or land.
+	// Whether p2 has targeted p1 with a nuclear weapon, even if intercepted.
 	public bool nukedUs = false;
 
 	// An attempted launch, even if intercepted. Unlike nukedUs, this
 	// belongs to a single war and is never inherited by the next one.
 	public bool launchedNukeThisWar = false;
 
-	// Points for the harm done in a war, forgotten one a turn in peace.
+	// Conquests LEAD_LEAD +0x38. Decays separately during peace.
 	public int warGrievance = 0;
+
+	// Conquests LEAD_LEAD +0x34, damage inflicted by the other side.
+	// Counts toward attitude and negotiations. Halved at peace.
+	public int warDamage;
+
+	// Original continental objectives for the imported turn. The next
+	// planning cycle uses OpenCiv3's own campaign objectives.
+	public List<ID> importedWarTargets;
 
 	// Gold p2 has given p1 lately, forgotten 10 gold a turn.
 	public int giftGold = 0;
@@ -86,6 +98,11 @@ public class PlayerRelationship {
 
 	// Whether p1 has an embassy in p2's capital (see Treaties).
 	public bool hasEmbassy = false;
+
+	// LEAD +0xc30 and +0xb30, indexed by the other leader. The credit is
+	// what p1 is prepared to concede to p2. A zero is a real refusal.
+	public int tributeCredit;
+	public int initiativeDelay;
 
 	// The last turn p1 demanded tribute from p2, or -1 (see Tribute).
 	public int lastTributeDemandTurn = -1;
@@ -180,7 +197,7 @@ public class PlayerRelationship {
 	}
 
 	// Breaks peace and all other multiturn deals when war is declared 
-	public static void DeclareWar(Player aggressor, Player defender, bool sneakAttack, int currentTurn, int refuseContactUntilTurn, bool provoked = false) {
+	public static void DeclareWar(Player aggressor, Player defender, bool sneakAttack, int currentTurn, int? refuseContactUntilTurn = null, bool provoked = false) {
 		var defenderRelationshipToAggressor = defender.playerRelationships[aggressor.id];
 		var aggressorRelationshipToDefender = aggressor.playerRelationships[defender.id];
 		// increment the times the aggressor has declared war on the defender
@@ -193,19 +210,17 @@ public class PlayerRelationship {
 
 		// update whether the defender was sneak attacked
 		defenderRelationshipToAggressor.wasSneakAttacked = sneakAttack;
+		if (sneakAttack) defenderRelationshipToAggressor.passageAbuseCount++;
 
 		WarWeariness.OnWarDeclared(aggressorRelationshipToDefender, defenderRelationshipToAggressor, provoked);
 
-		// Set for how many turns the defender will refuse contact from the aggressor
-		defenderRelationshipToAggressor.refuseContactUntilTurn = refuseContactUntilTurn;
-
-		// TODO: Figure out a better formula to calculate the aggressor's refusal in turns.
-		// Right now it's hardcoded to half of what the defender's value is.
-		//
-		// The thinking is that if AI attacks a human, the human as a defender
-		// might try to talk to the AI aggressor earlier than an AI in it's place is programmed to do.
-		int refusalLength = Math.Max(0, refuseContactUntilTurn - currentTurn);
-		aggressorRelationshipToDefender.refuseContactUntilTurn = currentTurn + refusalLength / 2;
+		// Conquests counts declarations in both directions, including this
+		// one. Wars 1/2 cost eight turns, 3/4 sixteen and so on.
+		long declarations = (long)defenderRelationshipToAggressor.warDeclarationCount
+			+ aggressorRelationshipToDefender.warDeclarationCount;
+		int until = refuseContactUntilTurn ?? (int)Math.Min(int.MaxValue, currentTurn + 8 * ((declarations + 1) / 2));
+		defenderRelationshipToAggressor.refuseContactUntilTurn = defender.isHuman ? -1 : until;
+		aggressorRelationshipToDefender.refuseContactUntilTurn = aggressor.isHuman ? -1 : until;
 
 		// Start counting this war's losses.
 		foreach (PlayerRelationship relationship in new[] { aggressorRelationshipToDefender, defenderRelationshipToAggressor }) {
@@ -220,9 +235,7 @@ public class PlayerRelationship {
 		aggressorRelationshipToDefender.multiTurnDeals = new List<MultiTurnDeal>();
 		defenderRelationshipToAggressor.multiTurnDeals = new List<MultiTurnDeal>();
 
-		log.Information($"{aggressor} declared war on {defender}{(sneakAttack ? $" in a sneak attack" : "")}!" +
-						$" Defender is refusing contact for at least up to turn {refuseContactUntilTurn}" +
-						$" ({refuseContactUntilTurn - currentTurn} turns)!");
+		log.Information($"{aggressor} declared war on {defender}{(sneakAttack ? " in a sneak attack" : "")}. AI contact timer expires on turn {until}.");
 	}
 
 	public static void SignPeaceAfterWar(Player left, Player right, GameData gameData) {
@@ -237,12 +250,17 @@ public class PlayerRelationship {
 
 		RegisterMultiTurnDeal(left, right, mtd);
 
-		left.playerRelationships[right.id].refuseContactUntilTurn = -1;
-		right.playerRelationships[left.id].refuseContactUntilTurn = -1;
+		foreach (var (player, rival) in new[] { (left, right), (right, left) }) {
+			var relationship = player.playerRelationships[rival.id];
+			relationship.warDamage /= 2;
+			relationship.importedWarTargets = null;
+			// This cooldown applies to AI initiatives. Normal diplomatic
+			// contact is possible immediately once peace has been signed.
+			relationship.refuseContactUntilTurn = player.isHuman ? -1 : gameData.turn + 8;
+			relationship.launchedNukeThisWar = false;
+		}
 
 		left.mobilized = right.mobilized = false;
-		left.playerRelationships[right.id].launchedNukeThisWar = false;
-		right.playerRelationships[left.id].launchedNukeThisWar = false;
 		WarWeariness.OnPeace(left.playerRelationships[right.id], right.playerRelationships[left.id]);
 		Treaties.OnPeace(left, right, gameData);
 

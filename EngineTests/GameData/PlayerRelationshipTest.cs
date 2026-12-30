@@ -76,8 +76,8 @@ public class PlayerRelationshipTest : IClassFixture<SaveGameFixture> {
 		Assert.False(relationshipB.wasSneakAttacked);
 		Assert.False(relationshipA.warDeclarationWithRoPActiveCount == 1);
 		Assert.True(relationshipB.warDeclarationWithRoPActiveCount == 1);
-		Assert.True(relationshipA.refuseContactUntilTurn == refusal / 2);
-		Assert.True(relationshipB.refuseContactUntilTurn == refusal);
+		Assert.Equal(playerA.isHuman ? -1 : refusal, relationshipA.refuseContactUntilTurn);
+		Assert.Equal(playerB.isHuman ? -1 : refusal, relationshipB.refuseContactUntilTurn);
 
 		SignPeaceAfterWar(playerA, playerB, gd);
 		Assert.True(AtPeace(playerA, playerB));
