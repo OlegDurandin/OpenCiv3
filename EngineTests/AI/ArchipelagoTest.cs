@@ -195,7 +195,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 								+ $"police={city.MilitaryPoliceCount()} rate={city.owner.luxuryRate} riot={city.isInCivilDisorder} "
 								+ $"home={Resistance.HomeCountryUnhappiness(city, game)} trade={city.UsefulTileCommerce()} "
 								+ $"ceiling={ceiling} current={current} government={city.owner.government.name} "
-								+ $"besieged={CityTileAssignmentAI.FieldsOccupied(city)}");
+								+ $"besieged={CityTileAssignmentAI.FieldsOccupied(city)} granary={city.HasGranary()} "
+								+ $"polluted={city.GetWorkableTiles().Count(t => t.HasPollution())}");
 					}
 					if (age == 1) firstHarvest++;
 					if (city.ResisterCount() > 0) resisting++;
@@ -209,7 +210,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int sharedHarvests = 0, heldGrowth = 0;
 		int anarchyLosses = 0, rescued = 0, paired = 0, trios = 0, sharedRescues = 0, sharedJobs = 0;
 		int fundedHarvests = 0, divertedScience = 0, emergencySales = 0;
-		int repairs = 0, recoveryFarms = 0;
+		int repairs = 0, recoveryFarms = 0, harvestHelpers = 0;
 		int transitions = 0, restored = 0, restoredLosses = 0;
 		var lastGovernment = new Dictionary<Player, Government>();
 		var transitionLosses = new Dictionary<Player, int>();
@@ -238,6 +239,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				emergencyCuts++;
 			} else if (entry == "harvest-rescue") {
 				rescued++;
+			} else if (entry == "harvest-helper") {
+				harvestHelpers++;
 			} else if (entry == "harvest-jobs") {
 				sharedJobs++;
 				if (traceHunger) output.WriteLine($"Shared farm {game.turn} {owner.civilization.name}");
@@ -684,7 +687,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			+ $"{noScience}/{scienceTurns} research turns without beakers outside anarchy");
 		output.WriteLine($"Transitions: {transitions} completed, {restored} restored the previous government, "
 			+ $"{restoredLosses} citizens lost to starvation during those reversals");
-		output.WriteLine($"Reconstruction: {repairs} priority road repairs and {recoveryFarms} spare farms started");
+		output.WriteLine($"Reconstruction: {repairs} priority road repairs, {recoveryFarms} spare farms started, {harvestHelpers} harvest helpers");
 		output.WriteLine($"Conquest: {conquests} captures, {recentLosses} starvation losses in first ten harvests, "
 			+ $"{firstHarvest} in the first harvest, {resisting} with resisters, {onReturn} on quelling, "
 			+ $"{afterReturn} one to three harvests later (overlapping groups)");

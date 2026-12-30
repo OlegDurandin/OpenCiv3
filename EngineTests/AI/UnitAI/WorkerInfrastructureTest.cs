@@ -234,6 +234,128 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public async Task ShortageCanJustifyTwoWorkersCleaningTheSameFarm() {
+		player.isHuman = false;
+		DryFarm();
+		var field = strip[1];
+		field.Pollute();
+		var first = Worker(field);
+		var second = Worker(field);
+		var clean = game.Terraforms.First(t => t.CleansPollution());
+		clean.TurnsToComplete = 12;
+		first.PerformTerraformAction(clean);
+		int alone = first.TurnsToCompleteTerraform(clean);
+		Assert.True(alone > 1);
+		Assert.True(town.FoodGrowthPerTurn() < 0);
+		town.foodStored = -alone * town.FoodGrowthPerTurn();
+		Assert.NotSame(field, WorkerAI.MakeAiData(second, player)?.destination);
+		town.foodStored = 1;
+		Assert.NotSame(field, WorkerAI.MakeAiData(second, player)?.destination);
+		first.WorkerProgressTowardsJob = clean.TurnsToComplete - first.workerSpeed() - second.workerSpeed();
+		town.foodStored = 0;
+		Assert.NotSame(field, WorkerAI.MakeAiData(second, player)?.destination);
+		town.foodStored = 1;
+		var spare = town.location.neighbors[TileDirection.NORTHEAST];
+		var mountain = spare.overlayTerrainType;
+		spare.baseTerrainType = spare.overlayTerrainType = strip[2].baseTerrainType;
+		Assert.NotSame(field, WorkerAI.MakeAiData(second, player)?.destination);
+		spare.baseTerrainType = spare.overlayTerrainType = mountain;
+		var plan = WorkerAI.MakeAiData(second, player);
+		Assert.Same(field, plan.destination);
+		Assert.Same(clean, plan.workerMove);
+		Assert.True(field.HasPollution());
+		Assert.Null(second.WorkerJob);
+		second.currentAI = new WorkerAI(plan);
+		await second.currentAI.PlayTurn(player, second);
+		Assert.False(field.HasPollution());
+		Assert.Null(first.WorkerJob);
+		Assert.Null(second.WorkerJob);
+		town.HandleCityGrowth(game);
+		Assert.Equal(2, town.residents.Count);
+		Assert.Equal(0, town.foodStored);
+	}
+
+	[Fact]
+	public async Task CleanupDoesNotRecruitWorkersWhoCannotSaveATurn() {
+		player.isHuman = false;
+		DryFarm();
+		var field = strip[1];
+		field.Pollute();
+		var first = Worker(field);
+		var second = Worker(strip[0]);
+		var clean = game.Terraforms.First(t => t.CleansPollution());
+		clean.TurnsToComplete = 12;
+		first.PerformTerraformAction(clean);
+		first.WorkerProgressTowardsJob = clean.TurnsToComplete - first.workerSpeed() - second.workerSpeed();
+		town.foodStored = 1;
+		Assert.NotSame(field, WorkerAI.MakeAiData(second, player)?.destination);
+		road.OnComplete(player, field);
+		var plan = WorkerAI.MakeAiData(second, player);
+		Assert.Same(field, plan.destination);
+		first.WorkerProgressTowardsJob = clean.TurnsToComplete - first.workerSpeed();
+		Assert.Equal(1, first.TurnsToCompleteTerraform(clean));
+		Assert.NotSame(field, WorkerAI.MakeAiData(second, player)?.destination);
+		second.currentAI = new WorkerAI(plan);
+		await second.currentAI.PlayTurn(player, second);
+		Assert.Same(strip[0], second.location);
+		Assert.Null(second.WorkerJob);
+	}
+
+	[Fact]
+	public void IdleFieldDoesNotPromiseFoodBeforeAReassignment() {
+		player.isHuman = false;
+		DryFarm();
+		var field = town.location.neighbors[TileDirection.NORTHEAST];
+		field.baseTerrainType = field.overlayTerrainType = strip[2].baseTerrainType;
+		Assert.Contains(field, town.GetWorkableTiles());
+		field.Pollute();
+		var first = Worker(field);
+		var second = Worker(field);
+		player.tileKnowledge.knownTiles.Add(field);
+		var clean = game.Terraforms.First(t => t.CleansPollution());
+		clean.TurnsToComplete = 12;
+		first.PerformTerraformAction(clean);
+		first.WorkerProgressTowardsJob = clean.TurnsToComplete - first.workerSpeed() - second.workerSpeed();
+		Assert.NotSame(field, WorkerAI.MakeAiData(second, player)?.destination);
+		Assert.Null(field.personWorkingTile);
+		Assert.True(field.HasPollution());
+		Assert.Equal(-1, town.FoodGrowthPerTurn());
+	}
+
+	[Fact]
+	public async Task IrrigationCrewJoinsWhenTheLastStoredMealRunsOut() {
+		DryFarm();
+		var field = strip[1];
+		field.riverNortheast = true;
+		var first = Worker(field);
+		var second = Worker(field);
+		irrigation.TurnsToComplete = 12;
+		first.PerformTerraformAction(irrigation);
+		first.WorkerProgressTowardsJob = irrigation.TurnsToComplete - first.workerSpeed() * 3;
+		Assert.Equal(3, first.TurnsToCompleteTerraform(irrigation));
+		town.foodStored = 1;
+		player.isHuman = false;
+		Assert.NotSame(field, WorkerAI.MakeAiData(second, player)?.destination);
+		await first.PerformEndOfTurnAction();
+		town.HandleCityGrowth(game);
+		Assert.Equal(0, town.foodStored);
+		Assert.Equal(2, first.TurnsToCompleteTerraform(irrigation));
+		player.isHuman = true;
+		Assert.NotSame(field, WorkerAI.MakeAiData(second, player)?.destination);
+		player.isHuman = false;
+		Assert.NotSame(field, WorkerAI.MakeAiData(second, player, idle: null, recruitment: true)?.destination);
+		var plan = WorkerAI.MakeAiData(second, player);
+		Assert.Same(field, plan.destination);
+		Assert.Same(irrigation, plan.workerMove);
+		second.currentAI = new WorkerAI(plan);
+		await second.currentAI.PlayTurn(player, second);
+		town.HandleCityGrowth(game);
+		Assert.Equal(2, town.residents.Count);
+		Assert.Equal(0, town.foodStored);
+		Assert.Equal(0, town.FoodGrowthPerTurn());
+	}
+
+	[Fact]
 	public async Task RecoverAnIdleFieldButDoNotFollowAnObsoleteCleanupOrder() {
 		player.isHuman = false;
 		var end = CityInteractions.BuildCity(strip[4], player, "Terminus");

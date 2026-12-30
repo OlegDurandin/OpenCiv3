@@ -862,13 +862,15 @@ namespace C7GameData {
 			return result;
 		}
 
-		public int TurnsToCompleteTerraform(Terraform t) {
+		public int TurnsToCompleteTerraform(Terraform t) => TurnsToCompleteTerraform(t, 0);
+
+		internal int TurnsToCompleteTerraform(Terraform t, float extraSpeed) {
 			// Figure out how much work remains to do on this particular job.
 			float remainingTerraformCost = GetWorkerJobCost(location, t) - SumWorkerProgress(location, t);
 
-			// Figure out how fast all of the wokers doing this particular
+			// Figure out how fast all of the workers doing this particular
 			// terraform will work.
-			float combinedWorkerSpeed = this.workerSpeed();
+			float combinedWorkerSpeed = this.workerSpeed() + extraSpeed;
 			foreach (MapUnit unit in location.unitsOnTile.Where(u => u.id != this.id)) {
 				if (unit.WorkerJob == t) {
 					combinedWorkerSpeed += unit.workerSpeed();

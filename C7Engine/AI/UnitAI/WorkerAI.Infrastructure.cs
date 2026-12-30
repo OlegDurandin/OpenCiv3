@@ -78,6 +78,54 @@ public partial class WorkerAI {
 		};
 	}
 
+	// A reservation normally keeps workers apart. Help an active crew
+	// when finishing a farm earlier can save a resident.
+	private static WorkerAIData HelpHarvest(MapUnit worker, HashSet<Tile> reserved) {
+		foreach (var tile in reserved) {
+			if (tile.DistanceTo(worker.location) > 4 || tile.unitsOnTile.Count == 0) continue;
+			var job = HarvestJob(worker, tile);
+			if (job == null || RouteJob(worker, job, tile) is not { } plan) continue;
+			// Count only workers who can actually start this turn.
+			var moves = worker.movementPoints;
+			var from = worker.location;
+			foreach (var step in plan.pathToDestination.path) {
+				moves.onUnitMove(TilePath.GetMovementCost(worker, from, from.DirectionTo(step), step));
+				from = step;
+			}
+			if (!moves.canMove) continue;
+			plan.relieveShortage = true;
+			plan.harvestHelper = true;
+			return plan;
+		}
+		return null;
+	}
+
+	private static Terraform HarvestJob(MapUnit worker, Tile tile) {
+		// Count only food that will be gathered without changing jobs.
+		var city = tile.personWorkingTile?.city ?? tile.cityAtTile;
+		if (city == null || city.owner != worker.owner || city.residents.Count < 2) return null;
+		var lead = tile.unitsOnTile.FirstOrDefault(u => u.owner == worker.owner && u.WorkerJob != null);
+		if (lead?.WorkerJob is not Terraform job || (!job.CleansPollution() && job.Improvement == null)
+				|| tile.OwningPlayer() != worker.owner || !Accessible(worker, tile)
+				|| !worker.CanPerformTerraformAction(job, tile)) return null;
+		// Worker jobs finish before the harvest. Only interrupt other plans
+		// if this worker can bring completion forward to the current turn.
+		int missing = -city.foodStored - city.FoodGrowthPerTurn();
+		if (missing <= 0 || lead.TurnsToCompleteTerraform(job) <= 1
+				|| lead.TurnsToCompleteTerraform(job, worker.workerSpeed()) != 1) return null;
+		var preview = tile.PreviewImprovement(job.Improvement);
+		if (job.CleansPollution())
+			preview.overlays.terrainImprovementByLayer.Remove(TerrainImprovement.Layer.Pollution);
+		if (preview.FoodYield(city).yield - tile.FoodYield(city).yield < missing) return null;
+		// RescueHarvest can switch one farmer before settlement. Do not
+		// assume an entire workforce can rotate into better fields at once.
+		var fields = city.GetWorkableTiles();
+		if (fields.Any(t => t.personWorkingTile == null && city.residents.Any(r =>
+				r.IsLaborer && r.tileWorked != Tile.NONE
+				&& t.FoodYield(city).yield - r.tileWorked.FoodYield(city).yield >= missing))) return null;
+		return job;
+	}
+
 	// A town surrounded by mines or mountains may need a new farm.
 	// Only irrigate a spare square if it will beat a current assignment.
 	private static bool WouldImproveHarvest(City city, Tile field, Terraform job) {
