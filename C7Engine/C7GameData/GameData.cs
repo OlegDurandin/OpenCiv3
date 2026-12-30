@@ -59,6 +59,8 @@ namespace C7GameData {
 		public List<WorldSize> worldSizes = new();
 		public List<Difficulty> difficulties = new();
 		public Difficulty gameDifficulty = new();
+		// Offset of the five-position aggression setting from Normal.
+		public int aggressionOffset;
 
 		// JSON restores the selected difficulty separately from the list.
 		public int DifficultyIndex => difficulties.FindIndex(d => d == gameDifficulty

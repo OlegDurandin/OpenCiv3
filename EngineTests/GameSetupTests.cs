@@ -82,7 +82,7 @@ public class GameSetupTests {
 	}
 
 	[Fact]
-	public void SetupReservesNamedRivalsAndAdjustsOnlyAiAggression() {
+	public void SetupReservesNamedRivalsAndKeepsAggressionSeparateFromPersonalities() {
 		(SaveGame save, WorldCharacteristics wc) = CreateTestWorld();
 		var civs = save.Civilizations.Where(c => !c.isBarbarian).Take(2).ToList();
 		civs[0].aggression = 0;
@@ -96,7 +96,8 @@ public class GameSetupTests {
 		setup.Populate(save);
 		Assert.Equal(civs[1].name, save.Players.Last().civilization);
 		Assert.Equal(0, civs[0].aggression);
-		Assert.Equal(2, civs[1].aggression);
+		Assert.Equal(1, civs[1].aggression);
+		Assert.Equal(2, save.AggressionOffset);
 	}
 
 	[Fact]

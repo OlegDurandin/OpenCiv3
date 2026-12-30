@@ -95,6 +95,7 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 		ai.gold = 100;
 		ai.playerRelationships[human.id].attitudeMemory = 40;
 		ai.playerRelationships[human.id].giftGold = 30;
+		start.aggressionOffset = 2;
 		ai.playerRelationships[human.id].tributeCredit = 37;
 		human.playerRelationships[ai.id].initiativeDelay = 9;
 		var guard = start.unitPrototypes.First(p => p.name == "Swordsman");
@@ -120,6 +121,8 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 			EngineStorage.InitializeGameDataForTests(game);
 			var leader = game.GetPlayer(ai.id);
 			var player = game.GetPlayer(human.id);
+			Assert.Equal(2, game.aggressionOffset);
+			Assert.Equal(2, Attitude.AggressionModifier(leader, game));
 			Assert.Equal(37, leader.playerRelationships[player.id].tributeCredit);
 			Assert.Equal(9, player.playerRelationships[leader.id].initiativeDelay);
 			int points = Attitude.Points(leader, player, game);

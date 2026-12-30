@@ -9,7 +9,7 @@ namespace C7GameData;
 // screen and weighed when it talks peace.
 //
 // Positive scores mean hostility. Conquests scales the outer bands
-// with the map dimensions. The PTW aggression table remains an estimate.
+// with the map dimensions.
 public static class Attitude {
 	public enum Band {
 		Gracious,
@@ -21,11 +21,6 @@ public static class Attitude {
 
 	// How long a trade keeps the AI warmer.
 	public const int RecentTradeTurns = 20;
-
-	// The aggression modifier by difficulty and aggression level (-2..2).
-	private static readonly int[] EasyAggression = [-1, -1, 0, 1, 2];     // Chieftain, Warlord
-	private static readonly int[] MediumAggression = [-1, 0, 1, 2, 3];    // Regent, Monarch
-	private static readonly int[] HardAggression = [0, 1, 2, 3, 3];       // Emperor and up
 
 	public static Band BandFor(int points, int limit = 10) {
 		if (points < -limit) return Band.Gracious;
@@ -119,16 +114,18 @@ public static class Attitude {
 		return (int)Math.Clamp(points, -bound, bound);
 	}
 
-	internal static int AggressionModifier(Player ai, GameData gameData) {
-		int level = Math.Clamp(ai.civilization?.aggression ?? 0, -2, 2) + 2;
-		int difficulty = gameData.difficulties.FindIndex(d => d.Name == gameData.gameDifficulty?.Name);
-		if (difficulty < 0 || difficulty <= 1) {
-			return EasyAggression[level];
-		}
-		if (difficulty <= 3) {
-			return MediumAggression[level];
-		}
-		return HardAggression[level];
+	// Conquests 0x53a130. Apply the scenario difficulty correction
+	// before clamping. The end stops override every personality.
+	internal static int AggressionModifier(Player ai, GameData game) {
+		int personality = ai.civilization?.aggression ?? 0;
+		int difficulty = game.DifficultyIndex;
+		int adjustment = difficulty < 0 ? 0 : difficulty / 2 - game.difficulties.Count / 6;
+		int setting = ai.isHuman ? 0 : game.aggressionOffset;
+		return setting switch {
+			<= -2 => -2,
+			>= 2 => 2,
+			_ => Math.Clamp(personality + adjustment + setting, -2, 2)
+		};
 	}
 
 	private static int GovernmentModifier(Player ai, Player other) {

@@ -59,7 +59,7 @@ namespace C7Engine {
 			if (GameData.rng.Next(100) < 20) {
 				MaybeMakeAgreementWithAIs(player, gameData);
 			}
-			CampaignAI.Review(player, gameData);
+			CampaignAI.OnTurn(player, gameData);
 			MaybeDoPriorityReevaluation(player);
 			MaybePickTechToResearch(player, gameData.techs);
 

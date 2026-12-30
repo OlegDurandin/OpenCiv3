@@ -35,6 +35,7 @@ public class GameSetup {
 
 	public void Populate(SaveGame save) {
 		save.GameDifficulty = difficulty;
+		save.AggressionOffset = Math.Clamp(aggressionOffset, -2, 2);
 
 		save.VictoryConditions = victoryConditions;
 
@@ -160,11 +161,6 @@ public class GameSetup {
 			taken.Add(selectedName);
 
 			Civilization civ = save.Civilizations.Find(x => x.name == selectedName);
-			// Adjust only the new game's AI civilizations. Their individual
-			// personalities and the ruleset remain unchanged at the middle setting.
-			if (aggressionOffset != 0) {
-				civ.aggression = Math.Clamp(civ.aggression + aggressionOffset, -2, 2);
-			}
 			playing.Add(civ);
 		}
 

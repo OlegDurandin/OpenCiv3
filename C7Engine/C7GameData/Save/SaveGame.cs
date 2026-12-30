@@ -94,6 +94,7 @@ namespace C7GameData.Save {
 				WorldSizes = data.worldSizes,
 				Difficulties = data.difficulties,
 				GameDifficulty = data.gameDifficulty,
+				AggressionOffset = data.aggressionOffset,
 				Rules = data.rules,
 				TimeOptions = data.timeOptions,
 				Plague = data.plague?.Copy(),
@@ -293,6 +294,7 @@ namespace C7GameData.Save {
 				worldSizes = WorldSizes,
 				difficulties = Difficulties,
 				gameDifficulty = GameDifficulty,
+				aggressionOffset = AggressionOffset,
 				ids = new ID.Factory(this),
 				experienceLevels = ExperienceLevels,
 				rules = Rules,
@@ -624,6 +626,7 @@ namespace C7GameData.Save {
 
 		public List<Difficulty> Difficulties = new();
 		public Difficulty GameDifficulty = new();
+		public int AggressionOffset;
 
 		public GameMode.Config GameModeConfig = new("civ3");
 

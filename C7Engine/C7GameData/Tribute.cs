@@ -72,7 +72,7 @@ public static class Tribute {
 		if (!victim.isHuman) {
 			if (StrengthRatio(ai, victim) < 1) return null;
 			var band = Attitude.Of(ai, victim, game);
-			if (band < Attitude.Band.Cautious || (band == Attitude.Band.Cautious && (ai.civilization?.aggression ?? 0) < 1))
+			if (band < Attitude.Band.Cautious || (band == Attitude.Band.Cautious && Attitude.AggressionModifier(ai, game) < 1))
 				return null;
 		}
 		return BuildDemand(game, ai, victim);

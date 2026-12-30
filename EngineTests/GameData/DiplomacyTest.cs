@@ -86,13 +86,32 @@ public class DiplomacyTest {
 		us.civilization.aggression = 2;
 
 		gameData.gameDifficulty = gameData.difficulties[0];
-		Assert.Equal(2, Points(us, them));
+		Assert.Equal(1, Points(us, them));
 		gameData.gameDifficulty = gameData.difficulties[3];
-		Assert.Equal(3, Points(us, them));
+		Assert.Equal(2, Points(us, them));
 
 		us.civilization.aggression = -2;
 		gameData.gameDifficulty = gameData.difficulties[5];
-		Assert.Equal(0, Points(us, them));
+		Assert.Equal(-1, Points(us, them));
+	}
+
+	[Theory]
+	[InlineData(2, 7, -2, -2)]
+	[InlineData(2, 0, -1, 0)]
+	[InlineData(-2, 0, 0, -2)]
+	[InlineData(0, 1, 0, -1)]
+	[InlineData(0, 2, 0, 0)]
+	[InlineData(0, 4, 0, 1)]
+	[InlineData(0, 6, 0, 2)]
+	[InlineData(-2, 7, 1, 1)]
+	[InlineData(-2, 0, 2, 2)]
+	public void AggressionUsesTheDifficultyIndexAndTheFivePositionSetting(int baseLevel, int index, int setting, int expected) {
+		for (int i = 0; i < 8; ++i) gameData.difficulties.Add(new Difficulty { Name = "Same name" });
+		gameData.gameDifficulty = gameData.difficulties[index];
+		us.civilization.aggression = baseLevel;
+		gameData.aggressionOffset = setting;
+		Assert.Equal(expected, Attitude.AggressionModifier(us, gameData));
+		Assert.Equal(baseLevel, us.civilization.aggression);
 	}
 
 	[Fact]
