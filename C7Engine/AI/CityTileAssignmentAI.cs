@@ -7,6 +7,8 @@ namespace C7Engine.AI;
 
 public static class CityTileAssignmentAI {
 	public static int DesiredFoodSurplusPerTurn = 2;
+	private const int ShieldWeight = 50;
+	private const int CommerceWeight = 30;
 
 	// City buildings can change the relative value of two otherwise identical
 	// tiles. Evaluate each square once per assignment pass, including the port,
@@ -14,7 +16,7 @@ public static class CityTileAssignmentAI {
 	private readonly record struct Output(Tile Tile, int Food, int Shields, int Commerce) {
 		public double Score(int targetFood, GovernorFocus focus, bool capped = false, CityRole role = CityRole.Balanced) {
 			int usefulFood = capped ? Math.Min(Math.Max(0, targetFood), Food) : Food;
-			int score = usefulFood * 40 + Shields * 50 + Commerce * 30;
+			int score = usefulFood * 40 + Shields * ShieldWeight + Commerce * CommerceWeight;
 			score += focus switch {
 				GovernorFocus.Growth => 80 * usefulFood,
 				GovernorFocus.Production => 80 * Shields,
@@ -220,20 +222,53 @@ public static class CityTileAssignmentAI {
 			|| (city.RecentlyConquered(game) && TryFundHarvest(city, game, missing));
 	}
 
-	// Quelling happens after the sliders were set. Use one tax step for
-	// luxuries only if it actually frees enough farmers to save a life.
+	// Quelling happens after the sliders were set. Even a scientist or
+	// collector can be keeping order by not counting as an unhappy laborer.
 	private static bool TryFundHarvest(City city, GameData game, int missing) {
 		var player = city.owner;
-		if (player.government.transitionType || player.luxuryRate >= 5 || player.taxRate <= 0
-				|| !city.residents.Any(r => !r.isResisting && r.citizenType.Luxuries > 0))
+		if (player.government.transitionType || player.luxuryRate >= 5
+				|| (player.taxRate <= 0 && player.scienceRate <= 1)
+				|| !city.residents.Any(r => !r.isResisting && r.tileWorked == Tile.NONE))
 			return false;
-		player.taxRate--;
-		player.luxuryRate++;
-		// The new field itself may supply the commerce that rounds up to
-		// one luxury. Check both order and cash with that field worked.
-		if (TryReturnSpecialists(city, game, missing, requireBalancedBudget: true)) return true;
-		player.luxuryRate--;
-		player.taxRate++;
+		// Savings must cover five turns of deficit and one army payment.
+		var budget = player.AggregateFlows();
+		int floor = -Math.Max(0, player.gold - budget.unitSupport) / 5;
+		var original = (player.luxuryRate, player.taxRate, player.scienceRate);
+		// A laborer at war with their homeland can cost an extra happy face.
+		int steps = Resistance.HomeCountryUnhappiness(city, game) > 0 ? 2 : 1;
+
+		bool TryRates(int step, int science) {
+			if (step - science > original.taxRate || (science > 0 && original.scienceRate <= 1))
+				return false;
+			player.taxRate = original.taxRate - step + science;
+			player.scienceRate = original.scienceRate - science;
+			player.luxuryRate = original.luxuryRate + step;
+			// The new field can itself supply the missing commerce.
+			bool Affordable() {
+				var trial = player.AggregateFlows();
+				if (trial.Netflows() < floor || (science > 0 && budget.beakers > 0 && trial.beakers == 0))
+					return false;
+				// Keep the ordinary single tax step when current income
+				// covers it. Price the extra measures against one resident.
+				if (step == 1 && science == 0 && trial.Netflows() >= 0) return true;
+				// A national slider can spend hundreds of coins on one town.
+				// Value a resident using the scenario's shield equivalent and
+				// the same weights as a field assignment.
+				long cost = Math.Max(0L, (long)budget.Netflows() - trial.Netflows())
+					+ Math.Max(0L, (long)budget.beakers - trial.beakers);
+				int value = game.rules.CitizenValueInShields;
+				return value <= 0 || cost * CommerceWeight <= (long)value * ShieldWeight;
+			}
+			if (!TryReturnSpecialists(city, game, missing, Affordable)) return false;
+			game.scenarioTrace?.Invoke(player, science == 0 ? "harvest-taxes" : "harvest-science");
+			return true;
+		}
+
+		// Try taxes before diverting at most one step from research.
+		for (int step = 1; step <= steps && original.luxuryRate + step <= 5; ++step) {
+			if (TryRates(step, 0) || TryRates(step, 1)) return true;
+		}
+		(player.luxuryRate, player.taxRate, player.scienceRate) = original;
 		city.RecalculateCitizenMoods(game);
 		return false;
 	}
@@ -278,7 +313,7 @@ public static class CityTileAssignmentAI {
 		return false;
 	}
 
-	private static bool TryReturnSpecialists(City city, GameData game, int missing, bool requireBalancedBudget = false) {
+	private static bool TryReturnSpecialists(City city, GameData game, int missing, Func<bool> affordable = null) {
 		var player = city.owner;
 		var laborer = game.citizenTypes.Find(t => t.IsDefaultCitizen);
 		if (laborer == null) return false;
@@ -310,7 +345,7 @@ public static class CityTileAssignmentAI {
 				worker.citizenType = laborer;
 				Work(worker, field.Tile);
 				if (city.RecalculateCitizenMoods(game) == City.Mood.Unhappy
-						|| (requireBalancedBudget && field.Food >= missing && player.CalculateGoldPerTurn() < 0)
+						|| (field.Food >= missing && affordable?.Invoke() == false)
 						|| (losingTaxes && player.gold + player.CalculateGoldPerTurn() < 0)
 						|| (preserveResearch && losingScience && player.AggregateFlows().beakers == 0)) {
 					Restore(worker, job);
@@ -525,18 +560,22 @@ public static class CityTileAssignmentAI {
 			if (city.Governor != GovernorFocus.Manual || city.isInCivilDisorder || city.ResisterCount() > 0)
 				continue;
 			int floor = foodFloor(city);
+			bool wealth = DomesticAI.ProducingWealth(city);
 			int shields = city.CurrentProductionYield().useful;
 			var fields = AvailableTiles(city).OrderByDescending(t => t.Commerce).ThenByDescending(t => t.Food).ToList();
 			foreach (var farmer in city.residents.Where(r => r.IsLaborer && r.tileWorked != Tile.NONE)) {
 				var original = Evaluate(farmer.tileWorked, city);
 				int surplus = city.FoodGrowthPerTurn();
 				foreach (var field in fields) {
-					if (field.Tile.personWorkingTile != null || field.Commerce <= original.Commerce
+					// With Wealth, shields are already included in the treasury
+					// calculation. Compare coins after conversion in both directions.
+					if (field.Tile.personWorkingTile != null
+							|| (field.Commerce <= original.Commerce && !(wealth && field.Shields > original.Shields))
 							|| surplus + field.Food - original.Food < floor)
 						continue;
 					original.Tile.personWorkingTile = null;
 					Work(farmer, field.Tile);
-					if (city.CurrentProductionYield().useful >= shields && city.FoodGrowthPerTurn() >= floor
+					if ((wealth || city.CurrentProductionYield().useful >= shields) && city.FoodGrowthPerTurn() >= floor
 							&& city.RecalculateCitizenMoods(game) != City.Mood.Unhappy) {
 						int next = player.gold + player.CalculateGoldPerTurn();
 						if (next >= 0)

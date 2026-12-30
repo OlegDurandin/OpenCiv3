@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using C7GameData;
+using C7GameData.Save;
 using Serilog;
 
 namespace C7Engine.AI;
@@ -604,7 +605,44 @@ internal static class DomesticAI {
 			var fieldsOnly = new SpecialistPlan(game, useStores: true);
 			CityTileAssignmentAI.CoverPayroll(player, game, fieldsOnly.FoodFloor);
 		}
+		if (FundLastGarrison(player, game))
+			game.scenarioTrace?.Invoke(player, "fund-last-garrison");
 	}
+
+	// A newly relocated palace can leave the last city paying for a
+	// courthouse that no longer saves any shields or trade. In a crisis,
+	// keeping the garrison takes precedence over its propaganda resistance.
+	internal static bool FundLastGarrison(Player player, GameData game) {
+		if (player.cities.Count != 1 || player.luxuryRate != 0 || !PayrollAtRisk(player, game, turns: 1))
+			return false;
+		var city = player.cities[0];
+		if (!city.IsCapital() || city.Governor != GovernorFocus.Manual || city.ResisterCount() > 0
+				|| city.isInCivilDisorder) return false;
+
+		long gap = -(long)player.gold - player.CalculateGoldPerTurn();
+		foreach (var cb in city.constructed_buildings) {
+			var b = cb.building;
+			if (!ExpendableCourthouse(b) || city.ProductionQueue.OfType<Building>().Any(next => next.requiredBuilding == b)
+					|| BuildingSales.WhyNot(game, player, city, b) != BuildingSales.Refusal.None)
+				continue;
+			int upkeep = city.MaintenanceOf(b);
+			int proceeds = BuildingSales.Price(game, b);
+			if (upkeep <= 0 || proceeds <= 0 || (long)proceeds + upkeep < gap) continue;
+			return BuildingSales.Sell(game, player, city, b);
+		}
+		return false;
+	}
+
+	// Match the effects, since custom rules can give a courthouse other
+	// services or use another name for a corruption-only improvement.
+	private static bool ExpendableCourthouse(Building b) =>
+		b.reducesCorruption && b.ToSaveBuilding().flags.All(f => f is SaveBuilding.Flag.ReducesCorruption or SaveBuilding.Flag.ResistantToPropaganda)
+		&& b.wonderFlags.Count == 0 && b.unitProduced == null && b.tileModifier == null && b.onFinishedUnitProduction == null
+		&& b.culturePerTurn == 0 && b.contentFacesInCity == 0 && b.contentFacesInAllCities == 0
+		&& b.unhappyFacesInCity == 0 && b.unhappyFacesInAllCities == 0 && b.pollution == 0
+		&& b.productionBonus == 0 && b.researchBonus == 0 && b.commerceBonus == 0 && b.luxuryBonus == 0
+		&& b.combatDefenseBonus == null && b.navalDefenseBonus == null && b.bombardDefense == 0
+		&& b.navalBombardDefense == 0 && b.navalPower == 0 && b.airPower == 0;
 
 	// A conquered empire can have more paid workers than it has fields.
 	// Retire at most one redundant civilian before upkeep takes a random
@@ -872,7 +910,7 @@ internal static class DomesticAI {
 
 	// When production goes straight to the treasury, shield losses
 	// matter only through the gold the city actually converts.
-	private static bool ProducingWealth(City city) => city.itemBeingProduced is Inflow inflow
+	internal static bool ProducingWealth(City city) => city.itemBeingProduced is Inflow inflow
 		&& inflow.localYield.Count == 1 && inflow.localYield[0].yieldType == InflowYield.commerce;
 
 	private static int Revenue(City city) {

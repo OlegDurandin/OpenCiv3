@@ -589,6 +589,43 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Theory]
+	[InlineData(4, 0, 2, 0, true)]
+	[InlineData(1, 0, 2, 0, false)]
+	[InlineData(1, 2, 0, 5, true)]
+	public void WealthComparesNetGoldWhenSwitchingBetweenCommerceAndShields(
+			int ratio, int trade, int otherTrade, int otherShields, bool paid) {
+		ai.taxRate = 10;
+		ai.gold = ai.luxuryRate = ai.scienceRate = 0;
+		game.rules.ShieldCostPerGold = ratio;
+		capital.SetItemBeingProduced(game.Inflows.First());
+		var farmer = capital.residents.Single();
+		var original = farmer.tileWorked;
+		var alternative = capital.GetWorkableTiles().First(t => t != original);
+		foreach (var t in capital.GetWorkableTiles()) {
+			t.overlays.Clear();
+			t.Resource = Resource.NONE;
+			t.riverNortheast = t.riverNorthwest = t.riverSoutheast = t.riverSouthwest = false;
+			t.riverNorth = t.riverSouth = t.riverEast = t.riverWest = false;
+			t.baseTerrainType = t.overlayTerrainType = new TerrainType { Key = "plains", baseFoodProduction = 1 };
+		}
+		original.overlayTerrainType.baseCommerceProduction = trade;
+		original.overlayTerrainType.baseShieldProduction = 2;
+		alternative.overlayTerrainType.baseCommerceProduction = otherTrade;
+		alternative.overlayTerrainType.baseShieldProduction = otherShields;
+		ai.government = game.governments.Single(g => g.name == "Monarchy");
+		ai.government.allUnitsFree = true;
+		capital.AddBuilding(new Building(new SaveBuilding {
+			name = "Upkeep", maintenanceCost = ai.CalculateGoldPerTurn() + 1
+		}, game));
+		Assert.Equal(-1, ai.CalculateGoldPerTurn());
+		Assert.Equal(paid, CityTileAssignmentAI.CoverPayroll(ai, game, _ => 0));
+		Assert.Equal(paid, ai.CalculateGoldPerTurn() >= 0);
+		Assert.Same(paid ? alternative : original, farmer.tileWorked);
+		Assert.Same(farmer, farmer.tileWorked.personWorkingTile);
+		Assert.Null((paid ? original : alternative).personWorkingTile);
+	}
+
+	[Theory]
 	[InlineData(100, true)]
 	[InlineData(1, false)]
 	public void EmergencyCollectorMustImproveNetRevenueAfterWealthConversion(int ratio, bool paid) {
@@ -1230,6 +1267,54 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		gun.isLandBombardmentLethal = false;
 		game.SpawnUnit(ai, game.unitPrototypes.Single(u => u.name == "Spearman"), field);
 		Assert.Null(DomesticAI.SurplusSiegeGun(ai, game));
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void OnlyAnIdleCourthouseCanFinanceTheLastGarrison(bool wealth) {
+		PayrollCrisis();
+		var courthouse = game.Buildings.Single(b => b.name == "Courthouse");
+		capital.AddBuilding(courthouse);
+		var warrior = game.unitPrototypes.Single(u => u.name == "Warrior");
+		capital.SetItemBeingProduced(wealth ? game.Inflows.First() : warrior);
+		game.SpawnUnit(ai, warrior, capital.location);
+		ai.government.unitCost = 40;
+		Assert.True(capital.IsCapital());
+		int price = BuildingSales.Price(game, courthouse);
+		int credit = price + capital.MaintenanceOf(courthouse);
+		int debt = -ai.CalculateGoldPerTurn();
+		Assert.True(debt > credit);
+		ai.gold = debt - credit - 1;
+		Assert.False(DomesticAI.FundLastGarrison(ai, game));
+		ai.gold = debt;
+		Assert.False(DomesticAI.FundLastGarrison(ai, game));
+		ai.gold = debt - credit;
+		ai.isHuman = true;
+		Assert.False(DomesticAI.FundLastGarrison(ai, game));
+		ai.isHuman = false;
+		courthouse.contentFacesInCity = 1;
+		Assert.False(DomesticAI.FundLastGarrison(ai, game));
+		courthouse.contentFacesInCity = 0;
+		capital.lastSaleTurn = game.turn;
+		Assert.False(DomesticAI.FundLastGarrison(ai, game));
+		capital.lastSaleTurn = null;
+		if (!wealth) {
+			var project = new Building(new SaveBuilding { name = "Archive" }, game) { requiredBuilding = courthouse };
+			game.Buildings.Add(project);
+			Assert.True(capital.QueueProduction(game, project));
+			Assert.False(DomesticAI.FundLastGarrison(ai, game));
+			Assert.Same(project, Assert.Single(capital.ProductionQueue));
+			capital.ClearProductionQueue();
+		}
+		Assert.Equal(debt - credit, ai.gold);
+		if (wealth)
+			Assert.True(DomesticAI.FundLastGarrison(ai, game));
+		else
+			DomesticAI.CoverUnexpectedLoss(ai, game);
+		Assert.DoesNotContain(capital.constructed_buildings, cb => cb.building == courthouse);
+		Assert.Equal(game.turn, capital.lastSaleTurn);
+		Assert.Equal(0, ai.gold + ai.CalculateGoldPerTurn());
 	}
 
 	[Fact]

@@ -129,7 +129,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 								+ $"food={city.foodStored} net={city.FoodGrowthPerTurn()} pop={city.residents.Count} "
 								+ $"active={active} workers={workers} lux={city.residents.Count(r => r.citizenType.Luxuries > 0)} "
 								+ $"fields={string.Join(',', fields)} guards={Resistance.QuellingUnits(city)} "
-								+ $"police={city.MilitaryPoliceCount()} rate={city.owner.luxuryRate} riot={city.isInCivilDisorder}");
+								+ $"police={city.MilitaryPoliceCount()} rate={city.owner.luxuryRate} riot={city.isInCivilDisorder} "
+								+ $"home={Resistance.HomeCountryUnhappiness(city, game)} trade={city.UsefulTileCommerce()}");
 					}
 					if (age == 1) firstHarvest++;
 					if (city.ResisterCount() > 0) resisting++;
@@ -142,12 +143,19 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int adoptionCuts = 0, emergencyCuts = 0;
 		int sharedHarvests = 0, heldGrowth = 0;
 		int anarchyLosses = 0, rescued = 0, paired = 0, sharedRescues = 0;
+		int fundedHarvests = 0, divertedScience = 0, emergencySales = 0;
 		int repairs = 0, recoveryFarms = 0;
 		int transitions = 0, restored = 0, restoredLosses = 0;
 		var lastGovernment = new Dictionary<Player, Government>();
 		var transitionLosses = new Dictionary<Player, int>();
 		game.scenarioTrace = (owner, entry) => {
-			if (entry == "starvation") {
+			if (entry == "fund-last-garrison") {
+				emergencySales++;
+				if (traceOccupation) output.WriteLine($"Emergency sale {game.turn} {owner.civilization.name}");
+			} else if (entry is "harvest-taxes" or "harvest-science") {
+				fundedHarvests++;
+				if (entry == "harvest-science") divertedScience++;
+			} else if (entry == "starvation") {
 				starvation++;
 				if (owner.government.transitionType) {
 					anarchyLosses++;
@@ -614,6 +622,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			+ $"{specialistsNeeded} need more workers, {spareFields} possible with current workers. Reserve assignments: {occupationReserves}");
 		output.WriteLine($"Harvest: {anarchyLosses} losses during anarchy, {rescued} deficits covered just before settlement, "
 			+ $"{paired} by paired assignments, {sharedRescues} on released fields (overlapping groups)");
+		output.WriteLine($"Emergency budgets: {emergencySales} sales, {fundedHarvests} harvests funded, {divertedScience} using one research step");
 		output.WriteLine($"Metropolises: {metroTurns} city turns, {metroHunger} food deficits, {metroRisk} without reserves");
 		output.WriteLine($"Shortages: {atRisk} without reserves, {insufficientTiles} without enough farmland, "
 			+ $"{withEntertainers} with entertainers (overlapping groups)");
