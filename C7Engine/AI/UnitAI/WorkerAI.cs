@@ -54,6 +54,9 @@ namespace C7Engine {
 				return GetPlanToImproveNearestUnimproved(unit, player, polluted, pollutionOnly: true);
 			}
 
+			if (!player.isHuman && !recruitment && unit.WorkerJob == null && HelpHarvest(unit, reserved) is { } help)
+				return help;
+
 			// First, check if there are any tiles our civ works that we can
 			// improve.
 			List<Tile> highPriorityTiles = new();
@@ -179,6 +182,9 @@ namespace C7Engine {
 				return UnitAI.Result.Error;
 			}
 
+			// Recheck the crew and food reserve before moving or joining.
+			if (data.harvestHelper && unit.WorkerJob == null && HarvestJob(unit, data.destination) != data.workerMove)
+				return UnitAI.Result.Done;
 			// A cleanup destination can change hands or another crew can
 			// finish the work before we arrive.
 			bool cleaning = data.workerMove.CleansPollution();
@@ -219,6 +225,8 @@ namespace C7Engine {
 				bool starting = unit.WorkerJob == null;
 				var result = PerformWorkerMove(unit, data.workerMove);
 				if (starting && result == UnitAI.Result.InProgress) {
+					if (data.harvestHelper)
+						EngineStorage.gameData.scenarioTrace?.Invoke(player, "harvest-helper");
 					if (data.supplyLink != null) EngineStorage.gameData.scenarioTrace?.Invoke(player, "supply-repair");
 					if (data.farmFor?.RecentlyConquered(EngineStorage.gameData) == true)
 						EngineStorage.gameData.scenarioTrace?.Invoke(player, "recovery-farm");
@@ -227,7 +235,7 @@ namespace C7Engine {
 			}
 
 			// Borders and unit positions can change during the journey.
-			if (data.IsRoute && !Accessible(unit, data.pathToDestination.PeekNext()))
+			if ((data.IsRoute || data.harvestHelper) && !Accessible(unit, data.pathToDestination.PeekNext()))
 				return UnitAI.Result.Done;
 
 			// Connect cities as we travel, but don't spend several turns
