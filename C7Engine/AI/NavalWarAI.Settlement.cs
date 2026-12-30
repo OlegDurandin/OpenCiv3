@@ -85,6 +85,43 @@ internal sealed partial class NavalWarAI {
 		return null;
 	}
 
+	private static int BestHarvest(City city, int workers, Building extra = null) =>
+		city.location.FoodWithBuilding(city, extra) + city.GetWorkableTiles()
+			.Where(t => t.personWorkingTile == null || t.personWorkingTile.city == city)
+			.Select(t => t.FoodWithBuilding(city, extra)).OrderDescending().Take(workers).Sum();
+
+	// Growth is resolved before construction. If the very next harvest
+	// is lost, evaluate the citizens who will still be there afterwards.
+	internal static bool ExpediteHarbor(City city, GameData game, int reserve) {
+		var owner = city.owner;
+		if (city.itemBeingProduced is not Building harbor || !harbor.allowsWaterTrade || harbor.tileModifier == null
+				|| owner.isHuman || owner.isBarbarians || owner.government.transitionType
+				|| owner.government.hurryingType != Government.HurryProductionType.PaidLabor
+				|| !city.RecentlyConquered(game) || city.Governor != GovernorFocus.Manual
+				|| city.isInCivilDisorder || city.ResisterCount() != 0 || city.ProductionQueue.Count != 0)
+			return false;
+		int deficit = -city.FoodGrowthPerTurn();
+		if (deficit <= 0 || city.TurnsUntilProductionFinished() <= System.Math.Max(1, city.foodStored / deficit))
+			return false;
+		int count = city.residents.Count - (city.foodStored < deficit ? 1 : 0);
+		if (count < 2) return false;
+		int need = count * city.FoodPerCitizen;
+		var fields = city.residents.Take(count).Where(r => r.tileWorked != Tile.NONE).Select(r => r.tileWorked).ToList();
+		// Require enough food on the actual assignments. If existing
+		// fields could already feed the town, keep the gold.
+		if (city.location.FoodWithBuilding(city, harbor) + fields.Sum(t => t.FoodWithBuilding(city, harbor)) < need
+				|| BestHarvest(city, fields.Count) >= need
+				|| !harbor.CanProduce(city, city.GetAccessibleResources(game))) return false;
+		var offer = city.GetHurryProductionDetails();
+		if (offer.goldCost <= 0) return false;
+		// Protect the transition fund, payroll and ten turns of deficit
+		// including the new upkeep. Spend at most half the remainder.
+		var budget = owner.AggregateFlows();
+		long spare = (long)owner.gold - reserve - budget.unitSupport
+			- 10L * System.Math.Max(0L, (long)harbor.maintenanceCost - budget.Netflows());
+		return 2L * offer.goldCost <= spare && city.TryHurryProduction(offer);
+	}
+
 	// Trade can be shared by road, but only a local harbor feeds the town.
 	// Compare the best harvests possible with the same labor force.
 	internal static int HarborFoodBonus(City city, Building harbor) {
@@ -97,13 +134,9 @@ internal sealed partial class NavalWarAI {
 		// and the town's food requirement will both have changed.
 		if (workers == 0 || deficit <= 0 || city.TurnsToProduce(harbor) > city.foodStored / deficit)
 			return 0;
-		var fields = city.GetWorkableTiles()
-			.Where(t => t.personWorkingTile == null || t.personWorkingTile.city == city).ToList();
-		int Harvest(Building extra) => city.location.FoodWithBuilding(city, extra) +
-			fields.Select(t => t.FoodWithBuilding(city, extra)).OrderDescending().Take(workers).Sum();
-		int before = Harvest(null);
+		int before = BestHarvest(city, workers);
 		if (before >= required) return 0;
-		int relief = System.Math.Min(required, Harvest(harbor)) - before;
+		int relief = System.Math.Min(required, BestHarvest(city, workers, harbor)) - before;
 		return System.Math.Clamp(30 * relief, 0, 75);
 	}
 

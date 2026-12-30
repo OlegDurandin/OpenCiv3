@@ -86,6 +86,11 @@ namespace C7Engine {
 			// will be usable (like if a luxury got hooked up).
 			int reserve = DomesticAI.ConsiderRevolution(player, gameData, out var stocking);
 			AdjustSliders(player, reserve, stocking);
+			foreach (var city in player.cities) {
+				if (!NavalWarAI.ExpediteHarbor(city, gameData, reserve)) continue;
+				gameData.scenarioTrace?.Invoke(player, "fishing-harbor");
+				break;
+			}
 			// If the last city still cannot pay, check once more for an idle
 			// unit after movement and the final budget adjustments.
 			if ((retiredGun == null || (player.cities.Count == 1 && player.gold + player.CalculateGoldPerTurn() < 0))
