@@ -413,6 +413,11 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 					output.WriteLine($"Shortfall on turn {turn}, {p.civilization.name} under {payment.Government.name}: "
 						+ $"{payment.Shortfall} unpaid gold, {payment.Support} support, "
 						+ $"{payment.LuxuryRate} luxury steps, {payment.Beakers} beakers at settlement");
+					if (traceOccupation) {
+						foreach (var city in p.cities)
+							output.WriteLine($"After payment: {city.name}, size {city.residents.Count}, stores {city.foodStored}, surplus {city.FoodGrowthPerTurn()}, shields {city.CurrentProductionYield().useful}, taxes {city.CurrentCommerceYield().taxes}, resistance {city.ResisterCount()}, building {city.itemBeingProduced?.name}");
+						output.WriteLine("Paid units: " + string.Join(", ", p.units.Where(u => u.RequiresSupport()).GroupBy(u => u.unitType.name).Select(g => $"{g.Key} {g.Count()}")));
+					}
 				}
 				shortfall += payment.Shortfall;
 				luxuryRates += payment.LuxuryRate;

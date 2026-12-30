@@ -1265,6 +1265,34 @@ public class CityTileAssignmentAITest : MapBase {
 	}
 
 	[Theory]
+	[InlineData(2, 6, true)]
+	[InlineData(2, 3, false)]
+	[InlineData(3, 6, false)]
+	public void TradeFieldsShareOneReserveAndMustCoverTheWholeDeficit(int debt, int stores, bool paid) {
+		var (game, city, tiles) = MakeCity();
+		game.gameDifficulty.NumberOfCitizensBornContent = 2;
+		game.difficulties.AddRange([new Difficulty(), new Difficulty(), game.gameDifficulty]);
+		var player = city.owner;
+		player.isHuman = false;
+		player.gold = player.luxuryRate = player.scienceRate = 0;
+		player.taxRate = 10;
+		city.foodStored = stores;
+		for (int i = 0; i < 2; ++i) {
+			tiles[i].overlayTerrainType.baseFoodProduction = 1;
+			tiles[i + 2].overlayTerrainType.baseCommerceProduction = 1;
+			AddWorker(city, tiles[i]);
+		}
+		city.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = 1 + debt }, game));
+		DomesticAI.CoverUnexpectedLoss(player, game);
+		Assert.Equal(paid ? 0 : -debt, player.CalculateGoldPerTurn());
+		Assert.Equal(paid ? -2 : 0, city.FoodGrowthPerTurn());
+		foreach (var worker in city.residents)
+			Assert.Same(worker, worker.tileWorked.personWorkingTile);
+		for (int i = 0; i < 4; ++i)
+			Assert.Equal(paid == (i >= 2), tiles[i].personWorkingTile != null);
+	}
+
+	[Theory]
 	[InlineData(1, 3, 1, true)]
 	[InlineData(1, 2, 1, false)]
 	[InlineData(1, 3, 0, false)]

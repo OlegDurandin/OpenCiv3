@@ -601,8 +601,8 @@ internal static class DomesticAI {
 		if (player.gold + player.CalculateGoldPerTurn() < 0
 				&& !RebalanceExpenses(player, game, player.GetKnownSpecialists(game), emergency: true, useStores: true)
 				&& game.DifficultyIndex >= 2) {
-			foreach (var city in player.cities)
-				if (CityTileAssignmentAI.CoverPayroll(city, game)) break;
+			var fieldsOnly = new SpecialistPlan(game, useStores: true);
+			CityTileAssignmentAI.CoverPayroll(player, game, fieldsOnly.FoodFloor);
 		}
 	}
 
@@ -733,18 +733,23 @@ internal static class DomesticAI {
 	// drain the treasury before the next technology. Release at most
 	// one idle regular per turn and preserve the city's police strength.
 	internal static MapUnit SurplusReserve(Player player, GameData game, HashSet<MapUnit> assigned) {
-		// Outside recovery only intervene if this very bill would force
-		// a loss. Never dismantle a garrison for a speculative saving.
+		// A small empire with a large idle army needs time to shrink it one
+		// regular at a time. Keep small garrisons until the bill is due.
 		bool recovering = AfterAnarchy(player, game);
-		if (!PayrollAtRisk(player, game, turns: recovering ? 10 : 1)) return null;
+		bool smallEmpire = player.cities.Count <= 2;
+		if (!PayrollAtRisk(player, game, turns: recovering ? 10 : smallEmpire ? 5 : 1)) return null;
 		foreach (var city in player.cities) {
 			var units = city.location.unitsOnTile;
 			if (units.Count < 4 || city.id == player.campaign?.Muster || GarrisonAI.AtRisk(city)
 					|| ScenarioAI.ScoresForHolding(city.location) || city.RecentlyConquered(game)
-					|| units.Any(u => u.owner == player && (u.unitType.isSettler || u.flagOrigin != null))) continue;
+					|| units.Any(u => u.owner == player && u.flagOrigin != null)) continue;
+			int settlers = units.Count(u => u.owner == player && u.unitType.isSettler);
+			if (settlers > 0 && !smallEmpire) continue;
 			var guards = units.Where(u => GarrisonAI.Guard(u, player) && GarrisonAI.Regular(u.unitType)
 				&& u.unitType.attack > 0 && !assigned.Contains(u)).ToList();
-			if (guards.Count < 4 || Resistance.QuellingUnits(city) <= player.government.militaryPoliceLimit) continue;
+			int minimum = !recovering && player.gold + player.CalculateGoldPerTurn() >= 0 ? 6 : 3;
+			if (guards.Count <= minimum + settlers
+					|| Resistance.QuellingUnits(city) <= player.government.militaryPoliceLimit + settlers) continue;
 			var spare = guards.Where(u => CanRetire(u, game) && guards.Any(v => v != u && v.unitType == u.unitType))
 				.OrderBy(u => u.unitType.shieldCost).FirstOrDefault();
 			if (spare != null) {
@@ -845,10 +850,10 @@ internal static class DomesticAI {
 				if (emergency) {
 					if (plan.CollectTaxes(player, collector))
 						return true;
-					// At settlement a partial tax plan may leave only one
-					// commerce tile to find. Roll both back if it falls short.
-					if (useStores && game.DifficultyIndex >= 2 && plan.HasChanges
-							&& player.cities.Any(c => CityTileAssignmentAI.CoverPayroll(c, game)))
+					// Try extra commerce at this rate, sharing the original food
+					// reserve with specialists. Roll back both if it falls short.
+					if (useStores && game.DifficultyIndex >= 2 && (plan.HasChanges || rate != originalRate)
+							&& CityTileAssignmentAI.CoverPayroll(player, game, plan.FoodFloor))
 						return true;
 				} else {
 					var candidate = player.AggregateFlows();
@@ -881,7 +886,7 @@ internal static class DomesticAI {
 		// Keep two more turns in reserve and never deepen an existing
 		// shortage. Use the same floor for entertainers and collectors.
 		private readonly Dictionary<City, int> foodFloors = new();
-		private int FoodFloor(City city) {
+		public int FoodFloor(City city) {
 			if (!foodFloors.TryGetValue(city, out int floor)) {
 				int surplus = city.FoodGrowthPerTurn();
 				floor = surplus < 0 ? surplus : useStores ? -(city.foodStored / 3) : 0;

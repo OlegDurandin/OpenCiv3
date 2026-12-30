@@ -518,28 +518,46 @@ public static class CityTileAssignmentAI {
 
 	// A road, river or resource can earn more than a tax collector. Test
 	// the actual net budget after corruption and the conversion of shields.
-	internal static bool CoverPayroll(City city, GameData game) {
-		if (city.Governor != GovernorFocus.Manual || city.isInCivilDisorder || city.ResisterCount() > 0)
-			return false;
-		int surplus = city.FoodGrowthPerTurn();
-		int floor = surplus < 0 ? surplus : -(city.foodStored / 3);
-		int shields = city.CurrentProductionYield().useful;
-		var fields = AvailableTiles(city).OrderByDescending(t => t.Commerce).ThenByDescending(t => t.Food).ToList();
-		foreach (var farmer in city.residents.Where(r => r.IsLaborer && r.tileWorked != Tile.NONE)) {
-			var original = Evaluate(farmer.tileWorked, city);
-			foreach (var field in fields) {
-				if (field.Commerce <= original.Commerce || surplus + field.Food - original.Food < floor)
-					continue;
-				original.Tile.personWorkingTile = null;
-				Work(farmer, field.Tile);
-				if (city.CurrentProductionYield().useful >= shields && city.FoodGrowthPerTurn() >= floor
-						&& city.owner.gold + city.owner.CalculateGoldPerTurn() >= 0
-						&& city.RecalculateCitizenMoods(game) != City.Mood.Unhappy)
-					return true;
-				field.Tile.personWorkingTile = null;
-				Work(farmer, original.Tile);
-				city.RecalculateCitizenMoods(game);
+	internal static bool CoverPayroll(Player player, GameData game, Func<City, int> foodFloor) {
+		var moves = new Stack<(CityResident farmer, Tile original)>();
+		int balance = player.gold + player.CalculateGoldPerTurn();
+		foreach (var city in player.cities) {
+			if (city.Governor != GovernorFocus.Manual || city.isInCivilDisorder || city.ResisterCount() > 0)
+				continue;
+			int floor = foodFloor(city);
+			int shields = city.CurrentProductionYield().useful;
+			var fields = AvailableTiles(city).OrderByDescending(t => t.Commerce).ThenByDescending(t => t.Food).ToList();
+			foreach (var farmer in city.residents.Where(r => r.IsLaborer && r.tileWorked != Tile.NONE)) {
+				var original = Evaluate(farmer.tileWorked, city);
+				int surplus = city.FoodGrowthPerTurn();
+				foreach (var field in fields) {
+					if (field.Tile.personWorkingTile != null || field.Commerce <= original.Commerce
+							|| surplus + field.Food - original.Food < floor)
+						continue;
+					original.Tile.personWorkingTile = null;
+					Work(farmer, field.Tile);
+					if (city.CurrentProductionYield().useful >= shields && city.FoodGrowthPerTurn() >= floor
+							&& city.RecalculateCitizenMoods(game) != City.Mood.Unhappy) {
+						int next = player.gold + player.CalculateGoldPerTurn();
+						if (next >= 0)
+							return true;
+						if (next > balance) {
+							moves.Push((farmer, original.Tile));
+							balance = next;
+							break;
+						}
+					}
+					field.Tile.personWorkingTile = null;
+					Work(farmer, original.Tile);
+					city.RecalculateCitizenMoods(game);
+				}
 			}
+		}
+		// A neighboring city may now be working a field we vacated.
+		while (moves.TryPop(out var move)) {
+			move.farmer.tileWorked.personWorkingTile = null;
+			Work(move.farmer, move.original);
+			move.farmer.city.RecalculateCitizenMoods(game);
 		}
 		return false;
 	}

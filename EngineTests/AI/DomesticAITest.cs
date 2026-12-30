@@ -1233,6 +1233,20 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void LastTownBudgetsForAnEscortWithoutProtectingEveryDuplicate() {
+		PayrollCrisis();
+		var warrior = game.unitPrototypes.Single(u => u.name == "Warrior");
+		var guards = Enumerable.Range(0, 8).Select(_ => game.SpawnUnit(ai, warrior, capital.location)).ToList();
+		game.SpawnUnit(ai, game.unitPrototypes.Single(u => u.name == "Settler"), capital.location);
+		ai.gold = -2 * ai.CalculateGoldPerTurn();
+		Assert.Contains(DomesticAI.SurplusReserve(ai, game, []), guards);
+		Assert.Null(DomesticAI.SurplusReserve(ai, game, [guards[0]]));
+		ai.gold = 0;
+		Assert.Contains(DomesticAI.SurplusReserve(ai, game, guards.Take(3).ToHashSet()), guards.Skip(3));
+		Assert.Null(DomesticAI.SurplusReserve(ai, game, guards.Take(4).ToHashSet()));
+	}
+
+	[Fact]
 	public void PostAnarchyCutsProtectFrontLinesPoliceAndAssignedUnits() {
 		PayrollCrisis();
 		game.turn = 50;
