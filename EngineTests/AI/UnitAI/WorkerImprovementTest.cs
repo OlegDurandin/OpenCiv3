@@ -244,6 +244,77 @@ public class WorkerImprovementTest : IClassFixture<SaveGameFixture> {
 		}
 	}
 
+	[Theory]
+	[InlineData(4, false, true)]
+	[InlineData(5, false, false)]
+	[InlineData(1, true, false)]
+	public void ForecastIncludesTheFieldAThirdCitizenCouldWork(int turns, bool spare, bool prepare) {
+		player.isHuman = false;
+		foreach (var tile in city.GetWorkableTiles()) SetTerrain(tile, "mountains");
+		SetTerrain(field, "plains");
+		CreateShortage();
+		SetTerrain(mountain, "grassland");
+		if (spare) SetTerrain(city.GetWorkableTiles().First(t => t != field && t != mountain), "plains");
+		Assert.Equal(1, city.FoodGrowthPerTurn());
+		city.foodStored = city.FoodNeededToGrow() - turns;
+		Assert.Equal(turns, city.TurnsUntilGrowth());
+		var plan = WorkerAI.MakeAiData(Worker(field), player);
+		Assert.Equal(prepare, plan?.growthFarmFor == city);
+		if (!prepare) return;
+		Assert.Same(field, plan.destination);
+		Assert.Same(irrigation, plan.workerMove);
+		Assert.Equal(2, city.residents.Count);
+		Assert.Equal(turns, city.TurnsUntilGrowth());
+	}
+
+	[Fact]
+	public async Task GarrisonTriggersIrrigationBeforeResidentsStartEatingAgain() {
+		player.isHuman = false;
+		game.gameDifficulty.MilitaryLaw = 1;
+		foreach (var tile in city.GetWorkableTiles()) SetTerrain(tile, "mountains");
+		SetTerrain(field, "plains");
+		CreateShortage();
+		var returning = city.residents.Last();
+		Resistance.StartResisting(returning);
+		Assert.Equal(1, city.FoodGrowthPerTurn());
+		var worker = Worker(field);
+		Assert.Null(WorkerAI.MakeAiData(worker, player)?.growthFarmFor);
+		game.SpawnUnit(player, game.unitPrototypes.First(t => t.name == "Warrior"), city.location);
+		Assert.Null(WorkerAI.MakeAiData(worker, player, idle: null, recruitment: true)?.growthFarmFor);
+		var plan = WorkerAI.MakeAiData(worker, player);
+		Assert.Same(city, plan?.growthFarmFor);
+		Assert.True(returning.isResisting);
+		Assert.Equal(0, city.foodStored);
+		C7GameData.UnitAI ai = new WorkerAI(plan);
+		await ai.PlayTurn(player, worker);
+		Assert.Same(irrigation, worker.WorkerJob);
+		for (int i = 0; i < 20 && worker.WorkerJob != null; ++i)
+			await worker.PerformEndOfTurnAction();
+		Assert.True(field.HasIrrigation());
+		Assert.Equal(2, city.FoodGrowthPerTurn());
+		Assert.True(returning.isResisting);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task GrowthFarmRechecksFoodAndExistingImprovements(bool mined) {
+		player.isHuman = false;
+		foreach (var tile in city.GetWorkableTiles()) SetTerrain(tile, "mountains");
+		SetTerrain(field, "plains");
+		city.foodStored = city.FoodNeededToGrow() - 2;
+		var worker = Worker(field);
+		var plan = WorkerAI.MakeAiData(worker, player);
+		Assert.Same(city, plan?.growthFarmFor);
+		if (mined) field.overlays.Add(mine.Improvement);
+		else SetTerrain(mountain, "grassland");
+		C7GameData.UnitAI ai = new WorkerAI(plan);
+		Assert.Equal(C7GameData.UnitAI.Result.Done, await ai.PlayTurn(player, worker));
+		Assert.Null(worker.WorkerJob);
+		Assert.False(field.HasIrrigation());
+		if (mined) Assert.Same(mine.Improvement, field.overlays.ImprovementAtLayer(mine.Improvement.layer));
+	}
+
 	[Fact]
 	public async Task MovesToHungryFieldBeforeMiningTheCurrentMountain() {
 		CreateShortage();

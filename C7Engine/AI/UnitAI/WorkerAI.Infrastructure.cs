@@ -126,6 +126,43 @@ public partial class WorkerAI {
 		return job;
 	}
 
+	// Project the next harvest after a population increase. A citizen
+	// returning from resistance can work a field as well as consume food.
+	private static bool NeedsFarmAfterGrowth(City city) {
+		if (city.Governor != GovernorFocus.Manual || city.isInCivilDisorder
+				|| city.owner.government.transitionType || city.FoodGrowthPerTurn() < 0) return false;
+		int resisting = city.ResisterCount();
+		int joining = resisting == 0 ? 0 :
+			Math.Min(resisting, Resistance.QuellingUnits(city) * Resistance.ResidentsPerUnit(EngineStorage.gameData));
+		// Look ahead four harvests for a birth, or one quelling round
+		// when a garrison can put citizens back to work.
+		if (joining == 0 && city.TurnsUntilGrowth() > 4) return false;
+		int workers = city.residents.Count - resisting + Math.Max(1, joining);
+		int best = city.location.FoodYield(city).yield + city.GetWorkableTiles()
+			.Where(t => t.personWorkingTile == null || t.personWorkingTile.city == city)
+			.Select(t => t.FoodYield(city).yield).OrderDescending().Take(workers).Sum();
+		return best < workers * city.FoodPerCitizen;
+	}
+
+	// The worked-tile pass has already excluded other crews' orders.
+	private static WorkerAIData PrepareFarm(MapUnit worker, List<Tile> worked) {
+		var job = worker.unitType.terraformActions.FirstOrDefault(t => t.Improvement?.key == Tile.TileOverlays.IRRIGATION);
+		if (job == null) return null;
+		foreach (var tile in worked.Where(t => t.DistanceTo(worker.location) <= 4).OrderBy(t => t.DistanceTo(worker.location))) {
+			if (tile.personWorkingTile?.city is not City city || tile.OwningPlayer() != worker.owner
+					|| !Accessible(worker, tile) || tile.overlays.GetReplacementTarget(job) != null
+					|| !worker.CanPerformTerraformAction(job, tile) || !NeedsFarmAfterGrowth(city)
+					|| tile.PreviewImprovement(job.Improvement).FoodYield(city).yield <= tile.FoodYield(city).yield
+					|| job.CalculateAIScore(worker.owner, tile) <= 0) continue;
+			var plan = RouteJob(worker, job, tile);
+			if (plan == null) continue;
+			plan.growthFarmFor = city;
+			plan.relieveShortage = true;
+			return plan;
+		}
+		return null;
+	}
+
 	// A town surrounded by mines or mountains may need a new farm.
 	// Only irrigate a spare square if it will beat a current assignment.
 	private static bool WouldImproveHarvest(City city, Tile field, Terraform job) {
