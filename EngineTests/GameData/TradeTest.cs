@@ -35,6 +35,42 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void MissingContactOnEitherSideRejectsTheEntireDraftBeforePayment() {
+		GiveSources(sellerCapital, wine, 2);
+		buyer.gold = 100;
+		int before = seller.gold;
+		var price = new TradeOffer { gold = 50 };
+		var goods = new TradeOffer { resources = { wine } };
+		seller.playerRelationships.Remove(buyer.id);
+		Assert.False(buyer.WouldAcceptDealFrom(gameData, seller, goods, price));
+		buyer.ExecuteDeal(gameData, seller, goods, price);
+		Assert.Equal(100, buyer.gold);
+		Assert.Equal(before, seller.gold);
+		Assert.Contains(wine, Trade.ResourcesFor(gameData, seller, buyer));
+	}
+
+	[Fact]
+	public void InvalidSuppliesAndExcludedRivalsCannotCollectCash() {
+		GiveSources(sellerCapital, wine, 2);
+		buyer.gold = 100;
+		var price = new TradeOffer { gold = 50 };
+		var goods = new TradeOffer { resources = { wine, wine } };
+		buyer.ExecuteDeal(gameData, seller, goods, price);
+		Assert.Equal(100, buyer.gold);
+		goods.resources.RemoveAt(1);
+		seller.isIncludedInGame = false;
+		buyer.ExecuteDeal(gameData, seller, goods, price);
+		Assert.Equal(100, buyer.gold);
+		Assert.False(seller.WouldAcceptDealFrom(gameData, buyer, price, goods));
+	}
+
+	[Fact]
+	public void LargeInstallmentsDoNotTurnIntoNegativePrices() {
+		var deal = new TradeOffer { goldPerTurn = int.MaxValue, gold = 10, resources = { wine } };
+		Assert.Equal(int.MaxValue, deal.GoldEquivalentFor(gameData, buyer, seller));
+	}
+
+	[Fact]
 	public void ScenarioRestrictionPreventsAnOtherwiseLegalTechnologyTrade() {
 		var tech = gameData.techs.First(t => !t.Prerequisites.Any() && t.EraCivilopediaName == "ERAS_Ancient_Times");
 		seller.knownTechs.Add(tech.id);

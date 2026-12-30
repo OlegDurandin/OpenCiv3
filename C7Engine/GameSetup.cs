@@ -41,17 +41,21 @@ public class GameSetup {
 
 		save.WorldCharacteristics = worldCharacteristics;
 		MapGeneratorData generatorData = new(save);
+		HashSet<(int, int)> coastalStarts = null;
 
 		if (save.Map.tiles.Count == 0) {
 			log.Information("Starting map generation");
-			save.Map = new SaveMap(MapGenerator.GenerateMap(generatorData));
+			var generated = MapGenerator.GenerateMap(generatorData);
+			coastalStarts = generated.startingLocations.Where(t => t.NeighborsOcean())
+				.Select(t => (t.XCoordinate, t.YCoordinate)).ToHashSet();
+			save.Map = new SaveMap(generated);
 			save.Seed = generatorData.mapSeed;
 			log.Information("Done with map generation");
 		}
 
 		if (save.Players.Count == 0) {
 			ids = new(save);
-			PopulatePlayers(save, generatorData);
+			PopulatePlayers(save, generatorData, coastalStarts);
 		}
 	}
 
@@ -119,7 +123,7 @@ public class GameSetup {
 			   ?? WorldSize.Generic();
 	}
 
-	private void PopulatePlayers(SaveGame save, MapGeneratorData generatorData) {
+	private void PopulatePlayers(SaveGame save, MapGeneratorData generatorData, HashSet<(int, int)> coastalStarts) {
 		Random rand = new(generatorData.mapSeed + 0x531);
 
 		// Add barbarian
@@ -139,7 +143,7 @@ public class GameSetup {
 				continue;
 			}
 
-			bool isRandom = opponent.isRandom;
+			bool isRandom = opponent.isRandom || !save.Civilizations.Any(c => !c.isBarbarian && c.name == opponent.Name);
 			string selectedName = opponent.Name;
 
 			if (taken.Contains(opponent.Name)) {
@@ -165,7 +169,24 @@ public class GameSetup {
 		}
 
 		if (victoryConditions?.CulturallyLinkedStart == true) LinkStarts(save, playing);
+		if (coastalStarts?.Count > 0) PreferCoasts(save.Map.startingLocations, playing, coastalStarts);
 		foreach (Civilization civ in playing) AddPlayer(save, civ, generatorData, isHuman: civ == this.playerCivilization);
+	}
+
+	// Only permute valid generated starts. Keep authored positions, the
+	// generator's spacing and any other seafaring civilization's coast.
+	internal static void PreferCoasts(List<SaveTile> starts, List<Civilization> playing, HashSet<(int, int)> coast) {
+		bool Coastal(int i) => coast.Contains((starts[i].X, starts[i].Y));
+		bool Naval(int i) => i < playing.Count && playing[i].traits.Contains(Civilization.Trait.Seafaring);
+		for (int i = 0; i < Math.Min(playing.Count, starts.Count); i++) {
+			if (!Naval(i) || Coastal(i)) continue;
+			int donor = Enumerable.Range(0, starts.Count).Where(j => Coastal(j) && !Naval(j))
+				.OrderBy(j => j >= playing.Count ? 0 : j == 0 ? 3 :
+					playing[j].cultureGroupKey == playing[i].cultureGroupKey ? 1 : 2)
+				.FirstOrDefault(-1);
+			if (donor >= 0)
+				(starts[i], starts[donor]) = (starts[donor], starts[i]);
+		}
 	}
 
 	// "Culturally Linked Start Loc.": civilizations of one culture group start
@@ -209,7 +230,7 @@ public class GameSetup {
 			primaryColorIndex = civ.primaryColorIndex,
 			secondaryColorIndex = civ.secondaryColorIndex,
 			civilization = civ.name,
-			knownTechs = civ.startingTechs,
+			knownTechs = new(civ.startingTechs),
 			// TODO: stop hardcoding this
 			eraCivilopediaName = "ERAS_Ancient_Times",
 			gold = save.Rules.StartingTreasury,
@@ -253,12 +274,13 @@ public class GameSetup {
 	}
 
 	private void AddUnit(SaveGame save, SavePlayer player, string unitType, TileLocation location) {
-		var defaultExpLevelKey = save.DefaultExperienceLevel;
-
-		var defaultExpLevel = save.ExperienceLevels.First(e => e.key == defaultExpLevelKey);
-		var barbExpLevel = save.ExperienceLevels.First(e => e.baseHitPoints == save.BarbarianInfo.maxHitpoints);
-
-		var proto = save.UnitPrototypes.First(p => p.name == unitType);
+		if (string.IsNullOrEmpty(unitType)) return;
+		var proto = save.UnitPrototypes.Find(p => p.name == unitType);
+		if (proto == null) {
+			log.Warning("Starting unit {Unit} missing from scenario", unitType);
+			return;
+		}
+		var level = save.ExperienceLevels.First(e => e.key == save.DefaultExperienceLevel);
 
 		SaveUnit unit = new() {
 			id = ids.CreateID(unitType),
@@ -269,9 +291,9 @@ public class GameSetup {
 			previousLocation = new TileLocation(-1, -1),
 			currentLocation = location,
 
-			hitPointsRemaining = (player.isBarbarian ? barbExpLevel.baseHitPoints : defaultExpLevel.baseHitPoints) + proto.hpBonus,
+			hitPointsRemaining = level.baseHitPoints + proto.hpBonus,
 			movePointsRemaining = proto.movement,
-			experience = player.isBarbarian ? barbExpLevel.key : defaultExpLevel.key,
+			experience = level.key,
 
 			facingDirection = TileDirection.SOUTHEAST,
 		};

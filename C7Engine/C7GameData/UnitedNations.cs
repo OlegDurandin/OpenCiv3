@@ -75,10 +75,10 @@ public static class UnitedNations {
 
 	public static List<Player> Candidates(GameData gameData) {
 		Player owner = Owner(gameData);
-		if (owner == null) {
+		List<Player> others = Voters(gameData);
+		if (!others.Remove(owner)) {
 			return new();
 		}
-		List<Player> others = Voters(gameData).Where(p => p != owner).ToList();
 		List<Player> qualified = others
 			.Where(p => LandShare(p, gameData) >= CandidateShare || PopulationShare(p, gameData) >= CandidateShare)
 			.OrderByDescending(Population)
@@ -128,6 +128,8 @@ public static class UnitedNations {
 	// askHuman (null to abstain).
 	public static async Task<Election> Hold(GameData gameData, Func<Player, List<Player>, Task<Player>> askHuman) {
 		Election election = new() { candidates = Candidates(gameData) };
+		if (election.candidates.Count < 2)
+			return election;
 		List<Player> voters = Voters(gameData);
 		election.voters = voters.Count;
 		foreach (Player voter in voters) {
@@ -155,6 +157,8 @@ public static class UnitedNations {
 	// counting on no vote from the humans that aren't candidates.
 	public static bool AIExpectsToWin(GameData gameData, Player owner) {
 		List<Player> candidates = Candidates(gameData);
+		if (candidates.Count < 2 || owner != candidates[0])
+			return false;
 		int votes = Voters(gameData).Count(v => v == owner
 			|| (!candidates.Contains(v) && !v.isHuman && AIVote(gameData, v, candidates) == owner));
 		return votes * 2 > Voters(gameData).Count;

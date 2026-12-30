@@ -428,6 +428,16 @@ public class CityOrdersTest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Fact]
+	public void ImportedPlanPreservesRepeatUnitsButEndsAtWealth() {
+		var wealth = game.Inflows.First();
+		player.productionPlan = new IProducible[] { improvement, warrior, improvement, warrior, wealth, warrior }
+			.Select(ProductionOrder.From).ToList();
+		Assert.True(city.ApplyProductionPlan(game));
+		Assert.Same(improvement, city.itemBeingProduced);
+		Assert.Equal(new IProducible[] { warrior, warrior, wealth }, city.ProductionQueue);
+	}
+
+	[Fact]
 	public void EditingTheQueuePreservesShieldsAndContinuousProductionStaysLast() {
 		city.SetStoredShields(4);
 		var wealth = game.Inflows.First();

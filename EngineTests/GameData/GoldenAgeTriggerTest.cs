@@ -206,6 +206,15 @@ public class GoldenAgeTriggerTest : MapBase {
 	}
 
 	[Fact]
+	public void TraitlessScenarioCivDoesNotStartGoldenAgeForAnArbitraryWonder() {
+		Player player = MakeWonderPlayer();
+		player.civilization.traits.Clear();
+		City city = MakeWonderCity(player);
+		Complete(city, MakeGreatWonder("Test Wonder", Civilization.Trait.Scientific));
+		Assert.False(player.HasHadGA);
+	}
+
+	[Fact]
 	public void WonderWithAllPlayerTraits_StartsGoldenAge() {
 		Player player = MakeWonderPlayer();
 		City city = MakeWonderCity(player);

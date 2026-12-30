@@ -54,7 +54,9 @@ public static partial class Trade {
 	// Recheck pending proposals against the current game before valuing or
 	// transferring them. Each item can only be handed over once.
 	internal static bool ValidDraft(GameData game, Player a, TradeOffer fromA, Player b, TradeOffer fromB) {
-		if (a == b || a.defeated || b.defeated || fromA.partOfPeaceTreaty != fromB.partOfPeaceTreaty
+		if (a == b || a.defeated || b.defeated || a.isBarbarians || b.isBarbarians
+				|| !a.isIncludedInGame || !b.isIncludedInGame || fromA.partOfPeaceTreaty != fromB.partOfPeaceTreaty
+				|| !PlayerRelationship.TryGetRelationship(a, b, out _) || !PlayerRelationship.TryGetRelationship(b, a, out _)
 				|| fromA.partOfPeaceTreaty != PlayerRelationship.AtWar(a, b)
 				|| (fromA.partOfPeaceTreaty && game.AreInLockedWar(a, b))) return false;
 		if (!Treaties.ValidTerms(game, a, b, fromA, fromB)) return false;
@@ -63,6 +65,9 @@ public static partial class Trade {
 
 	private static bool ValidItems(GameData game, Player giver, Player receiver, TradeOffer offer) {
 		if (offer.gold < 0 || offer.goldPerTurn < 0) return false;
+		if (offer.resources.Count > 0 && (offer.resources.Any(r => string.IsNullOrEmpty(r?.Key))
+				|| offer.resources.Select(r => r.Key).Distinct().Count() != offer.resources.Count
+				|| Treaties.Embargoed(giver, receiver))) return false;
 		if (offer.techs.Count > 0 && (!offer.techs.All(t => t != null && game.GetTech(t.id) == t
 				&& CanTransferTech(giver, receiver, t))
 				|| offer.techs.Select(t => t.id).Distinct().Count() != offer.techs.Count)) return false;

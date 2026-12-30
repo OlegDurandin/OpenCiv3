@@ -63,6 +63,24 @@ public class EspionageTest : IClassFixture<SaveGameFixture> {
 	private Government GovernmentNamed(string name) => gameData.governments.Find(g => g.name == name);
 
 	[Fact]
+	public void InvalidTargetsAndPricesNeverChargeTheTreasury() {
+		GiveSpy();
+		BuildIntelligenceAgency();
+		int gold = actor.gold;
+		town.SetStoredShields(120_000_000);
+		Assert.Null(Espionage.Cost(gameData, actor, target, Mission.Sabotage, town, Risk.Safely));
+		Assert.Null(Espionage.Execute(gameData, actor, target, Mission.Sabotage, town, Risk.Safely, Lucky));
+		town.SetStoredShields(20);
+		Assert.Null(Espionage.Execute(gameData, actor, target, Mission.Sabotage, town, (Risk)9, Lucky));
+		target.cities.Remove(town);
+		Assert.Null(Espionage.Execute(gameData, actor, target, Mission.InvestigateCity, town, Risk.Immediate));
+		actor.defeated = true;
+		Assert.Null(Espionage.Execute(gameData, actor, target, Mission.InvestigateCity, capital, Risk.Immediate));
+		Assert.Equal(gold, actor.gold);
+		Assert.Equal(20, town.shieldsStored);
+	}
+
+	[Fact]
 	public void DiplomaticMissionsNeedAnOpenEmbassyOrASpy() {
 		Assert.False(Espionage.IsAvailable(gameData, actor, target, Mission.InvestigateCity));
 

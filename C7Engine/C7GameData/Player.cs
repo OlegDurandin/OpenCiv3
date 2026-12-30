@@ -629,7 +629,14 @@ namespace C7GameData {
 			// recurring terms independently of other trades on the same turn.
 			bool alliance = agreements.allianceAgainst != null;
 			bool recurring = alliance || ourOffer.resources.Count > 0 || theirOffer.resources.Count > 0;
-			int supplyId = recurring ? 1 + playerRelationships[other.id].multiTurnDeals.Max(d => d.supplyId) : 0;
+			int supplyId = 0;
+			if (recurring) {
+				var deals = playerRelationships[other.id].multiTurnDeals;
+				int last = deals.Max(d => d.supplyId);
+				supplyId = last < int.MaxValue ? last + 1 : 1;
+				if (last == int.MaxValue)
+					while (deals.Any(d => d.supplyId == supplyId)) ++supplyId;
+			}
 			Trade.Give(gameData, this, other, ourOffer, supplyDeal && theirOffer.resources.Count > 0, supplyId, alliance);
 			Trade.Give(gameData, other, this, theirOffer, supplyDeal && ourOffer.resources.Count > 0, supplyId, alliance);
 
@@ -1479,12 +1486,15 @@ namespace C7GameData {
 		// The difficulty level's extra units for a computer player, in the
 		// given city.
 		public static void SpawnBonusUnits(GameData gD, City city) {
-			for (int i = 0; i < gD.gameDifficulty.ExtraStartUnit1; ++i) {
-				city.AddUnit(gD.unitPrototypes.Find(x => x.name == gD.rules.StartUnitType1), gD);
+			void AddExtras(string name, int count) {
+				if (count <= 0 || string.IsNullOrEmpty(name)) return;
+				var unit = gD.unitPrototypes.Find(x => x.name == name);
+				if (unit == null) return;
+				for (int i = 0; i < count; ++i)
+					city.AddUnit(unit, gD);
 			}
-			for (int i = 0; i < gD.gameDifficulty.ExtraStartUnit2; ++i) {
-				city.AddUnit(gD.unitPrototypes.Find(x => x.name == gD.rules.StartUnitType2), gD);
-			}
+			AddExtras(gD.rules.StartUnitType1, gD.gameDifficulty.ExtraStartUnit1);
+			AddExtras(gD.rules.StartUnitType2, gD.gameDifficulty.ExtraStartUnit2);
 			SpawnBest(gD, city, u => u.defense, gD.gameDifficulty.NumberOfAIDefensiveStartingUnits);
 			SpawnBest(gD, city, u => u.attack, gD.gameDifficulty.NumberOfAIOffensiveStartingUnits);
 		}
@@ -1492,9 +1502,11 @@ namespace C7GameData {
 		// Adds to the city some of the units it can build that score best.
 		public static void SpawnBest(GameData gD, City city, Func<UnitPrototype, int> score, int count) {
 			for (int i = 0; i < count; ++i) {
-				UnitPrototype unit = (UnitPrototype)city.ListProductionOptions(gD).MaxBy(
-					x => x is UnitPrototype u ? score(u) : -1
-				);
+				var unit = city.ListProductionOptions(gD).OfType<UnitPrototype>()
+					.Where(u => u.IsLandUnit() && !u.isKing && !u.isFlag && !u.isArmy
+						&& !u.isWorker && !u.isSettler && score(u) > 0)
+					.MaxBy(score);
+				if (unit == null) break;
 				city.AddUnit(unit, gD);
 			}
 		}

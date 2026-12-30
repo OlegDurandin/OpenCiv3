@@ -40,23 +40,23 @@ namespace C7GameData {
 		// Both sides of the bargain need the same transfer direction, even
 		// when the seller is the one evaluating a counteroffer.
 		public int GoldEquivalentFor(GameData gameData, Player receiver, Player giver) {
-			int result = GoldAndTechValueFor(gameData, receiver, Trade.InstallmentValue(gameData));
+			long result = GoldAndTechValueFor(gameData, receiver, Trade.InstallmentValue(gameData));
 			foreach (Resource r in resources)
 				result += Trade.ResourceValue(gameData, r, receiver);
 			if (worldMap || territoryMap)
 				result += Trade.MapValue(gameData, giver, receiver, territoryMap && !worldMap);
-			result += contacts.Count * Trade.ContactValue(receiver);
+			result += (long)contacts.Count * Trade.ContactValue(receiver);
 			foreach (City c in cities) {
 				result += Trade.CityValue(c, receiver);
 			}
 			foreach (MapUnit w in workers) {
 				result += Trade.WorkerValue(w);
 			}
-			return result;
+			return (int)System.Math.Clamp(result, 0, int.MaxValue);
 		}
 
 		internal int GoldAndTechValueFor(GameData gameData, Player p, int installmentValue) {
-			int result = 0;
+			long result = 0;
 			if (gold.HasValue) {
 				result += gold.Value;
 			}
@@ -64,9 +64,9 @@ namespace C7GameData {
 				result += Trade.TechnologyValue(gameData, t, p);
 			}
 			if (goldPerTurn.HasValue) {
-				result += goldPerTurn.Value * installmentValue;
+				result += (long)goldPerTurn.Value * installmentValue;
 			}
-			return result;
+			return (int)System.Math.Clamp(result, 0, int.MaxValue);
 		}
 
 		// These items change hands immediately and cannot be recalled.

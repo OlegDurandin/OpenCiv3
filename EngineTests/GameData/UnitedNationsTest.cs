@@ -51,6 +51,17 @@ public class UnitedNationsTest : IClassFixture<SaveGameFixture> {
 	private static Task<Player> Abstain(Player human, List<Player> candidates) => Task.FromResult<Player>(null);
 
 	[Fact]
+	public async Task ExcludedOwnerCannotCallOrWinAnElection() {
+		EveryoneLovesTheOwner();
+		owner.isIncludedInGame = false;
+		Assert.Empty(UnitedNations.Candidates(gameData));
+		Assert.False(UnitedNations.AIExpectsToWin(gameData, owner));
+		var election = await UnitedNations.Hold(gameData, (_, _) => throw new System.InvalidOperationException());
+		Assert.Empty(election.votes);
+		Assert.Null(election.winner);
+	}
+
+	[Fact]
 	public void TheOwnerAndTheLargestCivRun() {
 		headquarters.residents.Add(new CityResident { nationality = owner.civilization, city = headquarters });
 		Player largest = civs.First(c => c != owner);

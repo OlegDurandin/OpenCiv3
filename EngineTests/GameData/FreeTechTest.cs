@@ -227,6 +227,7 @@ public class FreeTechTest : IClassFixture<SaveGameFixture> {
 		Tech researching = BasicTech();
 		Tech traded = gameData.techs.First(t => t.id != researching.id && t.Prerequisites.Count == 0);
 		Player other = gameData.players.First(p => !p.isHuman && !p.isBarbarians);
+		player.EnsureRelationshipExists(other);
 
 		player.CalculateFreshTechQueueAndAssignNewCurrent(researching);
 
@@ -247,6 +248,7 @@ public class FreeTechTest : IClassFixture<SaveGameFixture> {
 		Player player = HumanPlayer();
 		Tech researching = BasicTech();
 		Player other = gameData.players.First(p => !p.isHuman && !p.isBarbarians);
+		player.EnsureRelationshipExists(other);
 
 		player.CalculateFreshTechQueueAndAssignNewCurrent(researching);
 

@@ -39,9 +39,7 @@ public static class Negotiation {
 		bool peace = otherGives.partOfPeaceTreaty;
 		if (otherGives.goldPerTurn > 0 && otherGives.goldPerTurn > Trade.MaxGoldPerTurn(other)) return null;
 		if (aiGives.goldPerTurn > 0 && aiGives.goldPerTurn > Trade.MaxGoldPerTurn(ai) / (peace ? 2 : 1)) return null;
-		// A peace treaty doesn't lift a third party's embargo.
 		bool resources = aiGives.resources.Count > 0 || otherGives.resources.Count > 0;
-		if (resources && Treaties.Embargoed(ai, other)) return null;
 		// A draft may outlive its road, surplus or the buyer's shortage.
 		// Wartime connectivity changes when the peace treaty takes effect.
 		if (resources && !peace) {

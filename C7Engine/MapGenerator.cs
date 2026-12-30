@@ -1492,8 +1492,8 @@ namespace C7Engine {
 						continue;
 					}
 
-					// TODO: We need to consider the number of seafaring civs,
-					// since they need to start on a coastal tile.
+					// GameSetup assigns the available coastal starts after the
+					// random opponents have been chosen.
 
 					if (!ContinentHasEnoughLuxuries(t, continentLuxuryCount, continentStartingLocationCount, attempt)) {
 						continue;

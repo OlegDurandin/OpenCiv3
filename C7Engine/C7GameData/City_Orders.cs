@@ -71,12 +71,19 @@ public partial class City {
 		var options = new Dictionary<ProductionOrder, IProducible>();
 		foreach (var item in ListProductionOptions(game))
 			options.TryAdd(ProductionOrder.From(item), item);
-		var valid = owner.productionPlan.Where(options.ContainsKey).Select(order => options[order]).ToList();
+		var valid = owner.productionPlan.Where(order => order != null && options.ContainsKey(order))
+			.Select(order => options[order]).ToList();
 		if (valid.Count == 0)
 			return false;
 		pendingProduction.Clear();
 		SetItemBeingProduced(valid[0]);
-		pendingProduction.AddRange(valid.Skip(1));
+		// Saved templates can originate in a different version or ruleset.
+		// Preserve repeat units, but buildings are unique and Wealth is final.
+		foreach (var item in valid.Skip(1)) {
+			if (itemBeingProduced is Inflow || pendingProduction.LastOrDefault() is Inflow) break;
+			if (item is Building && (item == itemBeingProduced || pendingProduction.Contains(item))) continue;
+			pendingProduction.Add(item);
+		}
 		return true;
 	}
 
