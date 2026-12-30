@@ -188,6 +188,18 @@ public static class CityTileAssignmentAI {
 		city.GetWorkableTiles(includeOccupied: true).Any(t => city.owner.tileKnowledge.isActiveTile(t)
 			&& MapUnit.HasHostileUnits(t, city.owner));
 
+	// Plan after this turn's quelling roll. The next group to resume
+	// eating may have no usable fields. Bank a real surplus before then.
+	internal static bool PrepareForReturningResidents(City city, GameData game) {
+		if (city.owner.isHuman || city.owner.isBarbarians || !city.RecentlyConquered(game)
+				|| city.Governor != GovernorFocus.Manual || city.isInCivilDisorder
+				|| city.ResisterCount() == 0) return false;
+		int returning = Math.Min(city.ResisterCount(), Resistance.QuellingUnits(city) * Resistance.ResidentsPerUnit(game));
+		int balance = city.FoodGrowthPerTurn();
+		return balance >= 0 && city.foodStored + balance < returning * city.FoodPerCitizen
+			&& TryImproveHarvest(city, game, HarvestPolicy.Stockpile);
+	}
+
 	// Recheck specialist jobs after other players have moved. Only commit
 	// the change if this harvest actually prevents a population loss.
 	internal static bool RescueHarvest(City city, GameData game) {
@@ -215,11 +227,11 @@ public static class CityTileAssignmentAI {
 		if (player.government.transitionType || player.luxuryRate >= 5 || player.taxRate <= 0
 				|| !city.residents.Any(r => !r.isResisting && r.citizenType.Luxuries > 0))
 			return false;
-		int before = city.CurrentCommerceYield().happiness;
 		player.taxRate--;
 		player.luxuryRate++;
-		if (city.CurrentCommerceYield().happiness > before && player.CalculateGoldPerTurn() >= 0
-				&& TryReturnSpecialists(city, game, missing)) return true;
+		// The new field itself may supply the commerce that rounds up to
+		// one luxury. Check both order and cash with that field worked.
+		if (TryReturnSpecialists(city, game, missing, requireBalancedBudget: true)) return true;
 		player.luxuryRate--;
 		player.taxRate++;
 		city.RecalculateCitizenMoods(game);
@@ -240,6 +252,12 @@ public static class CityTileAssignmentAI {
 			int surplus = donor.FoodGrowthPerTurn();
 			if (surplus < 0) continue;
 			int needed = field.FoodYield(donor).yield - surplus;
+			// A newly occupied town may have no spare field to offer in
+			// exchange. Apply the same reserve floor as a farmer-to-farmer
+			// loan, without using stores earmarked for another occupation.
+			if (needed > 0 && city.RecentlyConquered(game) && !donor.RecentlyConquered(game)
+					&& donor.ResisterCount() == 0 && !donor.owner.government.transitionType)
+				needed -= donor.foodStored / 3;
 			int commerce = donor.UsefulTileCommerce();
 			foreach (var replacement in AvailableTiles(donor).Where(t => t.Food >= needed)
 					.OrderByDescending(t => t.Score(0, donor.Governor))) {
@@ -260,7 +278,7 @@ public static class CityTileAssignmentAI {
 		return false;
 	}
 
-	private static bool TryReturnSpecialists(City city, GameData game, int missing) {
+	private static bool TryReturnSpecialists(City city, GameData game, int missing, bool requireBalancedBudget = false) {
 		var player = city.owner;
 		var laborer = game.citizenTypes.Find(t => t.IsDefaultCitizen);
 		if (laborer == null) return false;
@@ -292,6 +310,7 @@ public static class CityTileAssignmentAI {
 				worker.citizenType = laborer;
 				Work(worker, field.Tile);
 				if (city.RecalculateCitizenMoods(game) == City.Mood.Unhappy
+						|| (requireBalancedBudget && field.Food >= missing && player.CalculateGoldPerTurn() < 0)
 						|| (losingTaxes && player.gold + player.CalculateGoldPerTurn() < 0)
 						|| (preserveResearch && losingScience && player.AggregateFlows().beakers == 0)) {
 					Restore(worker, job);
@@ -411,7 +430,7 @@ public static class CityTileAssignmentAI {
 			var given = neighbor == null ? default : Evaluate(field, neighbor);
 			foreach (var current in farmers) {
 				var farmer = current.Tile.personWorkingTile;
-				if (stocking && city.foodStored + harvest.Food - current.Food >= city.FoodNeededToGrow())
+				if (stocking && city.foodStored + city.FoodGrowthPerTurn() + harvest.Food - current.Food >= city.FoodNeededToGrow())
 					continue;
 				int gain = Math.Min(deficit, harvest.Food - current.Food);
 				if (gain <= 0)

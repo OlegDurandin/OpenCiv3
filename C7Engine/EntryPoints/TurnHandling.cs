@@ -95,6 +95,8 @@ namespace C7Engine {
 							city.ReassignCitizens(gameData, manageMoods: true);
 						if (AI.CityTileAssignmentAI.RescueHarvest(city, gameData))
 							gameData.scenarioTrace?.Invoke(player, "harvest-rescue");
+						else if (AI.CityTileAssignmentAI.PrepareForReturningResidents(city, gameData))
+							gameData.scenarioTrace?.Invoke(player, "occupation-stockpile");
 					}
 					player.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
 					player.DoCorruptionCalculations(gameData);

@@ -1448,6 +1448,26 @@ namespace C7GameData {
 			return Math.Min(government.militaryPoliceLimit, eligible);
 		}
 
+		// Keep only the police needed for the current jobs. A forecast
+		// must not replace imported moods or change which faces the UI shows.
+		internal int PoliceNeededForOrder(GameData game) {
+			int present = MilitaryPoliceCount();
+			if (present == 0) return 0;
+			var faces = residents.Select(r => (r, r.mood, r.hasImportedMood)).ToList();
+			try {
+				for (int count = 0; count <= present; ++count)
+					if (RecalculateCitizenMoods(game, count) != Mood.Unhappy) return count;
+				// The current jobs cannot be maintained even at full strength.
+				// Leave the usual garrison and let the governor reassign them.
+				return 0;
+			} finally {
+				foreach (var (resident, mood, imported) in faces) {
+					resident.mood = mood;
+					resident.hasImportedMood = imported;
+				}
+			}
+		}
+
 		// This function does the heavy lifting of happiness calculations,
 		// combining the various bonuses and penalties that affect citizen moods.
 		//
@@ -1460,7 +1480,10 @@ namespace C7GameData {
 		// all the cities of France, at war under a Republic, and of the Zulus,
 		// Mayans and Aztecs after hurrying agree with this in Conquests saves
 		// (CitizenMoodTest).
-		public Mood RecalculateCitizenMoods(GameData gameData) {
+		public Mood RecalculateCitizenMoods(GameData gameData) =>
+			RecalculateCitizenMoods(gameData, MilitaryPoliceCount());
+
+		private Mood RecalculateCitizenMoods(GameData gameData, int police) {
 			CityResident.Mood happy = CityResident.Mood.Happy;
 			CityResident.Mood content = CityResident.Mood.Content;
 			CityResident.Mood unhappy = CityResident.Mood.Unhappy;
@@ -1504,7 +1527,7 @@ namespace C7GameData {
 
 			// Depending on the government type, military units can serve as
 			// military police.
-			unhappyToContentMoves += MilitaryPoliceCount();
+			unhappyToContentMoves += police;
 
 			// Luxury spending moves content faces to happy faces.
 			//

@@ -245,6 +245,12 @@ internal sealed partial class LandWarAI {
 			double defense = guards.FirstOrDefault()?.DefensiveValue(null) ?? 0;
 			int desired = 1 + Math.Min(4, nearby.Count + (nearby.Sum(Attack) > 2 * defense ? 1 : 0));
 			int occupation = OccupationDemand(city);
+			// Even after the last resister returns, losing police can force
+			// farmers to become entertainers before the next harvest.
+			var game = EngineStorage.gameData;
+			if (war && city.RecentlyConquered(game) && city.residents.Count > 1
+					&& city.foodStored + city.FoodGrowthPerTurn() < city.FoodPerCitizen)
+				occupation = Math.Max(occupation, city.PoliceNeededForOrder(game));
 			// Count units already committed to other jobs in the city, then
 			// reserve the strongest defenders before drawing on other towns.
 			if (occupation > 0) occupation -= ResistanceRules.QuellingUnits(city)

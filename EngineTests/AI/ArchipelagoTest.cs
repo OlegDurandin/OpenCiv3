@@ -90,6 +90,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int smallEmpireLosses = 0, evacuations = 0, returned = 0, fieldRelief = 0;
 		var returning = new HashSet<string>();
 		int conquests = 0, recentLosses = 0, firstHarvest = 0, resisting = 0, onReturn = 0, afterReturn = 0;
+		int shortOfLand = 0, specialistsNeeded = 0, spareFields = 0, occupationReserves = 0;
+		bool traceOccupation = Environment.GetEnvironmentVariable("OC3_TRACE_OCCUPATION") == "1";
 		var planned = new List<(City city, Player owner, int turn, int food)>();
 		int stockpiles = 0, delivered = 0;
 		game.cityEconomyTrace = (city, action) => {
@@ -108,7 +110,27 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 					if (city.owner.cities.Count <= 3) smallEmpireLosses++;
 					int age = city.lastConquestTurn is int taken ? game.turn - taken : -1;
 					int sinceReturn = quelled.TryGetValue(city, out int turnQuelled) ? game.turn - turnQuelled : -1;
-					if (age is >= 1 and <= 10) recentLosses++;
+					if (age is >= 1 and <= 10) {
+						recentLosses++;
+						// At Starvation the harvest has already been added. Replace
+						// only the worked yields, holding the center and stores fixed.
+						// These are upper bounds without any mood or budget constraints.
+						var fields = city.GetWorkableTiles().Where(t => t.personWorkingTile == null || t.personWorkingTile.city == city)
+							.Select(t => t.FoodYield(city).yield).OrderDescending().ToList();
+						int workers = city.residents.Count(r => r.tileWorked != Tile.NONE);
+						int active = city.residents.Count - city.ResisterCount();
+						int balance = city.foodStored - city.residents.Where(r => r.tileWorked != Tile.NONE)
+							.Sum(r => r.tileWorked.FoodYield(city).yield);
+						if (balance + fields.Take(active).Sum() < 0) shortOfLand++;
+						else if (balance + fields.Take(workers).Sum() < 0) specialistsNeeded++;
+						else spareFields++;
+						if (traceOccupation)
+							output.WriteLine($"Occupation {game.turn} {city.name} age={age} lastReturn={sinceReturn} "
+								+ $"food={city.foodStored} net={city.FoodGrowthPerTurn()} pop={city.residents.Count} "
+								+ $"active={active} workers={workers} lux={city.residents.Count(r => r.citizenType.Luxuries > 0)} "
+								+ $"fields={string.Join(',', fields)} guards={Resistance.QuellingUnits(city)} "
+								+ $"police={city.MilitaryPoliceCount()} rate={city.owner.luxuryRate} riot={city.isInCivilDisorder}");
+					}
 					if (age == 1) firstHarvest++;
 					if (city.ResisterCount() > 0) resisting++;
 					if (sinceReturn == 0) onReturn++;
@@ -131,6 +153,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 					anarchyLosses++;
 					transitionLosses[owner] = transitionLosses.GetValueOrDefault(owner) + 1;
 				}
+			} else if (entry == "occupation-stockpile") {
+				occupationReserves++;
 			} else if (entry == "transition-share") {
 				sharedHarvests++;
 			} else if (entry == "transition-growth") {
@@ -580,6 +604,9 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 			+ $"{afterReturn} one to three harvests later (overlapping groups)");
 		output.WriteLine($"Relief: {fieldRelief} field transfers under siege, {evacuations} stranded troops embarked, {returned} returned to port");
 		output.WriteLine($"Vulnerable empires: {smallEmpireLosses} starvation losses with up to three cities");
+		Assert.Equal(recentLosses, shortOfLand + specialistsNeeded + spareFields);
+		output.WriteLine($"Post-conquest losses by food ceiling: {shortOfLand} insufficient land, "
+			+ $"{specialistsNeeded} need more workers, {spareFields} possible with current workers. Reserve assignments: {occupationReserves}");
 		output.WriteLine($"Harvest: {anarchyLosses} losses during anarchy, {rescued} deficits covered just before settlement, "
 			+ $"{paired} by paired assignments, {sharedRescues} on released fields (overlapping groups)");
 		output.WriteLine($"Metropolises: {metroTurns} city turns, {metroHunger} food deficits, {metroRisk} without reserves");

@@ -1031,6 +1031,30 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	}
 
 	[Fact]
+	public async Task OccupationKeepsOnlyThePoliceThatProtectTheHarvest() {
+		War();
+		var city = CityInteractions.BuildCity(target, ai, "Border");
+		city.lastConquestTurn = game.turn - 1;
+		ai.PersonalDifficulty(game).NumberOfCitizensBornContent = 1;
+		ai.luxuryRate = 0;
+		ai.government.militaryPoliceLimit = 3;
+		for (int i = 0; i < 2; ++i)
+			city.AddCitizen(new CityResident { nationality = ai.civilization, city = city,
+				citizenType = game.citizenTypes.First(t => t.IsDefaultCitizen) });
+		var guards = Enumerable.Range(0, 3).Select(_ => Spawn(ai, "Swordsman", target)).ToList();
+		city.residents[0].hasImportedMood = true;
+		var faces = city.residents.Select(r => (r.mood, r.hasImportedMood)).ToList();
+		Assert.Equal(2, city.PoliceNeededForOrder(game));
+		Assert.Equal(faces, city.residents.Select(r => (r.mood, r.hasImportedMood)));
+		var held = await LandWarAI.Execute(ai);
+		Assert.Equal(2, guards.Count(held.Contains));
+		city.foodStored = 10;
+		foreach (var guard in guards) guard.OnBeginTurn();
+		held = await LandWarAI.Execute(ai);
+		Assert.Single(guards, held.Contains);
+	}
+
+	[Fact]
 	public async Task PeaceKeepsReliefMovingUntilResistanceEndsWithoutStrippingRearCity() {
 		War();
 		game.gameDifficulty.MilitaryLaw = 1;
