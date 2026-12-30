@@ -8,7 +8,62 @@ using C7GameData;
 namespace C7Engine.AI;
 
 internal sealed partial class LandWarAI {
-	private record Front(Tile City, int Radius, int Distance, int Defenders, double Strength, bool CanBreak);
+	private record Approach(MapUnit Unit, TilePath Path, int Turn, int Orders, int FullOrders);
+	private record Front(Tile City, List<Approach> Routes, int Turn, int Defenders, double Strength, bool CanBreak);
+
+	// Forecast the first attack, not just entry into the last staging
+	// tile. A tank arriving with a fraction of a move has only one shot.
+	private Approach PlanApproach(MapUnit unit, Tile city) {
+		Tile from = unit.location;
+		TilePath path;
+		if (from.DistanceTo(city) == 1) {
+			if (!unit.CanEnter(city)) return null;
+			path = new TilePath(city, new([city]));
+		} else {
+			var search = PathingAlgorithmChooser.Choose(unit, rally: false, useLandSearch: true,
+				knownOnly: true, scoutAssault: true);
+			path = search.PathFrom(from, city, unit);
+			if (path.PathLength() <= 0) return null;
+			if (path.PathLength() == 2 && player.tileKnowledge.isActiveTile(city))
+				path = ChooseApproach(unit, city, path);
+		}
+		var moves = unit.movementPoints;
+		int turn = 1;
+		foreach (var step in path.path) {
+			if (step == city) break;
+			moves.onUnitMove(TilePath.GetMovementCost(unit, from, from.DirectionTo(step), step));
+			if (!moves.canMove) {
+				turn++;
+				moves.reset(unit.MaxMovementPoints());
+			}
+			from = step;
+		}
+		if (turn == 1 && !unit.CanAttackThisTurn()) {
+			turn++;
+			moves.reset(unit.MaxMovementPoints());
+		}
+		int orders = AttackOrders(unit, moves);
+		moves.reset(unit.MaxMovementPoints());
+		return new(unit, path, turn, orders, AttackOrders(unit, moves));
+	}
+
+	// Count each unit's HP once. A blitz unit can wait for a fresh turn
+	// to regain attacks spent on the approach, even without reinforcements.
+	private static Front EstimateFront(Tile city, List<Approach> routes, int defenders, double strength) {
+		var turns = routes.Select(r => r.Turn)
+			.Concat(routes.Where(r => r.FullOrders > r.Orders).Select(r => r.Turn + 1)).Distinct().Order();
+		foreach (int turn in turns) {
+			var wave = routes.Where(r => r.Turn <= turn).OrderByDescending(r => Attack(r.Unit))
+				.Take(MaxGroupSize).ToList();
+			if (wave.Sum(r => r.Turn == turn ? r.Orders : r.FullOrders) < Math.Min(defenders, MaxGroupSize)
+					|| wave.Sum(r => Attack(r.Unit)) < strength) continue;
+			// Keep the units that make the forecast possible inside the
+			// group limit, preserving arrival order among them.
+			var column = routes.Count > MaxGroupSize ? routes.OrderByDescending(wave.Contains).ToList() : routes;
+			return new(city, column, turn, defenders, strength, true);
+		}
+		return new(city, routes, routes[0].Turn, defenders, strength, false);
+	}
 
 	private IEnumerable<Front> ScoutFronts(List<MapUnit> attackers) {
 		foreach (Tile city in player.tileKnowledge.knownTiles.Where(t => Enemy(player, t.cityAtTile?.owner))) {
@@ -20,17 +75,16 @@ internal sealed partial class LandWarAI {
 					&& (ScenarioAI.RelicObjective(player, city) || ScenarioAI.ScoresForHolding(city))
 					&& player.cities.Find(c => c.id == plan.Muster) is City muster)
 				radius = Math.Max(radius, muster.location.DistanceTo(city) + 2);
-			var local = attackers.Where(u => u.location.continent == city.continent
-				&& u.location.DistanceTo(city) <= radius).ToList();
-			if (local.Count == 0) continue;
+			// Bound route searches per front and reuse the same paths when
+			// issuing orders. An impassable route contributes no strength.
+			var routes = attackers.Where(u => u.location.continent == city.continent
+					&& u.location.DistanceTo(city) <= radius)
+				.OrderBy(u => u.location.DistanceTo(city)).ThenByDescending(Attack)
+				.Take(12).Select(u => PlanApproach(u, city)).OfType<Approach>()
+				.OrderBy(r => r.Turn).ThenByDescending(r => Attack(r.Unit)).ToList();
+			if (routes.Count == 0) continue;
 			var defense = AssessDefense(player, city, null);
-			// A big stack on another continent cannot help this attack.
-			// Count blitz orders separately from the strength of the tanks.
-			var strongest = local.OrderByDescending(Attack).Take(MaxGroupSize).ToList();
-			bool canBreak = strongest.Sum(AttackOrders) >= Math.Min(defense.count, MaxGroupSize)
-				&& strongest.Sum(Attack) >= defense.strength;
-			yield return new(city, radius, local.Min(u => u.location.DistanceTo(city)),
-				defense.count, defense.strength, canBreak);
+			yield return EstimateFront(city, routes, defense.count, defense.strength);
 		}
 	}
 
@@ -98,23 +152,23 @@ internal sealed partial class LandWarAI {
 			.ThenByDescending(f => f.CanBreak)
 			.ThenByDescending(f => ScenarioAI.RelicObjective(player, f.City))
 			.ThenByDescending(f => ScenarioAI.ScoresForHolding(f.City))
-			.ThenBy(f => f.Distance + f.Strength / 6 - (AlliedSiege(f.City) ? 2 : 0))
+			.ThenBy(f => f.Turn + f.Strength / 6 - (AlliedSiege(f.City) ? 2 : 0))
+			.ThenBy(f => f.Routes.Min(r => r.Path.PathLength()))
 			.ThenBy(f => f.City.XCoordinate).ThenBy(f => f.City.YCoordinate).ToList();
 
 		for (int i = 0; i < fronts.Count; i++) {
 			var front = fronts[i];
 			var target = front.City;
 			var group = new List<MapUnit>();
-			var candidates = attackers.Where(Available)
-				.Where(u => u.location.continent == target.continent && u.location.DistanceTo(target) <= front.Radius)
-				.OrderBy(u => u.location.DistanceTo(target)).ThenByDescending(Attack).Take(12).ToList();
-			foreach (MapUnit unit in candidates) {
+			foreach (var route in front.Routes) {
+				MapUnit unit = route.Unit;
+				if (!Available(unit)) continue;
 				// Don't siphon off units from another front once the first
 				// column has the orders and strength to win with a reserve.
 				if (EnoughForSiege(front, group) && fronts.Skip(i + 1).Any(f =>
-					f.City.continent == target.continent && unit.location.DistanceTo(f.City) <= OffensiveRadius))
+					f.Routes.Any(r => r.Unit == unit)))
 					continue;
-				if (unit.location.DistanceTo(target) == 1) {
+				if (route.Path.PathLength() == 1) {
 					if (!unit.CanEnter(target)) continue;
 				} else {
 					// CoverArtillery cannot recall an escort after it marches.
@@ -123,13 +177,9 @@ internal sealed partial class LandWarAI {
 						Hold(unit);
 						continue;
 					}
-					var search = PathingAlgorithmChooser.Choose(unit, rally: false, useLandSearch: true,
-						knownOnly: front.Radius > OffensiveRadius);
-					TilePath path = search.PathFrom(unit.location, target, unit);
-					if (path.PathLength() <= 0) continue;
-					if (path.PathLength() == 2 && player.tileKnowledge.isActiveTile(target))
-						path = ChooseApproach(unit, target, path);
-					await March(unit, path, stopBefore: target);
+					var start = unit.location;
+					await March(unit, route.Path, stopBefore: target);
+					if (unit.location == start || unit.CombatHitPoints() <= 0) continue;
 				}
 				Assign(unit);
 				group.Add(unit);

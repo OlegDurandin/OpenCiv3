@@ -629,9 +629,9 @@ internal static class CampaignAI {
 	private static bool AssaultUnit(MapUnit u) => LandWarAI.CanMobilize(u) && u.CanDefendOnLand()
 		&& !u.unitType.immobile && u.CanAttack() && (u.IsArmy() || u.unitType.attack >= u.unitType.defense);
 
-	private static MapUnit Guard(Tile tile, Player us) => tile.unitsOnTile
-		.Where(u => u.owner == us && LandWarAI.CanMobilize(u) && u.CanDefendOnLand())
-		.OrderByDescending(u => u.DefensiveValue(null)).ThenBy(LandWarAI.Attack).FirstOrDefault();
+	private static MapUnit Guard(Tile tile, Player us) => LandWarAI.GuardOrder(
+		tile.unitsOnTile.Where(u => u.owner == us && LandWarAI.CanMobilize(u) && u.CanDefendOnLand()),
+		tile.cityAtTile is City city && GarrisonAI.AtRisk(city)).FirstOrDefault();
 
 	private static bool Ready(Player us, City muster, City target, bool overseas) {
 		Tile start = muster.location;
