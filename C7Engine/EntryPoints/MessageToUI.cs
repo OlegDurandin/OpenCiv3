@@ -115,14 +115,10 @@ namespace C7Engine {
 		}
 	}
 
-	public class MsgNameCity : MessageToUI {
-		public ID controllerId;
-		public string nextCityName;
-
-		public MsgNameCity(ID controllerId, string nextCityName) {
-			this.controllerId = controllerId;
-			this.nextCityName = nextCityName;
-		}
+	public class MsgNameCity(MapUnit settler, string name) : MessageToUI {
+		private readonly UnitOrderSource source = new(settler);
+		public readonly string nextCityName = name;
+		public void Confirm(string cityName) => new MsgBuildCity(source, cityName).send();
 	}
 
 	// Foreign
@@ -595,13 +591,10 @@ namespace C7Engine {
 		}
 	}
 
-	public class MsgReplaceTerrainImprovementConfirmation : MessageToUI {
-		public TerrainImprovement terrainImprovement;
-		public Terraform terraform;
-		public MsgReplaceTerrainImprovementConfirmation(TerrainImprovement terrainImprovement, Terraform terraform) {
-			this.terrainImprovement = terrainImprovement;
-			this.terraform = terraform;
-		}
+	public class MsgReplaceTerrainImprovementConfirmation(MapUnit worker, TerrainImprovement improvement, Terraform terraform) : MessageToUI {
+		public readonly TerrainImprovement terrainImprovement = improvement;
+		private readonly MsgStartWorkerJob order = new(worker, terraform, improvement);
+		public void Confirm() => order.send();
 	}
 
 	// A civ finished a spaceship part (see SpaceRace).

@@ -85,14 +85,29 @@ namespace C7Engine {
 		}
 	}
 
+	// Confirmations can outlive the selection, the unit's orders or even
+	// a loaded game. Only the original unit at the original site may act.
+	internal sealed class UnitOrderSource(MapUnit unit) {
+		private readonly Player owner = unit?.owner;
+		private readonly Tile location = unit?.location;
+		private readonly UnitPrototype type = unit?.unitType;
+		private readonly int turn = EngineStorage.gameData.turn;
+
+		public MapUnit Resolve() {
+			var game = EngineStorage.gameData;
+			return unit != null && game.turn == turn && unit.owner == owner && unit.location == location
+				&& unit.unitType == type && game.GetUnit(unit.id) == unit ? unit : null;
+		}
+	}
+
 	public class MsgBombard : MessageToEngine {
-		private readonly ID unitID, ownerID, victimID;
+		private readonly UnitOrderSource source;
+		private readonly ID victimID;
 		private readonly MapUnit.BombardTarget kind;
 		private readonly int tileX, tileY;
 
 		public MsgBombard(MapUnit unit, Tile tile, MapUnit.BombardTarget kind) {
-			unitID = unit.id;
-			ownerID = unit.owner.id;
+			source = new(unit);
 			victimID = unit.BombardVictim(tile, kind)?.id;
 			this.kind = kind;
 			tileX = tile.XCoordinate;
@@ -100,9 +115,9 @@ namespace C7Engine {
 		}
 
 		public override async void process() {
-			MapUnit unit = EngineStorage.gameData.GetUnit(unitID);
+			MapUnit unit = source.Resolve();
 			Tile tile = EngineStorage.gameData.map.tileAt(tileX, tileY);
-			if (unit == null || unit.owner.id != ownerID || !unit.movementPoints.canMove
+			if (unit == null || !unit.movementPoints.canMove
 					|| !unit.CanBombardTile(tile, out var current) || current != kind
 					|| unit.BombardVictim(tile, current)?.id != victimID) return;
 			await unit.Bombard(tile);
@@ -112,22 +127,28 @@ namespace C7Engine {
 	// A plane's mission on a square: bombing, precision bombing, recon or
 	// rebasing there.
 	public class MsgAirMission : MessageToEngine {
-		private ID unitID;
+		private readonly UnitOrderSource source;
+		private readonly City targetCity;
+		private readonly Player targetOwner;
 		private readonly int tileX;
 		private readonly int tileY;
 		private readonly UnitAction mission;
 
-		public MsgAirMission(ID unitID, Tile tile, UnitAction mission) {
-			this.unitID = unitID;
+		public MsgAirMission(MapUnit unit, Tile tile, UnitAction mission) {
+			source = new(unit);
+			targetCity = tile.cityAtTile;
+			targetOwner = targetCity?.owner;
 			this.tileX = tile.XCoordinate;
 			this.tileY = tile.YCoordinate;
 			this.mission = mission;
 		}
 
 		public override async void process() {
-			MapUnit unit = EngineStorage.gameData.GetUnit(unitID);
+			MapUnit unit = source.Resolve();
 			Tile tile = EngineStorage.gameData.map.tileAt(tileX, tileY);
-			if (unit == null || tile == null) return;
+			if (unit == null || !Tile.IsTileValid(tile)) return;
+			if (mission == UnitAction.PrecisionBombing
+					&& (tile.cityAtTile != targetCity || targetCity?.owner != targetOwner)) return;
 
 			switch (mission) {
 				case UnitAction.Bombing:
@@ -153,15 +174,16 @@ namespace C7Engine {
 	}
 
 	public class MsgLoadToTransport : MessageToEngine {
-		private readonly ID unitID, transportUnitId;
+		private readonly UnitOrderSource source;
+		private readonly ID transportUnitId;
 
 		public MsgLoadToTransport(ID unitID, ID transportUnitId = null) {
-			this.unitID = unitID;
+			source = new(EngineStorage.gameData.GetUnit(unitID));
 			this.transportUnitId = transportUnitId;
 		}
 
 		public override void process() {
-			var unit = EngineStorage.gameData.GetUnit(unitID);
+			var unit = source.Resolve();
 			if (unit == null || unit.IsLoaded() || !Tile.IsTileValid(unit.location)) return;
 			// A choice made in the UI can be stale. Apply the same restrictions
 			// as the picker, and never substitute a different ship.
@@ -174,14 +196,14 @@ namespace C7Engine {
 	}
 
 	public class MsgUnloadTransport : MessageToEngine {
-		private ID transportUnitId;
+		private readonly UnitOrderSource source;
 
 		public MsgUnloadTransport(ID transportUnitId) {
-			this.transportUnitId = transportUnitId;
+			source = new(EngineStorage.gameData.GetUnit(transportUnitId));
 		}
 
 		public override void process() {
-			MapUnit transportUnit = EngineStorage.gameData.GetUnit(transportUnitId);
+			MapUnit transportUnit = source.Resolve();
 			if (transportUnit == null || !transportUnit.CanUnloadHere()) return;
 			foreach (MapUnit unit in transportUnit.location.unitsOnTile) {
 				if (unit.loadedOnUnitId == transportUnit.id) {
@@ -246,17 +268,14 @@ namespace C7Engine {
 
 	// A Class that allows the UI to have the game engine run some
 	// terraform action.
-	public class MsgStartWorkerJob : MessageToEngine {
-		private ID UnitID;
-		private Terraform Action;
-		public MsgStartWorkerJob(ID unitID, Terraform action) {
-			this.UnitID = unitID;
-			this.Action = action;
-		}
+	public class MsgStartWorkerJob(MapUnit worker, Terraform action, TerrainImprovement replacement = null) : MessageToEngine {
+		private readonly UnitOrderSource source = new(worker);
 
 		public override void process() {
-			MapUnit unit = EngineStorage.gameData.GetUnit(UnitID);
-			unit?.PerformTerraformAction(Action);
+			var unit = source.Resolve();
+			if (unit == null || !unit.movementPoints.canMove || unit.IsLoaded() || unit.WorkerJob != null
+					|| action == null || unit.location.overlays.GetReplacementTarget(action) != replacement) return;
+			unit.PerformTerraformAction(action);
 		}
 	}
 
@@ -551,16 +570,11 @@ namespace C7Engine {
 		}
 	}
 
-	public class MsgBuildCity : MessageToEngine {
-		private MapUnit unit;
-		private string name;
-
-		public MsgBuildCity(MapUnit unit, string name) {
-			this.unit = unit;
-			this.name = name;
-		}
+	internal class MsgBuildCity(UnitOrderSource source, string name) : MessageToEngine {
 
 		public override async void process() {
+			var unit = source.Resolve();
+			if (unit == null || unit.IsLoaded() || !unit.movementPoints.canMove) return;
 			City? city = await unit.BuildCity(name);
 			if (city != null) {
 				new MsgCityCreated(city).send();

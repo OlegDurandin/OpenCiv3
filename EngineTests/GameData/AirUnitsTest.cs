@@ -655,6 +655,23 @@ public class AirUnitsTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void PrecisionOrderDoesNotFollowAChangedCityOwnerEvenAtWar() {
+		var tile = LandAt(5);
+		var city = CityInteractions.BuildCity(tile, enemy, "Target");
+		var plane = Spawn(human, "F-15", HumanCityTile());
+		human.knownTechs.Add(gameData.techs.First(t => t.EnablesPrecisionBombing).id);
+		var order = new MsgAirMission(plane, tile, UnitAction.PrecisionBombing);
+		var third = gameData.players.First(p => !p.isHuman && !p.isBarbarians && p != enemy);
+		human.EnsureRelationshipExists(third);
+		third.EnsureRelationshipExists(human);
+		human.DeclareWarOn(third, gameData.turn);
+		city.owner = third;
+		Assert.True(plane.CanPrecisionBombTile(tile));
+		order.process();
+		Assert.True(plane.CanFlyMission());
+	}
+
+	[Fact]
 	public async Task PrecisionBombingStrikesTheBuildingsOverTheGarrison() {
 		Tile cityTile = LandAt(5);
 		City city = CityInteractions.BuildCity(cityTile, enemy, "Target");

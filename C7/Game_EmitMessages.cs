@@ -1005,11 +1005,10 @@ public partial class Game {
 			foreach (MapUnit transport in transports) {
 				int capacity = transport.unitType.capacity;
 				int free = transport.FreeCapacity();
+				var order = new MsgLoadToTransport(msg.unit.id, transport.id);
 				options.Add(new ButtonAction() {
 					message = TrFormat("{0} (Space available: {1}/{2})", transport.GetDisplayName(), free, capacity),
-					action = () => {
-						new MsgLoadToTransport(msg.unit.id, transport.id).send();
-					}
+					action = order.send
 				});
 			}
 
@@ -1180,7 +1179,7 @@ public partial class Game {
 				Tr("Name this town?"),
 				Tr("Name:"),
 				msg.nextCityName,
-				callback: OnBuildCity,
+				callback: msg.Confirm,
 				Advisor.Culture,
 				Mood.Happy,
 				hSize: 550
@@ -1218,9 +1217,7 @@ public partial class Game {
 				Mood.Sad,
 				Tr("Do as I say!"),
 				Tr("No, don't let all that hard work go to waste."),
-				() => {
-					new MsgStartWorkerJob(CurrentlySelectedUnit.id, msg.terraform).send();
-				},
+				msg.Confirm,
 				hSize: 500
 			)
 		));

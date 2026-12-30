@@ -556,6 +556,41 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void QueuedJobCannotFollowAMovedWorkerOrReplaceAnUnconfirmedImprovement() {
+		var worker = Worker(strip[1]);
+		var order = new MsgStartWorkerJob(worker, road);
+		worker.location = strip[2];
+		order.process();
+		Assert.Null(worker.WorkerJob);
+		worker.location = strip[1];
+		var mine = game.Terraforms.First(t => t.Improvement?.key == Tile.TileOverlays.MINE);
+		var dig = new MsgStartWorkerJob(worker, mine);
+		strip[1].overlays.Add(irrigation.Improvement);
+		dig.process();
+		Assert.Null(worker.WorkerJob);
+		Assert.True(worker.movementPoints.canMove);
+		new MsgStartWorkerJob(worker, mine, irrigation.Improvement).process();
+		Assert.Same(mine, worker.WorkerJob);
+		order.process();
+		Assert.Same(mine, worker.WorkerJob);
+	}
+
+	[Fact]
+	public void FoundingRequiresTheOriginalSettlerOnTheChosenSite() {
+		var settler = game.SpawnUnit(player, game.unitPrototypes.First(u => u.isSettler), strip[3]);
+		settler.OnBeginTurn();
+		var source = new UnitOrderSource(settler);
+		Assert.True(settler.canBuildCity());
+		settler.location = strip[4];
+		new MsgBuildCity(source, "Wrong site").process();
+		Assert.False(strip[4].HasCity());
+		settler.location = strip[3];
+		game.mapUnits.Remove(settler);
+		new MsgBuildCity(source, "Missing settler").process();
+		Assert.False(strip[3].HasCity());
+	}
+
+	[Fact]
 	public void ZeroStrengthCannotStartAnEndlessJob() {
 		var builder = Worker(strip[1]);
 		builder.unitType.workerStrength = 0;
