@@ -238,6 +238,86 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 		Assert.Equal(before + 3, city.FoodGrowthPerTurn());
 	}
 
+	[Theory]
+	[InlineData(1, true)]
+	[InlineData(0, false)]
+	[InlineData(1, false, true)]
+	[InlineData(1, false, false, true)]
+	[InlineData(1, false, false, false, true)]
+	[InlineData(1, false, false, false, false, true)]
+	[InlineData(1, false, false, false, false, false, true)]
+	[InlineData(1, true, false, false, false, false, false, 4)]
+	[InlineData(1, false, false, false, false, false, false, 3, 11)]
+	[InlineData(100, false)]
+	public void HarborCanPreventTheSecondFailedHarvest(int stores, bool buy, bool forced = false,
+			bool protectSavings = false, bool human = false, bool tradeOnly = false,
+			bool military = false, int size = 3, int age = 1) {
+		var city = port.cityAtTile;
+		var harbor = game.Buildings.First(b => b.allowsWaterTrade && b.tileModifier != null);
+		ai.knownTechs.Add(harbor.requiredTech.id);
+		ai.government = game.governments.First(g => g.hurryingType == (forced
+			? Government.HurryProductionType.ForcedLabor : Government.HurryProductionType.PaidLabor));
+		ai.gold = 2000;
+		ai.isHuman = human;
+		foreach (var tile in city.GetWorkableTiles()) tile.Resource = Resource.NONE;
+		city.lastConquestTurn = game.turn - age;
+		while (city.residents.Count < size) city.AddDefaultCitizen(game);
+		city.foodStored = stores;
+		IProducible original = military ? game.unitPrototypes.First(u => u.name == "Galley") : harbor;
+		city.SetItemBeingProduced(original);
+		city.SetStoredShields(1);
+		if (tradeOnly) harbor.tileModifier = null;
+		Assert.Equal(2 - size, city.FoodGrowthPerTurn());
+		int cost = (ai.ShieldCost(harbor) - 1) * game.rules.ShieldValueInGold;
+		Assert.Equal(buy, NavalWarAI.ExpediteHarbor(city, game, protectSavings ? ai.gold : 0));
+		Assert.Equal(buy ? 2000 - cost : 2000, ai.gold);
+		Assert.Equal(buy ? ai.ShieldCost(harbor) : 1, city.shieldsStored);
+		Assert.Equal(size, city.residents.Count);
+		if (!buy) {
+			Assert.Same(original, city.itemBeingProduced);
+			return;
+		}
+		Assert.Same(harbor, city.itemBeingProduced);
+		city.HandleCityGrowth(game);
+		Assert.Equal(3, city.residents.Count);
+		Assert.Equal(0, city.foodStored);
+		city.HandleCityProduction(game);
+		Assert.Equal(2, city.FoodGrowthPerTurn());
+		city.HandleCityGrowth(game);
+		Assert.Equal(3, city.residents.Count);
+	}
+
+	[Fact]
+	public void EmergencyHarborProtectsOrdersAndHalfTheFreeTreasury() {
+		var city = port.cityAtTile;
+		var harbor = game.Buildings.First(b => b.allowsWaterTrade && b.tileModifier != null);
+		ai.knownTechs.Add(harbor.requiredTech.id);
+		ai.government = game.governments.First(g => g.hurryingType == Government.HurryProductionType.PaidLabor);
+		city.lastConquestTurn = game.turn - 1;
+		foreach (var tile in city.GetWorkableTiles()) tile.Resource = Resource.NONE;
+		city.AddDefaultCitizen(game);
+		city.AddDefaultCitizen(game);
+		city.foodStored = 1;
+		city.SetItemBeingProduced(harbor);
+		city.SetStoredShields(1);
+		ai.gold = 2000;
+		var next = city.ListProductionOptions(game).OfType<UnitPrototype>().First();
+		Assert.True(city.QueueProduction(game, next));
+		Assert.False(NavalWarAI.ExpediteHarbor(city, game, 0));
+		Assert.Same(next, Assert.Single(city.ProductionQueue));
+		city.ClearProductionQueue();
+		int cost = city.GetHurryProductionDetails().goldCost;
+		var budget = ai.AggregateFlows();
+		int reserved = budget.unitSupport + 10 * System.Math.Max(0, harbor.maintenanceCost - budget.Netflows());
+		ai.gold = reserved + 2 * cost - 1;
+		Assert.False(NavalWarAI.ExpediteHarbor(city, game, 0));
+		Assert.Equal(1, city.shieldsStored);
+		Assert.Equal(reserved + 2 * cost - 1, ai.gold);
+		ai.gold++;
+		Assert.True(NavalWarAI.ExpediteHarbor(city, game, 0));
+		Assert.Equal(reserved + cost, ai.gold);
+	}
+
 	[Fact]
 	public void OneConnectedPortCanSupplyTheEntireCoast() {
 		OpenIsland();

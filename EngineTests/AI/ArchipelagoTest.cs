@@ -245,6 +245,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				output.WriteLine($"Rest farmer {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-reserves" && traceHunger) {
 				output.WriteLine($"Farm loan {game.turn} {owner.civilization.name}");
+			} else if (entry == "fishing-harbor" && traceHunger) {
+				output.WriteLine($"Fishing harbor {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-combined" && traceHunger) {
 				output.WriteLine($"Combined harvest {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-funded-plan" && traceHunger) {
