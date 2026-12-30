@@ -355,6 +355,29 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	}
 
 	[Fact]
+	public async Task ABlockedWheeledReserveDoesNotStrandTheInfantry() {
+		CityInteractions.BuildCity(front, ai, "Home");
+		CityInteractions.BuildCity(target, ai, "Empty");
+		ai.government.militaryPoliceLimit = 2;
+		var strongest = Spawn(ai, "Spearman", front);
+		var cheap = Spawn(ai, "Warrior", front);
+		var infantry = Spawn(ai, "Swordsman", front);
+		Assert.True(GarrisonAI.Regular(infantry.unitType));
+		foreach (var guard in new[] { strongest, cheap, infantry }) guard.Fortify();
+		cheap.unitType.flags.Add(SaveUnitPrototype.Flag.Wheeled);
+		target.overlayTerrainType = new TerrainType { Key = "pass" };
+		target.overlayTerrainType.impassableTo[SaveUnitPrototype.Flag.Wheeled] = [];
+		Assert.False(cheap.CanEnterPeacefully(target));
+		Assert.True(infantry.CanEnterPeacefully(target));
+		GarrisonAI.Reinforce(ai, []);
+		Assert.Same(infantry, Assert.Single(front.unitsOnTile, u => u.currentAI is DefenderAI));
+		Assert.True(cheap.isFortified);
+		Assert.True(strongest.isFortified);
+		await infantry.currentAI.PlayTurn(ai, infantry);
+		Assert.Same(target, infantry.location);
+	}
+
+	[Fact]
 	public async Task PeacefulReserveMovesOnceAndLeavesBestDefenderAtHome() {
 		CityInteractions.BuildCity(front, ai, "Home");
 		CityInteractions.BuildCity(target, ai, "Empty");

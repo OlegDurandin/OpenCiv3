@@ -2,6 +2,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using C7Engine;
 using C7GameData;
+using C7GameData.Save;
 using EngineTests.Utils;
 using Xunit;
 
@@ -111,6 +112,39 @@ public class RetreatTest : IClassFixture<SaveGameFixture> {
 		foreach (var tile in exits)
 			human.tileKnowledge.activeTiles.Add(tile);
 		Assert.True(attacker.PreviewAttack(target).WinChance.Value < open);
+	}
+
+	[Fact]
+	public void ForecastRespectsWheeledExitsOnlyWhenTheRoadIsVisible() {
+		var attacker = Spawn(human, "Warrior", from);
+		var defender = CertainRetreater(enemy, target);
+		defender.unitType.flags.Add(SaveUnitPrototype.Flag.Wheeled);
+		Tile[] exits = [target.neighbors[direction], target.neighbors[direction.RotatedClockwise45Degrees()],
+			target.neighbors[direction.RotatedCounterClockwise45Degrees()]];
+		human.tileKnowledge.AddTilesToKnown([from, target, .. exits], false);
+		human.tileKnowledge.activeTiles.Add(target);
+		var mountains = gameData.terrainTypes.First(t => t.Key == "mountains");
+		foreach (var tile in exits) {
+			tile.overlayTerrainType = mountains;
+			tile.overlays.Clear();
+			human.tileKnowledge.activeTiles.Add(tile);
+		}
+		Assert.Null(defender.RetreatDirection(direction));
+		double blocked = attacker.PreviewAttack(target).WinChance.Value;
+		human.tileKnowledge.activeTiles.Remove(exits[0]);
+		double unknown = attacker.PreviewAttack(target).WinChance.Value;
+		Assert.True(unknown > blocked);
+		exits[0].overlays.Add(gameData.Terraforms.First(t => t.ProvidesRoad()).Improvement);
+		Assert.Equal(direction, defender.RetreatDirection(direction));
+		Assert.Equal(unknown, attacker.PreviewAttack(target).WinChance.Value);
+		human.tileKnowledge.activeTiles.Add(exits[0]);
+		Assert.Equal(unknown, attacker.PreviewAttack(target).WinChance.Value);
+
+		// Opening the road doesn't waive another terrain restriction.
+		defender.unitType.flags.Add(SaveUnitPrototype.Flag.Enslave);
+		mountains.impassableTo[SaveUnitPrototype.Flag.Enslave] = [];
+		Assert.Null(defender.RetreatDirection(direction));
+		Assert.Equal(blocked, attacker.PreviewAttack(target).WinChance.Value);
 	}
 
 	[Fact]

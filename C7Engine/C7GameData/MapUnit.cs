@@ -568,7 +568,7 @@ namespace C7GameData {
 			// volcano are impassable to wheeled units, unless the tile is
 			// roaded). A barbarian camp tile stays enterable either way, like a
 			// city, so the camp's garrison can move out and back in.
-			if (tile.IsImpassableTo(this.unitType) && !tile.HasBarbarianCamp())
+			if (TerrainBlocksEntry(tile))
 				return Intent.Disabled;
 
 			var unitOwner = this.owner;
@@ -692,6 +692,8 @@ namespace C7GameData {
 
 			return Intent.MoveFreely;
 		}
+
+		private bool TerrainBlocksEntry(Tile tile) => tile.IsImpassableTo(unitType) && !tile.HasBarbarianCamp();
 
 		public bool CanEnterPeacefully(Tile tile) {
 			return CanEnterPeacefully(tile, out _);

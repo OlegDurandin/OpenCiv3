@@ -40,16 +40,6 @@ public static class Negotiation {
 		if (otherGives.goldPerTurn > 0 && otherGives.goldPerTurn > Trade.MaxGoldPerTurn(other)) return null;
 		if (aiGives.goldPerTurn > 0 && aiGives.goldPerTurn > Trade.MaxGoldPerTurn(ai) / (peace ? 2 : 1)) return null;
 		bool resources = aiGives.resources.Count > 0 || otherGives.resources.Count > 0;
-		// A draft may outlive its road, surplus or the buyer's shortage.
-		// Wartime connectivity changes when the peace treaty takes effect.
-		if (resources && !peace) {
-			bool Available(Player from, Player to, TradeOffer offer) {
-				if (offer.resources.Count == 0) return true;
-				var available = Trade.ResourcesFor(game, from, to);
-				return offer.resources.All(r => available.Remove(r));
-			}
-			if (!Available(ai, other, aiGives) || !Available(other, ai, otherGives)) return null;
-		}
 		if (peace) {
 			if (!ai.WillAcceptCommunicationFrom(other, game.turn)) return null;
 			// Conquests skips the ordinary credit veto for a peace offer.

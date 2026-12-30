@@ -235,7 +235,9 @@ namespace C7GameData {
 				if (!unitType.flags.Contains(flag))
 					continue;
 
-				return !improvements.Any(HasImprovementWithKey);
+				// A road may lift one restriction while a second, independent
+				// restriction still bars this unit in a custom ruleset.
+				if (!improvements.Any(HasImprovementWithKey)) return true;
 			}
 
 			return false;

@@ -100,6 +100,8 @@ public partial class MapUnit {
 			if (!viewer.HasExploredTile(tile)) return true;
 			if (tile.IsWater()) return false;
 			if (!viewer.tileKnowledge.isActiveTile(tile)) return true;
+			// Roads and camps can change outside the viewer's sight.
+			if (TerrainBlocksEntry(tile)) return false;
 			return (!tile.HasCity() || tile.cityAtTile.owner == owner)
 				&& tile.unitsOnTile.All(u => u.owner == owner || !u.IsVisibleTo(viewer));
 		});

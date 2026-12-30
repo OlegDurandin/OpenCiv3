@@ -8,6 +8,7 @@ using C7GameData.Save;
 using EngineTests.Utils;
 using Xunit;
 using Sav = QueryCiv3.SavData;
+using UnitOrder = QueryCiv3.Sav.UnitOrder;
 using World = C7GameData.GameData;
 
 namespace EngineTests.GameData;
@@ -260,6 +261,25 @@ public partial class ConquestsSnapshotTest {
 			var human = game.players.Single(p => p.isHuman);
 			EngineStorage.uiControllerID = human.id;
 			CheckEconomy(before, game);
+			var originalUnits = before.Unit.Zip(game.mapUnits).Where(x => x.First.OwnerID == 1)
+				.ToDictionary(x => x.First.ID, x => (record: x.First, unit: x.Second));
+			// Replay the two workers' orders on the early map, including the
+			// road trip after the second worker finishes its previous job.
+			if (game.turn is >= 27 and <= 29) {
+				var worker = originalUnits[game.turn == 29 ? 8 : 1].unit;
+				async Task Step(int x, int y) {
+					var to = game.map.tileAt(x, y);
+					Assert.Contains(to, worker.location.neighbors.Values);
+					Assert.True(await worker.Move(worker.location.DirectionTo(to)));
+					Assert.Same(to, worker.location);
+				}
+				if (game.turn == 27) await Step(89, 27);
+				if (game.turn == 28) worker.PerformTerraformAction(game.Terraforms[3]);
+				if (game.turn == 29) {
+					await Step(93, 25);
+					await Step(95, 25);
+				}
+			}
 
 			if (game.turn == 26) {
 				// Condition on the observed technology, not a roll of the village
@@ -302,10 +322,33 @@ public partial class ConquestsSnapshotTest {
 				new MsgChooseProduction(city.id, before.Bic.Prto[game.turn == 30 ? 6 : 121].Name).process();
 			}
 			Assert.Equal(treasury, human.gold);
-			if (after != null) CheckEconomy(after, game);
+			// Compare continuing orders by original UNIT id. A new destination
+			// in the next SAV is not evidence of the old order's route.
+			void CheckOrders(World world) {
+				foreach (var (id, (record, unit)) in originalUnits) {
+					bool worker = unit.unitType.isWorker;
+					if (!worker && record.Order != UnitOrder.GoTo) continue;
+					var next = Assert.Single(after.Unit, u => u.OwnerID == record.OwnerID && u.ID == id);
+					if (next.Order == UnitOrder.GoTo && (next.GoToX, next.GoToY) != (record.GoToX, record.GoToY)) continue;
+					var actual = world.GetUnit(unit.id);
+					Assert.Same(world.map.tileAt(next.X, next.Y), actual.location);
+					Assert.Same(next.WorkerJob < 0 ? null : world.Terraforms[next.WorkerJob], actual.WorkerJob);
+					Assert.Equal(next.WorkerProgressTowardsJob, actual.WorkerProgressTowardsJob);
+					if (next.Order == UnitOrder.GoTo)
+						Assert.Same(world.map.tileAt(next.GoToX, next.GoToY), actual.automationTarget);
+					else if (record.Order == UnitOrder.GoTo)
+						Assert.Null(actual.automationTarget);
+				}
+			}
+			if (after != null) {
+				CheckEconomy(after, game);
+				CheckOrders(game);
+			}
 			var loaded = Start(SaveGame.FromGameData(game).Clone());
-			if (after != null) CheckEconomy(after, loaded);
-			else {
+			if (after != null) {
+				CheckEconomy(after, loaded);
+				CheckOrders(loaded);
+			} else {
 				Assert.Equal(treasury, loaded.players[1].gold);
 				var partner = loaded.players[2];
 				var pact = Assert.Single(loaded.players[1].playerRelationships[partner.id].multiTurnDeals,

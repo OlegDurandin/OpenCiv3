@@ -167,11 +167,11 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	// Puts the resource under the city and on a roaded square next to it.
-	private void GiveSources(City city, Resource resource, int count) {
+	private void GiveSources(City city, Resource resource, int count, int skip = 0) {
 		List<Tile> squares = new() { city.location };
 		squares.AddRange(city.location.neighbors.Values.Where(t => t != Tile.NONE && t.IsLand() && t.cityAtTile == null));
 		TerrainImprovement road = gameData.terrainImprovements.Find(t => t.key == Tile.TileOverlays.ROAD);
-		foreach (Tile t in squares.Take(count)) {
+		foreach (Tile t in squares.Skip(skip).Take(count)) {
 			t.Resource = resource;
 			t.owningCity = city;
 			t.overlays.Add(road);
@@ -383,6 +383,25 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
+	public void AStaleShipmentCannotCollectCashOrStartTheOtherDelivery() {
+		GiveSources(sellerCapital, wine, 2);
+		GiveSources(buyerCapital, silk, 2);
+		buyer.gold = 100;
+		var goods = new TradeOffer { resources = { wine } };
+		var payment = new TradeOffer { gold = 70, resources = { silk } };
+		Assert.True(Trade.ValidDraft(gameData, buyer, payment, seller, goods));
+		GiveSources(buyerCapital, wine, 1, skip: 2);
+		Assert.Contains(silk, Trade.ResourcesFor(gameData, buyer, seller));
+		Assert.DoesNotContain(wine, Trade.ResourcesFor(gameData, seller, buyer));
+		var before = (buyer.gold, seller.gold, buyer.playerRelationships[seller.id].multiTurnDeals.Count,
+			seller.playerRelationships[buyer.id].multiTurnDeals.Count);
+		buyer.ExecuteDeal(gameData, seller, goods, payment);
+		Assert.Equal(before, (buyer.gold, seller.gold, buyer.playerRelationships[seller.id].multiTurnDeals.Count,
+			seller.playerRelationships[buyer.id].multiTurnDeals.Count));
+		Assert.False(Has(sellerCapital, silk));
+	}
+
+	[Fact]
 	public void AskedWhatItWantsTheAIAsksForEnough() {
 		// Isolate the resource counteroffer. An equally priced starting tech
 		// would otherwise be considered first and cover the entire price.
@@ -460,12 +479,18 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 				Assert.Equal(2, supplies.Count);
 				Assert.All(supplies, d => Assert.Equal(Trade.DealDuration(gameData), d.TurnsRemaining(gameData.turn)));
 			}
-			// A second wine for cash, on the same turn as the barter's new term.
-			GiveSources(sellerCapital, wine, 2);
-			buyer.ExecuteDeal(gameData, seller, new TradeOffer { resources = { wine } }, new TradeOffer { gold = 100 });
+			// A separate luxury for cash on the same turn as the barter's
+			// new term. The buyer already receives wine under that barter.
+			var extra = gameData.Resources.First(r => r.Category == ResourceCategory.LUXURY
+				&& r.Prerequisite == null && r != wine && r != silk);
+			GiveSources(sellerCapital, extra, 2, skip: 2);
+			buyer.ExecuteDeal(gameData, seller, new TradeOffer { resources = { extra } }, new TradeOffer { gold = 100 });
+			Assert.True(Has(buyerCapital, extra));
 			gameData.turn += Trade.DealDuration(gameData);
 			Trade.ExpireDeals(gameData);
-			Assert.Equal(wine.Key, Assert.Single(EngineStorage.messagesToUI.OfType<MsgDealsEnded>().Single().deals).resourcePerTurn);
+			Assert.Equal(extra.Key, Assert.Single(EngineStorage.messagesToUI.OfType<MsgDealsEnded>().Single().deals).resourcePerTurn);
+			Assert.True(Has(buyerCapital, wine));
+			Assert.False(Has(buyerCapital, extra));
 			Assert.Equal(2, buyer.playerRelationships[seller.id].multiTurnDeals.Count(d => d.supplyId != 0));
 		} finally {
 			C7Settings.SetBool(C7Settings.Orders.SectionName, C7Settings.Orders.RenegotiateDeals, true);

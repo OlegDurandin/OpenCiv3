@@ -335,10 +335,10 @@ public static class CityTileAssignmentAI {
 			resident.citizenType = job;
 		}
 
-		bool TryFarm(CityResident worker, CitizenType secondJob = null) {
+		bool TryFarm(CityResident worker, CitizenType secondJob = null, CitizenType thirdJob = null) {
 			var job = worker.citizenType;
-			bool losingTaxes = job.Taxes > 0 || secondJob?.Taxes > 0;
-			bool losingScience = job.Research > 0 || secondJob?.Research > 0;
+			bool losingTaxes = job.Taxes > 0 || secondJob?.Taxes > 0 || thirdJob?.Taxes > 0;
+			bool losingScience = job.Research > 0 || secondJob?.Research > 0 || thirdJob?.Research > 0;
 			foreach (var field in fields) {
 				if (secondJob != null && field.Food < missing) break;
 				if (field.Tile.personWorkingTile != null) continue;
@@ -375,6 +375,23 @@ public static class CityTileAssignmentAI {
 					return true;
 				}
 				other.citizenType = previous;
+			}
+			// A local entertainer may be the only resident who can farm
+			// without adding homeland unrest. Cover both their previous
+			// job and the extra laborer before checking the final mood.
+			var helpers = workers.Where(r => r.tileWorked == Tile.NONE && r.citizenType.Luxuries < entertainer.Luxuries).ToList();
+			foreach (var farmer in workers.Where(r => r.tileWorked == Tile.NONE && r.citizenType.Luxuries > 0)) {
+				var pair = helpers.Where(r => r != farmer).Take(2).ToList();
+				if (pair.Count < 2) continue;
+				var first = pair[0].citizenType;
+				var second = pair[1].citizenType;
+				pair[0].citizenType = pair[1].citizenType = entertainer;
+				if (TryFarm(farmer, first, second)) {
+					game.scenarioTrace?.Invoke(player, "harvest-trio");
+					return true;
+				}
+				pair[0].citizenType = first;
+				pair[1].citizenType = second;
 			}
 		}
 

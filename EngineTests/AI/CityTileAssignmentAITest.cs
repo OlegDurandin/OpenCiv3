@@ -458,6 +458,56 @@ public class CityTileAssignmentAITest : MapBase {
 		Assert.Equal(saved ? 4 : 3, city.residents.Count);
 	}
 
+	[Theory]
+	[InlineData(false, false, true)]
+	[InlineData(true, false, false)]
+	[InlineData(false, true, false)]
+	public void TwoForeignSpecialistsCanReplaceALocalEntertainerOnTheFarm(bool researching, bool upkeep, bool saved) {
+		var (game, city, tiles) = MakeCity();
+		var owner = city.owner;
+		owner.isHuman = false;
+		owner.luxuryRate = owner.scienceRate = 0;
+		owner.gold = 0;
+		owner.taxRate = 10;
+		game.turn = 10;
+		city.lastConquestTurn = 8;
+		if (researching) {
+			var tech = new Tech { id = ID.FromString("tech-1"), Cost = 10 };
+			game.techs.Add(tech);
+			owner.SetCurrentlyResearchedTech(tech.id);
+		}
+		if (upkeep)
+			city.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = 4 }, game));
+		game.gameDifficulty.NumberOfCitizensBornContent = 1;
+		owner.id = ID.FromString("player-1");
+		var home = new Player { id = ID.FromString("player-2"), civilization = new Civilization("Other") };
+		game.players.Add(home);
+		owner.EnsureRelationshipExists(home);
+		owner.playerRelationships[home.id].multiTurnDeals.Clear();
+		entertainer.Luxuries = 1;
+		for (int i = 0; i < 2; ++i) {
+			tiles[i].overlayTerrainType.baseFoodProduction = 2;
+			AddWorker(city, tiles[i]);
+		}
+		var local = AddWorker(city);
+		local.citizenType = entertainer;
+		var specialist = upkeep ? new CitizenType { Taxes = 3 } : new CitizenType { Research = 3 };
+		foreach (var visitor in new[] { AddWorker(city), AddWorker(city) }) {
+			visitor.citizenType = specialist;
+			visitor.nationality = home.civilization;
+		}
+		tiles[2].overlayTerrainType.baseFoodProduction = 4;
+		Assert.Equal(-4, city.FoodGrowthPerTurn());
+		Assert.Equal(saved, CityTileAssignmentAI.RescueHarvest(city, game));
+		Assert.Same(saved ? local : null, tiles[2].personWorkingTile);
+		Assert.Same(saved ? laborer : entertainer, local.citizenType);
+		Assert.Equal(saved ? 2 : 1, city.residents.Count(r => r.citizenType == entertainer));
+		Assert.Equal(saved ? 0 : 2, city.residents.Count(r => r.citizenType == specialist));
+		Assert.Equal(saved ? 0 : -4, city.FoodGrowthPerTurn());
+		Assert.Equal((10, 0, 0), (owner.taxRate, owner.luxuryRate, owner.scienceRate));
+		Assert.NotEqual(City.Mood.Unhappy, city.RecalculateCitizenMoods(game));
+	}
+
 	[Fact]
 	public void EmergencyHarvestPreservesLastSourceOfActiveResearch() {
 		var (game, city, tiles) = MakeCity();

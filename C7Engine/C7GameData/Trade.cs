@@ -68,6 +68,11 @@ public static partial class Trade {
 		if (offer.resources.Count > 0 && (offer.resources.Any(r => string.IsNullOrEmpty(r?.Key))
 				|| offer.resources.Select(r => r.Key).Distinct().Count() != offer.resources.Count
 				|| Treaties.Embargoed(giver, receiver))) return false;
+		// A quote can outlive the road, the seller's surplus or the buyer's
+		// shortage. Recheck at execution too, before taking any payment.
+		// Wartime routes can reopen as part of signing a peace treaty.
+		if (offer.resources.Count > 0 && !offer.partOfPeaceTreaty
+				&& !offer.resources.All(ResourcesFor(game, giver, receiver).Remove)) return false;
 		if (offer.techs.Count > 0 && (!offer.techs.All(t => t != null && game.GetTech(t.id) == t
 				&& CanTransferTech(giver, receiver, t))
 				|| offer.techs.Select(t => t.id).Distinct().Count() != offer.techs.Count)) return false;

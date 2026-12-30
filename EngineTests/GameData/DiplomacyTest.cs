@@ -197,7 +197,10 @@ public class DiplomacyTest {
 				new Resource { Key = "Silks", Category = ResourceCategory.LUXURY }
 			]
 		};
-		us.ExecuteDeal(gameData, them, supplies, new TradeOffer());
+		// This fixture has no cities or trade routes. Seed an existing
+		// contract to isolate its effect on attitude from offer validation.
+		Trade.Give(gameData, them, us, supplies, supplyId: 1);
+		Attitude.OnDeal(gameData, us, them, supplies, new());
 		Assert.Equal(-5, Points(us, them));
 		Assert.Equal(-5, Points(them, us));
 		Assert.Equal(0, Relationship(us, them).giftGold);

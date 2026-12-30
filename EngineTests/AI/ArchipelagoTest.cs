@@ -15,6 +15,61 @@ using CityEvent = C7GameData.GameData.CityEvent;
 namespace EngineTests.AI;
 
 public class ArchipelagoTest(ITestOutputHelper output) {
+	// Upper bound for the last harvest, using only free fields and this
+	// town's own workers. Maximize trade for each worker count and yield,
+	// then give all remaining specialists the best entertainment job.
+	private static int MinimumLuxuryIncrease(City city, C7GameData.GameData game, int requiredFood) {
+		var owner = city.owner;
+		var entertainer = owner.GetKnownSpecialists(game).MaxBy(t => t.Luxuries);
+		var laborer = game.citizenTypes.First(t => t.IsDefaultCitizen);
+		var workers = city.residents.Where(r => !r.isResisting)
+			.OrderBy(r => game.players.Any(p => p.civilization == r.nationality && p != owner
+				&& !p.defeated && !p.isBarbarians && PlayerRelationship.AtWar(owner, p))).ToList();
+		var plans = new Dictionary<(int count, int food), (int trade, List<Tile> fields)> { [(0, 0)] = (0, []) };
+		foreach (var field in city.GetWorkableTiles().Where(t => t.personWorkingTile == null || t.personWorkingTile.city == city)) {
+			int food = field.FoodYield(city).yield, trade = field.CommerceYield(city).yield;
+			foreach (var (key, plan) in plans.ToArray()) {
+				if (key.count >= workers.Count) continue;
+				var next = (key.count + 1, Math.Min(requiredFood, key.food + food));
+				if (!plans.TryGetValue(next, out var best) || plan.trade + trade > best.trade)
+					plans[next] = (plan.trade + trade, [.. plan.fields, field]);
+			}
+		}
+
+		var original = workers.Select(r => (r, r.citizenType, r.tileWorked, r.mood, r.hasImportedMood)).ToList();
+		var rates = (owner.luxuryRate, owner.scienceRate, owner.taxRate);
+		void ClearFields() {
+			foreach (var r in workers)
+				if (r.tileWorked != Tile.NONE) r.tileWorked.personWorkingTile = null;
+		}
+		try {
+			for (int extra = 0; rates.luxuryRate + extra <= 10; ++extra) {
+				owner.luxuryRate = rates.luxuryRate + extra;
+				owner.scienceRate = Math.Max(0, rates.scienceRate - extra);
+				owner.taxRate = 10 - owner.luxuryRate - owner.scienceRate;
+				foreach (var (key, plan) in plans) {
+					if (key.food < requiredFood || (entertainer == null && key.count < workers.Count)) continue;
+					ClearFields();
+					for (int i = 0; i < workers.Count; ++i) {
+						var r = workers[i];
+						r.citizenType = i < key.count ? laborer : entertainer;
+						r.tileWorked = i < key.count ? plan.fields[i] : Tile.NONE;
+						if (r.tileWorked != Tile.NONE) r.tileWorked.personWorkingTile = r;
+					}
+					if (city.RecalculateCitizenMoods(game) != City.Mood.Unhappy) return extra;
+				}
+			}
+			return -1;
+		} finally {
+			ClearFields();
+			(owner.luxuryRate, owner.scienceRate, owner.taxRate) = rates;
+			foreach (var (r, job, tile, mood, imported) in original) {
+				(r.citizenType, r.tileWorked, r.mood, r.hasImportedMood) = (job, tile, mood, imported);
+				if (tile != Tile.NONE) tile.personWorkingTile = r;
+			}
+		}
+	}
+
 	private static C7GameData.GameData CreateGame(int seed, WorldCharacteristics.Landform landform) {
 		var mode = GameMode.Load(PathUtils.GameModesDir, new GameMode.Config("civ3"));
 		var save = mode.GetSave();
@@ -124,6 +179,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 						if (balance + fields.Take(active).Sum() < 0) shortOfLand++;
 						else if (balance + fields.Take(workers).Sum() < 0) specialistsNeeded++;
 						else spareFields++;
+						if (traceOccupation && balance + fields.Take(active).Sum() >= 0)
+							output.WriteLine($"Harvest options {game.turn} {city.name} extra={MinimumLuxuryIncrease(city, game, -balance)} rate={city.owner.luxuryRate} tax={city.owner.taxRate} net={city.owner.CalculateGoldPerTurn()}");
 						if (traceOccupation)
 							output.WriteLine($"Occupation {game.turn} {city.name} age={age} lastReturn={sinceReturn} "
 								+ $"food={city.foodStored} net={city.FoodGrowthPerTurn()} pop={city.residents.Count} "
@@ -142,7 +199,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int scienceTurns = 0, noScience = 0;
 		int adoptionCuts = 0, emergencyCuts = 0;
 		int sharedHarvests = 0, heldGrowth = 0;
-		int anarchyLosses = 0, rescued = 0, paired = 0, sharedRescues = 0;
+		int anarchyLosses = 0, rescued = 0, paired = 0, trios = 0, sharedRescues = 0;
 		int fundedHarvests = 0, divertedScience = 0, emergencySales = 0;
 		int repairs = 0, recoveryFarms = 0;
 		int transitions = 0, restored = 0, restoredLosses = 0;
@@ -182,6 +239,9 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				fieldRelief++;
 			} else if (entry == "harvest-pair") {
 				paired++;
+			} else if (entry == "harvest-trio") {
+				trios++;
+				if (traceOccupation) output.WriteLine($"Three specialists {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-shared") {
 				sharedRescues++;
 			} else if (entry == "recovery-farm") {
@@ -621,7 +681,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		output.WriteLine($"Post-conquest losses by food ceiling: {shortOfLand} insufficient land, "
 			+ $"{specialistsNeeded} need more workers, {spareFields} possible with current workers. Reserve assignments: {occupationReserves}");
 		output.WriteLine($"Harvest: {anarchyLosses} losses during anarchy, {rescued} deficits covered just before settlement, "
-			+ $"{paired} by paired assignments, {sharedRescues} on released fields (overlapping groups)");
+			+ $"{paired} by paired assignments, {trios} by three specialists, {sharedRescues} on released fields (overlapping groups)");
 		output.WriteLine($"Emergency budgets: {emergencySales} sales, {fundedHarvests} harvests funded, {divertedScience} using one research step");
 		output.WriteLine($"Metropolises: {metroTurns} city turns, {metroHunger} food deficits, {metroRisk} without reserves");
 		output.WriteLine($"Shortages: {atRisk} without reserves, {insufficientTiles} without enough farmland, "

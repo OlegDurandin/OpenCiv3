@@ -183,8 +183,7 @@ public static class Tribute {
 	private static bool Available(GameData game, Player demander, Player victim, TradeOffer demand) =>
 		!demand.IsEmpty() && Treaties.CanThreatenWar(game, demander, victim)
 		&& Trade.CanSettleGold(demander, new(), victim, demand)
-		&& Trade.ValidDraft(game, victim, demand, demander, new())
-		&& (demand.resources.Count == 0 || demand.resources.All(Trade.ResourcesFor(game, victim, demander).Remove));
+		&& Trade.ValidDraft(game, victim, demand, demander, new());
 
 	// Conquests 0x440f10 uses a strict inequality. A furious leader
 	// refuses even a small demand. Only the debtor's credit is spent.
