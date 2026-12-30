@@ -23,8 +23,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		var entertainer = owner.GetKnownSpecialists(game).MaxBy(t => t.Luxuries);
 		var laborer = game.citizenTypes.First(t => t.IsDefaultCitizen);
 		var workers = city.residents.Where(r => !r.isResisting)
-			.OrderBy(r => game.players.Any(p => p.civilization == r.nationality && p != owner
-				&& !p.defeated && !p.isBarbarians && PlayerRelationship.AtWar(owner, p))).ToList();
+			.OrderBy(r => Resistance.AtWarWithHome(r, owner, game)).ToList();
 		var plans = new Dictionary<(int count, int food), (int trade, List<Tile> fields)> { [(0, 0)] = (0, []) };
 		foreach (var field in city.GetWorkableTiles().Where(t => t.personWorkingTile == null || t.personWorkingTile.city == city)) {
 			int food = field.FoodYield(city).yield, trade = field.CommerceYield(city).yield;
@@ -147,6 +146,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int conquests = 0, recentLosses = 0, firstHarvest = 0, resisting = 0, onReturn = 0, afterReturn = 0;
 		int shortOfLand = 0, specialistsNeeded = 0, spareFields = 0, occupationReserves = 0;
 		bool traceOccupation = Environment.GetEnvironmentVariable("OC3_TRACE_OCCUPATION") == "1";
+		bool traceHunger = Environment.GetEnvironmentVariable("OC3_TRACE_HUNGER") == "1";
 		var planned = new List<(City city, Player owner, int turn, int food)>();
 		int stockpiles = 0, delivered = 0;
 		game.cityEconomyTrace = (city, action) => {
@@ -165,8 +165,9 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 					if (city.owner.cities.Count <= 3) smallEmpireLosses++;
 					int age = city.lastConquestTurn is int taken ? game.turn - taken : -1;
 					int sinceReturn = quelled.TryGetValue(city, out int turnQuelled) ? game.turn - turnQuelled : -1;
-					if (age is >= 1 and <= 10) {
-						recentLosses++;
+					bool recent = age is >= 1 and <= 10;
+					bool trace = traceHunger || (recent && traceOccupation);
+					if (recent || trace) {
 						// At Starvation the harvest has already been added. Replace
 						// only the worked yields, holding the center and stores fixed.
 						// These are upper bounds without any mood or budget constraints.
@@ -176,18 +177,25 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 						int active = city.residents.Count - city.ResisterCount();
 						int balance = city.foodStored - city.residents.Where(r => r.tileWorked != Tile.NONE)
 							.Sum(r => r.tileWorked.FoodYield(city).yield);
-						if (balance + fields.Take(active).Sum() < 0) shortOfLand++;
-						else if (balance + fields.Take(workers).Sum() < 0) specialistsNeeded++;
-						else spareFields++;
-						if (traceOccupation && balance + fields.Take(active).Sum() >= 0)
-							output.WriteLine($"Harvest options {game.turn} {city.name} extra={MinimumLuxuryIncrease(city, game, -balance)} rate={city.owner.luxuryRate} tax={city.owner.taxRate} net={city.owner.CalculateGoldPerTurn()}");
-						if (traceOccupation)
-							output.WriteLine($"Occupation {game.turn} {city.name} age={age} lastReturn={sinceReturn} "
+						int ceiling = balance + fields.Take(active).Sum();
+						int current = balance + fields.Take(workers).Sum();
+						if (recent) {
+							recentLosses++;
+							if (ceiling < 0) shortOfLand++;
+							else if (current < 0) specialistsNeeded++;
+							else spareFields++;
+						}
+						if (trace && ceiling >= 0)
+							output.WriteLine($"Harvest options {game.turn} {city.name} extra={MinimumLuxuryIncrease(city, game, -balance)} rate={city.owner.luxuryRate} tax={city.owner.taxRate} net={city.owner.CalculateGoldPerTurn()} gold={city.owner.gold}");
+						if (trace)
+							output.WriteLine($"{(recent ? "Occupation" : "Hunger")} {game.turn} {city.name} age={age} lastReturn={sinceReturn} "
 								+ $"food={city.foodStored} net={city.FoodGrowthPerTurn()} pop={city.residents.Count} "
 								+ $"active={active} workers={workers} lux={city.residents.Count(r => r.citizenType.Luxuries > 0)} "
 								+ $"fields={string.Join(',', fields)} guards={Resistance.QuellingUnits(city)} "
 								+ $"police={city.MilitaryPoliceCount()} rate={city.owner.luxuryRate} riot={city.isInCivilDisorder} "
-								+ $"home={Resistance.HomeCountryUnhappiness(city, game)} trade={city.UsefulTileCommerce()}");
+								+ $"home={Resistance.HomeCountryUnhappiness(city, game)} trade={city.UsefulTileCommerce()} "
+								+ $"ceiling={ceiling} current={current} government={city.owner.government.name} "
+								+ $"besieged={CityTileAssignmentAI.FieldsOccupied(city)}");
 					}
 					if (age == 1) firstHarvest++;
 					if (city.ResisterCount() > 0) resisting++;
@@ -199,7 +207,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		int scienceTurns = 0, noScience = 0;
 		int adoptionCuts = 0, emergencyCuts = 0;
 		int sharedHarvests = 0, heldGrowth = 0;
-		int anarchyLosses = 0, rescued = 0, paired = 0, trios = 0, sharedRescues = 0;
+		int anarchyLosses = 0, rescued = 0, paired = 0, trios = 0, sharedRescues = 0, sharedJobs = 0;
 		int fundedHarvests = 0, divertedScience = 0, emergencySales = 0;
 		int repairs = 0, recoveryFarms = 0;
 		int transitions = 0, restored = 0, restoredLosses = 0;
@@ -230,6 +238,11 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				emergencyCuts++;
 			} else if (entry == "harvest-rescue") {
 				rescued++;
+			} else if (entry == "harvest-jobs") {
+				sharedJobs++;
+				if (traceHunger) output.WriteLine($"Shared farm {game.turn} {owner.civilization.name}");
+			} else if (entry == "harvest-rotation" && traceHunger) {
+				output.WriteLine($"Local farm {game.turn} {owner.civilization.name}");
 			} else if (entry.StartsWith("evacuation-board/")) {
 				returning.Add(entry["evacuation-board/".Length..]);
 				evacuations++;
@@ -681,7 +694,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 		output.WriteLine($"Post-conquest losses by food ceiling: {shortOfLand} insufficient land, "
 			+ $"{specialistsNeeded} need more workers, {spareFields} possible with current workers. Reserve assignments: {occupationReserves}");
 		output.WriteLine($"Harvest: {anarchyLosses} losses during anarchy, {rescued} deficits covered just before settlement, "
-			+ $"{paired} by paired assignments, {trios} by three specialists, {sharedRescues} on released fields (overlapping groups)");
+			+ $"{paired} by paired assignments, {trios} by three specialists, {sharedRescues} on released fields, "
+			+ $"{sharedJobs} by swapping jobs between towns (overlapping groups)");
 		output.WriteLine($"Emergency budgets: {emergencySales} sales, {fundedHarvests} harvests funded, {divertedScience} using one research step");
 		output.WriteLine($"Metropolises: {metroTurns} city turns, {metroHunger} food deficits, {metroRisk} without reserves");
 		output.WriteLine($"Shortages: {atRisk} without reserves, {insufficientTiles} without enough farmland, "

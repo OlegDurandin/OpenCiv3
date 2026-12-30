@@ -219,7 +219,54 @@ public static class CityTileAssignmentAI {
 			|| TryImproveHarvest(city, game, HarvestPolicy.Borrow)
 			|| ((player.government.transitionType || city.RecentlyConquered(game) || FieldsOccupied(city))
 				&& TryFreeSharedField(city, game, missing))
+			|| TryShareSurplus(city, game, missing)
 			|| (city.RecentlyConquered(game) && TryFundHarvest(city, game, missing));
+	}
+
+	// A town boxed in by other cities can have only specialists. When
+	// it has no fields to trade, exchange jobs instead of fields.
+	// The neighbour must be able to feed itself without drawing on stores.
+	private static bool TryShareSurplus(City city, GameData game, int missing) {
+		if (city.residents.Any(r => r.tileWorked != Tile.NONE)) return false;
+		var fields = city.GetWorkableTiles();
+		if (fields.Any(t => t.personWorkingTile == null && t.FoodYield(city).yield > 0)) return false;
+		var player = city.owner;
+		var known = player.GetKnownSpecialists(game);
+		var specialists = city.residents.Where(r => !r.isResisting && known.Contains(r.citizenType)).ToList();
+		if (specialists.Count == 0) return false;
+		var budget = player.AggregateFlows();
+		foreach (var field in fields) {
+			var farmer = field.personWorkingTile;
+			var donor = farmer?.city;
+			if (donor == null || donor == city || donor.owner != player || !farmer.IsLaborer
+					|| donor.Governor != GovernorFocus.Manual || donor.isInCivilDisorder
+					|| donor.ResisterCount() > 0 || field.FoodYield(city).yield < missing
+					|| donor.FoodGrowthPerTurn() < field.FoodYield(donor).yield) continue;
+			bool finishing = donor.itemBeingProduced is Building or UnitPrototype && donor.TurnsUntilProductionFinished() == 1;
+			foreach (var receiver in specialists) {
+				var mood = (receiver.mood, receiver.hasImportedMood);
+				ExchangeJobs(farmer, receiver);
+				if (city.RecalculateCitizenMoods(game) != City.Mood.Unhappy && donor.RecalculateCitizenMoods(game) != City.Mood.Unhappy
+						&& (!finishing || donor.TurnsUntilProductionFinished() == 1)) {
+					var trial = player.AggregateFlows();
+					if (trial.Netflows() >= Math.Min(0, budget.Netflows()) && (budget.beakers == 0 || trial.beakers > 0)) {
+						game.scenarioTrace?.Invoke(player, "harvest-jobs");
+						return true;
+					}
+				}
+				ExchangeJobs(receiver, farmer);
+				(receiver.mood, receiver.hasImportedMood) = mood;
+				donor.RecalculateCitizenMoods(game);
+			}
+		}
+		return false;
+	}
+
+	// Only assignments move. Each citizen stays in their own city.
+	private static void ExchangeJobs(CityResident farmer, CityResident specialist) {
+		(farmer.citizenType, specialist.citizenType) = (specialist.citizenType, farmer.citizenType);
+		Work(specialist, farmer.tileWorked);
+		farmer.tileWorked = Tile.NONE;
 	}
 
 	// Quelling happens after the sliders were set. Even a scientist or
@@ -335,12 +382,12 @@ public static class CityTileAssignmentAI {
 			resident.citizenType = job;
 		}
 
-		bool TryFarm(CityResident worker, CitizenType secondJob = null, CitizenType thirdJob = null) {
+		bool TryFarm(CityResident worker, CitizenType secondJob = null, CitizenType thirdJob = null, bool allowPartial = false) {
 			var job = worker.citizenType;
 			bool losingTaxes = job.Taxes > 0 || secondJob?.Taxes > 0 || thirdJob?.Taxes > 0;
 			bool losingScience = job.Research > 0 || secondJob?.Research > 0 || thirdJob?.Research > 0;
 			foreach (var field in fields) {
-				if (secondJob != null && field.Food < missing) break;
+				if (!allowPartial && field.Food < missing) break;
 				if (field.Tile.personWorkingTile != null) continue;
 				worker.citizenType = laborer;
 				Work(worker, field.Tile);
@@ -360,7 +407,7 @@ public static class CityTileAssignmentAI {
 		}
 
 		foreach (var worker in workers)
-			if (TryFarm(worker)) return true;
+			if (TryFarm(worker, allowPartial: true)) return true;
 
 		// Try a pair only if simpler assignments failed. In a newly taken town
 		// a second specialist can keep order as the last farmer returns.
@@ -392,6 +439,23 @@ public static class CityTileAssignmentAI {
 				}
 				pair[0].citizenType = first;
 				pair[1].citizenType = second;
+			}
+		}
+
+		// War with a resident's homeland can outlast the occupation. Swap
+		// an existing job with a local specialist to make room for one
+		// more farmer without paying for a second entertainer.
+		if (workers.Count - changes.Count >= 2 && city.residents.FirstOrDefault(r => r.IsLaborer
+				&& r.tileWorked != Tile.NONE && !workers.Contains(r) && Resistance.AtWarWithHome(r, player, game)) is { } farmerAtWar) {
+			foreach (var local in workers.Where(r => r.tileWorked == Tile.NONE && !Resistance.AtWarWithHome(r, player, game))) {
+				var mood = (local.mood, local.hasImportedMood);
+				ExchangeJobs(farmerAtWar, local);
+				if (workers.Any(r => r.tileWorked == Tile.NONE && TryFarm(r))) {
+					game.scenarioTrace?.Invoke(player, "harvest-rotation");
+					return true;
+				}
+				ExchangeJobs(local, farmerAtWar);
+				(local.mood, local.hasImportedMood) = mood;
 			}
 		}
 

@@ -508,6 +508,53 @@ public class CityTileAssignmentAITest : MapBase {
 		Assert.NotEqual(City.Mood.Unhappy, city.RecalculateCitizenMoods(game));
 	}
 
+	[Theory]
+	[InlineData(false, false, true)]
+	[InlineData(true, false, false)]
+	[InlineData(false, true, false)]
+	public void AFormerOccupantCanKeepTheSpecialistJobWhileALocalFarms(bool debt, bool resisting, bool saved) {
+		var (game, city, tiles) = MakeCity();
+		var owner = city.owner;
+		owner.isHuman = false;
+		owner.luxuryRate = owner.scienceRate = owner.gold = 0;
+		owner.taxRate = 10;
+		game.turn = 30;
+		city.lastConquestTurn = 10;
+		game.gameDifficulty.NumberOfCitizensBornContent = 2;
+		owner.id = ID.FromString("player-1");
+		var home = new Player { id = ID.FromString("player-2"), civilization = new Civilization("Other") };
+		game.players.Add(home);
+		owner.EnsureRelationshipExists(home);
+		owner.playerRelationships[home.id].multiTurnDeals.Clear();
+		entertainer.Luxuries = 1;
+		foreach (var tile in tiles.Take(3)) tile.overlayTerrainType.baseFoodProduction = 2;
+		var foreign = AddWorker(city, tiles[0]);
+		foreign.nationality = home.civilization;
+		AddWorker(city, tiles[1]);
+		var artist = AddWorker(city);
+		artist.citizenType = entertainer;
+		var collector = AddWorker(city);
+		var taxes = new CitizenType { Taxes = 3 };
+		collector.citizenType = taxes;
+		if (resisting) {
+			Resistance.StartResisting(collector);
+			AddWorker(city).citizenType = entertainer;
+			game.gameDifficulty.NumberOfCitizensBornContent = 1;
+		}
+		if (debt)
+			city.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = 3 }, game));
+		Assert.Equal(1, Resistance.HomeCountryUnhappiness(city, game));
+		Assert.Equal(-2, city.FoodGrowthPerTurn());
+		Assert.Equal(saved, CityTileAssignmentAI.RescueHarvest(city, game));
+		Assert.Equal(saved ? 0 : -2, city.FoodGrowthPerTurn());
+		Assert.Same(saved ? artist : foreign, tiles[0].personWorkingTile);
+		Assert.Same(saved ? collector : null, tiles[2].personWorkingTile);
+		Assert.Equal(resisting, collector.isResisting);
+		Assert.Same(home.civilization, foreign.nationality);
+		Assert.Same(saved ? entertainer : laborer, foreign.citizenType);
+		Assert.Equal(saved ? 0 : 1, Resistance.HomeCountryUnhappiness(city, game));
+	}
+
 	[Fact]
 	public void EmergencyHarvestPreservesLastSourceOfActiveResearch() {
 		var (game, city, tiles) = MakeCity();
@@ -783,6 +830,63 @@ public class CityTileAssignmentAITest : MapBase {
 		Assert.Equal(stores, neighbor.foodStored);
 		Assert.Equal(saved ? 0 : -1, city.FoodGrowthPerTurn());
 		Assert.Equal(donorSize + (saved ? 2 : 1), tiles.Count(t => t.personWorkingTile != null));
+	}
+
+	[Theory]
+	[InlineData(2, 1, false, true)]
+	[InlineData(1, 1, false, false)]
+	[InlineData(2, 2, false, false)]
+	[InlineData(2, 1, true, false)]
+	[InlineData(2, 1, false, false, 0)]
+	[InlineData(2, 1, false, false, 4, true)]
+	public void EnclosedTownExchangesJobsOnlyForAFullSurplusHarvest(int food, int donorSize, bool human, bool saved,
+			int content = 4, bool finishing = false) {
+		var (game, city, tiles) = MakeCity();
+		var owner = city.owner;
+		owner.isHuman = human;
+		game.gameDifficulty.NumberOfCitizensBornContent = content;
+		var neighbor = new City(tiles[1], owner, "Neighbor", ID.FromString("city-2"));
+		neighbor.location.cityAtTile = neighbor;
+		owner.cities.Add(neighbor);
+		var common = city.GetWorkableTiles().Intersect(neighbor.GetWorkableTiles()).ToList();
+		var field = common[0];
+		field.overlayTerrainType.baseFoodProduction = food;
+		var farmer = AddWorker(neighbor, field);
+		if (donorSize == 2) AddWorker(neighbor, common[1]);
+		if (finishing) {
+			game.gameDifficulty.AiCostFactor = game.gameDifficulty.HumanCostFactor;
+			field.overlayTerrainType.baseShieldProduction = 3;
+			neighbor.SetItemBeingProduced(new UnitPrototype { shieldCost = 3 });
+			Assert.Equal(3, owner.ShieldCost(neighbor.itemBeingProduced));
+			Assert.Equal(1, neighbor.TurnsUntilProductionFinished());
+		}
+		neighbor.foodStored = 10;
+		var scientist = new CitizenType { Research = 3 };
+		game.citizenTypes.Add(scientist);
+		var local = AddWorker(city);
+		local.citizenType = scientist;
+		local.hasImportedMood = true;
+		AddWorker(city).citizenType = scientist;
+		Assert.Equal(-2, city.FoodGrowthPerTurn());
+		int before = neighbor.FoodGrowthPerTurn();
+		int science = owner.AggregateFlows().beakers;
+		Assert.Equal(saved, CityTileAssignmentAI.RescueHarvest(city, game));
+		Assert.Same(saved ? local : farmer, field.personWorkingTile);
+		Assert.Same(saved ? field : Tile.NONE, local.tileWorked);
+		Assert.Same(saved ? Tile.NONE : field, farmer.tileWorked);
+		Assert.Same(saved ? laborer : scientist, local.citizenType);
+		Assert.Same(saved ? scientist : laborer, farmer.citizenType);
+		Assert.Equal(!saved, local.hasImportedMood);
+		Assert.Equal(science, owner.AggregateFlows().beakers);
+		Assert.Equal(before - (saved ? food : 0), neighbor.FoodGrowthPerTurn());
+		Assert.Equal(10, neighbor.foodStored);
+		Assert.Equal(saved ? 0 : -2, city.FoodGrowthPerTurn());
+		if (saved) {
+			city.HandleCityGrowth(game);
+			neighbor.HandleCityGrowth(game);
+			Assert.Equal(2, city.residents.Count);
+			Assert.Equal(10, neighbor.foodStored);
+		}
 	}
 
 	[Theory]
