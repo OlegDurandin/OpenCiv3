@@ -220,7 +220,78 @@ public static class CityTileAssignmentAI {
 			|| ((player.government.transitionType || city.RecentlyConquered(game) || FieldsOccupied(city))
 				&& TryFreeSharedField(city, game, missing))
 			|| TryShareSurplus(city, game, missing)
-			|| (city.RecentlyConquered(game) && TryFundHarvest(city, game, missing));
+			|| (city.RecentlyConquered(game) && TryFundHarvest(city, game, missing))
+			|| TryReplanHarvest(city, game, missing);
+	}
+
+	// A single move may either leave a food deficit or cost the commerce
+	// that keeps order. For each workforce size and useful food total, keep
+	// the most trade, breaking ties on shields. Only use this town's fields.
+	private static bool TryReplanHarvest(City city, GameData game, int missing) {
+		var player = city.owner;
+		var residents = city.residents.Where(r => !r.isResisting)
+			.OrderBy(r => Resistance.AtWarWithHome(r, player, game)).ToList();
+		var fields = city.GetWorkableTiles().Where(t => t.personWorkingTile == null || t.personWorkingTile.city == city)
+			.Select(t => Evaluate(t, city)).ToList();
+		int need = missing + residents.Where(r => r.tileWorked != Tile.NONE).Sum(r => r.tileWorked.FoodYield(city).yield);
+		if (fields.Select(f => f.Food).OrderDescending().Take(residents.Count).Sum() < need) return false;
+		var laborer = game.citizenTypes.Find(t => t.IsDefaultCitizen);
+		if (laborer == null) return false;
+		var entertainer = player.GetKnownSpecialists(game).MaxBy(t => t.Luxuries);
+		var plans = new Dictionary<(int count, int food), (int trade, int shields, List<Tile> tiles)> {
+			[(0, 0)] = (0, 0, [])
+		};
+		foreach (var field in fields) {
+			foreach (var (key, plan) in plans.ToArray()) {
+				if (key.count >= residents.Count) continue;
+				var next = (key.count + 1, Math.Min(need, key.food + field.Food));
+				int trade = plan.trade + field.Commerce;
+				int shields = plan.shields + field.Shields;
+				if (!plans.TryGetValue(next, out var best) || (trade, shields).CompareTo((best.trade, best.shields)) > 0)
+					plans[next] = (trade, shields, [.. plan.tiles, field.Tile]);
+			}
+		}
+
+		var before = player.AggregateFlows();
+		// During anarchy the only beakers may come from specialists. Permit
+		// one to farm if ongoing research will still receive beakers.
+		int scienceFloor = before.beakers;
+		if (player.government.transitionType && scienceFloor > 0)
+			scienceFloor = Math.Max(1, scienceFloor - residents.Max(r => r.citizenType.Research));
+		var jobs = residents.Select(r => (r, r.citizenType, r.tileWorked, r.mood, r.hasImportedMood)).ToList();
+		bool accepted = false;
+		void Clear() {
+			foreach (var r in residents)
+				if (r.tileWorked != Tile.NONE) r.tileWorked.personWorkingTile = null;
+		}
+		try {
+			for (int n = Math.Min(fields.Count, residents.Count); n > 0; n--) {
+				if (!plans.TryGetValue((n, need), out var plan) || (n < residents.Count && entertainer == null)) continue;
+				Clear();
+				for (int i = 0; i < residents.Count; i++) {
+					var r = residents[i];
+					r.citizenType = i < n ? laborer : entertainer;
+					if (i < n) Work(r, plan.tiles[i]);
+					else r.tileWorked = Tile.NONE;
+				}
+				if (city.foodStored + city.FoodGrowthPerTurn() < 0 || city.RecalculateCitizenMoods(game) == City.Mood.Unhappy) continue;
+				if (n < residents.Count) AssignSpecialists(game, city, residents, DomesticAI.RoleFor(city));
+				var trial = player.AggregateFlows();
+				if (trial.Netflows() < Math.Min(0, before.Netflows()) || trial.beakers < scienceFloor) continue;
+				accepted = true;
+				game.scenarioTrace?.Invoke(player, "harvest-replan");
+				return true;
+			}
+			return false;
+		} finally {
+			if (!accepted) {
+				Clear();
+				foreach (var (r, job, tile, mood, imported) in jobs) {
+					(r.citizenType, r.tileWorked, r.mood, r.hasImportedMood) = (job, tile, mood, imported);
+					if (tile != Tile.NONE) tile.personWorkingTile = r;
+				}
+			}
+		}
 	}
 
 	// A town boxed in by other cities can have only specialists. When
