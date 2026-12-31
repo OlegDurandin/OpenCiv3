@@ -15,6 +15,28 @@ using CityEvent = C7GameData.GameData.CityEvent;
 namespace EngineTests.AI;
 
 public class ArchipelagoTest(ITestOutputHelper output) {
+	// Optimistic snapshot at the lost harvest. Ignore danger, terrain work
+	// and reservations to separate missing goods from missing road sections.
+	private static string LuxuryRoute(City city, C7GameData.GameData game) {
+		var player = city.owner;
+		var local = city.GetLuxuries(game);
+		var sources = player.cities.Where(c => c.location.continent == city.location.continent
+			&& c.GetLuxuries(game).Keys.Any(r => !local.ContainsKey(r))).Select(c => c.location).ToHashSet();
+		if (sources.Count == 0) return "no-source";
+		PriorityQueue<Tile, int> queue = new();
+		HashSet<Tile> seen = [city.location];
+		queue.Enqueue(city.location, 0);
+		while (queue.TryDequeue(out var tile, out int gaps)) {
+			if (sources.Contains(tile)) return gaps.ToString();
+			foreach (var next in tile.neighbors.Values) {
+				if (!Tile.IsTileValid(next) || !player.tileKnowledge.isTileKnown(next) || !next.IsLand()
+						|| (next.OwningPlayer() is Player owner && owner != player) || !seen.Add(next)) continue;
+				queue.Enqueue(next, gaps + (next.HasCity() || next.IsRoaded() ? 0 : 1));
+			}
+		}
+		return "no-route";
+	}
+
 	// Upper bound for the last harvest, using only free fields and this
 	// town's own workers. Maximize trade for each worker count and yield,
 	// then give all remaining specialists the best entertainment job.
@@ -205,6 +227,11 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 							else if (current < 0) specialistsNeeded++;
 							else spareFields++;
 						}
+						if (trace && recent && ceiling >= 0 && current < 0) {
+							int nearbyWorkers = city.owner.units.Count(u => u.unitType.isWorker && !u.IsLoaded()
+								&& u.location.continent == city.location.continent && u.location.DistanceTo(city.location) <= 6);
+							output.WriteLine($"Luxury route {game.turn} {city.name} gaps={LuxuryRoute(city, game)} nearby={nearbyWorkers}");
+						}
 						if (trace && ceiling >= 0)
 							output.WriteLine($"Harvest options {game.turn} {city.name} extra={MinimumLuxuryIncrease(city, game, -balance)} rate={city.owner.luxuryRate} tax={city.owner.taxRate} net={city.owner.CalculateGoldPerTurn()} gold={city.owner.gold}");
 						if (trace)
@@ -318,6 +345,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				sharedRescues++;
 			} else if (entry == "recovery-farm") {
 				recoveryFarms++;
+			} else if (traceHunger && entry is "advance-road" or "harvest-road" or "advance-road-move" or "harvest-road-move") {
+				output.WriteLine($"{entry} {game.turn} {owner.civilization.name}");
 			} else if (entry == "supply-repair") {
 				repairs++;
 			}

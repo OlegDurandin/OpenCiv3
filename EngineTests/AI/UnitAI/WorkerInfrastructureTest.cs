@@ -846,8 +846,11 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 		}
 	}
 
-	[Fact]
-	public async Task RoadRestoresTheHarvestOnlyWithANewLuxury() {
+	[Theory]
+	[InlineData(1)]
+	[InlineData(2)]
+	[InlineData(3)]
+	public async Task RoadRestoresTheHarvestOnlyWithANewLuxury(int gaps) {
 		player.isHuman = false;
 		player.luxuryRate = 0;
 		player.PersonalDifficulty(game).NumberOfCitizensBornContent = 1;
@@ -865,27 +868,100 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 		strip[3].personWorkingTile = farmer;
 		other.AddCitizen(new CityResident { city = other, nationality = player.civilization,
 			citizenType = player.GetKnownSpecialists(game).MaxBy(t => t.Luxuries) });
-		road.OnComplete(player, strip[1]);
-		road.OnComplete(player, strip[3]);
+		if (gaps < 3) road.OnComplete(player, strip[1]);
+		if (gaps < 2) road.OnComplete(player, strip[3]);
 		var good = game.Resources.First(r => r.Category == ResourceCategory.LUXURY && r.Prerequisite == null);
 		strip[0].Resource = good;
 		var worker = Worker(strip[1]);
 		Assert.Equal(-1, other.FoodGrowthPerTurn());
 		Assert.False(CityTileAssignmentAI.RescueHarvest(other, game));
-		Assert.Null(WorkerAI.RestoreHarvestLink(worker, [other], [strip[2]]));
+		Assert.Null(WorkerAI.RestoreHarvestLink(worker, [other], [strip[1], strip[2], strip[3]]));
 		strip[4].Resource = good;
 		game.InvalidateCachedTradeNetwork();
 		Assert.Null(WorkerAI.RestoreHarvestLink(worker, [other], []));
 		strip[4].Resource = Resource.NONE;
 		game.InvalidateCachedTradeNetwork();
+		for (int left = gaps; left > 1; --left) {
+			var section = WorkerAI.MakeAiData(worker, player);
+			Assert.Same(other, section.harvestTarget);
+			if (left == 3) {
+				// The other crew can work ahead without claiming the same gap.
+				var second = Worker(strip[3]);
+				var parallel = WorkerAI.RestoreHarvestLink(second, [other], [section.destination]);
+				Assert.Same(strip[3], parallel.destination);
+				Assert.Same(other, parallel.harvestTarget);
+			}
+			Assert.Same(strip[4 - left], section.destination);
+			Assert.DoesNotContain(good, other.GetLuxuries(game).Keys);
+			await CompleteJob(worker, section);
+		}
 		var plan = WorkerAI.MakeAiData(worker, player);
-		Assert.Same(strip[2], plan.destination);
+		Assert.Same(strip[gaps == 1 ? 2 : 3], plan.destination);
 		Assert.NotNull(plan.supplyLink);
 		await CompleteJob(worker, plan);
 		Assert.Contains(good, other.GetLuxuries(game).Keys);
 		Assert.True(CityTileAssignmentAI.RescueHarvest(other, game));
 		Assert.Equal(0, other.FoodGrowthPerTurn());
 		Assert.Equal(City.Mood.Happy, other.RecalculateCitizenMoods(game));
+	}
+
+	private MapUnit PrepareFront() {
+		var enemy = game.players.First(p => !p.isHuman && !p.isBarbarians);
+		player.isHuman = false;
+		var target = CityInteractions.BuildCity(strip[4], enemy, "Objective");
+		player.EnsureRelationshipExists(enemy);
+		player.DeclareWarOn(enemy, game.turn);
+		player.campaign = new CampaignPlan(enemy.id, target.id, town.id, game.turn, false, true);
+		strip[1].owningCity = strip[2].owningCity = town;
+		strip[3].owningCity = target;
+		strip[0].Resource = game.Resources.First(r => r.Category == ResourceCategory.LUXURY && r.Prerequisite == null);
+		return Worker(strip[0]);
+	}
+
+	[Fact]
+	public async Task CampaignRoadStopsAtOurBorder() {
+		var worker = PrepareFront();
+		for (int i = 1; i <= 2; ++i) {
+			var section = WorkerAI.PrepareApproach(worker, []);
+			Assert.NotNull(section);
+			Assert.Same(strip[i], section.destination);
+			Assert.Same(strip[4].cityAtTile, section.advanceTarget);
+			await CompleteJob(worker, section);
+		}
+		Assert.Null(WorkerAI.PrepareApproach(worker, []));
+		Assert.False(strip[3].IsRoaded());
+	}
+
+	[Theory]
+	[InlineData("cancel")]
+	[InlineData("hidden")]
+	[InlineData("neutral")]
+	[InlineData("threat")]
+	[InlineData("overseas")]
+	[InlineData("no goods")]
+	[InlineData("human")]
+	public async Task RecheckCampaignBeforeSendingWorker(string change) {
+		var worker = PrepareFront();
+		var plan = WorkerAI.PrepareApproach(worker, []);
+		Assert.NotNull(plan);
+		Assert.Null(WorkerAI.PrepareApproach(worker, [strip[1], strip[2]]));
+		switch (change) {
+			case "cancel": player.campaign = null; break;
+			case "hidden": player.tileKnowledge.knownTiles.Remove(strip[4]); break;
+			case "neutral": strip[1].owningCity = null; break;
+			case "threat":
+				game.SpawnUnit(strip[4].cityAtTile.owner, game.unitPrototypes.First(p => p.name == "Warrior"), strip[3]);
+				player.tileKnowledge.activeTiles.Add(strip[3]);
+				break;
+			case "overseas": player.campaign = player.campaign with { Overseas = true }; break;
+			case "no goods": strip[0].Resource = Resource.NONE; game.InvalidateCachedTradeNetwork(); break;
+			case "human": player.isHuman = true; break;
+		}
+		Assert.Null(WorkerAI.PrepareApproach(worker, []));
+		C7GameData.UnitAI ai = new WorkerAI(plan);
+		Assert.Equal(C7GameData.UnitAI.Result.Done, await ai.PlayTurn(player, worker));
+		Assert.Same(strip[0], worker.location);
+		Assert.Null(worker.WorkerJob);
 	}
 
 	[Fact]
