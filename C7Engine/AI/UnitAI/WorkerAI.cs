@@ -198,6 +198,18 @@ namespace C7Engine {
 				return UnitAI.Result.Error;
 			}
 
+			// A teammate can finish the section before this worker moves.
+			// Keep them together for the next approach assessment.
+			if (approaching && unit.location == data.destination && data.destination.IsRoaded()
+					&& EngineStorage.gameData.turn == crewFinishTurn && FortificationAI.Safe(player, unit.location)) {
+				unit.movementPoints.skipTurn();
+				return UnitAI.Result.InProgress;
+			}
+			if (crewTarget != null && !CrewStillSafe(unit)) {
+				if (unit.WorkerJob == data.workerMove) unit.resetWorkerJob();
+				return UnitAI.Result.Done;
+			}
+
 			// Recheck the crew and food reserve before moving or joining.
 			if (data.harvestHelper && unit.WorkerJob == null && HarvestJob(unit, data.destination) != data.workerMove)
 				return UnitAI.Result.Done;

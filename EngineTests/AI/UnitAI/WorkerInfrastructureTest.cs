@@ -850,7 +850,8 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 	[InlineData(1)]
 	[InlineData(2)]
 	[InlineData(3)]
-	public async Task RoadRestoresTheHarvestOnlyWithANewLuxury(int gaps) {
+	[InlineData(1, true)]
+	public async Task RoadRestoresTheHarvestOnlyWithANewLuxury(int gaps, bool delayedPair = false) {
 		player.isHuman = false;
 		player.luxuryRate = 0;
 		player.PersonalDifficulty(game).NumberOfCitizensBornContent = 1;
@@ -881,6 +882,14 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 		Assert.Null(WorkerAI.RestoreHarvestLink(worker, [other], []));
 		strip[4].Resource = Resource.NONE;
 		game.InvalidateCachedTradeNetwork();
+		if (delayedPair) {
+			game.turn += 2;
+			var helper = Worker(strip[1]);
+			WorkerAI.CoordinateRoads(player, []);
+			Assert.Same(road, Assert.IsType<WorkerAI>(worker.currentAI).PlannedJob);
+			Assert.Same(road, Assert.IsType<WorkerAI>(helper.currentAI).PlannedJob);
+			return;
+		}
 		for (int left = gaps; left > 1; --left) {
 			var section = WorkerAI.MakeAiData(worker, player);
 			Assert.Same(other, section.harvestTarget);
@@ -903,6 +912,132 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 		Assert.True(CityTileAssignmentAI.RescueHarvest(other, game));
 		Assert.Equal(0, other.FoodGrowthPerTurn());
 		Assert.Equal(City.Mood.Happy, other.RecalculateCitizenMoods(game));
+	}
+
+	private City OccupiedRoadGap() {
+		player.isHuman = false;
+		var city = CityInteractions.BuildCity(strip[4], player, "Occupation");
+		city.lastConquestTurn = game.turn;
+		while (city.residents.Count < 6)
+			city.AddCitizen(new CityResident { city = city, nationality = player.civilization,
+				citizenType = game.citizenTypes.First(t => t.IsDefaultCitizen), tileWorked = Tile.NONE });
+		foreach (var resident in city.residents.Take(2))
+			Resistance.StartResisting(resident);
+		var goods = game.Resources.Where(r => r.Category == ResourceCategory.LUXURY && r.Prerequisite == null).Take(2).ToList();
+		strip[0].Resource = goods[0];
+		strip[1].Resource = goods[1];
+		strip[1].owningCity = town;
+		road.OnComplete(player, strip[1]);
+		road.OnComplete(player, strip[3]);
+		RevealStrip();
+		return city;
+	}
+
+	[Fact]
+	public async Task TwoWorkersFinishCaptureLinkWithoutCampaign() {
+		var city = OccupiedRoadGap();
+		var first = Worker(strip[1]);
+		var second = Worker(strip[1]);
+		var third = Worker(strip[1]);
+		Assert.Null(player.campaign);
+		Assert.Empty(city.GetLuxuries(game));
+		WorkerAI.CoordinateRoads(player, []);
+		Assert.Same(road, Assert.IsType<WorkerAI>(first.currentAI).PlannedJob);
+		Assert.Same(road, Assert.IsType<WorkerAI>(second.currentAI).PlannedJob);
+		Assert.Null(third.currentAI);
+		for (int i = 0; i < 3 && !strip[2].IsRoaded(); i++) {
+			foreach (var worker in new[] { first, second }) {
+				worker.OnBeginTurn();
+				await worker.currentAI.PlayTurn(player, worker);
+			}
+			TurnHandling.OnEndTurn(player);
+			game.turn++;
+		}
+		Assert.True(strip[2].IsRoaded());
+		Assert.Equal(2, city.GetLuxuries(game).Count);
+	}
+
+	[Theory]
+	[InlineData("human")]
+	[InlineData("assigned")]
+	[InlineData("stockpile")]
+	[InlineData("duplicate")]
+	[InlineData("urgent")]
+	[InlineData("late")]
+	[InlineData("finished")]
+	[InlineData("threat")]
+	public void CapturePairNeedsTwoAvailableWorkersAndAnEarlierFinish(string reason) {
+		var city = OccupiedRoadGap();
+		var first = Worker(strip[1]);
+		var second = Worker(strip[1]);
+		switch (reason) {
+			case "human": player.isHuman = true; break;
+			case "stockpile": city.foodStored = 20; break;
+			case "duplicate": strip[1].Resource = strip[0].Resource; game.InvalidateCachedTradeNetwork(); break;
+			case "urgent":
+				second.currentAI = new WorkerAI(new WorkerAIData { destination = strip[1], workerMove = irrigation, relieveShortage = true });
+				break;
+			case "late": game.turn++; break;
+			case "finished": road.TurnsToComplete = 1; break;
+			case "threat":
+				var enemy = game.players.First(p => p != player && !p.isBarbarians);
+				player.EnsureRelationshipExists(enemy);
+				player.DeclareWarOn(enemy, game.turn);
+				game.SpawnUnit(enemy, game.unitPrototypes.First(p => p.name == "Warrior"), strip[3]);
+				player.tileKnowledge.activeTiles.Add(strip[3]);
+				break;
+		}
+		var prior = second.currentAI;
+		WorkerAI.CoordinateRoads(player, reason == "assigned" ? [second] : []);
+		Assert.Null(first.currentAI);
+		Assert.Same(prior, second.currentAI);
+	}
+
+	[Fact]
+	public async Task CrewRechecksThreatBeforeMoving() {
+		OccupiedRoadGap();
+		var worker = Worker(strip[1]);
+		Worker(strip[1]);
+		WorkerAI.CoordinateRoads(player, []);
+		Assert.NotNull(worker.currentAI);
+		var enemy = game.players.First(p => p != player && !p.isBarbarians);
+		player.EnsureRelationshipExists(enemy);
+		player.DeclareWarOn(enemy, game.turn);
+		game.SpawnUnit(enemy, game.unitPrototypes.First(p => p.name == "Warrior"), strip[3]);
+		player.tileKnowledge.activeTiles.Add(strip[3]);
+		Assert.Equal(C7GameData.UnitAI.Result.Done, await worker.currentAI.PlayTurn(player, worker));
+		Assert.Same(strip[1], worker.location);
+		Assert.Null(worker.WorkerJob);
+	}
+
+	[Theory]
+	[InlineData(true, true)]
+	[InlineData(false, true)]
+	[InlineData(true, false)]
+	public void IdleCrewFollowsVisibleLandOffensiveWithoutCampaign(bool visible, bool troops) {
+		var worker = PrepareFront();
+		var partner = Worker(strip[0]);
+		player.campaign = null;
+		var goods = game.Resources.Where(r => r.Category == ResourceCategory.LUXURY && r.Prerequisite == null).Take(3).ToList();
+		strip[0].Resource = goods[0];
+		var spur = AddResourceSpur(goods[1]);
+		road.OnComplete(player, spur);
+		var other = strip[0].neighbors[TileDirection.NORTH];
+		other.owningCity = town;
+		other.Resource = goods[2];
+		road.OnComplete(player, other);
+		road.OnComplete(player, strip[3]);
+		strip[1].owningCity = strip[2].owningCity = null;
+		if (troops)
+			for (int i = 0; i < 4; i++)
+				game.SpawnUnit(player, game.unitPrototypes.First(p => p.name == "Warrior"), strip[0]);
+		RevealStrip();
+		player.tileKnowledge.activeTiles.Clear();
+		player.tileKnowledge.activeTiles.UnionWith(strip.Take(visible ? 5 : 3));
+		Assert.Equal(3, town.GetLuxuries(game).Count);
+		WorkerAI.CoordinateRoads(player, []);
+		Assert.Equal(visible && troops, worker.currentAI is WorkerAI);
+		Assert.Equal(visible && troops, partner.currentAI is WorkerAI);
 	}
 
 	private MapUnit PrepareFront() {

@@ -345,7 +345,7 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				sharedRescues++;
 			} else if (entry == "recovery-farm") {
 				recoveryFarms++;
-			} else if (traceHunger && entry is "advance-road" or "harvest-road" or "advance-road-move" or "harvest-road-move") {
+			} else if (traceHunger && entry is "approach-pair" or "capture-pair" or "advance-road" or "harvest-road" or "advance-road-move" or "harvest-road-move") {
 				output.WriteLine($"{entry} {game.turn} {owner.civilization.name}");
 			} else if (entry == "supply-repair") {
 				repairs++;
