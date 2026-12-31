@@ -160,7 +160,8 @@ namespace C7GameData {
 		// - IncreasedArmyValue: MapUnit.ListStrengthBonusesVersus.
 		// - GainAnyTechKnownByTwoCivs, DoubleCombatVsBarbarians,
 		//   IncreasedTradeInTilesProducingCommerce, PaysTradeMaintenance,
-		//   CityGrowthPlusTwoCitizens, TwoFreeAdvances, TouristAttraction:
+		//   CityGrowthPlusTwoCitizens, TwoFreeAdvances, TouristAttraction,
+		//   DoubleCityDefenses:
 		//   WonderEffects.
 		//
 		// DoublesResearchOutput is purely for matching the BIQ format. The actual
@@ -169,9 +170,6 @@ namespace C7GameData {
 		// TODO: RequiresEliteShip is not tracked yet, so CanProduce currently
 		// refuses to build anything with it. Update that check when elite ships
 		// are tracked on the player.
-		//
-		// TODO: DoubleCityDefenses (no Conquests building has it) is still
-		// inert.
 		public HashSet<SaveBuilding.WonderFlag> wonderFlags;
 
 		public int culturePerTurn = 0;

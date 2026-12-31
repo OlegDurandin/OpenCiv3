@@ -68,6 +68,34 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		Assert.All(game.mapUnits, u => Assert.Equal(u.MaxMovementPoints(), u.movementPoints.remaining));
 	}
 
+	[SkippableTheory]
+	[InlineData("2", "BLDG_Great_Wall")]
+	[InlineData("4", "BLDG_Great_Wall")]
+	[InlineData("5", "BLDG_Art_of_War")]
+	[InlineData("7", "BLDG_Great_Wall")]
+	[InlineData("Intro2", "BLDG_Art_of_War")]
+	public void ScenarioWonderDoublesWalls(string number, string entry) {
+		var game = Reload(Save(Scenario(number)));
+		EngineStorage.InitializeGameDataForTests(game);
+		var wonder = game.Buildings.Single(b => b.civilopediaEntry == entry);
+		var walls = game.Buildings.Single(b => b.civilopediaEntry == "BLDG_Walls");
+		var tile = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && t.unitsOnTile.Count == 0
+			&& t.GetTilesWithinRankDistance(3).All(n => Tile.IsTileValid(n) && !n.HasCity() && n.OwningPlayer() == null));
+		var town = CityInteractions.BuildCity(tile, game.players.First(p => !p.isBarbarians), "Test");
+		double Defense() => town.GetDefenseBonuses().Sum(b => b.amount);
+		double unwalled = Defense();
+		town.AddBuilding(walls);
+		Assert.Equal(unwalled + 0.5, Defense(), 6);
+		town.AddBuilding(wonder);
+		// Mesoamerica's wonder only works under one government.
+		if (wonder.requiredGovernment != null) {
+			town.owner.government = game.governments.First(g => g.id != wonder.requiredGovernment.id);
+			Assert.Equal(unwalled + 0.5, Defense(), 6);
+			town.owner.government = wonder.requiredGovernment;
+		}
+		Assert.Equal(unwalled + 1, Defense(), 6);
+	}
+
 	private static byte[] Save(C7GameData.GameData game) =>
 		System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(SaveGame.FromGameData(game), IosSaveJson.Options);
 

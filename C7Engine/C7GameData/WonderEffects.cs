@@ -27,6 +27,16 @@ public static class WonderEffects {
 		return Has(player, SaveBuilding.WonderFlag.DoubleCombatVsBarbarians);
 	}
 
+	// "Doubles City Defenses" (Hadrian's Wall in Rise of Rome, Krak des
+	// Chevaliers in Middle Ages, the Art of War in Mesoamerica). Scenario
+	// Civilopedias speak of the wonder's own city, but Conquests looks for the
+	// wonder in any of the owner's cities (0x4c1140, 0x55a880), whatever that
+	// city's size: a wonder that is itself a wall still works in a metropolis.
+	public static bool DoublesFortifications(Player player) {
+		return player.cities.Any(c => c.constructed_buildings.Any(cb =>
+			cb.building.HasWonderFlag(SaveBuilding.WonderFlag.DoubleCityDefenses) && cb.building.IsActiveFor(player)));
+	}
+
 	// "Doubles Happiness Of" (the Oracle, for temples): whether one of the
 	// player's wonders doubles the happy effect of `building`.
 	public static bool DoublesHappinessOf(Player player, Building building) {
