@@ -216,7 +216,10 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 								+ $"home={Resistance.HomeCountryUnhappiness(city, game)} trade={city.UsefulTileCommerce()} "
 								+ $"ceiling={ceiling} current={current} government={city.owner.government.name} "
 								+ $"besieged={CityTileAssignmentAI.FieldsOccupied(city)} granary={city.HasGranary()} "
-								+ $"polluted={city.GetWorkableTiles().Count(t => t.HasPollution())}");
+								+ $"polluted={city.GetWorkableTiles().Count(t => t.HasPollution())} "
+								+ $"goods={city.GetLuxuries(game).Count} temple={city.ActiveBuildings().Any(b => b.contentFacesInCity > 0)} "
+								+ $"market={city.ActiveBuildings().Any(b => b.increasesLuxuryTrade)} "
+								+ $"connected={game.GetTradeNetwork().ConnectedToCapital(city.owner, city)}");
 					}
 					if (age == 1) firstHarvest++;
 					if (city.ResisterCount() > 0) resisting++;
@@ -267,6 +270,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				output.WriteLine($"Rest farmer {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-reserves" && traceHunger) {
 				output.WriteLine($"Farm loan {game.turn} {owner.civilization.name}");
+			} else if (entry == "harvest-building" && traceHunger) {
+				output.WriteLine($"Harvest building {game.turn} {owner.civilization.name}");
 			} else if (entry == "fishing-harbor" && traceHunger) {
 				output.WriteLine($"Fishing harbor {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-neighbor" && traceHunger) {

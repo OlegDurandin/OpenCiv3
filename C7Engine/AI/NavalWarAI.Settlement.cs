@@ -112,14 +112,7 @@ internal sealed partial class NavalWarAI {
 		if (city.location.FoodWithBuilding(city, harbor) + fields.Sum(t => t.FoodWithBuilding(city, harbor)) < need
 				|| BestHarvest(city, fields.Count) >= need
 				|| !harbor.CanProduce(city, city.GetAccessibleResources(game))) return false;
-		var offer = city.GetHurryProductionDetails();
-		if (offer.goldCost <= 0) return false;
-		// Protect the transition fund, payroll and ten turns of deficit
-		// including the new upkeep. Spend at most half the remainder.
-		var budget = owner.AggregateFlows();
-		long spare = (long)owner.gold - reserve - budget.unitSupport
-			- 10L * System.Math.Max(0L, (long)harbor.maintenanceCost - budget.Netflows());
-		return 2L * offer.goldCost <= spare && city.TryHurryProduction(offer);
+		return DomesticAI.BuyHarvestBuilding(city, harbor, reserve);
 	}
 
 	// Trade can be shared by road, but only a local harbor feeds the town.

@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 using C7Engine;
+using C7Engine.AI;
 using C7GameData;
 using C7GameData.AIData;
 using C7GameData.Save;
@@ -843,6 +844,48 @@ public class WorkerInfrastructureTest : IClassFixture<SaveGameFixture> {
 			await CompleteJob(worker, plan);
 			Assert.Contains(good, other.GetAccessibleResources(game));
 		}
+	}
+
+	[Fact]
+	public async Task RoadRestoresTheHarvestOnlyWithANewLuxury() {
+		player.isHuman = false;
+		player.luxuryRate = 0;
+		player.PersonalDifficulty(game).NumberOfCitizensBornContent = 1;
+		var other = CityInteractions.BuildCity(strip[4], player, "Border");
+		other.lastConquestTurn = game.turn;
+		var fields = other.GetWorkableTiles();
+		foreach (var tile in fields) {
+			tile.baseTerrainType = tile.overlayTerrainType = game.terrainTypes.First(t => t.Key == "plains");
+			tile.Resource = Resource.NONE;
+			tile.overlays.Clear();
+		}
+		var farmer = other.residents.Single();
+		if (farmer.tileWorked != Tile.NONE) farmer.tileWorked.personWorkingTile = null;
+		farmer.tileWorked = strip[3];
+		strip[3].personWorkingTile = farmer;
+		other.AddCitizen(new CityResident { city = other, nationality = player.civilization,
+			citizenType = player.GetKnownSpecialists(game).MaxBy(t => t.Luxuries) });
+		road.OnComplete(player, strip[1]);
+		road.OnComplete(player, strip[3]);
+		var good = game.Resources.First(r => r.Category == ResourceCategory.LUXURY && r.Prerequisite == null);
+		strip[0].Resource = good;
+		var worker = Worker(strip[1]);
+		Assert.Equal(-1, other.FoodGrowthPerTurn());
+		Assert.False(CityTileAssignmentAI.RescueHarvest(other, game));
+		Assert.Null(WorkerAI.RestoreHarvestLink(worker, [other], [strip[2]]));
+		strip[4].Resource = good;
+		game.InvalidateCachedTradeNetwork();
+		Assert.Null(WorkerAI.RestoreHarvestLink(worker, [other], []));
+		strip[4].Resource = Resource.NONE;
+		game.InvalidateCachedTradeNetwork();
+		var plan = WorkerAI.MakeAiData(worker, player);
+		Assert.Same(strip[2], plan.destination);
+		Assert.NotNull(plan.supplyLink);
+		await CompleteJob(worker, plan);
+		Assert.Contains(good, other.GetLuxuries(game).Keys);
+		Assert.True(CityTileAssignmentAI.RescueHarvest(other, game));
+		Assert.Equal(0, other.FoodGrowthPerTurn());
+		Assert.Equal(City.Mood.Happy, other.RecalculateCitizenMoods(game));
 	}
 
 	[Fact]

@@ -1489,7 +1489,11 @@ namespace C7GameData {
 		public Mood RecalculateCitizenMoods(GameData gameData) =>
 			RecalculateCitizenMoods(gameData, MilitaryPoliceCount());
 
-		internal Mood RecalculateCitizenMoods(GameData gameData, int police) {
+		internal static int LuxuryFaces(int types, bool marketplace) =>
+			marketplace ? (types / 2 + 1) * ((types + 1) / 2) : types;
+
+		internal Mood RecalculateCitizenMoods(GameData gameData, int police, Building additional = null,
+				int newLuxuries = 0, bool ignoreLuxuryRate = false) {
 			CityResident.Mood happy = CityResident.Mood.Happy;
 			CityResident.Mood content = CityResident.Mood.Content;
 			CityResident.Mood unhappy = CityResident.Mood.Unhappy;
@@ -1518,7 +1522,7 @@ namespace C7GameData {
 
 			// Building happiness/unhappiness, which only affects the unhappy to
 			// content transition, nothing with happy faces.
-			var activeBuildings = ActiveBuildings().ToList();
+			var activeBuildings = ActiveBuildings(additional: additional).ToList();
 			foreach (Building building in activeBuildings) {
 				unhappyToContentMoves -= building.unhappyFacesInCity;
 				unhappyToContentMoves += building.contentFacesInCity;
@@ -1541,14 +1545,13 @@ namespace C7GameData {
 			// we are currently in civil disorder our commerce is all corrupt,
 			// but we still need to be able to calculate whether a certain
 			// luxury slider value would get us out of civil disorder.
-			contentToHappyMoves += CurrentCommerceYield(respectCivilDisorder: false).happiness;
+			contentToHappyMoves += ignoreLuxuryRate
+				? residents.Sum(r => r.citizenType.Luxuries)
+				: CurrentCommerceYield(respectCivilDisorder: false).happiness;
 
 			// As do luxury resources, which can be boosted by marketplaces.
-			int effectiveLux = GetLuxuries(gameData).Keys.Count;
-			if (activeBuildings.Any(b => b.increasesLuxuryTrade)) {
-				effectiveLux = (int)(Math.Floor(effectiveLux / 2f) * Math.Ceiling(effectiveLux / 2f) + Math.Ceiling(effectiveLux / 2f));
-			}
-			contentToHappyMoves += effectiveLux;
+			contentToHappyMoves += LuxuryFaces(GetLuxuries(gameData).Count + newLuxuries,
+				activeBuildings.Any(b => b.increasesLuxuryTrade));
 
 			if (contentToHappyMoves >= 0) {
 				if (unhappyToContentMoves >= 0) {

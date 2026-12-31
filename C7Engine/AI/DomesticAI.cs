@@ -14,6 +14,34 @@ internal enum CityRole { Balanced, Growth, Production, Trade, Research }
 internal static class DomesticAI {
 	private const int TurnsBetweenRevolutions = 20;
 
+	// Growth precedes construction. A rushed temple cannot help a family
+	// that will starve this turn, or a town already fed until completion.
+	internal static bool ExpediteOrderBuilding(City city, GameData game, int reserve) {
+		if (city.itemBeingProduced is not Building building
+				|| (building.contentFacesInCity <= 0 && !building.increasesLuxuryTrade)
+				|| building.IsGreatWonder() || building.isSmallWonder
+				|| city.owner.government.transitionType || city.owner.government.hurryingType != Government.HurryProductionType.PaidLabor
+				|| city.ProductionQueue.Count != 0 || city.ResisterCount() != 0 || city.residents.Count < 2
+				|| !city.RecentlyConquered(game)) return false;
+		int deficit = -city.FoodGrowthPerTurn();
+		if (deficit <= 0 || city.foodStored < deficit || city.TurnsUntilProductionFinished() <= city.foodStored / deficit
+				|| !CityTileAssignmentAI.RestoresHarvest(city, game, building)
+				|| !building.CanProduce(city, city.GetAccessibleResources(game))) return false;
+		return BuyHarvestBuilding(city, building, reserve);
+	}
+
+	internal static bool BuyHarvestBuilding(City city, Building building, int reserve) {
+		var owner = city.owner;
+		var offer = city.GetHurryProductionDetails();
+		if (offer.goldCost <= 0 || offer.project != building) return false;
+		// Protect the transition fund, payroll and ten turns of deficit
+		// including the new upkeep. Spend at most half the remainder.
+		var budget = owner.AggregateFlows();
+		long spare = (long)owner.gold - reserve - budget.unitSupport
+			- 10L * Math.Max(0L, (long)building.maintenanceCost - budget.Netflows());
+		return 2L * offer.goldCost <= spare && city.TryHurryProduction(offer);
+	}
+
 	// Count only operating industry with useful output after waste.
 	internal static bool IsIndustrialCenter(City city) =>
 		!city.isInCivilDisorder && city.ResisterCount() == 0

@@ -88,8 +88,11 @@ namespace C7Engine {
 			int reserve = DomesticAI.ConsiderRevolution(player, gameData, out var stocking);
 			AdjustSliders(player, reserve, stocking);
 			foreach (var city in player.cities) {
-				if (!NavalWarAI.ExpediteHarbor(city, gameData, reserve)) continue;
-				gameData.scenarioTrace?.Invoke(player, "fishing-harbor");
+				if (NavalWarAI.ExpediteHarbor(city, gameData, reserve))
+					gameData.scenarioTrace?.Invoke(player, "fishing-harbor");
+				else if (DomesticAI.ExpediteOrderBuilding(city, gameData, reserve))
+					gameData.scenarioTrace?.Invoke(player, "harvest-building");
+				else continue;
 				break;
 			}
 			// If the last city still cannot pay, check once more for an idle

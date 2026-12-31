@@ -332,6 +332,33 @@ public partial class WorkerAI {
 			&& hub.GetLuxuries(game).Keys.Except(town.GetLuxuries(game).Keys).Any();
 	}
 
+	// A nearby network can supply a town even when neither side is
+	// connected to the capital. Count distinct goods, not export copies.
+	internal static WorkerAIData RestoreHarvestLink(MapUnit worker, IEnumerable<City> towns, HashSet<Tile> reserved) {
+		var game = EngineStorage.gameData;
+		var road = worker.unitType.terraformActions.FirstOrDefault(t => t.ProvidesRoad());
+		if (road == null || !worker.owner.HasTech(road.RequiredTech)) return null;
+		var network = game.GetTradeNetwork();
+		foreach (var town in towns) {
+			if (!town.residents.Any(r => !r.isResisting && !r.IsLaborer)) continue;
+			var current = town.GetLuxuries(game);
+			foreach (var source in worker.owner.cities) {
+				if (source.location.continent != town.location.continent || network.ConnectedToCity(town, source.location)) continue;
+				int extra = source.GetLuxuries(game).Keys.Count(r => !current.ContainsKey(r));
+				if (extra == 0) continue;
+				foreach (var gap in worker.location.GetTilesWithinTileSquare(1).OrderBy(t => t.DistanceTo(worker.location))) {
+					if (reserved.Contains(gap) || !StillNeedsLink(worker, gap, source, town)
+							|| !worker.CanPerformTerraformAction(road, gap)
+							|| !CityTileAssignmentAI.RestoresHarvest(town, game, newLuxuries: extra)
+							|| RouteJob(worker, road, gap) is not { } plan) continue;
+					plan.supplyLink = (source, town);
+					return plan;
+				}
+			}
+		}
+		return null;
+	}
+
 	// One broken road can cut a captured city off from luxuries and
 	// tie up its farmers as entertainers. Check both ends of the gap,
 	// including road segments that already extend beyond the city gates.
