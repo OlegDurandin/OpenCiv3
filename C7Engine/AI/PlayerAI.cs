@@ -18,6 +18,7 @@ namespace C7Engine {
 
 		public static readonly int MAX_LAND_EXPLORERS = 10;
 		public static readonly int MAX_WATER_EXPLORERS = 4;
+		internal const int MAX_AI_LUXURY_SLIDER = 5;
 
 		public static async Task PlayTurn(Player player, GameData gameData) {
 			if (player.isHuman || player.isBarbarians || !player.isIncludedInGame) {
@@ -954,8 +955,6 @@ namespace C7Engine {
 		}
 
 		internal static void AdjustSliders(Player player, int reserve, City stocking) {
-			const int MAX_AI_LUXURY_SLIDER = 5;
-
 			// Start with all commerce allocated to taxes.
 			player.luxuryRate = 0;
 			player.scienceRate = 0;

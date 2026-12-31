@@ -496,7 +496,7 @@ public static class CityTileAssignmentAI {
 	// collector can be keeping order by not counting as an unhappy laborer.
 	private static bool TryFundHarvest(City city, GameData game, int missing, bool replan = false) {
 		var player = city.owner;
-		if (player.government.transitionType || player.luxuryRate >= 5
+		if (player.government.transitionType || player.luxuryRate >= PlayerAI.MAX_AI_LUXURY_SLIDER
 				|| (player.taxRate <= 0 && player.scienceRate <= 1)
 				|| !city.residents.Any(r => !r.isResisting && r.tileWorked == Tile.NONE))
 			return false;
@@ -504,8 +504,12 @@ public static class CityTileAssignmentAI {
 		var budget = player.AggregateFlows();
 		int floor = -Math.Max(0, player.gold - budget.unitSupport) / 5;
 		var original = (player.luxuryRate, player.taxRate, player.scienceRate);
-		// A laborer at war with their homeland can cost an extra happy face.
-		int steps = Resistance.HomeCountryUnhappiness(city, game) > 0 ? 2 : 1;
+		// War with a resident's homeland can cost an extra happy face.
+		// With little trade, rounding can put even the second face
+		// several steps away. Try the full range only on the final replan.
+		int steps = PlayerAI.MAX_AI_LUXURY_SLIDER - original.luxuryRate;
+		if (Resistance.HomeCountryUnhappiness(city, game) == 0) steps = 1;
+		else if (!replan) steps = Math.Min(steps, 2);
 
 		bool TryRates(int step, int science) {
 			if (step - science > original.taxRate || (science > 0 && original.scienceRate <= 1))
@@ -516,6 +520,9 @@ public static class CityTileAssignmentAI {
 			// The new field can itself supply the missing commerce.
 			bool Affordable() {
 				var trial = player.AggregateFlows();
+				// Larger increases must fit in current income, even if
+				// the treasury could temporarily cover a deficit.
+				if (step > 2 && trial.Netflows() < 0) return false;
 				// A full reassignment may put the last scientist on a farm
 				// even when all the extra luxuries come from taxes.
 				if (trial.Netflows() < floor || ((science > 0 || replan) && budget.beakers > 0 && trial.beakers == 0))
@@ -539,9 +546,10 @@ public static class CityTileAssignmentAI {
 			return true;
 		}
 
-		// Try taxes before diverting at most one step from research.
-		for (int step = 1; step <= steps && original.luxuryRate + step <= 5; ++step) {
-			if (TryRates(step, 0) || TryRates(step, 1)) return true;
+		// Use taxes alone for large increases. For small adjustments
+		// we can still divert one step from research as a last resort.
+		for (int step = 1; step <= steps; ++step) {
+			if (TryRates(step, 0) || (step <= 2 && TryRates(step, 1))) return true;
 		}
 		(player.luxuryRate, player.taxRate, player.scienceRate) = original;
 		city.RecalculateCitizenMoods(game);

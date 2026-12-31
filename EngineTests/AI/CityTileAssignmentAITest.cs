@@ -498,6 +498,66 @@ public class CityTileAssignmentAITest : MapBase {
 		Assert.Equal(steps > 0 ? City.Mood.Happy : mood, city.RecalculateCitizenMoods(game));
 	}
 
+	// Returning the entertainer adds a third laborer while one farmer's
+	// homeland is at war. It takes two happy faces to keep the town calm.
+	[Theory]
+	[InlineData(6, 2, 20, 3)]
+	[InlineData(4, 2, 20, 4)]
+	[InlineData(3, 2, 20, 5)]
+	[InlineData(2, 2, 20, 0)] // Even 50% buys only one face.
+	[InlineData(6, 1, 20, 0)] // The treasury could cover the deficit, current income cannot.
+	[InlineData(6, 2, 1, 0)] // Two coins exceed the resident's value.
+	[InlineData(6, 1, 20, 0, 5)] // Cutting science would balance the budget.
+	[InlineData(6, 2, 20, 3, 5)]
+	public void OccupationReliefUsesTheLowestAffordableRateAfterRounding(
+			int commerce, int income, int value, int rate, int science = 0) {
+		var (game, city, tiles) = MakeCity();
+		game.rules.CitizenValueInShields = value;
+		game.gameDifficulty.NumberOfCitizensBornContent = 2;
+		game.turn = 20;
+		city.lastConquestTurn = game.turn - 1;
+		var owner = city.owner;
+		owner.isHuman = false;
+		owner.gold = 100;
+		owner.taxRate = 10 - science;
+		owner.scienceRate = science;
+		owner.luxuryRate = 0;
+		owner.id = ID.FromString("player-1");
+		var home = new Player { id = ID.FromString("player-2"), civilization = new Civilization("Other") };
+		game.players.Add(home);
+		owner.EnsureRelationshipExists(home);
+		owner.playerRelationships[home.id].multiTurnDeals.Clear();
+		tiles[0].overlayTerrainType.baseCommerceProduction = commerce - 1;
+		tiles[0].overlayTerrainType.baseFoodProduction = tiles[1].overlayTerrainType.baseFoodProduction = 1;
+		tiles[2].overlayTerrainType.baseFoodProduction = 2;
+		var foreign = AddWorker(city, tiles[0]);
+		foreign.nationality = home.civilization;
+		var local = AddWorker(city, tiles[1]);
+		var artist = AddWorker(city);
+		artist.citizenType = entertainer;
+		var beakers = owner.AggregateFlows().beakers;
+		city.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = commerce - beakers - income }, game));
+		Assert.Equal(income, owner.CalculateGoldPerTurn());
+		Assert.Equal(-2, city.FoodGrowthPerTurn());
+
+		Assert.Equal(rate > 0, CityTileAssignmentAI.RescueHarvest(city, game));
+		Assert.Equal((10 - rate - science, rate, science), (owner.taxRate, owner.luxuryRate, owner.scienceRate));
+		Assert.Equal(beakers, owner.AggregateFlows().beakers);
+		Assert.Equal(rate > 0 ? income - 2 : income, owner.CalculateGoldPerTurn());
+		Assert.Equal(City.Mood.Happy, city.RecalculateCitizenMoods(game));
+		if (rate == 0) {
+			Assert.Same(foreign, tiles[0].personWorkingTile);
+			Assert.Same(local, tiles[1].personWorkingTile);
+			Assert.Null(tiles[2].personWorkingTile);
+			Assert.Same(entertainer, artist.citizenType);
+			return;
+		}
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+		Assert.All(city.residents, r => Assert.Same(r, r.tileWorked.personWorkingTile));
+		city.HandleCityGrowth(game);
+		Assert.Equal(3, city.residents.Count);
+	}
+
 	[Theory]
 	[InlineData(1, 0, 2, 0, true, 0)]
 	[InlineData(10, 0, 2, 0, true, 0)]
