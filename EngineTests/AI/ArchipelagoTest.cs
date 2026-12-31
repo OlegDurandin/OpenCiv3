@@ -277,6 +277,8 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				output.WriteLine($"Shared reserve {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-combined" && traceHunger) {
 				output.WriteLine($"Combined harvest {game.turn} {owner.civilization.name}");
+			} else if (entry == "harvest-police" && traceHunger) {
+				output.WriteLine($"Harvest police {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-funded-plan" && traceHunger) {
 				output.WriteLine($"Funded plan {game.turn} {owner.civilization.name} rate={owner.luxuryRate} "
 					+ $"tax={owner.taxRate} science={owner.scienceRate} net={owner.CalculateGoldPerTurn()} gold={owner.gold}");

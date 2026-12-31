@@ -1099,6 +1099,61 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		Assert.Single(force, u => released.Contains(u) && u.location == target);
 	}
 
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	[InlineData(false, 0)]
+	public async Task OccupationCallsForPoliceToFeedTheNextWorkforce(bool resisting, int content = 1) {
+		War();
+		var city = CityInteractions.BuildCity(target, ai, "Border");
+		city.lastConquestTurn = game.turn - 1;
+		game.gameDifficulty.MilitaryLaw = 1;
+		ai.PersonalDifficulty(game).NumberOfCitizensBornContent = content;
+		ai.luxuryRate = 0;
+		ai.government.militaryPoliceLimit = 3;
+		var fields = city.GetWorkableTiles();
+		foreach (var tile in fields) {
+			tile.Resource = Resource.NONE;
+			tile.overlays.Clear();
+			var terrain = tile == fields[2] ? "grassland" : "plains";
+			tile.baseTerrainType = tile.overlayTerrainType = game.terrainTypes.First(t => t.Key == terrain);
+		}
+		var farmer = city.residents.Single();
+		if (farmer.tileWorked != Tile.NONE) farmer.tileWorked.personWorkingTile = null;
+		farmer.tileWorked = fields[0];
+		fields[0].personWorkingTile = farmer;
+		var second = new CityResident { city = city, nationality = ai.civilization,
+			citizenType = farmer.citizenType, tileWorked = fields[1] };
+		city.AddCitizen(second);
+		fields[1].personWorkingTile = second;
+		var third = new CityResident { city = city, nationality = ai.civilization,
+			citizenType = resisting ? farmer.citizenType : ai.GetKnownSpecialists(game).MaxBy(t => t.Luxuries) };
+		city.AddCitizen(third);
+		if (resisting) Resistance.StartResisting(third);
+		Spawn(ai, "Spearman", target);
+		var relief = Spawn(ai, "Swordsman", front);
+		Assert.Equal(resisting ? 0 : -2, city.FoodGrowthPerTurn());
+		if (resisting) {
+			game.gameDifficulty.MilitaryLaw = 0;
+			Assert.Equal(0, CityTileAssignmentAI.PoliceForHarvest(city, game));
+			game.gameDifficulty.MilitaryLaw = 1;
+		}
+		Assert.Equal(3 - content, CityTileAssignmentAI.PoliceForHarvest(city, game));
+		Assert.Equal(resisting, third.isResisting);
+		Assert.Same(Tile.NONE, third.tileWorked);
+		var assigned = await LandWarAI.Execute(ai);
+		if (content == 0) {
+			Assert.DoesNotContain(relief, assigned);
+			return;
+		}
+		Assert.Same(target, relief.location);
+		Resistance.QuellResisters(city, game);
+		CityTileAssignmentAI.RescueHarvest(city, game);
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+		Assert.Equal(City.Mood.Happy, city.RecalculateCitizenMoods(game));
+		Assert.All(city.residents, r => Assert.Same(r, r.tileWorked.personWorkingTile));
+	}
+
 	[Fact]
 	public async Task OccupationKeepsOnlyThePoliceThatProtectTheHarvest() {
 		War();

@@ -1489,7 +1489,7 @@ namespace C7GameData {
 		public Mood RecalculateCitizenMoods(GameData gameData) =>
 			RecalculateCitizenMoods(gameData, MilitaryPoliceCount());
 
-		private Mood RecalculateCitizenMoods(GameData gameData, int police) {
+		internal Mood RecalculateCitizenMoods(GameData gameData, int police) {
 			CityResident.Mood happy = CityResident.Mood.Happy;
 			CityResident.Mood content = CityResident.Mood.Content;
 			CityResident.Mood unhappy = CityResident.Mood.Unhappy;
