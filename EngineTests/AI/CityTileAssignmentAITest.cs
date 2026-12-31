@@ -498,6 +498,42 @@ public class CityTileAssignmentAITest : MapBase {
 		Assert.Equal(steps > 0 ? City.Mood.Happy : mood, city.RecalculateCitizenMoods(game));
 	}
 
+	[Theory]
+	[InlineData(3, 0, 2, 1, 2)]
+	[InlineData(2, 0, 2, 10, 2)]
+	[InlineData(1, 0, 2, 1, 0)]
+	[InlineData(0, 0, 2, 1, 0)]
+	[InlineData(3, 2, 2, 1, 0)]
+	[InlineData(3, 0, 1, 1, 0)]
+	[InlineData(3, 0, 2, 11, 0)]
+	public void PoliceForecastRequiresEnoughFoodAndRestoresEveryJob(
+			int limit, int stored, int food, int age, int expected) {
+		var (game, city, tiles) = MakeCity();
+		city.owner.isHuman = false;
+		city.owner.government.militaryPoliceLimit = limit;
+		city.owner.luxuryRate = 3;
+		city.owner.taxRate = 7;
+		city.owner.scienceRate = 0;
+		tiles[0].overlayTerrainType.baseCommerceProduction = 3;
+		game.gameDifficulty.NumberOfCitizensBornContent = 1;
+		game.turn = 15;
+		city.lastConquestTurn = game.turn - age;
+		city.foodStored = stored;
+		tiles[0].overlayTerrainType.baseFoodProduction = 1;
+		tiles[1].overlayTerrainType.baseFoodProduction = 1;
+		tiles[2].overlayTerrainType.baseFoodProduction = food;
+		AddWorker(city, tiles[0]);
+		AddWorker(city, tiles[1]);
+		AddWorker(city).citizenType = entertainer;
+		foreach (var r in city.residents) r.hasImportedMood = true;
+		var jobs = city.residents.Select(r => (r.tileWorked, r.citizenType, r.mood, r.hasImportedMood)).ToList();
+		var fields = tiles.Select(t => t.personWorkingTile).ToList();
+		Assert.Equal(expected, CityTileAssignmentAI.PoliceForHarvest(city, game));
+		Assert.Equal((3, 7, 0), (city.owner.luxuryRate, city.owner.taxRate, city.owner.scienceRate));
+		Assert.Equal(jobs, city.residents.Select(r => (r.tileWorked, r.citizenType, r.mood, r.hasImportedMood)));
+		Assert.Equal(fields, tiles.Select(t => t.personWorkingTile));
+	}
+
 	// Returning the entertainer adds a third laborer while one farmer's
 	// homeland is at war. It takes two happy faces to keep the town calm.
 	[Theory]

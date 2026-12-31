@@ -371,11 +371,48 @@ public static class CityTileAssignmentAI {
 		return false;
 	}
 
+	// Preview the next harvest without rolling resistance or changing jobs.
+	// Count only police that can actually unlock a sufficient harvest.
+	internal static int PoliceForHarvest(City city, GameData game) {
+		int limit = city.owner.government.militaryPoliceLimit;
+		if (limit <= 0 || city.Governor != GovernorFocus.Manual || city.isInCivilDisorder
+				|| city.owner.isHuman || city.owner.isBarbarians || !city.RecentlyConquered(game)
+				|| city.residents.Count < 2) return 0;
+		// Extra police can also quell more resisters. Do not send them
+		// for food relief if that could increase this harvest's demand.
+		if (PotentialReturns(city, game) < city.ResisterCount()) return 0;
+		var returning = city.residents.Where(r => r.isResisting).ToList();
+		int missing = returning.Count * city.FoodPerCitizen - city.foodStored - city.FoodGrowthPerTurn();
+		if (missing <= 0 || (returning.Count == 0 && !city.residents.Any(r => !r.isResisting && !r.IsLaborer)))
+			return 0;
+		int best = limit + 1;
+		// The army moves before AdjustSliders resets luxury spending.
+		// Require the garrison to work even without last turn's funding.
+		var owner = city.owner;
+		var rates = (owner.luxuryRate, owner.taxRate);
+		try {
+			owner.taxRate += owner.luxuryRate;
+			owner.luxuryRate = 0;
+			foreach (var resident in returning) resident.isResisting = false;
+			TryReplanHarvest(city, game, missing, preview: () => {
+				for (int count = 0; count < best; ++count) {
+					if (city.RecalculateCitizenMoods(game, count) == City.Mood.Unhappy) continue;
+					best = count;
+					break;
+				}
+			});
+		} finally {
+			(owner.luxuryRate, owner.taxRate) = rates;
+			foreach (var resident in returning) resident.isResisting = true;
+		}
+		return best <= limit ? best : 0;
+	}
+
 	// A single move may either leave a food deficit or cost the commerce
 	// that keeps order. For each workforce size and useful food total, keep
 	// the most trade, breaking ties on shields. Only use this town's fields.
 	private static bool TryReplanHarvest(City city, GameData game, int missing,
-			PlayerCommerceBreakdown? originalBudget = null, Func<bool> affordable = null) {
+			PlayerCommerceBreakdown? originalBudget = null, Func<bool> affordable = null, Action preview = null) {
 		var player = city.owner;
 		var residents = city.residents.Where(r => !r.isResisting)
 			.OrderBy(r => Resistance.AtWarWithHome(r, player, game)).ToList();
@@ -400,7 +437,7 @@ public static class CityTileAssignmentAI {
 			}
 		}
 
-		var before = originalBudget ?? player.AggregateFlows();
+		var before = preview == null ? originalBudget ?? player.AggregateFlows() : default;
 		// During anarchy the only beakers may come from specialists. Permit
 		// one to farm if ongoing research will still receive beakers.
 		int scienceFloor = before.beakers;
@@ -422,7 +459,12 @@ public static class CityTileAssignmentAI {
 					if (i < n) Work(r, plan.tiles[i]);
 					else r.tileWorked = Tile.NONE;
 				}
-				if (city.foodStored + city.FoodGrowthPerTurn() < 0 || city.RecalculateCitizenMoods(game) == City.Mood.Unhappy) continue;
+				if (city.foodStored + city.FoodGrowthPerTurn() < 0) continue;
+				if (preview != null) {
+					preview();
+					continue;
+				}
+				if (city.RecalculateCitizenMoods(game) == City.Mood.Unhappy) continue;
 				if (n < residents.Count) AssignSpecialists(game, city, residents, DomesticAI.RoleFor(city));
 				if (affordable != null) {
 					if (!affordable()) continue;

@@ -64,6 +64,7 @@ internal sealed partial class LandWarAI {
 			if (player.tileKnowledge.isActiveTile(target) && Enemy(player, target.cityAtTile?.owner))
 				await plan.CoverSiege(target, group);
 		}
+		await plan.ReinforceHarvests();
 		return plan.assigned;
 	}
 
@@ -286,6 +287,42 @@ internal sealed partial class LandWarAI {
 				occupation -= relief;
 				if (--defense <= 0 && occupation <= 0) break;
 			}
+		}
+	}
+
+	// Only use troops left over after military orders. Never pull defenders
+	// from another city or send a partial detachment that will arrive late.
+	private async Task ReinforceHarvests() {
+		var game = EngineStorage.gameData;
+		foreach (var town in player.cities.ToList()) {
+			if (town.location.cityAtTile != town || town.owner != player || !town.RecentlyConquered(game)
+					|| town.lastConquestTurn == game.turn)
+				continue;
+			int present = ResistanceRules.QuellingUnits(town);
+			if (present == 0 || present >= player.government.militaryPoliceLimit) continue;
+			int police = CityTileAssignmentAI.PoliceForHarvest(town, game);
+			int missing = police - present;
+			if (missing <= 0) continue;
+			var reinforcements = new List<(MapUnit unit, TilePath path)>();
+			foreach (var (unit, path) in Reserves(town.location, urgent: false)) {
+				int strength = ResistanceRules.QuellingStrength(unit);
+				if (unit.location.HasCity() || strength == 0 || path.PathCost(player, unit.location, unit.MaxMovementPoints(),
+						unit.movementPoints.remaining, unit) != 1) continue;
+				reinforcements.Add((unit, path));
+				missing -= strength;
+				if (missing <= 0) break;
+			}
+			if (missing > 0) continue;
+			foreach (var (unit, path) in reinforcements) {
+				await March(unit, path);
+				if (unit.location != town.location) break;
+				Hold(unit);
+			}
+			if (ResistanceRules.QuellingUnits(town) < police) continue;
+			foreach (var guard in troops.Where(u => u.location == town.location && Available(u)
+					&& ResistanceRules.QuellingStrength(u) > 0))
+				Hold(guard);
+			game.scenarioTrace?.Invoke(player, "harvest-police");
 		}
 	}
 
