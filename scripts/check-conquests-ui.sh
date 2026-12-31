@@ -3,6 +3,7 @@
 # settings, saves and logs outside the working tree and the Civ3 install.
 # With --finish, pass turns until the player's victory or game-over dialog
 # and check it against the Hall of Fame entry in the temporary project.
+# With --touch-orders 8, exercise the iPad order bar on the loaded map.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${CIV3_HOME:?Set CIV3_HOME to the Civilization III installation directory}"
@@ -51,6 +52,9 @@ marker=SCENARIO_FIRST_TURN
 if [[ ${1:-} == --finish ]]; then
     shift
     marker=SCENARIO_FINISHED
+elif [[ ${1:-} == --touch-orders ]]; then
+    shift
+    marker=TOUCH_ORDERS_OK
 fi
 if [[ $# -eq 0 ]]; then set -- 1 2 3 4 5 6 7 8 9; fi
 failed=0

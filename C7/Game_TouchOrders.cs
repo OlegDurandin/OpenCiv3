@@ -150,10 +150,9 @@ public partial class Game {
 		orderBar.AddThemeStyleboxOverride("panel", frame);
 		GetNode("CanvasLayer/Control").AddChild(orderBar);
 		orderButtons = GetNode<UnitButtons>("CanvasLayer/Control/UnitButtons");
-		orderBar.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
+		orderBar.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
 		orderBar.GrowHorizontal = Control.GrowDirection.Both;
 		orderBar.GrowVertical = Control.GrowDirection.Begin;
-		orderBar.Position -= new Vector2(0, 14);
 		var row = new HBoxContainer();
 		row.AddThemeConstantOverride("separation", 8);
 		orderBar.AddChild(row);
@@ -201,12 +200,19 @@ public partial class Game {
 		TouchFirstStop = target != null && gotoInfo?.moveCost > 1
 			? C7.Map.TouchRoute.FirstStop(gotoInfo.path, groupMembers ?? [orderUnit]) : null;
 		string title = orderGroup == null ? orderUnit.GetDisplayName() : TrFormat("Move together ({0})", orderGroup.Count);
-		orderHint.Text = (opponent ?? title) + "\n" + hint;
-		orderConfirm.Text = confirm ?? Tr(bombardInfo == null ? "Move" : "Confirm");
-		orderConfirm.Disabled = target == null;
 		orderButtons.SetTargeting(true);
+		PresentTouchOrder((opponent ?? title) + "\n" + hint,
+			confirm ?? Tr(bombardInfo == null ? "Move" : "Confirm"), target != null);
+	}
+
+	private void PresentTouchOrder(string hint, string confirm, bool canConfirm) {
+		orderHint.Text = hint;
+		orderConfirm.Text = confirm;
+		orderConfirm.Disabled = !canConfirm;
 		orderBar.Show();
-		orderBar.ResetSize();
+		// ResetSize keeps the old top-left when a forecast shrinks, so
+		// repeated target changes used to push the bar off the top edge.
+		orderBar.SetOffsetsPreset(Control.LayoutPreset.CenterBottom, margin: 14);
 	}
 
 	private bool TouchOrderValid() => orderUnit == CurrentlySelectedUnit && orderUnit.location == orderOrigin

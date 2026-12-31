@@ -27,7 +27,43 @@ func ready_map():
 		current_scene.get_node("AnimationController").call("SetAnimationsEnabled", false)
 	for i in range(10):
 		await process_frame
+	if OS.get_cmdline_user_args().has("TOUCH_ORDERS_OK"):
+		await check_touch_orders()
+		return
 	current_scene.call("OnPlayerEndTurn")
+
+# Alternate a multi-line attack forecast and a shorter bombard prompt.
+# Shrinking used to keep the previous top-left and accumulate an offset.
+func check_touch_orders():
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	var hud = current_scene.get_node("CanvasLayer/Control")
+	hud.get_node("UnitButtons").hide()
+	current_scene.call("CreateOrderBar")
+	var bar = hud.get_node("TouchOrderBar")
+	var row = bar.get_child(0)
+	for size in [Vector2i(1280, 841), Vector2i(1152, 768), Vector2i(1152, 864)]:
+		root.content_scale_size = size
+		await process_frame
+		for i in range(48):
+			var attack := i % 2 == 0
+			var hint := "Защитник\nШанс победы 70%\nАтака 4 · Защита 3" if attack else "Пушка\nБомбардировать"
+			var valid := i % 4 != 1
+			current_scene.call("PresentTouchOrder", hint, "Атаковать" if attack else "Подтвердить", valid)
+			await process_frame
+			await process_frame
+			var bounds: Rect2 = bar.get_global_rect()
+			if not bar.is_visible_in_tree() or not root.get_visible_rect().encloses(bounds) \
+					or abs(bounds.get_center().x - size.x / 2.0) > 1 or abs(bounds.end.y - (size.y - 24)) > 1 \
+					or not bounds.encloses(row.get_child(0).get_global_rect()) \
+					or not bounds.encloses(row.get_child(2).get_global_rect()) or row.get_child(2).disabled == valid:
+				printerr("Order bar mismatch ", size, " step ", i, " bounds ", bounds)
+				quit(6)
+				return
+			if i % 4 == 3:
+				bar.hide()
+		print("TOUCH_ORDERS_SIZE ", size)
+	print("TOUCH_ORDERS_OK")
+	finish_run()
 
 # Diplomacy can interrupt the computer turn, for example with a
 # tribute demand. Confirm the dialog's default choice in this test game.
