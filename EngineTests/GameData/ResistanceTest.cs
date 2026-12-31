@@ -84,6 +84,45 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 	private Government Government(string name) => gameData.governments.Find(g => g.name == name);
 
+	private double CityDefense(bool naval = false) => target.GetDefenseBonuses(naval).Sum(b => b.amount);
+
+	[Theory]
+	[InlineData(3)]
+	[InlineData(9)]
+	[InlineData(15)]
+	public void OneResisterCancelsTheSizeAndBuildingDefense(int size) {
+		Grow(target, them, size - target.residents.Count);
+		target.AddBuilding(gameData.Buildings.Find(b => b.name == "Walls"));
+		target.AddBuilding(gameData.Buildings.Find(b => b.name == "Civil Defense"));
+		MapUnit guard = Spawn(them, "Spearman", target.location);
+		MapUnit attacker = Spawn(us, "Swordsman", target.location.neighbors.Values.First(t => t.IsLand()));
+		double Guard() => guard.StrengthVersus(attacker, CombatRole.Defense, null);
+		double BuildingHit() => attacker.StaticBombardChance(target.location, 16);
+		attacker.unitType.bombard = 12;
+
+		double calm = CityDefense(), calmGuard = Guard(), calmHit = BuildingHit();
+		Assert.True(calm >= 0.5);
+
+		MakeResisters(target, 1);
+		Assert.Equal(0, CityDefense(), 6);
+		Assert.True(Guard() < calmGuard);
+		Assert.True(BuildingHit() > calmHit);
+
+		// Order is restored as soon as the last resister gives up.
+		foreach (CityResident r in target.residents) r.isResisting = false;
+		Assert.Equal(calm, CityDefense(), 6);
+		Assert.Equal(calmGuard, Guard(), 6);
+	}
+
+	[Fact]
+	public void ResistersLeaveCoastalDefenseAlone() {
+		Building fortress = gameData.Buildings.Find(b => b.name == "Coastal Fortress");
+		target.AddBuilding(fortress);
+		MakeResisters(target, 1);
+		Assert.Equal(0, CityDefense(), 6);
+		Assert.Equal(fortress.navalDefenseBonus.Value.amount, CityDefense(naval: true), 6);
+	}
+
 	[Fact]
 	public void TheOpinionFollowsTheCultureRatio() {
 		Rules rules = gameData.rules;

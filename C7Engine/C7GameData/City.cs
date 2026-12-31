@@ -609,13 +609,18 @@ namespace C7GameData {
 		public IEnumerable<StrengthBonus> GetDefenseBonuses(bool navalAttack = false) {
 			GameData gD = EngineStorage.gameData;
 
+			// While anyone in the city resists, its garrison gets nothing for the
+			// city's size or buildings (Conquests 0x56ce20, resisters counted by
+			// 0x4bb330). Coastal defense isn't part of that function, so it stays.
+			bool resisting = ResisterCount() > 0;
+
 			// Cities give defense bonuses based on their size.
-			if (residents.Count > gD.rules.MaximumLevel2CitySize) {
-				yield return gD.cityLevel3DefenseBonus;
-			} else if (residents.Count > gD.rules.MaximumLevel1CitySize) {
-				yield return gD.cityLevel2DefenseBonus;
-			} else {
-				yield return gD.cityLevel1DefenseBonus;
+			if (!resisting) {
+				yield return SizeLevel() switch {
+					1 => gD.cityLevel1DefenseBonus,
+					2 => gD.cityLevel2DefenseBonus,
+					_ => gD.cityLevel3DefenseBonus,
+				};
 			}
 
 			// Conquests (0x4c1140) counts only the strongest building, not the sum.
@@ -623,7 +628,7 @@ namespace C7GameData {
 			// bombard defense of their own, in all of the owner's towns.
 			StrengthBonus? strongest = null;
 			foreach (Building building in ActiveBuildings()) {
-				if (building.combatDefenseBonus is StrengthBonus bonus) {
+				if (!resisting && building.combatDefenseBonus is StrengthBonus bonus) {
 					if (building.bombardDefense > 0 && WonderEffects.DoublesFortifications(owner)) bonus.amount *= 2;
 					if (strongest == null || bonus.amount > strongest.Value.amount) strongest = bonus;
 				}
