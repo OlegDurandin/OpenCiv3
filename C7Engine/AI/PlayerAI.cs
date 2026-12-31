@@ -708,7 +708,12 @@ namespace C7Engine {
 			}
 			SettlerLocationAI.WaitingSettlers waiting = null;
 			WorkerAI.IdleWorkers idle = null;
+			bool roadsReviewed = false;
 			foreach (MapUnit unit in orderedUnits) {
+				if (useAiPlanning && !roadsReviewed && unit.unitType.isWorker) {
+					roadsReviewed = true;
+					WorkerAI.CoordinateRoads(player, assigned);
+				}
 				// Units in an army move with it, and dead units don't move.
 				if (assigned.Contains(unit) || unit.IsInArmy() || !player.units.Contains(unit)) {
 					continue;
