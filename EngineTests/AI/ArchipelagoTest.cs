@@ -269,6 +269,10 @@ public class ArchipelagoTest(ITestOutputHelper output) {
 				output.WriteLine($"Farm loan {game.turn} {owner.civilization.name}");
 			} else if (entry == "fishing-harbor" && traceHunger) {
 				output.WriteLine($"Fishing harbor {game.turn} {owner.civilization.name}");
+			} else if (entry == "harvest-neighbor" && traceHunger) {
+				output.WriteLine($"Replanned neighbor {game.turn} {owner.civilization.name}");
+			} else if (entry == "harvest-shared-pair" && traceHunger) {
+				output.WriteLine($"Shared pair {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-loan-plan" && traceHunger) {
 				output.WriteLine($"Shared reserve {game.turn} {owner.civilization.name}");
 			} else if (entry == "harvest-combined" && traceHunger) {

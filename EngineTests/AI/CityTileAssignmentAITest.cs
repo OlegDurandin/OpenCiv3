@@ -1179,6 +1179,153 @@ public class CityTileAssignmentAITest : MapBase {
 		}
 	}
 
+	private (C7GameData.GameData game, City city, List<Tile> tiles, List<City> neighbors) MakeSharedFields() {
+		var (game, city, tiles) = MakeCity();
+		var owner = city.owner;
+		owner.isHuman = false;
+		game.gameDifficulty.NumberOfCitizensBornContent = 4;
+		game.turn = 20;
+		city.lastConquestTurn = game.turn - 1;
+		var neighbors = new List<City>();
+		foreach (int i in new[] { 0, 4 }) {
+			var neighbor = new City(tiles[i + 1], owner, "Neighbor", ID.FromString($"city-{i + 2}"));
+			neighbor.location.cityAtTile = neighbor;
+			owner.cities.Add(neighbor);
+			neighbors.Add(neighbor);
+			tiles[i].overlayTerrainType.baseFoodProduction = 1;
+			AddWorker(neighbor, tiles[i]);
+			AddWorker(city, tiles[i + 3]);
+		}
+		return (game, city, tiles, neighbors);
+	}
+
+	[Theory]
+	[InlineData(0, 2, true)]
+	[InlineData(1, 2, false)]
+	[InlineData(1, 3, true)]
+	public void SharedHarvestMustFeedTheNextWorkforceWithoutDepletingStores(int law, int food, bool saved) {
+		var (game, city, tiles, neighbors) = MakeSharedFields();
+		game.gameDifficulty.MilitaryLaw = law;
+		AddWorker(city, tiles[6]);
+		Resistance.StartResisting(AddWorker(city));
+		var guard = MakeLandUnit();
+		guard.owner = city.owner;
+		guard.unitType.attack = 1;
+		city.location.unitsOnTile.Add(guard);
+		// Five food can cover one more harvest using this turn's surplus,
+		// but only six can support four active citizens every turn.
+		tiles[0].overlayTerrainType.baseFoodProduction = 3;
+		tiles[4].overlayTerrainType.baseFoodProduction = food;
+		Assert.Equal(-4, city.FoodGrowthPerTurn());
+		Assert.Equal(saved, CityTileAssignmentAI.RescueHarvest(city, game));
+		Assert.Equal(saved ? food - 1 : -4, city.FoodGrowthPerTurn());
+		Assert.Same(saved ? city : neighbors[0], tiles[0].personWorkingTile.city);
+		Assert.Same(saved ? city : neighbors[1], tiles[4].personWorkingTile.city);
+		Assert.All(neighbors, c => Assert.True(c.FoodGrowthPerTurn() >= 0));
+	}
+
+	[Theory]
+	[InlineData(1, true)]
+	[InlineData(10, true)]
+	[InlineData(11, false)]
+	[InlineData(1, false, true)]
+	[InlineData(1, false, false, true)]
+	[InlineData(1, false, false, false, true)]
+	[InlineData(1, false, false, false, false, true)]
+	public void CapturedTownNeedsTwoSharedFieldsTogether(int age, bool saved,
+			bool shortOfFood = false, bool finishing = false, bool recovering = false, bool human = false) {
+		var (game, city, tiles, neighbors) = MakeSharedFields();
+		var owner = city.owner;
+		owner.isHuman = human;
+		city.lastConquestTurn = game.turn - age;
+		var second = neighbors[1];
+		if (shortOfFood) {
+			AddWorker(second).citizenType = entertainer;
+			second.foodStored = 20;
+		}
+		if (recovering) second.lastConquestTurn = game.turn - 1;
+		if (finishing) {
+			game.gameDifficulty.AiCostFactor = game.gameDifficulty.HumanCostFactor;
+			tiles[4].overlayTerrainType.baseShieldProduction = 3;
+			second.SetItemBeingProduced(new UnitPrototype { shieldCost = 3 });
+			Assert.Equal(1, second.TurnsUntilProductionFinished());
+		}
+		Assert.Equal(-2, city.FoodGrowthPerTurn());
+		Assert.Equal(saved, CityTileAssignmentAI.RescueHarvest(city, game));
+		Assert.Equal(saved ? 0 : -2, city.FoodGrowthPerTurn());
+		Assert.Same(saved ? city : neighbors[0], tiles[0].personWorkingTile.city);
+		Assert.Same(saved ? city : second, tiles[4].personWorkingTile.city);
+		Assert.Equal(4, tiles.Count(t => t.personWorkingTile != null));
+		foreach (var town in owner.cities) {
+			foreach (var r in town.residents.Where(r => r.IsLaborer)) {
+				Assert.Contains(r.tileWorked, town.GetWorkableTiles());
+				Assert.Same(r, r.tileWorked.personWorkingTile);
+			}
+			if (!saved) continue;
+			Assert.Equal(0, town.FoodGrowthPerTurn());
+			int count = town.residents.Count;
+			town.HandleCityGrowth(game);
+			Assert.Equal(count, town.residents.Count);
+		}
+	}
+
+	[Theory]
+	[InlineData(1, 2, true)]
+	[InlineData(2, 2, true)]
+	[InlineData(1, 1, false)]
+	[InlineData(2, 1, false)]
+	[InlineData(1, 2, false, true)]
+	public void NeighborReplansBothJobsWithoutSpendingFoodOrResearch(int shared, int alternatives,
+			bool saved, bool scientist = false) {
+		var (game, city, tiles) = MakeCity();
+		var owner = city.owner;
+		owner.isHuman = false;
+		game.gameDifficulty.NumberOfCitizensBornContent = 4;
+		game.turn = 20;
+		city.lastConquestTurn = game.turn - 1;
+		var neighbor = new City(tiles[1], owner, "Neighbor", ID.FromString("city-2"));
+		neighbor.location.cityAtTile = neighbor;
+		owner.cities.Add(neighbor);
+		var backup = new[] { TileDirection.NORTH, TileDirection.EAST }.Take(alternatives)
+			.Select(d => AddNeighborsAndUpdateMap(neighbor.location, MakeDesertTile(), d)).ToList();
+		foreach (var t in backup) {
+			t.owningCity = neighbor;
+			t.overlayTerrainType.baseFoodProduction = 1;
+		}
+		InitPartialGameMap(20, 20, [city.location, .. tiles, .. backup]);
+		var common = city.GetWorkableTiles().Intersect(neighbor.GetWorkableTiles()).ToList();
+		foreach (var field in common.Take(shared)) {
+			field.overlayTerrainType.baseFoodProduction = 2 / shared;
+			AddWorker(neighbor, field);
+		}
+		if (shared == 1) {
+			var job = scientist ? new CitizenType { Research = 3 } : entertainer;
+			if (scientist) game.citizenTypes.Add(job);
+			AddWorker(neighbor).citizenType = job;
+		}
+		foreach (var field in city.GetWorkableTiles().Except(common).Take(2)) AddWorker(city, field);
+		neighbor.residents[0].hasImportedMood = true;
+		var original = neighbor.residents.Select(r => (r.tileWorked, r.citizenType, r.mood, r.hasImportedMood)).ToList();
+		var events = new List<string>();
+		game.scenarioTrace = (_, entry) => events.Add(entry);
+		var before = owner.AggregateFlows();
+		Assert.Equal(0, neighbor.FoodGrowthPerTurn());
+		Assert.Equal(-2, city.FoodGrowthPerTurn());
+		Assert.Equal(saved, CityTileAssignmentAI.RescueHarvest(city, game));
+		Assert.Equal(0, neighbor.FoodGrowthPerTurn());
+		Assert.Equal(saved ? 0 : -2, city.FoodGrowthPerTurn());
+		Assert.Equal(before.beakers, owner.AggregateFlows().beakers);
+		Assert.All(common.Take(shared), t => Assert.Same(saved ? city : neighbor, t.personWorkingTile.city));
+		Assert.All(backup, t => Assert.Same(saved ? neighbor : null, t.personWorkingTile?.city));
+		if (saved) {
+			Assert.Contains(shared == 1 ? "harvest-neighbor" : "harvest-shared-pair", events);
+			Assert.DoesNotContain("harvest-pair", events);
+		} else {
+			Assert.Empty(events);
+			Assert.Equal(original, neighbor.residents.Select(r => (r.tileWorked, r.citizenType, r.mood, r.hasImportedMood)));
+		}
+	}
+
 	[Theory]
 	[InlineData(0, true)]
 	[InlineData(5, false)]
