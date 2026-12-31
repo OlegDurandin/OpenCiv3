@@ -264,7 +264,71 @@ public static class CityTileAssignmentAI {
 			|| (city.RecentlyConquered(game) && TryFreeSharedField(city, game, missing, replan: true))
 			|| TryYieldLastField(city, game, missing)
 			|| TryImproveHarvest(city, game, HarvestPolicy.Reserves)
-			|| (city.RecentlyConquered(game) && TryFundHarvest(city, game, missing, replan: true));
+			|| (city.RecentlyConquered(game) && (TryFundHarvest(city, game, missing, replan: true)
+				|| TryPlanSharedHarvest(city, game, missing)));
+	}
+
+	// A single transfer can fall short, or a neighbour may need to
+	// rearrange several jobs to release one field. Try one, then two
+	// productive fields. Let donors use land vacated by the recipient.
+	private static bool TryPlanSharedHarvest(City city, GameData game, int missing) {
+		var owner = city.owner;
+		var fields = city.GetWorkableTiles().Where(t => t.personWorkingTile is { IsLaborer: true } r
+			&& r.city != city && r.city.owner == owner && r.city.Governor == GovernorFocus.Manual
+			&& !r.city.isInCivilDisorder && r.city.ResisterCount() == 0
+			&& t.FoodYield(city).yield > 0 && r.city.FoodGrowthPerTurn() >= 0)
+			.OrderByDescending(t => t.FoodYield(city).yield).ToList();
+		if (fields.Count == 0) return false;
+		var before = owner.AggregateFlows();
+		int nextWorkers = city.residents.Count - city.ResisterCount() + PotentialReturns(city, game);
+
+		bool TryRelease(params Tile[] plots) {
+			var farmers = plots.Select(t => t.personWorkingTile).ToArray();
+			var donors = farmers.Select(r => r.city).Distinct().Select(c => (
+				town: c, trade: c.UsefulTileCommerce(), surplus: c.RecentlyConquered(game) ? c.FoodGrowthPerTurn() : 0,
+				finishing: c.itemBeingProduced is Building or UnitPrototype && c.TurnsUntilProductionFinished() == 1
+			)).ToArray();
+
+			// Each planner restores its own assignments on failure. Accept
+			// only the complete plan, including the last donor's budget.
+			bool FeedDonors(int index) {
+				if (index == donors.Length) {
+					// Once everyone has claimed their fields, the next workforce
+					// must be sustainable without drawing down the granary.
+					if (HarvestLimit(city, nextWorkers).deficit > 0)
+						return false;
+					var trial = owner.AggregateFlows();
+					return trial.beakers >= before.beakers && trial.Netflows() >= Math.Min(0, before.Netflows());
+				}
+				var (town, trade, surplus, finishing) = donors[index];
+				int need = Math.Max(0, surplus - town.FoodGrowthPerTurn());
+				return TryReplanHarvest(town, game, need, before, () => town.FoodGrowthPerTurn() >= surplus
+					&& town.UsefulTileCommerce() >= trade && (!finishing || town.TurnsUntilProductionFinished() == 1)
+					&& FeedDonors(index + 1));
+			}
+
+			bool accepted = false;
+			foreach (var farmer in farmers) {
+				farmer.tileWorked.personWorkingTile = null;
+				farmer.tileWorked = Tile.NONE;
+			}
+			try {
+				accepted = TryReplanHarvest(city, game, missing, before, () =>
+					plots.All(t => t.personWorkingTile?.city == city) && FeedDonors(0));
+				if (accepted) game.scenarioTrace?.Invoke(owner, plots.Length == 1 ? "harvest-neighbor" : "harvest-shared-pair");
+				return accepted;
+			} finally {
+				if (!accepted)
+					for (int i = 0; i < plots.Length; i++) Work(farmers[i], plots[i]);
+			}
+		}
+
+		foreach (var field in fields)
+			if (TryRelease(field)) return true;
+		for (int i = 0; i < fields.Count; i++)
+			for (int j = i + 1; j < fields.Count; j++)
+				if (TryRelease(fields[i], fields[j])) return true;
+		return false;
 	}
 
 	// A crowded neighbour may have no vacant field for its farmer.
@@ -512,6 +576,7 @@ public static class CityTileAssignmentAI {
 			int commerce = donor.UsefulTileCommerce();
 			bool finishing = loan && donor.itemBeingProduced is Building or UnitPrototype
 				&& donor.TurnsUntilProductionFinished() == 1;
+			var moods = donor.residents.Select(r => (r, r.mood, r.hasImportedMood)).ToList();
 			foreach (var replacement in AvailableTiles(donor).Where(t => t.Food >= needed)
 					.OrderByDescending(t => t.Score(0, donor.Governor))) {
 				if (loan && given - replacement.Food > missing) continue;
@@ -529,7 +594,8 @@ public static class CityTileAssignmentAI {
 				}
 				replacement.Tile.personWorkingTile = null;
 				Work(farmer, field);
-				donor.RecalculateCitizenMoods(game);
+				foreach (var (resident, mood, imported) in moods)
+					(resident.mood, resident.hasImportedMood) = (mood, imported);
 			}
 		}
 		return false;
