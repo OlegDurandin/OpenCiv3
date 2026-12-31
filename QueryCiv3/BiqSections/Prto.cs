@@ -171,6 +171,8 @@ namespace QueryCiv3.Biq {
 		public bool FinishImprovements { get => Util.GetFlag(Flags3[4], 7); }
 
 		public bool UpgradeUnit { get => Util.GetFlag(Flags3[5], 0); }
+		// The order to pick up a flag unit on its square (Conquests 0x5c0670).
+		// It says nothing about which units may take cities.
 		public bool Capture { get => Util.GetFlag(Flags3[5], 1); }
 		//Four unused bits
 		public bool Telepad { get => Util.GetFlag(Flags3[5], 6); }
