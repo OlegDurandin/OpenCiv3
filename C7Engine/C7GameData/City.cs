@@ -618,12 +618,20 @@ namespace C7GameData {
 				yield return gD.cityLevel1DefenseBonus;
 			}
 
+			// Conquests (0x4c1140) counts only the strongest building, not the sum.
+			// The wonder flag doubles fortifications, i.e. buildings with a
+			// bombard defense of their own, in all of the owner's towns.
+			StrengthBonus? strongest = null;
 			foreach (Building building in ActiveBuildings()) {
-				if (building.combatDefenseBonus is StrengthBonus defenseBonus)
-					yield return defenseBonus;
+				if (building.combatDefenseBonus is StrengthBonus bonus) {
+					if (building.bombardDefense > 0 && WonderEffects.DoublesFortifications(owner)) bonus.amount *= 2;
+					if (strongest == null || bonus.amount > strongest.Value.amount) strongest = bonus;
+				}
 				if (navalAttack && building.navalDefenseBonus is StrengthBonus coastalDefense)
 					yield return coastalDefense;
 			}
+			if (strongest is StrengthBonus defenseBonus)
+				yield return defenseBonus;
 		}
 
 		/**

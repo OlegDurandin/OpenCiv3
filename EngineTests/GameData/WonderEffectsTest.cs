@@ -476,6 +476,51 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 		Assert.Contains(city.GetBuildings(), cb => cb.building == granary);
 	}
 
+	private static double BuildingDefense(City city) {
+		var game = EngineStorage.gameData;
+		double size = city.SizeLevel() switch { 1 => game.cityLevel1DefenseBonus.amount, 2 => game.cityLevel2DefenseBonus.amount, _ => game.cityLevel3DefenseBonus.amount };
+		return city.GetDefenseBonuses().Sum(b => b.amount) - size;
+	}
+
+	[Fact]
+	public void OnlyTheStrongestDefensiveBuildingCounts() {
+		City town = Found(human, "Fort");
+		town.AddBuilding(Named("Civil Defense"));
+		Assert.Equal(0.5, BuildingDefense(town), 6);
+		town.AddBuilding(Named("Walls"));
+		Assert.Equal(0.5, BuildingDefense(town), 6);
+	}
+
+	[Fact]
+	public void DoubleCityDefensesDoublesWallsInEveryTownOfTheOwner() {
+		Building wonder = Named("The Pyramids");
+		wonder.wonderFlags.Add(SaveBuilding.WonderFlag.DoubleCityDefenses);
+		// As with Krak des Chevaliers, a wonder that is a wall itself keeps
+		// working for the empire when its own city outgrows walls.
+		wonder.onlyUsefulInTowns = true;
+		City source = Found(human, "Source", 7);
+		City town = Found(human, "Walled");
+		City bare = Found(human, "Bare");
+		City shelter = Found(human, "Shelter");
+		City grown = Found(human, "Grown", 7);
+		City foreign = Found(rivals[0], "Foreign");
+		foreach (City city in new[] { town, grown, foreign }) city.AddBuilding(Named("Walls"));
+		shelter.AddBuilding(Named("Civil Defense"));
+		Assert.Equal(0.5, BuildingDefense(town), 6);
+
+		source.AddBuilding(wonder);
+
+		Assert.Equal(1.0, BuildingDefense(town), 6);
+		Assert.Equal(0, BuildingDefense(bare), 6);
+		Assert.Equal(0.5, BuildingDefense(shelter), 6);
+		Assert.Equal(0, BuildingDefense(grown), 6);
+		Assert.Equal(0.5, BuildingDefense(foreign), 6);
+
+		wonder.renderedObsoleteBy = TechNamed("Bronze Working");
+		human.knownTechs.Add(wonder.renderedObsoleteBy.id);
+		Assert.Equal(0.5, BuildingDefense(town), 6);
+	}
+
 	[Fact]
 	public void CivilEngineersBuildBuildingsButNotUnits() {
 		City city = Found(human, "Works");
