@@ -534,6 +534,90 @@ public class CityTileAssignmentAITest : MapBase {
 		Assert.Equal(fields, tiles.Select(t => t.personWorkingTile));
 	}
 
+	[Theory]
+	[InlineData(0, 0)]
+	[InlineData(1, 1)]
+	[InlineData(2, 2)]
+	[InlineData(3, 4)]
+	[InlineData(4, 6)]
+	[InlineData(5, 9)]
+	[InlineData(6, 12)]
+	[InlineData(7, 16)]
+	[InlineData(8, 20)]
+	public void MarketplaceCountsDistinctLuxuryTypes(int types, int faces) {
+		Assert.Equal(types, City.LuxuryFaces(types, false));
+		Assert.Equal(faces, City.LuxuryFaces(types, true));
+	}
+
+	[Theory]
+	[InlineData(1, 1, true)]
+	[InlineData(10, 1, true)]
+	[InlineData(11, 1, false)]
+	[InlineData(1, 0, false)]
+	[InlineData(1, 2, false)]
+	public void TempleForecastRequiresARealGainAndRestoresTheCity(int age, int content, bool helps) {
+		var (game, city, tiles) = MakeCity();
+		game.turn = 12;
+		city.lastConquestTurn = game.turn - age;
+		city.owner.isHuman = false;
+		city.owner.luxuryRate = 0;
+		game.gameDifficulty.NumberOfCitizensBornContent = content;
+		tiles[0].overlayTerrainType.baseFoodProduction = tiles[1].overlayTerrainType.baseFoodProduction = 1;
+		var farmer = AddWorker(city, tiles[0]);
+		var artist = AddWorker(city);
+		artist.citizenType = entertainer;
+		farmer.hasImportedMood = true;
+		var face = farmer.mood;
+		var temple = new Building(new SaveBuilding { name = "Temple", contentFacesInCity = 1 }, game);
+		Assert.Equal(helps, CityTileAssignmentAI.RestoresHarvest(city, game, temple));
+		Assert.True(farmer.hasImportedMood);
+		Assert.Equal(face, farmer.mood);
+		Assert.Same(farmer, tiles[0].personWorkingTile);
+		Assert.Null(tiles[1].personWorkingTile);
+		Assert.Same(entertainer, artist.citizenType);
+		Assert.Empty(city.constructed_buildings);
+		if (!helps) return;
+		Assert.False(CityTileAssignmentAI.RescueHarvest(city, game));
+		city.AddBuilding(temple);
+		Assert.True(CityTileAssignmentAI.RescueHarvest(city, game));
+		Assert.Equal(0, city.FoodGrowthPerTurn());
+		Assert.Equal(City.Mood.Happy, city.RecalculateCitizenMoods(game));
+	}
+
+	[Theory]
+	[InlineData(1, 0, true)]
+	[InlineData(0, 0, false)]
+	[InlineData(100, 0, false)]
+	[InlineData(1, 500, false)]
+	[InlineData(1, 0, false, true)]
+	public void RushTempleOnlyWithTimeAndSpareGold(int food, int reserve, bool buy, bool forced = false) {
+		var (game, city, tiles) = MakeCity();
+		game.turn = 20;
+		city.lastConquestTurn = 18;
+		var owner = city.owner;
+		owner.isHuman = false;
+		owner.luxuryRate = 0;
+		owner.gold = 500;
+		owner.government.hurryingType = forced ? Government.HurryProductionType.ForcedLabor : Government.HurryProductionType.PaidLabor;
+		game.rules.ShieldValueInGold = 4;
+		game.gameDifficulty.AiCostFactor = game.gameDifficulty.HumanCostFactor;
+		game.gameDifficulty.NumberOfCitizensBornContent = 1;
+		tiles[0].overlayTerrainType.baseFoodProduction = tiles[1].overlayTerrainType.baseFoodProduction = 1;
+		tiles[0].overlayTerrainType.baseShieldProduction = 1;
+		AddWorker(city, tiles[0]);
+		AddWorker(city).citizenType = entertainer;
+		city.foodStored = food;
+		var temple = new Building(new SaveBuilding { name = "Temple", shieldCost = 40, contentFacesInCity = 1 }, game);
+		city.SetItemBeingProduced(temple);
+		city.SetStoredShields(5);
+		int price = forced ? 0 : city.GetHurryProductionDetails().goldCost;
+		if (!forced) Assert.Equal(140, price);
+		Assert.Equal(buy, DomesticAI.ExpediteOrderBuilding(city, game, reserve));
+		Assert.Equal(buy ? 500 - price : 500, owner.gold);
+		Assert.Equal(buy ? owner.ShieldCost(temple) : 5, city.shieldsStored);
+		Assert.Equal(2, city.residents.Count);
+	}
+
 	// Returning the entertainer adds a third laborer while one farmer's
 	// homeland is at war. It takes two happy faces to keep the town calm.
 	[Theory]

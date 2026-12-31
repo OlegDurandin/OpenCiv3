@@ -594,8 +594,10 @@ namespace C7Engine {
 			// that have a decent number of luxuries. Otherwise they don't do
 			// much.
 			if (building.increasesLuxuryTrade) {
-				GameData gd = EngineStorage.gameData;
-				score += Math.Max(city.residents.Count - city.GetLuxuries(gd).Keys.Count, 0) * (city.GetLuxuries(gd).Keys.Count / 2);
+				int types = city.GetLuxuries(EngineStorage.gameData).Count;
+				// Long-term trade preference. The emergency bonus below
+				// separately checks the actual gain from this market.
+				score += Math.Max(city.residents.Count - types, 0) * (types / 2);
 			}
 
 			// A capped town may have reassigned its surplus to shields.
@@ -646,6 +648,17 @@ namespace C7Engine {
 					score += Math.Min(unhappyCount, building.contentFacesInCity) * 10;
 					score += Math.Min(entertainerCount, building.contentFacesInCity) * 10;
 				}
+			}
+
+			// Growth precedes construction. Only grant an emergency bonus
+			// if the town can eat through the last turn of construction.
+			if (!stats.needsReinforcements && !building.IsGreatWonder() && !building.isSmallWonder
+					&& (building.contentFacesInCity > 0 || building.increasesLuxuryTrade)
+					&& city.RecentlyConquered(EngineStorage.gameData)) {
+				int deficit = -city.FoodGrowthPerTurn();
+				if (deficit > 0 && city.TurnsToProduce(building) <= city.foodStored / deficit
+						&& CityTileAssignmentAI.RestoresHarvest(city, EngineStorage.gameData, building))
+					score += 40;
 			}
 
 			// Boost buildings that provide culture, especially if could claim

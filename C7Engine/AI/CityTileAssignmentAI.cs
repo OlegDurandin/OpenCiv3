@@ -371,6 +371,26 @@ public static class CityTileAssignmentAI {
 		return false;
 	}
 
+	// Compare the same food-sufficient assignments with and without new
+	// amenities. A happy city can still be sacrificing farmers for order.
+	internal static bool RestoresHarvest(City city, GameData game, Building building = null, int newLuxuries = 0) {
+		if (city.owner.isHuman || city.owner.isBarbarians || !city.RecentlyConquered(game)
+				|| city.Governor != GovernorFocus.Manual || city.isInCivilDisorder
+				|| !city.residents.Any(r => !r.isResisting && !r.IsLaborer)) return false;
+		int need = -city.FoodGrowthPerTurn();
+		if (need <= 0) return false;
+		int police = city.MilitaryPoliceCount();
+		bool now = false, improved = false;
+		TryReplanHarvest(city, game, need, preview: () => {
+			now |= city.RecalculateCitizenMoods(game, police) == City.Mood.Happy;
+			// A road or building takes time. Order must survive the next
+			// budget reset even if temporary luxury spending disappears.
+			if (!now && !improved)
+				improved = city.RecalculateCitizenMoods(game, police, building, newLuxuries, ignoreLuxuryRate: true) == City.Mood.Happy;
+		});
+		return improved && !now;
+	}
+
 	// Preview the next harvest without rolling resistance or changing jobs.
 	// Count only police that can actually unlock a sufficient harvest.
 	internal static int PoliceForHarvest(City city, GameData game) {

@@ -62,6 +62,7 @@ namespace C7Engine {
 			List<Tile> highPriorityTiles = new();
 			List<Tile> foodShortages = new();
 			List<City> recovering = null;
+			List<City> shortOfFarmers = null;
 			List<City> returning = null;
 			List<Tile> slowGrowth = new();
 			foreach (City city in player.cities) {
@@ -70,6 +71,8 @@ namespace C7Engine {
 				int food = city.FoodGrowthPerTurn();
 				if (!player.isHuman && !recruitment && city.residents.Count > 1
 						&& city.RecentlyConquered(EngineStorage.gameData) && city.location.DistanceTo(unit.location) <= 6) {
+					if (food < 0 && city.residents.Any(r => !r.isResisting && !r.IsLaborer))
+						(shortOfFarmers ??= []).Add(city);
 					if (food < 0 && city.foodStored + food < 0)
 						(recovering ??= []).Add(city);
 					else if (food >= 0 && city.ResisterCount() > 0)
@@ -102,6 +105,9 @@ namespace C7Engine {
 				urgent = IrrigateSpareField(unit, reserved, foodShortages.Count > 0 ? null : recovering);
 			if (urgent != null)
 				return urgent;
+			// Use the time while food stores still cover the deficit.
+			if (shortOfFarmers != null && RestoreHarvestLink(unit, shortOfFarmers, reserved) is { } repair)
+				return repair;
 
 			// Owned tiles that aren't worked are lower priority, but if they
 			// have a resource they're a higher priority.

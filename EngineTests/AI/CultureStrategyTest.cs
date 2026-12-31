@@ -54,6 +54,36 @@ public class CultureStrategyTest : IClassFixture<SaveGameFixture>, System.IDispo
 	private Building SmallWonder => gameData.Buildings.First(b => b.isSmallWonder);
 
 	[Fact]
+	public void TempleGetsPriorityWhenTheEntertainerIsNeededOnAFarm() {
+		ai.PersonalDifficulty(gameData).NumberOfCitizensBornContent = 1;
+		ai.luxuryRate = 0;
+		var fields = city.GetWorkableTiles();
+		foreach (var tile in fields) {
+			tile.Resource = Resource.NONE;
+			tile.overlays.Clear();
+			tile.baseTerrainType = tile.overlayTerrainType = gameData.terrainTypes.First(t => t.Key == "plains");
+		}
+		var farmer = city.residents.Single();
+		if (farmer.tileWorked != Tile.NONE) farmer.tileWorked.personWorkingTile = null;
+		farmer.tileWorked = fields[0];
+		fields[0].personWorkingTile = farmer;
+		var artist = new CityResident { city = city, nationality = ai.civilization,
+			citizenType = ai.GetKnownSpecialists(gameData).MaxBy(t => t.Luxuries) };
+		city.AddCitizen(artist);
+		var temple = gameData.Buildings.First(b => b.civilopediaEntry == "BLDG_Temple");
+		Assert.Equal(City.Mood.Happy, city.RecalculateCitizenMoods(gameData));
+		Assert.Equal(-1, city.FoodGrowthPerTurn());
+		var ordinary = ChooseProducible.Score(city, ai, temple);
+		city.lastConquestTurn = gameData.turn - 1;
+		city.foodStored = city.TurnsToProduce(temple) - 1;
+		Assert.Equal(ordinary, ChooseProducible.Score(city, ai, temple));
+		++city.foodStored;
+		Assert.True(ChooseProducible.Score(city, ai, temple) > ordinary);
+		Assert.Same(Tile.NONE, artist.tileWorked);
+		Assert.Same(farmer, fields[0].personWorkingTile);
+	}
+
+	[Fact]
 	public void VisibleRaidersTakePriorityOverStartingAWonderEvenWithGold() {
 		var warrior = gameData.unitPrototypes.First(p => p.name == "Warrior");
 		var wonder = GreatWonder;
