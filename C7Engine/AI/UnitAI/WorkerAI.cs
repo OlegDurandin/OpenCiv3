@@ -140,6 +140,7 @@ namespace C7Engine {
 			// land. Defer that scan until the worker actually needs it.
 			bool useAiPlanning = !player.isHuman;
 			WorkerAIData Infrastructure() => Connect(unit, resources, reserved)
+				?? (useAiPlanning && !recruitment ? PrepareApproach(unit, reserved) : null)
 				?? Irrigate(unit, slowGrowth, reserved);
 			if (useAiPlanning && Infrastructure() is { } route)
 				return route;
@@ -210,6 +211,16 @@ namespace C7Engine {
 					&& !StillNeedsLink(unit, data.destination, link.Hub, link.Town))
 				return UnitAI.Result.Done;
 
+			if (unit.WorkerJob == null && (data.advanceTarget != null || data.harvestTarget != null)) {
+				var reserved = ReservedByOthers(unit);
+				var refreshed = data.advanceTarget != null ? PrepareApproach(unit, reserved)
+					: player.cities.Contains(data.harvestTarget) ? RestoreHarvestLink(unit, [data.harvestTarget], reserved) : null;
+				if (refreshed?.destination != data.destination || refreshed.advanceTarget != data.advanceTarget
+						|| !FortificationAI.Safe(player, data.destination))
+					return UnitAI.Result.Done;
+				data.pathToDestination = refreshed.pathToDestination;
+			}
+
 			// A colony needs a road to carry its resource home.
 			if (!cleaning && !data.pollutionOnly && !data.IsRoute && unit.location.IsRoaded() && IsWorthAColony(unit, player, unit.location)
 				&& Colonies.BuildColony(unit)) {
@@ -251,6 +262,8 @@ namespace C7Engine {
 						EngineStorage.gameData.scenarioTrace?.Invoke(player, "return-farm");
 					if (data.growthFarmFor != null)
 						EngineStorage.gameData.scenarioTrace?.Invoke(player, "preventive-irrigation");
+					if (data.advanceTarget != null) EngineStorage.gameData.scenarioTrace?.Invoke(player, "advance-road");
+					if (data.harvestTarget != null) EngineStorage.gameData.scenarioTrace?.Invoke(player, "harvest-road");
 					if (data.supplyLink != null) EngineStorage.gameData.scenarioTrace?.Invoke(player, "supply-repair");
 					if (data.farmFor?.RecentlyConquered(EngineStorage.gameData) == true)
 						EngineStorage.gameData.scenarioTrace?.Invoke(player, "recovery-farm");
@@ -273,6 +286,8 @@ namespace C7Engine {
 					return PerformWorkerMove(unit, road);
 			}
 
+			if (data.advanceTarget != null) EngineStorage.gameData.scenarioTrace?.Invoke(player, "advance-road-move");
+			if (data.harvestTarget != null) EngineStorage.gameData.scenarioTrace?.Invoke(player, "harvest-road-move");
 			return this.TryToMoveAlongPath(unit, ref data.pathToDestination);
 		}
 

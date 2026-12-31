@@ -51,7 +51,7 @@ internal static class FortificationAI {
 
 	internal static bool IsMilitary(Terraform job) => job != null && (job.BuildsFortification() || job.BuildsRadarTower() || job.BuildsAirfield());
 
-	private static bool Safe(Player player, Tile tile) => !tile.GetTilesWithinRankDistance(2).Any(t => Tile.IsTileValid(t)
+	internal static bool Safe(Player player, Tile tile) => !tile.GetTilesWithinRankDistance(2).Any(t => Tile.IsTileValid(t)
 		&& player.tileKnowledge.isActiveTile(t)
 		&& t.UnitsVisibleTo(player).Any(u => PlayerRelationship.AtWar(player, u.owner) && u.CanAttack()));
 

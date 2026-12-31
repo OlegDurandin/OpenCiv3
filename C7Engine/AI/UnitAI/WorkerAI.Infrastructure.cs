@@ -356,7 +356,46 @@ public partial class WorkerAI {
 				}
 			}
 		}
+		// Preserve immediate repairs across all towns before looking
+		// for a longer project. Replan after each completed section.
+		foreach (var town in towns) {
+			var current = town.GetLuxuries(game);
+			foreach (var source in worker.owner.cities) {
+				if (source.location.continent != town.location.continent || network.ConnectedToCity(town, source.location)) continue;
+				int extra = source.GetLuxuries(game).Keys.Count(r => !current.ContainsKey(r));
+				if (extra > 0 && CityTileAssignmentAI.RestoresHarvest(town, game, newLuxuries: extra)
+						&& RoadTo(worker, road, [source], [town.location], reserved, supply: true) is { } plan) {
+					plan.harvestTarget = town;
+					return plan;
+				}
+			}
+		}
 		return null;
+	}
+
+	internal static WorkerAIData PrepareApproach(MapUnit worker, HashSet<Tile> reserved) {
+		var player = worker.owner;
+		if (player.isHuman || player.campaign is not { Overseas: false, Launched: true, Objective: not null } campaign)
+			return null;
+		var game = EngineStorage.gameData;
+		var enemy = game.players.Find(p => p.id == campaign.Enemy);
+		if (enemy == null || !PlayerRelationship.AtWar(player, enemy)) return null;
+		var target = enemy.cities.FirstOrDefault(c => c.id == campaign.Objective);
+		var source = player.cities.FirstOrDefault(c => c.id == campaign.Muster);
+		if (target == null || source == null || !player.tileKnowledge.isTileKnown(target.location)
+				|| target.location.continent != worker.location.continent || source.location.continent != worker.location.continent
+				|| worker.location.DistanceTo(target.location) > 6 || source.GetLuxuries(game).Count == 0) return null;
+		var road = worker.unitType.terraformActions.FirstOrDefault(t => t.ProvidesRoad());
+		if (road == null || !player.HasTech(road.RequiredTech)) return null;
+		// Stop on our side of the border. Do not assume enemy roads survive capture.
+		var goals = target.location.GetTilesWithinTileSquare(2).Where(t => Accessible(worker, t)
+			&& t.OwningPlayer() == player && t.neighbors.Values.Any(n => player.tileKnowledge.isTileKnown(n)
+				&& n.IsLand() && n.OwningPlayer() == enemy)).ToHashSet();
+		var network = game.GetTradeNetwork();
+		if (goals.Count == 0 || goals.Any(t => network.ConnectedToCity(source, t))) return null;
+		var plan = RoadTo(worker, road, [source], goals, reserved, supply: true, domestic: true);
+		if (plan != null) plan.advanceTarget = target;
+		return plan;
 	}
 
 	// One broken road can cut a captured city off from luxuries and
@@ -407,7 +446,7 @@ public partial class WorkerAI {
 	// Prefer a short stretch of new road over an expensive shortcut across
 	// mountains. Break equal construction costs by route length and FIFO order.
 	private static WorkerAIData RoadTo(MapUnit worker, Terraform road, IEnumerable<City> starts,
-			HashSet<Tile> targets, HashSet<Tile> reserved) {
+			HashSet<Tile> targets, HashSet<Tile> reserved, bool supply = false, bool domestic = false) {
 		bool rail = road.Improvement.key == Tile.TileOverlays.RAILROAD;
 		bool Gap(Tile t) => !t.HasCity() && !(rail ? t.HasRailroad() : t.IsRoaded());
 		PriorityQueue<Tile, (int work, int steps, int order)> queue = new();
@@ -423,7 +462,9 @@ public partial class WorkerAI {
 				if (Gap(t) && !reserved.Contains(t))
 					gaps.Add(t);
 			foreach (var gap in gaps.OrderBy(t => t.DistanceTo(worker.location)))
-				if (RouteJob(worker, road, gap) is { } plan)
+				if (RouteJob(worker, road, gap) is { } plan && (!supply ||
+						(plan.pathToDestination.PathLength() <= 4 && plan.pathToDestination.path.All(t =>
+							(!domestic || t.OwningPlayer() == worker.owner) && FortificationAI.Safe(worker.owner, t)))))
 					return plan;
 			return null;
 		}
@@ -433,7 +474,7 @@ public partial class WorkerAI {
 		while (queue.TryDequeue(out Tile tile, out var cost)) {
 			// Costs only increase. Prefer a factory or muster point by up to
 			// one extra plain tile, without delaying a one-work finish.
-			if (cost.work >= bestScore) break;
+			if (cost.work >= bestScore || (supply && cost.work > 4)) break;
 			if (targets.Remove(tile)) {
 				int penalty = rail && cost.work > 1 && !RailPriority(tile.cityAtTile) ? 2 : 0;
 				int score = cost.work + penalty;
@@ -448,11 +489,12 @@ public partial class WorkerAI {
 			foreach (Tile next in tile.neighbors.Values) {
 				// The cost of entering a square is independent of its parent,
 				// so its first popped predecessor is already the cheapest.
-				if (parent.ContainsKey(next) || !Accessible(worker, next))
+				if (parent.ContainsKey(next) || !Accessible(worker, next) || (domestic && next.OwningPlayer() != worker.owner))
 					continue;
 				int work = 0;
 				if (Gap(next)) {
 					if (rail && !next.IsRoaded()) continue;
+					if (supply && !FortificationAI.Safe(worker.owner, next)) continue;
 					if (!worker.CanPerformTerraformAction(road, next))
 						continue;
 					work = Math.Max(1, next.overlayTerrainType.movementCost);
