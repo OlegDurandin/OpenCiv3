@@ -39,9 +39,6 @@ namespace C7GameData {
 		// see GlobalWarming.
 		public int nuclearFallout = 0;
 
-		// The era of the last barbarian uprising, or null in a game that has
-		// not looked yet; see BarbarianInteractions.
-		public int? uprisingEra;
 		public List<Volcanoes.ActiveVolcano> activeVolcanoes = new();
 
 		public List<City> cities = new List<City>();

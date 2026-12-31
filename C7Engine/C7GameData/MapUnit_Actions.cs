@@ -71,9 +71,7 @@ public partial class MapUnit {
 		if (tile.HasCity() && !owner.IsAtPeaceWith(city.owner)) {
 			Treaties.OnAttack(owner, city.owner, tile, EngineStorage.gameData);
 			if (owner.isBarbarians) {
-				var losses = BarbarianInteractions.PossibleLosses(city);
-				var loss = losses[GameData.rng.Next(losses.Count)];
-				BarbarianInteractions.Ransack(this, city, loss, () => RansackGold(city));
+				BarbarianInteractions.Ransack(this, city, BarbarianInteractions.ChooseLoss(city), () => RansackGold(city));
 				this.RemoveFromPlay();
 			} else if (CityInteractions.IsDestroyedOnCapture(city, owner)) {
 				CityInteractions.RazeCity(owner, city, tellAttacker: true);

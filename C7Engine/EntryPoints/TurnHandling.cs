@@ -131,7 +131,6 @@ namespace C7Engine {
 				Trade.ExpireDeals(gameData);
 				Espionage.DoTurn(gameData);
 				Reputation.DoTurn(gameData);
-				BarbarianInteractions.CheckForUprising(gameData);
 				Riots.DoTurn(gameData, GameData.rng);
 				Volcanoes.DoTurn(gameData, GameData.rng);
 				TropicalDisease.DoTurn(gameData, GameData.rng);

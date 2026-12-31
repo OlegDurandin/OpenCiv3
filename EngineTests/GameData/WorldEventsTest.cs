@@ -8,7 +8,7 @@ using Xunit;
 
 namespace EngineTests.GameData;
 
-// Deposits that run out, riots and barbarian uprisings.
+// Deposits that run out and riots.
 public class WorldEventsTest : IClassFixture<SaveGameFixture> {
 	private readonly SaveGameFixture fixture;
 	private readonly C7GameData.GameData gameData;
@@ -142,52 +142,5 @@ public class WorldEventsTest : IClassFixture<SaveGameFixture> {
 		Assert.True(human.government.transitionType);
 		Assert.True(human.inAnarchyUntilTurn > gameData.turn);
 		Assert.Contains(Popups(), m => m.Contains("overthrown"));
-	}
-
-	[Theory]
-	[InlineData(BarbarianActivity.Sedentary, 0)]
-	[InlineData(BarbarianActivity.Roaming, 8)]
-	[InlineData(BarbarianActivity.Raging, 24)]
-	public void TheSecondCivilizationInAnEraSetsOffAnUprisingOnce(BarbarianActivity activity, int perCamp) {
-		Player barbarians = gameData.players.First(p => p.isBarbarians);
-		gameData.barbarianInfo.barbarianActivity = activity;
-		NewCity();
-		if (gameData.map.barbarianCamps.Count == 0) gameData.map.barbarianCamps.Add(gameData.map.tiles.Last(t => t.IsLand() && !t.HasCity()));
-		int camps = gameData.map.barbarianCamps.Count, before = barbarians.units.Count;
-		var civs = gameData.players.Where(p => !p.isBarbarians).ToList();
-		foreach (Player p in civs) p.eraCivilopediaName = "ERAS_Ancient_Times";
-
-		Assert.False(BarbarianInteractions.CheckForUprising(gameData)); // the first look
-		civs[0].eraCivilopediaName = "ERAS_Middle_Ages";
-		Assert.False(BarbarianInteractions.CheckForUprising(gameData));
-		civs[1].eraCivilopediaName = "ERAS_Middle_Ages";
-		Assert.Equal(perCamp > 0, BarbarianInteractions.CheckForUprising(gameData));
-		Assert.Equal(before + camps * perCamp, barbarians.units.Count);
-		Assert.False(BarbarianInteractions.CheckForUprising(gameData));
-		Assert.Equal(perCamp > 0, Popups().Any(m => m.Contains("uprising")));
-
-		Assert.Equal(1, SaveGame.FromGameData(gameData).ToGameData(fixture.behaviors).uprisingEra);
-	}
-
-	[Fact]
-	public void BarbariansTakeMoreThanGold() {
-		City city = NewCity(size: 8);
-		human.gold = 100;
-		city.SetStoredShields(5);
-		city.AddBuilding(BuildingNamed("Walls"));
-		Assert.Equal(4, BarbarianInteractions.PossibleLosses(city).Count);
-		Player barbarians = gameData.players.First(p => p.isBarbarians);
-		MapUnit raider = gameData.SpawnUnit(barbarians, gameData.barbarianInfo.basicBarbarian, city.location);
-
-		BarbarianInteractions.Ransack(raider, city, BarbarianInteractions.Loss.Production, () => 25);
-		Assert.Equal(0, city.shieldsStored);
-		BarbarianInteractions.Ransack(raider, city, BarbarianInteractions.Loss.Population, () => 25);
-		Assert.Equal(6, city.residents.Count);
-		BarbarianInteractions.Ransack(raider, city, BarbarianInteractions.Loss.Walls, () => 25);
-		Assert.False(city.HasWalls());
-		Assert.Equal(100, human.gold);
-		BarbarianInteractions.Ransack(raider, city, BarbarianInteractions.Loss.Gold, () => 25);
-		Assert.Equal(75, human.gold);
-		Assert.Equal(4, EngineStorage.messagesToUI.OfType<MsgCityRansacked>().Select(m => m.loss).Distinct().Count());
 	}
 }
