@@ -398,6 +398,8 @@ namespace C7GameData {
 			SetMapDimensions(biq, save);
 			SetWorldWrap(biq, save);
 			SetWorldCharacteristics(biq, save);
+			if (biq.Wchr is { Length: > 0 } && Enum.IsDefined((BarbarianActivity)biq.Wchr[0].ActualBarbarianActivity))
+				save.BarbarianInfo.barbarianActivity = (BarbarianActivity)biq.Wchr[0].ActualBarbarianActivity;
 
 			var holdings = BiqHoldings(biq);
 			// Import tiles
@@ -506,6 +508,7 @@ namespace C7GameData {
 				}
 
 				save.Map.tiles.Add(tile);
+				if (civ3Tile.BarbarianCamp) ManCamp(X, Y);
 				i++;
 			}
 
@@ -1518,6 +1521,29 @@ namespace C7GameData {
 
 			foreach (var (unit, carrierId) in passengers)
 				RestoreCarrier(unit, carrierId, shadowIdMap);
+		}
+
+		// When a scenario starts, each camp on its map gets two basic units
+		// besides those the author placed (Civ3Conquests.exe 0x5d2110).
+		private void ManCamp(int x, int y) {
+			SavePlayer barbarians = save.Players[0];
+			SaveUnitPrototype basic = save.UnitPrototypes.Find(p => p.name == save.BarbarianInfo.basicBarbarianUnit);
+			ExperienceLevel level = save.ExperienceLevels.Find(e => e.baseHitPoints == save.BarbarianInfo.maxHitpoints);
+			if (basic == null || level == null) return;
+			for (int i = 0; i < 2; i++) {
+				save.Units.Add(new SaveUnit {
+					id = ids.CreateID(basic.name),
+					name = basic.name,
+					nationality = barbarians.civilization,
+					owner = barbarians.id,
+					prototype = basic.name,
+					currentLocation = new TileLocation(x, y),
+					previousLocation = new TileLocation(x, y),
+					experience = level.key,
+					hitPointsRemaining = level.baseHitPoints + basic.hpBonus,
+					movePointsRemaining = basic.movement,
+				});
+			}
 		}
 
 		private void ImportBicUnits() {
@@ -2896,7 +2922,6 @@ namespace C7GameData {
 				save.Rules.ScoutUnitType = theBiq.Prto[rule.Scout].Name;
 			}
 			save.Rules.MaxRankOfWorkableTiles = 2;
-			save.Rules.MaxRankOfBarbarianCampTiles = 2;
 			save.Rules.DefaultDealDuration = 20;
 			save.Rules.ShieldCostPerGold = rule.ShieldsCostPerGold;
 			save.Rules.MinimumPopulationForWeLoveTheKing = rule.MinimumPopulationForWeLoveTheKing;

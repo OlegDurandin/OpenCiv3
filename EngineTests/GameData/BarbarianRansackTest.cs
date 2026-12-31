@@ -82,12 +82,16 @@ public class BarbarianRansackTest : IClassFixture<SaveGameFixture> {
 		EngineStorage.messagesToUI.OfType<MsgCityRansacked>().ToList();
 
 	[Theory]
-	[InlineData(100, 25)]
-	[InlineData(7, 1)] // rounds down
-	[InlineData(0, 0)]
-	public async Task DefaultFormulaTakesAQuarterOfTheOwnersGold(int ownerGold, int expectedTaken) {
+	[InlineData(100, 1, 100)]
+	[InlineData(100, 3, 33)] // rounds down
+	[InlineData(2, 3, 1)] // at least one coin
+	[InlineData(0, 1, 0)]
+	public async Task DefaultFormulaTakesOneCitysShareOfTheTreasury(int ownerGold, int cities, int expectedTaken) {
 		StartGame(fixture.behaviors);
 		(MapUnit barbarian, City city, TileDirection direction) = SetUpRaid(ownerGold);
+		foreach (Tile tile in gameData.map.tiles.Where(t => t.IsLand() && !t.HasCity() && t.unitsOnTile.Count == 0
+				&& t.DistanceTo(city.location) > 5).Take(cities - 1).ToList())
+			CityInteractions.BuildCity(tile, city.owner, "Elsewhere");
 
 		await barbarian.Move(direction);
 

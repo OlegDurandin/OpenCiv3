@@ -1219,7 +1219,9 @@ namespace C7GameData {
 				if (nextEra != eraCivilopediaName && IsScientific()) {
 					++freeTechsRemaining;
 				}
+				bool entered = nextEra != eraCivilopediaName;
 				eraCivilopediaName = nextEra;
+				if (entered) BarbarianInteractions.CheckForUprising(gameData, this);
 			}
 		}
 

@@ -1131,15 +1131,15 @@ public class SaveTests : IClassFixture<SaveGameFixture> {
 	// The units placed in the scenario plus those on the starting locations:
 	// a player's own starting units when the scenario has custom player data
 	// (none at all in Napoleonic Europe, a Citizen for the Romans in Rise of
-	// Rome), otherwise the two default ones.
+	// Rome), otherwise the two default ones. Each barbarian camp adds two.
 	private void CheckStartingUnits(string name, SaveGame game) {
 		int? expected = name switch {
-			"1 Mesopotamia.biq" => 55 + 7 * 2,
+			"1 Mesopotamia.biq" => 55 + 7 * 2 + 23 * 2,
 			// The Romans a Citizen and a Worker, one civ a Settler and two Workers.
-			"2 Rise of Rome.biq" => 234 + 2 + 6 * 2 + 3,
+			"2 Rise of Rome.biq" => 234 + 2 + 6 * 2 + 3 + 25 * 2,
 			// Two start units and a king for each clan: a regicide scenario
 			// whose kings are placed automatically.
-			"7 Sengoku - Sword of the Shogun.biq" => 18 * 2 + 18,
+			"7 Sengoku - Sword of the Shogun.biq" => 18 * 2 + 18 + 43 * 2,
 			"8 Napoleonic Europe.biq" => 269,
 			"9 WWII in the Pacific.biq" => 455 + 5,
 			_ => null,

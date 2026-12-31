@@ -35,9 +35,11 @@ local function disband_reward(context)
   end
 end
 
--- Barbarians that reach a city carry away a quarter of its owner's gold.
+-- Barbarians that take gold carry away one city's share of the treasury, and at
+-- least one coin (Civ3Conquests.exe 0x5633c0).
 local function ransack_gold(barbarian, city)
-  return math.floor(city.owner.gold / 4)
+  local gold = city.owner.gold
+  return math.max(math.min(gold, 1), math.floor(gold / math.max(1, #city.owner.cities)))
 end
 
 -- Golden age settings for new games started in OpenCiv3. They are applied to the new game's rules when it is

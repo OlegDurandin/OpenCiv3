@@ -13285,7 +13285,6 @@
     "startUnitType2": "Worker",
     "scoutUnitType": "Scout",
     "maxRankOfWorkableTiles": 2,
-    "maxRankOfBarbarianCampTiles": 2,
     "barbarianCampGold": 25,
     "minimumPopulationForWeLoveTheKing": 6,
     "defaultDealDuration": 20,

@@ -58,7 +58,6 @@ namespace C7Engine {
 		public Government defaultGovernment = new();
 
 		public int maxRankOfWorkableTiles;
-		public int maxRankOfBarbarianCampTiles;
 
 		public MapGeneratorData() { }
 
@@ -69,7 +68,6 @@ namespace C7Engine {
 			defaultGovernment = save.Governments.Find(g => g.defaultType);
 
 			maxRankOfWorkableTiles = save.Rules.MaxRankOfWorkableTiles;
-			maxRankOfBarbarianCampTiles = save.Rules.MaxRankOfBarbarianCampTiles;
 
 			barbarianActivity = save.BarbarianInfo.barbarianActivity;
 			worldCharacteristics = save.WorldCharacteristics ?? new WorldCharacteristics();
@@ -134,13 +132,8 @@ namespace C7Engine {
 			AddBonusGrasslands(mgd, gameMap);
 
 			// Step 10: Place player starting locations
-			// Placing this before barb camps so barbs don't spawn <5 tiles away from players
-			// Tried placing barbs then players, but caused all players to spawn together
+			// Barbarian camps only appear during the game (see BarbarianInteractions).
 			DetermineStartingLocations(mgd, gameMap);
-
-			// TODO: Consider removal with the barbarian camp overhaul. Civ3 never
-			// places camps during map generation; they only appear at runtime.
-			AddBarbarianCamps(mgd, gameMap);
 
 			// Step 11: Add goody huts. Civ3 does this as the last real step of
 			// map generation, after resources, so huts avoid resource tiles.
@@ -1356,54 +1349,6 @@ namespace C7Engine {
 			return result;
 		}
 
-		private static void AddBarbarianCamps(MapGeneratorData mgd, GameMap m) {
-			Random rand = new(mgd.mapSeed + 0xba7b5);
-			List<int> tileIndicies = Enumerable.Range(0, m.tiles.Count).ToList();
-			rand.Shuffle<int>(CollectionsMarshal.AsSpan(tileIndicies));
-
-			int landTiles = 0;
-			foreach (Tile t in m.tiles) {
-				if (t.IsLand()) {
-					++landTiles;
-				}
-			}
-
-			int totalPossibleBarbCamps = DeriveTotalPossibleBarbCamps(mgd, landTiles);
-
-			int numCamps = 0;
-			for (int i = 0; i < tileIndicies.Count && numCamps < totalPossibleBarbCamps; ++i) {
-				Tile t = m.tiles[tileIndicies[i]];
-				if (IsValidForBarbarianCamp(mgd, m, t)) {
-					m.barbarianCamps.Add(t);
-					++numCamps;
-				}
-			}
-		}
-
-		/// <summary>
-		/// Apply barbarian activity level to barbarian camp spawn rate. Currently NOT based on Civ3 values.
-		/// TODO: Make configurable
-		/// TODO: Determine what these values are in Civ3
-		/// </summary>
-		private static int DeriveTotalPossibleBarbCamps(MapGeneratorData mgd, int landTiles) {
-			var totalCampsBaseline = landTiles / 100;
-			switch (mgd.barbarianActivity) {
-				case BarbarianActivity.None:
-					return 0;
-				case BarbarianActivity.Sedentary:
-					return totalCampsBaseline;
-				case BarbarianActivity.Roaming:
-					return totalCampsBaseline;
-				case BarbarianActivity.Restless:
-					return (int)Math.Round(totalCampsBaseline * 1.25); // extra 25%
-				case BarbarianActivity.Raging:
-					return (int)Math.Round(totalCampsBaseline * 1.50); // extra 50%
-				default:
-					log.Warning("Unknown Barbarian Activity at barb camps derivation.");
-					return totalCampsBaseline;
-			}
-		}
-
 		// The placement rules live in Lua ("goody_huts.placement.place" in the
 		// behaviors), so game modes and addons can change or replace them.
 		private static void AddGoodyHuts(MapGeneratorData mgd, GameMap m) {
@@ -1419,38 +1364,6 @@ namespace C7Engine {
 			place(new GoodyHutPlacementContext(m, mgd.barbarianActivity, new Random(mgd.mapSeed + 0x600d)));
 
 			log.Information("Placed {count} goody huts", m.tiles.Count(t => t.HasGoodyHut()));
-		}
-
-		private static bool IsValidForBarbarianCamp(MapGeneratorData mgd, GameMap m, Tile t) {
-			// No barbarian camps on water, volcanos, or mountains.
-			if (!t.IsLand() || t == Tile.NONE || t.overlayTerrainType.Key == "volcano" || t.overlayTerrainType.Key == "mountains") {
-				return false;
-			}
-
-			// No barbarian camps on luxury or strategic resources (we're ok
-			// with barb camps on things like cows or gold).
-			if (t.Resource != null && t.Resource != Resource.NONE &&
-				(t.Resource.Category == ResourceCategory.STRATEGIC || t.Resource.Category == ResourceCategory.LUXURY)) {
-				return false;
-			}
-
-			// No barbarian camps on super tiny islands.
-			HashSet<Tile> continent = m.continents.First(x => x.Contains(t));
-			if (continent.Count < 15) {
-				return false;
-			}
-
-			// No barbarian camps within the big fat cross of another camp.
-			foreach (Tile n in t.GetTilesWithinRankDistance(mgd.maxRankOfBarbarianCampTiles)) {
-				if (m.barbarianCamps.Contains(n)) {
-					return false;
-				}
-			}
-
-			// No barbarian camps less than 6 tiles away from a player
-			if (m.startingLocations.Any(x => t.DistanceTo(x) < 6)) return false;
-
-			return true;
 		}
 
 		private static void DetermineStartingLocations(MapGeneratorData mgd, GameMap m) {
@@ -1588,7 +1501,6 @@ namespace C7Engine {
 			const int RiverPoints = 35;
 			const int CoastPoints = 30;
 			const int LandTilePoints = 1;
-			const int BarbarianCampPoints = -50;
 
 			Player player = new();
 			player.government = mgd.defaultGovernment;
@@ -1599,9 +1511,6 @@ namespace C7Engine {
 				score += CommercePoints * n.CommerceYield(player).yield;
 				score += ShieldPoints * n.ProductionYield(player).yield;
 				score += FoodPoints * n.FoodYield(player).yield;
-				if (m.barbarianCamps.Contains(n)) {
-					score += BarbarianCampPoints;
-				}
 
 				if (!n.IsLand()) {
 					score += CoastPoints;
@@ -1614,9 +1523,6 @@ namespace C7Engine {
 				score += CommercePoints * n.CommerceYield(player).yield;
 				score += ShieldPoints * n.ProductionYield(player).yield;
 				score += FoodPoints * n.FoodYield(player).yield;
-				if (m.barbarianCamps.Contains(n)) {
-					score += BarbarianCampPoints;
-				}
 			}
 
 			// Give an extra bonus for rivers.
