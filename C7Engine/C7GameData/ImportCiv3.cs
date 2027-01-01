@@ -947,6 +947,8 @@ namespace C7GameData {
 				// it may also include civilizations that exist in the game files
 				// but are not actually part of the gameplay.
 				save.Players.Last().governmentId = defaultGovernment.id;
+				if (!civ.isBarbarian)
+					StartingTechs.Give(save.Players.Last(), civ.startingTechs, save.Techs, civ.traits.Contains(Civilization.Trait.Scientific));
 			}
 
 			// Now fill in the rest of the data using the leader struct.
@@ -956,9 +958,6 @@ namespace C7GameData {
 				SavePlayer player = save.Players[lead.Civ];
 
 				player.canBePicked = lead.HumanPlayer == 1;
-
-				// Put the player in the correct starting era.
-				player.eraCivilopediaName = theBiq.Eras[lead.InitialEra].CivilopediaEntry;
 
 				// Give the correct amount of starting gold.
 				player.gold = lead.StartCash;
@@ -973,12 +972,9 @@ namespace C7GameData {
 
 				player.skipFirstTurn = lead.SkipFirstTurn == 1;
 
-				// Add the starting techs for scenarios.
-				if (theBiq.LeadTech != null) {
-					for (int j = 0; j < theBiq.LeadTech[leadIndex].Length; ++j) {
-						player.knownTechs.Add(save.Techs[theBiq.LeadTech[leadIndex][j]].id);
-					}
-				}
+				Civilization leadCiv = save.Civilizations[lead.Civ];
+				StartingTechs.Give(player, OwnStartingTechs(theBiq, lead.Civ), save.Techs,
+					leadCiv.traits.Contains(Civilization.Trait.Scientific), lead.InitialEra);
 
 				// Mark the first human playable civ as the human player.
 				if (lead.HumanPlayer == 1 && !foundHuman) {
@@ -991,6 +987,16 @@ namespace C7GameData {
 
 				++leadIndex;
 			}
+		}
+
+		// The scenario's list replaces the civilization's own technologies when the
+		// leader uses custom data (Civ3Conquests.exe 0x568310).
+		private IEnumerable<ID> OwnStartingTechs(BiqData theBiq, int civ) {
+			int lead = theBiq.Lead == null ? -1 : Array.FindIndex(theBiq.Lead, l => l.Civ == civ);
+			if (lead < 0 || theBiq.Lead[lead].CustomCivData == 0)
+				return save.Civilizations[civ].startingTechs;
+			// Past the end of the list is a future technology, -1 is an empty entry.
+			return (theBiq.LeadTech?[lead] ?? []).Where(t => t >= 0 && t < save.Techs.Count).Select(t => save.Techs[t].id);
 		}
 
 		// The SAV header stores an absolute end turn. End zero denotes a
@@ -1049,6 +1055,9 @@ namespace C7GameData {
 						player.knownTechs.Add(save.Techs[k].id);
 					}
 				}
+				// Technologies of later eras come when the player enters them.
+				player.laterStartingTechs = OwnStartingTechs(biq, leader.RaceID).Where(id => !player.knownTechs.Contains(id)
+					&& EraUtils.GetEraIndex(save.Techs.Find(t => t.id == id).EraCivilopediaName) > leader.Era).ToList();
 
 				// Populate player's research queue
 				for (int t = 0; t < savData.LeadTechQueue[slot].Length; ++t) {
@@ -2576,19 +2585,6 @@ namespace C7GameData {
 				if (race.FreeTech4 > -1) {
 					sc.startingTechs.Add(save.Techs[race.FreeTech4].id);
 				}
-
-				// Remove any invalid starting techs. Some scenarios like
-				// Fall of Rome give starting techs without giving all of the
-				// prereqs, so they should be ignored.
-				sc.startingTechs.RemoveWhere(t => {
-					SaveTech st = save.Techs.Find(x => x.id == t);
-					foreach (ID prereqId in st.Prerequisites) {
-						if (!sc.startingTechs.Contains(prereqId)) {
-							return true;
-						}
-					}
-					return false;
-				});
 			}
 		}
 

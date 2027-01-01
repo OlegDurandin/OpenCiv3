@@ -230,9 +230,7 @@ public class GameSetup {
 			primaryColorIndex = civ.primaryColorIndex,
 			secondaryColorIndex = civ.secondaryColorIndex,
 			civilization = civ.name,
-			knownTechs = new(civ.startingTechs),
-			// TODO: stop hardcoding this
-			eraCivilopediaName = "ERAS_Ancient_Times",
+			eraCivilopediaName = EraUtils.ANCIENT_TIMES_CVLPD,
 			gold = save.Rules.StartingTreasury,
 			governmentId = generatorData.defaultGovernment.id,
 		};
@@ -242,6 +240,7 @@ public class GameSetup {
 			player.canBePicked = false;
 			return;
 		}
+		StartingTechs.Give(player, civ.startingTechs, save.Techs, civ.traits.Contains(Civilization.Trait.Scientific));
 
 		SaveTile startingTile = save.Map.startingLocations[save.Players.Count - 2];
 		TileLocation startingLocation = new TileLocation(startingTile.X, startingTile.Y);

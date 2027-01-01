@@ -117,6 +117,9 @@ namespace C7GameData {
 
 		// The list of techs known by this player.
 		public HashSet<ID> knownTechs = new();
+		// Starting technologies of eras this player hasn't reached yet, which
+		// come on entering them (Civ3Conquests.exe 0x55e140).
+		public List<ID> laterStartingTechs = [];
 
 		// A mapping of resource types to their corresponding tiles within player territory.
 		// Provides lookup of controlled resources without scanning the entire map.
@@ -1221,8 +1224,19 @@ namespace C7GameData {
 				}
 				bool entered = nextEra != eraCivilopediaName;
 				eraCivilopediaName = nextEra;
-				if (entered) BarbarianInteractions.CheckForUprising(gameData, this);
+				if (entered) {
+					BarbarianInteractions.CheckForUprising(gameData, this);
+					LearnStartingTechsOfThisEra(gameData);
+				}
 			}
+		}
+
+		private void LearnStartingTechsOfThisEra(GameData gameData) {
+			foreach (Tech tech in gameData.techs.Where(t => laterStartingTechs.Contains(t.id) && GetEraIndex(t.EraCivilopediaName) <= EraIndex()).ToList()) {
+				laterStartingTechs.Remove(tech.id);
+				if (!knownTechs.Contains(tech.id)) GrantTech(gameData, tech);
+			}
+			DropResearchThatIsNowKnown();
 		}
 
 		private static void TechImprovementCallback(Player player, Tech tech) {
@@ -1237,23 +1251,8 @@ namespace C7GameData {
 		}
 
 		private bool CanAdvanceToNextEra(GameData gameData) {
-			foreach (Tech t in gameData.techs) {
-				if (t.EraCivilopediaName != eraCivilopediaName) {
-					continue;
-				}
-
-				if (knownTechs.Contains(t.id)) {
-					continue;
-				}
-
-				// This is a tech in our era that we don't know. If it is
-				// required for era advancement we can't go to the next era yet.
-				if (t.RequiredForEraAdvancement) {
-					return false;
-				}
-			}
-
-			return true;
+			return StartingTechs.IsEraComplete(gameData.techs, EraIndex(), t => GetEraIndex(t.EraCivilopediaName),
+				t => t.RequiredForEraAdvancement, t => t.Prerequisites, t => knownTechs.Contains(t.id));
 		}
 
 		public (int, int, int) TotalUnitsAllowedUnitsAndSupportCostRaw() => TotalUnitsAllowedUnitsAndSupportCostRaw(government);

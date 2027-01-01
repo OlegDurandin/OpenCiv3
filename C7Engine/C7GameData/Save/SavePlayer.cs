@@ -28,6 +28,8 @@ namespace C7GameData.Save {
 
 		// The list of techs known by this player.
 		public HashSet<ID> knownTechs = new();
+		// Starting technologies of eras this player hasn't reached yet.
+		public List<ID> laterStartingTechs = [];
 
 		// The tech the player is currently researching.
 		public ID currentlyResearchedTech;
@@ -120,6 +122,7 @@ namespace C7GameData.Save {
 				secondaryColorIndex = secondaryColorIndex,
 				civilization = civilization is not null ? civilizations.Find(civ => civ.name == civilization) : null,
 				knownTechs = knownTechs,
+				laterStartingTechs = [.. laterStartingTechs ?? []],
 				eraCivilopediaName = eraCivilopediaName,
 				productionPlan = new(productionPlan),
 				luxuryRate = luxuryRate,
@@ -156,11 +159,6 @@ namespace C7GameData.Save {
 
 			player.tileKnowledge.FromSerializedImprovementsData(knownTerrainImprovements);
 
-			foreach (ID techId in player.civilization.startingTechs) {
-				if (!player.knownTechs.Contains(techId)) {
-					player.knownTechs.Add(techId);
-				}
-			}
 			foreach (KeyValuePair<string, PlayerRelationship> keyValuePair in this.playerRelationships) {
 				player.playerRelationships.Add(ID.FromString(keyValuePair.Key), keyValuePair.Value);
 			}
@@ -212,6 +210,7 @@ namespace C7GameData.Save {
 			openingTradeWaters = player.openingTradeWaters?.Select(t => new TileLocation(t)).ToList();
 			turnsUntilPriorityReevaluation = player.turnsUntilPriorityReevaluation;
 			knownTechs = player.knownTechs;
+			laterStartingTechs = [.. player.laterStartingTechs];
 			currentlyResearchedTech = player.currentlyResearchedTech;
 			researchQueue = new List<ID>(player.ResearchQueue.Select(t => t.id));
 			freeTechsRemaining = player.freeTechsRemaining;
