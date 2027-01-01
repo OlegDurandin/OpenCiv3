@@ -48,19 +48,25 @@ public static class Airfields {
 
 	// Airfields follow the borders.
 	public static void DoTurn(GameData gameData) {
-		Terraform build = gameData.Terraforms.FirstOrDefault(t => t.BuildsAirfield());
 		foreach (Tile tile in gameData.map.tiles.Where(t => t.HasAirfield)) {
 			Player territory = tile.OwningPlayer();
 			if (territory == null || territory.id == tile.airfieldOwner) {
 				continue;
 			}
-			if (build == null || territory.HasTech(build.RequiredTech)) {
-				log.Information($"The airfield at {tile} passes to {territory}");
-				tile.airfieldOwner = territory.id;
-			} else {
-				log.Information($"The airfield at {tile} is destroyed: {territory} doesn't know how to fly");
-				Remove(gameData, tile);
-			}
+			Capture(gameData, tile, territory);
+		}
+	}
+
+	// The airfield passes to the player, or is destroyed if they don't know
+	// how to fly. Barbarians never keep one.
+	internal static void Capture(GameData gameData, Tile tile, Player player) {
+		Terraform build = gameData.Terraforms.FirstOrDefault(t => t.BuildsAirfield());
+		if (!player.isBarbarians && (build == null || player.HasTech(build.RequiredTech))) {
+			log.Information($"The airfield at {tile} passes to {player}");
+			tile.airfieldOwner = player.id;
+		} else {
+			log.Information($"The airfield at {tile} is destroyed: {player} doesn't know how to fly");
+			Remove(gameData, tile);
 		}
 	}
 

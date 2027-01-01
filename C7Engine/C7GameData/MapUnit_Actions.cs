@@ -58,6 +58,8 @@ public partial class MapUnit {
 					p.tileKnowledge.MaybeRemoveTerrainImprovement(tile.Id, Tile.TileOverlays.BARBARIAN_CAMP);
 				}
 			}
+
+			SeizeHolding(tile, gameData);
 		});
 
 		// Pop a goody hut. Barbarians never pop huts.
@@ -449,13 +451,14 @@ public partial class MapUnit {
 		// A path through fog may have been planned before the landing
 		// square was visible. Recheck passengers before combat or capture.
 		if (IsLandUnit() && IsLoaded() && location.IsWater() && newLoc.IsLand()
-				&& !unitType.amphibious && (HasForeignCity(newLoc, owner) || HasForeignUnits(newLoc, owner)))
+				&& !unitType.amphibious && (HasForeignCity(newLoc, owner) || HasForeignUnits(newLoc, owner) || ForeignHolder(newLoc) != null))
 			return false;
 
-		// Taking a city counts as an attack even when nobody defends it, so a
-		// unit without Blitz can't do it after fighting this turn. Advancing
-		// after beating the last defender is still part of the same attack.
-		if (HasForeignCity(newLoc, owner) && !CanAttackThisTurn()) {
+		// Taking a city, a holding or civilians counts as an attack even when
+		// nobody defends them, so a unit without Blitz can't do it after
+		// fighting this turn. Advancing after beating the last defender is
+		// still part of the same attack.
+		if (HasSpentAttackOn(newLoc)) {
 			this.path = TilePath.NONE;
 			return true;
 		}

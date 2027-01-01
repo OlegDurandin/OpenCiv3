@@ -322,6 +322,10 @@ public partial class Game {
 			});
 			return;
 		}
+		if (CurrentlySelectedUnit.location.neighbors.ContainsValue(tile) && CurrentlySelectedUnit.HasSpentAttackOn(tile)) {
+			ShowTouchOrder(Tr("Already attacked this turn"));
+			return;
+		}
 		if (gotoInfo.intent is Intent.Fight or Intent.WarDeclaration) {
 			var preview = CurrentlySelectedUnit.PreviewAttack(tile);
 			if (preview == null) {

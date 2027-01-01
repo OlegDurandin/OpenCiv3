@@ -138,6 +138,8 @@ namespace C7GameData {
 			return null;
 		}
 
+		public bool IsHeldByOther(Player player) => HoldingsOwner() is ID holder && holder != player.id;
+
 		public void ClearHoldingsOwner() {
 			airfieldOwner = null;
 			colonyOwner = null;

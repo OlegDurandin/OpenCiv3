@@ -250,7 +250,7 @@ internal sealed partial class NavalWarAI {
 	}
 
 	private bool OpenBeach(Tile tile) => Tile.IsTileValid(tile) && player.tileKnowledge.isTileKnown(tile)
-		&& tile.IsLand() && !tile.HasCity() && !tile.HasBarbarianCamp() && MayEnter(tile)
+		&& tile.IsLand() && !tile.HasCity() && !tile.HasBarbarianCamp() && !tile.IsHeldByOther(player) && MayEnter(tile)
 		&& (!player.tileKnowledge.isActiveTile(tile) || !tile.UnitsVisibleTo(player).Any(u => u.owner != player));
 
 	// Trace back from the city through known ground traversable by the

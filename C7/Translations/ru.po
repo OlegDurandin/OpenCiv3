@@ -4460,6 +4460,9 @@ msgstr "Защитный выстрел {0}"
 msgid "Bombard {0} · Range {1}"
 msgstr "Обстрел {0} · Дальность {1}"
 
+msgid "{0} captured our colony."
+msgstr "{0}: захвачен наш лагерь."
+
 msgid "Resistance has ended in {0}."
 msgstr "{0} — сопротивление подавлено."
 

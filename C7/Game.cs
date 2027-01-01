@@ -2086,10 +2086,9 @@ public partial class Game : Node {
 			return;
 		}
 
-		// Say so before asking whether to declare war over the city.
-		if (info.intent is Intent.Fight or Intent.WarDeclaration && info.destinationTile.HasCity()
-				&& !CurrentlySelectedUnit.CanAttackThisTurn()
-				&& CurrentlySelectedUnit.location.neighbors.ContainsValue(info.destinationTile)) {
+		// Say so before asking whether to declare war over the square.
+		if (CurrentlySelectedUnit.location.neighbors.ContainsValue(info.destinationTile)
+				&& CurrentlySelectedUnit.HasSpentAttackOn(info.destinationTile)) {
 			new MsgShowTemporaryPopup(controller.id, Tr("Already attacked this turn"), info.destinationTile).send();
 			return;
 		}
@@ -2196,6 +2195,8 @@ public partial class Game : Node {
 						result.attackingMove = true;
 						if (tile.cityAtTile != null) {
 							result.requiresWarDeclarationOnPlayer = tile.cityAtTile.owner;
+						} else if (unit.ForeignHolder(tile) is Player holder && unit.owner.IsAtPeaceWith(holder)) {
+							result.requiresWarDeclarationOnPlayer = holder;
 						} else {
 							result.requiresWarDeclarationOnPlayer = tile.unitsOnTile[0].owner;
 						}

@@ -610,7 +610,7 @@ namespace C7GameData {
 			// A* probes many empty squares. Terrain and transport rules have
 			// already run, and there is nothing here to fight or negotiate with.
 			if (!isHumanOwner && tile.unitsOnTile.Count == 0
-					&& tile.cityAtTile == null && !tile.HasBarbarianCamp())
+					&& tile.cityAtTile == null && !tile.HasBarbarianCamp() && ForeignHolder(tile) == null)
 				return Intent.MoveFreely;
 
 			if (isHumanOwner && !isActiveTile && hasForeignCity) {
@@ -633,13 +633,14 @@ namespace C7GameData {
 			var hasHostileCity = HasHostileCity(tile, unitOwner);
 			var cityOwner = tile.cityAtTile?.owner;
 			var hasBarbCamp = tile.HasBarbarianCamp();
+			var holder = ForeignHolder(tile);
 			// Conquests lets only units with an attack value enter another
-			// civilization's city, a camp or a square with its units, even when
-			// nobody defends it. A defense value alone isn't enough.
+			// civilization's city or holding, a camp or a square with its units,
+			// even when nobody defends it. A defense value alone isn't enough.
 			var canAttack = this.CanAttack();
 			var distanceToTile = this.location.DistanceTo(tile);
 
-			if (isHumanOwner && (hasForeignCity || hasHostileCity || hasForeignUnits || hasHostileUnits) && distanceToTile > 1) {
+			if (isHumanOwner && (hasForeignCity || hasHostileCity || hasForeignUnits || hasHostileUnits || holder != null) && distanceToTile > 1) {
 				return Intent.Disabled;
 			}
 
@@ -647,7 +648,7 @@ namespace C7GameData {
 				if (hasForeignUnits || hasHostileUnits) {
 					return Intent.NoticeUnit;
 				}
-				if (hasForeignCity || hasHostileCity || hasBarbCamp) {
+				if (hasForeignCity || hasHostileCity || hasBarbCamp || holder != null) {
 					return Intent.NoticeCity;
 				}
 			}
@@ -659,11 +660,21 @@ namespace C7GameData {
 			// can't attack from a ship.
 			bool attackingFromShip = IsLoaded() && !location.IsLand();
 			if (attackingFromShip && !unitType.amphibious
-				&& (hasHostileUnits || hasHostileCity || hasForeignUnits || hasForeignCity)) {
+				&& (hasHostileUnits || hasHostileCity || hasForeignUnits || hasForeignCity || holder != null
+					|| (hasBarbCamp && !unitOwner.isBarbarians))) {
 				return Intent.Disabled;
 			}
 
 			if (canAttack) {
+				// Even an enemy's units on someone else's colony can't be attacked
+				// without a war over the colony.
+				if (holder != null && !AtWar(unitOwner, holder) && !unitType.hiddenNationality) {
+					if (distanceToTile != 1) {
+						return Intent.Disabled;
+					}
+					return EngineStorage.gameData.AreInLockedPeace(unitOwner, holder)
+						? Intent.NoticeAlliance : Intent.WarDeclaration;
+				}
 				if (hasHostileUnits || hasHostileCity) {
 					return Intent.Fight;
 				}
@@ -690,6 +701,9 @@ namespace C7GameData {
 						return Intent.WarDeclaration;
 					}
 					return Intent.Disabled;
+				}
+				if (holder != null) {
+					return Intent.Fight;
 				}
 			}
 

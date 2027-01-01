@@ -19,7 +19,7 @@ internal sealed partial class LandWarAI {
 			foreach (var tile in entry.tile.neighbors.Values) {
 				if (!Tile.IsTileValid(tile) || !seen.Add(tile) || !us.tileKnowledge.isTileKnown(tile)
 						|| !tile.IsLand() || tile.continent != city.continent || tile.HasCity() || tile.HasGoodyHut()
-						|| tile.HasBarbarianCamp() || (tile.OwningPlayer() is Player owner && Trespass.WouldTrespass(us, owner))
+						|| tile.HasBarbarianCamp() || tile.IsHeldByOther(us) || (tile.OwningPlayer() is Player owner && Trespass.WouldTrespass(us, owner))
 						|| (us.tileKnowledge.isActiveTile(tile) && tile.UnitsVisibleTo(us).Any(u => u.owner != us))
 						|| group.Any(u => tile.IsImpassableTo(u.unitType))) continue;
 				yield return (tile, entry.tile, entry.steps + 1);
