@@ -32,19 +32,32 @@ public class BombardLayer : LooseLayer {
 	public override void onBeginDraw(LooseView looseView, GameData gameData) {
 		bombardCursorRect?.Hide();
 		bombardDenyCursorRect?.Hide();
+
+		var info = looseView.mapView.game.bombardInfo;
+		if (info is { mission: UnitAction.Rebase, FlightTargets: null, mouseTile: not null }) {
+			if (info.CanTarget(info.mouseTile))
+				DrawBombardCursor();
+			else
+				DrawBombardDenyCursor();
+		}
 	}
 
 	public override void drawObject(LooseView looseView, GameData gameData, Tile tile, Vector2 tileCenter) {
 		var bombardInfo = looseView.mapView.game.bombardInfo;
-		// Keep air destinations in view after panning away from the source base.
-		if (bombardInfo?.FlightTargets is { } targets) {
-			if (targets.Contains(tile)) {
+		if (bombardInfo == null)
+			return;
+
+		// The source may be offscreen. Use the center of each visible copy on wrapped maps.
+		var targets = bombardInfo.FlightTargets;
+		if (targets != null || bombardInfo.mission == UnitAction.Rebase) {
+			if (targets?.Contains(tile) ?? bombardInfo.CanTarget(tile)) {
 				drawBombardTile(looseView, tileCenter);
-				if (bombardInfo.Flight?.Target == tile) drawTargetBombardTile(looseView, tileCenter);
+				var selected = targets != null ? bombardInfo.Flight?.Target : bombardInfo.mouseTile;
+				if (selected == tile) drawTargetBombardTile(looseView, tileCenter);
 			}
 			return;
 		}
-		if (bombardInfo == null || bombardInfo.bombardingUnit.location != tile)
+		if (bombardInfo.bombardingUnit.location != tile)
 			return;
 
 		var reachableTiles = GetTileSquare(tile, bombardInfo.Range);
@@ -60,8 +73,7 @@ public class BombardLayer : LooseLayer {
 				DrawBombardDenyCursor();
 		}
 
-		// Draw bombard grid. A rebase reaches too far to outline it all, so
-		// only the bases it can fly to are outlined.
+		// Draw bombard grid.
 		foreach (var bt in bombardInfo.OutlinesRange ? reachableTiles : bombardTiles.ToList()) {
 			drawBombardTile(looseView, TileCenter(bt));
 		}

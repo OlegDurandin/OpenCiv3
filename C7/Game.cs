@@ -103,10 +103,7 @@ public class BombardInfo {
 		if (mission == UnitAction.Airlift) {
 			return bombardingUnit.owner.cities.Select(c => c.location);
 		}
-		if (mission != UnitAction.Rebase) {
-			return inRange;
-		}
-		return MapUnit.AirBases(bombardingUnit.owner);
+		return inRange;
 	}
 
 	public bool RequiresWarDeclaration(Tile tile, out Player player) {
