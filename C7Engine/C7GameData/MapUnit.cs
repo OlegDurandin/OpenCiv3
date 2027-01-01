@@ -543,8 +543,8 @@ namespace C7GameData {
 			Fight,            // move and fight an enemy unit, capture city/unit, pillage freely, etc
 			Load,             // load a unit on a friendly transport on this tile
 			Unload,           // unload a unit from a transport on this tile
-			NoticeUnit,       // a non-combat unit tries to move on another owner's unit tile
-			NoticeCity,       // a non-combat unit tries to move on another owner's city tile
+			NoticeUnit,       // a unit that can't attack tries to move on another owner's unit tile
+			NoticeCity,       // a unit that can't attack tries to move on another owner's city tile
 			NoticeAlliance,   // a combat unit tries to move on an ally's city/unit tile
 			WarDeclaration,   // a combat unit tries to move on another owner's city/unit tile (TODO: pillage non-enemy road/colony etc for example)
 		}
@@ -633,14 +633,17 @@ namespace C7GameData {
 			var hasHostileCity = HasHostileCity(tile, unitOwner);
 			var cityOwner = tile.cityAtTile?.owner;
 			var hasBarbCamp = tile.HasBarbarianCamp();
-			var isCombatUnit = this.IsCombatUnit();
+			// Conquests lets only units with an attack value enter another
+			// civilization's city, a camp or a square with its units, even when
+			// nobody defends it. A defense value alone isn't enough.
+			var canAttack = this.CanAttack();
 			var distanceToTile = this.location.DistanceTo(tile);
 
 			if (isHumanOwner && (hasForeignCity || hasHostileCity || hasForeignUnits || hasHostileUnits) && distanceToTile > 1) {
 				return Intent.Disabled;
 			}
 
-			if (!isCombatUnit) {
+			if (!canAttack) {
 				if (hasForeignUnits || hasHostileUnits) {
 					return Intent.NoticeUnit;
 				}
@@ -660,7 +663,7 @@ namespace C7GameData {
 				return Intent.Disabled;
 			}
 
-			if (isCombatUnit) {
+			if (canAttack) {
 				if (hasHostileUnits || hasHostileCity) {
 					return Intent.Fight;
 				}

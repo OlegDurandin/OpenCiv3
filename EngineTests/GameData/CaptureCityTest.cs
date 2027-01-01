@@ -398,4 +398,84 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 		Assert.DoesNotContain(plane, gameData.mapUnits);
 		Assert.All(location.unitsOnTile, u => Assert.Equal(attacker, u.owner));
 	}
+
+	// An undefended city next to a unit of ours, as in Conquests' check of an
+	// order to move (Civ3Conquests.exe 0x5b59e0).
+	private (City city, MapUnit unit) NextToAnEmptyCity(string unitName, bool war = true) {
+		EngineStorage.animationsEnabled = false;
+		var (_, other) = VictimWithTwoCities();
+		Tile location = other.location;
+		location.unitsOnTile.ToList().ForEach(u => gameData.RemoveUnit(u));
+		if (war) attacker.DeclareWarOn(victim, 0);
+		Tile next = location.neighbors.Values.First(t => t.IsLand() && t.cityAtTile == null && t.unitsOnTile.Count == 0);
+		MapUnit unit = gameData.SpawnUnit(attacker, gameData.unitPrototypes.Find(p => p.name == unitName), next);
+		attacker.tileKnowledge.AddTileToKnown(next, recomputeActiveTiles: true);
+		unit.OnBeginTurn();
+		return (other, unit);
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async System.Threading.Tasks.Task ADefenseValueAloneDoesNotTakeAnEmptyCity(bool war) {
+		var (city, unit) = NextToAnEmptyCity("Warrior", war);
+		Tile from = unit.location;
+		unit.unitType.attack = 0;
+		Assert.True(unit.IsCombatUnit());
+
+		Assert.False(unit.CanEnterForcefully(city.location, out MapUnit.Intent intent));
+		Assert.Equal(MapUnit.Intent.NoticeCity, intent);
+		await unit.Move(from.DirectionTo(city.location));
+		Assert.Equal(from, unit.location);
+		Assert.Equal(victim, city.owner);
+
+		// With any attack value it can, or may declare war to do it.
+		unit.unitType.attack = 1;
+		Assert.True(unit.CanEnterForcefully(city.location, out intent));
+		Assert.Equal(war ? MapUnit.Intent.Fight : MapUnit.Intent.WarDeclaration, intent);
+	}
+
+	[Fact]
+	public void AUnitWithoutAnAttackValueCannotEnterASquareWithForeignUnits() {
+		var (city, unit) = NextToAnEmptyCity("Warrior");
+		Tile target = unit.location.neighbors.Values.First(t => t.IsLand() && t.cityAtTile == null && t.unitsOnTile.Count == 0);
+		gameData.SpawnUnit(victim, gameData.unitPrototypes.Find(p => p.name == "Worker"), target);
+		unit.unitType.attack = 0;
+		Assert.False(unit.CanEnterForcefully(target, out MapUnit.Intent intent));
+		Assert.Equal(MapUnit.Intent.NoticeUnit, intent);
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async System.Threading.Tasks.Task AfterAnAttackOnlyBlitzTakesAnEmptyCity(bool blitz) {
+		var (city, unit) = NextToAnEmptyCity("Horseman");
+		Tile from = unit.location;
+		TileDirection direction = from.DirectionTo(city.location);
+		unit.unitType.blitz = blitz;
+		unit.hasAttackedThisTurn = true;
+		float moves = unit.movementPoints.remaining;
+
+		Assert.True(await unit.Move(direction));
+		if (blitz) {
+			Assert.Equal(city.location, unit.location);
+			return;
+		}
+		Assert.Equal(from, unit.location);
+		Assert.Equal(moves, unit.movementPoints.remaining);
+
+		unit.OnBeginTurn();
+		await unit.Move(direction);
+		Assert.Equal(city.location, unit.location);
+	}
+
+	// The limit is on taking a city, not on moving after a fight.
+	[Fact]
+	public async System.Threading.Tasks.Task AfterAnAttackAUnitStillEntersOurOwnCity() {
+		var (city, unit) = NextToAnEmptyCity("Horseman");
+		CityInteractions.CaptureCity(attacker, city);
+		unit.hasAttackedThisTurn = true;
+		await unit.Move(unit.location.DirectionTo(city.location));
+		Assert.Equal(city.location, unit.location);
+	}
 }

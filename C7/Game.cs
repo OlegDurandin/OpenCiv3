@@ -2086,6 +2086,14 @@ public partial class Game : Node {
 			return;
 		}
 
+		// Say so before asking whether to declare war over the city.
+		if (info.intent is Intent.Fight or Intent.WarDeclaration && info.destinationTile.HasCity()
+				&& !CurrentlySelectedUnit.CanAttackThisTurn()
+				&& CurrentlySelectedUnit.location.neighbors.ContainsValue(info.destinationTile)) {
+			new MsgShowTemporaryPopup(controller.id, Tr("Already attacked this turn"), info.destinationTile).send();
+			return;
+		}
+
 		if (info.moveCost == -1) {
 			return;
 		}

@@ -452,6 +452,14 @@ public partial class MapUnit {
 				&& !unitType.amphibious && (HasForeignCity(newLoc, owner) || HasForeignUnits(newLoc, owner)))
 			return false;
 
+		// Taking a city counts as an attack even when nobody defends it, so a
+		// unit without Blitz can't do it after fighting this turn. Advancing
+		// after beating the last defender is still part of the same attack.
+		if (HasForeignCity(newLoc, owner) && !CanAttackThisTurn()) {
+			this.path = TilePath.NONE;
+			return true;
+		}
+
 		facingDirection = dir;
 		Wake();
 
