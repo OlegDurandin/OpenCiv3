@@ -593,7 +593,8 @@ namespace C7GameData {
 
 			result.unitSupport = TotalUnitsAllowedUnitsAndSupportCost().Item3;
 
-			if (interestBuildings > 0) result.interest = interestBuildings * Math.Min((int)(gold * rules.TreasuryInterestRate), rules.MaxInterest);
+			// The limit covers all the buildings together (Civ3Conquests.exe 0x55d570).
+			if (interestBuildings > 0) result.interest = Math.Min((int)(interestBuildings * gold * rules.TreasuryInterestRate), rules.MaxInterest);
 
 			return result;
 		}
@@ -975,35 +976,14 @@ namespace C7GameData {
 				return;
 			}
 
-			PlayerCommerceBreakdown budget = AggregateFlows();
-			if (budget.toOtherCivs > 0 && gold + budget.Netflows() < 0) {
-				Trade.CancelGoldPerTurnDealsOf(this, gameData);
-				budget = AggregateFlows();
-			}
-
-			SettleBudget(gameData, budget);
+			SettleBudget(gameData, AggregateFlows());
 		}
 
-		// Resolve defaults before crediting anyone. Losing one payment can
-		// make a second payer insolvent, so recompute after each round.
+		// Everybody's budget comes before anybody's losses. Like the original,
+		// a power that runs short still owes its gold per turn: the treasury
+		// stops at zero and the other side receives the whole payment.
 		internal static void SettleAllBudgets(GameData gameData) {
-			var budgets = new Dictionary<Player, PlayerCommerceBreakdown>();
-			bool cancelled;
-			do {
-				cancelled = false;
-				foreach (Player player in gameData.players) {
-					if (player.isBarbarians) continue;
-					var budget = player.AggregateFlows();
-					budgets[player] = budget;
-					if (budget.toOtherCivs > 0 && player.gold + budget.Netflows() < 0) {
-						// Recipients budgeted for this income. Let them adjust
-						// before a missed installment cascades into another default.
-						foreach (var recipient in Trade.CancelGoldPerTurnDealsOf(player, gameData))
-							C7Engine.AI.DomesticAI.CoverUnexpectedLoss(recipient, gameData);
-						cancelled = true;
-					}
-				}
-			} while (cancelled);
+			var budgets = gameData.players.Where(p => !p.isBarbarians).Select(p => (player: p, budget: p.AggregateFlows())).ToList();
 			foreach (var (player, budget) in budgets)
 				player.SettleBudget(gameData, budget);
 		}
@@ -1015,48 +995,16 @@ namespace C7GameData {
 			int balance = gold + budget.Netflows();
 			LastSettlement = cities.Count > 0 ? (Math.Max(0, -balance), luxuryRate, budget.unitSupport, government,
 				budget.beakers, currentlyResearchedTech != null) : null;
-			gold = Math.Max(0, balance);
-			if (balance < 0 && gameData.DifficultyIndex >= 2) {
-				ApplyDeficitPenalty(gameData, budget);
-			}
+			int bills = budget.maintenance + budget.unitSupport;
+			gold = Math.Max(0, balance + bills);
+			Insolvency.PayBills(gameData, this, budget.unitSupport, budget.maintenance);
 		}
 
-		// Chieftain and Warlord forgive deficits. From Regent we take at most one
-		// loss per turn, preferring a unit if we're paying for unit support.
-		// The exact selection order in Civ3 is uncertain.
-		private void ApplyDeficitPenalty(GameData gameData, PlayerCommerceBreakdown budget) {
-			if (budget.unitSupport > 0) {
-				// Don't sink cargo with a transport or end a regicide game.
-				var candidates = units.Where(u => u.RequiresSupport() && !u.unitType.isKing
-					&& !u.IsLoaded() && !u.location.unitsOnTile.Any(cargo => cargo.IsLoadedIn(u))).ToList();
-				if (candidates.Count > 0) {
-					MapUnit unit = candidates[GameData.rng.Next(candidates.Count)];
-					log.Information("{Player} cannot pay for {Unit}, disbanding it", this, unit);
-					if (isHuman) {
-						new MsgShowTemporaryPopup(id, TrFormat("Our treasury is empty. We had to disband {0}.", Tr(unit.name)), unit.location).send();
-					}
-					gameData.RemoveUnit(unit);
-					return;
-				}
-			}
-
-			if (budget.maintenance <= 0) {
-				return;
-			}
-			var improvements = (from city in cities
-								from cb in city.constructed_buildings
-								let b = cb.building
-								where !b.isCenterOfEmpire && !b.IsGreatWonder() && !b.isSmallWonder
-									&& b.spaceshipPart == null && city.MaintenanceOf(b) > 0
-								select (city, cb)).ToList();
-			if (improvements.Count > 0) {
-				var (city, cb) = improvements[GameData.rng.Next(improvements.Count)];
-				city.RemoveBuilding(cb);
-				log.Information("{Player} lost {Building} in {City} to a deficit", this, cb.building.name, city);
-				if (isHuman) {
-					new MsgShowTemporaryPopup(id, TrFormat("Our treasury is empty. We lost {0} in {1}.", Tr(cb.building.name), city.name), city.location).send();
-				}
-			}
+		// Only the easiest level forgives a deficit. Computer players answer
+		// for their own level, normally Regent, whatever the human chose.
+		internal bool PaysForDeficits(GameData game) {
+			Difficulty level = PersonalDifficulty(game);
+			return game.difficulties.FindIndex(d => d == level || (d.id != null && d.id == level?.id)) >= 1;
 		}
 
 		public void HandleCityUpdates(GameData gameData) {

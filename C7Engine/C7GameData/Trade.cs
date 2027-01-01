@@ -378,29 +378,4 @@ public static partial class Trade {
 		return aiGives != null && aiWants != null && !aiGives.IsEmpty() && !aiWants.IsEmpty()
 			&& ai.WouldAcceptDealFrom(gameData, human, aiWants, aiGives) ? (aiWants, aiGives) : null;
 	}
-
-	// A civ that can't pay what it promised stops paying.
-	public static HashSet<Player> CancelGoldPerTurnDealsOf(Player payer, GameData gameData) {
-		var recipients = new HashSet<Player>();
-		foreach ((ID otherId, PlayerRelationship relationship) in payer.playerRelationships) {
-			Player other = gameData.players.Find(p => p.id == otherId);
-			foreach (MultiTurnDeal deal in relationship.multiTurnDeals
-				.Where(d => d.dealSubType == DealSubType.GoldPerTurn && d.dealDetails == DealDetails.Outbound).ToList()) {
-				if (other != null) recipients.Add(other);
-				if (other != null && deal.paysForResources && deal.supplyId != 0) {
-					EndSupply(payer, other, deal);
-					gameData.InvalidateCachedTradeNetwork();
-				} else if (relationship.multiTurnDeals.Remove(deal) && other != null
-						&& other.playerRelationships.TryGetValue(payer.id, out PlayerRelationship theirs)) {
-					MultiTurnDeal counterpart = theirs.multiTurnDeals.FirstOrDefault(d => d.dealSubType == DealSubType.GoldPerTurn
-						&& d.dealDetails == DealDetails.Inbound && d.goldPerTurn == deal.goldPerTurn
-						&& d.paysForResources == deal.paysForResources && d.supplyId == deal.supplyId && d.turnStartDeal == deal.turnStartDeal);
-					theirs.multiTurnDeals.Remove(counterpart);
-				}
-				log.Information($"{payer} can't pay {other} {deal.goldPerTurn} gold per turn any more");
-				Reputation.OnWordBroken(payer, $"stopped paying {other}", other);
-			}
-		}
-		return recipients;
-	}
 }

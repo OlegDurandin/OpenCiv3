@@ -204,7 +204,9 @@ namespace C7GameData {
 		// not to a great wonder, and not to an ongoing inflow (like wealth).
 		[LuaMethod]
 		public bool TakesDisbandShields() {
-			return itemBeingProduced is not Inflow && !(itemBeingProduced is Building b && b.IsGreatWonder());
+			// Civ3Conquests.exe 0x4b50e0, 0x569b60: any unit, but only ordinary buildings.
+			return itemBeingProduced is not Inflow && !(itemBeingProduced is Building b
+				&& (b.IsGreatWonder() || b.isSmallWonder || b.isCenterOfEmpire || b.spaceshipPart != null));
 		}
 
 		/// <summary>
@@ -453,6 +455,7 @@ namespace C7GameData {
 			} else if (producedItem is Building part && part.spaceshipPart != null) {
 				SpaceRace.OnPartBuilt(gameData, this, part);
 			} else if (producedItem is Building building) {
+				BuildingSales.SellReplacedBy(gameData, this, building);
 				AddBuilding(building);
 				// Only actual production warrants a celebration, never loading,
 				// capture, or a free building granted by another wonder.

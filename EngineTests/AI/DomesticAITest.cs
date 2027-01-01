@@ -1281,7 +1281,7 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		game.SpawnUnit(ai, warrior, capital.location);
 		ai.government.unitCost = 40;
 		Assert.True(capital.IsCapital());
-		int price = BuildingSales.Price(game, courthouse);
+		int price = BuildingSales.Price(ai, courthouse);
 		int credit = price + capital.MaintenanceOf(courthouse);
 		int debt = -ai.CalculateGoldPerTurn();
 		Assert.True(debt > credit);
@@ -1437,9 +1437,9 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		ai.isHuman = true;
 		Assert.Null(DomesticAI.SurplusDetachment(ai, game, []));
 		ai.isHuman = false;
-		game.gameDifficulty = game.difficulties[1];
+		ai.corruptionDifficultyIndex = 0;
 		Assert.Null(DomesticAI.SurplusDetachment(ai, game, []));
-		game.gameDifficulty = game.difficulties[2];
+		ai.corruptionDifficultyIndex = 2;
 		Assert.Same(regular, DomesticAI.SurplusDetachment(ai, game, []));
 		island.continent = capital.location.continent;
 		Assert.Null(DomesticAI.SurplusDetachment(ai, game, []));

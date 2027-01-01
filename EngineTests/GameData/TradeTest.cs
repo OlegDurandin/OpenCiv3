@@ -841,68 +841,26 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(0, buyer.AggregateFlows().fromOtherCivs);
 	}
 
+	// Civ3Conquests.exe 0x560460: the payer's treasury stops at zero, the
+	// recipient is credited in full and the deal runs its course.
 	[Theory]
 	[InlineData(true)]
 	[InlineData(false)]
-	public void DefaultCancelsOnlyLinkedShipmentBeforeCreditingSeller(bool sellerFirst) {
+	public void AnEmptyTreasuryEndsNoDealsAndTheSellerIsPaid(bool sellerFirst) {
 		GiveSources(sellerCapital, wine, 2);
-		GiveSources(buyerCapital, silk, 2);
 		buyer.ExecuteDeal(gameData, seller, new() { resources = { wine } }, new() { goldPerTurn = 500 });
-		seller.ExecuteDeal(gameData, buyer, new() { resources = { silk } }, new());
-		Assert.True(Has(buyerCapital, wine));
-		Assert.True(Has(sellerCapital, silk));
 		buyer.gold = 0;
 		seller.gold = 100;
-		int expected = seller.gold + seller.CalculateGoldPerTurn() - 500;
+		int expected = seller.gold + seller.CalculateGoldPerTurn();
 		gameData.players.Remove(seller);
 		gameData.players.Insert(sellerFirst ? 0 : gameData.players.Count, seller);
 		Player.SettleAllBudgets(gameData);
 		Assert.Equal(expected, seller.gold);
-		Assert.False(Has(buyerCapital, wine));
-		Assert.True(Has(sellerCapital, silk));
-		Assert.Equal(0, seller.AggregateFlows().fromOtherCivs);
-		Assert.Equal(0, buyer.AggregateFlows().toOtherCivs);
-		Assert.Equal(1, buyer.dealsBroken);
-	}
-
-	[Theory]
-	[InlineData(false, false)]
-	[InlineData(true, false)]
-	[InlineData(false, true)]
-	[InlineData(true, true)]
-	public void LosingAnInstallmentAllowsOneLastBudgetCorrection(bool sellerFirst, bool human) {
-		seller.isHuman = human;
-		seller.government.allUnitsFree = true;
-		seller.gold = buyer.gold = 0;
-		seller.scienceRate = 10;
-		seller.taxRate = seller.luxuryRate = 0;
-		sellerCapital.AddBuilding(new Building(new SaveBuilding { name = "Upkeep", maintenanceCost = 1 }, gameData));
-		Assert.Equal(-1, seller.CalculateGoldPerTurn());
-		buyer.ExecuteDeal(gameData, seller, new TradeOffer(), new TradeOffer { goldPerTurn = 500 });
-		Assert.True(seller.CalculateGoldPerTurn() > 0);
-		gameData.players.Remove(seller);
-		gameData.players.Insert(sellerFirst ? 0 : gameData.players.Count, seller);
-
-		Player.SettleAllBudgets(gameData);
-
-		Assert.Equal(0, seller.AggregateFlows().fromOtherCivs);
-		Assert.Equal(human ? 1 : 0, seller.LastSettlement.Value.Shortfall);
-		Assert.Equal(human, seller.scienceRate == 10);
-		Assert.Equal(10, seller.scienceRate + seller.taxRate);
-		Assert.Equal(1, buyer.dealsBroken);
-	}
-
-	[Fact]
-	public void ACivThatCantPayStopsPaying() {
-		TradeOffer payment = new() { goldPerTurn = 500 };
-		buyer.ExecuteDeal(gameData, seller, payment, new TradeOffer());
-		seller.gold = 0;
-
-		seller.DoPerTurnFinanceUpdates(gameData);
-
-		Assert.True(seller.gold >= 0);
-		Assert.Equal(0, seller.AggregateFlows().toOtherCivs);
-		Assert.Equal(0, buyer.AggregateFlows().fromOtherCivs);
+		Assert.Equal(0, buyer.gold);
+		Assert.True(Has(buyerCapital, wine));
+		Assert.Equal(500, seller.AggregateFlows().fromOtherCivs);
+		Assert.Equal(500, buyer.AggregateFlows().toOtherCivs);
+		Assert.Equal(0, buyer.dealsBroken);
 		Assert.True(PlayerRelationship.AtPeace(seller, buyer));
 	}
 

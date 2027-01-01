@@ -2405,7 +2405,7 @@ public class CityTileAssignmentAITest : MapBase {
 	[InlineData(1, 3, 20, 2, false)]
 	[InlineData(2, 1, 20, 2, false)]
 	[InlineData(1, 1, 2, 2, false)]
-	[InlineData(1, 1, 20, 1, false)]
+	[InlineData(1, 1, 20, 0, false)]
 	public void OnlyOneSpareShieldCanCloseAnImminentShortfall(int shields, int deficit, int unitCost,
 			int difficulty, bool rescue) {
 		var (game, city, tiles) = MakeCity();

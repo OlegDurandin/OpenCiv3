@@ -326,7 +326,7 @@ public partial class Game {
 				}, Advisor.Domestic, Mood.Sad)));
 			return;
 		}
-		int gold = BuildingSales.Price(data, building);
+		int gold = BuildingSales.Price(controller, building);
 		int shields = BuildingSales.RecycledShields(data, city, building);
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new ConfirmPopUp(

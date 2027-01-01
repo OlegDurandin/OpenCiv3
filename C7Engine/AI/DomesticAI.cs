@@ -630,7 +630,7 @@ internal static class DomesticAI {
 		// well-stocked city to cover a single harvest from its stores.
 		if (player.gold + player.CalculateGoldPerTurn() < 0
 				&& !RebalanceExpenses(player, game, player.GetKnownSpecialists(game), emergency: true, useStores: true)
-				&& game.DifficultyIndex >= 2) {
+				&& player.PaysForDeficits(game)) {
 			var fieldsOnly = new SpecialistPlan(game, useStores: true);
 			CityTileAssignmentAI.CoverPayroll(player, game, fieldsOnly.FoodFloor);
 		}
@@ -655,7 +655,7 @@ internal static class DomesticAI {
 					|| BuildingSales.WhyNot(game, player, city, b) != BuildingSales.Refusal.None)
 				continue;
 			int upkeep = city.MaintenanceOf(b);
-			int proceeds = BuildingSales.Price(game, b);
+			int proceeds = BuildingSales.Price(player, b);
 			if (upkeep <= 0 || proceeds <= 0 || (long)proceeds + upkeep < gap) continue;
 			return BuildingSales.Sell(game, player, city, b);
 		}
@@ -690,7 +690,7 @@ internal static class DomesticAI {
 			&& u.unitType.capacity == 0 && u.unitType.attack == 0 && u.unitType.defense == 0).ToList();
 		// For an imminent shortfall, include the local work capacity of
 		// captives, but retain a paid worker on each occupied landmass.
-		bool crisis = player.gold + budget.Netflows() < 0 && EngineStorage.gameData.DifficultyIndex >= 2;
+		bool crisis = player.gold + budget.Netflows() < 0 && player.PaysForDeficits(EngineStorage.gameData);
 		bool CanSpare(MapUnit worker) {
 			int land = worker.location.continent;
 			int local = workers.Count(u => u.location.continent == land);
@@ -779,7 +779,7 @@ internal static class DomesticAI {
 
 	private static bool PayrollAtRisk(Player player, GameData game, long turns = 5) {
 		if (player.isHuman || player.isBarbarians || player.cities.Count == 0
-				|| player.government.transitionType || player.scienceRate > 0 || game.DifficultyIndex < 2)
+				|| player.government.transitionType || player.scienceRate > 0 || !player.PaysForDeficits(game))
 			return false;
 		var budget = player.AggregateFlows();
 		return budget.unitSupport > 0 && player.gold + turns * budget.Netflows() < 0;
@@ -919,7 +919,7 @@ internal static class DomesticAI {
 						return true;
 					// Try extra commerce at this rate, sharing the original food
 					// reserve with specialists. Roll back both if it falls short.
-					if (useStores && game.DifficultyIndex >= 2 && (plan.HasChanges || rate != originalRate)
+					if (useStores && player.PaysForDeficits(game) && (plan.HasChanges || rate != originalRate)
 							&& CityTileAssignmentAI.CoverPayroll(player, game, plan.FoodFloor))
 						return true;
 				} else {
@@ -992,7 +992,7 @@ internal static class DomesticAI {
 		private readonly HashSet<City> orderCostShield = new();
 
 		private bool CanSpareShield(City city, int shields) =>
-			useStores && game.DifficultyIndex >= 2 && shields > 1 && !orderCostShield.Contains(city)
+			useStores && city.owner.PaysForDeficits(game) && shields > 1 && !orderCostShield.Contains(city)
 			&& (city.itemBeingProduced is UnitPrototype || city.itemBeingProduced is Building b
 				&& !b.IsGreatWonder() && !b.isSmallWonder && b.spaceshipPart == null)
 			&& city.TurnsUntilProductionFinished() > 1;

@@ -232,7 +232,8 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 		player.DoPerTurnFinanceUpdates(game);
 
-		Assert.Equal(0, player.gold);
+		// The forced sale leaves its price in the treasury.
+		Assert.Equal(BuildingSales.Price(player, game.Buildings.Single(b => b.name == "Temple")), player.gold);
 		Assert.Equal(1, player.LastSettlement.Value.Shortfall);
 		Assert.True(city.IsCapital());
 		Assert.Equal(0, city.MaintenanceCosts());
@@ -256,22 +257,23 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.Equal(3, city.constructed_buildings.Count);
 	}
 
-	[Theory]
-	[InlineData(0)]
-	[InlineData(1)]
-	public void BeginnerDifficultiesAllowDeficitWithoutLosingImprovements(int difficulty) {
-		game.gameDifficulty = game.difficulties[difficulty];
+	[Fact]
+	public void OnlyTheEasiestLevelForgivesADeficit() {
+		game.gameDifficulty = game.difficulties[0];
 		player.gold = 0;
 		city.isInCivilDisorder = true;
 		city.AddBuilding(game.Buildings.Single(b => b.name == "Temple"));
 		player.DoPerTurnFinanceUpdates(game);
 		Assert.Equal(0, player.gold);
 		Assert.Equal(1, city.MaintenanceCosts());
+		game.gameDifficulty = game.difficulties[1];
+		player.DoPerTurnFinanceUpdates(game);
+		Assert.Equal(0, city.MaintenanceCosts());
 	}
 
 	[Theory]
 	[InlineData(0, 0)]
-	[InlineData(1, 0)]
+	[InlineData(1, 1)]
 	[InlineData(2, 1)]
 	public void DeficitDoesNotDisbandAnEntireArmyOrRewriteTheBudget(int difficulty, int losses) {
 		game.gameDifficulty = game.difficulties[difficulty];

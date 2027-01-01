@@ -42,7 +42,8 @@ public class BuildingSalesTest : IClassFixture<SaveGameFixture>, IDisposable {
 		us.gold = 5;
 		city.SetStoredShields(3);
 
-		Assert.Equal(barracks.shieldCost / 4, Price(game, barracks));
+		us.civilization.traits.Clear();
+		Assert.Equal(barracks.shieldCost / 4, Price(us, barracks));
 		Assert.True(Sell(game, us, city, barracks));
 		Assert.Equal(5 + barracks.shieldCost / 4, us.gold);
 		Assert.Equal(3, city.shieldsStored);
@@ -59,16 +60,57 @@ public class BuildingSalesTest : IClassFixture<SaveGameFixture>, IDisposable {
 	[Fact]
 	public void RecyclingReturnsShieldsWhereTheProjectTakesThem() {
 		Building barracks = Add("Barracks");
+		us.civilization.traits.Clear();
 		Tech recycling = game.techs.Single(t => t.EnablesRecycling);
 		Assert.Equal("Recycling", recycling.Name);
 		us.knownTechs.Add(recycling.id);
 
 		city.SetItemBeingProduced(game.Buildings.Find(b => b.name == "The Pyramids"));
 		Assert.Equal(0, RecycledShields(game, city, barracks));
-		city.SetItemBeingProduced(game.unitPrototypes.Find(u => u.name == "Warrior"));
+		city.SetItemBeingProduced(game.unitPrototypes.Find(u => u.name == "Spearman"));
 		city.SetStoredShields(1);
 		Assert.True(Sell(game, us, city, barracks));
 		Assert.Equal(1 + barracks.shieldCost / 4, city.shieldsStored);
+	}
+
+	[Fact]
+	public void ThePriceFollowsTheCostToTheOwnerAndTheWealthRate() {
+		Building barracks = Add("Barracks");
+		us.civilization.traits.Clear();
+		int full = Price(us, barracks);
+		game.rules.ShieldCostPerGold *= 2;
+		Assert.Equal(barracks.shieldCost / (2 * 4), Price(us, barracks));
+		game.rules.ShieldCostPerGold /= 2;
+		us.civilization.traits.Add(Civilization.Trait.Militaristic);
+		Assert.Equal(full / 2, Price(us, barracks));
+	}
+
+	[Fact]
+	public void RecycledShieldsNeverExceedTheProject() {
+		Building barracks = Add("Barracks");
+		us.civilization.traits.Clear();
+		us.knownTechs.Add(game.techs.Single(t => t.EnablesRecycling).id);
+		int cost = us.ShieldCost(city.itemBeingProduced);
+		city.SetStoredShields(cost - 1);
+		Assert.True(Sell(game, us, city, barracks));
+		Assert.Equal(cost, city.shieldsStored);
+		foreach (string project in new[] { "Palace", "Heroic Epic", "The Pyramids" }) {
+			city.SetItemBeingProduced(game.Buildings.Find(b => b.name == project));
+			Assert.False(city.TakesDisbandShields());
+		}
+	}
+
+	[Fact]
+	public void ANewPowerPlantSellsTheOldOne() {
+		Building coal = Add("Coal Plant");
+		Building solar = game.Buildings.Find(b => b.name == "Solar Plant");
+		us.civilization.traits.Clear();
+		us.gold = 0;
+		city.SetItemBeingProduced(solar);
+		city.SetStoredShields(us.ShieldCost(solar));
+		city.HandleCityProduction(game);
+		Assert.Equal(Price(us, coal), us.gold);
+		Assert.Same(solar, city.constructed_buildings.Single(b => b.building.replacesOtherBuildings).building);
 	}
 
 	[Fact]
