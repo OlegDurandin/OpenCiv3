@@ -50,7 +50,9 @@ public partial class MapUnit {
 				int gold = owner.rules.BarbarianCampGold;
 				owner.gold += gold;
 				if (owner.isHuman) {
-					new MsgBarbarianCampDispersed(owner.id, gold).send();
+					new MsgBarbarianCampDispersed(owner.id, gold) {
+						tribe = tile.barbarianTribe == BarbarianTribes.Nameless ? null : BarbarianTribes.Name(gameData, tile.barbarianTribe)
+					}.send();
 				}
 
 				tile.overlays.Remove(gameData.terrainImprovements.First(t => t.layer == TerrainImprovement.Layer.BarbarianCamp));
@@ -609,6 +611,13 @@ public partial class MapUnit {
 	private async Task<CombatResult> FightInTheOpen(MapUnit defender) {
 		var attacker = this;
 		Tile battlefield = defender.location;
+
+		// Each tribe's first attack on a player is announced (Civ3Conquests.exe
+		// 0x5b5f4c).
+		if (owner.isBarbarians && defender.owner.isHuman && defender.owner.barbarianFoes.Add(barbarianTribe)) {
+			new MsgShowTemporaryPopup(defender.owner.id, Translation.TrFormat("Ambushed! Attackers: {0}.",
+				Translation.Tr(BarbarianTribes.Name(EngineStorage.gameData, barbarianTribe))), battlefield).send();
+		}
 
 		// Set combat animation facing. We'll restore the defender's original facing direction at the end of the battle.
 		TileDirection attackerAttackDirection = attacker.location.DirectionTo(defender.location);

@@ -299,6 +299,7 @@ namespace C7Engine {
 	public class MsgBarbarianCampDispersed : MessageToUI {
 		public ID controllerId;
 		public int goldEarned;
+		public string tribe; // null for a camp without one
 
 		public MsgBarbarianCampDispersed(ID controllerId, int goldEarned) {
 			this.controllerId = controllerId;

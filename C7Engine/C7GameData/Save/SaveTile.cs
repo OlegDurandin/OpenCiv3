@@ -41,6 +41,9 @@ namespace C7GameData.Save {
 			if (tile.HasAirfield) {
 				airfieldOwner = tile.airfieldOwner;
 			}
+			if (tile.HasBarbarianCamp()) {
+				barbarianTribe = tile.barbarianTribe;
+			}
 			if (tile.HasColony) {
 				colonyOwner = tile.colonyOwner;
 			}
@@ -90,6 +93,7 @@ namespace C7GameData.Save {
 				isPineForest = features.Contains("pineForest"),
 				airfieldOwner = airfieldOwner,
 				colonyOwner = colonyOwner,
+				barbarianTribe = barbarianTribe ?? BarbarianTribes.Nameless,
 				outpostOwner = outpostOwner,
 				radarTowerOwner = radarTowerOwner,
 			};
@@ -120,6 +124,8 @@ namespace C7GameData.Save {
 		public List<string> overlays = new List<string>();
 		public ID airfieldOwner;
 		public ID colonyOwner;
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public int? barbarianTribe;
 		public ID outpostOwner;
 		public ID radarTowerOwner;
 	}

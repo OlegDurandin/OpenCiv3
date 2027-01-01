@@ -112,6 +112,7 @@ namespace C7GameData {
 
 		// Whose colony the square has, if it has one (see Colonies).
 		public ID colonyOwner;
+		public int barbarianTribe = BarbarianTribes.Nameless; // whose camp this is, if there is one
 
 		public bool HasColony => HasImprovementWithKey(TileOverlays.COLONY);
 

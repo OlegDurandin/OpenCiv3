@@ -36,7 +36,8 @@ public partial class MapUnit {
 		if (tile.HasColony) {
 			if (holder.isHuman)
 				new MsgShowTemporaryPopup(holder.id,
-					Translation.TrFormat("{0} captured our colony.", Translation.Tr(owner.civilization.name)), tile).send();
+					Translation.TrFormat("{0} captured our colony.", Translation.Tr(owner.isBarbarians
+						? BarbarianTribes.Name(gameData, barbarianTribe) : owner.civilization.name)), tile).send();
 			Colonies.Remove(gameData, tile);
 		} else if (tile.HasAirfield) {
 			// Planes can't hold an airfield against troops.

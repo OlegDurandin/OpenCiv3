@@ -68,6 +68,7 @@ namespace C7GameData {
 		public Terraform WorkerJob { get; set; }
 
 		public FlagOrigin flagOrigin;
+		public int barbarianTribe = BarbarianTribes.Nameless; // matters only for the barbarians' units
 		public ID loadedOnUnitId { get; set; }
 
 		public UnitAI currentAI;

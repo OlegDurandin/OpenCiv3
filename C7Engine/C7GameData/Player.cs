@@ -278,6 +278,9 @@ namespace C7GameData {
 		public int dealsBroken = 0;
 		public List<ID> brokenDealPartners = new();
 
+		// The barbarian tribes that have attacked this player before.
+		public HashSet<int> barbarianFoes = new();
+
 		// Passage abuse is remembered separately from temporary credit marks.
 		public bool abusedRightOfPassage;
 

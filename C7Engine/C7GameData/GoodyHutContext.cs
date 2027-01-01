@@ -31,6 +31,10 @@ public class GoodyHutContext {
 		this.tile = tile;
 	}
 
+	// Everyone who comes out of one hut is of the same tribe, kin to the
+	// player who popped it (Civ3Conquests.exe 0x55b860).
+	private int? tribe;
+
 	public int turn => gameData.turn;
 
 	// ---- Information ----
@@ -157,6 +161,7 @@ public class GoodyHutContext {
 	/// (which recomputes what every unit sees) would reveal tiles.
 	public MapUnit SpawnUnitOfType(Player owner, UnitPrototype proto, Tile target) {
 		MapUnit unit = gameData.SpawnUnit(owner, proto, target);
+		if (owner.isBarbarians) unit.barbarianTribe = tribe ??= BarbarianTribes.Choose(gameData, player);
 		owner.tileKnowledge.AddTileToKnown(target, recomputeActiveTiles: true);
 		return unit;
 	}

@@ -284,7 +284,7 @@ msgid ""
 "{0} was {1} by {2} tribe! They have carried away {3} gold!\n"
 "We [i]must build[/i] our military!"
 msgstr ""
-"Город {0} {1} племенем {2}! Они унесли {3} зол.!\n"
+"Город {0} {1}! Напавшее племя: {2}. Они унесли {3} зол.!\n"
 "Мы [i]должны укрепить[/i] нашу армию!"
 
 #: res://Game_EmitMessages.cs
@@ -295,6 +295,10 @@ msgstr "Военный советник"
 #: res://Game_EmitMessages.cs
 msgid "We cleared a barbarian encampment and earned {0} gold!"
 msgstr "Мы уничтожили лагерь варваров и получили {0} зол.!"
+
+#: res://Game_EmitMessages.cs
+msgid "Barbarian encampment dispersed. Tribe: {0}. Gold earned: {1}."
+msgstr "Лагерь варваров разгромлен. Племя: {0}. Получено золота: {1}."
 
 #: res://Game_EmitMessages.cs
 msgid "We cleared a barbarian encampment!"
@@ -5102,13 +5106,16 @@ msgid "No, let it stand."
 msgstr "Нет, пусть действует."
 
 msgid "{0} was {1} by {2} tribe! All work on {3} has been destroyed!"
-msgstr "Город {0} {1} племенем {2}! Все результаты работы над заданием «{3}» уничтожены!"
+msgstr "Город {0} {1}! Напавшее племя: {2}. Все результаты работы над заданием «{3}» уничтожены!"
 
 msgid "{0} was {1} by {2} tribe! Some of the citizens are dead!"
-msgstr "Город {0} {1} племенем {2}! Несколько жителей погибло!"
+msgstr "Город {0} {1}! Напавшее племя: {2}. Несколько жителей погибло!"
 
 msgid "{0} was {1} by {2} tribe! They have destroyed its defenses: {3}!"
-msgstr "Город {0} {1} племенем {2}! Разрушены его укрепления: {3}!"
+msgstr "Город {0} {1}! Напавшее племя: {2}. Разрушены его укрепления: {3}!"
+
+msgid "Ambushed! Attackers: {0}."
+msgstr "{0} набросились на нас из засады!"
 
 msgid "A barbarian uprising has broken out near {0}!"
 msgstr "Близ города {0} вспыхнуло восстание варваров!"

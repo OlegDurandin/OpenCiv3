@@ -34,7 +34,7 @@ public class BarbarianInteractions {
 		foreach (Tile camp in gameData.map.barbarianCamps.ToList()) {
 			if (landUnit != null && barbarians.units.Count(u => u.IsLandUnit()) < 2 * civs * level
 					&& GameData.rng.Next(SpawnOdds) == 0)
-				gameData.SpawnUnit(barbarians, landUnit, camp);
+				Spawn(gameData, barbarians, landUnit, camp, camp);
 
 			if (late && barbarians.units.Count(u => u.IsWaterUnit()) < civs * level / 2
 					&& GameData.rng.Next(SpawnOdds) == 0)
@@ -45,9 +45,13 @@ public class BarbarianInteractions {
 			CreateCamp(gameData, barbarians);
 	}
 
+	// The camp's units belong to its tribe (0x560603).
+	private static void Spawn(GameData gameData, Player barbarians, UnitPrototype type, Tile camp, Tile tile) =>
+		gameData.SpawnUnit(barbarians, type, tile).barbarianTribe = camp.barbarianTribe;
+
 	private static void SpawnShip(GameData gameData, Player barbarians, Tile camp) {
 		if (gameData.barbarianInfo.barbarianSeaUnitProto is UnitPrototype ship && ShipTile(barbarians, camp) is Tile water)
-			gameData.SpawnUnit(barbarians, ship, water);
+			Spawn(gameData, barbarians, ship, camp, water);
 	}
 
 	// The adjacent water tile of the largest water body that nobody else
@@ -75,10 +79,11 @@ public class BarbarianInteractions {
 			Tile tile = map.tiles[GameData.rng.Next(map.tiles.Count)];
 			if (!lands.Contains(tile.continent) || !IsCampSite(map, tile)) continue;
 
+			tile.barbarianTribe = BarbarianTribes.ForCamp(gameData, tile);
 			tile.overlays.Add(gameData.terrainImprovements.First(t => t.layer == TerrainImprovement.Layer.BarbarianCamp));
 			map.barbarianCamps.Add(tile);
 			for (int i = 0; i < 2 && gameData.barbarianInfo.basicBarbarian != null; i++)
-				gameData.SpawnUnit(barbarians, gameData.barbarianInfo.basicBarbarian, tile);
+				Spawn(gameData, barbarians, gameData.barbarianInfo.basicBarbarian, tile, tile);
 			return true;
 		}
 		return false;
@@ -120,7 +125,7 @@ public class BarbarianInteractions {
 		if (horseman == null || camps.Count == 0) return false;
 		foreach (Tile camp in camps) {
 			for (int i = 0; i < size; i++)
-				gameData.SpawnUnit(barbarians, horseman, camp);
+				Spawn(gameData, barbarians, horseman, camp, camp);
 			SpawnShip(gameData, barbarians, camp);
 		}
 		foreach (Player player in gameData.players.Where(p => p.isHuman && p.cities.Count > 0)) {
@@ -179,7 +184,7 @@ public class BarbarianInteractions {
 				break;
 		}
 		if (city.owner.isHuman && loss != Loss.Nothing) {
-			new MsgCityRansacked(city.owner.id, city, unit.owner.civilization.adjective, gold) { loss = loss, lost = lost }.send();
+			new MsgCityRansacked(city.owner.id, city, BarbarianTribes.Name(EngineStorage.gameData, unit.barbarianTribe), gold) { loss = loss, lost = lost }.send();
 		}
 	}
 }

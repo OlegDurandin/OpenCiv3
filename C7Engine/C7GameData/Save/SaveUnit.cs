@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 
 namespace C7GameData.Save {
 
@@ -25,6 +26,8 @@ namespace C7GameData.Save {
 		public float WorkerProgressTowardsJob;
 		public ID WorkerJob;
 		public FlagOrigin flagOrigin;
+		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+		public int? barbarianTribe;
 		public ID loadedOnUnitId;
 		public TileLocation? settlementTarget;
 
@@ -62,6 +65,7 @@ namespace C7GameData.Save {
 			}
 			currentLocation = new TileLocation(unit.location);
 			flagOrigin = unit.flagOrigin;
+			if (unit.owner.isBarbarians) barbarianTribe = unit.barbarianTribe;
 			loadedOnUnitId = unit.loadedOnUnitId;
 			if (unit.settlementTarget != null)
 				settlementTarget = new TileLocation(unit.settlementTarget);
@@ -101,6 +105,7 @@ namespace C7GameData.Save {
 				owner = players.Find(player => player.id == owner),
 				location = map.tileAt(currentLocation.X, currentLocation.Y),
 				flagOrigin = flagOrigin,
+				barbarianTribe = barbarianTribe ?? BarbarianTribes.Nameless,
 				loadedOnUnitId = loadedOnUnitId,
 				settlementTarget = settlementTarget is TileLocation site ? map.tileAt(site.X, site.Y) : null,
 				previousLocation = currentLocation.X == - 1 ? Tile.NONE : map.tileAt(previousLocation.X, previousLocation.Y),

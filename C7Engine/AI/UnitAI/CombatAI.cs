@@ -82,7 +82,7 @@ namespace C7Engine.AI.UnitAI {
 			// A lone unit reaching the front after the group has acted
 			// can join the next turn's assault instead of throwing itself away.
 			Tile next = data.path.PeekNext();
-			if (!player.isBarbarians && unit.IsLandUnit() && Tile.IsTileValid(next)
+			if (unit.IsLandUnit() && Tile.IsTileValid(next)
 				&& ((next.HasCity() && PlayerRelationship.AtWar(player, next.cityAtTile.owner))
 					|| (player.tileKnowledge.isActiveTile(next) && next.unitsOnTile.Any(u =>
 						!u.owner.isBarbarians && PlayerRelationship.AtWar(player, u.owner) && u.IsVisibleTo(player))))
@@ -101,17 +101,6 @@ namespace C7Engine.AI.UnitAI {
 		private static HashSet<ID> GetPlayersAtWarWith(Player player) {
 			HashSet<ID> enemyIds = new();
 
-			// Special case: barbarians are at war with all other players but
-			// don't have player relationships with them.
-			if (player.isBarbarians) {
-				foreach (Player p in EngineStorage.gameData.players) {
-					if (!p.isBarbarians) {
-						enemyIds.Add(p.id);
-					}
-				}
-				return enemyIds;
-			}
-
 			foreach (KeyValuePair<ID, PlayerRelationship> p in player.playerRelationships) {
 				if (p.Value.AtWar()) {
 					enemyIds.Add(p.Key);
@@ -124,12 +113,6 @@ namespace C7Engine.AI.UnitAI {
 			Dictionary<Tile, float> scoredTiles = new();
 
 			foreach (Tile t in player.tileKnowledge.knownTiles) {
-				// Barbarians don't have unified knowledge across their "empire",
-				// only local knowledge.
-				if (player.isBarbarians && t.DistanceTo(unit.location) > 4) {
-					continue;
-				}
-
 				float score = ScoreTile(t, unit, player, enemyIds);
 				if (score == int.MinValue) {
 					continue;
@@ -164,13 +147,13 @@ namespace C7Engine.AI.UnitAI {
 		}
 
 		private static bool HasVisibleEnemy(Tile tile, Player player) {
-			return (player.isBarbarians || player.tileKnowledge.isActiveTile(tile))
+			return player.tileKnowledge.isActiveTile(tile)
 				&& tile.unitsOnTile.Any(u => PlayerRelationship.AtWar(player, u.owner) && u.IsVisibleTo(player));
 		}
 
 		private static float ScoreTile(Tile t, MapUnit unit, Player player, HashSet<ID> enemyIds) {
 			bool hasEnemyCity = t.cityAtTile != null && enemyIds.Contains(t.cityAtTile.owner.id);
-			bool hasEnemyUnits = (player.isBarbarians || player.tileKnowledge.isActiveTile(t))
+			bool hasEnemyUnits = player.tileKnowledge.isActiveTile(t)
 				&& t.unitsOnTile.Any(u => enemyIds.Contains(u.owner.id) && u.IsVisibleTo(player));
 			float score = 0;
 

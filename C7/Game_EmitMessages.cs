@@ -362,16 +362,17 @@ public partial class Game {
 	}
 
 	public void EmitCityRansackedSignal(MsgCityRansacked msg) {
+		string tribe = Tr(msg.barbTribe);
 		var ransacked = $"[url=no idea][color=Blue]{Tr("ransacked")}[/color][/url]";
 		var message = TrFormat("{0} was {1} by {2} tribe! They have carried away {3} gold!\nWe [i]must build[/i] our military!",
-			msg.city.name, ransacked, msg.barbTribe, msg.goldLiberated);
+			msg.city.name, ransacked, tribe, msg.goldLiberated);
 		message = msg.loss switch {
 			BarbarianInteractions.Loss.Production => TrFormat("{0} was {1} by {2} tribe! All work on {3} has been destroyed!",
-				msg.city.name, ransacked, msg.barbTribe, Tr(msg.lost ?? "")),
+				msg.city.name, ransacked, tribe, Tr(msg.lost ?? "")),
 			BarbarianInteractions.Loss.Population => TrFormat("{0} was {1} by {2} tribe! Some of the citizens are dead!",
-				msg.city.name, ransacked, msg.barbTribe),
+				msg.city.name, ransacked, tribe),
 			BarbarianInteractions.Loss.Walls => TrFormat("{0} was {1} by {2} tribe! They have destroyed its defenses: {3}!",
-				msg.city.name, ransacked, msg.barbTribe, Tr(msg.lost)),
+				msg.city.name, ransacked, tribe, Tr(msg.lost)),
 			_ => message,
 		};
 
@@ -391,6 +392,8 @@ public partial class Game {
 		string message = msg.goldEarned > 0
 			? TrFormat("We cleared a barbarian encampment and earned {0} gold!", msg.goldEarned)
 			: Tr("We cleared a barbarian encampment!");
+		if (msg.tribe != null)
+			message = TrFormat("Barbarian encampment dispersed. Tribe: {0}. Gold earned: {1}.", Tr(msg.tribe), msg.goldEarned);
 
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(

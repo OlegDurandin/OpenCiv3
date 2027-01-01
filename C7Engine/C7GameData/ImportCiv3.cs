@@ -184,6 +184,7 @@ namespace C7GameData {
 				if (victoryLocation) tile.overlays.Add(VICTORY_LOCATION);
 				if (civ3Tile.BarbarianCamp) {
 					tile.overlays.Add(BARBARIAN_CAMP);
+					tile.barbarianTribe = Tribe(civ3Tile.BarbarianTribe);
 				}
 				if (civ3Tile.GoodyHut) {
 					tile.overlays.Add(GOODY_HUT);
@@ -438,6 +439,7 @@ namespace C7GameData {
 				}
 				if (civ3Tile.BarbarianCamp) {
 					tile.overlays.Add(BARBARIAN_CAMP);
+					tile.barbarianTribe = Tribe(civ3Tile.BarbarianTribe);
 				}
 				if (civ3Tile.GoodyHut) {
 					tile.overlays.Add(GOODY_HUT);
@@ -508,7 +510,7 @@ namespace C7GameData {
 				}
 
 				save.Map.tiles.Add(tile);
-				if (civ3Tile.BarbarianCamp) ManCamp(X, Y);
+				if (civ3Tile.BarbarianCamp) ManCamp(X, Y, tile.barbarianTribe);
 				i++;
 			}
 
@@ -1517,6 +1519,7 @@ namespace C7GameData {
 					WorkerJob = (unit.WorkerJob==-1) ? null: save.TerraForms[unit.WorkerJob].Id,
 				};
 				ImportCombatHistory(saveUnit, unit);
+				if (unit.OwnerID == 0) saveUnit.barbarianTribe = Tribe(unit.BarbTribe);
 				saveUnit.hitPointsRemaining += prototype.HPBonus - unit.Damage;
 				ImportMovement(saveUnit, prototype, unit.MovementUsed, roadRate);
 				ImportUnitOrder(saveUnit, unit);
@@ -1532,9 +1535,11 @@ namespace C7GameData {
 				RestoreCarrier(unit, carrierId, shadowIdMap);
 		}
 
+		private static int Tribe(int tribe) => tribe is >= 0 and < BarbarianTribes.Nameless ? tribe : BarbarianTribes.Nameless;
+
 		// When a scenario starts, each camp on its map gets two basic units
 		// besides those the author placed (Civ3Conquests.exe 0x5d2110).
-		private void ManCamp(int x, int y) {
+		private void ManCamp(int x, int y, int? tribe) {
 			SavePlayer barbarians = save.Players[0];
 			SaveUnitPrototype basic = save.UnitPrototypes.Find(p => p.name == save.BarbarianInfo.basicBarbarianUnit);
 			ExperienceLevel level = save.ExperienceLevels.Find(e => e.baseHitPoints == save.BarbarianInfo.maxHitpoints);
@@ -1551,6 +1556,7 @@ namespace C7GameData {
 					experience = level.key,
 					hitPointsRemaining = level.baseHitPoints + basic.hpBonus,
 					movePointsRemaining = basic.movement,
+					barbarianTribe = tribe,
 				});
 			}
 		}
@@ -1591,11 +1597,12 @@ namespace C7GameData {
 				// mapping of players and civs.
 				// The exception to this are barbarian units (unit.OwnerType == 1),
 				// where the owner points to the tribe (city name in other civs), rather than the player/civ
-				// TODO: implement tribes for barbarians
 				int owner = unit.OwnerType == 1 ? 0 : unit.Owner;
 				SavePlayer player = save.Players[owner];
 				ExperienceLevel experience = save.ExperienceLevels[unit.ExperienceLevel];
-				save.Units.Add(createUnitAtLocation(player, unit.Name, unit.UnitType, experience.key, experience.baseHitPoints, unit.X, unit.Y));
+				SaveUnit placed = createUnitAtLocation(player, unit.Name, unit.UnitType, experience.key, experience.baseHitPoints, unit.X, unit.Y);
+				if (unit.OwnerType == 1) placed.barbarianTribe = Tribe(unit.Owner);
+				save.Units.Add(placed);
 			}
 
 			foreach (SLOC starting_location in theBiq.Sloc) {
