@@ -5,6 +5,7 @@ using System.Linq;
 using C7Engine.Pathing;
 using C7GameData;
 using C7GameData.AIData;
+using C7GameData.Save;
 using C7Engine.AI;
 using C7Engine.AI.StrategicAI;
 using C7Engine.AI.UnitAI;
@@ -37,9 +38,7 @@ namespace C7Engine {
 			await MaybeOfferPeaceToHumans(player, gameData);
 			GarrisonAI.ExpediteDefense(player, gameData);
 			MaybeEstablishEmbassy(player, gameData);
-			if (GameData.rng.Next(100) < 10) {
-				MaybeRunEspionage(player, gameData);
-			}
+			MaybeRunEspionage(player, gameData);
 			foreach ((Player partner, MultiTurnDeal agreement) in Treaties.ReviewAgreements(player, gameData)) {
 				if (partner.isHuman) {
 					new MsgAgreementCancelled(player, partner, Treaties.OfferFor(agreement, gameData)).send();
@@ -414,29 +413,118 @@ namespace C7Engine {
 			}
 		}
 
-		// Our model of the AI's spying: one mission a time, which it can easily
-		// afford, against the rival it likes least: plant a spy, else steal a
-		// technology carefully.
-		public static Espionage.Result MaybeRunEspionage(Player us, GameData gameData) {
-			IEnumerable<Player> rivals = gameData.players
-				.Where(p => p != us && !p.isBarbarians && !p.defeated && us.playerRelationships.ContainsKey(p.id))
-				.OrderByDescending(p => Attitude.Points(us, p, gameData));
-			foreach (Player rival in rivals) {
-				foreach ((Espionage.Mission mission, Espionage.Risk risk) in new[] {
-					(Espionage.Mission.PlantSpy, Espionage.Risk.Immediate),
-					(Espionage.Mission.StealTech, Espionage.Risk.Carefully),
-				}) {
-					if (!Espionage.IsAvailable(gameData, us, rival, mission)) {
-						continue;
-					}
-					City city = Espionage.TargetCities(rival, mission).FirstOrDefault();
-					int? cost = Espionage.Cost(gameData, us, rival, mission, city, risk);
-					if (cost.HasValue && cost.Value * 3 <= DomesticAI.SpendableGold(us, gameData)) {
-						return Espionage.Execute(gameData, us, rival, mission, city, risk);
-					}
+		// The AI spies on humans only, as in Conquests (0x445510): its embassy
+		// and its spy may each run a mission a turn while the treasury holds 64
+		// gold per city, and it tries to plant a spy from 32 up. The building
+		// that earns interest (Wall Street) keeps a further 1000 safe.
+		public static List<Espionage.Result> MaybeRunEspionage(Player us, GameData gameData) {
+			List<Espionage.Result> results = new();
+			bool embassies = Espionage.CanSend(gameData, us, Espionage.Agent.Embassy);
+			bool spies = Espionage.CanSend(gameData, us, Espionage.Agent.Spy);
+			if (!embassies && !spies) {
+				return results;
+			}
+			int banks = us.cities.Sum(c => c.constructed_buildings.Count(b =>
+				b.building.HasWonderFlag(SaveBuilding.WonderFlag.TreasuryEarnsInterest) && b.building.IsActiveFor(us)));
+			bool CanSpare(int perCity) => us.gold > us.cities.Count * perCity + (banks > 0 ? 1000 / banks : 0);
+			void Run(Player rival, Espionage.Mission mission, City city, Espionage.Agent agent) {
+				Espionage.Result result = Espionage.Execute(gameData, us, rival, mission, city, Espionage.Risk.Carefully, agent: agent);
+				if (result != null) {
+					results.Add(result);
 				}
 			}
-			return null;
+
+			foreach (Player rival in gameData.players.Where(p => p.isHuman && p != us && !p.defeated
+					&& us.playerRelationships.ContainsKey(p.id)).ToList()) {
+				PlayerRelationship ours = us.playerRelationships[rival.id];
+				if (embassies && ours.hasEmbassy && !ours.AtWar() && CanSpare(64)) {
+					SpyOn(rival, Espionage.Agent.Embassy);
+				}
+				if (!spies || !CanSpare(32)) {
+					continue;
+				}
+				if (!ours.hasSpy && !ours.plantSpyFailed
+						&& Espionage.IsAvailable(gameData, us, rival, Espionage.Mission.PlantSpy, Espionage.Agent.Spy)
+						&& GameData.rng.Next(ours.AtWar() ? 4 : 16) == 0) {
+					Run(rival, Espionage.Mission.PlantSpy, null, Espionage.Agent.Spy);
+				}
+				if (ours.hasSpy && CanSpare(64)) {
+					SpyOn(rival, Espionage.Agent.Spy);
+				}
+			}
+			return results;
+
+			// The worse the AI thinks of the rival, the likelier a mission
+			// (0x4451e0): furious, one in two; gracious, hardly ever.
+			void SpyOn(Player rival, Espionage.Agent agent) {
+				PlayerRelationship ours = us.playerRelationships[rival.id];
+				int range = Attitude.Of(us, rival, gameData) switch {
+					Attitude.Band.Gracious => 200000,
+					Attitude.Band.Polite => 20000,
+					Attitude.Band.Cautious => 2000,
+					Attitude.Band.Annoyed => 200,
+					_ => 20,
+				};
+				if (ours.AtWar() || ours.spiesCaught > 0) {
+					range /= 2;
+				}
+				Espionage.Mission? choice = GameData.rng.Next(range) switch {
+					0 or 1 => Espionage.Mission.StealTech,
+					2 => Espionage.Mission.StealWorldMap,
+					3 => Espionage.Mission.StealPlans,
+					4 or 5 => Espionage.Mission.Propaganda,
+					6 or 7 => Espionage.Mission.Sabotage,
+					8 or 9 => Espionage.Mission.ExposeSpy,
+					_ => null,
+				};
+				if (choice is not Espionage.Mission mission || !Espionage.IsAvailable(gameData, us, rival, mission, agent)) {
+					return;
+				}
+				City city = mission switch {
+					Espionage.Mission.Propaganda => CityToSway(us, rival),
+					Espionage.Mission.Sabotage => CityToSabotage(rival),
+					_ => null,
+				};
+				bool worthwhile = mission switch {
+					Espionage.Mission.StealTech => rival.knownTechs.Count > us.knownTechs.Count,
+					Espionage.Mission.StealWorldMap => Trade.MapValue(gameData, rival, us, false) > 0,
+					Espionage.Mission.ExposeSpy => Espionage.HasSpy(rival, us),
+					_ => !Espionage.NeedsCity(mission) || city != null,
+				};
+				if (worthwhile) {
+					Run(rival, mission, city, agent);
+				}
+			}
+		}
+
+		// The city whose citizens are the easiest to win over (0x44a6b0).
+		internal static City CityToSway(Player us, Player rival) {
+			int Score(City c) {
+				int score = (c.residents.Count + c.residents.Count(r => r.nationality == us.civilization)) * 1000
+					/ Math.Max(1, us.cities.Min(o => o.location.DistanceTo(c.location)));
+				score = c.location.unitsOnTile.Count switch {
+					0 => score * 3 / 2,
+					1 => score,
+					2 => score * 3 / 4,
+					3 => score * 2 / 3,
+					_ => score / 2,
+				};
+				if (c.IsCapital()) score /= 2;
+				if (c.ActiveBuildings().Any(b => b.resistantToPropaganda)) score = score * 2 / 3;
+				if (c.celebratingWeLoveTheKingDay) score = score * 3 / 4;
+				if (c.isInCivilDisorder) score = score * 3 / 2;
+				return score;
+			}
+			return rival.cities.MaxBy(Score);
+		}
+
+		// The city with the most shields to lose, those of a spaceship part
+		// counting 16 times and of a great wonder 4 times (0x44a880).
+		internal static City CityToSabotage(Player rival) {
+			static int Score(City c) => c.itemBeingProduced is Building b
+				? c.shieldsStored * (b.spaceshipPart != null ? 16 : 1) * (b.IsGreatWonder() ? 4 : 1)
+				: c.shieldsStored;
+			return rival.cities.Where(c => c.shieldsStored > 0).MaxBy(Score);
 		}
 
 		// Spend at most half the unreserved treasury per upgrade. In later

@@ -1121,6 +1121,8 @@ namespace C7GameData {
 						savPlayers[i].playerRelationships.Add(savPlayers[j].id.ToString(), new PlayerRelationship() {
 							hasEmbassy = relations.embassy,
 							hasSpy = relations.spy,
+							plantSpyFailed = leader.FailedToPlantSpyWith(j),
+							spiesCaught = Math.Max(0, relationship.CaughtSpy),
 							warWearinessPoints = relations.warWeariness,
 							warDeclarationCount = relationship.WarDeclarationCount,
 							attitudeMemory = ImportedAttitude(relationship),
@@ -2749,10 +2751,6 @@ namespace C7GameData {
 			};
 		}
 
-		// The index of "Initiate Propaganda" among the BIQ's espionage
-		// missions (ESPN), which is what a government's ImmuneTo names.
-		private const int PropagandaMission = 6;
-
 		private static List<RulerTitlePair> RulerTitles(QueryCiv3.Biq.GOVT govt) => new (string male, string female)[] {
 				(govt.MaleRulerTitle1, govt.FemaleRulerTitle1), (govt.MaleRulerTitle2, govt.FemaleRulerTitle2),
 				(govt.MaleRulerTitle3, govt.FemaleRulerTitle3), (govt.MaleRulerTitle4, govt.FemaleRulerTitle4),
@@ -2784,8 +2782,9 @@ namespace C7GameData {
 				g.assimilationChance = govt.AssimilationChance;
 				g.workerRate = govt.WorkerRate;
 				g.warWeariness = govt.WarWeariness;
-				g.immuneToPropaganda = govt.ImmuneTo == PropagandaMission;
-				g.veteranSpies = govt.SpiesAre >= 2;
+				g.immuneToMission = govt.ImmuneTo;
+				g.diplomatLevel = Math.Clamp(govt.DiplomatsAre, 0, 3);
+				g.spyLevel = Math.Clamp(govt.SpiesAre, 0, 3);
 				g.requiresMaintenance = govt.RequiresMaintenance != 0;
 				g.scienceRateCap = Math.Clamp(govt.ScienceRateCap, 0, 10);
 				g.freeUnits = Math.Max(0, govt.FreeUnits);
@@ -2947,6 +2946,13 @@ namespace C7GameData {
 			}
 			if (theBiq.Game is { Length: > 0 }) {
 				save.Rules.AllowScientificLeaders = theBiq.Game[0].AllowScientificLeaders;
+			}
+
+			BiqData espnBiq = biq.Espn is null ? defaultBiq : biq;
+			if (espnBiq.Espn is { Length: > 0 }) {
+				save.Rules.EspionageMissions = espnBiq.Espn
+					.Select(e => new EspionageMissionRule { baseCost = e.BaseCost, byDiplomat = e.Diplomat, bySpy = e.Spy })
+					.ToList();
 			}
 
 			BiqData cultBiq = biq.Cult is null ? defaultBiq : biq;

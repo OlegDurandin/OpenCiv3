@@ -9,28 +9,25 @@ using Serilog;
 namespace C7GameData;
 
 // The election of the Secretary-General of the United Nations, which wins
-// the game (Civ3's diplomatic victory), per the Civilopedia, the manual and
-// the CivFanatics Civ3 FAQ:
+// the game (Civ3's diplomatic victory), as Conquests 1.22 holds it (0x4f27a3
+// in Civ3Conquests.exe):
 //
-// - Once the United Nations is built, its owner may call an election; if it
-//   does, the next chance comes 11 turns later, if not, the next turn.
-// - Candidates: the owner of the United Nations, and the civilizations with
-//   at least 25% of the land or of the population, three at most. If no
-//   other civilization qualifies, the most populous one runs.
-// - Every civilization has one vote; to win, a candidate needs the votes of
-//   a majority of all the civilizations in the world.
-//
-// How the AI votes, and when an AI owner calls an election, are our own
-// model: candidates vote for themselves; others never vote for a civ they
-// are at war with or have not met, vote for the one they like best, and
-// abstain when they are furious with all of them. An AI calls an election
-// only when it expects to win it.
+// - Once the United Nations is built, its owner may call an election. Whether
+//   it does or not, the next chance comes 11 turns later.
+// - Candidates: the owner of the United Nations, and every civilization with
+//   more than a quarter of the land or of the population. If no other
+//   civilization qualifies, the most populous one runs.
+// - Every civilization has one vote, which it may keep; to win, a candidate
+//   needs the votes of a majority of all the civilizations in the world.
+// - A human always chooses, even as a candidate. An AI candidate votes for
+//   itself (0x441c30); the others for the candidate they like best, and
+//   abstain if they like none.
+// - An AI calls an election when those gracious towards it, and itself, are a
+//   majority (0x441bc0).
 public static class UnitedNations {
 	private static ILogger log = Log.ForContext(typeof(UnitedNations));
 
 	public const int TurnsBetweenElections = 11;
-	public const int CandidateShare = 25;
-	public const int MaxCandidates = 3;
 
 	// What the election state saved with the game holds.
 	public class State {
@@ -62,35 +59,25 @@ public static class UnitedNations {
 
 	public static int Population(Player p) => p.cities.Sum(c => c.residents.Count);
 
-	// The player's share, in percent, of the land counted for domination.
-	public static float LandShare(Player p, GameData gameData) {
-		int all = gameData.map.tiles.Count(t => t.IsCountedForDomination());
-		return all == 0 ? 0 : p.tileKnowledge.DominationTiles().Count * 100f / all;
-	}
-
-	public static float PopulationShare(Player p, GameData gameData) {
-		int all = gameData.cities.Sum(c => c.residents.Count);
-		return all == 0 ? 0 : Population(p) * 100f / all;
-	}
-
+	// In the order of the players, which also settles ties.
 	public static List<Player> Candidates(GameData gameData) {
 		Player owner = Owner(gameData);
-		List<Player> others = Voters(gameData);
-		if (!others.Remove(owner)) {
+		List<Player> civs = Voters(gameData);
+		if (!civs.Contains(owner)) {
 			return new();
 		}
-		List<Player> qualified = others
-			.Where(p => LandShare(p, gameData) >= CandidateShare || PopulationShare(p, gameData) >= CandidateShare)
-			.OrderByDescending(Population)
-			.Take(MaxCandidates - 1)
-			.ToList();
-		if (qualified.Count == 0) {
-			Player largest = others.OrderByDescending(Population).FirstOrDefault();
+		int land = gameData.map.tiles.Count(t => t.IsCountedForDomination()) / 4;
+		int population = gameData.cities.Sum(c => c.residents.Count) / 4;
+		HashSet<Player> running = civs
+			.Where(p => p == owner || p.tileKnowledge.DominationTiles().Count > land || Population(p) > population)
+			.ToHashSet();
+		if (running.Count == 1) {
+			Player largest = civs.Where(p => p != owner && Population(p) > 0).MaxBy(Population);
 			if (largest != null) {
-				qualified.Add(largest);
+				running.Add(largest);
 			}
 		}
-		return qualified.Prepend(owner).ToList();
+		return civs.Where(running.Contains).ToList();
 	}
 
 	// Whom an AI votes for, or null to abstain.
@@ -98,12 +85,14 @@ public static class UnitedNations {
 		if (candidates.Contains(voter)) {
 			return voter;
 		}
-		List<Player> eligible = candidates
-			.Where(c => voter.playerRelationships.ContainsKey(c.id) && !PlayerRelationship.AtWar(voter, c))
-			.ToList();
-		Player favorite = eligible.OrderBy(c => Attitude.Points(voter, c, gameData)).FirstOrDefault();
-		if (favorite == null || Attitude.Of(voter, favorite, gameData) == Attitude.Band.Furious) {
-			return null;
+		Player favorite = null;
+		int best = 0;
+		foreach (Player candidate in candidates) {
+			int points = Attitude.Points(voter, candidate, gameData);
+			if (points < best) {
+				best = points;
+				favorite = candidate;
+			}
 		}
 		return favorite;
 	}
@@ -124,8 +113,7 @@ public static class UnitedNations {
 
 	public static bool Wins(Election election, Player candidate) => election.VotesFor(candidate) * 2 > election.voters;
 
-	// Counts the votes, asking each human that isn't a candidate through
-	// askHuman (null to abstain).
+	// Counts the votes, asking each human through askHuman (null to abstain).
 	public static async Task<Election> Hold(GameData gameData, Func<Player, List<Player>, Task<Player>> askHuman) {
 		Election election = new() { candidates = Candidates(gameData) };
 		if (election.candidates.Count < 2)
@@ -133,14 +121,9 @@ public static class UnitedNations {
 		List<Player> voters = Voters(gameData);
 		election.voters = voters.Count;
 		foreach (Player voter in voters) {
-			Player vote;
-			if (election.candidates.Contains(voter)) {
-				vote = voter;
-			} else if (voter.isHuman) {
-				vote = await askHuman(voter, election.candidates);
-			} else {
-				vote = AIVote(gameData, voter, election.candidates);
-			}
+			Player vote = voter.isHuman
+				? await askHuman(voter, election.candidates)
+				: AIVote(gameData, voter, election.candidates);
 			if (vote != null && election.candidates.Contains(vote)) {
 				election.votes[voter] = vote;
 			}
@@ -153,15 +136,14 @@ public static class UnitedNations {
 		return election;
 	}
 
-	// Whether an AI owner of the United Nations expects to win an election,
-	// counting on no vote from the humans that aren't candidates.
+	// Whether an AI owner of the United Nations expects to win an election:
+	// it counts on itself and on those gracious towards it.
 	public static bool AIExpectsToWin(GameData gameData, Player owner) {
-		List<Player> candidates = Candidates(gameData);
-		if (candidates.Count < 2 || owner != candidates[0])
+		List<Player> voters = Voters(gameData);
+		if (!voters.Contains(owner) || Candidates(gameData).Count < 2)
 			return false;
-		int votes = Voters(gameData).Count(v => v == owner
-			|| (!candidates.Contains(v) && !v.isHuman && AIVote(gameData, v, candidates) == owner));
-		return votes * 2 > Voters(gameData).Count;
+		int votes = 1 + voters.Count(v => v != owner && Attitude.Of(v, owner, gameData) == Attitude.Band.Gracious);
+		return votes * 2 > voters.Count;
 	}
 
 	// At the end of the turn: the owner of the United Nations may call an
@@ -185,11 +167,10 @@ public static class UnitedNations {
 		} else {
 			call = AIExpectsToWin(gameData, owner);
 		}
+		gameData.unitedNations.nextElectionTurn = gameData.turn + TurnsBetweenElections;
 		if (!call) {
-			gameData.unitedNations.nextElectionTurn = gameData.turn + 1;
 			return;
 		}
-		gameData.unitedNations.nextElectionTurn = gameData.turn + TurnsBetweenElections;
 
 		Election election = await Hold(gameData, async (human, candidates) => {
 			new MsgUNVote(human, candidates).send();

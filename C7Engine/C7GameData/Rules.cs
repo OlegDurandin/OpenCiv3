@@ -25,6 +25,14 @@ namespace C7GameData {
 		public int propagandaChance;
 	}
 
+	// One of Civ3's diplomatic and espionage missions (the BIQ's ESPN
+	// section): what it costs at least, and who can run it.
+	public class EspionageMissionRule {
+		public int baseCost;
+		public bool byDiplomat;
+		public bool bySpy;
+	}
+
 	public class Rules {
 		// read from the BIQ's RULE section when importing Civ3 data
 		public int GoldenAgeDuration = 20;
@@ -202,6 +210,22 @@ namespace C7GameData {
 			new() { name = "Unimpressed By", ratioNumerator = 3, ratioDenominator = 4, initialResistanceChance = 70, continuedResistanceChance = 60, propagandaChance = 10 },
 			new() { name = "Dismissive Of", ratioNumerator = 1, ratioDenominator = 2, initialResistanceChance = 80, continuedResistanceChance = 70, propagandaChance = 5 },
 			new() { name = "Disdainful Of", ratioNumerator = 1, ratioDenominator = 3, initialResistanceChance = 90, continuedResistanceChance = 80, propagandaChance = 3 },
+		];
+
+		// In the order of the BIQ: establish embassy, investigate city, steal
+		// technology, steal world map, plant spy, steal plans, initiate
+		// propaganda, sabotage production, expose enemy spy. These are Civ3's
+		// values, also the default for rulesets without them.
+		public List<EspionageMissionRule> EspionageMissions = [
+			new() { baseCost = 20, byDiplomat = true },
+			new() { baseCost = 10, byDiplomat = true, bySpy = true },
+			new() { baseCost = 10, byDiplomat = true, bySpy = true },
+			new() { baseCost = 1, bySpy = true },
+			new() { baseCost = 60, bySpy = true },
+			new() { baseCost = 10, bySpy = true },
+			new() { baseCost = 100, bySpy = true },
+			new() { baseCost = 10, bySpy = true },
+			new() { baseCost = 80, bySpy = true },
 		];
 
 		// The chance, in percent, that a fighter on air superiority or a SAM

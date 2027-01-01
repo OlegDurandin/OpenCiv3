@@ -1275,6 +1275,11 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		KnowTech(seller, t => t.EnablesDiplomats);
 		Assert.True(Treaties.CanEstablishEmbassy(seller, buyer, gameData));
 
+		Government government = seller.government;
+		seller.government = new Government { name = "Anarchy", transitionType = true };
+		Assert.False(Treaties.CanEstablishEmbassy(seller, buyer, gameData));
+		seller.government = government;
+
 		Treaties.EstablishEmbassy(seller, buyer, gameData);
 		Assert.True(Treaties.HasEmbassy(seller, buyer));
 		Assert.False(Treaties.HasEmbassy(buyer, seller));

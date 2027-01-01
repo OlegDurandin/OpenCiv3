@@ -72,9 +72,35 @@ public class UnitedNationsTest : IClassFixture<SaveGameFixture> {
 
 		List<Player> candidates = UnitedNations.Candidates(gameData);
 
-		Assert.Equal(owner, candidates[0]);
+		Assert.Contains(owner, candidates);
 		Assert.Contains(largest, candidates);
-		Assert.InRange(candidates.Count, 2, UnitedNations.MaxCandidates);
+		Assert.Equal(civs.Where(candidates.Contains), candidates);
+	}
+
+	// Strictly more than a quarter, whole citizens, and no limit of three.
+	[Fact]
+	public void EveryCivWithMoreThanAQuarterOfThePopulationRuns() {
+		void Resize(Player civ, int size) {
+			City city = civ.cities[0];
+			while (city.residents.Count > size) city.residents.RemoveAt(0);
+			while (city.residents.Count < size) city.residents.Add(new CityResident { nationality = civ.civilization, city = city });
+		}
+		Assert.True(civs.Count >= 4);
+		List<Player> large = civs.Where(c => c != owner).Take(3).ToList();
+		foreach (Player civ in civs) {
+			Resize(civ, 1);
+		}
+		large.ForEach(civ => Resize(civ, 20 * civs.Count));
+		Assert.Equal(4, UnitedNations.Candidates(gameData).Count);
+
+		// 20 of 80 isn't more than a quarter, 21 of 81 is.
+		Resize(large[2], 1);
+		Resize(large[1], 20);
+		Resize(large[0], 80 - 20 - (civs.Count - 2));
+		Assert.Equal(80, gameData.cities.Sum(c => c.residents.Count));
+		Assert.Equal([owner, large[0]], UnitedNations.Candidates(gameData).OrderBy(c => c != owner));
+		Resize(large[1], 21);
+		Assert.Contains(large[1], UnitedNations.Candidates(gameData));
 	}
 
 	[Fact]
@@ -89,12 +115,12 @@ public class UnitedNationsTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(civs.Count / 2 + 1, status.VotesNeeded);
 		Assert.Equal(candidates, status.UNCandidates.Select(c => c.candidate).ToList());
 		// Every AI that isn't a candidate votes for the owner; a human's vote isn't counted.
-		Assert.Equal(civs.Count - (candidates.Count - 1) - humans, status.UNCandidates[0].votes);
-		Assert.Contains(status.UNCandidates.Skip(1), c => c.votes == 1);
+		Assert.Equal(civs.Count - (candidates.Count - 1) - humans, status.UNCandidates.Single(c => c.candidate == owner).votes);
+		Assert.Contains(status.UNCandidates, c => c.candidate != owner && c.votes == 1);
 	}
 
 	[Fact]
-	public void TheAINeverVotesForAnEnemy() {
+	public void TheAIVotesForTheOneItLikesBestOrAbstains() {
 		List<Player> candidates = UnitedNations.Candidates(gameData);
 		Player voter = civs.First(c => !candidates.Contains(c) && !c.isHuman);
 		Assert.Equal(owner, UnitedNations.AIVote(gameData, owner, candidates));
@@ -104,6 +130,37 @@ public class UnitedNationsTest : IClassFixture<SaveGameFixture> {
 
 		voter.DeclareWarOn(owner, gameData.turn);
 		Assert.NotEqual(owner, UnitedNations.AIVote(gameData, voter, candidates));
+	}
+
+	[Fact]
+	public void AnIndifferentAIAbstains() {
+		List<Player> candidates = UnitedNations.Candidates(gameData);
+		Player voter = civs.First(c => !candidates.Contains(c) && !c.isHuman);
+		foreach (Player candidate in candidates) {
+			PlayerRelationship r = voter.playerRelationships[candidate.id];
+			r.attitudeMemory -= Attitude.Points(voter, candidate, gameData);
+			Assert.Equal(0, Attitude.Points(voter, candidate, gameData));
+		}
+		Assert.Null(UnitedNations.AIVote(gameData, voter, candidates));
+
+		voter.playerRelationships[owner.id].attitudeMemory -= 4;
+		Assert.Equal(owner, UnitedNations.AIVote(gameData, voter, candidates));
+	}
+
+	// A human candidate may abstain or even vote for another.
+	[Fact]
+	public async Task AHumanCandidateIsAskedToo() {
+		Player human = civs.First(c => c.isHuman);
+		City city = human.cities[0];
+		for (int i = 0; i < 50; i++) {
+			city.residents.Add(new CityResident { nationality = human.civilization, city = city });
+		}
+		Assert.Contains(human, UnitedNations.Candidates(gameData));
+
+		UnitedNations.Election election = await UnitedNations.Hold(gameData, Abstain);
+		Assert.DoesNotContain(human, election.votes.Keys);
+		election = await UnitedNations.Hold(gameData, (_, _) => Task.FromResult(owner));
+		Assert.Equal(owner, election.votes[human]);
 	}
 
 	[Fact]
@@ -156,13 +213,17 @@ public class UnitedNationsTest : IClassFixture<SaveGameFixture> {
 
 		await UnitedNations.DoTurn(gameData);
 		Assert.Null(gameData.unitedNations.secretaryGeneral);
-		Assert.Equal(turn + 1, gameData.unitedNations.nextElectionTurn);
+		// Passing up the chance takes as long as an election.
+		Assert.Equal(turn + 11, gameData.unitedNations.nextElectionTurn);
 
 		EveryoneLovesTheOwner();
-		gameData.turn = turn + 1;
+		gameData.turn = turn + 10;
+		await UnitedNations.DoTurn(gameData);
+		Assert.Null(gameData.unitedNations.secretaryGeneral);
+		gameData.turn = turn + 11;
 		await UnitedNations.DoTurn(gameData);
 		Assert.Equal(owner.id, gameData.unitedNations.secretaryGeneral);
-		Assert.Equal(turn + 1 + UnitedNations.TurnsBetweenElections, gameData.unitedNations.nextElectionTurn);
+		Assert.Equal(turn + 22, gameData.unitedNations.nextElectionTurn);
 	}
 
 	[Fact]

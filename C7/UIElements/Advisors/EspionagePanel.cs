@@ -5,22 +5,29 @@ using C7Engine;
 using C7GameData;
 using Godot;
 using static Localization;
+using Agent = C7GameData.Espionage.Agent;
 using Mission = C7GameData.Espionage.Mission;
 using Risk = C7GameData.Espionage.Risk;
 
 // Civ3's Espionage screen, opened from the Foreign Advisor for the selected
-// civ: pick a mission, its target city and the risk to take, see what it
-// costs and how likely it is to work, and launch it.
+// civ: pick a mission, its target city or technology, who carries it out and
+// the risk to take, see what it costs and how likely it is to work, and
+// launch it.
 public partial class EspionagePanel : Panel {
 	private ID _target;
 	private readonly List<Mission> _missions = new();
+	// What the mission is aimed at: cities, or technologies to steal.
 	private readonly List<City> _cities = new();
+	private readonly List<Tech> _techs = new();
+	private readonly List<Agent> _agents = new();
 
 	private Label _title = new();
 	private OptionButton _mission;
-	private OptionButton _city;
+	private OptionButton _aim;
+	private OptionButton _agent;
 	private OptionButton _risk;
-	private Label _cityLabel = new();
+	private Label _aimLabel = new();
+	private Label _agentLabel = new();
 	private Label _riskLabel = new();
 	private Label _info = new();
 	private Label _result = new();
@@ -30,7 +37,7 @@ public partial class EspionagePanel : Panel {
 	public Action MissionRun;
 
 	private const int Width = 520;
-	private const int Height = 430;
+	private const int Height = 470;
 
 	public EspionagePanel() {
 		MouseFilter = MouseFilterEnum.Stop;
@@ -63,27 +70,32 @@ public partial class EspionagePanel : Panel {
 		_mission = MakeOptionButton(new Vector2(130, 48));
 		_mission.ItemSelected += _ => OnMissionChanged();
 
-		_cityLabel.Text = Localization.Tr("City:");
-		_cityLabel.Position = new Vector2(20, 92);
-		AddChild(_cityLabel);
-		_city = MakeOptionButton(new Vector2(130, 88));
-		_city.ItemSelected += _ => Refresh();
+		_aimLabel.Position = new Vector2(20, 92);
+		AddChild(_aimLabel);
+		_aim = MakeOptionButton(new Vector2(130, 88));
+		_aim.ItemSelected += _ => Refresh();
+
+		_agentLabel.Text = Localization.Tr("Agent:");
+		_agentLabel.Position = new Vector2(20, 132);
+		AddChild(_agentLabel);
+		_agent = MakeOptionButton(new Vector2(130, 128));
+		_agent.ItemSelected += _ => Refresh();
 
 		_riskLabel.Text = Localization.Tr("Risk:");
-		_riskLabel.Position = new Vector2(20, 132);
+		_riskLabel.Position = new Vector2(20, 172);
 		AddChild(_riskLabel);
-		_risk = MakeOptionButton(new Vector2(130, 128));
+		_risk = MakeOptionButton(new Vector2(130, 168));
 		_risk.AddItem(Localization.Tr("Immediate"));
 		_risk.AddItem(Localization.Tr("Carefully"));
 		_risk.AddItem(Localization.Tr("Safely"));
 		_risk.ItemSelected += _ => Refresh();
 
-		_info.Position = new Vector2(20, 172);
+		_info.Position = new Vector2(20, 212);
 		_info.Size = new Vector2(Width - 40, 100);
 		_info.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		AddChild(_info);
 
-		_result.Position = new Vector2(20, 276);
+		_result.Position = new Vector2(20, 316);
 		_result.Size = new Vector2(Width - 40, 100);
 		_result.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		_result.ClipText = true;
@@ -175,25 +187,41 @@ public partial class EspionagePanel : Panel {
 
 	private Mission SelectedMission => _missions[Math.Max(_mission.Selected, 0)];
 
-	private City SelectedCity => _city.Selected >= 0 && _city.Selected < _cities.Count ? _cities[_city.Selected] : null;
+	private City SelectedCity => _cities.ElementAtOrDefault(_aim.Selected);
+
+	private Tech SelectedTech => _techs.ElementAtOrDefault(_aim.Selected);
+
+	private Agent? SelectedAgent => _agent.Selected >= 0 && _agent.Selected < _agents.Count ? _agents[_agent.Selected] : null;
 
 	private Risk SelectedRisk => (Risk)Math.Max(_risk.Selected, 0);
 
 	private void OnMissionChanged() {
+		Mission mission = SelectedMission;
+		_cities.Clear();
+		_techs.Clear();
+		_agents.Clear();
+		_aim.Clear();
+		_agent.Clear();
 		EngineStorage.ReadGameData((GameData gameData) => {
+			Player viewer = gameData.GetFirstHumanPlayer();
 			Player civ = gameData.GetPlayer(_target);
-			_cities.Clear();
-			_city.Clear();
-			foreach (City c in Espionage.TargetCities(civ, SelectedMission)) {
-				_cities.Add(c);
-				_city.AddItem(TrName(c.name));
-			}
-			if (_cities.Count > 0) {
-				_city.Select(0);
+			_agents.AddRange(Espionage.Agents(gameData, viewer, civ, mission));
+			if (mission == Mission.StealTech) {
+				_techs.AddRange(Espionage.StealableTechs(gameData, viewer, civ));
+			} else {
+				_cities.AddRange(Espionage.TargetCities(viewer, civ, mission));
 			}
 		});
-		bool needsCity = Espionage.NeedsCity(SelectedMission);
-		_city.Visible = _cityLabel.Visible = needsCity;
+		foreach (string name in mission == Mission.StealTech ? _techs.Select(t => TrName(t.Name)) : _cities.Select(c => TrName(c.name))) {
+			_aim.AddItem(name);
+		}
+		foreach (Agent agent in _agents) {
+			_agent.AddItem(AgentName(agent));
+		}
+		// Nothing to choose among: the reason is given below.
+		_agent.Visible = _agentLabel.Visible = _agents.Count > 0;
+		_aimLabel.Text = mission == Mission.StealTech ? Localization.Tr("Technology:") : Localization.Tr("City:");
+		_aim.Visible = _aimLabel.Visible = _aim.ItemCount > 0 && (mission == Mission.StealTech || Espionage.NeedsCity(mission));
 		bool hasRisk = Espionage.HasRisk(SelectedMission);
 		_risk.Visible = _riskLabel.Visible = hasRisk;
 		if (!hasRisk) {
@@ -207,14 +235,16 @@ public partial class EspionagePanel : Panel {
 			Player viewer = gameData.GetFirstHumanPlayer();
 			Player civ = gameData.GetPlayer(_target);
 			List<string> lines = new();
-			bool available = Espionage.IsAvailable(gameData, viewer, civ, SelectedMission);
+			bool available = SelectedAgent != null;
 			bool affordable = false;
 			if (!available) {
 				lines.Add(WhyUnavailable(gameData, viewer, civ, SelectedMission));
+			} else if (Espionage.NeedsCity(SelectedMission) && SelectedCity == null) {
+				available = false;
+				lines.Add(Localization.Tr("We do not know where their cities are."));
 			} else {
 				int? cost = Espionage.Cost(gameData, viewer, civ, SelectedMission, SelectedCity, SelectedRisk);
 				affordable = cost.HasValue && viewer.gold >= cost.Value;
-				lines.Add(TrFormat("Agent: {0}", AgentName(Espionage.AgentOf(viewer, civ))));
 				if (cost.HasValue) {
 					lines.Add(TrFormat("Cost: {0} gold (we have {1})", cost.Value, viewer.gold));
 				}
@@ -230,54 +260,54 @@ public partial class EspionagePanel : Panel {
 
 	private IEnumerable<string> ChanceLines(GameData gameData, Player viewer, Player civ) {
 		Mission m = SelectedMission;
+		Agent agent = SelectedAgent.Value;
 		if (m == Mission.Propaganda) {
 			City city = SelectedCity;
 			if (city != null && city.residents.Count > 0) {
-				int best = city.residents.Max(r => Espionage.PropagandaChance(gameData, viewer, city, r));
-				int worst = city.residents.Min(r => Espionage.PropagandaChance(gameData, viewer, city, r));
+				int best = city.residents.Max(r => Espionage.PropagandaChance(gameData, viewer, city, r, agent));
+				int worst = city.residents.Min(r => Espionage.PropagandaChance(gameData, viewer, city, r, agent));
 				yield return best == worst
 					? TrFormat("Each citizen is swayed with a chance of {0}%; the city joins us if 3 in 4 are.", best)
 					: TrFormat("Each citizen is swayed with a chance of {0}% to {1}%; the city joins us if 3 in 4 are.", worst, best);
 			}
 			yield break;
 		}
-		if (m == Mission.InvestigateCity) {
-			yield break;
+		int success = Espionage.SuccessChance(viewer, m, SelectedRisk, agent);
+		if (m != Mission.InvestigateCity || success < 100) {
+			yield return TrFormat("Chance of success: {0}%", success);
 		}
-		yield return TrFormat("Chance of success: {0}%", Espionage.SuccessChance(viewer, civ, m, SelectedRisk));
 		if (m == Mission.PlantSpy) {
 			yield return Localization.Tr("If it fails, our agents are caught.");
-		} else {
-			yield return TrFormat("Chance of getting away: {0}%", Espionage.GetawayChance(viewer, civ, m, SelectedRisk));
+		} else if (m != Mission.InvestigateCity) {
+			yield return TrFormat("Chance of getting away: {0}%", Espionage.GetawayChance(viewer, m, SelectedRisk, agent));
 		}
 	}
 
-	private static string AgentName(Espionage.Agent agent) => Localization.Tr(agent switch {
-		Espionage.Agent.Embassy => "our embassy",
-		Espionage.Agent.Spy => "our spy",
-		_ => "our veteran spy",
-	});
+	private static string AgentName(Agent agent) =>
+		agent == Agent.Spy ? Localization.Tr("our spy") : Localization.Tr("our embassy");
 
 	private static string WhyUnavailable(GameData gameData, Player viewer, Player civ, Mission m) {
-		bool spy = Espionage.HasSpy(viewer, civ);
-		if (Espionage.IsDiplomatic(m)) {
-			if (!spy && !(Treaties.HasEmbassy(viewer, civ) && PlayerRelationship.AtPeace(viewer, civ))) {
-				return Localization.Tr("We need an embassy with them, and peace, or a spy planted with them.");
+		if (Espionage.InAnarchy(viewer)) {
+			return Localization.Tr("We can run no missions during anarchy.");
+		}
+		if (Espionage.IsImmune(civ, m)) {
+			return Localization.Tr("Their government is immune to this mission.");
+		}
+		if (m is Mission.InvestigateCity or Mission.StealTech) {
+			if (m == Mission.StealTech && Espionage.IsAvailable(gameData, viewer, civ, Mission.InvestigateCity)) {
+				return Localization.Tr("They know no tech we could learn now.");
 			}
-			return Localization.Tr("They know no tech we could learn now.");
+			return Localization.Tr("We need an embassy with them, and peace, or a planted spy and the Intelligence Agency.");
 		}
 		if (!Espionage.HasIntelligenceAgency(viewer)) {
 			return Localization.Tr("We need the Intelligence Agency for spy missions.");
 		}
 		if (m == Mission.PlantSpy) {
-			return spy
+			return Espionage.HasSpy(viewer, civ)
 				? Localization.Tr("Our spy is already in place.")
-				: Localization.Tr("We need an embassy with them, and peace, to plant a spy.");
+				: Localization.Tr("They have no capital to plant a spy in.");
 		}
-		if (!spy) {
-			return Localization.Tr("We need a spy planted with them first.");
-		}
-		return Localization.Tr("Their government is immune to propaganda.");
+		return Localization.Tr("We need a spy planted with them first.");
 	}
 
 	private void Execute() {
@@ -286,7 +316,7 @@ public partial class EspionagePanel : Panel {
 		EngineStorage.ReadGameData((GameData gameData) => {
 			Player viewer = gameData.GetFirstHumanPlayer();
 			Player civ = gameData.GetPlayer(_target);
-			result = Espionage.Execute(gameData, viewer, civ, SelectedMission, SelectedCity, SelectedRisk);
+			result = Espionage.Execute(gameData, viewer, civ, SelectedMission, SelectedCity, SelectedRisk, agent: SelectedAgent, tech: SelectedTech);
 			if (result != null) {
 				text = Describe(gameData, result);
 			}
@@ -314,8 +344,6 @@ public partial class EspionagePanel : Panel {
 			if (r.citizensSwayed > 0) {
 				lines.Add(Localization.Tr("The swayed citizens are confused and unhappy for a while."));
 			}
-		} else if (r.noSpyFound) {
-			lines.Add(Localization.Tr("We found no spy of theirs."));
 		} else {
 			lines.Add(Localization.Tr("The mission failed."));
 		}

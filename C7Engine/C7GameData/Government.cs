@@ -101,13 +101,21 @@ namespace C7GameData {
 		// +30 for Democracy against Despotism. See Espionage.
 		public Dictionary<string, int> briberyModifiers = new();
 
-		// Cities of a civilization under this government can't be swayed by
-		// propaganda (Democracy in Civ3).
-		public bool immuneToPropaganda;
+		// The mission that can't be run against a civilization under this
+		// government, as its place in Rules.EspionageMissions, or -1. Democracy
+		// is immune to propaganda (6) in the standard rules.
+		public int immuneToMission = -1;
 
-		// Spies of a civilization under this government are veterans, which
-		// do better in every mission (Communism and Fascism in Civ3).
-		public bool veteranSpies;
+		// How experienced the agents of our embassies and our spies are: 0
+		// conscript, 1 regular, 2 veteran, 3 elite. Spies of Communism and
+		// Fascism are veterans in the standard rules. See Espionage.
+		public int diplomatLevel = 1;
+		public int spyLevel = 1;
+
+		// Read from saves made before the levels were kept. Never written.
+		public bool immuneToPropaganda { set { if (value) immuneToMission = Espionage.RuleIndex(Espionage.Mission.Propaganda); } }
+		public bool veteranSpies { set { if (value) spyLevel = 2; } }
+
 		// How fast workers work under this government, in steps of 50%: in the
 		// Civ3 rules Anarchy has 1 (50%), most governments 2 (100%), Democracy
 		// 3 (150%) and Fascism 4 (200%).

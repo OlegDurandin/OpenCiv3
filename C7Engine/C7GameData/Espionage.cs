@@ -7,50 +7,45 @@ using Serilog;
 
 namespace C7GameData;
 
-// Civ3's diplomatic and espionage missions, per the manual (chapter 12) and
-// Oystein's "A Study of Espionage Missions" (CivFanatics), with the values
-// from the BIQ:
+// Civ3's diplomatic and espionage missions, as Conquests 1.22 runs them (the
+// addresses are those of Civ3Conquests.exe):
 //
-// - Diplomatic missions (investigate a city, steal a technology) are run by
-//   an embassy, which works only in peace, or by a planted spy, which goes
-//   on working in war.
-// - With the Intelligence Agency built, an embassy can try to plant a spy
-//   in the rival's capital: half the time (60% for a civilization with
-//   veteran spies). A failed attempt marks the rival, and until the mark
+// - A mission is run by our embassy, which needs peace, or by our spy, which
+//   also works in war and needs the Intelligence Agency (0x504460, 0x5a5cd0).
+//   The BIQ says which of the two can run each mission and what it costs at
+//   least (Rules.EspionageMissions). Neither works during anarchy, nor
+//   against a government immune to the mission.
+// - The price (0x523ee0) is a base that depends on the mission, plus the
+//   distance from the target city (or the capital) to our nearest city times
+//   the level of that city, less a discount for our nationals living there.
+//   Where there is a choice of risk, working carefully costs 3/2 of that and
+//   safely double (0x524180).
+// - An agent does its work with a chance of 60% for an embassy and 75% for a
+//   spy, -20 when rushed and +10 when safe, 95 at most; then the experience
+//   our government gives its agents changes it (0x5244b0). Spies are planted
+//   with a chance of 50% before experience.
+// - Stealing a technology or the map: an agent who fails is caught; one who
+//   gets through still comes back empty-handed 1 time in 5 (0x526e40,
+//   0x527510). Stealing plans, sabotage and exposing a spy: an agent who
+//   fails is caught, and one who succeeds is found out afterwards 10%, 20%
+//   and 10% of the time (0x527c50, 0x528480, 0x5288a0).
+// - A failed attempt to plant a spy marks the rival, and until the mark
 //   clears (a 1 in 3 chance each turn) every new attempt fails too.
-// - A planted spy, with the Intelligence Agency, also steals the world map
-//   or the military plans (showing where the rival's units are for the
-//   rest of the turn), sabotages production (half the shields stored in a
-//   city), spreads propaganda, or exposes a rival's spy planted with us.
-// - A mission costs distance * level + base * a factor of the mission: the
-//   distance from the target city (or the capital) to our nearest city, the
-//   level of that city (1 town, 2 city, 3 metropolis). Missions with a
-//   choice of risk cost 3/2 when done carefully and double when done
-//   safely, and are more likely to get away: 40/55/65% for an embassy,
-//   60/75/85% for a spy and 70/85/95% for a veteran spy, then succeed 4
-//   times in 5.
-// - Propaganda sways each citizen with a chance in percent of: 10 for
-//   veteran spies, the bribery modifier of our government against theirs,
-//   what their opinion of our culture is worth, -5 for each unit in the
-//   city, -20 for a courthouse, -40 for the capital and +20 for a citizen of
-//   our nationality, halved in a city celebrating We Love the King Day
-//   ("significantly increases the chance of failure", the manual). The
-//   city joins us when at least 3 in 4 citizens are
-//   swayed. Cities of a Democracy are immune; propaganda is never caught.
-//   When the city holds, the swayed citizens are confused: "Each will give
-//   1 unhappy face", one fewer each turn, and new propaganda raises their
-//   number to the newly swayed rather than adding to it (Oystein, same
-//   study).
-// - A mission that is caught is an international incident: the planted spy
-//   is lost, and the rival "is likely to treat your treachery as an act of
-//   war" (the manual), unless the two are good friends.
+// - Propaganda (0x528060) sways each citizen on its own, see
+//   PropagandaChance. The city joins us when at least 3 in 4 are swayed;
+//   otherwise the swayed are confused and unhappy, one fewer each turn. It is
+//   never caught.
+// - A mission that is caught is an international incident (0x502d60): the
+//   rival remembers it, a spy is lost, and an AI weighs going to war as it
+//   does over a refused ultimatum (see Tribute.Escalates).
 //
-// What the rival does about an incident and when the AI spies are our own
-// model, as are the veteran spies' +10 to propaganda (the sources disagree
-// on its sign) and the halving for a celebration.
+// Ours: a technology to steal is picked before the mission, where Civ3 asks
+// afterwards, and the theft can't be tried when there is nothing we could
+// learn.
 public static class Espionage {
 	private static ILogger log = Log.ForContext(typeof(Espionage));
 
+	// In the order of Rules.EspionageMissions, after the embassy.
 	public enum Mission {
 		InvestigateCity,
 		StealTech,
@@ -64,12 +59,14 @@ public static class Espionage {
 
 	public enum Risk { Immediate, Carefully, Safely }
 
-	public enum Agent { Embassy, Spy, VeteranSpy }
+	public enum Agent { Embassy, Spy }
 
 	public class Result {
 		public Mission mission;
+		public Agent agent;
 		public bool succeeded;
-		// Whether the rival caught the agent: an international incident.
+		// Whether the rival caught the agent: an international incident. It
+		// may happen after a success.
 		public bool caught;
 		// Whether the rival declared war over it.
 		public bool war;
@@ -79,31 +76,24 @@ public static class Espionage {
 		public int shieldsDestroyed;
 		public int citizensSwayed;
 		public bool cityJoined;
-		// Expose spy found no spy to expose.
-		public bool noSpyFound;
 	}
 
 	public static readonly Mission[] Missions = (Mission[])Enum.GetValues(typeof(Mission));
 
-	public static bool IsDiplomatic(Mission m) => m is Mission.InvestigateCity or Mission.StealTech;
+	private static readonly int[] RiskPrice = [100, 150, 200];
+	private static readonly int[] RiskChance = [-20, 0, 10];
+	private static readonly int[] ExperienceChance = [-30, 0, 10, 25];
+
+	public static int RuleIndex(Mission m) => (int)m + 1;
+
+	private static EspionageMissionRule RuleOf(Player p, int index) {
+		List<EspionageMissionRule> rules = p.rules?.EspionageMissions;
+		return rules != null && index < rules.Count ? rules[index] : new Rules().EspionageMissions[index];
+	}
 
 	public static bool NeedsCity(Mission m) => m is Mission.InvestigateCity or Mission.Propaganda or Mission.Sabotage;
 
 	public static bool HasRisk(Mission m) => m is Mission.StealTech or Mission.StealWorldMap or Mission.StealPlans or Mission.Sabotage or Mission.ExposeSpy;
-
-	public const int TurnsBetweenAIMissions = 10;
-
-	private static int BaseCost(Mission m) => m switch {
-		Mission.InvestigateCity => 10,
-		Mission.StealTech => 10,
-		Mission.StealWorldMap => 1,
-		Mission.PlantSpy => 60,
-		Mission.StealPlans => 10,
-		Mission.Propaganda => 100,
-		Mission.Sabotage => 10,
-		Mission.ExposeSpy => 80,
-		_ => 0,
-	};
 
 	public static bool HasSpy(Player owner, Player host) {
 		return PlayerRelationship.TryGetRelationship(owner, host, out PlayerRelationship r) && r.hasSpy;
@@ -113,16 +103,16 @@ public static class Espionage {
 		return p.OwnsBuilding(b => b.HasWonderFlag(SaveBuilding.WonderFlag.AllowsSpyMissions));
 	}
 
-	// An embassy is shut while at war.
-	private static bool EmbassyOpen(Player actor, Player target) {
-		return Treaties.HasEmbassy(actor, target) && PlayerRelationship.AtPeace(actor, target);
-	}
+	public static bool InAnarchy(Player p) => p.government is { transitionType: true };
 
-	public static Agent AgentOf(Player actor, Player target) {
-		if (!HasSpy(actor, target)) {
-			return Agent.Embassy;
+	// Whether the player has such agents to send at all.
+	public static bool CanSend(GameData gameData, Player actor, Agent agent) {
+		if (InAnarchy(actor)) {
+			return false;
 		}
-		return actor.government is { veteranSpies: true } ? Agent.VeteranSpy : Agent.Spy;
+		return agent == Agent.Spy
+			? HasIntelligenceAgency(actor)
+			: actor.cities.Any(c => c.IsCapital()) && Treaties.KnowsTechWith(actor, gameData, t => t.EnablesDiplomats);
 	}
 
 	private static City CapitalOf(Player p) {
@@ -136,108 +126,158 @@ public static class Espionage {
 			.ToList();
 	}
 
+	public static bool IsImmune(Player target, Mission mission) => target.government?.immuneToMission == RuleIndex(mission);
+
 	// Whether the actor can launch the mission against the target at all,
 	// leaving aside the city and the gold.
 	public static bool IsAvailable(GameData gameData, Player actor, Player target, Mission mission) {
+		return Agents(gameData, actor, target, mission).Count > 0;
+	}
+
+	// The agents that can run the mission against the target now.
+	public static List<Agent> Agents(GameData gameData, Player actor, Player target, Mission mission) {
+		return new[] { Agent.Embassy, Agent.Spy }.Where(a => IsAvailable(gameData, actor, target, mission, a)).ToList();
+	}
+
+	public static bool IsAvailable(GameData gameData, Player actor, Player target, Mission mission, Agent agent) {
 		if (actor == target || actor.isBarbarians || target.isBarbarians || actor.defeated || target.defeated
-			|| !actor.isIncludedInGame || !target.isIncludedInGame || !Enum.IsDefined(mission)
+			|| !actor.isIncludedInGame || !target.isIncludedInGame || !Enum.IsDefined(mission) || !Enum.IsDefined(agent)
 			|| !actor.playerRelationships.ContainsKey(target.id) || target.cities.Count == 0 || actor.cities.Count == 0) {
 			return false;
 		}
-		if (IsDiplomatic(mission)) {
-			if (!EmbassyOpen(actor, target) && !HasSpy(actor, target)) {
-				return false;
-			}
-			return mission != Mission.StealTech || StealableTechs(gameData, actor, target).Count > 0;
+		EspionageMissionRule rule = RuleOf(actor, RuleIndex(mission));
+		if (!(agent == Agent.Spy ? rule.bySpy : rule.byDiplomat) || !CanSend(gameData, actor, agent) || IsImmune(target, mission)) {
+			return false;
 		}
-		if (!HasIntelligenceAgency(actor)) {
+		// An embassy is shut while at war.
+		if (agent == Agent.Embassy && !(Treaties.HasEmbassy(actor, target) && PlayerRelationship.AtPeace(actor, target))) {
 			return false;
 		}
 		if (mission == Mission.PlantSpy) {
-			return EmbassyOpen(actor, target) && !HasSpy(actor, target);
+			return !HasSpy(actor, target) && target.cities.Any(c => c.IsCapital());
 		}
-		if (!HasSpy(actor, target)) {
+		if (agent == Agent.Spy && !HasSpy(actor, target)) {
 			return false;
 		}
-		return mission != Mission.Propaganda || target.government is not { immuneToPropaganda: true };
+		return mission != Mission.StealTech || StealableTechs(gameData, actor, target).Count > 0;
 	}
 
-	// The cities a mission can be aimed at: any of the target's for the
-	// missions that need a city, else its capital.
-	public static List<City> TargetCities(Player target, Mission mission) {
+	// The cities the actor can aim a mission at: those of the target it knows
+	// of for the missions that need a city, else its capital.
+	public static List<City> TargetCities(Player actor, Player target, Mission mission) {
 		if (NeedsCity(mission)) {
-			return target.cities.ToList();
+			return target.cities.Where(c => actor.tileKnowledge.isTileKnown(c.location)).ToList();
 		}
 		City capital = CapitalOf(target);
 		return capital == null ? new() : new() { capital };
 	}
 
 	public static int? Cost(GameData gameData, Player actor, Player target, Mission mission, City city, Risk risk) {
+		if (!Enum.IsDefined(mission) || !Enum.IsDefined(risk)) {
+			return null;
+		}
 		City at = NeedsCity(mission) ? city : CapitalOf(target);
-		if (at == null || at.owner != target || !target.cities.Contains(at) || at.location.cityAtTile != at
-				|| actor.cities.Count == 0 || !Enum.IsDefined(mission) || !Enum.IsDefined(risk)) {
+		if (at == null || at.owner != target || !target.cities.Contains(at) || at.location.cityAtTile != at) {
 			return null;
 		}
-		int distance = actor.cities.Min(c => c.location.DistanceTo(at.location));
-		double factor = mission switch {
-			Mission.InvestigateCity => at.residents.Count,
-			Mission.StealTech => (double)target.knownTechs.Count * TechRate(gameData) / 100.0,
-			Mission.StealWorldMap => (gameData.map.numTilesWide + gameData.map.numTilesTall) / 2.0,
-			Mission.StealPlans => target.units.Count,
-			Mission.Propaganda => at.residents.Count * (1 + (double)CultureFlip.TotalCulture(target) / Math.Max(1, CultureFlip.TotalCulture(actor))),
-			Mission.Sabotage => at.shieldsStored,
-			_ => 1,
+		long unit = RuleOf(actor, RuleIndex(mission)).baseCost;
+		int size = at.residents.Count;
+		long price = mission switch {
+			Mission.InvestigateCity => unit * size,
+			Mission.StealTech => unit * target.knownTechs.Count * TechRate(gameData) / 100,
+			Mission.StealWorldMap => unit * (gameData.map.numTilesWide + gameData.map.numTilesTall) / 2,
+			Mission.StealPlans => unit * target.units.Count,
+			Mission.Propaganda => PropagandaPrice(unit * size, actor, target),
+			Mission.Sabotage => unit * at.shieldsStored,
+			_ => unit,
 		};
-		// Keep the two integer rounding steps, even for large scenario values.
-		double basePrice = (double)distance * at.SizeLevel() + Math.Truncate(BaseCost(mission) * factor);
-		if (factor < 0 || basePrice is < 0 or > int.MaxValue)
+		if (price < 0 || WithTravel(price, actor, at) is not long total) {
 			return null;
-		long cost = (long)basePrice;
-		if (HasRisk(mission)) {
-			cost = risk switch {
-				Risk.Carefully => cost * 3 / 2,
-				Risk.Safely => cost * 2,
-				_ => cost,
-			};
 		}
-		return cost <= int.MaxValue ? (int)cost : null;
+		if (HasRisk(mission)) {
+			total = total * RiskPrice[(int)risk] / 100;
+		}
+		return total is >= 0 and <= int.MaxValue ? (int)total : null;
+	}
+
+	// What an embassy costs, or null if the host has no city or we have none.
+	public static int? EmbassyCost(Player actor, Player host) {
+		City capital = CapitalOf(host);
+		if (capital == null) {
+			return null;
+		}
+		return WithTravel(RuleOf(actor, 0).baseCost + capital.residents.Count, actor, capital) is long price and >= 0 and <= int.MaxValue
+			? (int)price : null;
+	}
+
+	// A rich and cultured target is harder to sway than a poor one: half the
+	// price again for each time its treasury holds ours, and all of it for
+	// each time its culture holds ours.
+	private static long PropagandaPrice(long unit, Player actor, Player target) {
+		return unit + unit / 2 * Math.Max(0, target.gold) / Math.Max(1, actor.gold)
+			+ unit * CultureFlip.TotalCulture(target) / Math.Max(1, CultureFlip.TotalCulture(actor));
+	}
+
+	// The price with the way there, and the help of our nationals in the city.
+	private static long? WithTravel(long price, Player actor, City at) {
+		if (actor.cities.Count == 0) {
+			return null;
+		}
+		price += (long)actor.cities.Min(c => c.location.DistanceTo(at.location)) * at.SizeLevel();
+		int size = at.residents.Count;
+		int friends = at.residents.Count(r => r.nationality == actor.civilization);
+		return price * (2 * size - friends + 1) / (2 * size + 1);
 	}
 
 	private static int TechRate(GameData gameData) => gameData.map.techRate > 0 ? gameData.map.techRate : 100;
 
-	// The chance, in percent, that the agent gets away undiscovered.
-	public static int GetawayChance(Player actor, Player target, Mission mission, Risk risk) {
-		if (!HasRisk(mission)) {
-			return 100;
-		}
-		int[] chances = AgentOf(actor, target) switch {
-			Agent.VeteranSpy => new[] { 70, 85, 95 },
-			Agent.Spy => new[] { 60, 75, 85 },
-			_ => new[] { 40, 55, 65 },
-		};
-		return chances[(int)risk];
+	private static int WithExperience(int chance, Player actor, Agent agent) {
+		int level = actor.government == null ? 1 : agent == Agent.Spy ? actor.government.spyLevel : actor.government.diplomatLevel;
+		return Math.Clamp(chance + ExperienceChance[Math.Clamp(level, 0, 3)], 0, 100);
 	}
 
-	// The chance, in percent, that the mission succeeds, as far as the actor
-	// knows it: a mark from a failed attempt to plant a spy is secret, and
-	// propaganda depends on every citizen (see PropagandaChance).
-	public static int SuccessChance(Player actor, Player target, Mission mission, Risk risk) {
-		return mission switch {
-			Mission.InvestigateCity => 100,
-			Mission.PlantSpy => actor.government is { veteranSpies: true } ? 60 : 50,
-			Mission.Propaganda => 100,
-			_ => GetawayChance(actor, target, mission, risk) * 4 / 5,
+	// The chance, in percent, that the agent does its work. Propaganda depends
+	// on every citizen instead, see PropagandaChance.
+	private static int WorkChance(Player actor, Mission mission, Risk risk, Agent agent) {
+		int chance = mission switch {
+			Mission.PlantSpy => 50,
+			_ when HasRisk(mission) => Math.Clamp((agent == Agent.Spy ? 75 : 60) + RiskChance[(int)risk], 0, 95),
+			_ => 100,
 		};
+		return mission == Mission.Propaganda ? 100 : WithExperience(chance, actor, agent);
+	}
+
+	// How often, in percent, an agent that did its work brings back something.
+	private static int LootChance(Mission mission) => mission is Mission.StealTech or Mission.StealWorldMap ? 80 : 100;
+
+	// How often, in percent, an agent that did its work is found out later.
+	private static int ExposureChance(Mission mission) => mission switch {
+		Mission.StealPlans or Mission.ExposeSpy => 10,
+		Mission.Sabotage => 20,
+		_ => 0,
+	};
+
+	// The chance, in percent, that the mission succeeds, as far as the actor
+	// knows it: a mark from a failed attempt to plant a spy is secret, and so
+	// is whether there is a spy to expose.
+	public static int SuccessChance(Player actor, Mission mission, Risk risk, Agent agent) {
+		return WorkChance(actor, mission, risk, agent) * LootChance(mission) / 100;
+	}
+
+	// The chance, in percent, that the agent isn't caught.
+	public static int GetawayChance(Player actor, Mission mission, Risk risk, Agent agent) {
+		return mission == Mission.InvestigateCity ? 100
+			: WorkChance(actor, mission, risk, agent) * (100 - ExposureChance(mission)) / 100;
 	}
 
 	// The chance, in percent, that propaganda sways the citizen.
-	public static int PropagandaChance(GameData gameData, Player actor, City city, CityResident citizen) {
+	public static int PropagandaChance(GameData gameData, Player actor, City city, CityResident citizen, Agent agent = Agent.Spy) {
 		Player target = city.owner;
-		int chance = actor.government is { veteranSpies: true } ? 10 : 0;
+		int chance = WithExperience(Resistance.Opinion(gameData.rules, CultureFlip.TotalCulture(target),
+			CultureFlip.TotalCulture(actor)).propagandaChance, actor, agent);
 		if (actor.government != null && target.government != null) {
 			chance += actor.government.briberyModifiers.GetValueOrDefault(target.government.name, 0);
 		}
-		chance += Resistance.Opinion(gameData.rules, CultureFlip.TotalCulture(target), CultureFlip.TotalCulture(actor)).propagandaChance;
 		chance -= 5 * city.location.unitsOnTile.Count;
 		if (city.ActiveBuildings().Any(b => b.resistantToPropaganda)) {
 			chance -= 20;
@@ -245,23 +285,23 @@ public static class Espionage {
 		if (city.IsCapital()) {
 			chance -= 40;
 		}
+		if (city.celebratingWeLoveTheKingDay) {
+			chance -= 10;
+		}
+		if (city.isInCivilDisorder) {
+			chance += 10;
+		}
 		if (citizen.nationality == actor.civilization) {
 			chance += 20;
 		}
-		if (city.celebratingWeLoveTheKingDay && chance > 0) {
-			chance /= 2;
-		}
-		return Math.Clamp(chance, 0, 100);
-	}
-
-	public static bool CanAfford(GameData gameData, Player actor, Player target, Mission mission, City city, Risk risk) {
-		int? cost = Cost(gameData, actor, target, mission, city, risk);
-		return cost.HasValue && actor.gold >= cost.Value;
+		return Math.Clamp(chance, 0, 95);
 	}
 
 	// Launches the mission and pays for it. Returns null if it can't be
-	// launched.
-	public static Result Execute(GameData gameData, Player actor, Player target, Mission mission, City city, Risk risk, Random random = null) {
+	// launched. The embassy goes first if no agent is named. A technology to
+	// steal can be named, else the most valuable one is taken.
+	public static Result Execute(GameData gameData, Player actor, Player target, Mission mission, City city, Risk risk,
+			Random random = null, Agent? agent = null, Tech tech = null) {
 		random ??= GameData.rng;
 		if (!HasRisk(mission)) {
 			risk = Risk.Immediate;
@@ -269,35 +309,35 @@ public static class Espionage {
 		if (!NeedsCity(mission)) {
 			city = CapitalOf(target);
 		}
-		if (!IsAvailable(gameData, actor, target, mission)
+		List<Agent> agents = Agents(gameData, actor, target, mission);
+		if (agents.Count == 0 || (agent is Agent wanted && !agents.Contains(wanted))
 				|| Cost(gameData, actor, target, mission, city, risk) is not int cost || actor.gold < cost) {
 			return null;
 		}
 
-		Result result = new() { mission = mission, city = city, cost = cost };
+		Result result = new() { mission = mission, agent = agent ?? agents[0], city = city, cost = cost };
 		actor.gold -= result.cost;
 		PlayerRelationship ours = actor.playerRelationships[target.id];
 
-		if (mission == Mission.PlantSpy) {
-			result.succeeded = !ours.plantSpyFailed && random.Next(100) < SuccessChance(actor, target, mission, risk);
-			if (result.succeeded) {
-				ours.hasSpy = true;
-			} else {
-				ours.plantSpyFailed = true;
-				result.caught = true;
-			}
-		} else if (HasRisk(mission)) {
-			result.caught = random.Next(100) >= GetawayChance(actor, target, mission, risk);
-			result.succeeded = !result.caught && random.Next(100) < 80;
-		} else {
-			result.succeeded = true;
+		bool Roll(int chance) => random.Next(100) < chance;
+		bool worked = mission == Mission.Propaganda || Roll(WorkChance(actor, mission, risk, result.agent));
+		if (mission == Mission.PlantSpy && ours.plantSpyFailed) {
+			worked = false;
+		} else if (mission == Mission.ExposeSpy && !HasSpy(target, actor)) {
+			worked = false;
+		}
+		result.succeeded = worked && (LootChance(mission) == 100 || Roll(LootChance(mission)));
+		if (mission is not (Mission.InvestigateCity or Mission.Propaganda)) {
+			result.caught = !worked || (ExposureChance(mission) > 0 && Roll(ExposureChance(mission)));
 		}
 
 		if (result.succeeded) {
-			Accomplish(gameData, actor, target, result, random);
+			Accomplish(gameData, actor, target, result, random, tech);
+		} else if (mission == Mission.PlantSpy) {
+			ours.plantSpyFailed = true;
 		}
 		if (result.caught) {
-			if (mission != Mission.PlantSpy) {
+			if (result.agent == Agent.Spy) {
 				ours.hasSpy = false;
 			}
 			result.war = OnIncident(gameData, actor, target, mission);
@@ -307,11 +347,19 @@ public static class Espionage {
 		return result;
 	}
 
-	private static void Accomplish(GameData gameData, Player actor, Player target, Result result, Random random) {
+	private static void Accomplish(GameData gameData, Player actor, Player target, Result result, Random random, Tech tech) {
 		switch (result.mission) {
+			case Mission.InvestigateCity:
+				// Our agents also see the country around it.
+				actor.tileKnowledge.LearnTilesFrom(target.tileKnowledge, result.city.location.GetTilesWithinRankDistance(2));
+				break;
+			case Mission.PlantSpy:
+				actor.playerRelationships[target.id].hasSpy = true;
+				break;
 			case Mission.StealTech:
 				List<Tech> techs = StealableTechs(gameData, actor, target);
-				result.stolenTech = techs[random.Next(techs.Count)];
+				result.stolenTech = techs.Contains(tech) ? tech
+					: techs.OrderByDescending(t => Trade.TechnologyValue(gameData, t, actor)).First();
 				actor.AcquireTechs(gameData, new[] { result.stolenTech });
 				break;
 			case Mission.StealWorldMap:
@@ -321,12 +369,14 @@ public static class Espionage {
 				actor.playerRelationships[target.id].plansStolenTurn = gameData.turn;
 				break;
 			case Mission.Sabotage:
-				result.shieldsDestroyed = result.city.shieldsStored / 2;
-				result.city.SetStoredShields(result.city.shieldsStored - result.shieldsDestroyed);
+				// The city keeps half, rounded down.
+				int left = result.city.shieldsStored / 2;
+				result.shieldsDestroyed = result.city.shieldsStored - left;
+				result.city.SetStoredShields(left);
 				break;
 			case Mission.Propaganda:
 				City city = result.city;
-				result.citizensSwayed = city.residents.Count(c => random.Next(100) < PropagandaChance(gameData, actor, city, c));
+				result.citizensSwayed = city.residents.Count(c => random.Next(100) < PropagandaChance(gameData, actor, city, c, result.agent));
 				result.cityJoined = result.citizensSwayed * 4 >= city.residents.Count * 3;
 				result.succeeded = result.cityJoined;
 				if (result.cityJoined) {
@@ -337,32 +387,24 @@ public static class Espionage {
 				}
 				break;
 			case Mission.ExposeSpy:
-				if (PlayerRelationship.TryGetRelationship(target, actor, out PlayerRelationship theirs) && theirs.hasSpy) {
-					theirs.hasSpy = false;
-				} else {
-					result.noSpyFound = true;
-					result.succeeded = false;
-				}
+				target.playerRelationships[actor.id].hasSpy = false;
 				break;
 		}
 	}
 
-	// The target caught the actor's agent. It holds it against the actor; an
-	// AI at peace goes to war over it unless it is friendly. A human target
-	// hears of it and decides for itself. Returns whether war was declared.
+	// The target caught the actor's agent and holds it against the actor. An
+	// AI at peace may go to war over it. A human target hears of it and
+	// decides for itself. Returns whether war was declared.
 	public static bool OnIncident(GameData gameData, Player actor, Player target, Mission mission) {
 		if (PlayerRelationship.TryGetRelationship(target, actor, out PlayerRelationship theirs)) {
-			theirs.attitudeMemory += 2;
+			theirs.attitudeMemory += 4;
+			theirs.spiesCaught++;
 		}
 		if (target.isHuman) {
 			new MsgEspionageIncident(actor, target, mission).send();
 			return false;
 		}
-		if (PlayerRelationship.AtWar(target, actor)) {
-			return false;
-		}
-		Attitude.Band band = Attitude.Of(target, actor, gameData);
-		if (band is Attitude.Band.Polite or Attitude.Band.Gracious) {
+		if (PlayerRelationship.AtWar(target, actor) || !Tribute.Escalates(gameData, target, actor)) {
 			return false;
 		}
 		log.Information($"{target} caught {actor}'s agents and declares war");

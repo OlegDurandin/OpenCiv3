@@ -132,6 +132,10 @@ public class PlayerRelationship {
 	// clears, every new attempt fails too (see Espionage).
 	public bool plantSpyFailed = false;
 
+	// How many of p2's agents p1 has caught. Each already counts in
+	// attitudeMemory; an AI that caught one is keener to spy back.
+	public int spiesCaught = 0;
+
 	// The turn p1 stole p2's military plans, showing p1 where p2's units are
 	// for that turn, or -1.
 	public int plansStolenTurn = -1;

@@ -2754,10 +2754,14 @@ msgstr "Диверсия"
 msgid "Expose Enemy Spy"
 msgstr "Поиск вражеского шпиона"
 
-#. {0} is who carries out the mission: our embassy, our spy...
+#. Who carries out the mission: our embassy or our spy.
 #: res://UIElements/Advisors/EspionagePanel.cs
-msgid "Agent: {0}"
-msgstr "Исполнитель: {0}"
+msgid "Agent:"
+msgstr "Исполнитель:"
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "Technology:"
+msgstr "Технология:"
 
 #: res://UIElements/Advisors/EspionagePanel.cs
 msgid "our embassy"
@@ -2766,10 +2770,6 @@ msgstr "наше посольство"
 #: res://UIElements/Advisors/EspionagePanel.cs
 msgid "our spy"
 msgstr "наш шпион"
-
-#: res://UIElements/Advisors/EspionagePanel.cs
-msgid "our veteran spy"
-msgstr "наш опытный шпион"
 
 #: res://UIElements/Advisors/EspionagePanel.cs
 msgid "Cost: {0} gold (we have {1})"
@@ -2800,8 +2800,16 @@ msgid "If it fails, our agents are caught."
 msgstr "При неудаче наших агентов поймают."
 
 #: res://UIElements/Advisors/EspionagePanel.cs
-msgid "We need an embassy with them, and peace, or a spy planted with them."
-msgstr "Нужно посольство у них и мир с ними — или внедрённый к ним шпион."
+msgid "We need an embassy with them, and peace, or a planted spy and the Intelligence Agency."
+msgstr "Нужны посольство у них и мир с ними — или внедрённый шпион и Разведуправление."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "We can run no missions during anarchy."
+msgstr "Во время анархии миссии невозможны."
+
+#: res://UIElements/Advisors/EspionagePanel.cs
+msgid "We do not know where their cities are."
+msgstr "Мы не знаем, где их города."
 
 #: res://UIElements/Advisors/EspionagePanel.cs
 msgid "They know no tech we could learn now."
@@ -2816,16 +2824,16 @@ msgid "Our spy is already in place."
 msgstr "Наш шпион уже на месте."
 
 #: res://UIElements/Advisors/EspionagePanel.cs
-msgid "We need an embassy with them, and peace, to plant a spy."
-msgstr "Чтобы внедрить шпиона, нужно посольство у них и мир с ними."
+msgid "They have no capital to plant a spy in."
+msgstr "У них нет столицы, куда можно внедрить шпиона."
 
 #: res://UIElements/Advisors/EspionagePanel.cs
 msgid "We need a spy planted with them first."
 msgstr "Сначала нужно внедрить к ним шпиона."
 
 #: res://UIElements/Advisors/EspionagePanel.cs
-msgid "Their government is immune to propaganda."
-msgstr "Их строй невосприимчив к пропаганде."
+msgid "Their government is immune to this mission."
+msgstr "Их строй защищён от такой миссии."
 
 #. {0} is a technology.
 #: res://UIElements/Advisors/EspionagePanel.cs
@@ -2865,10 +2873,6 @@ msgstr "Наша пропаганда склонила {0} из {1} жителе
 #: res://UIElements/Advisors/EspionagePanel.cs
 msgid "The swayed citizens are confused and unhappy for a while."
 msgstr "Склонённые жители в замешательстве и какое-то время будут недовольны."
-
-#: res://UIElements/Advisors/EspionagePanel.cs
-msgid "We found no spy of theirs."
-msgstr "Мы не нашли у себя их шпиона."
 
 #: res://UIElements/Advisors/EspionagePanel.cs
 msgid "The mission failed."

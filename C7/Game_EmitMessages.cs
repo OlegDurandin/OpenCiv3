@@ -682,12 +682,13 @@ public partial class Game {
 	}
 
 	private void EmitUNVote(MsgUNVote msg) {
+		// Abstaining comes first, as in Civ3, so a stray Enter elects no one.
 		List<ButtonAction> options = msg.candidates
 			.Select(c => new ButtonAction {
 				message = TrName(c.civilization.name),
 				action = () => new MsgUNVoteAnswer(c.id).send(),
 			})
-			.Append(new ButtonAction {
+			.Prepend(new ButtonAction {
 				message = Tr("We abstain."),
 				action = () => new MsgUNVoteAnswer(null).send(),
 			})

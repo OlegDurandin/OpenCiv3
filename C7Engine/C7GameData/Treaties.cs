@@ -39,28 +39,15 @@ namespace C7GameData;
 public static class Treaties {
 	private static ILogger log = Log.ForContext(typeof(Treaties));
 
-	public const int EmbassyBaseCost = 20;
-
 	public static bool HasEmbassy(Player owner, Player host) {
 		return PlayerRelationship.TryGetRelationship(owner, host, out PlayerRelationship r) && r.hasEmbassy;
 	}
 
 	public static bool EitherHasEmbassy(Player a, Player b) => HasEmbassy(a, b) || HasEmbassy(b, a);
 
-	private static City CapitalOf(Player p) {
-		return p.cities.Find(c => c.IsCapital()) ?? p.cities.FirstOrDefault();
-	}
-
 	// The gold an embassy in the host's capital costs, or null if it has no
-	// capital or we have no city.
-	public static int? EmbassyCost(Player owner, Player host) {
-		City capital = CapitalOf(host);
-		if (capital == null || owner.cities.Count == 0) {
-			return null;
-		}
-		int distance = owner.cities.Min(c => c.location.DistanceTo(capital.location));
-		return distance * capital.SizeLevel() + EmbassyBaseCost + capital.residents.Count;
-	}
+	// city or we have none.
+	public static int? EmbassyCost(Player owner, Player host) => Espionage.EmbassyCost(owner, host);
 
 	public static bool CanEstablishEmbassy(Player owner, Player host, GameData gameData) {
 		if (owner == host || owner.isBarbarians || host.isBarbarians || host.defeated) {
@@ -69,7 +56,7 @@ public static class Treaties {
 		if (!owner.playerRelationships.ContainsKey(host.id) || PlayerRelationship.AtWar(owner, host) || HasEmbassy(owner, host)) {
 			return false;
 		}
-		if (!KnowsTechWith(owner, gameData, t => t.EnablesDiplomats)) {
+		if (!Espionage.CanSend(gameData, owner, Espionage.Agent.Embassy)) {
 			return false;
 		}
 		int? cost = EmbassyCost(owner, host);
@@ -86,7 +73,7 @@ public static class Treaties {
 		log.Information($"{owner} established an embassy with {host} for {cost} gold");
 	}
 
-	private static bool KnowsTechWith(Player p, GameData gameData, Func<Tech, bool> flag) {
+	internal static bool KnowsTechWith(Player p, GameData gameData, Func<Tech, bool> flag) {
 		return gameData.techs.Any(t => flag(t) && p.knownTechs.Contains(t.id));
 	}
 
