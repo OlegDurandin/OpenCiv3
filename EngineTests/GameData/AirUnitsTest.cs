@@ -420,7 +420,7 @@ public class AirUnitsTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
-	public void CoastalDefenseProtectsTheGarrisonOnlyAgainstShipsWhileActive() {
+	public void ACoastalFortressGuardsItselfButNotTheGarrisonAgainstShips() {
 		City city = CityInteractions.BuildCity(LandAt(5), enemy, "Target");
 		var coastal = gameData.Buildings.Single(b => b.civilopediaEntry == "BLDG_Coastal_Fortress");
 		var defender = Spawn(enemy, "Spearman", city.location);
@@ -430,14 +430,14 @@ public class AirUnitsTest : IClassFixture<SaveGameFixture> {
 		double Defense(MapUnit attacker) => defender.StrengthVersus(attacker, CombatRole.BombardDefense, null);
 		double before = Defense(ship);
 		city.AddBuilding(coastal);
-		Assert.Equal(before + defender.unitType.defense * .5, Defense(ship), 8);
+		// Conquests ignores the bonus against ships the rules give (0x4a0f60).
+		Assert.Equal(before, Defense(ship), 8);
 		Assert.Equal(before, Defense(artillery), 8);
 		Assert.Equal(before, Defense(bomber), 8);
 		Assert.Equal(before, Defense(MapUnit.NONE), 8);
 		Assert.Equal(8, ship.BombardFortification(city).building.navalBombardDefense);
 		coastal.renderedObsoleteBy = gameData.techs.First();
 		enemy.knownTechs.Add(coastal.renderedObsoleteBy.id);
-		Assert.Equal(before, Defense(ship), 8);
 		Assert.Null(ship.BombardFortification(city));
 	}
 

@@ -11,20 +11,22 @@ namespace C7GameData {
 	// adjacent terrain square" (manual). The Civilopedia lists the units with
 	// the zone of control ability and says units in a fortress get one too.
 	//
-	// The details are not in the official documentation. We follow the
-	// CivFanatics descriptions, the most detailed of which comes from reading
-	// the game's code (forums.civfanatics.com/threads/zones-of-control.682034):
-	//  - it triggers when an enemy moves from one square next to the unit to
-	//    another square that is also next to it;
-	//  - it is a single roll, not a battle: the strongest unit of the stack
-	//    hits with chance A / (A + 16 * D), where A is the higher of its attack
-	//    and bombard strength and D is the moving unit's defense;
-	//  - a hit removes one hit point and can never kill the moving unit.
+	// The manual leaves the details out. They come from Conquests itself
+	// (0x4a7740, called after each step by 0x5b9144):
+	//  - it triggers when a unit moves from one square next to the shooter to
+	//    another square that is also next to it, both land or both water, so a
+	//    ship entering or leaving a port is safe;
+	//  - only the strongest shooter of all the squares around fires, once;
+	//  - it is a single roll, not a battle, with the chance A / (A + 16 * D),
+	//    where A is the higher of the shooter's attack and bombard strength and
+	//    D is the moving unit's defense; a unit with no defense is left alone;
+	//  - a hit removes one hit point and can never kill the moving unit;
+	//  - the shooter must be at war with the moving unit and see it.
 	//
-	// A Coastal Fortress "automatically attacks enemy sea units" (editor help,
-	// Naval Power) in the same way: only at a ship passing from one of the
-	// squares next to the city to another, for one hit point at most (players,
-	// CivFanatics 48499, 54604, 690690).
+	// The batteries of an enemy city, a Coastal Fortress above all, fire at
+	// ships under the same rules, with the Naval Power of all its buildings
+	// added up (0x4c1310). They compete with the units for the single shot,
+	// and resisters don't silence them.
 	public partial class MapUnit {
 		public const int ZONE_OF_CONTROL_DEFENSE_FACTOR = 16;
 
@@ -34,94 +36,95 @@ namespace C7GameData {
 			if (IsArmy()) {
 				return ArmyMembers().Select(m => m.ZoneOfControlStrength()).DefaultIfEmpty(0).Max();
 			}
-			return Math.Max(unitType.attack, unitType.bombard);
+			return Math.Max(unitType.attack, unitType.cruiseMissile ? 0 : unitType.bombard);
 		}
 
-		public static double ZoneOfControlHitChance(double interceptorStrength, double moverDefense) {
-			if (interceptorStrength <= 0) {
+		// Conquests rolls a number out of 1024 against the chance to miss.
+		public static double ZoneOfControlHitChance(double strength, double moverDefense) {
+			if (strength <= 0) {
 				return 0;
 			}
-			return interceptorStrength / (interceptorStrength + ZONE_OF_CONTROL_DEFENSE_FACTOR * moverDefense);
+			double defense = ZONE_OF_CONTROL_DEFENSE_FACTOR * moverDefense;
+			return (1024 - Math.Clamp(Math.Floor(1024 * defense / (defense + strength)), 1, 1023)) / 1024;
+		}
+
+		// The defense a passing unit is shot at with: an army's is the average
+		// of its units', rounded (0x5be530).
+		private int DefenseInPassing() {
+			if (!IsArmy()) {
+				return unitType.defense;
+			}
+			List<MapUnit> members = ArmyMembers();
+			return members.Count == 0 ? 0 : (members.Sum(m => m.unitType.defense) + members.Count / 2) / members.Count;
+		}
+
+		private bool IsEnemySeenBy(Player shooter) {
+			return shooter != owner && !shooter.IsAtPeaceWith(owner) && (shooter.isBarbarians || IsVisibleTo(shooter));
 		}
 
 		// Whether this unit makes zone of control attacks on the moving unit.
 		public bool ExertsZoneOfControlAgainst(MapUnit mover) {
-			if (owner == mover.owner || owner.IsAtPeaceWith(mover.owner)) {
+			// An army fires for its units.
+			if (IsInArmy() || ZoneOfControlStrength() <= 0) {
 				return false;
 			}
-			if (loadedOnUnitId != null || ZoneOfControlStrength() <= 0) {
+			// Land units intercept land units and ships intercept ships. Units
+			// at sea aboard a ship don't intercept anyone.
+			if (IsLandUnit() != mover.IsLandUnit() || IsWaterUnit() != mover.IsWaterUnit() || IsLandUnit() && location.IsWater()) {
 				return false;
 			}
-			// Land units intercept land units and ships intercept ships.
-			if (IsLandUnit() != mover.IsLandUnit() || IsWaterUnit() != mover.IsWaterUnit()) {
-				return false;
-			}
-			return unitType.zoneOfControl || (IsLandUnit() && location.HasFortress);
+			return (unitType.zoneOfControl || IsArmy() || location.HasFortress || IsLandUnit() && InWalledTown())
+				&& mover.IsEnemySeenBy(owner);
 		}
 
-		// The strongest intercepting unit of each enemy stack whose zone of
-		// control covers both the square we left and the square we entered.
-		public List<MapUnit> ZoneOfControlInterceptors(Tile from, Tile to) {
-			List<MapUnit> result = new();
-			HashSet<Tile> nextToDestination = to.neighbors.Values.ToHashSet();
-			foreach (Tile tile in from.neighbors.Values) {
-				if (tile == to || !nextToDestination.Contains(tile)) {
-					continue;
+		// In a town, not a city, with walls or another building that withstands
+		// bombardment (0x437ee0).
+		private bool InWalledTown() {
+			return location.cityAtTile is City city && city.SizeLevel() == 1 && city.ActiveBuildings().Any(b => b.bombardDefense > 0);
+		}
+
+		// Who fires at this unit as it passes from one square to the other: the
+		// strongest enemy battery or unit next to both, a battery first.
+		public (City city, MapUnit unit, double strength) PassingFire(Tile from, Tile to) {
+			(City, MapUnit, double) best = (null, null, 0);
+			if (from.IsWater() != to.IsWater()) {
+				return best;
+			}
+			foreach (Tile tile in from.neighbors.Values.Intersect(to.neighbors.Values).Where(Tile.IsTileValid)) {
+				if (IsWaterUnit() && tile.cityAtTile is City city && IsEnemySeenBy(city.owner)) {
+					int power = city.ActiveBuildings().Sum(b => b.navalPower);
+					if (power > best.Item3) {
+						best = (city, null, power);
+					}
 				}
-				MapUnit best = tile.unitsOnTile
-					.Where(u => u.ExertsZoneOfControlAgainst(this))
-					.OrderByDescending(u => u.ZoneOfControlStrength())
-					.FirstOrDefault();
-				if (best != null) {
-					result.Add(best);
+				foreach (MapUnit unit in tile.unitsOnTile.Where(u => u.ExertsZoneOfControlAgainst(this))) {
+					if (unit.ZoneOfControlStrength() > best.Item3) {
+						best = (null, unit, unit.ZoneOfControlStrength());
+					}
 				}
 			}
-			return result;
+			return best;
 		}
 
 		// Called after this unit moved from `from` to its current location.
 		public void SufferZoneOfControlAttacks(Tile from) {
-			// Non-combat units (workers, settlers) are captured, not shot at.
-			if (!IsCombatUnit()) {
+			int defense = DefenseInPassing();
+			if (defense <= 0 || CombatHitPoints() <= 1) {
 				return;
 			}
-			foreach (MapUnit interceptor in ZoneOfControlInterceptors(from, location)) {
-				if (CombatHitPoints() <= 1) {
-					return;
-				}
-				MapUnit victim = Combatant(interceptor, CombatRole.Defense);
-				double chance = ZoneOfControlHitChance(interceptor.ZoneOfControlStrength(), victim.unitType.defense);
-				if (GameData.rng.NextDouble() < chance) {
-					victim.hitPointsRemaining -= 1;
-					log.Information($"{interceptor} hits {this} with a zone of control attack");
-				}
+			(City city, MapUnit interceptor, double strength) = PassingFire(from, location);
+			if (strength <= 0 || GameData.rng.NextDouble() >= ZoneOfControlHitChance(strength, defense)) {
+				return;
 			}
-			SufferCoastalFire(from);
-		}
-
-		// The batteries of the enemy cities next to both squares.
-		public List<(City city, int power)> CoastalBatteries(Tile from, Tile to) {
-			if (!IsWaterUnit()) return [];
-			return from.neighbors.Values.Intersect(to.neighbors.Values)
-				.Select(t => t.cityAtTile)
-				.Where(c => c != null && c.owner != owner && !c.owner.IsAtPeaceWith(owner))
-				.Select(c => (c, c.ActiveBuildings().Select(b => b.navalPower).DefaultIfEmpty(0).Max()))
-				.Where(b => b.Item2 > 0)
-				.ToList();
-		}
-
-		private void SufferCoastalFire(Tile from) {
-			foreach ((City city, int power) in CoastalBatteries(from, location)) {
-				if (CombatHitPoints() <= 1) {
-					return;
-				}
-				if (GameData.rng.NextDouble() < ZoneOfControlHitChance(power, unitType.defense)) {
-					hitPointsRemaining -= 1;
-					log.Information($"The coastal fortress of {city} hits {this}");
-					if (owner.isHuman) {
-						new MsgShowTemporaryPopup(owner.id, TrFormat("The coastal fortress of {0} has fired on our {1}.", city.name, Tr(unitType.name)), location).send();
-					}
-				}
+			// The shot takes no lives, not even of a unit in an army.
+			MapUnit victim = IsArmy() ? ArmyMembers().MaxBy(m => m.hitPointsRemaining) : this;
+			if (victim.hitPointsRemaining <= 1) {
+				return;
+			}
+			victim.hitPointsRemaining -= 1;
+			log.Information($"{(object)interceptor ?? city} hits {this} in passing");
+			if (city != null && owner.isHuman) {
+				new MsgShowTemporaryPopup(owner.id, TrFormat("The coastal fortress of {0} has fired on our {1}.", city.name, Tr(unitType.name)), location).send();
 			}
 		}
 	}

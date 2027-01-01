@@ -606,34 +606,33 @@ namespace C7GameData {
 
 		public bool HasWalls() => ActiveBuildings().Any(b => b.providesWalls);
 
-		public IEnumerable<StrengthBonus> GetDefenseBonuses(bool navalAttack = false) {
+		// A building's bonus against ships (navalDefenseBonus, the Coastal
+		// Fortress's 50%) isn't here: the rules and the Civilopedia promise it,
+		// but Conquests never reads it in combat (0x4a0f60, 0x56ce20).
+		public IEnumerable<StrengthBonus> GetDefenseBonuses() {
 			GameData gD = EngineStorage.gameData;
 
 			// While anyone in the city resists, its garrison gets nothing for the
 			// city's size or buildings (Conquests 0x56ce20, resisters counted by
-			// 0x4bb330). Coastal defense isn't part of that function, so it stays.
-			bool resisting = ResisterCount() > 0;
+			// 0x4bb330).
+			if (ResisterCount() > 0) yield break;
 
 			// Cities give defense bonuses based on their size.
-			if (!resisting) {
-				yield return SizeLevel() switch {
-					1 => gD.cityLevel1DefenseBonus,
-					2 => gD.cityLevel2DefenseBonus,
-					_ => gD.cityLevel3DefenseBonus,
-				};
-			}
+			yield return SizeLevel() switch {
+				1 => gD.cityLevel1DefenseBonus,
+				2 => gD.cityLevel2DefenseBonus,
+				_ => gD.cityLevel3DefenseBonus,
+			};
 
 			// Conquests (0x4c1140) counts only the strongest building, not the sum.
 			// The wonder flag doubles fortifications, i.e. buildings with a
 			// bombard defense of their own, in all of the owner's towns.
 			StrengthBonus? strongest = null;
 			foreach (Building building in ActiveBuildings()) {
-				if (!resisting && building.combatDefenseBonus is StrengthBonus bonus) {
+				if (building.combatDefenseBonus is StrengthBonus bonus) {
 					if (building.bombardDefense > 0 && WonderEffects.DoublesFortifications(owner)) bonus.amount *= 2;
 					if (strongest == null || bonus.amount > strongest.Value.amount) strongest = bonus;
 				}
-				if (navalAttack && building.navalDefenseBonus is StrengthBonus coastalDefense)
-					yield return coastalDefense;
 			}
 			if (strongest is StrengthBonus defenseBonus)
 				yield return defenseBonus;

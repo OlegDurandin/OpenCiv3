@@ -78,7 +78,7 @@ internal sealed class ResearchAI {
 			value += 5 * polluted;
 		if (ordinary.Any(b => b.allowsWaterTrade) && coastal)
 			value += 3;
-		if (war && ordinary.Any(b => b.providesWalls || b.airPower > 0 || b.navalDefenseBonus != null && coastal))
+		if (war && ordinary.Any(b => b.providesWalls || b.airPower > 0 || b.navalPower > 0 && coastal))
 			value += 3;
 		return value;
 	}

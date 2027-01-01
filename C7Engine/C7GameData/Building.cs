@@ -110,12 +110,13 @@ namespace C7GameData {
 		public bool stealthAttackBarrier;
 		public StrengthBonus? combatDefenseBonus;
 
-		// Naval defense modifies garrison strength against ships. Bombard
-		// defense instead protects the fortifications themselves.
+		// The bonus against ships the rules give. Like Conquests, we never
+		// apply it (see City.GetDefenseBonuses). Bombard defense protects the
+		// fortifications themselves.
 		public StrengthBonus? navalDefenseBonus;
 		public int bombardDefense;
 		public int navalBombardDefense;
-		// Reserved for coastal fire against passing ships.
+		// The strength of the city's fire at passing ships (see MapUnit_ZoneOfControl).
 		public int navalPower;
 		public int airPower;
 

@@ -83,7 +83,9 @@ public class ZoneOfControlTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 	[Theory]
 	[InlineData(16, 1, 0.5)]
-	[InlineData(6, 2, 6.0 / 38)]
+	[InlineData(6, 2, 162.0 / 1024)] // misses on 862 of 1024
+	[InlineData(8, 1, 342.0 / 1024)]
+	[InlineData(1, 100, 1.0 / 1024)]
 	[InlineData(0, 1, 0)]
 	public void HitChance(double strength, double defense, double expected) {
 		Assert.Equal(expected, MapUnit.ZoneOfControlHitChance(strength, defense), 6);
@@ -215,6 +217,103 @@ public class ZoneOfControlTest : IClassFixture<SaveGameFixture>, IDisposable {
 		ship.hitPointsRemaining = 1;
 		await ship.Move(step);
 		Assert.Equal(1, ship.hitPointsRemaining);
-		Assert.Empty(Spawn(enemy, "Galley", from).CoastalBatteries(from, from.neighbors[step]));
+		Assert.Equal(0, Spawn(enemy, "Galley", from).PassingFire(from, from.neighbors[step]).strength);
+	}
+
+	private City EnemyTown(Tile site) {
+		Player enemy = gameData.players.First(p => !p.isHuman && !p.isBarbarians);
+		enemy.DeclareWarOn(human, 0);
+		return CityInteractions.BuildCity(site, enemy, "Fort");
+	}
+
+	private Building NamedBuilding(string name) => gameData.Buildings.Find(b => b.name == name);
+
+	[Fact]
+	public void BatteriesAddUpAndIgnoreResisters() {
+		var (shore, from, to, _) = Strait();
+		City city = EnemyTown(shore);
+		city.AddBuilding(NamedBuilding("Coastal Fortress"));
+		MapUnit ship = Spawn(human, "Galley", from);
+		Assert.Equal((city, null, 8), ship.PassingFire(from, to));
+
+		NamedBuilding("Barracks").navalPower = 3;
+		city.AddBuilding(NamedBuilding("Barracks"));
+		foreach (CityResident r in city.residents) r.isResisting = true;
+		Assert.Equal((city, null, 11), ship.PassingFire(from, to));
+	}
+
+	[Fact]
+	public void AShipEnteringOrLeavingAPortIsNotShotAt() {
+		var (shore, from, port) = (from land in gameData.map.tiles.Where(t => Tile.IsTileValid(t) && IsFree(t))
+			from water in land.neighbors.Values.Where(t => Tile.IsTileValid(t) && t.IsWater() && t.unitsOnTile.Count == 0)
+			from harbor in water.neighbors.Values.Where(t => Tile.IsTileValid(t) && t.IsLand() && t != land && land.neighbors.Values.Contains(t))
+			select (land, water, harbor)).First();
+		City city = EnemyTown(shore);
+		city.AddBuilding(NamedBuilding("Coastal Fortress"));
+		MapUnit ship = Spawn(human, "Galley", from);
+		Assert.Equal(0, ship.PassingFire(from, port).strength);
+		Assert.Equal(0, ship.PassingFire(port, from).strength);
+	}
+
+	[Fact]
+	public void OnlyASubmarineInSightIsShotAt() {
+		var (shore, from, to, _) = Strait();
+		City city = EnemyTown(shore);
+		city.AddBuilding(NamedBuilding("Coastal Fortress"));
+		MapUnit submarine = Spawn(human, "Submarine", from);
+		Assert.Equal(0, submarine.PassingFire(from, to).strength);
+
+		MapUnit destroyer = Spawn(city.owner, "Destroyer", shore);
+		Assert.True(destroyer.unitType.detectInvisible);
+		// The destroyer itself is stronger than the battery, if it has the ability.
+		Assert.True(submarine.PassingFire(from, to).strength >= 8);
+	}
+
+	[Fact]
+	public async Task OnlyTheStrongestOfAllFires() {
+		(Tile guard, Tile from, Tile to, _, TileDirection fromToTo, _) = FindSquares();
+		MapUnit cavalry = Spawn(barbarians, "Cavalry", guard);
+		Spawn(barbarians, "Cavalry", guard);
+		MapUnit mover = Spawn(human, "Swordsman", from);
+		Tile other = from.neighbors.Values.FirstOrDefault(t => t != guard && to.neighbors.Values.Contains(t) && IsFree(t));
+		if (other != null) Spawn(barbarians, "Cossack", other);
+		Assert.Equal(cavalry.ZoneOfControlStrength(), mover.PassingFire(from, to).strength);
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		await mover.Move(fromToTo);
+
+		Assert.Equal(mover.maxHitPoints - 1, mover.hitPointsRemaining);
+	}
+
+	[Fact]
+	public void UnitsInAWalledTownIntercept() {
+		(Tile guard, Tile from, Tile to, _, _, _) = FindSquares();
+		City town = EnemyTown(guard);
+		MapUnit warrior = Spawn(town.owner, "Warrior", guard);
+		MapUnit mover = Spawn(human, "Swordsman", from);
+		Assert.Null(mover.PassingFire(from, to).unit);
+
+		town.AddBuilding(NamedBuilding("Walls"));
+		Assert.Equal(warrior, mover.PassingFire(from, to).unit);
+	}
+
+	[Fact]
+	public void ACruiseMissileHasNoZoneOfControl() {
+		Assert.Equal(0, new MapUnit { unitType = gameData.unitPrototypes.Find(u => u.cruiseMissile) }.ZoneOfControlStrength());
+	}
+
+	[Fact]
+	public async Task UnitsWithoutDefenseAreNotShotAt() {
+		(Tile guard, Tile from, _, _, TileDirection fromToTo, _) = FindSquares();
+		Spawn(barbarians, "Cavalry", guard);
+		MapUnit mover = Spawn(human, "Swordsman", from);
+		mover.unitType = gameData.unitPrototypes.Find(u => u.attack > 0 && u.defense == 0 && u.categories.Contains("Land") && !u.cruiseMissile)
+			?? mover.unitType;
+		mover.unitType.defense = 0;
+		C7GameData.GameData.rng = new FixedRandom(0);
+
+		await mover.Move(fromToTo);
+
+		Assert.Equal(mover.maxHitPoints, mover.hitPointsRemaining);
 	}
 }

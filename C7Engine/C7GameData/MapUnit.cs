@@ -377,9 +377,7 @@ namespace C7GameData {
 					yield return gD.riverCrossingBonus;
 
 				if (location.cityAtTile != null) {
-					// Inspection without a selected attacker passes MapUnit.NONE.
-					bool navalAttack = opponent?.unitType != null && opponent.IsWaterUnit();
-					foreach (StrengthBonus sb in location.cityAtTile.GetDefenseBonuses(navalAttack)) {
+					foreach (StrengthBonus sb in location.cityAtTile.GetDefenseBonuses()) {
 						yield return sb;
 					}
 				}

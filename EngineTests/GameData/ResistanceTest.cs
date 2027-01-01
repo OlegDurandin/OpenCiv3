@@ -84,7 +84,7 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 	private Government Government(string name) => gameData.governments.Find(g => g.name == name);
 
-	private double CityDefense(bool naval = false) => target.GetDefenseBonuses(naval).Sum(b => b.amount);
+	private double CityDefense() => target.GetDefenseBonuses().Sum(b => b.amount);
 
 	[Theory]
 	[InlineData(3)]
@@ -115,12 +115,13 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 	}
 
 	[Fact]
-	public void ResistersLeaveCoastalDefenseAlone() {
-		Building fortress = gameData.Buildings.Find(b => b.name == "Coastal Fortress");
-		target.AddBuilding(fortress);
-		MakeResisters(target, 1);
-		Assert.Equal(0, CityDefense(), 6);
-		Assert.Equal(fortress.navalDefenseBonus.Value.amount, CityDefense(naval: true), 6);
+	public void ACoastalFortressDoesNotHelpTheGarrison() {
+		MapUnit guard = Spawn(them, "Spearman", target.location);
+		MapUnit ship = new() { unitType = gameData.unitPrototypes.Find(u => u.name == "Frigate"), owner = us, location = target.location };
+		double Guard() => guard.StrengthVersus(ship, CombatRole.Defense, null);
+		double before = Guard();
+		target.AddBuilding(gameData.Buildings.Find(b => b.name == "Coastal Fortress"));
+		Assert.Equal(before, Guard(), 6);
 	}
 
 	[Fact]
