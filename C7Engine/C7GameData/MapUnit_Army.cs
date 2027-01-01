@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -110,12 +111,17 @@ public partial class MapUnit {
 		Combatant(opponent, role).hitPointsRemaining -= 1;
 	}
 
-	// Whether this unit can attack: an army can if one of its members can.
+	// An army's attack or defense as a whole is the average of its members',
+	// rounded (0x5be3f0, 0x5be530).
+	private int AverageOfMembers(Func<UnitPrototype, int> value) {
+		List<MapUnit> members = ArmyMembers();
+		return members.Count == 0 ? 0 : (members.Sum(m => value(m.unitType)) + members.Count / 2) / members.Count;
+	}
+
+	// Whether this unit can attack. A few weak attackers don't make up for an
+	// army of units that can't.
 	public bool CanAttack() {
-		if (IsArmy()) {
-			return ArmyMembers().Any(m => m.unitType.attack > 0);
-		}
-		return unitType.attack > 0;
+		return (IsArmy() ? AverageOfMembers(t => t.attack) : unitType.attack) > 0;
 	}
 
 	// How good this unit is at defending against the opponent, to pick a

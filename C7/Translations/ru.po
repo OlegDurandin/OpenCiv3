@@ -5339,3 +5339,7 @@ msgstr "Три сестры"
 
 msgid "New Alliances"
 msgstr "Новые союзы"
+
+#: C7Engine/C7GameData/Player.cs
+msgid "Our wise men have mastered a new technology: {0}."
+msgstr "Наши мудрецы овладели новой технологией: {0}."

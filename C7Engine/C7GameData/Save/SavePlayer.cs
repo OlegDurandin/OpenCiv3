@@ -41,6 +41,10 @@ namespace C7GameData.Save {
 		// How many free tech advances the player still has to spend.
 		public int freeTechsRemaining;
 
+		// The player starts the game in an era it has just entered and is
+		// scientific: the game gives it a random advance when it is created.
+		public bool hasScientificAdvanceDue;
+
 		public bool usedNuclearWeapons;
 
 		public List<string> spaceshipParts = new();

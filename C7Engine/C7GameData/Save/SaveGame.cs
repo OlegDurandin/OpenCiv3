@@ -323,7 +323,11 @@ namespace C7GameData.Save {
 
 			// players need game map to populate tile knowledge
 			data.players = Players.ConvertAll(player => player.ToPlayer(data.map, Civilizations, data.governments, data.techs, data.rules, data.alliances));
-			foreach (var player in data.players) {
+			foreach (var (saved, player) in Players.Zip(data.players)) {
+				if (saved.hasScientificAdvanceDue
+						&& StartingTechs.ScientificAdvance(data.techs, player.EraIndex(), player.knownTechs, GameData.rng) is Tech advance)
+					// The save keeps its own list and can start another game.
+					player.knownTechs = [.. player.knownTechs, advance.id];
 				if (player.KnowsAdvance(t => t.RevealsWorldMap))
 					player.tileKnowledge.RevealWorld(data.map.tiles);
 			}

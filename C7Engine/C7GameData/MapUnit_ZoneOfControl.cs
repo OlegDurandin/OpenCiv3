@@ -48,16 +48,6 @@ namespace C7GameData {
 			return (1024 - Math.Clamp(Math.Floor(1024 * defense / (defense + strength)), 1, 1023)) / 1024;
 		}
 
-		// The defense a passing unit is shot at with: an army's is the average
-		// of its units', rounded (0x5be530).
-		private int DefenseInPassing() {
-			if (!IsArmy()) {
-				return unitType.defense;
-			}
-			List<MapUnit> members = ArmyMembers();
-			return members.Count == 0 ? 0 : (members.Sum(m => m.unitType.defense) + members.Count / 2) / members.Count;
-		}
-
 		private bool IsEnemySeenBy(Player shooter) {
 			return shooter != owner && !shooter.IsAtPeaceWith(owner) && (shooter.isBarbarians || IsVisibleTo(shooter));
 		}
@@ -108,7 +98,7 @@ namespace C7GameData {
 
 		// Called after this unit moved from `from` to its current location.
 		public void SufferZoneOfControlAttacks(Tile from) {
-			int defense = DefenseInPassing();
+			int defense = IsArmy() ? AverageOfMembers(t => t.defense) : unitType.defense;
 			if (defense <= 0 || CombatHitPoints() <= 1) {
 				return;
 			}

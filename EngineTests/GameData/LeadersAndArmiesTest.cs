@@ -709,4 +709,26 @@ public class LeadersAndArmiesTest : IClassFixture<SaveGameFixture>, IDisposable 
 		Assert.All(army.ArmyMembers(), m => Assert.False(m.ExertsZoneOfControlAgainst(enemy)));
 		Assert.Equal(0, Spawn(us, "Army", city.location).ZoneOfControlStrength());
 	}
+
+	// Conquests rounds the members' average attack (0x5be3f0), so one weak
+	// attacker can't lead two units without any into an empty city.
+	[Theory]
+	[InlineData(true, 1)]
+	[InlineData(true, 1, 0)]
+	[InlineData(false, 1, 0, 0)]
+	[InlineData(true, 2, 0, 0)]
+	[InlineData(false, 0, 0)]
+	[InlineData(false)]
+	public void AnArmyAttacksWithItsAverage(bool can, params int[] attacks) {
+		GiveCities(us, 1);
+		City city = us.cities[0];
+		Tile beyond = city.location.neighbors.Values.First(t => IsFree(t) && !t.IsImpassableTo(Unit("Swordsman")));
+		string[] members = new[] { "Swordsman", "Warrior", "Archer" }.Take(attacks.Length).ToArray();
+		MapUnit army = ArmyWith(city, members);
+		foreach (var (name, attack) in members.Zip(attacks)) Unit(name).attack = attack;
+		Assert.Equal(can, army.CanAttack());
+
+		CityInteractions.BuildCity(beyond, them, "Empty");
+		Assert.Equal(can, army.CanEnter(beyond));
+	}
 }

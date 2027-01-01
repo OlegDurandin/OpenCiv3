@@ -18,6 +18,7 @@ public static class StartingTechs {
 		List<ID> pending = own.Where(byId.ContainsKey).Distinct().ToList();
 		player.knownTechs.Clear();
 		player.freeTechsRemaining = 0;
+		player.hasScientificAdvanceDue = false;
 		player.eraCivilopediaName = EraUtils.ANCIENT_TIMES_CVLPD;
 		Learn(era => era <= 0);
 		Advance();
@@ -42,9 +43,19 @@ public static class StartingTechs {
 				era++;
 				player.eraCivilopediaName = EraUtils.EraIndexToEra(era);
 				Learn(e => e == era);
-				if (scientific) player.freeTechsRemaining++;
+				// Earlier eras are known in full, so only the last one counts.
+				player.hasScientificAdvanceDue = scientific;
 			}
 		}
+	}
+
+	// The advance a scientific civilization gets on entering an era: any of the
+	// era's own technologies it could research, at random (0x55e420). Null when
+	// there is none, and the advance is lost.
+	internal static Tech ScientificAdvance(IEnumerable<Tech> techs, int era, HashSet<ID> known, Random rng) {
+		List<Tech> open = techs.Where(t => EraUtils.GetEraIndex(t.EraCivilopediaName) == era && !known.Contains(t.id)
+			&& t.Prerequisites.All(p => known.Contains(p.id))).ToList();
+		return open.Count == 0 ? null : open[rng.Next(open.Count)];
 	}
 
 	// Whether nothing in this era or before it keeps a player from the next one

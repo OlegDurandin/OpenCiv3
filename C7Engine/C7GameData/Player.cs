@@ -1220,16 +1220,12 @@ namespace C7GameData {
 
 			if (CanAdvanceToNextEra(gameData)) {
 				string nextEra = GetNextEraNameByIndex(EraIndex());
-				// Scientific civilizations gain a bonus advance at the start
-				// of each new era.
-				if (nextEra != eraCivilopediaName && IsScientific()) {
-					++freeTechsRemaining;
-				}
 				bool entered = nextEra != eraCivilopediaName;
 				eraCivilopediaName = nextEra;
 				if (entered) {
 					BarbarianInteractions.CheckForUprising(gameData, this);
 					LearnStartingTechsOfThisEra(gameData);
+					if (IsScientific()) LearnScientificAdvance(gameData, GetEraIndex(nextEra));
 				}
 			}
 		}
@@ -1239,6 +1235,18 @@ namespace C7GameData {
 				laterStartingTechs.Remove(tech.id);
 				if (!knownTechs.Contains(tech.id)) GrantTech(gameData, tech);
 			}
+			DropResearchThatIsNowKnown();
+		}
+
+		// Nobody chooses it, not even a human player (0x55e140).
+		private void LearnScientificAdvance(GameData gameData, int era) {
+			if (StartingTechs.ScientificAdvance(gameData.techs, era, knownTechs, GameData.rng) is not Tech advance) return;
+			log.Information($"{this} gains {advance.Name} on entering a new era");
+			if (isHuman && cities.FirstOrDefault() is City city) {
+				new MsgShowTemporaryPopup(id, Translation.TrFormat("Our wise men have mastered a new technology: {0}.",
+					Translation.Tr(advance.Name)), city.location).send();
+			}
+			GrantTech(gameData, advance);
 			DropResearchThatIsNowKnown();
 		}
 

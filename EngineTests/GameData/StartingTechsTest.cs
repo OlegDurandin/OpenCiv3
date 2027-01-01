@@ -61,7 +61,8 @@ public class StartingTechsTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(EraUtils.MIDDLE_AGES_CVLPD, p.eraCivilopediaName);
 		Assert.Equal(new HashSet<ID> { a.id, feudalism.id }, p.knownTechs);
 		Assert.Empty(p.laterStartingTechs);
-		Assert.Equal(1, p.freeTechsRemaining);
+		Assert.Equal(0, p.freeTechsRemaining);
+		Assert.True(p.hasScientificAdvanceDue);
 	}
 
 	[Fact]
@@ -148,8 +149,17 @@ public class StartingTechsTest : IClassFixture<SaveGameFixture> {
 			Assert.Equal(save.Techs.Count(t => EraUtils.GetEraIndex(t.EraCivilopediaName) == 0), p.knownTechs.Count(t => EraOf(save, t) == 0));
 			Civilization civ = save.Civilizations.Find(c => c.name == p.civilization);
 			Assert.Equal(civ.startingTechs.Where(t => EraOf(save, t) == 1).ToHashSet(), p.knownTechs.Where(t => EraOf(save, t) == 1).ToHashSet());
-			Assert.Equal(civ.traits.Contains(Civilization.Trait.Scientific) ? 1 : 0, p.freeTechsRemaining);
+			Assert.Equal(civ.traits.Contains(Civilization.Trait.Scientific), p.hasScientificAdvanceDue);
 		}
+		// The advance is drawn when the game is created, not written into the scenario.
+		int before = save.Players.Sum(p => p.knownTechs.Count);
+		C7GameData.GameData game = save.ToGameData(fixture.behaviors);
+		Assert.Equal(before, save.Players.Sum(p => p.knownTechs.Count));
+		foreach (var (saved, player) in save.Players.Zip(game.players)) {
+			Assert.Equal(saved.knownTechs.Count + (saved.hasScientificAdvanceDue ? 1 : 0), player.knownTechs.Count);
+			Assert.All(player.knownTechs.Except(saved.knownTechs), t => Assert.Equal(1, EraOf(save, t)));
+		}
+		Assert.DoesNotContain(SaveGame.FromGameData(game).Players, p => p.hasScientificAdvanceDue);
 	}
 
 	// The Franks' own Alphabet and Masonry are replaced by the scenario's list.
@@ -171,7 +181,7 @@ public class StartingTechsTest : IClassFixture<SaveGameFixture> {
 				Assert.All(p.knownTechs, t => Assert.True(EraOf(save, t) <= EraUtils.GetEraIndex(p.eraCivilopediaName)));
 				Assert.All(p.laterStartingTechs, t => Assert.True(EraOf(save, t) > EraUtils.GetEraIndex(p.eraCivilopediaName)));
 				output.WriteLine($"  {save.Civilizations.Find(c => c.name == p.civilization).civilopediaEntry}: era {EraUtils.GetEraIndex(p.eraCivilopediaName)}, "
-					+ $"known {p.knownTechs.Count}, later {p.laterStartingTechs.Count}, free {p.freeTechsRemaining}");
+					+ $"known {p.knownTechs.Count}, later {p.laterStartingTechs.Count}, random {p.hasScientificAdvanceDue}");
 			}
 		}
 	}

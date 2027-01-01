@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using C7Engine;
 using C7GameData;
@@ -7,7 +9,8 @@ using Xunit;
 namespace EngineTests.GameData;
 
 // Civ3 Scientific civilizations "gain a bonus civilization advance at the
-// start of each new era" (manual, Civilopedia).
+// start of each new era" (manual, Civilopedia): a random one of that era
+// (Civ3Conquests.exe 0x55e140, 0x55e420).
 public class ScientificTraitTest : IClassFixture<SaveGameFixture> {
 	private readonly C7GameData.GameData gameData;
 	private readonly Player player;
@@ -41,6 +44,8 @@ public class ScientificTraitTest : IClassFixture<SaveGameFixture> {
 		return last;
 	}
 
+	private Tech[] Known(string era) => gameData.techs.Where(t => t.EraCivilopediaName == era && player.knownTechs.Contains(t.id)).ToArray();
+
 	[Fact]
 	public void ScientificCivsGetAnAdvanceWhenEnteringANewEra() {
 		SetScientific(true);
@@ -49,7 +54,9 @@ public class ScientificTraitTest : IClassFixture<SaveGameFixture> {
 		player.AcquireTechs(gameData, [last]);
 
 		Assert.Equal(EraUtils.MIDDLE_AGES_CVLPD, player.eraCivilopediaName);
-		Assert.Equal(1, player.freeTechsRemaining);
+		Assert.Equal(0, player.freeTechsRemaining);
+		Tech advance = Assert.Single(Known(EraUtils.MIDDLE_AGES_CVLPD));
+		Assert.All(advance.Prerequisites, p => Assert.Contains(p.id, player.knownTechs));
 	}
 
 	[Fact]
@@ -61,19 +68,46 @@ public class ScientificTraitTest : IClassFixture<SaveGameFixture> {
 
 		Assert.Equal(EraUtils.MIDDLE_AGES_CVLPD, player.eraCivilopediaName);
 		Assert.Equal(0, player.freeTechsRemaining);
+		Assert.Empty(Known(EraUtils.MIDDLE_AGES_CVLPD));
+	}
+
+	// The starting technologies of the era come first and aren't drawn again.
+	[Fact]
+	public void TheAdvanceIsDrawnFromEverythingOpenInTheEra() {
+		SetScientific(true);
+		var drawn = new HashSet<Tech>();
+		Tech start = gameData.techs.First(t => t.EraCivilopediaName == EraUtils.MIDDLE_AGES_CVLPD);
+		Random rng = C7GameData.GameData.rng;
+		try {
+			for (int seed = 0; seed < 60; seed++) {
+				C7GameData.GameData.rng = new Random(seed);
+				Tech last = LastTechOfEra(EraUtils.ANCIENT_TIMES_CVLPD);
+				player.laterStartingTechs = [start.id];
+				player.AcquireTechs(gameData, [last]);
+				drawn.Add(Assert.Single(Known(EraUtils.MIDDLE_AGES_CVLPD), t => t != start));
+			}
+		} finally {
+			C7GameData.GameData.rng = rng;
+		}
+		var open = gameData.techs.Where(t => t.EraCivilopediaName == EraUtils.MIDDLE_AGES_CVLPD && t != start && t.Prerequisites
+			.All(p => p == start || p.EraCivilopediaName == EraUtils.ANCIENT_TIMES_CVLPD)).ToHashSet();
+		Assert.True(open.Count > 1);
+		Assert.Equal(open, drawn);
 	}
 
 	[Fact]
-	public void TheBonusAdvanceCanComeFromTheNewEra() {
+	public void TheAdvanceEndsResearchOfTheSameTechnology() {
 		SetScientific(true);
 		Tech last = LastTechOfEra(EraUtils.ANCIENT_TIMES_CVLPD);
+		var era = gameData.techs.Where(t => t.EraCivilopediaName == EraUtils.MIDDLE_AGES_CVLPD).ToList();
+		Tech only = era.First(t => t.Prerequisites.All(p => p.EraCivilopediaName == EraUtils.ANCIENT_TIMES_CVLPD));
+		foreach (Tech t in era.Where(t => t != only)) t.Prerequisites.Add(only);
+		player.SetCurrentlyResearchedTech(only.id);
+
 		player.AcquireTechs(gameData, [last]);
 
-		Tech middleAgesTech = gameData.techs.First(t => t.EraCivilopediaName == EraUtils.MIDDLE_AGES_CVLPD
-			&& t.Prerequisites.All(p => player.knownTechs.Contains(p.id)));
-
-		Assert.True(player.ClaimFreeTech(gameData, middleAgesTech));
-		Assert.Equal(0, player.freeTechsRemaining);
+		Assert.Equal([only], Known(EraUtils.MIDDLE_AGES_CVLPD));
+		Assert.Null(player.currentlyResearchedTech);
 	}
 
 	[Fact]
