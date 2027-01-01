@@ -126,6 +126,9 @@ namespace C7GameData {
 
 		public int? lastConquestTurn;
 
+		// For how many more turns the city won't defect (see CultureFlip).
+		public int turnsSafeFromFlips;
+
 		// Workers can start on the capture turn, before the first harvest.
 		internal bool RecentlyConquered(GameData game) =>
 			lastConquestTurn is int taken && game.turn - taken is >= 0 and <= 10;

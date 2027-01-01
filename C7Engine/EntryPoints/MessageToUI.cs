@@ -2,6 +2,7 @@ namespace C7Engine {
 	using C7GameData;
 	using System;
 	using System.Collections.Generic;
+	using System.Linq;
 
 	public interface IMessageToUI {
 		public void send();
@@ -362,6 +363,25 @@ namespace C7Engine {
 			this.location = location;
 			this.gained = gained;
 		}
+	}
+
+	// A city wants to leave its owner for the human's civilization, which may
+	// turn it down; it answers with MsgCityWantsToJoinAnswer (see CultureFlip).
+	public class MsgCityWantsToJoin(Player humanPlayer, City city) : MessageToUI {
+		public readonly Player humanPlayer = humanPlayer;
+		public readonly string cityName = city.name;
+		public readonly Tile location = city.location;
+		public readonly List<string> wonders = city.constructed_buildings
+			.Where(b => b.building.IsGreatWonder()).Select(b => b.building.name).ToList();
+	}
+
+	// A city of the human's rose up to join another civilization, which turned
+	// it down.
+	public class MsgCityFlipRefused(ID controllerId, string cityName, string otherCivName, Tile location) : MessageToUI {
+		public readonly ID controllerId = controllerId;
+		public readonly string cityName = cityName;
+		public readonly string otherCivName = otherCivName;
+		public readonly Tile location = location;
 	}
 
 	// A ship that ended its turn where it could sink was lost, with

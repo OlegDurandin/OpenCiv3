@@ -163,17 +163,18 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 	[Theory]
 	[InlineData(true)]
 	[InlineData(false)]
-	public void PeacefulTransfersKeepImprovementsButDoNotTransferTheirCulture(bool trade) {
+	public void PeacefulTransfersKeepImprovementsAndOnlyATradedCityItsCultureBuildings(bool trade) {
 		Found(attacker, "Home");
 		var (_, town) = VictimWithTwoCities();
 		town.AddBuilding(gameData.Buildings.Single(b => b.name == "Temple"));
+		town.AddBuilding(gameData.Buildings.Single(b => b.name == "Granary"));
 		town.AddBuilding(gameData.Buildings.Single(b => b.name == "Heroic Epic"));
 		if (trade) {
 			CityInteractions.TradeCity(town, attacker);
 		} else {
 			CityInteractions.FlipCity(town, attacker);
 		}
-		Assert.Equal("Temple", Assert.Single(town.constructed_buildings).building.name);
+		Assert.Equal(trade ? ["Temple", "Granary"] : ["Granary"], town.constructed_buildings.Select(b => b.building.name));
 		Assert.Equal(0, town.GetCulturePerTurn());
 	}
 

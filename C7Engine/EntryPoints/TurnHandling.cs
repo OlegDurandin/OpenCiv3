@@ -124,7 +124,7 @@ namespace C7Engine {
 					player.UpdateHistory(gameData, powers);
 
 				Tribute.UpdateCredits(gameData);
-				CultureFlip.CheckAllCities(gameData);
+				await CultureFlip.CheckAllCities(gameData);
 				Airfields.DoTurn(gameData);
 				Colonies.DoTurn(gameData);
 				Installations.DoTurn(gameData);

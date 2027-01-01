@@ -140,6 +140,8 @@ public partial class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixt
 			Assert.NotNull(city);
 			Assert.Same(players[record.Owner], city.owner);
 			Assert.Equal((record.TotalFood, record.ShieldsCollected), (city.foodStored, city.shieldsStored));
+			Assert.InRange(record.TurnsSafeFromFlips, 0, CultureFlip.SafeTurnsAfterTransfer);
+			Assert.Equal(record.TurnsSafeFromFlips, city.turnsSafeFromFlips);
 			Assert.Equal(Order(record.Constructing, record.ConstructingType), ProductionOrder.From(city.itemBeingProduced));
 			Assert.Equal(record.GetProductionQueue().Select(q => Order(q.index, q.type)), city.ProductionQueue.Select(ProductionOrder.From));
 			Assert.Equal(garrisons[(record.X, record.Y)].Order(), tile.unitsOnTile.Select(u => u.id.ToString()).Order());
@@ -171,6 +173,7 @@ public partial class ConquestsSnapshotTest(SaveGameFixture fixture) : IClassFixt
 					MsgShowTradeOffer => new MsgDiplomacyCompleted(),
 					MsgLeaveTerritoryDemand => new MsgLeaveTerritoryAnswer(true),
 					MsgTributeDemand => new MsgTributeAnswer(false),
+					MsgCityWantsToJoin => new MsgCityWantsToJoinAnswer(true),
 					MsgUNCallElection => new MsgUNCallElectionAnswer(false),
 					MsgUNVote => new MsgUNVoteAnswer(null),
 					_ => null

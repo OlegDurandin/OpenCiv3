@@ -629,6 +629,29 @@ public partial class Game {
 		return string.Join(", ", candidates.Select(c => TrName(c.civilization.name)));
 	}
 
+	// A city has overthrown its rulers to join us: do we want it? The engine
+	// waits for the answer, so there is no cancel button.
+	private void EmitCityWantsToJoin(MsgCityWantsToJoin msg) {
+		string text = TrFormat("The citizens of {0} have overthrown their rulers and wish to join our civilization! What is your will?", msg.cityName);
+		if (msg.wonders.Count > 0) {
+			text += " " + TrFormat("Wonders in the city: {0}.", string.Join(", ", msg.wonders.Select(w => TrName(w))));
+		}
+		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
+			new ConfirmPopUp(
+				controller.id,
+				Tr("Military Advisor"),
+				text,
+				Advisor.Military,
+				Mood.Happy,
+				Tr("Excellent! Appoint a new mayor."),
+				TrFormat("We don't need {0}.", msg.cityName),
+				yesAction: () => new MsgCityWantsToJoinAnswer(true).send(),
+				noAction: () => new MsgCityWantsToJoinAnswer(false).send(),
+				hasCancel: false
+			)
+		));
+	}
+
 	// We own the United Nations: shall we call an election? The engine waits
 	// for the answer, so there is no cancel button.
 	private void EmitUNCallElection(MsgUNCallElection msg) {

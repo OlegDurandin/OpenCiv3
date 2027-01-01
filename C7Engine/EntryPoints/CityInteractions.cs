@@ -23,6 +23,7 @@ namespace C7Engine {
 			owner.cities.Add(newCity);
 			tileWithNewCity.cityAtTile = newCity;
 			Replay.Record(gameData, ReplayKind.CityFounded, owner, tileWithNewCity, name);
+			CultureFlip.ProtectFromFlips(newCity, gameData, CultureFlip.SafeTurnsAfterTransfer);
 
 			CityResident firstResident = new CityResident();
 			firstResident.nationality = owner.civilization;
@@ -100,10 +101,28 @@ namespace C7Engine {
 			victimNotice?.send();
 		}
 
-		// A city defects to the civilization whose culture swayed it (see
-		// CultureFlip). Like in Civ3, the units in it are lost; its buildings,
-		// citizens and stores are kept, except the palace and small wonders.
-		public static void FlipCity(City city, Player newOwner) {
+		// The part of its owner's gold that a defecting city takes along: an
+		// equal share for each city, of which a town brings half and a city
+		// three quarters. The last city brings all.
+		internal static int GoldOfDefector(City city) {
+			Player owner = city.owner;
+			int gold = Math.Max(0, owner.gold);
+			if (owner.cities.Count <= 1) return gold;
+			int share = gold / owner.cities.Count;
+			return city.residents.Count > owner.rules.MaximumLevel2CitySize ? share
+				: city.residents.Count > owner.rules.MaximumLevel1CitySize ? share * 3 / 4 : share / 2;
+		}
+
+		// A city defects to the civilization whose culture swayed it, which has
+		// agreed to take it in (see CultureFlip).
+		internal static void DefectCity(City city, Player newOwner) => FlipCity(city, newOwner, tellNewOwner: false);
+
+		// A city joins another civilization of its own will. Like in Civ3, the
+		// units in it are lost, and so are its food, its shields, small wonders
+		// and the ordinary buildings that make culture. Its share of the gold
+		// goes with it, and it scores as a conquest. If the new owner has
+		// neither citizens nor culture there, one citizen leaves.
+		public static void FlipCity(City city, Player newOwner, bool tellNewOwner = true) {
 			GameData gameData = EngineStorage.gameData;
 			Player previousOwner = city.owner;
 			if (city.location.cityAtTile != city || previousOwner == newOwner) {
@@ -120,13 +139,29 @@ namespace C7Engine {
 			if (city.location.cityAtTile != city) return;
 			string cityName = city.name;
 			Tile location = city.location;
-			TransferCity(city, newOwner);
+			int gold = GoldOfDefector(city);
+			previousOwner.gold -= gold;
+			newOwner.gold += gold;
+			VictoryPoints.OnCityCaptured(gameData, newOwner, city);
+			Attitude.RecordWarDamage(previousOwner, newOwner, 16);
+			if (city.residents.Count > 1 && city.GetCultureFor(newOwner) == 0
+				&& city.residents.All(r => r.nationality != newOwner.civilization)) {
+				city.RemoveCitizens(1);
+				Attitude.RecordWarDamage(previousOwner, newOwner, 1);
+			}
+			city.foodStored = 0;
+			city.SetStoredShields(0);
+			if (!previousOwner.isHuman || !newOwner.isHuman) {
+				city.turnsOfUnhappinessDueToPopRushing /= 2;
+				city.turnsOfUnhappinessDueToDrafting /= 2;
+			}
+			TransferCity(city, newOwner, flip: true);
 			Regicide.OnCityLost(gameData, previousOwner);
 
 			if (previousOwner.isHuman) {
 				new MsgCityFlipped(previousOwner.id, cityName, newOwner.civilization.name, location, gained: false).send();
 			}
-			if (newOwner.isHuman) {
+			if (newOwner.isHuman && tellNewOwner) {
 				new MsgCityFlipped(newOwner.id, cityName, previousOwner.civilization.name, location, gained: true).send();
 			}
 		}
@@ -146,21 +181,27 @@ namespace C7Engine {
 			log.Information($"{previousOwner} handed {city.name} over to {newOwner}");
 		}
 
-		private static bool LostOnTransfer(Building building, bool conquest, Rules rules) {
+		private static bool LostOnTransfer(Building building, bool conquest, bool flip, Rules rules) {
 			if (building.isCenterOfEmpire || building.isSmallWonder) {
 				return true;
 			}
-			if (!conquest || building.IsGreatWonder()) {
+			if (building.IsGreatWonder()) {
 				return false;
 			}
-			return building.culturePerTurn > 0 || GameData.rng.NextDouble() < rules.CaptureBuildingLossChance;
+			if (flip) {
+				return building.culturePerTurn > 0;
+			}
+			return conquest && (building.culturePerTurn > 0 || GameData.rng.NextDouble() < rules.CaptureBuildingLossChance);
 		}
 
 		// Hands the city to its new owner: borders, production, the palace,
 		// the previous owner's capital and corruption follow.
-		private static void TransferCity(City city, Player newOwner, bool conquest = false) {
+		private static void TransferCity(City city, Player newOwner, bool conquest = false, bool flip = false) {
 			GameData gameData = EngineStorage.gameData;
 			Player previousOwner = city.owner;
+			if (city.IsCapital()) {
+				previousOwner.justLostCapital = true;
+			}
 
 			var previousBorders = city.GetTilesWithinBorders();
 			previousOwner.cities.Remove(city);
@@ -169,6 +210,7 @@ namespace C7Engine {
 			city.owner = newOwner;
 			Replay.Record(gameData, ReplayKind.CityTaken, newOwner, city.location, city.name);
 			city.lastConquestTurn = conquest ? gameData.turn : null;
+			CultureFlip.ProtectFromFlips(city, gameData, conquest ? CultureFlip.SafeTurnsAfterConquest : CultureFlip.SafeTurnsAfterTransfer);
 			gameData.cityEconomyTrace?.Invoke(city, GameData.CityEvent.OwnerChanged);
 			// The old ruler's celebration and riot streak don't carry over.
 			// Evaluate unrest normally at the next turn boundary.
@@ -185,7 +227,7 @@ namespace C7Engine {
 			Building palace = gameData.Buildings.Find(x => x.isCenterOfEmpire);
 			city.capital = false;
 			city.constructed_buildings
-				.Where(b => LostOnTransfer(b.building, conquest, gameData.rules))
+				.Where(b => LostOnTransfer(b.building, conquest, flip, gameData.rules))
 				.ToList()
 				.ForEach(city.RemoveBuilding);
 

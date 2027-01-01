@@ -619,6 +619,11 @@ namespace C7Engine {
 		public readonly bool pay = pay;
 		public override void process() { }
 	}
+	// Whether the human takes in a city that wants to join (see CultureFlip).
+	public class MsgCityWantsToJoinAnswer(bool accept) : MessageToEngine {
+		public readonly bool accept = accept;
+		public override void process() { }
+	}
 	// Whether the human owner of the United Nations calls an election.
 	public class MsgUNCallElectionAnswer(bool call) : MessageToEngine {
 		public readonly bool call = call;

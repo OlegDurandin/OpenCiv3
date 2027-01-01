@@ -144,8 +144,8 @@ namespace C7GameData {
 
 		// Cultural conversion: whether cities can defect to a civilization of
 		// greater culture (Civ3's "Allow Cultural Conversions", on by default),
-		// and what the flip points are divided by to get the chance (2000 in
-		// the formula Firaxis gave the community). See CultureFlip.
+		// and what the flip points are divided by to get the chance when the
+		// two capitals are equally far (2000 in Civ3). See CultureFlip.
 		public bool AllowCulturalConversions = true;
 		public float CultureFlipDivisor = 2000;
 

@@ -33,7 +33,8 @@ namespace QueryCiv3.Sav {
 		public int Constructing; // Index into BLDG or UNIT
 		public int ConstructingType; // 0: wealth (is this ever in the files or is it assumed?), 1: building, 2: unit
 		public int YearBuilt;
-		private int UnknownBuffer2;
+		// For how many more turns the city is safe from cultural conversion.
+		public int TurnsSafeFromFlips;
 
 		// The power of 10 that will result in the next culture expansion.
 		// 1 = 10, 2=100, 3=1000, etc.

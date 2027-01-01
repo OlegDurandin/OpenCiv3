@@ -72,6 +72,7 @@ namespace C7GameData.Save {
 		public bool celebratingWeLoveTheKingDay;
 		public int turnsInCivilDisorder;
 		public int? lastConquestTurn;
+		public int turnsSafeFromFlips;
 		public int? lastSaleTurn;
 		public int lastAirliftOutTurn = -1;
 		public int lastAirliftInTurn = -1;
@@ -102,6 +103,7 @@ namespace C7GameData.Save {
 			celebratingWeLoveTheKingDay = city.celebratingWeLoveTheKingDay;
 			turnsInCivilDisorder = city.turnsInCivilDisorder;
 			lastConquestTurn = city.lastConquestTurn;
+			turnsSafeFromFlips = city.turnsSafeFromFlips;
 			lastSaleTurn = city.lastSaleTurn;
 			lastAirliftOutTurn = city.lastAirliftOutTurn;
 			lastAirliftInTurn = city.lastAirliftInTurn;
@@ -154,6 +156,7 @@ namespace C7GameData.Save {
 				turnsInCivilDisorder = turnsInCivilDisorder,
 				isInCivilDisorder = turnsInCivilDisorder > 0,
 				lastConquestTurn = lastConquestTurn,
+				turnsSafeFromFlips = turnsSafeFromFlips,
 				lastSaleTurn = lastSaleTurn,
 				lastAirliftOutTurn = lastAirliftOutTurn,
 				lastAirliftInTurn = lastAirliftInTurn,

@@ -207,6 +207,10 @@ namespace C7GameData {
 		// -1 if this player hasn't had an Age of Science, otherwise the turn on
 		// which the last one ends.
 		public int scienceAgeEnds = -1;
+
+		// The capital changed hands this turn: the other cities are readier to
+		// defect until the turn ends (see CultureFlip).
+		public bool justLostCapital;
 		public bool IsInScienceAge => scienceAgeEnds > 0 && EngineStorage.gameData.turn < scienceAgeEnds;
 		public bool ScienceAgeHasEnded => EngineStorage.gameData.turn == scienceAgeEnds;
 

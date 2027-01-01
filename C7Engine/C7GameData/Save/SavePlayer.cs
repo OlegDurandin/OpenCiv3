@@ -101,6 +101,7 @@ namespace C7GameData.Save {
 		public int victoryPoints;
 		public int lastWordBrokenTurn;
 		public int scienceAgeEnds = -1;
+		public bool justLostCapital;
 
 		// The current government of the player.
 		public ID governmentId;
@@ -152,6 +153,7 @@ namespace C7GameData.Save {
 				victoryPoints = victoryPoints,
 				lastWordBrokenTurn = lastWordBrokenTurn,
 				scienceAgeEnds = scienceAgeEnds,
+				justLostCapital = justLostCapital,
 				mobilized = mobilized,
 				government =governments.Find(x => x.id == governmentId),
 				rules = rules,
@@ -246,6 +248,7 @@ namespace C7GameData.Save {
 			victoryPoints = player.victoryPoints;
 			lastWordBrokenTurn = player.lastWordBrokenTurn;
 			scienceAgeEnds = player.scienceAgeEnds;
+			justLostCapital = player.justLostCapital;
 			governmentId = player.government.id;
 
 			foreach (KeyValuePair<ID, PlayerRelationship> keyValuePair in player.playerRelationships) {

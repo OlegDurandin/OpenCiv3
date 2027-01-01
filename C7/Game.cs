@@ -584,6 +584,19 @@ public partial class Game : Node {
 				this.ensureLocationIsInView(mCF.location);
 				TemporaryPopup.Show(this.mapView, this, flipMessage, mCF.location);
 				break;
+			case MsgCityWantsToJoin mCWJ:
+				if (mCWJ.humanPlayer.id != controller.id) return;
+				this.ensureLocationIsInView(mCWJ.location);
+				EmitCityWantsToJoin(mCWJ);
+				break;
+			case MsgCityFlipRefused mCFR:
+				if (mCFR.controllerId != this.controller.id) return;
+				if (EngineStorage.gameData.observerMode) return;
+				this.ensureLocationIsInView(mCFR.location);
+				TemporaryPopup.Show(this.mapView, this,
+					TrFormat("The citizens of {0} rose up to join {1}, which turned them down. The city is ours again.",
+						mCFR.cityName, TrName(mCFR.otherCivName)), mCFR.location);
+				break;
 			case MsgUnitLostAtSea mULAS:
 				if (mULAS.controllerId != this.controller.id) return;
 				if (EngineStorage.gameData.observerMode) return;

@@ -2406,6 +2406,27 @@ msgstr "Жители города {0} покинули державу {1} и п�
 msgid "The citizens of {0} have defected to {1}!"
 msgstr "Жители города {0} перешли к державе {1}!"
 
+#: res://Game.cs
+msgid "The citizens of {0} rose up to join {1}, which turned them down. The city is ours again."
+msgstr "Жители города {0} восстали, чтобы присоединиться к державе {1}, но та отказалась их принять. Город снова под нашей властью."
+
+#: res://Game_EmitMessages.cs
+msgid "The citizens of {0} have overthrown their rulers and wish to join our civilization! What is your will?"
+msgstr "Жители города {0} свергли своих правителей и хотят присоединиться к нашей державе! Какова будет ваша воля?"
+
+#. {0} is a list of wonders.
+#: res://Game_EmitMessages.cs
+msgid "Wonders in the city: {0}."
+msgstr "Чудеса в городе: {0}."
+
+#: res://Game_EmitMessages.cs
+msgid "Excellent! Appoint a new mayor."
+msgstr "Отлично! Назначьте нового мэра."
+
+#: res://Game_EmitMessages.cs
+msgid "We don't need {0}."
+msgstr "Нам не нужен город {0}."
+
 #: res://Game_EmitMessages.cs
 msgid "Our civilization has entered an Age of Science!"
 msgstr "Наша держава вступила в век науки!"

@@ -1728,6 +1728,7 @@ namespace C7GameData {
 					buildings = ImportCityBuildingsFromSav(i),
 					turnsOfUnhappinessDueToPopRushing = city.TurnsOfUnhappinessDueToPopRushing,
 					turnsOfUnhappinessDueToDrafting = city.TurnsOfUnhappinessDueToDrafting,
+					turnsSafeFromFlips = Math.Max(0, city.TurnsSafeFromFlips),
 					unitsDraftedThisTurn = city.NumUnitsDraftedThisTurn,
 					celebratingWeLoveTheKingDay = city.WeLoveTheKingDay,
 				};
@@ -1884,6 +1885,8 @@ namespace C7GameData {
 					buildings = ImportCityBuildingsFromBiq(cityIndex, player.id),
 					shieldsStored = 0,
 					foodStored = 0,
+					// Civ3 founds the scenario's cities like any other.
+					turnsSafeFromFlips = CultureFlip.SafeTurnsAfterTransfer,
 				};
 				saveCity.perPlayerCulture.Add(player.id.ToString(), city.Culture);
 

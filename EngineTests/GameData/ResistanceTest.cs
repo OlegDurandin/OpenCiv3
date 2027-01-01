@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using C7Engine;
 using C7GameData;
 using C7GameData.Save;
@@ -178,7 +179,7 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 	}
 
 	[Fact]
-	public void FirstInterturnAfterConquestIsSafeEvenAfterReload() {
+	public async Task FirstInterturnAfterConquestIsSafeEvenAfterReload() {
 		gameData.rules.AllowCulturalConversions = true;
 		gameData.turn = 17;
 		Grow(target, them, 2);
@@ -195,12 +196,12 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Roll(0);
 		loaded.turn++;
 		Assert.Equal(0, CultureFlip.Chance(town, oldOwner));
-		CultureFlip.CheckAllCities(loaded);
+		await CultureFlip.CheckAllCities(loaded);
 		Assert.Equal(us.id, town.owner.id);
 		Assert.Contains(loaded.mapUnits, u => u.id == guard.id);
 		loaded.turn++;
 		Assert.True(CultureFlip.Chance(town, oldOwner) > 0);
-		CultureFlip.CheckAllCities(loaded);
+		await CultureFlip.CheckAllCities(loaded);
 		Assert.Same(oldOwner, town.owner);
 		Assert.DoesNotContain(loaded.mapUnits, u => u.id == guard.id);
 	}
@@ -246,6 +247,7 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 		var neutral = gameData.players.First(p => p != us && p != them && !p.isHuman && !p.isBarbarians);
 		Grow(target, neutral, 1);
 		MakeResisters(target, 2);
+		target.perPlayerCulture[us] = 1; // Otherwise a citizen would leave.
 		CityInteractions.FlipCity(target, us);
 		Assert.Null(target.lastConquestTurn);
 		Assert.True(target.residents.Single(r => r.nationality == them.civilization).isResisting);
@@ -265,6 +267,7 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Grow(target, us, 1);
 		var foreign = target.residents.Last();
 		var field = foreign.tileWorked;
+		target.turnsSafeFromFlips = 0;
 		double risk = CultureFlip.Chance(target, us);
 		Assert.Equal(1, Resistance.HomeCountryUnhappiness(target, gameData));
 		Roll(0);
@@ -524,6 +527,7 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 	public void ResistersCountTwiceTowardsACultureFlip() {
 		gameData.rules.AllowCulturalConversions = true;
 		Grow(target, us, 1);
+		target.turnsSafeFromFlips = 0;
 		double before = CultureFlip.Chance(target, us);
 		Assert.True(before > 0);
 		Resistance.StartResisting(target.residents.Single(r => r.nationality == us.civilization));

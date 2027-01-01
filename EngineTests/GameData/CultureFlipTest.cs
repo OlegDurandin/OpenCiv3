@@ -1,17 +1,19 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using C7Engine;
 using C7GameData;
+using C7GameData.Save;
 using EngineTests.Utils;
 using Xunit;
 
 namespace EngineTests.GameData;
 
 // Civ3's cultural conversion: a city can defect to a civilization of greater
-// culture. The chance follows the formula Firaxis gave the community:
-// [(foreign citizens + foreign squares) * historic culture * disorder/WLTKD
-//  * culture ratio - garrison] * capital distance ratio / 2000.
+// culture. The rules are those of Conquests (Civ3Conquests.exe, 0x4b2960 and
+// 0x5633c0), see CultureFlip.
 public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
+	private readonly SaveGameFixture fixture;
 	private readonly C7GameData.GameData gameData;
 	private readonly Player us;
 	private readonly Player them;
@@ -23,9 +25,11 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 	private class FixedRandom(double value) : Random {
 		public override double NextDouble() => value;
+		public override int Next(int maxValue) => Math.Min(maxValue - 1, (int)(value * maxValue));
 	}
 
 	public CultureFlipTest(SaveGameFixture fixture) {
+		this.fixture = fixture;
 		EngineStorage.animationsEnabled = false;
 		// Engine message queue is static; parallelization is disabled repo-wide (XunitSettings.cs)
 		EngineStorage.messagesToUI.Clear();
@@ -41,7 +45,26 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.True(ourCapital.IsCapital());
 		Assert.False(border.IsCapital());
 		Assert.True(theirCapital.IsCapital());
+		// Cultures are equal and the border city is out of our borders, so that
+		// each test adds only what it is about.
+		SetCulture(ours: 99, theirs: 99);
+		foreach (City city in gameData.cities) city.turnsSafeFromFlips = 0;
+		foreach (Tile tile in Radius(border)) tile.owningCity = border;
 	}
+
+	private static Tile[] Radius(City city) => city.location
+		.GetTilesWithinRankDistance(city.owner.rules.MaxRankOfWorkableTiles).Where(t => t != city.location).ToArray();
+
+	private void SetCulture(int ours, int theirs) {
+		ourCapital.perPlayerCulture[us] = ours;
+		theirCapital.perPlayerCulture[them] = theirs;
+		border.perPlayerCulture[them] = 0;
+	}
+
+	// The chance is a whole number of points over the divisor.
+	private int Divisor => Math.Clamp(2000 * border.location.RankDistanceTo(ourCapital.location)
+		/ border.location.RankDistanceTo(theirCapital.location), 500, 8000);
+	private void AssertPoints(int expected) => Assert.Equal((double)expected / Divisor, Chance(), 9);
 
 	public void Dispose() {
 		C7GameData.GameData.rng = originalRng;
@@ -74,107 +97,122 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 	private double Chance() => CultureFlip.Chance(border, us);
 
-	[Fact]
-	public void NoForeignersAndNoForeignSquaresMeansNoChance() {
-		// Our capital's borders reach none of the border city's squares yet
-		// when its culture is low, so give it no foreigners and check the
-		// squares directly.
-		int foreignSquares = border.location.GetTilesWithinRankDistance(gameData.rules.MaxRankOfWorkableTiles)
-			.Count(t => t != border.location && t.OwningPlayer() == us);
-		if (foreignSquares == 0) {
-			Assert.Equal(0, Chance());
-		}
-		AddForeigners(border, us, 2);
-		Assert.True(Chance() > 0);
+	[Theory]
+	[InlineData(0, 0, 0)]
+	[InlineData(0, 2, 0)]
+	[InlineData(0, 3, 1)]
+	[InlineData(3, 2, 3)]
+	[InlineData(3, 6, 7)]
+	[InlineData(3, 12, 10)]
+	[InlineData(15, 0, 10)]
+	public void CitizensAndSquaresBeyondTwoAddUpToTen(int citizens, int squares, int points) {
+		AddForeigners(border, us, citizens);
+		foreach (Tile tile in Radius(border).Take(squares)) tile.owningCity = ourCapital;
+		AssertPoints(points);
 	}
 
-	[Fact]
-	public void TheChanceFollowsTheFormula() {
+	[Theory]
+	[InlineData(99, 99, 3)]
+	[InlineData(199, 99, 6)]
+	[InlineData(149, 99, 4)] // 4.5
+	[InlineData(0, 99, 0)]
+	[InlineData(399, 99, 12)]
+	[InlineData(100_000, 99, 12)]
+	[InlineData(0, 0, 3)]
+	public void TheCultureRatioIsCappedAtFour(int ours, int theirs, int points) {
 		AddForeigners(border, us, 3);
-		ourCapital.perPlayerCulture[us] = 300;
-		border.perPlayerCulture[them] = 50;
-		theirCapital.perPlayerCulture[them] = 50;
-
-		int foreignSquares = border.location.GetTilesWithinRankDistance(gameData.rules.MaxRankOfWorkableTiles)
-			.Count(t => t != border.location && t.OwningPlayer() == us);
-		double cultureRatio = 300.0 / 100.0;
-		double distanceRatio = Math.Clamp(
-			(double)border.location.DistanceTo(theirCapital.location) / border.location.DistanceTo(ourCapital.location),
-			0.25, 4);
-		double expected = (3 + foreignSquares) * cultureRatio * distanceRatio / 2000;
-
-		Assert.Equal(expected, Chance(), 9);
+		SetCulture(ours, theirs);
+		AssertPoints(points);
 	}
 
 	[Fact]
-	public void TheChanceNeverExceedsCertainty() {
-		AddForeigners(border, us, 20);
-		ourCapital.perPlayerCulture[us] = 1_000_000;
-		border.perPlayerCulture[us] = 1000;
-
-		Assert.Equal(1, Chance());
-	}
-
-	[Fact]
-	public void DisorderDoublesTheChanceAndWeLoveTheKingDayHalvesIt() {
-		AddForeigners(border, us, 2);
-		double normal = Chance();
-
+	public void DisorderDoublesThePointsAndWeLoveTheKingDayHalvesThem() {
+		AddForeigners(border, us, 3);
 		border.isInCivilDisorder = true;
-		Assert.Equal(2 * normal, Chance(), 9);
+		AssertPoints(6);
 
 		border.isInCivilDisorder = false;
 		border.celebratingWeLoveTheKingDay = true;
-		Assert.Equal(normal / 2, Chance(), 9);
+		AssertPoints(1);
 	}
 
 	[Fact]
-	public void MoreHistoricCultureDoublesTheChance() {
+	public void MoreCultureInTheCityDoublesThePoints() {
 		AddForeigners(border, us, 2);
-		border.perPlayerCulture[them] = 10;
 		border.perPlayerCulture[us] = 0;
-		double normal = Chance();
+		AssertPoints(2);
+		border.perPlayerCulture[us] = 1;
+		AssertPoints(4);
+	}
 
-		border.perPlayerCulture[us] = 11;
-		Assert.Equal(2 * normal, Chance(), 9);
+	[Theory]
+	[InlineData("Spearman", 1)]
+	[InlineData("Worker", 0)]
+	[InlineData("Catapult", 0)]
+	[InlineData("Galley", 0)]
+	public void LandUnitsThatFightTakeAwayAPointEach(string unit, int taken) {
+		AddForeigners(border, us, 5);
+		Spawn(them, unit, border.location);
+		AssertPoints(5 - taken);
+		Spawn(them, unit, border.location);
+		AssertPoints(5 - 2 * taken);
 	}
 
 	[Fact]
-	public void MoreTotalCultureRaisesTheChance() {
-		AddForeigners(border, us, 2);
-		ourCapital.perPlayerCulture[us] = 100;
-		double before = Chance();
-
-		ourCapital.perPlayerCulture[us] = 200;
-		Assert.Equal(2 * before, Chance(), 9);
-	}
-
-	[Fact]
-	public void EachLandCombatUnitInTheCitySubtractsAPoint() {
-		AddForeigners(border, us, 2);
-		double ungarrisoned = Chance();
-		double distanceRatio = Math.Min(4, border.location.DistanceTo(theirCapital.location) / 4.0);
-
+	public void TheGarrisonCountsByTheOwnersDifficulty() {
+		AddForeigners(border, us, 7);
 		Spawn(them, "Spearman", border.location);
-		Assert.Equal(ungarrisoned - distanceRatio / 2000, Chance(), 9);
-
-		// A worker is no garrison.
-		Spawn(them, "Worker", border.location);
-		Assert.Equal(ungarrisoned - distanceRatio / 2000, Chance(), 9);
-	}
-
-	[Fact]
-	public void DistanceDoesNotChangeTheGarrisonNeededToPreventAFlip() {
-		AddForeigners(border, us, 2);
-		ourCapital.perPlayerCulture[us] = theirCapital.perPlayerCulture[them] = 100;
-		border.perPlayerCulture[them] = 0;
-		int squares = border.location.GetTilesWithinRankDistance(gameData.rules.MaxRankOfWorkableTiles)
-			.Count(t => t != border.location && t.OwningPlayer() == us);
-		for (int i = 0; i < squares + 1; ++i)
-			Spawn(them, "Spearman", border.location);
-		Assert.True(Chance() > 0);
+		them.PersonalDifficulty(gameData).MilitaryLaw = 3;
+		AssertPoints(4);
+		Spawn(them, "Spearman", border.location);
 		Spawn(them, "Spearman", border.location);
 		Assert.Equal(0, Chance());
+	}
+
+	[Fact]
+	public void AnArmyCountsBesideItsUnits() {
+		UnitPrototype prototype = gameData.unitPrototypes.First(u => u.name == "Army");
+		MapUnit army = gameData.SpawnUnit(them, prototype, border.location);
+		Assert.Equal(0, CultureFlip.Garrison(border));
+		for (int i = 0; i < 2; ++i) Spawn(them, "Spearman", border.location).loadedOnUnitId = army.id;
+		Assert.Equal(3, CultureFlip.Garrison(border));
+	}
+
+	[Fact]
+	public void TheLossOfTheCapitalAddsFortyPercentForOneTurn() {
+		AddForeigners(border, us, 3);
+		Player third = gameData.players.First(p => p != us && p != them && !p.isBarbarians);
+		// The palace moves to the only city left, so found another.
+		City heart = Found(them, t => t.DistanceTo(theirCapital.location) <= 6);
+		heart.residents.Clear();
+		AddForeigners(heart, them, 12);
+		CityInteractions.CaptureCity(third, theirCapital);
+		Assert.True(them.justLostCapital);
+		Assert.True(heart.IsCapital());
+
+		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
+		Assert.True(loaded.players.Single(p => p.id == them.id).justLostCapital);
+
+		border.turnsSafeFromFlips = 0;
+		SetCulture(99, 99);
+		heart.perPlayerCulture[them] = 99;
+		double divisor = Math.Clamp(2000 * border.location.RankDistanceTo(ourCapital.location)
+			/ border.location.RankDistanceTo(heart.location), 500, 8000);
+		Assert.Equal(4 / divisor, Chance(), 9); // 3 * 1.4 = 4.2
+		C7GameData.GameData.rng = new FixedRandom(.999);
+		CultureFlip.CheckAllCities(gameData).Wait();
+		Assert.False(them.justLostCapital);
+		Assert.Equal(3 / divisor, Chance(), 9);
+	}
+
+	[Fact]
+	public void WithoutACapitalOnEitherSideTheDistanceDoesNotMatter() {
+		AddForeigners(border, us, 4);
+		Assert.NotEqual(2000, Divisor);
+		ourCapital.capital = false;
+		ourCapital.constructed_buildings.RemoveAll(b => b.building.isCenterOfEmpire);
+		Assert.False(ourCapital.IsCapital());
+		Assert.Equal(4 / 2000d, Chance(), 9);
 	}
 
 	[Fact]
@@ -207,7 +245,7 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 	}
 
 	[Fact]
-	public void AFlippedCityChangesHandsAndItsGarrisonIsLost() {
+	public async Task AFlippedCityChangesHandsAndItsGarrisonIsLost() {
 		AddForeigners(border, us, 4);
 		MapUnit spearman = Spawn(them, "Spearman", border.location);
 		Building granary = gameData.Buildings.Find(b => b.name == "Granary");
@@ -215,7 +253,7 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 		int size = border.residents.Count;
 
 		C7GameData.GameData.rng = new FixedRandom(0);
-		CultureFlip.CheckAllCities(gameData);
+		await CultureFlip.CheckAllCities(gameData);
 
 		Assert.Equal(us, border.owner);
 		Assert.Contains(border, us.cities);
@@ -228,24 +266,22 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 	}
 
 	[Fact]
-	public void NothingFlipsWhenTheRollFails() {
+	public async Task NothingFlipsWhenTheRollFails() {
 		AddForeigners(border, us, 4);
-		double chance = Chance();
-		Assert.True(chance > 0);
+		Assert.Equal(4d / Divisor, Chance(), 9);
 
-		C7GameData.GameData.rng = new FixedRandom(chance);
-		CultureFlip.CheckAllCities(gameData);
+		C7GameData.GameData.rng = new FixedRandom((4 + .5) / Divisor);
+		await CultureFlip.CheckAllCities(gameData);
 		Assert.Equal(them, border.owner);
 	}
 
 	[Fact]
-	public void ConversionsCanBeTurnedOff() {
+	public async Task ConversionsCanBeTurnedOff() {
 		AddForeigners(border, us, 4);
 		gameData.rules.AllowCulturalConversions = false;
 		Assert.Equal(0, Chance());
-		Assert.Null(CultureFlip.MostLikely(border, gameData).player);
 		C7GameData.GameData.rng = new FixedRandom(0);
-		CultureFlip.CheckAllCities(gameData);
+		await CultureFlip.CheckAllCities(gameData);
 		Assert.Equal(them, border.owner);
 	}
 
@@ -259,5 +295,161 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 		CityInteractions.FlipCity(border, human);
 		Assert.Contains(EngineStorage.messagesToUI, m => m is MsgCityFlipped f && f.controllerId == human.id && f.gained && f.cityName == border.name);
+	}
+
+	private Player Third => gameData.players.First(p => p != us && p != them && !p.isHuman && !p.isBarbarians);
+
+	// Rolls a given number of points, whatever the divisor.
+	private class Dice(params int[] rolls) : Random {
+		private int next;
+		public override int Next(int maxValue) => next < rolls.Length ? rolls[next++] : maxValue - 1;
+		public override double NextDouble() => .999;
+	}
+
+	[Fact]
+	public async Task EveryCivilizationRollsOnItsOwn() {
+		Player third = Third;
+		Found(third, t => t.DistanceTo(border.location) >= 6);
+		border.turnsSafeFromFlips = 0;
+		AddForeigners(border, us, 4);
+		AddForeigners(border, third, 2);
+		third.cities[0].perPlayerCulture[third] = 99;
+		Player[] order = gameData.players.Where(p => p == us || p == third).ToArray();
+
+		// The first misses by one point, the second, however unlikely, wins.
+		C7GameData.GameData.rng = new Dice(order[0] == us ? 4 : 2, 0);
+		await CultureFlip.CheckAllCities(gameData);
+		Assert.Equal(order[1], border.owner);
+	}
+
+	[Fact]
+	public async Task ACityThatChangedHandsIsSafeForAWhileAndSoAreItsNeighbors() {
+		City neighbor = Found(them, t => t.RankDistanceTo(border.location) is 3 or 4);
+		City far = Found(them, t => t.DistanceTo(border.location) > 8);
+		City ours = Found(us, t => t.RankDistanceTo(border.location) is 3 or 4);
+		Assert.Equal(10, far.turnsSafeFromFlips); // Just founded.
+		foreach (City city in gameData.cities) city.turnsSafeFromFlips = 0;
+		CityInteractions.FlipCity(border, us);
+		Assert.Equal(10, border.turnsSafeFromFlips);
+		Assert.Equal(10, neighbor.turnsSafeFromFlips);
+		Assert.Equal(0, far.turnsSafeFromFlips);
+		Assert.Equal(0, ours.turnsSafeFromFlips);
+
+		// Conquest protects the city for one turn, its neighbors keep the longer term.
+		CityInteractions.CaptureCity(them, border);
+		Assert.Equal(1, border.turnsSafeFromFlips);
+		Assert.Equal(10, neighbor.turnsSafeFromFlips);
+		Assert.Equal(1, ours.turnsSafeFromFlips);
+
+		AddForeigners(border, us, 5);
+		C7GameData.GameData.rng = new FixedRandom(0);
+		await CultureFlip.CheckAllCities(gameData);
+		Assert.Equal(them, border.owner);
+		await CultureFlip.CheckAllCities(gameData);
+		Assert.Equal(us, border.owner);
+
+		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
+		Assert.Equal(10, loaded.cities.Single(c => c.id == border.id).turnsSafeFromFlips);
+	}
+
+	[Fact]
+	public void AFlippedCityLosesItsStoresAndCultureBuildingsAndBringsGold() {
+		AddForeigners(border, us, 2);
+		Building temple = gameData.Buildings.Find(b => b.name == "Temple");
+		Building barracks = gameData.Buildings.Find(b => b.name == "Barracks");
+		Building wonder = gameData.Buildings.First(b => b.IsGreatWonder());
+		foreach (Building building in new[] { temple, barracks, wonder }) border.AddBuilding(building);
+		border.foodStored = 7;
+		border.SetStoredShields(9);
+		border.turnsOfUnhappinessDueToPopRushing = 15;
+		border.turnsOfUnhappinessDueToDrafting = 7;
+		them.gold = 100;
+		us.gold = 10;
+		int size = border.residents.Count;
+
+		CityInteractions.FlipCity(border, us);
+
+		Assert.Equal(new[] { barracks, wonder }, border.constructed_buildings.Select(b => b.building)
+			.Where(b => b == temple || b == barracks || b == wonder));
+		Assert.Equal((0, 0), (border.foodStored, border.shieldsStored));
+		Assert.Equal((7, 3), (border.turnsOfUnhappinessDueToPopRushing, border.turnsOfUnhappinessDueToDrafting));
+		// Half of an equal share of two cities.
+		Assert.Equal((75, 35), (them.gold, us.gold));
+		Assert.Equal(size, border.residents.Count);
+	}
+
+	[Theory]
+	[InlineData(false, false, 2)]
+	[InlineData(true, false, 3)]
+	[InlineData(false, true, 3)]
+	public void ACitizenLeavesACityWithNothingInCommonWithItsNewOwner(bool citizen, bool culture, int left) {
+		border.residents.Clear();
+		AddForeigners(border, them, citizen ? 2 : 3);
+		if (citizen) AddForeigners(border, us, 1);
+		if (culture) border.perPlayerCulture[us] = 1;
+		CityInteractions.FlipCity(border, us);
+		Assert.Equal(left, border.residents.Count);
+	}
+
+	[Theory]
+	[InlineData(1, 1, 100)]
+	[InlineData(6, 4, 12)]
+	[InlineData(7, 4, 18)]
+	[InlineData(13, 4, 25)]
+	public void ACityBringsAnEqualShareOfTheGoldBySize(int size, int cities, int gold) {
+		while (them.cities.Count < cities) Found(them, _ => true);
+		them.cities.RemoveAll(c => them.cities.IndexOf(c) >= cities && c != border);
+		if (cities == 1) them.cities.RemoveAll(c => c != border);
+		border.residents.Clear();
+		AddForeigners(border, them, size);
+		them.gold = 100;
+		Assert.Equal(cities, them.cities.Count);
+		Assert.Equal(gold, CityInteractions.GoldOfDefector(border));
+	}
+
+	[Fact]
+	public void AnOverstretchedAIWantsOnlyItsOwnPeopleAndUsefulWonders() {
+		PlayerRelationship.TryGetRelationship(us, them, out PlayerRelationship relationship);
+		gameData.map.optimalNumberOfCities = 1;
+		while (us.cities.Count < 2 * us.GetAdjustedOptimalCityNumber(gameData)) Found(us, _ => true);
+		if (!PlayerRelationship.AtWar(us, them)) {
+			Assert.False(CultureFlip.AIAccepts(border, us, gameData));
+			AddForeigners(border, us, 1);
+			Assert.True(CultureFlip.AIAccepts(border, us, gameData));
+			border.residents.RemoveAll(r => r.nationality == us.civilization);
+
+			Building wonder = gameData.Buildings.First(b => b.IsGreatWonder() && b.renderedObsoleteBy != null);
+			border.AddBuilding(wonder);
+			Assert.True(CultureFlip.AIAccepts(border, us, gameData));
+			us.knownTechs.Add(wonder.renderedObsoleteBy.id);
+			Assert.False(CultureFlip.AIAccepts(border, us, gameData));
+			border.constructed_buildings.Single(b => b.building == wonder).builtByPlayer = us;
+			Assert.True(CultureFlip.AIAccepts(border, us, gameData));
+			border.RemoveBuilding(border.constructed_buildings.Single(b => b.building == wonder));
+		}
+		us.cities.RemoveAt(us.cities.Count - 1);
+		Assert.True(CultureFlip.AIAccepts(border, us, gameData));
+	}
+
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public async Task TheHumanDecidesWhetherToTakeTheCity(bool accept) {
+		Player human = gameData.players.First(p => p.isHuman);
+		Found(human, t => t.DistanceTo(border.location) >= 6).perPlayerCulture[human] = 99;
+		border.turnsSafeFromFlips = 0;
+		AddForeigners(border, human, 4);
+		C7GameData.GameData.rng = new Dice(0);
+
+		Task check = CultureFlip.CheckAllCities(gameData);
+		Assert.False(check.IsCompleted);
+		Assert.Contains(EngineStorage.messagesToUI, m => m is MsgCityWantsToJoin w && w.humanPlayer == human && w.cityName == border.name);
+		new MsgCityWantsToJoinAnswer(accept).send();
+		EngineStorage.ProcessNextMessageToEngine();
+		await check.WaitAsync(TimeSpan.FromSeconds(10));
+
+		Assert.Equal(accept ? human : them, border.owner);
+		// The question has already told the news.
+		Assert.DoesNotContain(EngineStorage.messagesToUI, m => m is MsgCityFlipped);
 	}
 }
