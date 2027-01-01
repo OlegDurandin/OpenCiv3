@@ -509,7 +509,8 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		var other = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities());
 		var west = CityInteractions.BuildCity(target, enemy, "West");
 		var east = CityInteractions.BuildCity(other, enemy, "East");
-		west.perPlayerCulture[enemy] = east.perPlayerCulture[enemy] = 10;
+		foreach (var city in new[] { west, east })
+			city.perPlayerCulture[enemy] = city.perPlayerCulture[ai] = 10; // Worth keeping.
 		var soldiers = Enumerable.Range(0, 4).Select(_ => Spawn(ai, "Swordsman", front)).ToList();
 		await LandWarAI.Execute(ai);
 		Assert.Same(ai, west.owner);
@@ -524,7 +525,7 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		var other = front.neighbors.Values.First(t => t.DistanceTo(target) == 2 && t.IsAllowCities());
 		var city = CityInteractions.BuildCity(target, enemy, "Objective");
 		CityInteractions.BuildCity(other, enemy, "Open");
-		city.perPlayerCulture[enemy] = 10;
+		city.perPlayerCulture[enemy] = city.perPlayerCulture[ai] = 10; // Worth keeping.
 		ai.campaign = new(enemy.id, city.id, city.id, game.turn, false, true);
 		for (int i = 0; i < 2; i++) Spawn(enemy, "Warrior", target).hitPointsRemaining = 1;
 		var soldiers = Enumerable.Range(0, 4).Select(_ => Spawn(ai, "Swordsman", front)).ToList();
@@ -659,7 +660,7 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		War();
 		var city = CityInteractions.BuildCity(target, ai, "Border");
 		city.lastConquestTurn = game.turn;
-		game.gameDifficulty.MilitaryLaw = 1;
+		ai.PersonalDifficulty(game).MilitaryLaw = 1;
 		foreach (var tile in city.GetWorkableTiles()) {
 			tile.Resource = Resource.NONE;
 			tile.overlays.Clear();
@@ -680,9 +681,9 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		ai.tileKnowledge.AddTilesToKnown(raids, true);
 		Assert.False(LandWarAI.FreesFood(ai, raids.First()));
 		Assert.True(LandWarAI.FreesFood(ai, field));
-		game.gameDifficulty.MilitaryLaw = 0;
+		ai.PersonalDifficulty(game).MilitaryLaw = 0;
 		Assert.False(LandWarAI.FreesFood(ai, field));
-		game.gameDifficulty.MilitaryLaw = 1;
+		ai.PersonalDifficulty(game).MilitaryLaw = 1;
 		city.lastConquestTurn = game.turn - 11;
 		Assert.False(LandWarAI.FreesFood(ai, field));
 		city.lastConquestTurn = game.turn;
@@ -1063,7 +1064,8 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 
 	private City OccupiedTown(int population) {
 		var town = CityInteractions.BuildCity(target, enemy, "Border");
-		town.perPlayerCulture[enemy] = 10;
+		// Our own culture keeps every citizen, and the AI from razing the town.
+		town.perPlayerCulture[enemy] = town.perPlayerCulture[ai] = 10;
 		while (town.residents.Count < population) {
 			var resident = new CityResident {
 				nationality = enemy.civilization, city = town,
@@ -1080,7 +1082,7 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	[InlineData(2, 2)]
 	public async Task OccupationScalesWithResistanceAndReleasesTroopsAfterOrderReturns(int rate, int guards) {
 		War();
-		game.gameDifficulty.MilitaryLaw = rate;
+		ai.PersonalDifficulty(game).MilitaryLaw = rate;
 		var town = OccupiedTown(4);
 		C7GameData.GameData.rng = new FixedRandom(0);
 		var force = Enumerable.Range(0, 6).Select(_ => Spawn(ai, "Swordsman", front)).ToList();
@@ -1107,7 +1109,7 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		War();
 		var city = CityInteractions.BuildCity(target, ai, "Border");
 		city.lastConquestTurn = game.turn - 1;
-		game.gameDifficulty.MilitaryLaw = 1;
+		ai.PersonalDifficulty(game).MilitaryLaw = 1;
 		ai.PersonalDifficulty(game).NumberOfCitizensBornContent = content;
 		ai.luxuryRate = 0;
 		ai.government.militaryPoliceLimit = 3;
@@ -1134,9 +1136,9 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 		var relief = Spawn(ai, "Swordsman", front);
 		Assert.Equal(resisting ? 0 : -2, city.FoodGrowthPerTurn());
 		if (resisting) {
-			game.gameDifficulty.MilitaryLaw = 0;
+			ai.PersonalDifficulty(game).MilitaryLaw = 0;
 			Assert.Equal(0, CityTileAssignmentAI.PoliceForHarvest(city, game));
-			game.gameDifficulty.MilitaryLaw = 1;
+			ai.PersonalDifficulty(game).MilitaryLaw = 1;
 		}
 		Assert.Equal(3 - content, CityTileAssignmentAI.PoliceForHarvest(city, game));
 		Assert.Equal(resisting, third.isResisting);
@@ -1181,7 +1183,7 @@ public class LandWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable 
 	[Fact]
 	public async Task PeaceKeepsReliefMovingUntilResistanceEndsWithoutStrippingRearCity() {
 		War();
-		game.gameDifficulty.MilitaryLaw = 1;
+		ai.PersonalDifficulty(game).MilitaryLaw = 1;
 		var town = OccupiedTown(3);
 		C7GameData.GameData.rng = new FixedRandom(0);
 		CityInteractions.CaptureCity(ai, town);

@@ -76,6 +76,7 @@ public class RegicideTest : IClassFixture<SaveGameFixture>, System.IDisposable {
 		var refuge = Found(rival, "Refuge");
 		King(rival, capital.location);
 		var survivor = King(rival, refuge.location);
+		capital.perPlayerCulture[rival] = 10; // Or the town would fall apart.
 		CityInteractions.FlipCity(capital, human);
 		Assert.False(rival.defeated);
 		Assert.Same(human, capital.owner);

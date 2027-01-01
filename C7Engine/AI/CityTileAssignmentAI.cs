@@ -193,7 +193,7 @@ public static class CityTileAssignmentAI {
 	// One quelling round is an upper bound, not another resistance roll.
 	internal static int PotentialReturns(City city, GameData game) {
 		int resisting = city.ResisterCount();
-		return resisting == 0 ? 0 : Math.Min(resisting, Resistance.QuellingUnits(city) * Resistance.ResidentsPerUnit(game));
+		return resisting == 0 ? 0 : Math.Min(resisting, Resistance.QuellingUnits(city) * Resistance.ResidentsPerUnit(city.owner, game));
 	}
 
 	// Ignore moods to detect shortages even perfect assignments cannot

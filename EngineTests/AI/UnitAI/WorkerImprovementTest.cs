@@ -334,7 +334,7 @@ public class WorkerImprovementTest : IClassFixture<SaveGameFixture> {
 
 	private CityResident PrepareOccupiedTown() {
 		player.isHuman = false;
-		game.gameDifficulty.MilitaryLaw = 1;
+		player.PersonalDifficulty(game).MilitaryLaw = 1;
 		city.lastConquestTurn = game.turn;
 		foreach (var tile in city.GetWorkableTiles()) SetTerrain(tile, "mountains");
 		SetTerrain(field, "plains");
@@ -357,7 +357,7 @@ public class WorkerImprovementTest : IClassFixture<SaveGameFixture> {
 	[InlineData("expired")]
 	public void ReserveFarmIsLimitedToAnUnmetNeedInANewlyOccupiedAiTown(string reason) {
 		PrepareOccupiedTown();
-		if (reason == "no garrison") game.gameDifficulty.MilitaryLaw = 0;
+		if (reason == "no garrison") player.PersonalDifficulty(game).MilitaryLaw = 0;
 		if (reason == "enough food") SetTerrain(mountain, "grassland");
 		if (reason == "reserved") Worker(city.location).currentAI = new WorkerAI(new C7GameData.AIData.WorkerAIData { destination = field });
 		if (reason == "mine") field.overlays.Add(mine.Improvement);
@@ -371,7 +371,7 @@ public class WorkerImprovementTest : IClassFixture<SaveGameFixture> {
 	[Fact]
 	public async Task GarrisonTriggersIrrigationBeforeResidentsStartEatingAgain() {
 		player.isHuman = false;
-		game.gameDifficulty.MilitaryLaw = 1;
+		player.PersonalDifficulty(game).MilitaryLaw = 1;
 		foreach (var tile in city.GetWorkableTiles()) SetTerrain(tile, "mountains");
 		SetTerrain(field, "plains");
 		CreateShortage();

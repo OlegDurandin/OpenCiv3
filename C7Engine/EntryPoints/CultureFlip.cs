@@ -107,10 +107,12 @@ namespace C7Engine {
 		// The land units in the city that can attack or defend. The units in an
 		// army count beside the army itself, those on a ship don't.
 		public static int Garrison(City city) {
-			return city.location.unitsOnTile.Count(u => u.owner == city.owner && u.IsLandUnit()
-				&& (u.IsArmy() ? u.IsCombatUnit() : u.unitType.attack > 0 || u.unitType.defense > 0)
-				&& (!u.IsLoaded() || (u.Carrier() is MapUnit army && army.IsArmy() && !army.IsLoaded())));
+			return city.location.unitsOnTile.Count(u => u.owner == city.owner && StandsGuard(u));
 		}
+
+		internal static bool StandsGuard(MapUnit u) => u.IsLandUnit()
+			&& (u.IsArmy() ? u.IsCombatUnit() : u.unitType.attack > 0 || u.unitType.defense > 0)
+			&& (!u.IsLoaded() || (u.Carrier() is MapUnit army && army.IsArmy() && !army.IsLoaded()));
 
 		// A new city, or one that changed hands, doesn't defect for a few turns,
 		// and neither do the cities around it that its new owner doesn't hold.

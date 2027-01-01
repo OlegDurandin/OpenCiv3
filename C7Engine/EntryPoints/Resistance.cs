@@ -21,9 +21,9 @@ namespace C7Engine {
 	// - Resisters work no tile, eat nothing and have no mood. While a city has
 	//   any it can't hurry production or celebrate, they count twice towards
 	//   a culture flip, and they are the first to starve.
-	// - Each turn, every ground combat unit in the city can quell one
-	//   resister (times the difficulty's "citizens quelled by military"), and
-	//   a resister stops with the chance it doesn't keep resisting (the
+	// - Each turn, every land unit in the city that can attack or defend takes
+	//   on one resister (times the "citizens quelled by military" of the
+	//   owner's difficulty), who stops with the chance it doesn't keep resisting (the
 	//   opinion's continued resistance chance with the same government
 	//   modifier). Without war between the city's owner and the resisters'
 	//   civilization, or if that civilization is gone, quelling always works.
@@ -133,19 +133,29 @@ namespace C7Engine {
 			resident.isResisting = true;
 		}
 
-		// The units that can quell resisters: the owner's ground combat units
-		// in the city. The units inside an army count, the army itself doesn't.
-		private static bool CanQuell(MapUnit unit) => unit.IsLandUnit() && !unit.IsArmy() && unit.unitType.attack >= 1
+		// The units that keep order as military police: the owner's ground units
+		// that can attack. The units inside an army count, the army itself doesn't.
+		private static bool CanPolice(MapUnit unit) => unit.IsLandUnit() && !unit.IsArmy() && unit.unitType.attack >= 1
 			&& (!unit.IsLoaded() || (unit.Carrier() is MapUnit army && army.IsArmy() && !army.IsLoaded()));
 
-		public static int QuellingUnits(City city) =>
-			city.location.unitsOnTile.Count(u => u.owner == city.owner && CanQuell(u));
+		public static int PoliceUnits(City city) =>
+			city.location.unitsOnTile.Count(u => u.owner == city.owner && CanPolice(u));
 
 		// An army travels as a single order, including all its members.
-		internal static int QuellingStrength(MapUnit unit) =>
-			unit.IsArmy() ? unit.ArmyMembers().Count(CanQuell) : CanQuell(unit) ? 1 : 0;
+		internal static int PoliceStrength(MapUnit unit) =>
+			unit.IsArmy() ? unit.ArmyMembers().Count(CanPolice) : CanPolice(unit) ? 1 : 0;
 
-		internal static int ResidentsPerUnit(GameData gameData) => Math.Max(0, gameData.gameDifficulty.MilitaryLaw);
+		// The units that can quell resisters are those that hold a city against
+		// a culture flip: able to attack or defend, with an army counted beside
+		// its members.
+		public static int QuellingUnits(City city) => CultureFlip.Garrison(city);
+
+		internal static int QuellingStrength(MapUnit unit) =>
+			(CultureFlip.StandsGuard(unit) ? 1 : 0) + (unit.IsArmy() ? unit.ArmyMembers().Count(CultureFlip.StandsGuard) : 0);
+
+		// How many resisters each unit takes on in a turn.
+		internal static int ResidentsPerUnit(Player ruler, GameData gameData) =>
+			Math.Max(0, ruler.PersonalDifficulty(gameData).MilitaryLaw);
 
 		// Each turn for each of the player's cities: quell resisters, then
 		// assimilate foreigners.
@@ -160,10 +170,12 @@ namespace C7Engine {
 			if (city.ResisterCount() == 0) {
 				return;
 			}
-			int canQuell = QuellingUnits(city) * ResidentsPerUnit(gameData);
+			// Each attempt takes on the first citizen still resisting, and is
+			// spent even if it fails (Civ3Conquests.exe 0x4b2ea0).
 			int quelled = 0;
-			foreach (CityResident resident in city.residents.Where(r => r.isResisting).ToList()) {
-				if (quelled >= canQuell) {
+			for (int attempts = QuellingUnits(city) * ResidentsPerUnit(city.owner, gameData); attempts > 0; --attempts) {
+				CityResident resident = city.residents.Find(r => r.isResisting);
+				if (resident == null) {
 					break;
 				}
 				Player home = HomeOf(resident, gameData);

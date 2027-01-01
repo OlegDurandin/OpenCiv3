@@ -191,6 +191,7 @@ public class EspionageTest : IClassFixture<SaveGameFixture> {
 		Assert.True(Espionage.PropagandaChance(gameData, actor, town, town.residents[0]) > 0);
 		Assert.Equal(0, Espionage.PropagandaChance(gameData, actor, capital, capital.residents[0]));
 
+		town.perPlayerCulture[target] = 10; // Or the town would fall apart.
 		Espionage.Result result = Espionage.Execute(gameData, actor, target, Mission.Propaganda, town, Risk.Immediate, Lucky);
 
 		Assert.True(result.cityJoined);

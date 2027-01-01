@@ -254,7 +254,8 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 		var worker = target.residents.Single(r => r.nationality == neutral.civilization);
 		Assert.True(worker.isResisting);
 		Spawn(us, "Warrior", target.location);
-		Roll(0); // The enemy citizen keeps resisting, the neutral one stops.
+		Roll(0); // The enemy citizen would keep resisting, the neutral one stops.
+		target.residents.Sort((a, b) => (b == worker).CompareTo(a == worker));
 		Resistance.QuellResisters(target, gameData);
 		Assert.False(worker.isResisting);
 		Assert.Same(worker, worker.tileWorked.personWorkingTile);
@@ -362,6 +363,7 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Grow(target, them, 2);
 		MakeResisters(target, 3);
 		Spawn(us, "Spearman", target.location);
+		us.corruptionDifficultyIndex = -1;
 		gameData.gameDifficulty.MilitaryLaw = rate;
 		Roll(0.999);
 		Resistance.QuellResisters(target, gameData);
@@ -412,6 +414,35 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Roll(0);
 		Resistance.QuellResisters(target, gameData);
 		Assert.Equal(2, target.ResisterCount());
+	}
+
+	// A unit that fails doesn't get to try the next resister, and the next
+	// unit takes on the same one.
+	[Theory]
+	[InlineData(1, 3)]
+	[InlineData(2, 2)]
+	[InlineData(3, 1)]
+	public void EveryUnitMakesOneAttempt(int units, int remaining) {
+		CityInteractions.CaptureCity(us, target);
+		Grow(target, them, 2);
+		MakeResisters(target, 3);
+		for (int i = 0; i < units; i++) Spawn(us, "Spearman", target.location);
+		var first = target.residents.First(r => r.isResisting);
+
+		C7GameData.GameData.rng = new FailsOnce();
+		Resistance.QuellResisters(target, gameData);
+
+		Assert.Equal(remaining, target.ResisterCount());
+		Assert.Equal(units == 1, first.isResisting);
+	}
+
+	private class FailsOnce : System.Random {
+		private bool failed;
+		public override double NextDouble() {
+			if (failed) return 0.999;
+			failed = true;
+			return 0;
+		}
 	}
 
 	[Fact]

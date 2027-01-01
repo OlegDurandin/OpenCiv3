@@ -13,6 +13,7 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 	private readonly C7GameData.GameData gameData;
 	private readonly Player attacker;
 	private readonly Player victim;
+	private readonly System.Random savedRng = C7GameData.GameData.rng;
 
 	public CaptureCityTest(SaveGameFixture fixture) {
 		gameData = fixture.saveGame.Clone().ToGameData(fixture.behaviors);
@@ -24,6 +25,7 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 	}
 
 	public void Dispose() {
+		C7GameData.GameData.rng = savedRng;
 		EngineStorage.messagesToUI.Clear();
 	}
 
@@ -163,19 +165,66 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 	[Theory]
 	[InlineData(true)]
 	[InlineData(false)]
-	public void PeacefulTransfersKeepImprovementsAndOnlyATradedCityItsCultureBuildings(bool trade) {
+	public void PeacefulTransfersCostOnlyCultureBuildingsAndStores(bool trade) {
 		Found(attacker, "Home");
 		var (_, town) = VictimWithTwoCities();
 		town.AddBuilding(gameData.Buildings.Single(b => b.name == "Temple"));
 		town.AddBuilding(gameData.Buildings.Single(b => b.name == "Granary"));
 		town.AddBuilding(gameData.Buildings.Single(b => b.name == "Heroic Epic"));
+		gameData.rules.CaptureBuildingLossChance = 1;
+		town.foodStored = 10;
+		town.SetStoredShields(20);
 		if (trade) {
 			CityInteractions.TradeCity(town, attacker);
 		} else {
 			CityInteractions.FlipCity(town, attacker);
 		}
-		Assert.Equal(trade ? ["Temple", "Granary"] : ["Granary"], town.constructed_buildings.Select(b => b.building.name));
+		Assert.Equal(["Granary"], town.constructed_buildings.Select(b => b.building.name));
+		Assert.Equal(0, town.foodStored);
+		Assert.Equal(0, town.shieldsStored);
 		Assert.Equal(0, town.GetCulturePerTurn());
+	}
+
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void CompatriotsOfTheConquerorKeepItsBuildingsStanding(bool compatriot) {
+		Found(attacker, "Home");
+		var (_, town) = VictimWithTwoCities();
+		gameData.rules.CaptureBuildingLossChance = 1;
+		town.AddBuilding(gameData.Buildings.Single(b => b.name == "Granary"));
+		town.AddBuilding(gameData.Buildings.Single(b => b.name == "Temple"));
+		if (compatriot) town.residents[0].nationality = attacker.civilization;
+		CityInteractions.CaptureCity(attacker, town);
+		Assert.Equal(compatriot ? ["Granary"] : [], town.constructed_buildings.Select(b => b.building.name));
+	}
+
+	[Theory]
+	[InlineData(false, false, 2)]
+	[InlineData(true, false, 3)]
+	[InlineData(false, true, 3)]
+	public void AStrangerCostsACapturedCityOneCitizen(bool compatriot, bool culture, int left) {
+		var (_, other) = VictimWithTwoCities();
+		if (compatriot) other.residents[0].nationality = attacker.civilization;
+		if (culture) other.perPlayerCulture[attacker] = 1;
+		attacker.DeclareWarOn(victim, gameData.turn);
+
+		CityInteractions.CaptureCity(attacker, other);
+
+		Assert.Equal(left, other.residents.Count);
+		Assert.Equal(left == 2 ? 17 : 16, victim.playerRelationships[attacker.id].warDamage);
+	}
+
+	[Theory]
+	[InlineData(false, 2)]
+	[InlineData(true, 5)]
+	public void ConquestHalvesAngerUnlessBothOwnersAreHuman(bool bothHuman, int left) {
+		var (_, other) = VictimWithTwoCities();
+		attacker.isHuman = victim.isHuman = bothHuman;
+		other.turnsOfUnhappinessDueToPopRushing = other.turnsOfUnhappinessDueToDrafting = 5;
+		CityInteractions.CaptureCity(attacker, other);
+		Assert.Equal(left, other.turnsOfUnhappinessDueToPopRushing);
+		Assert.Equal(left, other.turnsOfUnhappinessDueToDrafting);
 	}
 
 	[Fact]
@@ -195,7 +244,7 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 	}
 
 	[Fact]
-	public void CapturingKeepsTheCitizensAndResetsStores() {
+	public void CapturingResetsStores() {
 		var (_, other) = VictimWithTwoCities();
 		GrowTo(other, 3);
 		other.foodStored = 10;
@@ -203,7 +252,6 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 
 		CityInteractions.CaptureCity(attacker, other);
 
-		Assert.Equal(3, other.residents.Count);
 		Assert.Equal(0, other.foodStored);
 		Assert.Equal(0, other.shieldsStored);
 		Assert.NotNull(other.itemBeingProduced);
@@ -248,18 +296,25 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 	}
 
 	[Fact]
-	public void ASizeOneCityWithoutCultureIsDestroyedOnCapture() {
+	public void ASizeOneCityWithItsFirstBordersIsDestroyedOnCapture() {
 		var (_, other) = VictimWithTwoCities(otherSize: 1);
-		WithoutCulture(other);
+		other.perPlayerCulture[victim] = 9;
 
 		Assert.True(CityInteractions.IsDestroyedOnCapture(other, attacker));
 	}
 
 	[Fact]
-	public void CultureSavesASizeOneCity() {
+	public void WiderBordersAStrangerOrTheConquerorsCultureSaveASizeOneCity() {
 		var (_, other) = VictimWithTwoCities(otherSize: 1);
-		other.perPlayerCulture[victim] = 1;
+		other.perPlayerCulture[victim] = 10;
+		Assert.False(CityInteractions.IsDestroyedOnCapture(other, attacker));
 
+		WithoutCulture(other);
+		other.perPlayerCulture[attacker] = 1;
+		Assert.False(CityInteractions.IsDestroyedOnCapture(other, attacker));
+
+		WithoutCulture(other);
+		other.residents[0].nationality = gameData.players.First(p => p != attacker && p != victim && !p.isBarbarians).civilization;
 		Assert.False(CityInteractions.IsDestroyedOnCapture(other, attacker));
 	}
 
@@ -302,13 +357,13 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 	[Fact]
 	public void CapturingASizeOneCityWithCultureKeepsIt() {
 		var (_, other) = VictimWithTwoCities(otherSize: 1);
-		other.perPlayerCulture[victim] = 5;
+		other.perPlayerCulture[victim] = 10;
 		Assert.Single(other.residents);
 		Tile location = other.location;
 
 		attacker.DeclareWarOn(victim, gameData.turn);
 		CityInteractions.CaptureCity(attacker, other);
-		Assert.Equal(17, victim.playerRelationships[attacker.id].warDamage);
+		Assert.Equal(16, victim.playerRelationships[attacker.id].warDamage);
 
 		Assert.Contains(other, gameData.cities);
 		Assert.Contains(other, attacker.cities);
@@ -355,13 +410,140 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 
 		attacker.DeclareWarOn(victim, gameData.turn);
 		CityInteractions.RazeCity(attacker, other);
-		Assert.Equal(16, victim.playerRelationships[attacker.id].warDamage);
+		Assert.Equal(17, victim.playerRelationships[attacker.id].warDamage);
 
 		Assert.DoesNotContain(other, gameData.cities);
 		Assert.DoesNotContain(other, victim.cities);
 		Assert.Null(location.cityAtTile);
 		Assert.Equal(100 - expected, victim.gold);
 		Assert.Equal(10 + expected, attacker.gold);
+	}
+
+	// A citizen is lost to the assault, and half of the rest is led away.
+	[Theory]
+	[InlineData(2, false, 0)]
+	[InlineData(6, false, 2)]
+	[InlineData(6, true, 3)]
+	public void RazingTurnsHalfTheCitizensIntoCaptiveWorkers(int size, bool culture, int captives) {
+		var (_, other) = VictimWithTwoCities(otherSize: size);
+		if (culture) other.perPlayerCulture[attacker] = 1;
+		Tile location = other.location;
+		location.unitsOnTile.ToList().ForEach(u => gameData.RemoveUnit(u));
+
+		CityInteractions.RazeCity(attacker, other);
+
+		Assert.Equal(captives, location.unitsOnTile.Count);
+		Assert.All(location.unitsOnTile, u => {
+			Assert.Equal(gameData.rules.SlaveUnit, u.unitType.name);
+			Assert.Equal(attacker, u.owner);
+			Assert.Equal(victim.civilization, u.nationality);
+		});
+	}
+
+	// An AI that holds twice its optimal number of cities, about to take a
+	// city that it has no use for.
+	private City Burden() {
+		Found(attacker, "Home").perPlayerCulture[attacker] = 1000;
+		Found(attacker, "Second", 3);
+		var (_, other) = VictimWithTwoCities();
+		WithoutCulture(other);
+		foreach (Tile tile in other.location.GetTilesWithinRankDistance(2)) tile.Resource = Resource.NONE;
+		foreach (City city in gameData.cities) city.location.continent = other.location.continent;
+		gameData.map.optimalNumberOfCities = 1;
+		while (attacker.cities.Count < 2 * attacker.GetAdjustedOptimalCityNumber(gameData)) Found(attacker, "More");
+		return other;
+	}
+
+	private bool Razes(City city) => C7Engine.AI.CaptureAI.Razes(attacker, city, gameData);
+
+	[Fact]
+	public void AnOverstretchedAIRazesWhatItHasNoUseFor() {
+		City other = Burden();
+		Assert.True(Razes(other));
+		City spare = attacker.cities.Last();
+		attacker.cities.Remove(spare);
+		Assert.False(Razes(other));
+	}
+
+	[Fact]
+	public void TheAISparesTheLastCityOfItsOwnerAndTheOnlyOneOnItsLandmass() {
+		City other = Burden();
+		int continent = other.location.continent;
+		other.location.continent = continent + 1;
+		Assert.False(Razes(other));
+		other.location.continent = continent;
+		Assert.True(Razes(other));
+		victim.cities.RemoveAll(c => c != other);
+		Assert.False(Razes(other));
+	}
+
+	[Fact]
+	public void TheAISparesItsOwnPeople() {
+		City other = Burden();
+		other.residents[0].nationality = attacker.civilization;
+		Assert.True(Razes(other));
+		other.residents[1].nationality = attacker.civilization;
+		Assert.False(Razes(other));
+	}
+
+	[Fact]
+	public void TheAISparesAResourceItLacks() {
+		City other = Burden();
+		Tile field = other.location.GetTilesWithinRankDistance(2).First(t => t != other.location);
+		field.Resource = gameData.Resources.First(r => r.Category == ResourceCategory.BONUS);
+		Assert.True(Razes(other));
+		field.Resource = gameData.Resources.First(r => r.Category == ResourceCategory.LUXURY);
+		Assert.False(Razes(other));
+	}
+
+	[Fact]
+	public void TheAISparesUsefulWondersAndRazesUselessOnes() {
+		City other = Burden();
+		attacker.cities.RemoveAt(attacker.cities.Count - 1);
+		Assert.False(Razes(other));
+		Building wonder = gameData.Buildings.First(b => b.IsGreatWonder() && b.renderedObsoleteBy != null);
+		other.AddBuilding(wonder);
+		Assert.False(Razes(other));
+		attacker.knownTechs.Add(wonder.renderedObsoleteBy.id);
+		Assert.True(Razes(other));
+		other.constructed_buildings.Single(b => b.building == wonder).builtByPlayer = attacker;
+		Assert.False(Razes(other));
+	}
+
+	[Theory]
+	[InlineData(2001, true)]
+	[InlineData(2000, false)]
+	public void TheAIRazesAHostileCityOfAMuchGreaterCulture(int culture, bool razes) {
+		City other = Burden();
+		attacker.cities.RemoveAt(attacker.cities.Count - 1);
+		foreach (City city in victim.cities.Concat(attacker.cities)) WithoutCulture(city);
+		attacker.cities[0].perPlayerCulture[attacker] = 1000;
+		other.perPlayerCulture[victim] = culture;
+		C7GameData.GameData.rng = new HighRolls();
+		Assert.Equal(razes, Razes(other));
+	}
+
+	private class HighRolls : System.Random {
+		public override int Next(int maxValue) => maxValue - 1;
+	}
+
+	[Fact]
+	public async System.Threading.Tasks.Task AnAIThatMarchesInMayRazeTheCity() {
+		EngineStorage.animationsEnabled = false;
+		City other = Burden();
+		attacker.isHuman = false;
+		Tile location = other.location;
+		location.unitsOnTile.ToList().ForEach(u => gameData.RemoveUnit(u));
+		attacker.DeclareWarOn(victim, 0);
+		Tile next = location.neighbors.Values.First(t => t.IsLand() && t.cityAtTile == null && t.unitsOnTile.Count == 0);
+		MapUnit warrior = gameData.SpawnUnit(attacker, gameData.unitPrototypes.Find(p => p.name == "Warrior"), next);
+		warrior.OnBeginTurn();
+
+		await warrior.Move(next.DirectionTo(location));
+
+		Assert.DoesNotContain(other, gameData.cities);
+		// Three citizens, less the one lost to the assault, give one captive.
+		Assert.Single(location.unitsOnTile, u => u.nationality == victim.civilization && u.owner == attacker);
 	}
 
 	// The workers and artillery in a city surrender to whoever takes it, as

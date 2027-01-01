@@ -300,11 +300,12 @@ internal static class DomesticAI {
 		int remaining = player.cities.First(c => c != major).residents.Count;
 		if (remaining <= 0 || major.residents.Count <= 2 * remaining || !CityTileAssignmentAI.FieldsOccupied(major))
 			return reserve;
-		long total = remaining + major.residents.Count;
 		// Losing a large city also removes its free support slots, even
 		// when today's entire army still fits within the allowance.
 		int after = player.TotalUnitsAllowedUnitsAndSupportCostRaw(pending ?? player.government, recruits, major).Item3;
-		return Math.Max(reserve, (Math.Max(payroll, after) * total + remaining - 1) / remaining);
+		// The conqueror takes at most half the treasury of two cities, and less
+		// if the city is small (see City.goldOnDestruction).
+		return Math.Max(reserve, 2L * after);
 	}
 
 	// Protect the transition fund on both sides of AI trades. The government
@@ -815,7 +816,7 @@ internal static class DomesticAI {
 				&& u.unitType.attack > 0 && !assigned.Contains(u)).ToList();
 			int minimum = !recovering && player.gold + player.CalculateGoldPerTurn() >= 0 ? 6 : 3;
 			if (guards.Count <= minimum + settlers
-					|| Resistance.QuellingUnits(city) <= player.government.militaryPoliceLimit + settlers) continue;
+					|| Resistance.PoliceUnits(city) <= player.government.militaryPoliceLimit + settlers) continue;
 			var spare = guards.Where(u => CanRetire(u, game) && guards.Any(v => v != u && v.unitType == u.unitType))
 				.OrderBy(u => u.unitType.shieldCost).FirstOrDefault();
 			if (spare != null) {

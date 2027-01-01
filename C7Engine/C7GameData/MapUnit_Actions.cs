@@ -86,7 +86,7 @@ public partial class MapUnit {
 					onDestroy: () => new MsgDoRazeCity(owner, city).send()
 				).send();
 			} else {
-				CityInteractions.CaptureCity(owner, city);
+				CityInteractions.AICapturesCity(owner, city);
 			}
 		}
 

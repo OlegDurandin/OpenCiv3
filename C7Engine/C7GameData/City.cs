@@ -147,7 +147,19 @@ namespace C7GameData {
 		// How many turns in a row the city has started in civil disorder.
 		public int turnsInCivilDisorder = 0;
 		public bool hasFreshwaterAccess => location.BordersRiver() || location.NeighborsFreshWater();
-		public int goldOnDestruction => (int)((float)owner.gold * residents.Count / owner.cities.Sum(c => c.residents.Count()));
+		// The part of its owner's gold that goes with the city when it is taken,
+		// razed or defects (Civ3Conquests.exe 0x563eee): an equal share for each
+		// city, of which a town brings half and a city three quarters. The last
+		// city brings all.
+		public int goldOnDestruction {
+			get {
+				int gold = Math.Max(0, owner.gold);
+				if (owner.cities.Count <= 1) return gold;
+				int share = gold / owner.cities.Count;
+				return residents.Count > owner.rules.MaximumLevel2CitySize ? share
+					: residents.Count > owner.rules.MaximumLevel1CitySize ? share * 3 / 4 : share / 2;
+			}
+		}
 
 		public static City NONE = new City(Tile.NONE, null, "Dummy City", ID.None("city"));
 
@@ -1457,7 +1469,7 @@ namespace C7GameData {
 		public int MilitaryPoliceCount() => MilitaryPoliceCount(owner.government);
 
 		internal int MilitaryPoliceCount(Government government) {
-			int eligible = Resistance.QuellingUnits(this);
+			int eligible = Resistance.PoliceUnits(this);
 			return Math.Min(government.militaryPoliceLimit, eligible);
 		}
 

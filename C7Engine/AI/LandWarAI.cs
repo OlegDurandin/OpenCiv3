@@ -198,7 +198,7 @@ internal sealed partial class LandWarAI {
 	// The same troops can defend the city and quell resistance. Limit
 	// occupation duty so one large conquest cannot drain the entire front.
 	private static int OccupationDemand(City city) {
-		int rate = ResistanceRules.ResidentsPerUnit(EngineStorage.gameData);
+		int rate = ResistanceRules.ResidentsPerUnit(city.owner, EngineStorage.gameData);
 		return rate == 0 ? 0 : Math.Min(4, (city.ResisterCount() + rate - 1) / rate);
 	}
 
@@ -298,14 +298,14 @@ internal sealed partial class LandWarAI {
 			if (town.location.cityAtTile != town || town.owner != player || !town.RecentlyConquered(game)
 					|| town.lastConquestTurn == game.turn)
 				continue;
-			int present = ResistanceRules.QuellingUnits(town);
+			int present = ResistanceRules.PoliceUnits(town);
 			if (present == 0 || present >= player.government.militaryPoliceLimit) continue;
 			int police = CityTileAssignmentAI.PoliceForHarvest(town, game);
 			int missing = police - present;
 			if (missing <= 0) continue;
 			var reinforcements = new List<(MapUnit unit, TilePath path)>();
 			foreach (var (unit, path) in Reserves(town.location, urgent: false)) {
-				int strength = ResistanceRules.QuellingStrength(unit);
+				int strength = ResistanceRules.PoliceStrength(unit);
 				if (unit.location.HasCity() || strength == 0 || path.PathCost(player, unit.location, unit.MaxMovementPoints(),
 						unit.movementPoints.remaining, unit) != 1) continue;
 				reinforcements.Add((unit, path));
@@ -318,9 +318,9 @@ internal sealed partial class LandWarAI {
 				if (unit.location != town.location) break;
 				Hold(unit);
 			}
-			if (ResistanceRules.QuellingUnits(town) < police) continue;
+			if (ResistanceRules.PoliceUnits(town) < police) continue;
 			foreach (var guard in troops.Where(u => u.location == town.location && Available(u)
-					&& ResistanceRules.QuellingStrength(u) > 0))
+					&& ResistanceRules.PoliceStrength(u) > 0))
 				Hold(guard);
 			game.scenarioTrace?.Invoke(player, "harvest-police");
 		}

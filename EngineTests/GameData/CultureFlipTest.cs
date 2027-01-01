@@ -290,6 +290,7 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Player human = gameData.players.First(p => p.isHuman);
 		Found(human, t => t.DistanceTo(ourCapital.location) >= 6);
 		City humanCity = Found(human, t => t.DistanceTo(ourCapital.location) >= 6);
+		humanCity.perPlayerCulture[human] = border.perPlayerCulture[them] = 10;
 		CityInteractions.FlipCity(humanCity, us);
 		Assert.Contains(EngineStorage.messagesToUI, m => m is MsgCityFlipped f && f.controllerId == human.id && !f.gained && f.cityName == humanCity.name);
 
@@ -329,6 +330,7 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 		City ours = Found(us, t => t.RankDistanceTo(border.location) is 3 or 4);
 		Assert.Equal(10, far.turnsSafeFromFlips); // Just founded.
 		foreach (City city in gameData.cities) city.turnsSafeFromFlips = 0;
+		border.perPlayerCulture[them] = 10;
 		CityInteractions.FlipCity(border, us);
 		Assert.Equal(10, border.turnsSafeFromFlips);
 		Assert.Equal(10, neighbor.turnsSafeFromFlips);
@@ -391,6 +393,20 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.Equal(left, border.residents.Count);
 	}
 
+	// A town too small to outlive a conquest doesn't outlive this either.
+	[Theory]
+	[InlineData(9, false)]
+	[InlineData(10, true)]
+	public void ATownOfOneWithoutWiderBordersIsLostWhenItDefects(int culture, bool survives) {
+		border.residents.Clear();
+		AddForeigners(border, them, 1);
+		border.perPlayerCulture[them] = culture;
+		CityInteractions.FlipCity(border, us);
+		Assert.Equal(survives, gameData.cities.Contains(border));
+		Assert.Equal(survives, us.cities.Contains(border));
+		Assert.DoesNotContain(border, them.cities);
+	}
+
 	[Theory]
 	[InlineData(1, 1, 100)]
 	[InlineData(6, 4, 12)]
@@ -404,7 +420,7 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 		AddForeigners(border, them, size);
 		them.gold = 100;
 		Assert.Equal(cities, them.cities.Count);
-		Assert.Equal(gold, CityInteractions.GoldOfDefector(border));
+		Assert.Equal(gold, border.goldOnDestruction);
 	}
 
 	[Fact]

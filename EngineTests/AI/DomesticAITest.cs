@@ -503,13 +503,13 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(0, ai.TotalUnitsAllowedUnitsAndSupportCostRaw().Item3);
 		int after = ai.TotalUnitsAllowedUnitsAndSupportCostRaw(ai.government, lostCity: capital).Item3;
 		Assert.Equal(8, after);
-		ai.gold = 32;
+		ai.gold = 16;
 		Assert.Equal(0, DomesticAI.SpendableGold(ai, game));
-		Assert.Equal(after, ai.gold - capital.goldOnDestruction);
-		Assert.Equal(64, DomesticAI.ArmyReserve(ai, game, after, recruits: 1));
+		Assert.InRange(ai.gold - capital.goldOnDestruction, after, ai.gold);
+		Assert.Equal(32, DomesticAI.ArmyReserve(ai, game, after, recruits: 1));
 		Assert.Equal(2, ai.cities.Count);
 		ai.government.allUnitsFree = true;
-		Assert.Equal(32, DomesticAI.SpendableGold(ai, game));
+		Assert.Equal(16, DomesticAI.SpendableGold(ai, game));
 	}
 
 	[Fact]
@@ -529,9 +529,9 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(5, DomesticAI.ArmyReserve(ai, game, 5));
 		game.turn += Trade.DealDuration(game);
 		long reserve = DomesticAI.ArmyReserve(ai, game, 5);
-		Assert.Equal(20, reserve);
+		Assert.Equal(10, reserve);
 		ai.gold = (int)reserve;
-		Assert.Equal(5, ai.gold - capital.goldOnDestruction);
+		Assert.InRange(ai.gold - capital.goldOnDestruction, 5, ai.gold);
 		ai.tileKnowledge.activeTiles.Remove(field);
 		Assert.Equal(10, DomesticAI.ArmyReserve(ai, game, 5));
 		ai.tileKnowledge.activeTiles.Add(field);

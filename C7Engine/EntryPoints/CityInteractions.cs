@@ -56,40 +56,97 @@ namespace C7Engine {
 			return newCity;
 		}
 
+		// Takes a city by force and keeps it.
 		public static void CaptureCity(Player warmonger, City city) {
-			GameData gameData = EngineStorage.gameData;
-			Player previousOwner = city.owner;
-			if (city.location.cityAtTile != city || previousOwner == warmonger) {
+			if (city.location.cityAtTile != city || city.owner == warmonger) {
 				return;
 			}
+			if (Assault(warmonger, city) is int gold) {
+				KeepCity(warmonger, city, gold);
+			}
+		}
 
-			// Both must be computed before the owner changes.
-			MsgCityCaptureOrDestroy victimNotice = previousOwner.isHuman
-				? new MsgCityCaptureOrDestroy(warmonger.id, previousOwner.id, city, false)
-				: null;
-			int goldTransferred = city.goldOnDestruction;
-			previousOwner.gold -= goldTransferred;
-			warmonger.gold += goldTransferred;
+		// An AI takes a city and decides whether to keep it once the assault has
+		// cost the city what it costs.
+		internal static void AICapturesCity(Player ai, City city) {
+			if (Assault(ai, city) is not int gold) {
+				return;
+			}
+			if (CaptureAI.Razes(ai, city, EngineStorage.gameData)) {
+				log.Information($"{ai} razes {city.name}");
+				Raze(ai, city, gold, tellAttacker: false);
+			} else {
+				KeepCity(ai, city, gold);
+			}
+		}
+
+		// What a city and its owner lose when an enemy enters, whether the city is
+		// then kept or razed (Civ3Conquests.exe 0x5633c0). Returns the gold taken,
+		// or null if the city didn't outlive its garrison.
+		private static int? Assault(Player attacker, City city) {
+			GameData gameData = EngineStorage.gameData;
+			Player previousOwner = city.owner;
+			int gold = city.goldOnDestruction;
+			previousOwner.gold -= gold;
+			attacker.gold += gold;
 
 			// TODO: capture non-combat units instead of disbanding them (see DestroyCity).
 			city.location.DisbandNonDefendingUnits(previousOwner);
 			// Losing the last king can eliminate the defending civilization
 			// and destroy its cities synchronously while removing the garrison.
-			if (city.location.cityAtTile != city) return;
+			if (city.location.cityAtTile != city) return null;
 
-			// Capturing doesn't cost citizens (it did in Civ2); a size 1 city
-			// without culture is destroyed before it gets here, see
-			// IsDestroyedOnCapture. Food and shields in storage are lost.
+			VictoryPoints.OnCityCaptured(gameData, attacker, city);
+			Attitude.RecordWarDamage(previousOwner, attacker, 16);
+			LoseCitizenToStrangers(city, attacker);
+			return gold;
+		}
+
+		// A city whose new owner has neither citizens nor culture there loses a
+		// citizen, any of them. The last one stays (but see IsDestroyedOnCapture).
+		private static void LoseCitizenToStrangers(City city, Player newOwner) {
+			if (city.residents.Count > 1 && !HasTiesTo(city, newOwner)) {
+				city.RemoveRandomCitizen();
+				Attitude.RecordWarDamage(city.owner, newOwner, 1);
+			}
+		}
+
+		private static bool HasCompatriots(City city, Player player) =>
+			city.residents.Any(r => r.nationality == player.civilization);
+
+		private static bool HasTiesTo(City city, Player player) =>
+			city.GetCultureFor(player) != 0 || HasCompatriots(city, player);
+
+		// Food and shields in storage are lost whenever a city changes hands. A
+		// city that did not go by treaty also forgets half its anger at hurried
+		// production and the draft, unless both owners are human.
+		private static void EmptyStores(City city) {
 			city.foodStored = 0;
 			city.SetStoredShields(0);
+		}
+
+		private static void HalveAnger(City city, Player previousOwner, Player newOwner) {
+			if (!previousOwner.isHuman || !newOwner.isHuman) {
+				city.turnsOfUnhappinessDueToPopRushing /= 2;
+				city.turnsOfUnhappinessDueToDrafting /= 2;
+			}
+		}
+
+		private static void KeepCity(Player warmonger, City city, int gold) {
+			GameData gameData = EngineStorage.gameData;
+			Player previousOwner = city.owner;
+			MsgCityCaptureOrDestroy victimNotice = previousOwner.isHuman
+				? new MsgCityCaptureOrDestroy(warmonger.id, previousOwner.id, city, false) { goldTaken = gold }
+				: null;
+
+			EmptyStores(city);
+			HalveAnger(city, previousOwner, warmonger);
 
 			// Before the transfer, so the city's culture still counts for its
 			// previous owner.
 			Resistance.OnCityCaptured(city, warmonger, gameData);
 			WarWeariness.OnCityLost(city, warmonger);
-			Attitude.RecordWarDamage(previousOwner, warmonger, 17);
 			Attitude.OnCityCaptured(previousOwner, warmonger);
-			VictoryPoints.OnCityCaptured(gameData, warmonger, city);
 
 			bool wasCapital = city.IsCapital();
 			TransferCity(city, warmonger, conquest: true);
@@ -101,18 +158,6 @@ namespace C7Engine {
 			victimNotice?.send();
 		}
 
-		// The part of its owner's gold that a defecting city takes along: an
-		// equal share for each city, of which a town brings half and a city
-		// three quarters. The last city brings all.
-		internal static int GoldOfDefector(City city) {
-			Player owner = city.owner;
-			int gold = Math.Max(0, owner.gold);
-			if (owner.cities.Count <= 1) return gold;
-			int share = gold / owner.cities.Count;
-			return city.residents.Count > owner.rules.MaximumLevel2CitySize ? share
-				: city.residents.Count > owner.rules.MaximumLevel1CitySize ? share * 3 / 4 : share / 2;
-		}
-
 		// A city defects to the civilization whose culture swayed it, which has
 		// agreed to take it in (see CultureFlip).
 		internal static void DefectCity(City city, Player newOwner) => FlipCity(city, newOwner, tellNewOwner: false);
@@ -121,7 +166,8 @@ namespace C7Engine {
 		// units in it are lost, and so are its food, its shields, small wonders
 		// and the ordinary buildings that make culture. Its share of the gold
 		// goes with it, and it scores as a conquest. If the new owner has
-		// neither citizens nor culture there, one citizen leaves.
+		// neither citizens nor culture there, one citizen leaves; a town of one
+		// that would not survive a conquest doesn't survive this either.
 		public static void FlipCity(City city, Player newOwner, bool tellNewOwner = true) {
 			GameData gameData = EngineStorage.gameData;
 			Player previousOwner = city.owner;
@@ -139,23 +185,23 @@ namespace C7Engine {
 			if (city.location.cityAtTile != city) return;
 			string cityName = city.name;
 			Tile location = city.location;
-			int gold = GoldOfDefector(city);
+			int gold = city.goldOnDestruction;
 			previousOwner.gold -= gold;
 			newOwner.gold += gold;
 			VictoryPoints.OnCityCaptured(gameData, newOwner, city);
 			Attitude.RecordWarDamage(previousOwner, newOwner, 16);
-			if (city.residents.Count > 1 && city.GetCultureFor(newOwner) == 0
-				&& city.residents.All(r => r.nationality != newOwner.civilization)) {
-				city.RemoveCitizens(1);
-				Attitude.RecordWarDamage(previousOwner, newOwner, 1);
+			if (IsDestroyedOnCapture(city, newOwner)) {
+				var notices = new[] { previousOwner, newOwner }.Where(p => p.isHuman)
+					.Select(p => new MsgCityRaised(newOwner.id, previousOwner.id, city, p == newOwner) { goldTaken = gold }).ToList();
+				DestroyCity(city);
+				Regicide.OnCityLost(gameData, previousOwner);
+				notices.ForEach(n => n.send());
+				return;
 			}
-			city.foodStored = 0;
-			city.SetStoredShields(0);
-			if (!previousOwner.isHuman || !newOwner.isHuman) {
-				city.turnsOfUnhappinessDueToPopRushing /= 2;
-				city.turnsOfUnhappinessDueToDrafting /= 2;
-			}
-			TransferCity(city, newOwner, flip: true);
+			LoseCitizenToStrangers(city, newOwner);
+			EmptyStores(city);
+			HalveAnger(city, previousOwner, newOwner);
+			TransferCity(city, newOwner);
 			Regicide.OnCityLost(gameData, previousOwner);
 
 			if (previousOwner.isHuman) {
@@ -166,9 +212,10 @@ namespace C7Engine {
 			}
 		}
 
-		// A city handed over in a deal. Its citizens, ordinary buildings and stores go
-		// with it; the previous owner's units in it move to the nearest square
-		// they may stand on (our choice: the manual doesn't say).
+		// A city handed over in a deal. Its citizens go with it, and so do its
+		// buildings but for those that any change of owner costs. Its stores are
+		// lost, and the previous owner's units in it move to the nearest square
+		// they may stand on.
 		public static void TradeCity(City city, Player newOwner) {
 			GameData gameData = EngineStorage.gameData;
 			Player previousOwner = city.owner;
@@ -176,27 +223,28 @@ namespace C7Engine {
 				return;
 			}
 			List<MapUnit> units = city.location.unitsOnTile.Where(u => u.owner == previousOwner).ToList();
+			EmptyStores(city);
 			TransferCity(city, newOwner);
 			Trespass.MoveOut(gameData, newOwner, units);
 			log.Information($"{previousOwner} handed {city.name} over to {newOwner}");
 		}
 
-		private static bool LostOnTransfer(Building building, bool conquest, bool flip, Rules rules) {
+		// The palace, small wonders and the ordinary buildings that make culture
+		// never pass to a new owner. A conquest may ruin any other ordinary
+		// building too, unless compatriots of the conqueror live in the city.
+		private static bool LostOnTransfer(Building building, bool atRisk, Rules rules) {
 			if (building.isCenterOfEmpire || building.isSmallWonder) {
 				return true;
 			}
 			if (building.IsGreatWonder()) {
 				return false;
 			}
-			if (flip) {
-				return building.culturePerTurn > 0;
-			}
-			return conquest && (building.culturePerTurn > 0 || GameData.rng.NextDouble() < rules.CaptureBuildingLossChance);
+			return building.culturePerTurn > 0 || (atRisk && GameData.rng.NextDouble() < rules.CaptureBuildingLossChance);
 		}
 
 		// Hands the city to its new owner: borders, production, the palace,
 		// the previous owner's capital and corruption follow.
-		private static void TransferCity(City city, Player newOwner, bool conquest = false, bool flip = false) {
+		private static void TransferCity(City city, Player newOwner, bool conquest = false) {
 			GameData gameData = EngineStorage.gameData;
 			Player previousOwner = city.owner;
 			if (city.IsCapital()) {
@@ -226,8 +274,9 @@ namespace C7Engine {
 			// Only physical buildings can be lost. Wonder grants follow the new owner.
 			Building palace = gameData.Buildings.Find(x => x.isCenterOfEmpire);
 			city.capital = false;
+			bool atRisk = conquest && !HasCompatriots(city, newOwner);
 			city.constructed_buildings
-				.Where(b => LostOnTransfer(b.building, conquest, flip, gameData.rules))
+				.Where(b => LostOnTransfer(b.building, atRisk, gameData.rules))
 				.ToList()
 				.ForEach(city.RemoveBuilding);
 
@@ -259,61 +308,65 @@ namespace C7Engine {
 			city.SetItemBeingProduced(ChooseProducible.Choose(city, newOwner));
 		}
 
-		// Civ3 destroys a captured city of size 1 that has no culture at all,
-		// unless its citizen is of the conqueror's own nationality, as when a
-		// civilization takes back its own town. A city with culture can be
-		// kept, and a human conqueror is asked whether to keep or raze it.
-		//
-		// The manual of the first release says that "cities of size 1 are not
-		// destroyed when you occupy them"; patch 1.16f brought the culture rule,
-		// which Play the World and Conquests keep. Firaxis did not document it:
-		// this follows the players' reports on CivFanatics and Apolyton. Some say
-		// the city needs 10 culture, enough to expand its borders, but most say
-		// any culture saves it, which we follow.
+		// Conquests destroys a city of size 1 when it is taken (0x564074), unless
+		// its culture has already expanded its borders, its citizen is not of its
+		// owner's nationality, or the conqueror has culture there.
 		public static bool IsDestroyedOnCapture(City city, Player conqueror) {
-			if (city.residents.Count != 1) {
-				return false;
-			}
-			if (city.perPlayerCulture.Values.Sum() > 0) {
-				return false;
-			}
-			return city.residents[0].nationality != conqueror.civilization;
+			return city.residents.Count == 1
+				&& city.residents[0].nationality == city.owner.civilization
+				&& city.GetBorderExpansionLevel() == 1
+				&& !HasTiesTo(city, conqueror);
 		}
 
 		// Destroys a city that an enemy took, with the attacker taking the owner's
 		// gold. tellAttacker is for a city the attacker did not choose to raze.
 		public static void RazeCity(Player attacker, City city, bool tellAttacker = false) {
-			Player previousOwner = city.owner;
+			if (Assault(attacker, city) is int gold) {
+				Raze(attacker, city, gold, tellAttacker);
+			}
+		}
 
-			// Both must be computed before DestroyCity removes the citizens.
+		private static void Raze(Player attacker, City city, int gold, bool tellAttacker) {
+			GameData gameData = EngineStorage.gameData;
+			Player previousOwner = city.owner;
+			Tile location = city.location;
+
 			MsgCityRaised victimNotice = previousOwner.isHuman
-				? new MsgCityRaised(attacker.id, previousOwner.id, city, false)
+				? new MsgCityRaised(attacker.id, previousOwner.id, city, false) { goldTaken = gold }
 				: null;
 			MsgCityRaised attackerNotice = tellAttacker && attacker.isHuman
-				? new MsgCityRaised(attacker.id, previousOwner.id, city, true)
+				? new MsgCityRaised(attacker.id, previousOwner.id, city, true) { goldTaken = gold }
 				: null;
-			int goldTransferred = city.goldOnDestruction;
-			previousOwner.gold -= goldTransferred;
-			attacker.gold += goldTransferred;
 
 			WarWeariness.OnCityLost(city, attacker);
-			Attitude.RecordWarDamage(previousOwner, attacker, 16);
 			// A town that falls apart when taken is a city lost, not a razing.
 			if (tellAttacker) {
 				Attitude.OnCityCaptured(previousOwner, attacker);
 			} else {
-				Attitude.OnCityRazed(previousOwner, attacker, EngineStorage.gameData.players);
+				Attitude.OnCityRazed(previousOwner, attacker, gameData.players);
 			}
 
 			bool wasCapital = city.IsCapital();
+			int captives = city.residents.Count / 2;
 			DestroyCity(city);
+			TakeCaptives(gameData, attacker, previousOwner.civilization, location, captives);
 			if (wasCapital) {
-				SpaceRace.OnCapitalLost(EngineStorage.gameData, previousOwner, attacker);
+				SpaceRace.OnCapitalLost(gameData, previousOwner, attacker);
 			}
-			Regicide.OnCityLost(EngineStorage.gameData, previousOwner);
+			Regicide.OnCityLost(gameData, previousOwner);
 
 			victimNotice?.send();
 			attackerNotice?.send();
+		}
+
+		// Half the citizens of a razed city, rounded down, become workers of the
+		// razer's with the nationality of the city's owner (0x563320).
+		private static void TakeCaptives(GameData gameData, Player attacker, Civilization nationality, Tile location, int count) {
+			UnitPrototype type = gameData.unitPrototypes.Find(p => p.name == gameData.rules.SlaveUnit);
+			if (type == null || !type.IsLandUnit()) return;
+			for (int i = 0; i < count; i++) {
+				gameData.SpawnUnit(attacker, type, location).nationality = nationality;
+			}
 		}
 
 		public static void DestroyCity(City city) {
