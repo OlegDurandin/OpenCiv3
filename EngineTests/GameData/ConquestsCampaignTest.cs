@@ -534,6 +534,20 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		Assert.Equal(culture + 2 * reward, city.GetCulture());
 	}
 
+	// Notes each side's points whenever the engine judges the victories. The
+	// players before the controller still move once the game is decided, and
+	// what they earn then doesn't count.
+	private class Scoreboard : IVictory {
+		public readonly System.Collections.Generic.Dictionary<ID, int> Points = new();
+		public string Header() => "Scoreboard";
+		public VictoryStatus Evaluate(Player player, C7GameData.GameData game) {
+			Points[player.id] = VictoryPoints.OfSide(game, player);
+			return new VictoryStatus { Player = player };
+		}
+		public bool HasVictory(VictoryStatus status) => false;
+		public System.Collections.Generic.IEnumerable<string[]> GenerateStatusRows(VictoryStatus status, System.Collections.Generic.List<VictoryStatus> rivals) => [];
+	}
+
 	[SkippableFact]
 	public async Task PlayToVictory() {
 		var number = Environment.GetEnvironmentVariable("OC3_CAMPAIGN");
@@ -548,6 +562,8 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		var previous = EngineStorage.uiControllerID;
 		bool animations = EngineStorage.animationsEnabled;
 		EngineStorage.InitializeGameDataForTests(game);
+		var scoreboard = new Scoreboard();
+		game.victories.Insert(0, scoreboard);
 		var controller = game.players.First(p => !p.isBarbarians && !p.defeated);
 		foreach (var p in game.players) p.isHuman = false;
 		var path = Environment.GetEnvironmentVariable("OC3_CAMPAIGN_LOG") ?? $"campaign-{number}.tsv";
@@ -636,8 +652,7 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 			Assert.NotEmpty(game.Winners());
 			Assert.True(game.turn <= game.timeOptions.turnLimit);
 			if (game.turn == game.timeOptions.turnLimit && VictoryPoints.On(game)) {
-				int best = game.players.Where(p => !p.defeated && !p.isBarbarians).Max(p => VictoryPoints.OfSide(game, p));
-				Assert.Equal(best, VictoryPoints.OfSide(game, game.winner));
+				Assert.Equal(scoreboard.Points.Values.Max(), scoreboard.Points[game.winner.id]);
 			}
 		} finally {
 			game.scenarioTrace = null;
