@@ -440,6 +440,24 @@ public class CaptureCityTest : IClassFixture<SaveGameFixture>, System.IDisposabl
 		});
 	}
 
+	[Fact]
+	public void WhoeverSeesTheCityFallNoticesItsRuinsAtOnce() {
+		var (_, other) = VictimWithTwoCities();
+		Tile location = other.location;
+		location.unitsOnTile.ToList().ForEach(u => gameData.RemoveUnit(u));
+		gameData.SpawnUnit(attacker, gameData.unitPrototypes.Find(p => p.name == "Warrior"), location);
+		attacker.tileKnowledge.AddTileToKnown(location, recomputeActiveTiles: true);
+		Player stranger = gameData.players.First(p => p != attacker && p != victim && !p.isBarbarians);
+
+		CityInteractions.RazeCity(attacker, other);
+
+		string ruins = gameData.terrainImprovements.Single(i => i.layer == TerrainImprovement.Layer.Ruins).key;
+		Assert.True(location.HasRuins());
+		Assert.True(attacker.tileKnowledge.KnowsAboutOverlay(location, ruins));
+		Assert.True(victim.tileKnowledge.KnowsAboutOverlay(location, ruins));
+		Assert.False(stranger.tileKnowledge.KnowsAboutOverlay(location, ruins));
+	}
+
 	// An AI that holds twice its optimal number of cities, about to take a
 	// city that it has no use for.
 	private City Burden() {

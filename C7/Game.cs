@@ -1760,7 +1760,7 @@ public partial class Game : Node {
 		}
 
 		if (currentAction == C7Action.Escape && interactablePopUpController.Visible) {
-			interactablePopUpController.Visible = false;
+			interactablePopUpController.OnEscape();
 			return;
 		}
 

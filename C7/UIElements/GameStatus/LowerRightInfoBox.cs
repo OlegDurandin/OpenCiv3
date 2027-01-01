@@ -359,7 +359,8 @@ public partial class LowerRightInfoBox : Civ3TextureRect {
 
 	private void OnUnitMoved(ParameterWrapper<MapUnit> wrappedMapUnit) {
 		MapUnit unit = wrappedMapUnit.Value;
-		if (TouchUI.Enabled && unit != game.CurrentlySelectedUnit) return;
+		// The box describes the selected unit, portrait included.
+		if (unit != game.CurrentlySelectedUnit) return;
 		UpdateUnitInfo(unit, unit.location.overlayTerrainType);
 	}
 }

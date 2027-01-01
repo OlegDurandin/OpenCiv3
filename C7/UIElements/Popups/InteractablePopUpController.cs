@@ -318,6 +318,15 @@ public partial class InteractablePopUpController : Control {
 		this.confirm.Theme = GetToolTipTheme();
 	}
 
+	// Hiding the window alone would leave the engine waiting for its answer.
+	// A question without a cancel button stays until one of its answers is chosen.
+	public void OnEscape() {
+		if (this.cancel.Visible)
+			this.OnCancel();
+		else if (buttonGroup == null || buttonGroup.GetButtons().Count < 2)
+			this.OnConfirm();
+	}
+
 	private void OnConfirm() {
 		if (this.lastPressedButton != null)
 			this.lastPressedButton.EmitSignal(BaseButton.SignalName.Pressed);

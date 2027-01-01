@@ -522,7 +522,7 @@ public partial class Game {
 			"Terrible news, {3}!\n" +
 			"The evil {0} have stolen [i]{1} gold[/i] from {2} and burned it to the ground!\n" +
 			"They should pay dearly for this atrocity!",
-			TrAdjective(attacker.civilization), msg.goldTaken, msg.city.name, RulerTitleOf(controller));
+			AdjectiveInSentence(attacker.civilization), msg.goldTaken, msg.city.name, RulerTitleOf(controller));
 
 		var losingMood = Mood.Angry;
 
@@ -552,7 +552,7 @@ public partial class Game {
 					TrFormat("Terrible news, {3}!\n" +
 						"The evil {0} have captured {1} and stole [i]{2} gold[/i] from its vaults!\n" +
 						"They should pay dearly for this atrocity!",
-						TrAdjective(attacker.civilization), msg.city.name, msg.goldTaken, RulerTitleOf(controller)),
+						AdjectiveInSentence(attacker.civilization), msg.city.name, msg.goldTaken, RulerTitleOf(controller)),
 					Advisor.Military,
 					Mood.Angry,
 					350
@@ -561,6 +561,7 @@ public partial class Game {
 			return;
 		}
 
+		// Our unit stands in the city, so it has to be settled: no cancel button.
 		var options = new List<ButtonAction>() {
 			new ButtonAction() {
 				message = Tr("Great! Install a new governor."),
@@ -584,7 +585,7 @@ public partial class Game {
 				Advisor.Military,
 				Mood.Happy,
 				hSize: 400
-			)
+			) { hasCancel = false }
 		));
 	}
 
@@ -637,18 +638,24 @@ public partial class Game {
 			text += " " + TrFormat("Wonders in the city: {0}.", string.Join(", ", msg.wonders.Select(w => TrName(w))));
 		}
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
-			new ConfirmPopUp(
+			new OptionsPopUp(
 				controller.id,
 				Tr("Military Advisor"),
 				text,
+				[
+					new ButtonAction {
+						message = Tr("Excellent! Appoint a new mayor."),
+						action = () => new MsgCityWantsToJoinAnswer(true).send(),
+						pressed = true
+					},
+					new ButtonAction {
+						message = TrFormat("We don't need {0}.", msg.cityName),
+						action = () => new MsgCityWantsToJoinAnswer(false).send()
+					}
+				],
 				Advisor.Military,
-				Mood.Happy,
-				Tr("Excellent! Appoint a new mayor."),
-				TrFormat("We don't need {0}.", msg.cityName),
-				yesAction: () => new MsgCityWantsToJoinAnswer(true).send(),
-				noAction: () => new MsgCityWantsToJoinAnswer(false).send(),
-				hasCancel: false
-			)
+				Mood.Happy
+			) { hasCancel = false }
 		));
 	}
 
@@ -840,6 +847,14 @@ public partial class Game {
 		));
 	}
 
+	// A Russian game file capitalizes the adjective, which Russian doesn't do
+	// in the middle of a sentence.
+	private static string AdjectiveInSentence(Civilization civ) {
+		string adjective = TrPeople(civ);
+		return string.IsNullOrEmpty(adjective) || !TranslationServer.GetLocale().StartsWith("ru")
+			? adjective : char.ToLower(adjective[0]) + adjective[1..];
+	}
+
 	private void EmitWarDeclarationNotificationSignal(MsgWarDeclarationNotification msg) {
 		EmitSignal(SignalName.InteractivePopUp, new ParameterWrapper<InteractablePopUp>(
 			new InformationPopup(
@@ -872,7 +887,7 @@ public partial class Game {
 
 			var currentTurn = data.turn;
 
-			message = TrFormat("{1}, this will cause war with the {0} people.\nAre you sure?", TrAdjective(opponent.civilization), RulerTitleOf(aggressor));
+			message = TrFormat("{1}, this will cause war with the {0} people.\nAre you sure?", AdjectiveInSentence(opponent.civilization), RulerTitleOf(aggressor));
 
 			yesAction = () => {
 				aggressor.DeclareWarOn(opponent, currentTurn);

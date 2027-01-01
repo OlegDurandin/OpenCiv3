@@ -9,6 +9,11 @@ public partial class TemporaryPopup : Label {
 	private Tile initialLocation;
 	private MapView mapView;
 
+	// Longer messages break into lines of this width, and stay up for longer.
+	private const float MaxWidth = 420;
+	private const float CharactersPerSecond = 20;
+	private const float MinSeconds = 2, MaxSeconds = 7;
+
 	// Static popup queue, shared among all instances
 	private static readonly Dictionary<Tile, Queue<TemporaryPopup>> TempPopupQueue = new();
 
@@ -21,10 +26,16 @@ public partial class TemporaryPopup : Label {
 			posInQueue = queue.ToList().IndexOf(this);
 		}
 
-		var popupMargin = 50 * mapView.cameraZoom;
+		var popupMargin = Mathf.Max(50 * mapView.cameraZoom, this.Size.Y + 4);
 		Vector2 offset = new(-(this.Size.X / 2), -(32 * mapView.cameraZoom) - this.Size.Y -(posInQueue * popupMargin));
 		Vector2 screenLocation = mapView.screenLocationOfTileAbsolute(initialLocation);
-		this.SetPosition(screenLocation + offset);
+		Vector2 position = screenLocation + offset;
+		// Keep the whole text on the screen while its square is.
+		Vector2 screen = GetViewportRect().Size;
+		if (new Rect2(Vector2.Zero, screen).HasPoint(screenLocation)) {
+			position = position.Clamp(Vector2.Zero, (screen - this.Size).Max(Vector2.Zero));
+		}
+		this.SetPosition(position);
 	}
 
 	public TemporaryPopup(MapView mapView, Tile initialLocation, string text, float durationInSec) {
@@ -37,6 +48,15 @@ public partial class TemporaryPopup : Label {
 		AddThemeStyleboxOverride("normal", TemporaryPopupStyleBox());
 		AddThemeColorOverride("font_color", Colors.White);
 		AddThemeFontSizeOverride("font_size", 12);
+	}
+
+	public override void _Ready() {
+		float width = GetThemeFont("font").GetMultilineStringSize(Text, fontSize: GetThemeFontSize("font_size")).X;
+		if (width > MaxWidth) {
+			AutowrapMode = TextServer.AutowrapMode.WordSmart;
+			HorizontalAlignment = HorizontalAlignment.Center;
+			CustomMinimumSize = new(MaxWidth, 0);
+		}
 	}
 
 	public static StyleBoxFlat TemporaryPopupStyleBox() {
@@ -73,7 +93,7 @@ public partial class TemporaryPopup : Label {
 
 	public static void Show(MapView mapView, Node parent, string msg, Tile rootPosition) {
 		if (parent is Game game) game.Atlas?.Record(C7Engine.EngineStorage.gameData.turn, msg, rootPosition);
-		TemporaryPopup popup = new(mapView, rootPosition, msg, 2);
+		TemporaryPopup popup = new(mapView, rootPosition, msg, Mathf.Clamp(msg.Length / CharactersPerSecond, MinSeconds, MaxSeconds));
 		parent.AddChild(popup);
 
 		if (TempPopupQueue.TryGetValue(rootPosition, out Queue<TemporaryPopup> queue)) {

@@ -402,6 +402,14 @@ namespace C7Engine {
 
 			tile.cityAtTile = null;
 
+			// The ruins come after the borders and sight were updated. Whoever
+			// sees the square notices them, and so does the city's own people.
+			foreach (Player witness in gameData.players) {
+				if (witness == owner || witness.tileKnowledge.isActiveTile(tile)) {
+					witness.tileKnowledge.TileSeen(tile);
+				}
+			}
+
 			// Now that the city has been destroyed and tile owners updated,
 			// invalidate the trade network in case removing this city cut off
 			// resource access.
