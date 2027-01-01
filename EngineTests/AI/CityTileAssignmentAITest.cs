@@ -60,7 +60,8 @@ public class CityTileAssignmentAITest : MapBase {
 		// Isolate the tile penalty from the separate loss of public order.
 		game.gameDifficulty.NumberOfCitizensBornContent = 4;
 		var original = city.owner.government;
-		var transition = new Government { transitionType = true, hasTilePenalty = true };
+		var transition = new Government { transitionType = true, hasTilePenalty = true,
+			corruptionType = Government.CorruptionType.Catastrophic };
 		city.foodStored = food;
 		tiles[0].overlayTerrainType.baseFoodProduction = 3;
 		tiles[1].overlayTerrainType.baseFoodProduction = 3;
@@ -87,11 +88,13 @@ public class CityTileAssignmentAITest : MapBase {
 		game.gameDifficulty.NumberOfCitizensBornContent = content;
 		var player = city.owner;
 		player.isHuman = false;
+		city.capital = true; // without one there is nothing to lose
 		player.luxuryRate = 2;
 		player.scienceRate = 5;
 		player.taxRate = 3;
 		var original = player.government;
-		var transition = new Government { transitionType = true, scienceRateCap = 0, hasTilePenalty = true };
+		var transition = new Government { transitionType = true, scienceRateCap = 0, hasTilePenalty = true,
+			corruptionType = Government.CorruptionType.Catastrophic };
 		city.foodStored = stored;
 		for (int i = 0; i < 3; i++) {
 			tiles[i].overlayTerrainType.baseFoodProduction = i == 0 ? 3 : 1;
@@ -115,6 +118,7 @@ public class CityTileAssignmentAITest : MapBase {
 	public void TransitionCanRequireMoreThanOneEntertainer(int stores, bool wait) {
 		var (game, city, tiles) = MakeCity();
 		var owner = city.owner;
+		city.capital = true; // without one there is nothing to lose
 		owner.luxuryRate = 5;
 		owner.scienceRate = 3;
 		owner.taxRate = 2;
@@ -127,7 +131,8 @@ public class CityTileAssignmentAITest : MapBase {
 		}
 		Assert.Equal(City.Mood.Happy, city.RecalculateCitizenMoods(game));
 		var jobs = city.residents.Select(r => (r.citizenType, r.tileWorked, r.mood)).ToList();
-		var anarchy = new Government { transitionType = true, hasTilePenalty = true, scienceRateCap = 0 };
+		var anarchy = new Government { transitionType = true, hasTilePenalty = true, scienceRateCap = 0,
+			corruptionType = Government.CorruptionType.Catastrophic };
 		// Losing two fields leaves two farmers and the city centre feeding four.
 		Assert.Equal(wait, DomesticAI.NeedsFoodBeforeRevolution(city, anarchy, 3, game));
 		Assert.Equal(jobs, city.residents.Select(r => (r.citizenType, r.tileWorked, r.mood)));

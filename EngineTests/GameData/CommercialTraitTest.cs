@@ -120,8 +120,8 @@ public class CommercialTraitTest : IClassFixture<SaveGameFixture> {
 		gameData.map.optimalNumberOfCities = ocn;
 		Tile tile = gameData.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.unitsOnTile.Any());
 		City capital = CityInteractions.BuildCity(tile, player, "Capital");
-		// The capital itself loses nothing. Without a palace the first city
-		// stands in as the center, and pays for its rank.
+		// The capital itself loses nothing. Keep it as the center that was
+		// already found, but let it pay for its rank.
 		capital.capital = false;
 		foreach (var building in gameData.Buildings.Where(b => b.reducesCorruption).Take(improvements)) {
 			capital.AddBuilding(building);

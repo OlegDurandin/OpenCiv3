@@ -86,11 +86,11 @@ public class CityPollutionTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Fact]
-	public void ACelebratingCityPollutesLess() {
+	public void ACelebratingCityPollutesAsMuchAsAnyOther() {
 		City city = CityOfSize(16);
 		city.celebratingWeLoveTheKingDay = true;
 
-		Assert.Equal(2, CityPollution.Points(city, gameData.rules));
+		Assert.Equal(4, CityPollution.Points(city, gameData.rules));
 	}
 
 	[Fact]

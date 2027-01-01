@@ -729,13 +729,13 @@ namespace C7GameData {
 			CorruptableValue result = ApplyCorruption(yield, losses.Waste, losses);
 
 			// Using our value of waste, figure out how much useful
-			// production we have to work with. Special case anarchy, where no
-			// useful production is available. We do this here rather than
-			// setting corruption to 100% because CorruptableValue would give us
-			// one useful commerce in that situation.
+			// production we have to work with. Special case the catastrophic
+			// corruption of anarchy, where no useful production is available.
+			// We do this here rather than setting corruption to 100% because
+			// CorruptableValue would give us one useful shield.
 			//
 			// The same is true for civil disorder.
-			if (owner.government.transitionType || isInCivilDisorder) {
+			if (LosesAllOutput(owner.government) || isInCivilDisorder) {
 				result.useful = 0;
 				result.corrupt = yield;
 			} else {
@@ -754,10 +754,16 @@ namespace C7GameData {
 
 		// "For each point set here, this citizen makes 1 corrupted commerce
 		// and 1 corrupted shield become uncorrupted" (editor help on the
-		// Corruption Bonus): the policemen.
+		// Corruption Bonus): the policemen. Those who resist do no work.
 		public int PoliceReduction() {
-			return residents.Sum(r => r.citizenType?.Corruption ?? 0);
+			return residents.Sum(r => r.isResisting ? 0 : r.citizenType?.Corruption ?? 0);
 		}
+
+		// Catastrophic corruption takes everything, even in the capital, and
+		// police recover none of it. An empire without a capital loses nothing
+		// under any government (Conquests, 0x4b1220).
+		private bool LosesAllOutput(Government government) =>
+			government.corruptionType == Government.CorruptionType.Catastrophic && owner.cities.Any(c => c.IsCapital());
 
 		private CorruptableValue ApplyCorruption(int value, CorruptionFactor rate, CorruptionRates losses) =>
 			CorruptableValue.After(value, rate.Loss(value), losses.Percent, PoliceReduction(), losses.CapTenths);
@@ -866,7 +872,7 @@ namespace C7GameData {
 		// The raw API stays script-free so a project can query its own baseline.
 		private CommerceBudget CurrentCommerceBudget(bool respectCivilDisorder) {
 			var budget = CommerceAtRates(owner.government, respectCivilDisorder, null, null);
-			if (owner.government.transitionType || (respectCivilDisorder && isInCivilDisorder)
+			if (LosesAllOutput(owner.government) || (respectCivilDisorder && isInCivilDisorder)
 					|| itemBeingProduced is not Inflow project
 					|| !project.TryGetInflowYieldFunc(InflowYield.corruption, out var relief))
 				return budget;
@@ -881,10 +887,10 @@ namespace C7GameData {
 		private CommerceBudget CommerceAtRates(Government government, bool respectCivilDisorder, Building additional, CorruptionRates? projected) {
 			int uncorruptedCommerce = TileCommerce(government);
 			// Using our value of corruption, figure out how much useful
-			// commerce we have to work with. Special case anarchy, where no
-			// useful commerce is available. We do this here rather than setting
-			// corruption to 100% because CorruptableValue would give us one
-			// useful commerce in that situation.
+			// commerce we have to work with. Special case the catastrophic
+			// corruption of anarchy, where no useful commerce is available.
+			// We do this here rather than setting corruption to 100% because
+			// CorruptableValue would give us one useful commerce.
 			//
 			// The same is true in civil disorder, but we allow ignoring civil
 			// disorder for the purpose of calculating whether a city would be
@@ -892,7 +898,7 @@ namespace C7GameData {
 			// civil disorder.
 			var losses = projected ?? CurrentLosses;
 			CorruptableValue commerce = ApplyCorruption(uncorruptedCommerce, losses.Commerce, losses);
-			if (government.transitionType || (isInCivilDisorder && respectCivilDisorder)) {
+			if (LosesAllOutput(government) || (isInCivilDisorder && respectCivilDisorder)) {
 				commerce.useful = 0;
 				commerce.corrupt = uncorruptedCommerce;
 			}
@@ -1334,7 +1340,10 @@ namespace C7GameData {
 			// are the same in every city: "corruption for the Palace city
 			// itself is always 0, and this applies even in Communism" (T-hawk
 			// in the thread cited above).
-			if (government.corruptionType == Government.CorruptionType.Off || IsCapital())
+			// Without a capital there is nothing to measure from, and Conquests
+			// takes no losses at all, even with a Forbidden Palace (0x4b1220).
+			centers ??= owner.citiesWithCorruptionWonders;
+			if (government.corruptionType == Government.CorruptionType.Off || IsCapital() || centers.Count == 0)
 				return new(default, default, 10, 100);
 
 			List<CityBuilding> buildings = GetBuildings(government, additional, preview);
@@ -1346,7 +1355,7 @@ namespace C7GameData {
 				? owner.cities.Count / 2 : Math.Max(0, rankIndex);
 
 			int maximum = Math.Max(2, (location.map.numTilesWide + location.map.numTilesTall) / 4);
-			int distance = CorruptionDistance(gameData, government, centers ?? owner.citiesWithCorruptionWonders, maximum);
+			int distance = CorruptionDistance(gameData, government, centers, maximum);
 			int reductions = improvements + 7 * wonders;
 			for (int i = 0; i < reductions && distance > 1; i++)
 				distance = (distance + 1) / 2;
@@ -1361,22 +1370,23 @@ namespace C7GameData {
 			return new(commerce, waste, cap, Math.Max(0, owner.PersonalDifficulty(gameData).CorruptionPercentage));
 		}
 
-		// At least half the population must be happy, with no unhappy
-		// residents, resistance or food deficit. Specialists count toward
-		// population but their cached laborer mood is not a happy face.
-		// https://forums.civfanatics.com/threads/frequently-asked-questions-civ3-play-the-world-conquests.170282/
+		// Conquests (0x4be4d0) wants more happy citizens than content ones,
+		// with no unhappy citizens, resistance or food deficit. Specialists
+		// have a mood of their own: they count toward the minimum size, but
+		// neither as happy nor as content, whatever mood we still cache.
 		public bool QualifiesForWeLoveTheKingDay() {
 			if (isInCivilDisorder || residents.Count == 0 || residents.Count < owner.rules.MinimumPopulationForWeLoveTheKing)
 				return false;
 
-			int happy = 0;
+			int happy = 0, content = 0;
 			foreach (CityResident resident in residents) {
 				if (resident.isResisting) return false;
 				if (!resident.IsLaborer) continue;
 				if (resident.mood == CityResident.Mood.Unhappy) return false;
 				if (resident.mood == CityResident.Mood.Happy) ++happy;
+				else ++content;
 			}
-			return 2 * happy >= residents.Count && FoodGrowthPerTurn() >= 0;
+			return happy > content && FoodGrowthPerTurn() >= 0;
 		}
 
 		// Does the per turn culture updating for the city and returns whether

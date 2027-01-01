@@ -96,6 +96,26 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		Assert.Equal(unwalled + 1, Defense(), 6);
 	}
 
+	// The editor leaves the Celts of Fall of Rome and the Spanish of Age of
+	// Discovery without a palace. Conquests puts it in their first city.
+	[SkippableTheory]
+	[InlineData("2", null)]
+	[InlineData("3", "Dalraida")]
+	[InlineData("4", null)]
+	[InlineData("6", "Salamanca")]
+	[InlineData("8", null)]
+	[InlineData("9", null)]
+	[InlineData("Intro2", "Tenochtitlan")]
+	public void EveryScenarioNationWithCitiesStartsWithOneCapital(string number, string without) {
+		var game = Scenario(number);
+		foreach (var player in game.players.Where(p => p.cities.Count > 0 && !p.isBarbarians)) {
+			var capital = Assert.Single(player.cities, c => c.IsCapital());
+			Assert.Single(capital.constructed_buildings, b => b.building.isCenterOfEmpire);
+		}
+		if (without != null)
+			Assert.True(game.cities.Single(c => c.name == without).IsCapital());
+	}
+
 	private static byte[] Save(C7GameData.GameData game) =>
 		System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(SaveGame.FromGameData(game), IosSaveJson.Options);
 

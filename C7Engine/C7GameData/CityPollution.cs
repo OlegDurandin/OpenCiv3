@@ -23,8 +23,10 @@ namespace C7GameData;
 //   polluted (manual p.88: the triangles are that chance; players: 1% each).
 // - The pollution of all cities warms the world, see GlobalWarming.
 //
-// Ours: a city celebrating We Love the King Day pollutes half as much (the
-// Civilopedia only says less), and only land squares are polluted.
+// A city celebrating We Love the King Day pollutes as much as any other: the
+// Civilopedia promises less, but Conquests never looks (0x4b1ca0).
+//
+// Ours: only land squares are polluted.
 public static class CityPollution {
 	public const int PercentPerPoint = 1;
 
@@ -49,12 +51,11 @@ public static class CityPollution {
 	// The city's pollution triangles if it had these buildings.
 	public static int Points(City city, Rules rules, IEnumerable<Building> buildings) {
 		List<Building> list = buildings.ToList();
-		int points = PopulationPoints(city, rules, list) + BuildingPoints(list);
-		return city.celebratingWeLoveTheKingDay ? points / 2 : points;
+		return PopulationPoints(city, rules, list) + BuildingPoints(list);
 	}
 
 	// Compare the actual inventories, including displaced power plants,
-	// recycling, population limits and the current celebration.
+	// recycling and population limits.
 	internal static int PointsSavedBy(City city, Building project) =>
 		Points(city, city.owner.rules) - Points(city, city.owner.rules, city.ActiveBuildings(additional: project));
 

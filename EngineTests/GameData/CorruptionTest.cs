@@ -188,6 +188,68 @@ public class CorruptionTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal((0, 0, 0), host.ExtraOutputElsewhere(wonder));
 	}
 
+	// Conquests (0x4b1220) takes no losses at all without a capital, whatever
+	// the government, and even with a Forbidden Palace.
+	[Theory]
+	[InlineData(Government.CorruptionType.Rampant)]
+	[InlineData(Government.CorruptionType.Communal)]
+	[InlineData(Government.CorruptionType.Catastrophic)]
+	public void AnEmpireWithoutACapitalLosesNothing(Government.CorruptionType type) {
+		var capital = Found("Capital", 0);
+		var town = Found("Outpost", 9);
+		var center = Found("Second palace", 12);
+		center.AddBuilding(gameData.Buildings.Single(b => b.name == "Forbidden Palace"));
+		Rule(type);
+		gameData.gameDifficulty.CorruptionPercentage = 100;
+		human.DoCorruptionCalculations(gameData);
+		town.rankIndex = 100;
+		town.CalculateCorruption(gameData);
+		Assert.True(town.CurrentProductionYield().corrupt > 0);
+
+		capital.capital = false;
+		human.DoCorruptionCalculations(gameData);
+		Assert.Empty(human.citiesWithCorruptionWonders);
+		Assert.All(human.cities, c => {
+			Assert.Equal(0, c.CurrentProductionYield().corrupt);
+			Assert.Equal(0, c.CurrentCommerceYieldRaw().corrupted);
+		});
+	}
+
+	// It is the corruption of the government that takes everything, not its
+	// being a transition. Neither the capital nor the police are spared.
+	[Fact]
+	public void CatastrophicCorruptionTakesEverythingEvenFromTheCapitalAndThePolice() {
+		var capital = Found("Capital", 0);
+		var town = Found("Outpost", 9);
+		human.government = new Government { name = "Collapse", corruptionType = Government.CorruptionType.Catastrophic };
+		foreach (var city in new[] { capital, town }) {
+			city.residents.Add(new CityResident { city = city, nationality = human.civilization, tileWorked = Tile.NONE,
+				citizenType = new CitizenType { Corruption = 5 } });
+		}
+		human.DoCorruptionCalculations(gameData);
+		Assert.All(human.cities, c => {
+			Assert.Equal(0, c.CurrentProductionYield().useful);
+			Assert.True(c.CurrentProductionYield().corrupt > 0);
+			Assert.Equal(0, c.CurrentCommerceYieldRaw().taxes);
+		});
+
+		human.government = new Government { name = "Regency", transitionType = true, corruptionType = Government.CorruptionType.Nuisance };
+		human.DoCorruptionCalculations(gameData);
+		Assert.True(capital.CurrentProductionYield().useful > 0);
+	}
+
+	[Fact]
+	public void PoliceWhoResistRecoverNothing() {
+		Found("Capital", 0);
+		var town = Found("Outpost", 9);
+		var police = new CityResident { city = town, nationality = human.civilization, tileWorked = Tile.NONE,
+			citizenType = gameData.citizenTypes.First(t => t.Corruption > 0) };
+		town.residents.Add(police);
+		Assert.Equal(police.citizenType.Corruption, town.PoliceReduction());
+		police.isResisting = true;
+		Assert.Equal(0, town.PoliceReduction());
+	}
+
 	[Fact]
 	public void CelebrationImmediatelyChangesWasteButNotCommerce() {
 		Found("Capital", 0);

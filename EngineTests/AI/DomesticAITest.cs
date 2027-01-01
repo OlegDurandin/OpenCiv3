@@ -742,8 +742,18 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		ai.scienceRate = ai.luxuryRate = 0;
 		game.map.optimalNumberOfCities = 10;
 		game.gameDifficulty.PercentageOfOptimalCities = 100;
+		// Enough output for the savings to add up to whole units.
+		foreach (var terrain in game.terrainTypes) {
+			terrain.baseCommerceProduction = 6;
+			terrain.baseShieldProduction = 6;
+		}
+		// A capital loses nothing, nor does anyone without one.
+		Tile site = game.map.tiles.First(t => t.IsLand() && t.IsAllowCities() && !t.HasCity() && !t.unitsOnTile.Any()
+			&& t.DistanceTo(capital.location) >= 4);
+		CityInteractions.BuildCity(site, ai, "Seat").capital = true;
+		capital.capital = false;
+		ai.DoCorruptionCalculations(game);
 		capital.rankIndex = 10;
-		capital.capital = false; // a capital loses nothing
 		capital.CalculateCorruption(game);
 		var before = capital.CurrentCommerceYieldRaw();
 		int shields = capital.CurrentProductionYield().useful;

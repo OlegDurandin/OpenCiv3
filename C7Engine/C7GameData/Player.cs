@@ -1310,19 +1310,14 @@ namespace C7GameData {
 			}
 		}
 
+		// The cities that distance is measured from. Scenarios can start without
+		// a palace: then there are none, and no city loses anything.
 		internal IEnumerable<City> CorruptionCenters(Government government) {
-			bool foundCapital = false;
-			foreach (City c in cities) {
-				if (c.IsCapital()) {
-					foundCapital = true;
-					yield return c;
-				} else if (c.constructed_buildings.Any(cb => cb.building.IsActiveCorruptionWonder(this, government))) {
-					yield return c;
-				}
+			if (!cities.Any(c => c.IsCapital())) {
+				return [];
 			}
-			// Scenarios can start without a palace.
-			if (!foundCapital && cities.Count > 0)
-				yield return cities[0];
+			return cities.Where(c => c.IsCapital()
+				|| c.constructed_buildings.Any(cb => cb.building.IsActiveCorruptionWonder(this, government)));
 		}
 
 		public void DoCorruptionCalculations(GameData gameData) {

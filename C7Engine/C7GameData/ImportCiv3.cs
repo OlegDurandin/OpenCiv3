@@ -1666,9 +1666,9 @@ namespace C7GameData {
 		// starting location or any unit of its, in that order.
 		private (int, int)? KingsHome(int civ) {
 			if (biq.City != null) {
-				QueryCiv3.Biq.CITY[] own = biq.City.Where(c => c.OwnerType > 1 && c.Owner == civ).ToArray();
-				foreach (QueryCiv3.Biq.CITY city in own.OrderByDescending(c => c.HasPalace)) {
-					return (city.X, city.Y);
+				int capital = CapitalOf(biq.City, civ);
+				if (capital >= 0) {
+					return (biq.City[capital].X, biq.City[capital].Y);
 				}
 			}
 			if (biq.Sloc != null) {
@@ -1894,7 +1894,40 @@ namespace C7GameData {
 
 				save.Cities.Add(saveCity);
 			}
+
+			// Conquests gives a palace to the first city it creates for each
+			// civilization (0x4ae5bb). It stays there when the scenario puts
+			// none elsewhere: the Celts of Fall of Rome, the Spanish of Age of
+			// Discovery.
+			string palace = save.Buildings.Find(b => b.flags.Contains(SaveBuilding.Flag.IsCenterOfEmpire))?.name;
+			int firstCity = save.Cities.Count - theBiq.City.Length;
+			foreach (int civ in theBiq.City.Where(c => c.OwnerType > 1).Select(c => c.Owner).Distinct()) {
+				SaveCity capital = save.Cities[firstCity + CapitalOf(theBiq.City, civ)];
+				if (capital.capital) {
+					continue;
+				}
+				capital.capital = true;
+				if (palace != null && !capital.buildings.Any(b => b.building == palace)) {
+					capital.buildings.Add(new SaveCityBuilding {
+						building = palace,
+						builtByPlayer = capital.owner,
+						year = save.TimeOptions.GetRawNumber(0),
+					});
+				}
+			}
 		}
+
+		// The index of the civilization's capital among a scenario's cities, or
+		// -1 if it has none. Without a palace it is the first city created:
+		// those with a name of their own come before the ones named
+		// automatically (0x5d2520).
+		internal static int CapitalOf(CITY[] cities, int civ) =>
+			Enumerable.Range(0, cities.Length)
+				.Where(i => cities[i].OwnerType > 1 && cities[i].Owner == civ)
+				.OrderBy(i => cities[i].HasPalace == 0)
+				.ThenBy(i => cities[i].UseAutoName != 0)
+				.ThenBy(i => i)
+				.FirstOrDefault(-1);
 
 		private static IEnumerable<UnitAction> GetUnitActions(PRTO prto) {
 			if (prto.BuildCity) yield return UnitAction.BuildCity;

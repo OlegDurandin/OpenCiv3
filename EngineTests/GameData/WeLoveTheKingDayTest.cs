@@ -8,9 +8,9 @@ using Xunit;
 
 namespace EngineTests.GameData;
 
-// Civilopedia: a city celebrates We Love the King Day when it is not starving,
-// has no unhappy citizens, has at least half the population happy and is at
-// least the minimum size (6 in Civ3). While celebrating, a city wastes fewer
+// Conquests (0x4be4d0): a city celebrates We Love the King Day when it is not
+// starving, has no unhappy or resisting citizens, has more happy citizens than
+// content ones and is at least the minimum size (6 in Civ3). While celebrating, a city wastes fewer
 // shields (CivFanatics "Everything about corruption: C3C edition").
 public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
 	private readonly C7GameData.GameData gameData;
@@ -81,18 +81,25 @@ public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
 	}
 
 	[Theory]
-	[InlineData(3, 3, true)]
+	[InlineData(3, 3, false)]
 	[InlineData(3, 4, false)]
 	[InlineData(4, 3, true)]
-	public void AtLeastHalfOfAllResidentsMustBeHappy(int happy, int content, bool expected) {
+	public void MoreCitizensMustBeHappyThanContent(int happy, int content, bool expected) {
 		City city = CityWithMoods(Moods(happy, content, unhappy: 0));
 		Assert.True(city.FoodGrowthPerTurn() >= 0);
 		Assert.Equal(expected, city.QualifiesForWeLoveTheKingDay());
 	}
 
-	[Fact]
-	public void SpecialistsCountTowardPopulationButCannotSupplyHappyFaces() {
-		City city = CityWithMoods(Moods(happy: 6, content: 0, unhappy: 0));
+	// Whatever mood they had as laborers, specialists count only toward the
+	// size of the city.
+	[Theory]
+	[InlineData(CityResident.Mood.Happy, 1, 1, false)]
+	[InlineData(CityResident.Mood.Content, 1, 1, false)]
+	[InlineData(CityResident.Mood.Happy, 2, 0, true)]
+	[InlineData(CityResident.Mood.Content, 2, 0, true)]
+	[InlineData(CityResident.Mood.Unhappy, 2, 0, true)]
+	public void SpecialistsAreNeitherHappyNorContent(CityResident.Mood before, int happy, int content, bool expected) {
+		City city = CityWithMoods(Enumerable.Repeat(before, 4).Concat(Moods(happy, content, unhappy: 0)).ToArray());
 		foreach (var resident in city.residents.Take(4)) {
 			resident.tileWorked.personWorkingTile = null;
 			resident.tileWorked = Tile.NONE;
@@ -100,7 +107,7 @@ public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
 		}
 		city.residents.Last().tileWorked.overlayTerrainType.baseFoodProduction = 12;
 		Assert.True(city.FoodGrowthPerTurn() >= 0);
-		Assert.False(city.QualifiesForWeLoveTheKingDay());
+		Assert.Equal(expected, city.QualifiesForWeLoveTheKingDay());
 	}
 
 	[Fact]
