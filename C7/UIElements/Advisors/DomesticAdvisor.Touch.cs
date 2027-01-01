@@ -155,7 +155,7 @@ public partial class DomesticAdvisor {
 
 		var commerce = city.CurrentCommerceYield();
 		int[] amounts = [commerce.taxes + commerce.wealth, commerce.beakers, commerce.happiness, commerce.corrupted, city.MaintenanceCosts()];
-		int size = city.residents.Count, food = city.FoodGrowthPerTurn();
+		int size = city.residents.Count, food = city.FoodSurplus();
 		var shields = city.CurrentProductionYield();
 		string output = shields.corrupt > 0 ? $"{shields.useful} (−{shields.corrupt})" : shields.useful.ToString();
 		string mood = TrFormat("Happy {0} · Unhappy {1}", state.Happy, state.Unhappy);

@@ -563,7 +563,8 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.True(gains.shields > 0);
 		foreach (var city in others) city.isInCivilDisorder = true;
 		Assert.Equal(local, host.ExtraOutput(palace));
-		Assert.Equal((0, 0, 0), host.ExtraOutputElsewhere(palace));
+		// Disorder stops production, but the commerce saved still counts.
+		Assert.Equal((gains.taxes, gains.science, 0), host.ExtraOutputElsewhere(palace));
 		Assert.True(normal > ChooseProducible.Score(host, ai, palace));
 		Assert.Same(capital, Assert.Single(ai.citiesWithCorruptionWonders));
 	}

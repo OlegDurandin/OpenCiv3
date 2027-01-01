@@ -161,7 +161,7 @@ public class WarWearinessTest {
 		var anarchy = new Government { name = "Anarchy", transitionType = true };
 		gameData.governments.Add(anarchy);
 		OurRelationship.warWearinessPoints = 90;
-		Assert.False(WarWeariness.WouldRevolt(us, us.government));
+		Assert.False(WarWeariness.WouldRevolt(us, us.government, gameData));
 		OurRelationship.warWearinessPoints = 92;
 		WarWeariness.AccumulateTurn(us, gameData);
 		Assert.Same(anarchy, us.government);
@@ -171,5 +171,30 @@ public class WarWearinessTest {
 		++gameData.turn;
 		WarWeariness.AccumulateTurn(us, gameData);
 		Assert.Equal(end, us.inAnarchyUntilTurn);
+	}
+
+	// Conquests averages the wars over everyone we know (0x500850).
+	[Theory]
+	[InlineData(91, 0, 0, true)]
+	[InlineData(181, 1, 0, false)]
+	[InlineData(182, 1, 0, true)]
+	[InlineData(181, 0, 1, true)]
+	public void AGovernmentFallsToTheAverageWearinessOverEveryoneWeKnow(int points, int friends, int dead, bool falls) {
+		us.government.warWeariness = 2;
+		DeclareWar(us, them);
+		OurRelationship.warWearinessPoints = points;
+		for (int i = 0; i < friends + dead; i++) {
+			Player other = MakePlayer("other", 3 + i, warWeariness: 0);
+			gameData.players.Add(other);
+			us.EnsureRelationshipExists(other);
+			// Old grudges don't count in peace.
+			us.playerRelationships[other.id].warWearinessPoints = 500;
+			other.defeated = i >= friends;
+		}
+		// Someone we never met.
+		gameData.players.Add(MakePlayer("stranger", 9, warWeariness: 0));
+		Assert.Equal(falls, WarWeariness.WouldRevolt(us, us.government, gameData));
+		us.government.warWeariness = 1;
+		Assert.False(WarWeariness.WouldRevolt(us, us.government, gameData));
 	}
 }

@@ -102,45 +102,113 @@ public class WorldEventsTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(iron, tile.Resource);
 	}
 
+	// Hands out the given rolls in order, then only zeros.
+	private class Rolls(params int[] rolls) : Random {
+		public int Used { get; private set; }
+		public override int Next(int maxValue) => Used < rolls.Length ? Math.Min(rolls[Used++], maxValue - 1) : 0;
+	}
+
+	private int KindOf(string name) => gameData.Buildings.FindIndex(b => b.name == name);
+
+	private City RiotingCity(int size, params string[] buildings) {
+		NewCity(); // the capital
+		City city = NewCity(5, size);
+		foreach (string name in buildings) city.AddBuilding(BuildingNamed(name));
+		city.turnsInCivilDisorder = 2;
+		return city;
+	}
+
+	// Conquests, 0x4be080.
 	[Fact]
 	public void RiotersDestroyABuildingOnlyInProlongedDisorder() {
-		City city = NewCity();
-		city.constructed_buildings.Clear();
-		city.AddBuilding(BuildingNamed("Palace"));
-		city.AddBuilding(BuildingNamed("Temple"));
-		city.SetStoredShields(0);
+		City city = RiotingCity(7, "Temple", "Library");
+		city.SetStoredShields(7);
+		int library = KindOf("Library");
 
 		city.turnsInCivilDisorder = 1;
-		Riots.DoTurn(gameData, new FixedRandom(0));
+		Riots.DoTurn(gameData, new Rolls(0, library));
 		Assert.Equal(2, city.constructed_buildings.Count);
 
 		city.turnsInCivilDisorder = 2;
-		Riots.DoTurn(gameData, new FixedRandom(20)); // the chance is 20%
+		Riots.DoTurn(gameData, new Rolls(20, library)); // the chance is 20%
 		Assert.Equal(2, city.constructed_buildings.Count);
 
-		Riots.DoTurn(gameData, new FixedRandom(19));
-		Assert.Equal("Palace", Assert.Single(city.constructed_buildings).building.name);
-		Assert.Contains(Popups(), m => m.Contains("Temple"));
+		Riots.DoTurn(gameData, new Rolls(19, library));
+		Assert.Equal("Temple", Assert.Single(city.constructed_buildings).building.name);
+		Assert.Contains(Popups(), m => m.Contains("Library"));
+		Assert.Equal(7, city.shieldsStored);
+	}
 
-		// With nothing else left, the project suffers.
-		city.SetStoredShields(7);
-		Riots.DoTurn(gameData, new FixedRandom(0));
-		Assert.Equal(0, city.shieldsStored);
+	[Theory]
+	[InlineData(6, 39, true)]
+	[InlineData(6, 40, false)]
+	[InlineData(7, 40, true)]
+	public void ATownMustAlsoRollUnderTwiceTheChance(int size, int second, bool destroyed) {
+		City city = RiotingCity(size, "Temple");
+		int temple = KindOf("Temple");
+		Riots.DoTurn(gameData, size > 6 ? new Rolls(0, temple) : new Rolls(0, second, temple));
+		Assert.Equal(destroyed, city.constructed_buildings.Count == 0);
+	}
+
+	[Theory]
+	[InlineData("Palace")]
+	[InlineData("The Pyramids")]
+	[InlineData("Heroic Epic")]
+	[InlineData("Aqueduct")]
+	[InlineData("Hospital")]
+	public void RiotersSpareWondersAndWhatLetsTheCityGrow(string name) {
+		City city = RiotingCity(7, name);
+		var rolls = Enumerable.Repeat(KindOf(name), 60).ToArray();
+		rolls[0] = 0;
+		var random = new Rolls(rolls);
+		Riots.DoTurn(gameData, random);
+		Assert.Single(city.constructed_buildings);
+		// One roll for the riot, then 21 searches and one for each citizen.
+		Assert.Equal(1 + 21 + 7, random.Used);
 	}
 
 	[Fact]
-	public void RiotsAllOverTheCountryBringDownTheGovernment() {
-		City first = NewCity(), second = NewCity(5);
-		first.turnsInCivilDisorder = second.turnsInCivilDisorder = 2;
+	public void TheCapitalNeverRiotsAndNoRiotBringsDownTheGovernment() {
+		City capital = NewCity(0, 7), second = NewCity(5, 7), third = NewCity(10, 7);
+		Assert.True(capital.IsCapital());
+		capital.AddBuilding(BuildingNamed("Temple"));
+		foreach (City city in new[] { capital, second, third }) city.turnsInCivilDisorder = 9;
+		Assert.False(Riots.CanRiot(capital));
+		Assert.True(Riots.CanRiot(second));
 		Riots.DoTurn(gameData, new FixedRandom(0));
+		Assert.Contains(capital.constructed_buildings, b => b.building.name == "Temple");
 		Assert.False(human.government.transitionType);
+	}
 
-		NewCity(10).turnsInCivilDisorder = 2;
-		Riots.DoTurn(gameData, new FixedRandom(50));
-		Assert.False(human.government.transitionType);
-		Riots.DoTurn(gameData, new FixedRandom(0));
-		Assert.True(human.government.transitionType);
-		Assert.True(human.inAnarchyUntilTurn > gameData.turn);
-		Assert.Contains(Popups(), m => m.Contains("overthrown"));
+	// Conquests takes a rioting city's shields (0x4b1220) and has it eat all it
+	// harvests (0x4b05d0), but still collects its commerce (0x560110).
+	[Theory]
+	[InlineData(0, 3)]
+	[InlineData(20, 3)]
+	[InlineData(0, 12)]
+	public void DisorderStopsShieldsAndGrowthButNotCommerce(int fieldFood, int size) {
+		NewCity();
+		City city = NewCity(5, size);
+		foreach (var terrain in gameData.terrainTypes) {
+			terrain.baseFoodProduction = fieldFood;
+			terrain.baseShieldProduction = terrain.baseCommerceProduction = 6;
+		}
+		human.DoCorruptionCalculations(gameData);
+		city.foodStored = 1;
+		var commerce = city.CurrentCommerceYield();
+		int surplus = city.FoodGrowthPerTurn();
+		Assert.NotEqual(0, surplus);
+		Assert.Equal(surplus, city.FoodSurplus());
+		Assert.True(commerce.taxes + commerce.beakers + commerce.happiness > 0);
+		Assert.True(city.CurrentProductionYield().useful > 0);
+
+		city.isInCivilDisorder = true;
+		Assert.Equal(commerce, city.CurrentCommerceYield());
+		Assert.Equal(0, city.CurrentProductionYield().useful);
+		Assert.Equal(0, city.FoodSurplus());
+		Assert.Equal(surplus, city.FoodGrowthPerTurn());
+		city.HandleCityGrowth(gameData);
+		Assert.Equal(1, city.foodStored);
+		Assert.Equal(size, city.residents.Count);
 	}
 }

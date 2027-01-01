@@ -371,8 +371,7 @@ internal static class DomesticAI {
 	// transfers do not disappear with ordinary tile commerce.
 	internal static bool RecoversTransitionCost(Player player, double gain, int turns) {
 		if (player.government.hasTilePenalty || !double.IsFinite(gain)) return true;
-		long output = player.cities.Where(c => !c.isInCivilDisorder)
-			.Sum(c => (long)c.UsefulTileCommerce() + c.CurrentProductionYield().useful);
+		long output = player.cities.Sum(c => (long)c.UsefulTileCommerce() + c.CurrentProductionYield().useful);
 		// Assess cash solvency separately. Temporary upkeep relief cannot
 		// finish a building or replace the research turns lost in anarchy.
 		return gain * player.cities.Count * TurnsBetweenRevolutions >= output * turns;

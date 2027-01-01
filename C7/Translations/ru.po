@@ -5154,12 +5154,6 @@ msgstr "Найден новый источник ресурса «{0}»!"
 msgid "The disorder in {0} is getting worse! {1} lies in ruins!"
 msgstr "Беспорядки в городе {0} усиливаются! {1} лежит в руинах!"
 
-msgid "The disorder in {0} is getting worse! All work on {1} has been destroyed!"
-msgstr "Беспорядки в городе {0} усиливаются! Все результаты работы над заданием «{1}» уничтожены!"
-
-msgid "The people have overthrown our government ({0}). The country is in anarchy!"
-msgstr "Народ сверг существующий строй ({0}). Страна погрузилась в пучину анархии!"
-
 msgid "Sir"
 msgstr "Повелитель"
 

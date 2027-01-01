@@ -673,14 +673,14 @@ public partial class CityScreen : Control {
 	private void RenderFoodDetails(City city) {
 		string growthStr;
 		int foodLostPerTurn = 0;
-		int foodSurplus = Math.Max(0, city.FoodGrowthPerTurn());
+		int foodSurplus = Math.Max(0, city.FoodSurplus());
 		int turnsUntilGrowth = city.TurnsUntilGrowth();
 		if (turnsUntilGrowth == int.MaxValue) {
-			growthStr = city.CanGrowPopulationBy(1, EngineStorage.gameData) ? Tr("Not growing.")
+			growthStr = city.isInCivilDisorder || city.CanGrowPopulationBy(1, EngineStorage.gameData) ? Tr("Not growing.")
 				: city.residents.Count <= city.owner.rules.MaximumLevel1CitySize ? Tr("Needs aqueduct.") : Tr("Needs hospital.");
 		} else if (turnsUntilGrowth == int.MinValue) {
 			growthStr = Tr("Starving!");
-			foodLostPerTurn = Math.Abs(city.FoodGrowthPerTurn());
+			foodLostPerTurn = Math.Abs(city.FoodSurplus());
 		} else {
 			growthStr = TrPlural("Growth in {0} turn.", "Growth in {0} turns.", turnsUntilGrowth);
 		}
@@ -688,7 +688,7 @@ public partial class CityScreen : Control {
 		foodLabel.Text = TrFormat("Food: {0}", TrFormat("{0}/turn", city.CurrentFoodYield()));
 
 		RenderFoodBox(city.FoodNeededToGrow(), city.foodStored, foodLostPerTurn, hasGranary: city.HasGranary());
-		RenderFoodRow(city.FoodConsumedPerTurn(), foodSurplus);
+		RenderFoodRow(city.isInCivilDisorder ? city.CurrentFoodYield() : city.FoodConsumedPerTurn(), foodSurplus);
 	}
 
 	private void RenderFoodRow(int foodEatenPerTurn, int foodSurplus) {

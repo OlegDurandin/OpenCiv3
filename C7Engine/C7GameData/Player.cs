@@ -829,16 +829,15 @@ namespace C7GameData {
 			var known = gameData.governments.FindAll(g => !g.transitionType && HasTech(g.prerequisiteTech));
 			// Don't offer a government that would immediately collapse again.
 			// Scenarios without a stable alternative still need a working picker.
-			var stable = known.FindAll(g => !WarWeariness.WouldRevolt(this, g));
+			var stable = known.FindAll(g => !WarWeariness.WouldRevolt(this, g, gameData));
 			return stable.Count > 0 ? stable : known;
 		}
 
-		internal bool BeginRevolution(GameData game, bool duringSettlement = false, bool overthrown = false) {
+		internal bool BeginRevolution(GameData game, bool duringSettlement = false) {
 			var anarchy = game.governments.Find(g => g.transitionType);
 			if (anarchy == null || government == null || government.transitionType || cities.Count == 0)
 				return false;
-			// The people don't ask whether there is anything to change to.
-			if (!duringSettlement && !overthrown && !GetAvailableGovernments(game).Any(g => g != government))
+			if (!duringSettlement && !GetAvailableGovernments(game).Any(g => g != government))
 				return false;
 
 			// Empire size is measured under the outgoing government. A collapse

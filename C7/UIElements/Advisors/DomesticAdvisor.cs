@@ -340,7 +340,7 @@ public partial class DomesticAdvisor : Control {
 
 		Label foodLabel = new();
 		foodLabel.CustomMinimumSize = new Vector2(40, 0);
-		foodLabel.Text = SpaceAlignedDotFormat(city.FoodConsumedPerTurn(), city.FoodGrowthPerTurn());
+		foodLabel.Text = SpaceAlignedDotFormat(city.CurrentFoodYield() - city.FoodSurplus(), city.FoodSurplus());
 		foodLabel.HorizontalAlignment = HorizontalAlignment.Center;
 		hboxContainer.AddChild(foodLabel);
 

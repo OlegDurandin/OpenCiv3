@@ -219,6 +219,12 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 		}
 	}
 
+	// Everything goes to science, so the treasury sees only the bills.
+	private void EarnNothing() {
+		player.taxRate = player.luxuryRate = 0;
+		player.scienceRate = 10;
+	}
+
 	[Theory]
 	[InlineData(true)]
 	[InlineData(false)]
@@ -227,6 +233,7 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 		player.isHuman = human;
 		player.gold = 0;
 		city.isInCivilDisorder = true;
+		EarnNothing();
 		city.AddBuilding(game.Buildings.Single(b => b.name == "Temple"));
 		Assert.Equal(-1, player.CalculateGoldPerTurn());
 
@@ -245,7 +252,7 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 	public void PenaltyNeverDestroysThePalaceOrWondersWhenThereIsNothingElse() {
 		game.gameDifficulty = game.difficulties[2];
 		player.gold = 0;
-		city.isInCivilDisorder = true;
+		EarnNothing();
 		city.AddBuilding(game.Buildings.Single(b => b.name == "Heroic Epic"));
 		city.AddBuilding(game.Buildings.Single(b => b.name == "The Pyramids"));
 		foreach (var cb in city.constructed_buildings) {
@@ -261,7 +268,7 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 	public void OnlyTheEasiestLevelForgivesADeficit() {
 		game.gameDifficulty = game.difficulties[0];
 		player.gold = 0;
-		city.isInCivilDisorder = true;
+		EarnNothing();
 		city.AddBuilding(game.Buildings.Single(b => b.name == "Temple"));
 		player.DoPerTurnFinanceUpdates(game);
 		Assert.Equal(0, player.gold);
@@ -299,7 +306,7 @@ public class TurnStabilityTest : IClassFixture<SaveGameFixture>, IDisposable {
 	public void TreasuryCanCoverAnExactShortfall() {
 		game.gameDifficulty = game.difficulties[2];
 		player.gold = 1;
-		city.isInCivilDisorder = true;
+		EarnNothing();
 		city.AddBuilding(game.Buildings.Single(b => b.name == "Temple"));
 		player.DoPerTurnFinanceUpdates(game);
 		Assert.Equal(0, player.gold);

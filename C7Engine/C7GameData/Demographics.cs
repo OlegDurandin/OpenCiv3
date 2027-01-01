@@ -76,7 +76,7 @@ public static class Demographics {
 				return Math.Clamp(ShareServed(gameData, player, citizens,
 					b => b.doublesCityGrowthRate || b.allowsCitySize2 || b.allowsCitySize3), 20, 99);
 			case Measure.FamilySize:
-				return cities.Count == 0 ? 1 : Math.Max(1, cities.Average(c => c.FoodGrowthPerTurn()) / 2);
+				return cities.Count == 0 ? 1 : Math.Max(1, cities.Average(c => c.FoodSurplus()) / 2);
 			case Measure.MilitaryService:
 				return citizens == 0 ? 0
 					: 10.0 * player.units.Count(u => u.unitType.attack > 0 || u.unitType.defense > 0) / citizens;
@@ -86,7 +86,7 @@ public static class Demographics {
 				return cities.Sum(c => {
 					CommerceBreakdown commerce = c.CurrentCommerceYieldRaw();
 					return commerce.taxes + commerce.beakers + commerce.happiness
-						+ c.CurrentProductionYield().useful + Math.Max(0, c.FoodGrowthPerTurn());
+						+ c.CurrentProductionYield().useful + Math.Max(0, c.FoodSurplus());
 				});
 			default:
 				throw new ArgumentOutOfRangeException(nameof(measure));

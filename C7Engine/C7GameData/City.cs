@@ -312,7 +312,7 @@ namespace C7GameData {
 		}
 
 		public int TurnsUntilGrowth() {
-			int surplus = FoodGrowthPerTurn();
+			int surplus = FoodSurplus();
 			if (surplus < 0)
 				return int.MinValue;
 			if (!CanGrowTo(residents.Count + 1, owner.rules))
@@ -549,7 +549,7 @@ namespace C7GameData {
 
 		public void HandleCityGrowth(GameData gameData) {
 			int foodNeededToGrow = FoodNeededToGrow();
-			int foodGrowth = FoodGrowthPerTurn();
+			int foodGrowth = FoodSurplus();
 			bool hasGranary = HasGranary();
 
 			foodStored += foodGrowth;
@@ -774,8 +774,7 @@ namespace C7GameData {
 			return gameData?.timeOptions?.GetRawNumber(gameData.turn) ?? 1;
 		}
 
-		public CommerceBreakdown CurrentCommerceYieldRaw(bool respectCivilDisorder = true) =>
-			CommerceYieldFor(respectCivilDisorder, null);
+		public CommerceBreakdown CurrentCommerceYieldRaw() => CommerceYieldFor(null);
 
 		// Project local corruption and multiplier effects with the same rounding, waste and
 		// specialist rules as the city screen. Never change the actual inventory.
@@ -794,7 +793,7 @@ namespace C7GameData {
 			}
 			if (projected != null || building.commerceBonus > 0 || building.researchBonus > 0 || building.replacesOtherBuildings) {
 				var before = CurrentCommerceYieldRaw();
-				var after = CommerceYieldFor(true, building, projected);
+				var after = CommerceYieldFor(building, projected);
 				taxes = after.taxes - before.taxes;
 				science = after.beakers - before.beakers;
 			}
@@ -820,13 +819,13 @@ namespace C7GameData {
 			int optimal = owner.GetAdjustedOptimalCityNumber(game, owner.government, extraWonder: newCenter);
 			int taxes = 0, science = 0, shields = 0;
 			foreach (var city in owner.cities) {
-				if (city == this || city.isInCivilDisorder) continue;
+				if (city == this) continue;
 				var projected = corruption
 					? city.LocalCorruption(game, optimal, centers: centers, preview: (this, building))
 					: city.CurrentLosses;
 				if (projected != city.CurrentLosses) {
 					var before = city.CurrentCommerceYieldRaw();
-					var after = city.CommerceYieldFor(true, null, projected);
+					var after = city.CommerceYieldFor(null, projected);
 					taxes += after.taxes - before.taxes;
 					science += after.beakers - before.beakers;
 				} else if (!industry) continue;
@@ -852,8 +851,8 @@ namespace C7GameData {
 			return ApplyCorruption(TileCommerce(owner.government), losses.Commerce, losses).useful;
 		}
 
-		private CommerceBreakdown CommerceYieldFor(bool respectCivilDisorder, Building additional, CorruptionRates? projected = null) {
-			return CommerceAtRates(owner.government, respectCivilDisorder, additional, projected)
+		private CommerceBreakdown CommerceYieldFor(Building additional, CorruptionRates? projected = null) {
+			return CommerceAtRates(owner.government, additional, projected)
 				.Allocate(owner.scienceRate, owner.luxuryRate);
 		}
 
@@ -861,18 +860,18 @@ namespace C7GameData {
 		// government without changing the owner, city caches or slider settings.
 		internal CommerceBudget ProjectCommerce(GameData game, Government government, int optimalCities, List<City> centers) {
 			var rates = LocalCorruption(game, optimalCities, government: government, centers: centers);
-			return CommerceAtRates(government, true, null, rates);
+			return CommerceAtRates(government, null, rates);
 		}
 
 		internal int TaxesAtScienceRate(int rate) =>
-			CurrentCommerceBudget(true).Allocate(rate, owner.luxuryRate).taxes;
+			CurrentCommerceBudget().Allocate(rate, owner.luxuryRate).taxes;
 
 		// Scenario projects recover or consume actual commerce. Split the result
 		// between taxes, science and luxuries before applying building bonuses.
 		// The raw API stays script-free so a project can query its own baseline.
-		private CommerceBudget CurrentCommerceBudget(bool respectCivilDisorder) {
-			var budget = CommerceAtRates(owner.government, respectCivilDisorder, null, null);
-			if (LosesAllOutput(owner.government) || (respectCivilDisorder && isInCivilDisorder)
+		private CommerceBudget CurrentCommerceBudget() {
+			var budget = CommerceAtRates(owner.government, null, null);
+			if (LosesAllOutput(owner.government)
 					|| itemBeingProduced is not Inflow project
 					|| !project.TryGetInflowYieldFunc(InflowYield.corruption, out var relief))
 				return budget;
@@ -884,7 +883,7 @@ namespace C7GameData {
 			return budget with { commerce = commerce };
 		}
 
-		private CommerceBudget CommerceAtRates(Government government, bool respectCivilDisorder, Building additional, CorruptionRates? projected) {
+		private CommerceBudget CommerceAtRates(Government government, Building additional, CorruptionRates? projected) {
 			int uncorruptedCommerce = TileCommerce(government);
 			// Using our value of corruption, figure out how much useful
 			// commerce we have to work with. Special case the catastrophic
@@ -892,13 +891,12 @@ namespace C7GameData {
 			// We do this here rather than setting corruption to 100% because
 			// CorruptableValue would give us one useful commerce.
 			//
-			// The same is true in civil disorder, but we allow ignoring civil
-			// disorder for the purpose of calculating whether a city would be
-			// happy at a certain luxury slider value even while the city is in
-			// civil disorder.
+			// A city in civil disorder still pays: the Civilopedia says it
+			// earns nothing, but Conquests takes only its shields (0x4b1220)
+			// and adds up the taxes of every city (0x560110).
 			var losses = projected ?? CurrentLosses;
 			CorruptableValue commerce = ApplyCorruption(uncorruptedCommerce, losses.Commerce, losses);
-			if (LosesAllOutput(government) || (isInCivilDisorder && respectCivilDisorder)) {
+			if (LosesAllOutput(government)) {
 				commerce.useful = 0;
 				commerce.corrupt = uncorruptedCommerce;
 			}
@@ -948,8 +946,8 @@ namespace C7GameData {
 		}
 
 		[MoonSharpHidden]
-		public CommerceBreakdown CurrentCommerceYield(bool respectCivilDisorder = true) {
-			CommerceBreakdown result = CurrentCommerceBudget(respectCivilDisorder).Allocate(owner.scienceRate, owner.luxuryRate);
+		public CommerceBreakdown CurrentCommerceYield() {
+			CommerceBreakdown result = CurrentCommerceBudget().Allocate(owner.scienceRate, owner.luxuryRate);
 
 			// commerce lua infow
 			if (this.itemBeingProduced is Inflow inflowCommerce && inflowCommerce.TryGetInflowYieldFunc(InflowYield.commerce, out var commerceYieldFunc)) {
@@ -1020,9 +1018,15 @@ namespace C7GameData {
 			return result;
 		}
 
+		// What the fields yield beyond what the citizens eat, in good order.
 		public int FoodGrowthPerTurn() {
 			return CurrentFoodYield() - FoodConsumedPerTurn();
 		}
+
+		// What goes into the food box, or comes out of it. A city in disorder
+		// eats exactly what it harvests (Conquests, 0x4b05d0): it neither
+		// grows nor starves.
+		public int FoodSurplus() => isInCivilDisorder ? 0 : FoodGrowthPerTurn();
 
 		internal int FoodPerCitizen => owner.rules.FoodPerCitizen;
 
@@ -1572,14 +1576,9 @@ namespace C7GameData {
 			unhappyToContentMoves += police;
 
 			// Luxury spending moves content faces to happy faces.
-			//
-			// Don't respect civil disorder during this calculation, because if
-			// we are currently in civil disorder our commerce is all corrupt,
-			// but we still need to be able to calculate whether a certain
-			// luxury slider value would get us out of civil disorder.
 			contentToHappyMoves += ignoreLuxuryRate
 				? residents.Sum(r => r.citizenType.Luxuries)
-				: CurrentCommerceYield(respectCivilDisorder: false).happiness;
+				: CurrentCommerceYield().happiness;
 
 			// As do luxury resources, which can be boosted by marketplaces.
 			contentToHappyMoves += LuxuryFaces(GetLuxuries(gameData).Count + newLuxuries,

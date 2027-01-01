@@ -61,17 +61,28 @@ public static class WarWeariness {
 			r.warWearinessPoints = points;
 		}
 
-		// High-weariness governments collapse at the third level on any
-		// single front. Use the normal transition timer and government picker.
-		if (WouldRevolt(player, player.government) && player.BeginRevolution(gameData, duringSettlement: true)) {
+		// Use the normal transition timer and government picker.
+		if (WouldRevolt(player, player.government, gameData) && player.BeginRevolution(gameData, duringSettlement: true)) {
 			if (player.isHuman)
 				new MsgShowTemporaryPopup(player.id, Translation.Tr("War weariness has brought down our government!"), player.cities[0].location).send();
 		}
 	}
 
-	internal static bool WouldRevolt(Player player, Government government) =>
-		government is { warWeariness: >= 2, transitionType: false }
-		&& player.playerRelationships.Values.Any(r => r.AtWar() && r.warWearinessPoints > 90);
+	// A government with high weariness collapses once the points of our wars,
+	// averaged over every living civilization we know, at war with us or not,
+	// exceed 90 (Conquests, 0x560cb8 and 0x500850). Nothing else topples a
+	// government: riots never do.
+	internal static bool WouldRevolt(Player player, Government government, GameData gameData) {
+		if (government is not { warWeariness: >= 2, transitionType: false }) return false;
+		int known = 0, points = 0;
+		foreach (Player other in gameData.players) {
+			if (other == player || other.isBarbarians || other.defeated
+					|| !PlayerRelationship.TryGetRelationship(player, other, out var r)) continue;
+			known++;
+			if (r.AtWar()) points += r.warWearinessPoints;
+		}
+		return known > 0 && points / known > 90;
+	}
 
 	private static int Percent(int level, int points) {
 		if (level <= 0 || points <= TOLERATED_POINTS) return 0;

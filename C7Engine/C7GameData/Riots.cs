@@ -7,76 +7,56 @@ using static C7Engine.Translation;
 
 namespace C7GameData;
 
-// What rioters do in a city left in disorder. What Civ3 does:
+// What rioters do in a city left in disorder, as in Conquests (0x4be080):
 //
-// - Prolonged disorder may destroy improvements and disrupt the current
-//   project, and may in the end overthrow the government (Civilopedia
-//   GCON_Disorder; script.txt CIVIL_DISORDER_INTENSIFIES and REVOLUTION).
-// - The editor's "Chance of Rioting" (20%) is the chance of rioting in a city
-//   that is in disorder.
+// - From the second turn of disorder a city riots with the editor's "Chance
+//   of Rioting" (20%). A town, up to the first size limit, must then also roll
+//   under twice that chance. The capital never riots.
+// - Rioters look for a random kind of building, 21 times and once more for
+//   each citizen. They destroy the first one that the city has and that isn't
+//   a palace, a wonder, or an aqueduct or hospital that lets the city grow.
+//   Towns with few buildings often get away with it.
 //
-// Ours: as with a meltdown, never on the turn disorder begins; each riot
-// destroys one thing at random, an improvement (no wonder, palace or spaceship
-// part) or the shields of the current project. The original doesn't say when
-// the government falls: here a riot topples it once more than half of the
-// cities, and at least three, have been in disorder that long.
+// The Civilopedia also warns of a ruined project and an overthrown government,
+// but the program does neither. Governments fall to war weariness alone, see
+// WarWeariness.
 public static class Riots {
 	private static readonly ILogger log = Log.ForContext(typeof(Riots));
-	private const int CITIES_TO_OVERTHROW = 3;
+	private const int SEARCHES = 21;
 
-	public static bool CanRiot(City city) => city.turnsInCivilDisorder >= 2;
+	public static bool CanRiot(City city) => city.turnsInCivilDisorder >= 2 && !city.IsCapital();
 
 	public static void DoTurn(GameData gameData, Random random) {
 		foreach (Player player in gameData.players.Where(p => !p.isBarbarians && !p.defeated).ToList()) {
-			bool rioted = false;
 			foreach (City city in player.cities.Where(CanRiot).ToList()) {
-				if (random.Next(100) < gameData.rules.RiotChancePercent) {
-					rioted = true;
-					Rampage(city, random);
+				if (Breaks(city, gameData.rules, random)) {
+					Rampage(city, gameData.Buildings, random);
 				}
 			}
-			if (rioted && WouldOverthrow(player)) {
-				Overthrow(gameData, player);
+		}
+	}
+
+	private static bool Breaks(City city, Rules rules, Random random) =>
+		random.Next(100) < rules.RiotChancePercent
+		&& (city.residents.Count > rules.MaximumLevel1CitySize || random.Next(100) < 2 * rules.RiotChancePercent);
+
+	private static bool Safe(Building building) => building.isCenterOfEmpire || building.IsGreatWonder()
+		|| building.isSmallWonder || building.allowsCitySize2 || building.allowsCitySize3;
+
+	private static void Rampage(City city, List<Building> kinds, Random random) {
+		for (int i = city.residents.Count + SEARCHES; i > 0 && kinds.Count > 0; i--) {
+			Building kind = kinds[random.Next(kinds.Count)];
+			CityBuilding target = city.constructed_buildings.Find(cb => cb.building == kind);
+			if (target == null || Safe(kind)) {
+				continue;
 			}
-		}
-	}
-
-	public static bool WouldOverthrow(Player player) {
-		int rioting = player.cities.Count(CanRiot);
-		return rioting >= CITIES_TO_OVERTHROW && rioting * 2 > player.cities.Count;
-	}
-
-	private static void Rampage(City city, Random random) {
-		List<CityBuilding> targets = city.constructed_buildings.Where(cb => !cb.building.isCenterOfEmpire
-			&& !cb.building.IsGreatWonder() && !cb.building.isSmallWonder && cb.building.spaceshipPart == null).ToList();
-		bool project = city.shieldsStored > 0;
-		if (targets.Count == 0 && !project) {
+			city.RemoveBuilding(target);
+			string message = TrFormat("The disorder in {0} is getting worse! {1} lies in ruins!", city.name, Tr(kind.name));
+			log.Information("Riot in {City}: {Message}", city, message);
+			if (city.owner.isHuman) {
+				new MsgShowTemporaryPopup(city.owner.id, message, city.location).send();
+			}
 			return;
-		}
-		int pick = random.Next(targets.Count + (project ? 1 : 0));
-		string message;
-		if (pick < targets.Count) {
-			city.RemoveBuilding(targets[pick]);
-			message = TrFormat("The disorder in {0} is getting worse! {1} lies in ruins!", city.name, Tr(targets[pick].building.name));
-		} else {
-			city.SetStoredShields(0);
-			message = TrFormat("The disorder in {0} is getting worse! All work on {1} has been destroyed!", city.name, Tr(city.itemBeingProduced.name));
-		}
-		log.Information("Riot in {City}: {Message}", city, message);
-		if (city.owner.isHuman) {
-			new MsgShowTemporaryPopup(city.owner.id, message, city.location).send();
-		}
-	}
-
-	private static void Overthrow(GameData gameData, Player player) {
-		string fallen = player.government?.name;
-		if (!player.BeginRevolution(gameData, overthrown: true)) {
-			return;
-		}
-		log.Information("{Player}'s government fell to riots", player);
-		if (player.isHuman) {
-			new MsgShowTemporaryPopup(player.id, TrFormat("The people have overthrown our government ({0}). The country is in anarchy!", Tr(fallen)),
-				player.cities[0].location).send();
 		}
 	}
 }
