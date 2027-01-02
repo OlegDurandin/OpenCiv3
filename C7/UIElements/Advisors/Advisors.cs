@@ -28,9 +28,11 @@ public partial class Advisors : CenterContainer {
 	internal bool RestoringReport { get; private set; }
 	internal event System.Action<City, System.Action> CityRequested;
 	internal event System.Action<UnitPrototype> UnitsRequested;
+	internal event System.Action<Tile> TileRequested;
 
 	internal void VisitCity(City city) => CityRequested?.Invoke(city, RestoreReport);
 	internal void VisitUnits(UnitPrototype type) => UnitsRequested?.Invoke(type);
+	internal void VisitTile(Tile tile) => TileRequested?.Invoke(tile);
 
 	private void RestoreReport() {
 		RestoringReport = true;

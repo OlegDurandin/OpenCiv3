@@ -1310,6 +1310,110 @@ msgstr ""
 "Содержание армии\n"
 "{0} зол./ход"
 
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "{0} (at war)"
+msgstr "{0} (воюем)"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "{0} (at peace)"
+msgstr "{0} (мир)"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "Compared to them, our army is weak!"
+msgstr "По сравнению с ними наша армия слаба!"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "Their army is a match for ours."
+msgstr "Их силы сопоставимы с нашими."
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "Compared to them, our army is mighty!"
+msgstr "По сравнению с ними у нас могучая армия!"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "Unless our income grows, we won't be able to pay the army."
+msgstr "Если доходы государства не вырастут, нам не на что будет содержать армию."
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "{0} have been sighted near {1}!"
+msgstr "Племя «{0}» замечено близ города {1}!"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "I suggest planting spies among our enemies. And among our allies, too!"
+msgstr "Предлагаю заслать шпионов к нашим противникам. А заодно и к союзникам!"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "I advise a stronger army. Our best choice at the moment: {0}."
+msgstr "Советую укрепить армию. Сейчас лучший выбор: {0}."
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "It would do no harm to enlarge the army."
+msgstr "Было бы неплохо увеличить численность армии."
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "Unit support: {0} gold/turn"
+msgstr "Содержание армии: {0} зол./ход"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "Barbarians"
+msgstr "Варвары"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "Leaders"
+msgstr "Полководцы"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "Our army"
+msgstr "Наша армия"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "View:"
+msgstr "Вид:"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "By city"
+msgstr "По городам"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "By unit"
+msgstr "По юнитам"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "Captured units (0 gold)"
+msgstr "Захвачено отрядов (0 зол.)"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "Lost units"
+msgstr "Потеряно отрядов"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "Captured: {0}"
+msgstr "Захватили: {0}"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "Lost: {0}"
+msgstr "Потеряли: {0}"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "We know of no other civilizations."
+msgstr "Нам ничего не известно о других державах."
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "Only a spy can tell us where their units are stationed."
+msgstr "Только шпион покажет нам, где стоят их войска."
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "We only learn of other armies in war, or from a spy."
+msgstr "О чужих армиях мы узнаём только на войне или от шпиона."
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "In production: {0} ({1})"
+msgstr "Строится: {0} ({1})"
+
+#: res://UIElements/Advisors/MilitaryAdvisor.cs
+msgid "{0} (ready: {1})"
+msgstr "{0} (готовы: {1})"
+
 #: res://UIElements/Codex/CodexPopup.cs
 msgid "CIVILOPEDIA"
 msgstr "ЦИВИЛОПЕДИЯ"
@@ -4597,12 +4701,6 @@ msgstr "Город"
 
 msgid "Unit type"
 msgstr "Тип войск"
-
-msgid "In the field"
-msgstr "В строю"
-
-msgid "Ready for orders"
-msgstr "Ждут приказа"
 
 msgid "Units for support: {0}   ·   Free support: {1}"
 msgstr "На содержании — {0}   ·   Бесплатное содержание — {1}"

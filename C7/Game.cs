@@ -247,6 +247,10 @@ public partial class Game : Node {
 
 		advisor.VisibilityChanged += OnAdvisorVisibilityChanged;
 		advisor.CityRequested += VisitAdvisorCity;
+		advisor.TileRequested += tile => {
+			advisor.Hide();
+			mapView.centerCameraOnTile(tile);
+		};
 		if (TouchUI.Enabled) {
 			advisor.UnitsRequested += VisitAdvisorUnits;
 		}

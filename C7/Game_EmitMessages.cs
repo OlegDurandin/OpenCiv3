@@ -1303,7 +1303,7 @@ public partial class Game {
 				Tr("Yes, we need to!"),
 				Tr("No. Maybe you are right, advisor."),
 				() => {
-					new ActionToEngineMsg(async () => await CurrentlySelectedUnit.Disband()).send();
+					new ActionToEngineMsg(async () => await msg.mapUnit.Disband()).send();
 				},
 				hSize: 500
 			)

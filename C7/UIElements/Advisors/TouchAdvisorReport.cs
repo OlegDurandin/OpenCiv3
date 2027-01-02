@@ -49,14 +49,20 @@ internal partial class TouchAdvisorReport : Panel {
 		ShowRows(host, parent, Localization.Tr("City"), Localization.Tr("Culture / next border"), Localization.Tr("Per turn"), rows, 1);
 	}
 
-	internal static void Military(Advisors host, Control parent, Player player, int total, int allowed) {
-		var rows = player.units.Where(u => TouchRoster.Listed(player, u)).GroupBy(u => u.unitType)
-			.Select(group => {
-				int count = group.Count(), ready = group.Count(TouchRoster.Ready);
-				return new Row(TrName(group.Key.name), count.ToString(), ready.ToString(), count, ready, () => host.VisitUnits(group.Key));
-			}).ToList();
-		ShowRows(host, parent, Localization.Tr("Unit type"), Localization.Tr("In the field"), Localization.Tr("Ready for orders"), rows, 1,
-			TrFormat("Units for support: {0}   ·   Free support: {1}", total, allowed));
+	// Our army next to what we can see of a rival's.
+	internal static void Military(Advisors host, Control parent, Player player, Player rival, int total, int allowed) {
+		var ours = player.units.Where(u => TouchRoster.Listed(player, u)).ToLookup(u => u.unitType);
+		bool sees = rival != null && MilitaryReport.SeesUnits(player, rival);
+		var theirs = sees ? MilitaryReport.Forces(player, rival).ToDictionary(f => f.Type, f => f.Units.Count) : [];
+		var rows = ours.Select(g => g.Key).Union(theirs.Keys).Select(type => {
+			int count = ours[type].Count(), ready = ours[type].Count(TouchRoster.Ready), enemy = theirs.GetValueOrDefault(type);
+			return new Row(TrName(type.name), count == 0 ? "" : TrFormat("{0} (ready: {1})", count, ready),
+				enemy == 0 ? "" : enemy.ToString(), count, enemy, count == 0 ? null : () => host.VisitUnits(type));
+		}).ToList();
+		string footer = TrFormat("Units for support: {0}   ·   Free support: {1}", total, allowed);
+		if (rival != null && !sees) footer = Localization.Tr("We only learn of other armies in war, or from a spy.") + "\n" + footer;
+		ShowRows(host, parent, Localization.Tr("Unit type"), Localization.Tr("Our army"),
+			rival == null ? "" : TrName(rival.civilization.name), rows, 1, footer);
 	}
 
 	private static void ShowRows(Advisors host, Control parent, string first, string second, string third, List<Row> rows,
@@ -107,14 +113,14 @@ internal partial class TouchAdvisorReport : Panel {
 				line.AddThemeConstantOverride("separation", 8);
 				list.AddChild(line);
 				var link = new Button {
-					Text = row.Name + "  ›", Alignment = HorizontalAlignment.Left, FocusMode = FocusModeEnum.None,
+					Text = row.Open == null ? row.Name : row.Name + "  ›", Alignment = HorizontalAlignment.Left, FocusMode = FocusModeEnum.None,
 					CustomMinimumSize = new(widths[0], 46), SizeFlagsVertical = SizeFlags.Fill,
 					AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Pass
 				};
 				link.AddThemeFontSizeOverride("font_size", 16);
 				link.AddThemeColorOverride("font_color", new("075fa1"));
 				link.AddThemeStyleboxOverride("normal", new StyleBoxFlat { BgColor = new("ffefc2"), ContentMarginLeft = 6 });
-				link.Pressed += row.Open;
+				if (row.Open != null) link.Pressed += row.Open;
 				line.AddChild(link);
 				string[] cells = [row.Name, row.Left, row.Right];
 				for (int i = 1; i < cells.Length; i++) {
