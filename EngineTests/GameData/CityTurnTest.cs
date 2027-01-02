@@ -97,6 +97,28 @@ public class CityTurnTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.Equal(CultureFlip.SafeTurnsAfterTransfer, toFirst.turnsSafeFromFlips);
 	}
 
+	// The budget of Conquests comes right before the cities of each
+	// civilization (0x560460), not for everybody at once.
+	[Fact]
+	public async Task ACityThatCameOverPaysItsNewOwnerThisTurn() {
+		City city = Found(first);
+		Grow(city, second, 4);
+		second.taxRate = 10;
+		second.scienceRate = second.luxuryRate = 0;
+		int without = second.CalculateGoldPerTurn();
+
+		Roll(low: true);
+		await TurnHandling.SettleTurn(first, gameData, C7GameData.GameData.rng);
+		Assert.Equal(second, city.owner);
+
+		second.gold = 100;
+		int with = second.CalculateGoldPerTurn();
+		Assert.True(with > without);
+		Roll(low: false);
+		await TurnHandling.SettleTurn(second, gameData, C7GameData.GameData.rng);
+		Assert.Equal(100 + with, second.gold);
+	}
+
 	[Fact]
 	public async Task ACityThatLeavesSkipsItsScheduledUnit() {
 		City city = Found(first);

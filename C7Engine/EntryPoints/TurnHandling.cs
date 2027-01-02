@@ -95,21 +95,11 @@ namespace C7Engine {
 					player.RecalculateCitizenMoods(gameData);
 					player.DoCorruptionCalculations(gameData);
 
-					// Do the financial updates before updating the cities, so
-					// that a newly produced unit won't put a player over the
-					// unit support cap and cause them to lose gold unexpectedly.
 					AI.DomesticAI.CoverUnexpectedLoss(player, gameData);
 				}
 
-				Player.SettleAllBudgets(gameData);
 				foreach (Player player in gameData.players.ToList()) {
-					player.DoPerTurnScienceUpdates(gameData, player.LastSettlement?.Beakers);
-					WonderEffects.GreatLibrary(gameData, player);
-
-					log.Information($"\n*** City turns for turn {gameData.turn}, player {player} ***");
-					await CityTurn.PlayAll(player, gameData, GameData.rng);
-					// Cities riot over the weariness the player saw (0x560cb8).
-					WarWeariness.DoTurn(player, gameData);
+					await SettleTurn(player, gameData, GameData.rng);
 				}
 
 				var powers = new Demographics.PowerTable(gameData);
@@ -190,6 +180,23 @@ namespace C7Engine {
 		///Eventually we'll have a game year or month or whatever, but for now this provides feedback on our progression
 		public static int GetTurnNumber() {
 			return EngineStorage.gameData.turn;
+		}
+
+		// What a civilization's turn brings, in the order of Conquests
+		// (0x560460): budget, research, cities and war weariness. Civilizations
+		// follow one another (0x4f612c), so each reckons with what the cities
+		// of those before it did: a city that came over pays its new owner.
+		internal static async Task SettleTurn(Player player, GameData gameData, Random random) {
+			// The budget comes before the cities, so a unit they complete
+			// costs nothing until next turn.
+			player.DoPerTurnFinanceUpdates(gameData);
+			player.DoPerTurnScienceUpdates(gameData, player.LastSettlement?.Beakers);
+			WonderEffects.GreatLibrary(gameData, player);
+
+			log.Information($"\n*** City turns for turn {gameData.turn}, player {player} ***");
+			await CityTurn.PlayAll(player, gameData, random);
+			// Cities riot over the weariness the player saw (0x560cb8).
+			WarWeariness.DoTurn(player, gameData);
 		}
 
 		internal static void CheckVictory(GameData gameData) {

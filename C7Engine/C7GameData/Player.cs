@@ -966,24 +966,15 @@ namespace C7GameData {
 		// of the turn, support costs, cities and slider settings may differ.
 		internal (int Shortfall, int LuxuryRate, int Support, Government Government, int Beakers, bool Researching)? LastSettlement { get; private set; }
 
+		// Like the original, a power that runs short still owes its gold per
+		// turn: the treasury stops at zero and the other side receives the
+		// whole payment, whichever of them comes first.
 		public void DoPerTurnFinanceUpdates(GameData gameData) {
 			if (isBarbarians) {
 				return;
 			}
 
-			SettleBudget(gameData, AggregateFlows());
-		}
-
-		// Everybody's budget comes before anybody's losses. Like the original,
-		// a power that runs short still owes its gold per turn: the treasury
-		// stops at zero and the other side receives the whole payment.
-		internal static void SettleAllBudgets(GameData gameData) {
-			var budgets = gameData.players.Where(p => !p.isBarbarians).Select(p => (player: p, budget: p.AggregateFlows())).ToList();
-			foreach (var (player, budget) in budgets)
-				player.SettleBudget(gameData, budget);
-		}
-
-		private void SettleBudget(GameData gameData, PlayerCommerceBreakdown budget) {
+			PlayerCommerceBreakdown budget = AggregateFlows();
 			// Settle this turn at the rates the player chose. A loss affects
 			// upkeep next turn, not the income already earned this turn.
 			beakers += budget.beakers;

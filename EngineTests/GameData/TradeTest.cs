@@ -854,7 +854,7 @@ public class TradeTest : IClassFixture<SaveGameFixture> {
 		int expected = seller.gold + seller.CalculateGoldPerTurn();
 		gameData.players.Remove(seller);
 		gameData.players.Insert(sellerFirst ? 0 : gameData.players.Count, seller);
-		Player.SettleAllBudgets(gameData);
+		foreach (Player player in gameData.players) player.DoPerTurnFinanceUpdates(gameData);
 		Assert.Equal(expected, seller.gold);
 		Assert.Equal(0, buyer.gold);
 		Assert.True(Has(buyerCapital, wine));

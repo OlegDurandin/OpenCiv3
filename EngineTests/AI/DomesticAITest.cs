@@ -411,7 +411,7 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(funded, ai.AggregateFlows().beakers > 0);
 		Assert.Equal(10, ai.taxRate + ai.scienceRate + ai.luxuryRate);
 		Assert.Equal(treasury, ai.gold);
-		Player.SettleAllBudgets(game);
+		foreach (Player p in game.players) p.DoPerTurnFinanceUpdates(game);
 		Assert.Equal(treasury - (funded ? 1 : 0), ai.gold);
 		Assert.Equal(0, ai.LastSettlement.Value.Shortfall);
 		DomesticAI.SetResearchBudget(ai, game, reserve);
@@ -439,7 +439,7 @@ public class DomesticAITest : IClassFixture<SaveGameFixture> {
 		DomesticAI.SetResearchBudget(ai, game, 0);
 		Assert.True(ai.AggregateFlows().beakers > before);
 		for (int i = 0; i < 2; i++) {
-			Player.SettleAllBudgets(game);
+			foreach (Player p in game.players) p.DoPerTurnFinanceUpdates(game);
 			Assert.True(ai.gold >= 0);
 			Assert.Contains(deal, ai.playerRelationships[other.id].multiTurnDeals);
 			game.turn++;
