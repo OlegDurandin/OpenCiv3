@@ -196,12 +196,12 @@ public class ResistanceTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Roll(0);
 		loaded.turn++;
 		Assert.Equal(0, CultureFlip.Chance(town, oldOwner));
-		await CultureFlip.CheckAllCities(loaded);
+		await CultureFlip.CheckCity(town, loaded);
 		Assert.Equal(us.id, town.owner.id);
 		Assert.Contains(loaded.mapUnits, u => u.id == guard.id);
 		loaded.turn++;
 		Assert.True(CultureFlip.Chance(town, oldOwner) > 0);
-		await CultureFlip.CheckAllCities(loaded);
+		await CultureFlip.CheckCity(town, loaded);
 		Assert.Same(oldOwner, town.owner);
 		Assert.DoesNotContain(loaded.mapUnits, u => u.id == guard.id);
 	}

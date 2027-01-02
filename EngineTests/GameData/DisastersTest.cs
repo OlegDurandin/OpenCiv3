@@ -70,17 +70,17 @@ public class DisastersTest : IClassFixture<SaveGameFixture> {
 		city.AddBuilding(BuildingNamed("Nuclear Plant"));
 
 		Assert.False(NuclearMeltdown.CanMeltDown(city));
-		NuclearMeltdown.DoTurn(gameData, new FixedRandom(0));
+		NuclearMeltdown.DoTurn(gameData, city, new FixedRandom(0));
 		Assert.Equal(10, city.residents.Count);
 
 		// The flag is read before this turn's mood update.
 		city.isInCivilDisorder = true;
 		city.turnsInCivilDisorder = 1;
 		Assert.True(NuclearMeltdown.CanMeltDown(city));
-		NuclearMeltdown.DoTurn(gameData, new FixedRandom(10));
+		NuclearMeltdown.DoTurn(gameData, city, new FixedRandom(10));
 		Assert.Equal(10, city.residents.Count);
 
-		NuclearMeltdown.DoTurn(gameData, new FixedRandom(9));
+		NuclearMeltdown.DoTurn(gameData, city, new FixedRandom(9));
 		Assert.Equal(5, city.residents.Count);
 	}
 
@@ -102,7 +102,7 @@ public class DisastersTest : IClassFixture<SaveGameFixture> {
 		var random = new PlantRolls(first, 0);
 		int before = gameData.nuclearFallout;
 
-		NuclearMeltdown.DoTurn(gameData, random);
+		NuclearMeltdown.DoTurn(gameData, city, random);
 
 		Assert.Equal(checks, random.Checks);
 		Assert.Equal(4, city.residents.Count);

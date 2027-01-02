@@ -833,22 +833,18 @@ namespace C7GameData {
 			return stable.Count > 0 ? stable : known;
 		}
 
-		internal bool BeginRevolution(GameData game, bool duringSettlement = false) {
+		internal bool BeginRevolution(GameData game, bool collapse = false) {
 			var anarchy = game.governments.Find(g => g.transitionType);
 			if (anarchy == null || government == null || government.transitionType || cities.Count == 0)
 				return false;
-			if (!duringSettlement && !GetAvailableGovernments(game).Any(g => g != government))
+			if (!collapse && !GetAvailableGovernments(game).Any(g => g != government))
 				return false;
 
-			// Empire size is measured under the outgoing government. A collapse
-			// during settlement already loses the current round of production.
+			// Empire size is measured under the outgoing government.
 			int duration = GetTurnsOfAnarchyForTransition(game);
-			inAnarchyUntilTurn = game.turn + duration - (duringSettlement ? 1 : 0);
+			inAnarchyUntilTurn = game.turn + duration;
 			government = anarchy;
-			// TurnHandling refreshes the economy and settles moods immediately
-			// after war weariness. Mid-turn changes need their own preview.
-			if (!duringSettlement)
-				RefreshGovernmentEffects(game);
+			RefreshGovernmentEffects(game);
 			return true;
 		}
 
@@ -1004,26 +1000,6 @@ namespace C7GameData {
 		internal bool PaysForDeficits(GameData game) {
 			Difficulty level = PersonalDifficulty(game);
 			return game.difficulties.FindIndex(d => d == level || (d.id != null && d.id == level?.id)) >= 1;
-		}
-
-		public void HandleCityUpdates(GameData gameData) {
-			foreach (City c in cities) {
-				// Ensure borders expand before we assign the new citizen, so that
-				// the new citizen can go on one of our new tiles.
-				if (c.UpdateCultureAndCheckForExpansion()) {
-					gameData.UpdateTileOwners();
-
-					new MsgShowTemporaryPopup(c.owner.id, Translation.Tr("Our cultural influence is expanding!"), c.location).send();
-
-					// Update the trade network if borders expanded, as a new
-					// resource may be part of the network.
-					EngineStorage.gameData.InvalidateCachedTradeNetwork();
-				}
-
-				c.HandleCityGrowth(gameData);
-				c.HandleCityProduction(gameData);
-				WonderEffects.ProduceUnits(gameData, c, c.GetAccessibleResources(gameData));
-			}
 		}
 
 		public void DoPerTurnScienceUpdates(GameData gameData, int? settledBeakers = null) {
@@ -1349,15 +1325,6 @@ namespace C7GameData {
 			}
 		}
 
-		// Call once at turn advance, decrement penalty turns of unhappiness for drafting / whipping
-		public void DecrementCityUnhappinessPenalties(GameData gameData) {
-			foreach (City c in cities) {
-				c.turnsOfUnhappinessDueToPopRushing -= (c.turnsOfUnhappinessDueToPopRushing > 0) ? 1 : 0;
-				c.turnsOfUnhappinessDueToDrafting -= (c.turnsOfUnhappinessDueToDrafting > 0) ? 1 : 0;
-				c.unitsDraftedThisTurn = 0;
-			}
-		}
-
 		// The net number of unhappy faces that become content in the given city,
 		// from buildings with empire-wide effects in this player's other cities.
 		//
@@ -1387,28 +1354,9 @@ namespace C7GameData {
 			return netContentFaces;
 		}
 
-		public void RecalculateCitizenMoods(GameData gameData, bool goIntoDisorderIfUnhappy = false) {
+		public void RecalculateCitizenMoods(GameData gameData) {
 			foreach (City c in cities) {
-				City.Mood cityMood = c.RecalculateCitizenMoods(gameData);
-				// Loading a game or refreshing faces must not resolve a riot.
-				if (goIntoDisorderIfUnhappy) {
-					bool wasInDisorder = c.isInCivilDisorder;
-					c.isInCivilDisorder = cityMood == City.Mood.Unhappy;
-					if (isHuman && wasInDisorder && !c.isInCivilDisorder) {
-						// Civ3's CIVIL_DISORDER_OVER. Riots announces the rest.
-						new MsgShowTemporaryPopup(id, TrFormat("Civil disorder in {0} is over.", c.name), c.location).send();
-					}
-					c.turnsInCivilDisorder = c.isInCivilDisorder ? c.turnsInCivilDisorder + 1 : 0;
-					bool wasCelebrating = c.celebratingWeLoveTheKingDay;
-					c.celebratingWeLoveTheKingDay = c.QualifiesForWeLoveTheKingDay();
-					if (isHuman && wasCelebrating != c.celebratingWeLoveTheKingDay) {
-						// Civ3's WELOVEKING and WELOVEKINGOVER.
-						string message = c.celebratingWeLoveTheKingDay
-							? TrFormat("The people of {0} love you! We Love the King Day has begun!", c.name)
-							: TrFormat("We Love the King Day in {0} is over.", c.name);
-						new MsgShowTemporaryPopup(id, message, c.location).send();
-					}
-				}
+				c.RecalculateCitizenMoods(gameData);
 			}
 		}
 

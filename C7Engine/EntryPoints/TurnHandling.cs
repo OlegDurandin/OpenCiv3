@@ -68,9 +68,6 @@ namespace C7Engine {
 				gameData.InvalidateCachedTradeNetwork();
 				Trade.EndInterruptedSupplies(gameData);
 				gameData.plague?.DoTurn(gameData);
-				// Test the disorder carried over from last turn, before
-				// recalculating moods can start a riot or end one.
-				NuclearMeltdown.DoTurn(gameData, GameData.rng);
 				foreach (Player player in gameData.players) {
 					if (player.GAHasEnded) {
 						new MsgGoldenAgeEnded(player.id).send();
@@ -80,10 +77,7 @@ namespace C7Engine {
 					}
 
 					player.MaybeSpawnBonusUnits(gameData);
-					player.DecrementCityUnhappinessPenalties(gameData);
-					WarWeariness.AccumulateTurn(player, gameData);
 					Attitude.DoTurn(player);
-					Resistance.DoTurn(player, gameData);
 					foreach (City city in player.cities) {
 						// A declaration of war can close a tile without a move.
 						foreach (CityResident resident in city.residents)
@@ -98,7 +92,7 @@ namespace C7Engine {
 						else if (AI.CityTileAssignmentAI.PrepareForReturningResidents(city, gameData))
 							gameData.scenarioTrace?.Invoke(player, "occupation-stockpile");
 					}
-					player.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
+					player.RecalculateCitizenMoods(gameData);
 					player.DoCorruptionCalculations(gameData);
 
 					// Do the financial updates before updating the cities, so
@@ -108,15 +102,14 @@ namespace C7Engine {
 				}
 
 				Player.SettleAllBudgets(gameData);
-				foreach (Player player in gameData.players) {
+				foreach (Player player in gameData.players.ToList()) {
 					player.DoPerTurnScienceUpdates(gameData, player.LastSettlement?.Beakers);
 					WonderEffects.GreatLibrary(gameData, player);
 
-					// Note that we do growth after calculating citizen moods,
-					// to ensure that the player has a chance to deal with the
-					// unhappiness of a new citizen during their turn.
-					log.Information($"\n*** City growth/production for turn {gameData.turn}, player {player} ***");
-					player.HandleCityUpdates(gameData);
+					log.Information($"\n*** City turns for turn {gameData.turn}, player {player} ***");
+					await CityTurn.PlayAll(player, gameData, GameData.rng);
+					// Cities riot over the weariness the player saw (0x560cb8).
+					WarWeariness.DoTurn(player, gameData);
 				}
 
 				var powers = new Demographics.PowerTable(gameData);
@@ -124,17 +117,14 @@ namespace C7Engine {
 					player.UpdateHistory(gameData, powers);
 
 				Tribute.UpdateCredits(gameData);
-				await CultureFlip.CheckAllCities(gameData);
 				Airfields.DoTurn(gameData);
 				Colonies.DoTurn(gameData);
 				Installations.DoTurn(gameData);
 				Trade.ExpireDeals(gameData);
 				Espionage.DoTurn(gameData);
 				Reputation.DoTurn(gameData);
-				Riots.DoTurn(gameData, GameData.rng);
 				Volcanoes.DoTurn(gameData, GameData.rng);
-				TropicalDisease.DoTurn(gameData, GameData.rng);
-				CityPollution.DoTurn(gameData, GameData.rng);
+				TropicalDisease.StrikeUnits(gameData, GameData.rng);
 				GlobalWarming.DoTurn(gameData, GameData.rng);
 				ResourceDepletion.DoTurn(gameData, GameData.rng);
 				await UnitedNations.DoTurn(gameData);

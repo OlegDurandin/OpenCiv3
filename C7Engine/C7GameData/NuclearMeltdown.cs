@@ -13,14 +13,13 @@ public static class NuclearMeltdown {
 
 	public static bool CanMeltDown(City city) => PlantsAtRisk(city) > 0;
 
-	public static void DoTurn(GameData gameData, Random random) {
-		foreach (City city in gameData.players.SelectMany(p => p.cities)) {
-			int plants = PlantsAtRisk(city);
-			for (int i = 0; i < plants; i++) {
-				if (random.Next(100) < gameData.rules.MeltdownChancePercent) {
-					MeltDown(gameData, city, random);
-					break;
-				}
+	// Goes by the disorder carried over from last turn.
+	public static void DoTurn(GameData gameData, City city, Random random) {
+		int plants = PlantsAtRisk(city);
+		for (int i = 0; i < plants; i++) {
+			if (random.Next(100) < gameData.rules.MeltdownChancePercent) {
+				MeltDown(gameData, city, random);
+				break;
 			}
 		}
 	}

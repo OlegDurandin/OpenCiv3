@@ -126,14 +126,14 @@ public class WorldEventsTest : IClassFixture<SaveGameFixture> {
 		int library = KindOf("Library");
 
 		city.turnsInCivilDisorder = 1;
-		Riots.DoTurn(gameData, new Rolls(0, library));
+		Riots.DoTurn(city, gameData, new Rolls(0, library));
 		Assert.Equal(2, city.constructed_buildings.Count);
 
 		city.turnsInCivilDisorder = 2;
-		Riots.DoTurn(gameData, new Rolls(20, library)); // the chance is 20%
+		Riots.DoTurn(city, gameData, new Rolls(20, library)); // the chance is 20%
 		Assert.Equal(2, city.constructed_buildings.Count);
 
-		Riots.DoTurn(gameData, new Rolls(19, library));
+		Riots.DoTurn(city, gameData, new Rolls(19, library));
 		Assert.Equal("Temple", Assert.Single(city.constructed_buildings).building.name);
 		Assert.Contains(Popups(), m => m.Contains("Library"));
 		Assert.Equal(7, city.shieldsStored);
@@ -149,21 +149,21 @@ public class WorldEventsTest : IClassFixture<SaveGameFixture> {
 		for (int turn = 1; turn <= 2; turn++) {
 			EngineStorage.messagesToUI.Clear();
 			city.turnsInCivilDisorder = turn;
-			Riots.DoTurn(gameData, new Rolls(99));
+			Riots.DoTurn(city, gameData, new Rolls(99));
 			Assert.Equal($"Civil disorder in {city.name}!", Assert.Single(Heard()));
 		}
 		EngineStorage.messagesToUI.Clear();
-		Riots.DoTurn(gameData, new Rolls(0, KindOf("Library")));
+		Riots.DoTurn(city, gameData, new Rolls(0, KindOf("Library")));
 		Assert.Contains("Library", Assert.Single(Heard()));
 
 		EngineStorage.messagesToUI.Clear();
 		while (city.residents.Count > 1) city.residents.RemoveAt(1);
-		city.owner.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
+		city.UpdateDisorder(gameData);
 		Assert.False(city.isInCivilDisorder);
 		Assert.Contains($"Civil disorder in {city.name} is over.", Heard());
 
 		EngineStorage.messagesToUI.Clear();
-		Riots.DoTurn(gameData, new Rolls(0));
+		Riots.DoTurn(city, gameData, new Rolls(0));
 		Assert.Empty(Heard());
 	}
 
@@ -174,7 +174,7 @@ public class WorldEventsTest : IClassFixture<SaveGameFixture> {
 	public void ATownMustAlsoRollUnderTwiceTheChance(int size, int second, bool destroyed) {
 		City city = RiotingCity(size, "Temple");
 		int temple = KindOf("Temple");
-		Riots.DoTurn(gameData, size > 6 ? new Rolls(0, temple) : new Rolls(0, second, temple));
+		Riots.DoTurn(city, gameData, size > 6 ? new Rolls(0, temple) : new Rolls(0, second, temple));
 		Assert.Equal(destroyed, city.constructed_buildings.Count == 0);
 	}
 
@@ -189,7 +189,7 @@ public class WorldEventsTest : IClassFixture<SaveGameFixture> {
 		var rolls = Enumerable.Repeat(KindOf(name), 60).ToArray();
 		rolls[0] = 0;
 		var random = new Rolls(rolls);
-		Riots.DoTurn(gameData, random);
+		Riots.DoTurn(city, gameData, random);
 		Assert.Single(city.constructed_buildings);
 		// One roll for the riot, then 21 searches and one for each citizen.
 		Assert.Equal(1 + 21 + 7, random.Used);
@@ -203,7 +203,7 @@ public class WorldEventsTest : IClassFixture<SaveGameFixture> {
 		foreach (City city in new[] { capital, second, third }) city.turnsInCivilDisorder = 9;
 		Assert.False(Riots.CanRiot(capital));
 		Assert.True(Riots.CanRiot(second));
-		Riots.DoTurn(gameData, new FixedRandom(0));
+		foreach (City city in new[] { capital, second, third }) Riots.DoTurn(city, gameData, new FixedRandom(0));
 		Assert.Contains(capital.constructed_buildings, b => b.building.name == "Temple");
 		Assert.False(human.government.transitionType);
 	}

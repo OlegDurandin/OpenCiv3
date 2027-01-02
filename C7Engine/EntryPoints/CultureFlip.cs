@@ -162,37 +162,29 @@ namespace C7Engine {
 			return false;
 		}
 
-		// Rolls for every city, once a turn.
-		public static async Task CheckAllCities(GameData gameData) {
-			foreach (City city in gameData.cities.ToList()) {
-				// A city destroyed or taken earlier in the loop.
-				if (!gameData.cities.Contains(city)) {
+		// Rolls for the city, once a turn. Returns whether it left its owner.
+		public static async Task<bool> CheckCity(City city, GameData gameData) {
+			if (city.turnsSafeFromFlips > 0) {
+				--city.turnsSafeFromFlips;
+				return false;
+			}
+			foreach (Player other in gameData.players.ToList()) {
+				int points = Points(city, other);
+				if (points <= 0) {
 					continue;
 				}
-				if (city.turnsSafeFromFlips > 0) {
-					--city.turnsSafeFromFlips;
+				int divisor = Divisor(city, other);
+				if (GameData.rng.Next(divisor) >= points) {
 					continue;
 				}
-				foreach (Player other in gameData.players.ToList()) {
-					int points = Points(city, other);
-					if (points <= 0) {
-						continue;
-					}
-					int divisor = Divisor(city, other);
-					if (GameData.rng.Next(divisor) >= points) {
-						continue;
-					}
-					log.Information($"{city.name} wants to leave {city.owner} for {other} ({points} in {divisor})");
-					if (!await Accepts(city, other, gameData)) {
-						continue;
-					}
-					CityInteractions.DefectCity(city, other);
-					break;
+				log.Information($"{city.name} wants to leave {city.owner} for {other} ({points} in {divisor})");
+				if (!await Accepts(city, other, gameData)) {
+					continue;
 				}
+				CityInteractions.DefectCity(city, other);
+				return true;
 			}
-			foreach (Player player in gameData.players) {
-				player.justLostCapital = false;
-			}
+			return false;
 		}
 	}
 }

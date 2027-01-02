@@ -155,21 +155,25 @@ public class WarWearinessTest {
 	[Fact]
 	public void HighWearinessCanForceAnarchyOncePerTransition() {
 		DeclareWar(us, them);
-		MakeCity(8);
+		gameData.map = new GameMap { optimalNumberOfCities = 20 };
+		MakeCity(0).location.map = gameData.map;
 		us.civilization.traits.Add(Civilization.Trait.Religious);
 		us.government.warWeariness = 2;
 		var anarchy = new Government { name = "Anarchy", transitionType = true };
 		gameData.governments.Add(anarchy);
 		OurRelationship.warWearinessPoints = 90;
 		Assert.False(WarWeariness.WouldRevolt(us, us.government, gameData));
+		// This turn's points come too late for a collapse.
+		WarWeariness.DoTurn(us, gameData);
+		Assert.NotSame(anarchy, us.government);
 		OurRelationship.warWearinessPoints = 92;
-		WarWeariness.AccumulateTurn(us, gameData);
+		WarWeariness.DoTurn(us, gameData);
 		Assert.Same(anarchy, us.government);
-		// The collapse already consumes this settlement, leaving one more.
-		int end = gameData.turn + 1;
+		// The cities have had their turn, so both turns of anarchy are to come.
+		int end = gameData.turn + 2;
 		Assert.Equal(end, us.inAnarchyUntilTurn);
 		++gameData.turn;
-		WarWeariness.AccumulateTurn(us, gameData);
+		WarWeariness.DoTurn(us, gameData);
 		Assert.Equal(end, us.inAnarchyUntilTurn);
 	}
 

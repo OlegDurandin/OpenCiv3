@@ -46,7 +46,7 @@ public class CityPollutionTest : IClassFixture<SaveGameFixture> {
 			.Where(t => Tile.IsTileValid(t) && t != city.location && t.IsLand()))
 			tile.Pollute();
 
-		CityPollution.DoTurn(gameData, new FixedRandom(0));
+		CityPollution.DoTurn(city, gameData, new FixedRandom(0));
 
 		Assert.False(city.location.HasPollution());
 	}
@@ -99,7 +99,7 @@ public class CityPollutionTest : IClassFixture<SaveGameFixture> {
 		city.AddBuilding(BuildingNamed("Factory"));
 		int before = gameData.map.tiles.Count(t => t.HasPollution());
 
-		CityPollution.DoTurn(gameData, new FixedRandom(0));
+		CityPollution.DoTurn(city, gameData, new FixedRandom(0));
 
 		List<Tile> polluted = city.location.GetTilesWithinRankDistance(gameData.rules.MaxRankOfWorkableTiles)
 			.Where(t => t.HasPollution()).ToList();
@@ -110,10 +110,10 @@ public class CityPollutionTest : IClassFixture<SaveGameFixture> {
 
 	[Fact]
 	public void ACleanCityPollutesNothing() {
-		CityOfSize(5);
+		City city = CityOfSize(5);
 		int before = gameData.map.tiles.Count(t => t.HasPollution());
 
-		CityPollution.DoTurn(gameData, new FixedRandom(0));
+		CityPollution.DoTurn(city, gameData, new FixedRandom(0));
 
 		Assert.Equal(before, gameData.map.tiles.Count(t => t.HasPollution()));
 	}

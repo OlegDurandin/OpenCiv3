@@ -44,6 +44,16 @@ public static class WarWeariness {
 	private static bool Inside(Player visitor, Player host) =>
 		visitor.units.Any(u => u.location?.OwningPlayer() == host);
 
+	// Follows the turns of the player's cities. The government falls over the
+	// points the player saw, before this turn's are added (0x560cb8, 0x500b70).
+	public static void DoTurn(Player player, GameData gameData) {
+		if (WouldRevolt(player, player.government, gameData) && player.BeginRevolution(gameData, collapse: true)) {
+			if (player.isHuman)
+				new MsgShowTemporaryPopup(player.id, Translation.Tr("War weariness has brought down our government!"), player.cities[0].location).send();
+		}
+		AccumulateTurn(player, gameData);
+	}
+
 	public static void AccumulateTurn(Player player, GameData gameData) {
 		foreach (Player enemy in gameData.players) {
 			if (!PlayerRelationship.TryGetRelationship(player, enemy, out var r)) continue;
@@ -59,12 +69,6 @@ public static class WarWeariness {
 			if (!r.AtWar())
 				points -= (int)Math.Ceiling(r.warWearinessPoints / 20.0);
 			r.warWearinessPoints = points;
-		}
-
-		// Use the normal transition timer and government picker.
-		if (WouldRevolt(player, player.government, gameData) && player.BeginRevolution(gameData, duringSettlement: true)) {
-			if (player.isHuman)
-				new MsgShowTemporaryPopup(player.id, Translation.Tr("War weariness has brought down our government!"), player.cities[0].location).send();
 		}
 	}
 

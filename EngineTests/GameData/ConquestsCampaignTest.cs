@@ -561,6 +561,8 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		public readonly System.Collections.Generic.Dictionary<ID, int> Points = new();
 		public string Header() => "Scoreboard";
 		public VictoryStatus Evaluate(Player player, C7GameData.GameData game) {
+			// A new round of judging: forget those destroyed since the last one.
+			if (Points.ContainsKey(player.id)) Points.Clear();
 			Points[player.id] = VictoryPoints.OfSide(game, player);
 			return new VictoryStatus { Player = player };
 		}

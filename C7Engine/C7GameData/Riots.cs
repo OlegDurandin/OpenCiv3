@@ -28,17 +28,16 @@ public static class Riots {
 
 	public static bool CanRiot(City city) => city.turnsInCivilDisorder >= 2 && !city.IsCapital();
 
-	public static void DoTurn(GameData gameData, Random random) {
-		foreach (Player player in gameData.players.Where(p => !p.isBarbarians && !p.defeated).ToList()) {
-			foreach (City city in player.cities.Where(c => c.turnsInCivilDisorder > 0).ToList()) {
-				string message = CanRiot(city) && Breaks(city, gameData.rules, random)
-					? Rampage(city, gameData.Buildings, random) : null;
-				if (player.isHuman) {
-					// Civ3's CIVIL_DISORDER_INTENSIFIES and CIVIL_DISORDER.
-					message ??= TrFormat("Civil disorder in {0}!", city.name);
-					new MsgShowTemporaryPopup(player.id, message, city.location).send();
-				}
-			}
+	public static void DoTurn(City city, GameData gameData, Random random) {
+		if (city.turnsInCivilDisorder <= 0) {
+			return;
+		}
+		string message = CanRiot(city) && Breaks(city, gameData.rules, random)
+			? Rampage(city, gameData.Buildings, random) : null;
+		if (city.owner.isHuman) {
+			// Civ3's CIVIL_DISORDER_INTENSIFIES and CIVIL_DISORDER.
+			message ??= TrFormat("Civil disorder in {0}!", city.name);
+			new MsgShowTemporaryPopup(city.owner.id, message, city.location).send();
 		}
 	}
 

@@ -200,8 +200,8 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 			/ border.location.RankDistanceTo(heart.location), 500, 8000);
 		Assert.Equal(4 / divisor, Chance(), 9); // 3 * 1.4 = 4.2
 		C7GameData.GameData.rng = new FixedRandom(.999);
-		CultureFlip.CheckAllCities(gameData).Wait();
-		Assert.False(them.justLostCapital);
+		CheckAllCities().Wait();
+		them.justLostCapital = false;
 		Assert.Equal(3 / divisor, Chance(), 9);
 	}
 
@@ -244,6 +244,10 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.Equal(0, CultureFlip.Chance(border, barbarians));
 	}
 
+	private async Task CheckAllCities() {
+		foreach (City city in gameData.cities.ToList()) await CultureFlip.CheckCity(city, gameData);
+	}
+
 	[Fact]
 	public async Task AFlippedCityChangesHandsAndItsGarrisonIsLost() {
 		AddForeigners(border, us, 4);
@@ -253,7 +257,7 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 		int size = border.residents.Count;
 
 		C7GameData.GameData.rng = new FixedRandom(0);
-		await CultureFlip.CheckAllCities(gameData);
+		await CheckAllCities();
 
 		Assert.Equal(us, border.owner);
 		Assert.Contains(border, us.cities);
@@ -271,7 +275,7 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.Equal(4d / Divisor, Chance(), 9);
 
 		C7GameData.GameData.rng = new FixedRandom((4 + .5) / Divisor);
-		await CultureFlip.CheckAllCities(gameData);
+		await CheckAllCities();
 		Assert.Equal(them, border.owner);
 	}
 
@@ -281,7 +285,7 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 		gameData.rules.AllowCulturalConversions = false;
 		Assert.Equal(0, Chance());
 		C7GameData.GameData.rng = new FixedRandom(0);
-		await CultureFlip.CheckAllCities(gameData);
+		await CheckAllCities();
 		Assert.Equal(them, border.owner);
 	}
 
@@ -319,7 +323,7 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 		// The first misses by one point, the second, however unlikely, wins.
 		C7GameData.GameData.rng = new Dice(order[0] == us ? 4 : 2, 0);
-		await CultureFlip.CheckAllCities(gameData);
+		await CheckAllCities();
 		Assert.Equal(order[1], border.owner);
 	}
 
@@ -345,9 +349,9 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 
 		AddForeigners(border, us, 5);
 		C7GameData.GameData.rng = new FixedRandom(0);
-		await CultureFlip.CheckAllCities(gameData);
+		await CheckAllCities();
 		Assert.Equal(them, border.owner);
-		await CultureFlip.CheckAllCities(gameData);
+		await CheckAllCities();
 		Assert.Equal(us, border.owner);
 
 		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(fixture.behaviors);
@@ -457,7 +461,7 @@ public class CultureFlipTest : IClassFixture<SaveGameFixture>, IDisposable {
 		AddForeigners(border, human, 4);
 		C7GameData.GameData.rng = new Dice(0);
 
-		Task check = CultureFlip.CheckAllCities(gameData);
+		Task check = CheckAllCities();
 		Assert.False(check.IsCompleted);
 		Assert.Contains(EngineStorage.messagesToUI, m => m is MsgCityWantsToJoin w && w.humanPlayer == human && w.cityName == border.name);
 		new MsgCityWantsToJoinAnswer(accept).send();

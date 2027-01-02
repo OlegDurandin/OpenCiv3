@@ -212,6 +212,13 @@ public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
 		Assert.True(new SaveCity(city).celebratingWeLoveTheKingDay);
 	}
 
+	private void SettleMoods(Player player) {
+		foreach (City city in player.cities) {
+			city.UpdateDisorder(gameData);
+			city.UpdateCelebration();
+		}
+	}
+
 	private static string[] Popups() => EngineStorage.messagesToUI.OfType<MsgShowTemporaryPopup>()
 		.Select(m => m.message).Where(m => m.Contains("King Day")).ToArray();
 
@@ -221,7 +228,7 @@ public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
 		City city = BuildCityAtDistance(0, "Partytown");
 		city.celebratingWeLoveTheKingDay = true;
 
-		human.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
+		SettleMoods(human);
 
 		Assert.False(city.celebratingWeLoveTheKingDay);
 		Assert.Contains("We Love the King Day in Partytown is over.", Popups());
@@ -231,8 +238,8 @@ public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
 	public void NothingIsAnnouncedWhileNothingChanges() {
 		BuildCityAtDistance(0, "Partytown");
 
-		human.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
-		human.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
+		SettleMoods(human);
+		SettleMoods(human);
 
 		Assert.Empty(Popups());
 	}
@@ -245,7 +252,7 @@ public class WeLoveTheKingDayTest : IClassFixture<SaveGameFixture> {
 		City city = CityInteractions.BuildCity(tile, ai, "Elsewhere");
 		city.celebratingWeLoveTheKingDay = true;
 
-		ai.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
+		SettleMoods(ai);
 
 		Assert.False(city.celebratingWeLoveTheKingDay);
 		Assert.Empty(Popups());

@@ -69,23 +69,21 @@ public static class CityPollution {
 		return gameData.players.SelectMany(p => p.cities).Sum(c => Points(c, gameData.rules));
 	}
 
-	public static void DoTurn(GameData gameData, Random random) {
-		foreach (City city in gameData.players.SelectMany(p => p.cities).ToList()) {
-			int chance = Chance(city, gameData.rules);
-			if (chance <= 0 || random.Next(100) >= chance) {
-				continue;
-			}
-			List<Tile> candidates = city.location.GetTilesWithinRankDistance(gameData.rules.MaxRankOfWorkableTiles)
-				.Where(t => Tile.IsTileValid(t) && t.CanReceivePollution())
-				.ToList();
-			if (candidates.Count == 0) {
-				continue;
-			}
-			Tile tile = candidates[random.Next(candidates.Count)];
-			tile.Pollute();
-			if (city.owner.isHuman) {
-				new MsgShowTemporaryPopup(city.owner.id, TrFormat("Pollution has appeared near {0}!", city.name), tile).send();
-			}
+	public static void DoTurn(City city, GameData gameData, Random random) {
+		int chance = Chance(city, gameData.rules);
+		if (chance <= 0 || random.Next(100) >= chance) {
+			return;
+		}
+		List<Tile> candidates = city.location.GetTilesWithinRankDistance(gameData.rules.MaxRankOfWorkableTiles)
+			.Where(t => Tile.IsTileValid(t) && t.CanReceivePollution())
+			.ToList();
+		if (candidates.Count == 0) {
+			return;
+		}
+		Tile tile = candidates[random.Next(candidates.Count)];
+		tile.Pollute();
+		if (city.owner.isHuman) {
+			new MsgShowTemporaryPopup(city.owner.id, TrFormat("Pollution has appeared near {0}!", city.name), tile).send();
 		}
 	}
 }

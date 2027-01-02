@@ -157,15 +157,6 @@ namespace C7Engine {
 		internal static int ResidentsPerUnit(Player ruler, GameData gameData) =>
 			Math.Max(0, ruler.PersonalDifficulty(gameData).MilitaryLaw);
 
-		// Each turn for each of the player's cities: quell resisters, then
-		// assimilate foreigners.
-		public static void DoTurn(Player player, GameData gameData) {
-			foreach (City city in player.cities.ToList()) {
-				QuellResisters(city, gameData);
-				Assimilate(city);
-			}
-		}
-
 		public static void QuellResisters(City city, GameData gameData) {
 			if (city.ResisterCount() == 0) {
 				return;

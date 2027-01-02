@@ -1378,6 +1378,39 @@ namespace C7GameData {
 		// with no unhappy citizens, resistance or food deficit. Specialists
 		// have a mood of their own: they count toward the minimum size, but
 		// neither as happy nor as content, whatever mood we still cache.
+		// The moods at the end of the turn decide whether disorder begins, goes on
+		// or ends. Loading a game or refreshing faces must not (0x4be080).
+		public void UpdateDisorder(GameData gameData) {
+			bool wasInDisorder = isInCivilDisorder;
+			isInCivilDisorder = RecalculateCitizenMoods(gameData) == Mood.Unhappy;
+			turnsInCivilDisorder = isInCivilDisorder ? turnsInCivilDisorder + 1 : 0;
+			if (owner.isHuman && wasInDisorder && !isInCivilDisorder) {
+				// Civ3's CIVIL_DISORDER_OVER. Riots announces the rest.
+				new MsgShowTemporaryPopup(owner.id, Translation.TrFormat("Civil disorder in {0} is over.", name), location).send();
+			}
+		}
+
+		// Follows UpdateDisorder (0x4be4d0).
+		public void UpdateCelebration() {
+			bool wasCelebrating = celebratingWeLoveTheKingDay;
+			celebratingWeLoveTheKingDay = QualifiesForWeLoveTheKingDay();
+			if (owner.isHuman && wasCelebrating != celebratingWeLoveTheKingDay) {
+				// Civ3's WELOVEKING and WELOVEKINGOVER.
+				string message = celebratingWeLoveTheKingDay
+					? Translation.TrFormat("The people of {0} love you! We Love the King Day has begun!", name)
+					: Translation.TrFormat("We Love the King Day in {0} is over.", name);
+				new MsgShowTemporaryPopup(owner.id, message, location).send();
+			}
+		}
+
+		// A turn passes for the anger over sacrificed and drafted citizens, and
+		// the city may draft again.
+		public void WearOffAnger() {
+			if (turnsOfUnhappinessDueToPopRushing > 0) --turnsOfUnhappinessDueToPopRushing;
+			if (turnsOfUnhappinessDueToDrafting > 0) --turnsOfUnhappinessDueToDrafting;
+			unitsDraftedThisTurn = 0;
+		}
+
 		public bool QualifiesForWeLoveTheKingDay() {
 			if (isInCivilDisorder || residents.Count == 0 || residents.Count < owner.rules.MinimumPopulationForWeLoveTheKing)
 				return false;

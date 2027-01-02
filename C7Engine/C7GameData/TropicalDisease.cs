@@ -32,18 +32,20 @@ public static class TropicalDisease {
 	private static bool Strikes(Player player, Tile tile, Random random) =>
 		Threatens(player, tile) && random.Next(StrengthDivisor) < tile.overlayTerrainType.diseaseStrength;
 
-	public static void DoTurn(GameData gameData, Random random) {
-		foreach (City city in gameData.cities.Where(c => c.residents.Count > 1)) {
-			// One death a turn is enough of an epidemic.
-			CityResident victim = city.residents.FirstOrDefault(r =>
-				Tile.IsTileValid(r.tileWorked) && Strikes(city.owner, r.tileWorked, random));
-			if (victim == null) continue;
-			city.RemoveCitizen(victim);
-			if (city.owner.isHuman) {
-				new MsgShowTemporaryPopup(city.owner.id, TrFormat("Disease has struck {0}. A citizen has died.", city.name), city.location).send();
-			}
+	// Part of the city's own turn, see CityTurn.
+	public static void StrikeCity(City city, Random random) {
+		if (city.residents.Count <= 1) return;
+		// One death a turn is enough of an epidemic.
+		CityResident victim = city.residents.FirstOrDefault(r =>
+			Tile.IsTileValid(r.tileWorked) && Strikes(city.owner, r.tileWorked, random));
+		if (victim == null) return;
+		city.RemoveCitizen(victim);
+		if (city.owner.isHuman) {
+			new MsgShowTemporaryPopup(city.owner.id, TrFormat("Disease has struck {0}. A citizen has died.", city.name), city.location).send();
 		}
+	}
 
+	public static void StrikeUnits(GameData gameData, Random random) {
 		List<MapUnit> dead = gameData.mapUnits.Where(u => MayFallIll(u) && Strikes(u.owner, u.location, random)).ToList();
 		foreach (MapUnit unit in dead) {
 			Player owner = unit.owner;

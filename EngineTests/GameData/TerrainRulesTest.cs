@@ -133,9 +133,9 @@ public class TerrainRulesTest : IClassFixture<SaveGameFixture>, IDisposable {
 		MapUnit resting = Fortified(jungle), passing = Fortified(jungle);
 		passing.isFortified = false;
 
-		TropicalDisease.DoTurn(game, new FixedRandom(50));
+		TropicalDisease.StrikeUnits(game, new FixedRandom(50));
 		Assert.Contains(resting, game.mapUnits);
-		TropicalDisease.DoTurn(game, new FixedRandom(49));
+		TropicalDisease.StrikeUnits(game, new FixedRandom(49));
 		Assert.DoesNotContain(resting, game.mapUnits);
 		Assert.Contains(passing, game.mapUnits);
 	}
@@ -150,11 +150,11 @@ public class TerrainRulesTest : IClassFixture<SaveGameFixture>, IDisposable {
 		Assert.Contains(city.residents, r => r.tileWorked.overlayTerrainType.Key == "marsh");
 		int size = city.residents.Count;
 
-		TropicalDisease.DoTurn(game, new FixedRandom(0));
+		TropicalDisease.StrikeCity(city, new FixedRandom(0));
 		Assert.Equal(size - 1, city.residents.Count);
 
 		city.RemoveCitizens(city.residents.Count - 1);
-		TropicalDisease.DoTurn(game, new FixedRandom(0));
+		TropicalDisease.StrikeCity(city, new FixedRandom(0));
 		Assert.Single(city.residents);
 	}
 

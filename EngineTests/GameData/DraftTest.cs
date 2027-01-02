@@ -102,7 +102,7 @@ public class DraftTest : IClassFixture<SaveGameFixture> {
 		Assert.Null(Draft.DraftUnit(gameData, city));
 		Assert.NotNull(Draft.DraftUnit(gameData, other));
 
-		human.DecrementCityUnhappinessPenalties(gameData);
+		city.WearOffAnger();
 		Assert.Equal(0, city.unitsDraftedThisTurn);
 		Assert.Equal(39, city.turnsOfUnhappinessDueToDrafting);
 
