@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -60,9 +61,11 @@ internal sealed partial class NavalWarAI {
 	private async Task StageTreasureShip(List<MapUnit> transports, List<Tile> goals, GameData game) {
 		foreach (var dock in ports.Where(p => goals.All(g => p.continent != g.continent))) {
 			var city = dock.cityAtTile;
-			int wait = city.ActiveBuildings().Where(ScenarioAI.ProducesTreasure)
-				.Where(b => b.requiredResources.All(city.GetAccessibleResources(game).Contains))
-				.Select(b => b.unitFrequency - game.turn % b.unitFrequency).DefaultIfEmpty(int.MaxValue).Min();
+			int wait = city.constructed_buildings
+				.Where(cb => ScenarioAI.ProducesTreasure(cb.building) && city.IsBuildingActive(cb.building)
+					&& cb.building.requiredResources.All(city.GetAccessibleResources(game).Contains))
+				.Select(cb => Math.Max(1, cb.building.unitFrequency - city.unitProductionTurns.GetValueOrDefault(cb.building)))
+				.DefaultIfEmpty(int.MaxValue).Min();
 			if (wait > 6 || wait >= game.timeOptions.turnLimit - game.turn) continue;
 			var guard = dock.unitsOnTile.FirstOrDefault(u => u.owner == player && !u.IsLoaded()
 				&& u.flagOrigin == null && u.CanDefendOnLand() && u.IsLoadable());

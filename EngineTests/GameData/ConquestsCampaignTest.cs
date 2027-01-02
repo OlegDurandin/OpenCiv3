@@ -408,13 +408,26 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		city.SetStoredShields(0);
 		C7Engine.AI.ScenarioAI.ReviewTreasureOrders(player, game);
 		Assert.True(city.itemBeingProduced is Building b && C7Engine.AI.ScenarioAI.ProducesTreasure(b));
-		// A producer finishing exactly on an output turn can ship then.
-		game.turn = game.timeOptions.turnLimit - 2;
-		producer.unitFrequency = game.turn + 1;
+		// One turn to build, three to produce and one for pickup.
+		game.turn = game.timeOptions.turnLimit - 5;
+		producer.unitFrequency = 3;
 		city.SetStoredShields(player.ShieldCost(producer) - 1);
 		Assert.True(C7Engine.AI.ScenarioAI.BuildingBonus(game, city, producer) > 0);
 		producer.unitFrequency++;
 		Assert.Equal(0, C7Engine.AI.ScenarioAI.BuildingBonus(game, city, producer));
+
+		// Rushing saves a turn. Don't pay if pickup would be too late.
+		city.SetItemBeingProduced(producer);
+		player.government.hurryingType = Government.HurryProductionType.PaidLabor;
+		player.gold = 100000;
+		int cost = player.ShieldCost(producer);
+		city.SetStoredShields(cost - city.CurrentProductionYield().useful - 1);
+		Assert.Equal(2, city.TurnsToProduce(producer));
+		ScenarioAI.ReviewTreasureOrders(player, game);
+		Assert.True(city.shieldsStored < cost);
+		producer.unitFrequency--;
+		ScenarioAI.ReviewTreasureOrders(player, game);
+		Assert.Equal(cost, city.shieldsStored);
 	}
 
 	[SkippableFact]
@@ -424,7 +437,7 @@ public class ConquestsCampaignTest : IClassFixture<SaveGameFixture>, IDisposable
 		var producer = game.Buildings.First(b => b.unitProduced?.isFlag == true && b.requiredResources.Any());
 		Assert.True(producer.unitFrequency > 0);
 		city.AddBuilding(producer);
-		game.turn = producer.unitFrequency;
+		for (int i = 1; i < producer.unitFrequency; i++) WonderEffects.ProduceUnits(game, city, []);
 		int Count() => city.location.unitsOnTile.Count(u => u.unitType == producer.unitProduced);
 		int before = Count();
 		WonderEffects.ProduceUnits(game, city, []);

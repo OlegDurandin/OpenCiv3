@@ -77,6 +77,11 @@ namespace C7GameData {
 		// GetBuildings, which can also include buildings granted by wonders.
 		public List<CityBuilding> constructed_buildings;
 
+		// Turns counted toward the next unit of a building that produces them.
+		// The city keeps the count when the building is lost, and a new one
+		// goes on from it. Conquests only resets it with a unit (CITY+0x37c).
+		public Dictionary<Building, int> unitProductionTurns = new();
+
 		// The order of this city within all the cities of a player for the
 		// purposes of rank corruption calculations.
 		//

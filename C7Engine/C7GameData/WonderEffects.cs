@@ -143,19 +143,24 @@ public static class WonderEffects {
 		}
 	}
 
-	// "Units Produced" (the Statue of Zeus, the Knights Templar): the
-	// building makes its unit every `unitFrequency` turns, if the player has
-	// the resources the building needs (editor help). We count the turns from
-	// the start of the game.
-	public static void ProduceUnits(GameData gameData, City city, HashSet<Resource> resources) {
+	// Conquests 0x4be7c0. A missing resource holds a finished unit
+	// until the next city turn with a supply.
+	public static void ProduceUnits(GameData gameData, City city, HashSet<Resource> resources = null) {
 		foreach (CityBuilding cb in city.constructed_buildings.ToList()) {
 			Building building = cb.building;
 			if (building.unitProduced == null || building.unitFrequency <= 0 || !city.IsBuildingActive(building)) {
 				continue;
 			}
-			if (gameData.turn % building.unitFrequency != 0 || !building.requiredResources.All(resources.Contains)) {
+			int turns = city.unitProductionTurns.GetValueOrDefault(building);
+			if (turns < building.unitFrequency - 1) {
+				city.unitProductionTurns[building] = turns + 1;
 				continue;
 			}
+			resources ??= city.GetAccessibleResources(gameData);
+			if (!building.requiredResources.All(resources.Contains)) {
+				continue;
+			}
+			city.unitProductionTurns[building] = 0;
 			city.AddUnit(building.unitProduced, gameData);
 			log.Information($"{building.name} in {city.name} produces {building.unitProduced.name}");
 			new MsgShowTemporaryPopup(city.owner.id, Translation.TrFormat("{0} built {1}.", city.name, Translation.Tr(building.unitProduced.name)), city.location).send();

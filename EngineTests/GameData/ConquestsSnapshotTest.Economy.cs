@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -39,6 +40,12 @@ public partial class ConquestsSnapshotTest {
 		}
 		void Check(World game) {
 			Assert.Equal(raw.City.Length, game.cities.Count);
+			// The same Naval Academy one turn apart (CITY, building 24).
+			if (id is "E" or "F") {
+				var (city, academy) = game.cities.SelectMany(c => c.constructed_buildings, (c, cb) => (c, cb.building))
+					.Single(x => x.building.name == "Naval Academy");
+				Assert.Equal(id == "E" ? 0 : 1, city.unitProductionTurns.GetValueOrDefault(academy));
+			}
 			var powers = new Demographics.PowerTable(game);
 			foreach (var group in raw.City.GroupBy(r => r.Owner)) {
 				var first = group.First();

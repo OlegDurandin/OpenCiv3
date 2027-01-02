@@ -85,6 +85,7 @@ namespace QueryCiv3 {
 
 		public CTZN[][] CityCtzn;
 		public CITY_Building[][] CityBuilding;
+		public int[][] CityUnitProductionTurns;
 
 		private int CityIndex = 0;
 		private const int VALID_CITY_LENGTH = 136;
@@ -171,6 +172,7 @@ namespace QueryCiv3 {
 						City = new CITY[CheckCount<CITY>(Game.NumberOfCities)];
 						CityCtzn = new CTZN[Game.NumberOfCities][];
 						CityBuilding = new CITY_Building[Game.NumberOfCities][];
+						CityUnitProductionTurns = new int[Game.NumberOfCities][];
 
 						break;
 					case 0x444c5257: // WRLD
@@ -272,14 +274,14 @@ namespace QueryCiv3 {
 						CopyArray(ref Radt, Game.NumberOfRadarTowers);
 						break;
 					case 0x59544943: // CITY
-									 // Sav files contain many "bad" City headers. In fact, there are more bad ones than valid ones
-									 // The purpose behind these headers is yet to be determined, but for now, they can be skipped
+									 // A full city is followed by smaller CITY records.
 						if (HasHeader(4, VALID_CITY_LENGTH)) {
 							Copy(ref City[CityIndex], CITY_LEN_1);
 							CopyArray(ref CityCtzn[CityIndex], City[CityIndex].Popd.CitizenCount);
 							Copy(ref City[CityIndex], CITY_LEN_2, CITY_LEN_1);
 							CopyArray(ref CityBuilding[CityIndex], City[CityIndex].Binf.BuildingCount);
 							Copy(ref City[CityIndex], CITY_LEN_3, CITY_LEN_1 + CITY_LEN_2);
+							CityUnitProductionTurns[CityIndex] = ReadUnitProductionTurns(CityBuilding[CityIndex].Length);
 							CityIndex++;
 						} else {
 							SkipSection();
@@ -364,6 +366,29 @@ namespace QueryCiv3 {
 				if (position == sectionStart)
 					throw new InvalidDataException($"Empty SAV section at byte {position}.");
 			}
+		}
+
+		// After DATE, Conquests writes CITY(8), then one CITY(4) for
+		// the count and one per building in BIQ order (0x4bbef0).
+		private int[] ReadUnitProductionTurns(int buildings) {
+			const int city = 0x59544943;
+			var turns = new int[buildings];
+			if (!HasHeader(0, city) || !HasHeader(4, 8)) return turns;
+			SkipSection();
+			if (!HasHeader(0, city) || !HasHeader(4, 4)) return turns;
+
+			int ReadValue() {
+				if (!HasHeader(0, city) || !HasHeader(4, 4))
+					throw new InvalidDataException($"Missing CITY counter at byte {position}.");
+				return BinaryPrimitives.ReadInt32LittleEndian(Read(12)[8..]);
+			}
+
+			int count = ReadValue();
+			if (count < 0 || count > buildings)
+				throw new InvalidDataException($"Invalid CITY counter count {count} at byte {position - 4}.");
+			for (int i = 0; i < count; i++)
+				turns[i] = ReadValue();
+			return turns;
 		}
 
 		private void SkipSection() {

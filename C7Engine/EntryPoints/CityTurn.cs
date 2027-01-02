@@ -13,15 +13,13 @@ namespace C7Engine;
 // 1. The city may go over to another civilization. The disorder or the
 //    celebration of last turn counts. A city that leaves does nothing more for
 //    its old owner, but works for the new one if their turn is still to come.
-// 2. Foreigners assimilate and resisters are quelled.
+// 2. Buildings produce units, then foreigners assimilate and resisters
+//    are quelled.
 // 3. Pollution, disease, and a meltdown if last turn ended in disorder.
 // 4. Disorder begins, goes on with a riot, or ends. Then celebrations do.
 //    Both act at once on what the city makes this turn.
 // 5. The city grows, builds, and last of all makes culture, also from what it
 //    has just built. New squares are there for the next turn.
-//
-// Ours: wonders that produce units do so after production rather than after
-// step 1, as they go by the calendar and not by a count of their own.
 public static class CityTurn {
 	// The turns of all the cities of a player.
 	public static async Task PlayAll(Player player, GameData gameData, Random random) {
@@ -40,6 +38,7 @@ public static class CityTurn {
 			return;
 		}
 
+		WonderEffects.ProduceUnits(gameData, city);
 		Resistance.Assimilate(city);
 		Resistance.QuellResisters(city, gameData);
 
@@ -55,7 +54,6 @@ public static class CityTurn {
 
 		city.HandleCityGrowth(gameData);
 		city.HandleCityProduction(gameData);
-		WonderEffects.ProduceUnits(gameData, city, city.GetAccessibleResources(gameData));
 
 		if (city.UpdateCultureAndCheckForExpansion()) {
 			gameData.UpdateTileOwners();

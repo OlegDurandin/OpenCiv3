@@ -98,6 +98,21 @@ public class CityTurnTest : IClassFixture<SaveGameFixture>, IDisposable {
 	}
 
 	[Fact]
+	public async Task ACityThatLeavesSkipsItsScheduledUnit() {
+		City city = Found(first);
+		Grow(city, second, 4);
+		Building templar = BuildingNamed("Knights Templar");
+		city.AddBuilding(templar);
+		city.unitProductionTurns[templar] = templar.unitFrequency - 1;
+
+		Roll(low: true);
+		await Play(city);
+		Assert.Equal(second, city.owner);
+		Assert.Equal(templar.unitFrequency - 1, city.unitProductionTurns[templar]);
+		Assert.DoesNotContain(gameData.mapUnits, u => u.unitType == templar.unitProduced);
+	}
+
+	[Fact]
 	public async Task OnlyTheDisorderOfLastTurnHelpsACityToLeave() {
 		City city = Town(content: true);
 		Grow(city, second, 2);

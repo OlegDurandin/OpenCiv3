@@ -163,22 +163,23 @@ public class NavalWarAITest : IClassFixture<SaveGameFixture>, System.IDisposable
 	}
 
 	[Theory]
-	[InlineData(true)]
-	[InlineData(false)]
-	public async Task AFreeShipStagesForTheNextShipmentOnlyWithAnEscort(bool guarded) {
+	[InlineData(true, 4, true)]
+	[InlineData(true, 3, false)]
+	[InlineData(false, 4, false)]
+	public async Task AFreeShipStagesForTheNextShipmentOnlyWithAnEscort(bool guarded, int elapsed, bool stages) {
 		OpenIsland();
 		var colony = CityInteractions.BuildCity(beach, ai, "Colony");
 		game.victoryConditions.CaptureTheFlag = game.rules.CaptureAnyFlag = true;
-		game.turn = 7;
 		var producer = game.Buildings.First(b => b.name == "Granary");
 		producer.unitProduced = game.unitPrototypes.First(u => u.name == "Worker");
 		producer.unitProduced.flags.Add(SaveUnitPrototype.Flag.FlagUnit);
 		producer.unitFrequency = 10;
 		colony.AddBuilding(producer);
+		for (int i = 0; i < elapsed; i++) WonderEffects.ProduceUnits(game, colony);
 		if (guarded) Spawn(ai, "Warrior", beach);
 		var ship = Spawn(ai, "Galley", port);
 		await Orders();
-		Assert.Equal(guarded, ship.location != port);
+		Assert.Equal(stages, ship.location != port);
 		Assert.True(ship.IsEmpty());
 	}
 

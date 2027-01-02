@@ -1728,6 +1728,7 @@ namespace C7GameData {
 					shieldsStored = city.ShieldsCollected,
 					foodStored = city.TotalFood,
 					buildings = ImportCityBuildingsFromSav(i),
+					unitProductionTurns = ImportUnitProductionTurns(i),
 					turnsOfUnhappinessDueToPopRushing = city.TurnsOfUnhappinessDueToPopRushing,
 					turnsOfUnhappinessDueToDrafting = city.TurnsOfUnhappinessDueToDrafting,
 					turnsSafeFromFlips = Math.Max(0, city.TurnsSafeFromFlips),
@@ -1803,6 +1804,17 @@ namespace C7GameData {
 				}
 			}
 
+			return res;
+		}
+
+		// Includes the counts of buildings the city has lost.
+		private Dictionary<string, int> ImportUnitProductionTurns(int cityIndex) {
+			BLDG[] buildings = (biq.Bldg is null ? defaultBiq : biq).Bldg;
+			Dictionary<string, int> res = [];
+			int[] turns = savData.CityUnitProductionTurns[cityIndex];
+			for (int i = 0; i < turns.Length; ++i) {
+				if (turns[i] != 0) res.Add(buildings[i].Name, turns[i]);
+			}
 			return res;
 		}
 

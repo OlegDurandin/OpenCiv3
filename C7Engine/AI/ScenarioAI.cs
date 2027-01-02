@@ -32,15 +32,18 @@ internal static class ScenarioAI {
 		if (building.doublesSacrifice && city.owner.units.Any(u => EligibleCaptive(u)
 				&& u.location.continent == city.location.continent)) return 30;
 		if (!ProducesTreasure(building) || !ScenarioFlags.Enabled(game) || !game.rules.CaptureAnyFlag) return 0;
-		int remaining = game.timeOptions.turnLimit - game.turn;
-		int construction = city.TurnsToProduce(building);
-		if (construction >= remaining) return 0;
-		// ProduceUnits runs on calendar multiples, not every N turns
-		// since construction. Leave at least one turn for pickup.
-		int shipments = (game.timeOptions.turnLimit - 1) / building.unitFrequency
-			- (game.turn + construction - 1) / building.unitFrequency;
+		int shipments = Shipments(game, city, building, city.TurnsToProduce(building));
 		if (shipments <= 0) return 0;
 		return 55 + 10 * Math.Min(shipments, 5);
+	}
+
+	// How many units a building finished after `construction` turns still makes.
+	// Each takes a full cycle, less the turns the city has already counted.
+	// Leave at least one turn for pickup.
+	private static int Shipments(GameData game, City city, Building building, int construction) {
+		int remaining = game.timeOptions.turnLimit - game.turn;
+		if (construction >= remaining) return 0;
+		return (remaining - construction - 1 + city.unitProductionTurns.GetValueOrDefault(building)) / building.unitFrequency;
 	}
 
 	// A new road or discovery can unlock a producer long before a
@@ -54,11 +57,10 @@ internal static class ScenarioAI {
 			if (city.ProductionQueue.Count != 0 || city.isInCivilDisorder || city.ResisterCount() > 0
 					|| ChooseProducible.NeedsRelief(city)) continue;
 			if (city.itemBeingProduced is Building underway && ProducesTreasure(underway)) {
-				// Buy only a real extra shipment. Never use population or
-				// assume income from a treasure that hasn't arrived yet.
-				int turns = city.TurnsToProduce(underway);
-				int wait = underway.unitFrequency - game.turn % underway.unitFrequency;
-				if (city.shieldsStored <= 0 || turns <= wait || game.turn + wait >= game.timeOptions.turnLimit
+				// Paid labor finishes construction next turn. Treasures that come
+				// sooner are worth it even when their number stays the same.
+				if (city.shieldsStored <= 0 || city.TurnsToProduce(underway) <= 1
+						|| Shipments(game, city, underway, 1) <= 0
 						|| player.government?.hurryingType != Government.HurryProductionType.PaidLabor
 						|| !underway.CanProduce(city, city.GetAccessibleResources(game))) continue;
 				int cost = city.GetHurryProductionDetails().goldCost;

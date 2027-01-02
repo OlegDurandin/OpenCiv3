@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using C7Engine;
 using C7GameData;
 using C7GameData.Save;
@@ -239,26 +240,90 @@ public class WonderEffectsTest : IClassFixture<SaveGameFixture>, System.IDisposa
 	}
 
 	[Fact]
-	public void TheStatueOfZeusMakesAnAncientCavalryEveryFiveTurns() {
+	public async Task FirstUnitTakesAFullCycleAfterCompletion() {
+		City city = Found(human, "Antioch");
+		Building templar = Named("Knights Templar");
+		city.SetItemBeingProduced(templar);
+		city.SetStoredShields(human.ShieldCost(templar));
+		gameData.turn = 7;
+		for (int elapsed = 0; elapsed <= 2 * templar.unitFrequency; elapsed++) {
+			await CityTurn.Play(city, gameData, C7GameData.GameData.rng);
+			Assert.Equal(elapsed / templar.unitFrequency, human.units.Count(u => u.unitType == templar.unitProduced));
+			gameData.turn++;
+		}
+	}
+
+	[Fact]
+	public void ZeusWaitsForIvoryOnlyWhenTheUnitIsDue() {
 		City city = Found(human, "Olympia");
 		Building zeus = Named("The Statue of Zeus");
 		city.AddBuilding(zeus);
-		HashSet<Resource> withIvory = zeus.requiredResources.ToHashSet();
-		int Cavalry() => human.units.Count(u => u.unitType.name == "Ancient Cavalry");
-
-		gameData.turn = 10;
-		WonderEffects.ProduceUnits(gameData, city, withIvory);
-		Assert.Equal(1, Cavalry());
-
-		gameData.turn = 11;
-		WonderEffects.ProduceUnits(gameData, city, withIvory);
-		Assert.Equal(1, Cavalry());
-
-		// Without the ivory the statue needs, nothing.
-		gameData.turn = 15;
 		Assert.NotEmpty(zeus.requiredResources);
+		for (int i = 1; i <= 7; i++) {
+			WonderEffects.ProduceUnits(gameData, city, []);
+			Assert.Equal(System.Math.Min(i, 4), city.unitProductionTurns[zeus]);
+		}
+		Assert.DoesNotContain(human.units, u => u.unitType == zeus.unitProduced);
+		WonderEffects.ProduceUnits(gameData, city, zeus.requiredResources.ToHashSet());
+		Assert.Single(human.units, u => u.unitType == zeus.unitProduced);
+		Assert.Equal(0, city.unitProductionTurns[zeus]);
+	}
+
+	[Fact]
+	public void ObsoleteWondersStopCounting() {
+		City city = Found(human, "Olympia");
+		Building zeus = Named("The Statue of Zeus");
+		city.AddBuilding(zeus);
 		WonderEffects.ProduceUnits(gameData, city, []);
-		Assert.Equal(1, Cavalry());
+		human.knownTechs.Add(zeus.renderedObsoleteBy.id);
+		for (int i = 0; i < zeus.unitFrequency; i++)
+			WonderEffects.ProduceUnits(gameData, city, zeus.requiredResources.ToHashSet());
+		Assert.Equal(1, city.unitProductionTurns[zeus]);
+		Assert.DoesNotContain(human.units, u => u.unitType == zeus.unitProduced);
+	}
+
+	[Fact]
+	public void ARebuiltWonderGoesOnFromTheSameCount() {
+		City city = Found(human, "Olympia");
+		Building zeus = Named("The Statue of Zeus");
+		city.AddBuilding(zeus);
+		for (int i = 0; i < 3; i++) WonderEffects.ProduceUnits(gameData, city, []);
+		city.RemoveBuilding(city.constructed_buildings.Last());
+		WonderEffects.ProduceUnits(gameData, city, []);
+
+		// The count of a lost building is saved too.
+		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(gameData.luaBehaviorEngine);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var olympia = loaded.cities.Single(c => c.id == city.id);
+		zeus = loaded.Buildings.Single(b => b.name == zeus.name);
+		Assert.Equal(3, olympia.unitProductionTurns[zeus]);
+		olympia.AddBuilding(zeus);
+		WonderEffects.ProduceUnits(loaded, olympia, zeus.requiredResources.ToHashSet());
+		Assert.DoesNotContain(olympia.owner.units, u => u.unitType == zeus.unitProduced);
+		WonderEffects.ProduceUnits(loaded, olympia, zeus.requiredResources.ToHashSet());
+		Assert.Single(olympia.owner.units, u => u.unitType == zeus.unitProduced);
+	}
+
+	[Fact]
+	public void OldSavesStartAtZero() {
+		var save = SaveGame.LoadFromJSON("""{"cities":[{"buildings":[{"building":"Knights Templar"}]}]}""");
+		Assert.Empty(Assert.Single(save.Cities).unitProductionTurns);
+	}
+
+	[Fact]
+	public void UnitProductionContinuesAfterLoading() {
+		City city = Found(human, "Olympia");
+		Building zeus = Named("The Statue of Zeus");
+		city.AddBuilding(zeus);
+		for (int i = 1; i < zeus.unitFrequency; i++) WonderEffects.ProduceUnits(gameData, city, []);
+
+		var loaded = SaveGame.FromGameData(gameData).Clone().ToGameData(gameData.luaBehaviorEngine);
+		EngineStorage.InitializeGameDataForTests(loaded);
+		var olympia = loaded.cities.Single(c => c.id == city.id);
+		var statue = olympia.constructed_buildings.Single(cb => cb.building.name == zeus.name);
+		Assert.Equal(4, olympia.unitProductionTurns[statue.building]);
+		WonderEffects.ProduceUnits(loaded, olympia, statue.building.requiredResources.ToHashSet());
+		Assert.Single(olympia.owner.units, u => u.unitType == statue.building.unitProduced);
 	}
 
 	[Fact]

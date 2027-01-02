@@ -78,6 +78,8 @@ namespace C7GameData.Save {
 		public int lastAirliftInTurn = -1;
 		public List<SaveCityResident> residents = new List<SaveCityResident>();
 		public List<SaveCityBuilding> buildings = [];
+		// By building name, also of buildings the city has lost.
+		public Dictionary<string, int> unitProductionTurns = new();
 
 		public SaveCity() { }
 
@@ -119,6 +121,8 @@ namespace C7GameData.Save {
 				};
 			});
 			buildings = city.constructed_buildings.ConvertAll(building => new SaveCityBuilding(building));
+			foreach ((Building building, int turns) in city.unitProductionTurns)
+				if (turns != 0) unitProductionTurns.Add(building.name, turns);
 
 			foreach (KeyValuePair<Player, int> keyValuePair in city.perPlayerCulture) {
 				perPlayerCulture.Add(keyValuePair.Key.id.ToString(), keyValuePair.Value);
@@ -166,6 +170,8 @@ namespace C7GameData.Save {
 
 			city.RestoreOrders(productionQueue.Select(order => Resolve(order.Type, order.Name)));
 			city.SetStoredShields(shieldsStored);
+			foreach ((string building, int turns) in unitProductionTurns)
+				city.unitProductionTurns.Add(buildings.Find(b => b.name == building), turns);
 
 			foreach (KeyValuePair<string, int> keyValuePair in perPlayerCulture) {
 				city.perPlayerCulture.Add(players.Find(x => x.id.ToString() == keyValuePair.Key), keyValuePair.Value);
