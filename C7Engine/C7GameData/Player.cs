@@ -1392,7 +1392,12 @@ namespace C7GameData {
 				City.Mood cityMood = c.RecalculateCitizenMoods(gameData);
 				// Loading a game or refreshing faces must not resolve a riot.
 				if (goIntoDisorderIfUnhappy) {
+					bool wasInDisorder = c.isInCivilDisorder;
 					c.isInCivilDisorder = cityMood == City.Mood.Unhappy;
+					if (isHuman && wasInDisorder && !c.isInCivilDisorder) {
+						// Civ3's CIVIL_DISORDER_OVER. Riots announces the rest.
+						new MsgShowTemporaryPopup(id, TrFormat("Civil disorder in {0} is over.", c.name), c.location).send();
+					}
 					c.turnsInCivilDisorder = c.isInCivilDisorder ? c.turnsInCivilDisorder + 1 : 0;
 					bool wasCelebrating = c.celebratingWeLoveTheKingDay;
 					c.celebratingWeLoveTheKingDay = c.QualifiesForWeLoveTheKingDay();

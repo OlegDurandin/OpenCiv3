@@ -83,6 +83,13 @@ public static class AdvisorUtils {
 		int bigFontGlyphSpaceSpacing = 22;
 
 		FontFile regularFont = ResourceLoader.Load<FontFile>("res://Fonts/NotoSans-Regular.ttf");
+		// Long titles, Russian ones above all, close up so that they don't run
+		// under the advisor's portrait.
+		while (bigFontGlyphSpacing > 0 && GetStringSizeWithCustomSpacing(regularFont, advisorTitleString, bigFontSize,
+				bigFontGlyphSpacing, bigFontGlyphSpaceSpacing).X > containerWidth * .65f) {
+			bigFontGlyphSpacing--;
+			bigFontGlyphSpaceSpacing--;
+		}
 		Theme regularBigFontTheme = new();
 		regularBigFontTheme.DefaultFont = regularFont;
 		regularBigFontTheme.SetFontSize("font_size", "Label", bigFontSize);

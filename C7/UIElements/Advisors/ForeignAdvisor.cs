@@ -116,7 +116,7 @@ public partial class ForeignAdvisor : Control {
 		};
 		background.AddChild(_espionageButton);
 
-		_espionage.Position = new Vector2(TouchUI.Enabled ? 110 : 250, 170);
+		_espionage.Position = new Vector2(TouchUI.Enabled ? 110 : 220, 170);
 		_espionage.Hide();
 		_espionage.MissionRun = () => EngineStorage.ReadGameData((GameData gd) => {
 			Player human = gd.GetFirstHumanPlayer();

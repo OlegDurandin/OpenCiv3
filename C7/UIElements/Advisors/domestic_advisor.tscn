@@ -80,11 +80,12 @@ text = "Despotism"
 
 [node name="Label" type="Label" parent="Background"]
 layout_mode = 0
-offset_left = 559.0
+offset_left = 545.0
 offset_top = 189.0
 offset_right = 642.0
 offset_bottom = 209.0
 text = "Government"
+horizontal_alignment = 2
 label_settings = SubResource("LabelSettings_0b8py")
 
 [node name="ScienceStatus" type="Label" parent="Background"]
@@ -180,11 +181,12 @@ text = "Population"
 
 [node name="Label4" type="Label" parent="Background"]
 layout_mode = 0
-offset_left = 899.0
+offset_left = 872.0
 offset_top = 252.0
-offset_right = 967.0
+offset_right = 970.0
 offset_bottom = 272.0
 text = "Producing"
+horizontal_alignment = 1
 
 [node name="ScrollContainer" type="ScrollContainer" parent="Background"]
 layout_mode = 0

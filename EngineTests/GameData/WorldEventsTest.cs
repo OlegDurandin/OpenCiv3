@@ -139,6 +139,34 @@ public class WorldEventsTest : IClassFixture<SaveGameFixture> {
 		Assert.Equal(7, city.shieldsStored);
 	}
 
+	// Conquests, 0x4be238 and 0x4be387: the player hears of disorder every turn
+	// it lasts, once a turn, and when it ends.
+	[Fact]
+	public void DisorderIsAnnouncedEveryTurnUntilItEnds() {
+		City city = RiotingCity(7, "Library");
+		city.isInCivilDisorder = true;
+		string[] Heard() => Popups().Where(m => m.Contains(city.name)).ToArray();
+		for (int turn = 1; turn <= 2; turn++) {
+			EngineStorage.messagesToUI.Clear();
+			city.turnsInCivilDisorder = turn;
+			Riots.DoTurn(gameData, new Rolls(99));
+			Assert.Equal($"Civil disorder in {city.name}!", Assert.Single(Heard()));
+		}
+		EngineStorage.messagesToUI.Clear();
+		Riots.DoTurn(gameData, new Rolls(0, KindOf("Library")));
+		Assert.Contains("Library", Assert.Single(Heard()));
+
+		EngineStorage.messagesToUI.Clear();
+		while (city.residents.Count > 1) city.residents.RemoveAt(1);
+		city.owner.RecalculateCitizenMoods(gameData, goIntoDisorderIfUnhappy: true);
+		Assert.False(city.isInCivilDisorder);
+		Assert.Contains($"Civil disorder in {city.name} is over.", Heard());
+
+		EngineStorage.messagesToUI.Clear();
+		Riots.DoTurn(gameData, new Rolls(0));
+		Assert.Empty(Heard());
+	}
+
 	[Theory]
 	[InlineData(6, 39, true)]
 	[InlineData(6, 40, false)]

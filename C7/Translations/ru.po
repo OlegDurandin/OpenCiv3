@@ -3196,6 +3196,14 @@ msgstr "Жители города {0} любят вас! Начался День
 msgid "We Love the King Day in {0} is over."
 msgstr "День любви к правителю в городе {0} закончился."
 
+#. C7Engine/C7GameData/Riots.cs, popup each turn a city is in disorder (Civ3's CIVIL_DISORDER). {0} is a city.
+msgid "Civil disorder in {0}!"
+msgstr "Беспорядки в городе {0}."
+
+#. C7Engine/C7GameData/Player.cs, popup when order returns to a city (Civ3's CIVIL_DISORDER_OVER). {0} is a city.
+msgid "Civil disorder in {0} is over."
+msgstr "Беспорядки в городе {0} прекратились."
+
 #. C7/UIElements/CityScreen/CityScreen.cs, under the city's name.
 msgid "We Love the King Day"
 msgstr "День любви к правителю"

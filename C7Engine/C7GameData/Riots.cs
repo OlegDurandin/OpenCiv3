@@ -16,6 +16,8 @@ namespace C7GameData;
 //   each citizen. They destroy the first one that the city has and that isn't
 //   a palace, a wonder, or an aqueduct or hospital that lets the city grow.
 //   Towns with few buildings often get away with it.
+// - Every turn the player hears of each of their cities in disorder: of the
+//   building that burnt, or else just of the disorder.
 //
 // The Civilopedia also warns of a ruined project and an overthrown government,
 // but the program does neither. Governments fall to war weariness alone, see
@@ -28,9 +30,13 @@ public static class Riots {
 
 	public static void DoTurn(GameData gameData, Random random) {
 		foreach (Player player in gameData.players.Where(p => !p.isBarbarians && !p.defeated).ToList()) {
-			foreach (City city in player.cities.Where(CanRiot).ToList()) {
-				if (Breaks(city, gameData.rules, random)) {
-					Rampage(city, gameData.Buildings, random);
+			foreach (City city in player.cities.Where(c => c.turnsInCivilDisorder > 0).ToList()) {
+				string message = CanRiot(city) && Breaks(city, gameData.rules, random)
+					? Rampage(city, gameData.Buildings, random) : null;
+				if (player.isHuman) {
+					// Civ3's CIVIL_DISORDER_INTENSIFIES and CIVIL_DISORDER.
+					message ??= TrFormat("Civil disorder in {0}!", city.name);
+					new MsgShowTemporaryPopup(player.id, message, city.location).send();
 				}
 			}
 		}
@@ -43,7 +49,8 @@ public static class Riots {
 	private static bool Safe(Building building) => building.isCenterOfEmpire || building.IsGreatWonder()
 		|| building.isSmallWonder || building.allowsCitySize2 || building.allowsCitySize3;
 
-	private static void Rampage(City city, List<Building> kinds, Random random) {
+	// Returns what to tell the owner, or null if nothing burnt.
+	private static string Rampage(City city, List<Building> kinds, Random random) {
 		for (int i = city.residents.Count + SEARCHES; i > 0 && kinds.Count > 0; i--) {
 			Building kind = kinds[random.Next(kinds.Count)];
 			CityBuilding target = city.constructed_buildings.Find(cb => cb.building == kind);
@@ -53,10 +60,8 @@ public static class Riots {
 			city.RemoveBuilding(target);
 			string message = TrFormat("The disorder in {0} is getting worse! {1} lies in ruins!", city.name, Tr(kind.name));
 			log.Information("Riot in {City}: {Message}", city, message);
-			if (city.owner.isHuman) {
-				new MsgShowTemporaryPopup(city.owner.id, message, city.location).send();
-			}
-			return;
+			return message;
 		}
+		return null;
 	}
 }

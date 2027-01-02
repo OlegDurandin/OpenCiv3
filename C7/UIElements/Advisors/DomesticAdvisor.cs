@@ -428,8 +428,10 @@ public partial class DomesticAdvisor : Control {
 
 		Label productionLabel = new();
 		productionLabel.CustomMinimumSize = new Vector2(75, 0);
-		int turnsUntilProductionFinished = city.TurnsUntilProductionFinished() == int.MaxValue ? 9999999 : city.TurnsUntilProductionFinished();
-		string turnsLeft = TrPlural("({0} turn)", "({0} turns)", turnsUntilProductionFinished);
+		// A city in disorder, or without shields, never finishes.
+		int turnsUntilProductionFinished = city.TurnsUntilProductionFinished();
+		string turnsLeft = turnsUntilProductionFinished == int.MaxValue ? "--"
+			: TrPlural("({0} turn)", "({0} turns)", turnsUntilProductionFinished);
 		productionLabel.Text = $"{TrName(city.itemBeingProduced.name)}\n{turnsLeft}";
 		productionLabel.VerticalAlignment = VerticalAlignment.Center;
 		productionLabel.ClipText = true;
